@@ -4755,3 +4755,9 @@ button.supporter-slot.is-on .ss-tag { color: #06131f; background: linear-gradien
 .cd-dupe li.is-off .du-lv { color: #8f9bc4; }
 .enh-dupe { margin-top: 4px; font-size: 10.5px; color: #b9c2e6; }
 .enh-dupe b { color: #ffd166; }
+/* 🎟️ 쿠폰 — 유효기간 표시 · 입력 */
+.code-exp { font-style: normal; display: block; margin-top: 2px; font-size: 10px; color: #9ec5ff; }
+.code-exp.is-expired { color: #ff9db0; font-weight: 800; }
+.code-gen .code-exp-f { display: flex; flex-direction: column; gap: 3px; }
+.code-gen .code-exp-f input { font-family: inherit; }
+.code-gen .code-exp-f small { font-size: 9.5px; color: #8f9bc4; }

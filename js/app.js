@@ -6325,7 +6325,7 @@
       }
       if (rec.active === false) throw '사용이 종료된 코드예요.';
       if (rec.usedBy && rec.usedBy[auth.user.id]) throw '이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.';
-      if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw '사용 기한이 지난 코드예요.';
+      if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw '⏰ 유효기간이 만료된 쿠폰입니다.';
       var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
       var stdTickets = Math.max(0, Math.floor(Number(rec.stdTickets) || 0));
       var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
@@ -6425,12 +6425,16 @@
     var listHtml = keys.length ? keys.map(function (k) {
       var c = codes[k];
       var usedN = c.usedBy && typeof c.usedBy === 'object' ? Object.keys(c.usedBy).length : 0;
+      var exp = Number(c.expiresAt) || 0;
+      var expTxt = !exp ? '무기한' : (Date.now() > exp ? '⏰ 만료됨 (' + esc(nowDate(exp)) + ')' : '~' + esc(nowDate(exp)) + ' 까지');
       return '<div class="code-item' + (c.active === false ? ' is-off' : '') + '">' +
         '<div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
           '<span class="code-reward">🎫 ' + fmt(c.tickets) + (c.stdTickets ? ' · 🌌 ' + fmt(c.stdTickets) : '') + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(c.gems) + '</span>' +
-          '<i class="code-meta">' + usedN + '명 사용' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i></div>' +
+          '<i class="code-meta">' + usedN + '명 사용' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i>' +
+          '<i class="code-exp' + (exp && Date.now() > exp ? ' is-expired' : '') + '">⏳ ' + expTxt + '</i></div>' +
         '<div class="code-btns">' +
           '<button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button>' +
+          '<button class="ghost-btn sm" data-togglecode="' + esc(k) + '" data-active="' + (c.active === false ? '0' : '1') + '" type="button">' + (c.active === false ? '다시 켜기' : '사용 중지') + '</button>' +
           '<button class="ghost-btn sm" data-delcode="' + esc(k) + '" type="button">삭제</button>' +
         '</div></div>';
     }).join('') : '<p class="empty-note">아직 만든 코드가 없어요. 위에서 새 코드를 만들어 친구에게 알려 주세요!</p>';
@@ -6450,6 +6454,7 @@
         '<label>🎫 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>🌌 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label><i class="jade" aria-hidden="true"></i> 은하옥 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
+        '<label class="code-exp-f">⏳ 유효기간 <input id="genExpires" type="datetime-local" /><small>비우면 무기한</small></label>' +
         '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
       '</form>' +
       '<p class="social-msg" id="codeMsg"></p>' +
@@ -6473,7 +6478,10 @@
       (function create() {
         FB.loadCode(code).then(function (existing) {
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
-          var rec = { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+          var expRaw = ($('#genExpires', body) || {}).value || '';
+          var expTs = expRaw ? Date.parse(expRaw) : 0;
+      var rec = { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+      if (expTs && isFinite(expTs)) rec.expiresAt = expTs;
           return FB.saveCode(code, rec).then(function () {
             codesCache = null;
             return loadCodes(true).then(function () {
@@ -6490,6 +6498,19 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).then(function () { toast('코드를 복사했어요: ' + code); }, function () { toast('코드: ' + code); });
         } else toast('코드: ' + code);
+      });
+    });
+    $$('[data-togglecode]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var code = b.dataset.togglecode;
+        var nowActive = b.dataset.active === '0';
+        b.disabled = true;
+        FB.patchCode(code, { active: nowActive }).then(function () {
+          return loadCodes(true);
+        }).then(function () {
+          toast(nowActive ? ('코드 ' + code + ' 를 다시 켰어요.') : ('코드 ' + code + ' 를 사용 중지했어요.'), 'gold');
+          refreshModal();
+        }, function () { b.disabled = false; toast('변경하지 못했어요.', 'warn'); });
       });
     });
     $$('[data-delcode]', body).forEach(function (b) {
