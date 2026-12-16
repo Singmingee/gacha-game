@@ -749,6 +749,8 @@
    *  · 소환·1장 공개·모달에서는 부드럽게 덕킹, 메인으로 돌아오면 복귀
    * ===================================================================== */
   var mainBgm = null, wantMain = false, mainDuck = false;
+  var MAIN_GAIN = 0.03;          // 들릴 듯 말 듯한 메인 BGM 레벨 (전체)
+  var MAIN_DUCK_GAIN = 0.003;    // 소환·공개·모달에서의 덕킹 레벨
   var MAIN_BAR = 4.8;                       // 한 마디 길이(초)
   var MAIN_CHORDS = [
     [220.00, 261.63, 329.63, 493.88],       // Am9   (A3 C4 E4 B4)
@@ -765,8 +767,8 @@
 
   /* 피아노 한 음 — 삼각파 본체 + 살짝 높은 사인 배음, 긴 감쇠 */
   function pianoNote(bus, t, f, v, dur) {
-    tone({ t: t, f: f, dur: dur, gain: v, type: 'triangle', attack: 0.004, hold: 0.06, release: dur * 0.92, lp: 3400, wet: 0.55, bus: bus });
-    tone({ t: t, f: f * 2.01, dur: dur * 0.7, gain: v * 0.22, type: 'sine', attack: 0.003, hold: 0.02, release: dur * 0.6, wet: 0.45, bus: bus });
+    tone({ t: t, f: f, dur: dur, gain: v, type: 'triangle', attack: 0.02, hold: 0.06, release: dur * 0.92, lp: 2200, wet: 0.55, bus: bus });
+    tone({ t: t, f: f * 2.01, dur: dur * 0.7, gain: v * 0.16, type: 'sine', attack: 0.02, hold: 0.02, release: dur * 0.6, lp: 2600, wet: 0.45, bus: bus });
   }
 
   function MainBgm() {
@@ -777,7 +779,9 @@
     this.nextAt = 600;                      // 0.6초 뒤 첫 마디
     this.level = 1;                         // 덕킹 레벨 (1 = 정상)
     this.gainNode = gainNode(0);
-    this.gainNode.connect(musicBus);
+    this.lp = bq('lowpass', 1700, 0.55);        // 뾰족한 고음을 깎아 따뜻하게
+    this.gainNode.connect(this.lp);
+    this.lp.connect(musicBus);
     this.timer = setInterval(function () { self.tick(); }, 200);
     this.tick();
   }
@@ -800,19 +804,19 @@
     var self = this;
 
     /* ① 따뜻한 스트링 패드 */
-    pad(t, [ch[1], ch[2], ch[3]], MAIN_BAR + 1.0, 0.075,
-      { attack: 2.1, hold: 2.0, release: 2.4, lp: 860, lp2: 1500, wet: 0.7, bus: bus });
+    pad(t, [ch[1], ch[2], ch[3]], MAIN_BAR + 1.0, 0.05,
+      { attack: 2.4, hold: 2.0, release: 2.6, lp: 760, lp2: 1200, wet: 0.72, bus: bus });
     /* ② 낮은 피아노 베이스 — 마디의 바닥 */
-    pianoNote(bus, t + 0.04, ch[0] / 2, 0.05, 3.6);
+    pianoNote(bus, t + 0.04, ch[0] / 2, 0.032, 3.6);
     /* ③ 몽환적인 피아노 멜로디 */
-    MAIN_MELODY[ci].forEach(function (n) { pianoNote(bus, t + n[1], n[0], 0.042, n[2]); });
-    /* ④ 별빛 벨 아르페지오 — 마디 후반에 아주 여리게 */
-    [1479.98, 1760.00, 1975.53].forEach(function (f, i) {
-      bell(t + 2.1 + i * 0.42, f, 0.011, 2.4, { ratio: 2.01, index: 0.9, bus: bus });
+    MAIN_MELODY[ci].forEach(function (n) { pianoNote(bus, t + n[1], n[0], 0.026, n[2]); });
+    /* ④ 별빛 잔향 — 뾰족한 벨 대신 한 옥타브 낮춘 여린 사인 (아주 멀리) */
+    [739.99, 880.00, 987.77].forEach(function (f, i) {
+      tone({ t: t + 2.1 + i * 0.5, f: f, dur: 2.6, gain: 0.0045, type: 'sine', attack: 0.5, hold: 0.3, release: 2.2, lp: 2000, wet: 0.85, bus: bus });
     });
     /* ⑤ 가끔 멀리 스치는 바람 */
     if (self.bar % 2 === 1) {
-      noise({ t: t + 1.4, dur: 3.0, gain: 0.008, filter: 'highpass', f: 4800, attack: 1.2, hold: 0.5, release: 2.2, wet: 0.75, bus: bus });
+      noise({ t: t + 1.4, dur: 3.2, gain: 0.005, filter: 'lowpass', f: 1800, attack: 1.4, hold: 0.6, release: 2.4, wet: 0.8, bus: bus });
     }
     this.bar++;
   };
@@ -823,14 +827,14 @@
     if (!ensure()) return null;
     if (!unlocked) return null;             // 첫 제스처 전 — unlock()에서 시작
     if (mainBgm) {                       // 이미 재생 중이면 덕킹만 해제
-      mainBgmRamp(1, 0.9);
+      mainBgmRamp(mainDuck ? MAIN_DUCK_GAIN : MAIN_GAIN, 1.2);
       return mainBgm;
     }
     try {
       mainBgm = new MainBgm();
       var g = mainBgm.gainNode.gain;
       g.setValueAtTime(0.0001, ctx.currentTime);
-      g.linearRampToValueAtTime(mainDuck ? 0.06 : 1, ctx.currentTime + 3.2);   // 천천히 올라옴 (덕킹 상태면 낮게)
+      g.linearRampToValueAtTime(mainDuck ? MAIN_DUCK_GAIN : MAIN_GAIN, ctx.currentTime + 3.6);   // 아주 천천히, 들릴 듯 말 듯하게
     } catch (e) { mainBgm = null; }
     return mainBgm;
   }
@@ -851,7 +855,7 @@
   function mainBgmDuck(on) {
     mainDuck = !!on;
     if (!mainBgm) { if (!on) mainBgmStart(); else wantMain = true; return; }
-    mainBgmRamp(on ? 0.06 : 1, on ? 0.7 : 1.2);
+    mainBgmRamp(on ? MAIN_DUCK_GAIN : MAIN_GAIN, on ? 0.7 : 1.4);
   }
 
   function mainBgmStop(fade) {
@@ -1218,7 +1222,7 @@
     if (muted && score) { score.stop(0.3); score = null; }
     if (muted) ambienceStop(0.12);
     if (muted) { var keepMain = wantMain; mainBgmStop(0.25); wantMain = keepMain; }   // 음소거는 재생 의사(wantMain)를 지우지 않음
-    else if (wantMain) { mainBgmStart(); mainBgmRamp(mainDuck ? 0.06 : 1, 1.0); }
+    else if (wantMain) { mainBgmStart(); mainBgmRamp(mainDuck ? MAIN_DUCK_GAIN : MAIN_GAIN, 1.2); }
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
   }
