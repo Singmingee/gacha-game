@@ -111,6 +111,9 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushState(); });
   window.addEventListener('pagehide', flushState);
+  /* 🟢 접속자 — 탭을 닫거나 다른 곳으로 이동하면 바로 내 접속 기록을 지웁니다 */
+  window.addEventListener('pagehide', function () { presenceLeave(); });
+  window.addEventListener('beforeunload', function () { presenceLeave(); });
 
   function loadImages() {
     if (!storageOK) return {};
@@ -561,7 +564,8 @@
     var railFoot = $('#railFoot');
     if (railFoot) railFoot.hidden = !lockSup;
     /* 🌠 전용 서포터 탭 — 무대는 supporterStage 가 담당 (배너 렌더 x) */
-    if (curBanner === 'supporter') return;
+    if (curBanner === 'supporter') { renderRerunPickRow(false); return; }
+    renderRerunPickRow(false);
     var ts = $('#tabStandard');
     if (ts) {
       var lockTab = !stdOpen();
@@ -602,6 +606,7 @@
       } else {
         hero.innerHTML = '<div class="std-hero-lock"><span>🔁</span><b>RERUN SOON</b><small>관리자가 복각 캐릭터를 지정하면 열립니다</small></div>';
       }
+      renderRerunPickRow(true);
       return;
     }
     if (curBanner === 'standard') {
@@ -3540,7 +3545,8 @@
   var LVUP_ITEMS = [
     { key: 'lvup_s', ico: '🧪', name: '하급 레벨업 물약', short: '하급', exp: 100,  price: 80,  tint: '#7bd88f', desc: '카드 경험치 +100' },
     { key: 'lvup_m', ico: '🧪', name: '중급 레벨업 물약', short: '중급', exp: 400,  price: 260, tint: '#66c2ff', desc: '카드 경험치 +400' },
-    { key: 'lvup_l', ico: '🧪', name: '상급 레벨업 물약', short: '상급', exp: 1400, price: 760, tint: '#ff9ee0', desc: '카드 경험치 +1,400' }
+    { key: 'lvup_l', ico: '🧪', name: '상급 레벨업 물약', short: '상급', exp: 1400, price: 760, tint: '#ff9ee0', desc: '카드 경험치 +1,400' },
+    { key: 'lvup_x', ico: '⚡', name: '특급 경험치 물약', short: '특급', exp: 4800, price: 2400, tint: '#ffd166', desc: '카드 경험치 +4,800' }
   ];
   var ITEM_DEFS = {};
   function itemCount(key) { return Math.max(0, Math.floor(Number((state.items || {})[key]) || 0)); }
@@ -4107,6 +4113,10 @@
       pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
       sssp: sssp.length, bityk: isBityk(results), cards: cards
     });
+    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 획득을 접속 중인 모두에게 */
+    postLiveAnnounce(results.map(function (r) {
+      return { grade: r.grade, name: r.name, cardId: r.cardId || (r.card && r.card.id) || '' };
+    }), 'card');
   }
 
   /* ── 로그 조회 ─────────────────────────────────────────────────────── */
@@ -4531,7 +4541,14 @@
         '</div>' +
         '<div class="profile-info">' +
           '<p class="p-eyebrow">MY PROFILE · 내 프로필</p>' +
-          '<h3 class="p-nick">' + esc(me.nick) + ' <i>@' + esc(me.id) + '</i></h3>' +
+          '<div class="p-id-row">' +
+            '<span class="p-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg') + '</span>' +
+            '<div class="p-id-tx">' +
+              '<h3 class="p-nick">' + esc(myNick()) + ' <i>@' + esc(me.id) + '</i></h3>' +
+              '<p class="p-bio' + (myProfile().bio ? '' : ' is-empty') + '">' +
+                (myProfile().bio ? esc(myProfile().bio) : '한줄 소개를 넣어 나를 소개해 보세요 ✦') + '</p>' +
+            '</div>' +
+          '</div>' +
           (rep ? '<p class="p-rep-name">' + (repAuto ? '✨ 자동 선택' : '★ 내가 지정한') + ' 대표 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
           '<div class="p-stats">' +
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
@@ -4545,6 +4562,7 @@
           '</div>' +
           '<div class="p-grades">' + gradeSummaryHTML(state) + '</div>' +
           '<div class="p-actions">' +
+            '<button class="solid-btn sm" id="btnProfileEdit" type="button">✏️ 프로필 편집</button>' +
             '<button class="solid-btn sm" id="btnProfileRep" type="button">📖 도감에서 대표 아이템 바꾸기</button>' +
             '<button class="ghost-btn sm" id="btnProfileParty" type="button">🛡️ 4인 파티 편성</button>' +
             '<button class="ghost-btn sm" id="btnProfileFriends" type="button">👥 친구 관리</button>' +
@@ -4555,6 +4573,8 @@
         '</div>' +
       '</div>';
     if (rep) $('#profileRep', body).appendChild(buildCard(rep, {}));
+    var peBtn = $('#btnProfileEdit', body);
+    if (peBtn) peBtn.addEventListener('click', openProfileEdit);
     $('#btnProfileRep', body).addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
     $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
     var ppBtn = $('#btnProfileParty', body);
@@ -4585,7 +4605,7 @@
       var r = social.incoming[fromId];
       if (!r || (r.from && r.from !== fromId)) return;
       if (social.friends && social.friends[fromId]) return;
-      out.push({ id: fromId, nick: r.fromNick || fromId, t: r.t || 0 });
+      out.push({ id: fromId, nick: profileNick(fromId, r.fromNick || fromId), t: r.t || 0 });
     });
     out.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
     return out;
@@ -4605,7 +4625,8 @@
     var me = auth.user.id;
     social.loading = Promise.all([
       FB.loadFriends(me).catch(function () { return null; }),
-      FB.loadRequests().catch(function () { return null; })
+      FB.loadRequests().catch(function () { return null; }),
+      loadProfiles(true).catch(function () { return {}; })   // 👤 최신 닉네임 · 아바타 반영
     ]).then(function (res) {
       var friends = res[0] && typeof res[0] === 'object' ? res[0] : {};
       var allReq = res[1] && typeof res[1] === 'object' ? res[1] : {};
@@ -4701,17 +4722,17 @@
     var inc = incomingList();
     var friends = Object.keys(social.friends || {}).map(function (fid) {
       var f = social.friends[fid] || {};
-      return { id: fid, nick: f.nick || fid, since: f.since || 0 };
+      return { id: fid, nick: profileNick(fid, f.nick || fid), rawNick: f.nick || fid, since: f.since || 0 };
     }).sort(function (a, b) { return (b.since || 0) - (a.since || 0); });
     var outg = Object.keys(social.outgoing || {}).map(function (tid) {
       var o = social.outgoing[tid] || {};
-      return { id: tid, nick: o.toNick || tid, t: o.t || 0 };
+      return { id: tid, nick: profileNick(tid, o.toNick || tid), t: o.t || 0 };
     }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
 
     var incHtml = inc.length ? inc.map(function (r) {
       return '<div class="req-item">' +
-        '<span class="avatar">' + esc((r.nick || '?').slice(0, 1)) + '</span>' +
-        '<div class="req-body"><b>' + esc(r.nick) + '</b><i>@' + esc(r.id) + '</i></div>' +
+        avatarHtml(r.id, r.nick) +
+        '<div class="req-body"><b>' + esc(profileNick(r.id, r.nick)) + '</b><i>@' + esc(r.id) + '</i></div>' +
         '<button class="solid-btn sm" data-accept="' + esc(r.id) + '" type="button">수락</button>' +
         '<button class="ghost-btn sm" data-reject="' + esc(r.id) + '" type="button">거절</button>' +
         '</div>';
@@ -4719,7 +4740,7 @@
 
     var outgHtml = outg.length ? outg.map(function (r) {
       return '<div class="req-item">' +
-        '<span class="avatar">' + esc((r.nick || '?').slice(0, 1)) + '</span>' +
+        avatarHtml(r.id, r.nick) +
         '<div class="req-body"><b>' + esc(r.nick) + '</b><i>@' + esc(r.id) + ' · 요청 보냄</i></div>' +
         '<button class="ghost-btn sm" data-cancel="' + esc(r.id) + '" type="button">요청 취소</button>' +
         '</div>';
@@ -4728,7 +4749,7 @@
     var friendsHtml = friends.length ? friends.map(function (f) {
       return '<div class="friend-row">' +
         '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
-          '<span class="avatar">' + esc((f.nick || '?').slice(0, 1)) + '</span>' +
+          avatarHtml(f.id, f.rawNick) +
           '<span class="friend-body"><b>' + esc(f.nick) + '</b><i>@' + esc(f.id) + '</i></span>' +
           '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
         '</button>' +
@@ -4808,7 +4829,7 @@
         var id = b.dataset.duel;
         if (!id) return;
         if (!window.GachaPvp) { toast('대결 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.', 'warn'); return; }
-        GachaPvp.start({ id: id, nick: b.dataset.duelNick || id });
+        GachaPvp.start({ id: id, nick: profileNick(id, b.dataset.duelNick || id) });
       });
     });
   }
@@ -4831,6 +4852,7 @@
   function renderFriendProfile(body) {
     if (!friendView) return;
     var rec = friendView.rec;
+    var friendBio = (profileOf(friendView.id) || {}).bio || '';
     var fst = E.normalize(JSON.parse(JSON.stringify(rec.state || {})));
     var s = E.computeStats(fst);
     var rep = E.representativeCard(fst);
@@ -4848,7 +4870,14 @@
         '</div>' +
         '<div class="profile-info">' +
           '<p class="p-eyebrow">FRIEND PROFILE · 친구 프로필</p>' +
-          '<h3 class="p-nick">' + esc(rec.nick || friendView.id) + ' <i>@' + esc(rec.id || friendView.id) + '</i></h3>' +
+          '<div class="p-id-row">' +
+            '<span class="p-av">' + avatarHtml(friendView.id, rec.nick || friendView.id, 'lg') + '</span>' +
+            '<div class="p-id-tx">' +
+              '<h3 class="p-nick">' + esc(profileNick(friendView.id, rec.nick || friendView.id)) + ' <i>@' + esc(rec.id || friendView.id) + '</i></h3>' +
+              '<p class="p-bio' + (friendBio ? '' : ' is-empty') + '">' +
+                esc(friendBio || '아직 한줄 소개가 없어요') + '</p>' +
+            '</div>' +
+          '</div>' + +
           (rep ? '<p class="p-rep-name">🏅 친구의 최고 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
           '<div class="p-stats">' +
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
@@ -4872,7 +4901,8 @@
   function refreshBrags() {
     return Promise.all([
       FB.loadBrags().catch(function () { return {}; }),
-      loadBragPulls()
+      loadBragPulls(),
+      loadProfiles(true).catch(function () { return {}; })
     ]).then(function (res) {
       brags = (res[0] && typeof res[0] === 'object') ? res[0] : {};
       return brags;
@@ -4978,8 +5008,8 @@
         '<div class="brag-card" data-brag-card-id="' + esc(b.cardId || '') + '" data-brag-name="' + esc(b.cardName || (card && card.name) || '') + '" data-brag-grade="' + esc(b.grade) + '"></div>' +
         '<div class="brag-main">' +
           '<div class="brag-head">' +
-            '<span class="avatar">' + esc((b.nick || '?').slice(0, 1)) + '</span>' +
-            '<div class="brag-who"><b>' + esc(b.nick || b.uid) + '</b> <i>@' + esc(b.uid) + '</i></div>' +
+            avatarHtml(b.uid, b.nick) +
+            '<div class="brag-who"><b>' + esc(profileNick(b.uid, b.nick)) + '</b> <i>@' + esc(b.uid) + '</i></div>' +
             '<time>' + esc(fmtAgo(b.t)) + '</time>' +
           '</div>' +
           '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(b.grade) + '</span> ' +
@@ -5376,14 +5406,20 @@
     if (btn) btn.addEventListener('click', function () { claimAttendance(); });
   }
 
+  /* ✨ 별빛 잔광 상점 아이템 — limit: 15일 주기 구매 한도 (없으면 무제한) */
   var EMBER_ITEMS = [
     { key: 'lvup_s', kind: 'potion', ico: '🧪', name: '하급 레벨업 물약', sub: '카드 경험치 +100', price: 80, tint: '#7bd88f' },
     { key: 'lvup_m', kind: 'potion', ico: '🧪', name: '중급 레벨업 물약', sub: '카드 경험치 +400', price: 260, tint: '#66c2ff' },
     { key: 'lvup_l', kind: 'potion', ico: '🧪', name: '상급 레벨업 물약', sub: '카드 경험치 +1,400', price: 760, tint: '#ff9ee0' },
+    { key: 'lvup_x', kind: 'potion', ico: '⚡', name: '특급 경험치 물약', sub: '카드 경험치 +4,800', price: 2400, limit: 2, tint: '#ffd166' },
     { key: 'box_card', kind: 'box', ico: '🎲', name: '랜덤 카드 상자', sub: 'A급 이상 45% · SSS+ 0.5%', price: 180, tint: '#ffd166' },
-    { key: 'star5', kind: 'starlight', ico: '💫', name: '찬란한 별빛 5개', sub: '🌟 찬란한 별빛 +5 교환', price: 400, tint: '#ff6fb5' }
+    { key: 'box_a', kind: 'box', minGrade: 'A', ico: '🎲', name: '랜덤 A급 카드 상자', sub: 'A급 확정 · S급 이상 21%', price: 520, limit: 2, tint: '#8ec7ff' },
+    { key: 'box_s', kind: 'box', minGrade: 'S', ico: '🎲', name: '랜덤 S급 카드 상자', sub: 'S급 확정 · SS급 이상 9%', price: 1500, limit: 1, tint: '#c79bff' },
+    { key: 'gem_pouch', kind: 'gems', ico: '💎', name: '은하옥 주머니', sub: '은하옥 +500 (소량)', price: 900, limit: 3, tint: '#5ce1b9' }
   ];
-  var DEAL_POOL = ['pickup', 'standard', 'lvup_s', 'lvup_m', 'lvup_l', 'box_card', 'star5'];
+  /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
+   *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
+  var DEAL_POOL = ['pickup', 'standard', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
   var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
 
   /** 상점 아이템(티켓 포함) 정의 조회 */
@@ -5392,6 +5428,15 @@
     if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
     for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
     return null;
+  }
+  /* 🛍️ 15일 주기 구매 한도 — 티켓은 별도(SHOP_LIMIT), 아이템은 def.limit */
+  function itemCycleBought(key) {
+    var info = shopCycleInfo();
+    return Math.max(0, Math.floor(Number(info.bought[key]) || 0));
+  }
+  function itemLimitLeft(def) {
+    if (!def || !def.limit) return Infinity;
+    return Math.max(0, def.limit - itemCycleBought(def.key));
   }
   function hashStr(s) {
     var h = 2166136261;
@@ -5409,8 +5454,8 @@
   /** 오늘(KST)의 특가 — 같은 날짜엔 누구에게나 같은 아이템·할인율 */
   function dailyDeals() {
     var day = kstDayKey();
-    var rnd = mulberry32(hashStr('nebula-deal-v1-' + day));
-    var cnt = 1 + Math.floor(rnd() * 2);
+    var rnd = mulberry32(hashStr('nebula-deal-v2-' + day));
+    var cnt = 2 + Math.floor(rnd() * 2);   // 2~3종 (로테이션 위젯이 계속 돌아갈 수 있게)
     var pool = DEAL_POOL.slice(), out = [];
     for (var i = 0; i < cnt && pool.length; i++) {
       var key = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
@@ -5433,16 +5478,26 @@
     { g: 'SSS+', p: 0.5 }, { g: 'SSS', p: 2.0 }, { g: 'SS', p: 6.5 }, { g: 'S', p: 12.0 }, { g: 'A', p: 24.0 },
     { g: 'C', p: 30.0 }, { g: 'D', p: 15.0 }, { g: 'E', p: 10.0 }
   ];
-  function rollBoxGrade() {
+  /* 🎲 등급 확정 상자 — 최저 등급 아래로는 나오지 않음 */
+  var BOX_A_DIST = [
+    { g: 'SSS+', p: 0.5 }, { g: 'SSS', p: 1.5 }, { g: 'SS', p: 5.0 }, { g: 'S', p: 14.0 }, { g: 'A', p: 79.0 }
+  ];
+  var BOX_S_DIST = [
+    { g: 'SSS+', p: 0.5 }, { g: 'SSS', p: 2.0 }, { g: 'SS', p: 7.0 }, { g: 'S', p: 90.5 }
+  ];
+  var BOX_DISTS = { A: BOX_A_DIST, S: BOX_S_DIST };
+  function rollBoxGrade(minGrade) {
+    var dist = BOX_DISTS[minGrade] || BOX_DIST;
     var r = Math.random() * 100;
-    for (var i = 0; i < BOX_DIST.length; i++) { if ((r -= BOX_DIST[i].p) <= 0) return BOX_DIST[i].g; }
-    return 'E';
+    for (var i = 0; i < dist.length; i++) { if ((r -= dist[i].p) <= 0) return dist[i].g; }
+    return dist[dist.length - 1].g;
   }
-  function openCardBox(n) {
+  function openCardBox(n, minGrade, boxName) {
     if (ownedTotal() + n > CARD_CAP && !isOwner()) { showCardCapModal(); return; }
+    var label = boxName || '랜덤 카드 상자';
     var got = [];
     for (var i = 0; i < n; i++) {
-      var g = rollBoxGrade();
+      var g = rollBoxGrade(minGrade);
       var pool = (E.BY_GRADE[g] || []).filter(function (c) { return !c.deleted; });
       if (!pool.length) pool = E.POOL.filter(function (c) { return !c.deleted; });
       var card = pool[Math.floor(Math.random() * pool.length)];
@@ -5454,11 +5509,11 @@
     renderStatus();
     if (got.length) {
       var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
-      logActivity('box', '🎲 랜덤 카드 상자 — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
-        { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade }; }) });
-      openModal('box', '🎲 랜덤 카드 상자 결과', function (body) {
+      logActivity('box', '🎲 ' + label + ' — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+        { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
+      openModal('box', '🎲 ' + label + ' 결과', function (body) {
         body.innerHTML = '<div class="box-result">' +
-          '<p class="br-head">🎲 카드 상자에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
+          '<p class="br-head">🎲 ' + esc(label) + '에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
           '<div class="br-grid">' + got.map(function (x) {
             return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
               thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
@@ -5469,7 +5524,7 @@
     }
   }
 
-  /** ✨ 별빛 잔광 아이템 구매 (특가 할인 적용 가능) */
+  /** ✨ 별빛 잔광 아이템 구매 (특가 할인 적용 가능 · 15일 주기 구매 한도 적용) */
   function buyEmberItem(key, opts) {
     opts = opts || {};
     var def = emberItemDef(key);
@@ -5478,12 +5533,30 @@
     var price = isDeal ? opts.price : def.price;
     if (isDeal && dealBought(key) >= DEAL_LIMIT) { toast('오늘의 특가 구매 한도를 다 썬 아이템이에요. 내일 또 만나요!', 'warn'); return; }
     var n = Math.max(1, Math.floor(opts.n || 1));
+    /* 🎫 티켓은 특가로 사도 15일 주기 한도(각 7장)를 함께 씁니다 — 한도 우회 방지 */
+    if (def.kind === 'ticket') {
+      var tLeft = Math.max(0, SHOP_LIMIT - itemCycleBought(key));
+      if (tLeft <= 0) { toast('이번 주기 티켓 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
+      if (n > tLeft) n = tLeft;
+    }
+    /* 🎲 확정 상자 · 💎 은하옥 주머니 · ⚡ 특급 물약 — 15일 주기 한도 */
+    if (def.limit) {
+      var left = itemLimitLeft(def);
+      if (left <= 0) { toast(def.name + '은(는) 이번 주기 한도(' + def.limit + '회)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
+      if (n > left) n = left;
+    }
     var total = price * n;
     if ((state.embers || 0) < total) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(state.embers || 0) + ')', 'warn'); return; }
     state.embers = Math.max(0, (state.embers || 0) - total);
     if (isDeal) {
       var ds = dealState();
       ds.bought[key] = dealBought(key) + n;
+    }
+    /* 주기 한도 카운트 (티켓 · 한도 상품) */
+    if (def.kind === 'ticket' || def.limit) {
+      shopCycleInfo();
+      if (!state.shopBought || typeof state.shopBought !== 'object') state.shopBought = { pickup: 0, standard: 0 };
+      state.shopBought[key] = itemCycleBought(key) + n;
     }
     var msg = '';
     if (def.kind === 'ticket') {
@@ -5503,12 +5576,18 @@
       msg = '💫 찬란한 별빛 +' + fmt(gain) + ' 교환 완료! (보유 ' + fmt(state.starlight) + ')';
       logActivity('shop', '🛍️ 별빛 잔광 상점 — 찬란한 별빛 +' + fmt(gain) + ' 교환 (✨ -' + fmt(total) + ')',
         { starlight: gain, embers: -total, deal: isDeal });
+    } else if (def.kind === 'gems') {
+      var gemsGain = 500 * n;
+      state.gems = (state.gems || 0) + gemsGain;
+      msg = '💎 은하옥 +' + fmt(gemsGain) + ' 획득! (보유 ' + fmt(state.gems) + ')';
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — 은하옥 +' + fmt(gemsGain) + ' 교환 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { gems: gemsGain, embers: -total, deal: isDeal });
     } else if (def.kind === 'box') {
       saveState({ immediate: true });
-      logActivity('shop', '🛍️ 별빛 잔광 상점 — 랜덤 카드 상자 ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
         { item: def.name, count: n, embers: -total, deal: isDeal });
       renderStatus();
-      openCardBox(n);
+      openCardBox(n, def.minGrade, def.name);
       return;
     }
     saveState({ immediate: true });
@@ -5529,12 +5608,17 @@
       var price = dealPrice(def.price, d.disc);
       var bought = dealBought(d.key);
       var left = Math.max(0, DEAL_LIMIT - bought);
+      var cycLeft = def.limit ? itemLimitLeft(def) : (def.kind === 'ticket' ? Math.max(0, SHOP_LIMIT - itemCycleBought(def.key)) : Infinity);
+      if (cycLeft <= 0) left = 0;
       var can = left > 0 && embers >= price;
+      var cycTag = (def.limit || def.kind === 'ticket')
+        ? '<span class="dr-cycle">' + (def.limit ? '이번 주기 ' + itemCycleBought(def.key) + '/' + def.limit : '티켓 ' + itemCycleBought(def.key) + '/' + SHOP_LIMIT) + '</span>'
+        : '';
       return '<div class="deal-row' + (left <= 0 ? ' is-sold' : '') + '" style="--dg:' + (def.tint || '#ffd166') + '">' +
         '<span class="dr-badge">-' + d.disc + '%</span>' +
         '<span class="sr-ic">' + def.ico + '</span>' +
         '<span class="sr-tx"><b>' + esc(def.name) + '</b><i>' + esc(def.sub || '') + '</i>' +
-          '<span class="dr-left">오늘 ' + bought + ' / ' + DEAL_LIMIT + ' 구매</span></span>' +
+          '<span class="dr-left">오늘 ' + bought + ' / ' + DEAL_LIMIT + ' 구매</span>' + cycTag + '</span>' +
         '<span class="dr-price"><s>' + fmt(def.price) + '</s><b>' + EMB_ICON + ' ' + fmt(price) + '</b></span>' +
         '<button class="solid-btn sm deal-buy" type="button" data-deal="' + esc(d.key) + '" data-price="' + price + '" data-disc="' + d.disc + '"' +(can ? '' : ' disabled') + '>' +
           (left <= 0 ? '한도 소진' : '구입') + '</button>' +
@@ -5558,13 +5642,18 @@
     }).join('');
 
     var itemRows = EMBER_ITEMS.map(function (r) {
-      var can = embers >= r.price;
+      var left = r.limit ? itemLimitLeft(r) : Infinity;
+      var out = left <= 0;
+      var can = !out && embers >= r.price;
       var have = (r.kind === 'potion') ? ' <span class="sr-have">보유 ' + fmt(itemCount(r.key)) + '</span>' : '';
-      return '<div class="shop-row item' + (r.kind === 'potion' ? ' potion' : '') + '"' + (r.tint ? ' style="--ig:' + r.tint + '"' : '') + '>' +
+      var limTag = r.limit
+        ? '<span class="sr-limit' + (out ? ' is-out' : '') + '">🔄 이번 주기 <b>' + itemCycleBought(r.key) + '</b>/' + r.limit + '</span>'
+        : '';
+      return '<div class="shop-row item' + (r.kind === 'potion' ? ' potion' : '') + (out ? ' is-sold' : '') + '"' + (r.tint ? ' style="--ig:' + r.tint + '"' : '') + '>' +
         '<span class="sr-ic">' + r.ico + '</span>' +
-        '<span class="sr-tx"><b>' + esc(r.name) + '</b><i>' + esc(r.sub || '') + have + '</i></span>' +
+        '<span class="sr-tx"><b>' + esc(r.name) + '</b><i>' + esc(r.sub || '') + have + '</i>' + limTag + '</span>' +
         '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
-        '<button class="solid-btn sm" data-item="' + esc(r.key) + '" type="button"' + (can ? '' : ' disabled') + '>구매</button>' +
+        '<button class="solid-btn sm" data-item="' + esc(r.key) + '" type="button"' + (can ? '' : ' disabled') + '>' + (out ? '한도 소진' : '구매') + '</button>' +
       '</div>';
     }).join('');
 
@@ -5580,12 +5669,12 @@
           '<p class="deal-note">매일 KST 자정에 새로 뽑히는 <b>랜덤 할인</b>이에요 — 오늘은 <b>' + deals.list.length + '종</b>이 <b>20~50%</b> 할인! (1종당 하루 ' + DEAL_LIMIT + '개 한도)</p>' +
           dealHtml +
         '</div>' +
-        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>✨ 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · 🧪 레벨업 물약 · 🎲 카드 상자 · 💫 찬란한 별빛으로 교환하세요!</p>' +
+        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>✨ 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · 🧪 물약 · 🎲 카드 상자 · 💎 은하옥 주머니로 교환하세요! <span class="shop-note-dim">💫 찬란한 별빛은 S급 이상 뽑기로만 획득할 수 있어요.</span></p>' +
         '<p class="shop-sub-head">🎫 티켓 교환 <span>(15일마다 각 ' + SHOP_LIMIT + '장)</span></p>' +
         ticketRows +
         '<p class="shop-sub-head">🧪 아이템 <span>· 별빛 잔광으로 바로 구매</span></p>' +
         itemRows +
-        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
+        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · 🔄 표시된 상품(🎲 A/S급 상자 · 💎 은하옥 주머니 · ⚡ 특급 물약)은 주기별 구매 횟수가 정해져 있고, 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
       '</div>';
     $$('[data-ember]', body).forEach(function (b) {
       b.addEventListener('click', function () { buyEmberTicket(b.dataset.ember, body); });
@@ -8149,6 +8238,11 @@
     renderSupporterStage();
     logActivity('pull', '🌠 전용 서포터 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
+    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 서포터 */
+    postLiveAnnounce(res.results.map(function (r) {
+      var s = r.supporter || E.supporterById(r.supporterId);
+      return { grade: r.grade, name: (s && s.name) || r.supporterId || '전용 서포터' };
+    }), 'supporter');
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
     showSupporterResults(res.results, count);
@@ -8424,7 +8518,8 @@
   var supportersMap = {};            // 🌠 등록된 전용 서포터 원본
   var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
-  var rerunId = null;           // /gacha/config/rerunCardId (null 이면 복각 배너 잠김)
+  var rerunIds = [];             // 🔁 /gacha/config/rerunCardIds (최대 3명)
+  var rerunTarget = null;        // 🔁 이 기기에서 선택된 복각 대상 (state.rerunPick)
   var patchNotesData = null;    // /gacha/config/patchNotes (null 이면 코드 기본값)
   var pnDraft = null;           // 관리자 편집 중인 패치노트 사본
   var pnMode = 'form';          // 관리자 편집 모드: 'form' | 'text'
@@ -8458,6 +8553,7 @@
       fit: fit === 'cover' ? null : fit,
       custom: true,
       offBanner: !!rec.offBanner,
+      inGacha: rec.inGacha !== false,
       position: POS_KEYS[rec.position] ? rec.position : null,
       stats: normStats(rec.stats)
     };
@@ -8489,6 +8585,8 @@
       var o = cardOverrides[c.id];
       if (o && typeof o === 'object' && !Array.isArray(o)) {
         c.deleted = (o.deleted === true);
+        /* 🎰 뽑기 등장 ON/OFF — 기본 true (관리자가 false 로 끈 카드만 제외) */
+        c.inGacha = (o.inGacha === false) ? false : true;
         // offBanner: 명시적 true/false 가 있으면 그것을, 없으면 카드 자체 기본값 유지
         c.offBanner = (o.offBanner === true) ? true : ((o.offBanner === false) ? false : !!d.offBanner);
         c.grade = ORDER.indexOf(o.grade) >= 0 ? o.grade : d.grade;
@@ -8508,6 +8606,7 @@
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         c.stats = d.stats || null;
         c.position = POS_KEYS[d.position] ? d.position : null;
+        c.inGacha = true;
       }
     });
 
@@ -8654,6 +8753,24 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '👤 프로필 편집 · 🛍️ 상점 한도 상품 · 🔥 오늘의 특가 로테이션 위젯 · 📢 실시간 뽑기 알림 · 🟢 접속자 · 🔁 복각 3인 선택 · ⏰ 자동 전환 예약',
+      items: [
+        { title: '👤 내 프로필 편집 — 닉네임 · 아바타 · 한줄 소개', text: '<b>👤 내 프로필</b>에서 <b>✏️ 프로필 편집</b>을 누르면 <b>닉네임</b>(2~12자) · <b>한줄 소개·칭호</b>(40자) · <b>아바타</b>를 직접 바꿀 수 있어요 · 아바타는 <b>🔤 이니셜 + 6가지 색</b> 또는 <b>🖼 보유한 카드 일러스트</b> 중 선택 · 저장하면 <b>상단 계정 칩 · 친구 목록 · 자랑 피드 · 친구 대결 화면</b>에 즉시 반영되고 서버(<code>state.profile</code> · <code>/gacha/profiles</code>)에 저장됩니다' },
+        { title: '🛍️ 별빛 잔광 상점 — 구매 한도 상품 추가', text: '티켓 · 물약 · 카드 상자 외에 <b>한도가 정해진 상품</b>이 늘었어요 · <b>🎲 랜덤 A급 카드 상자</b>(A급 확정 · 15일 2회) · <b>🎲 랜덤 S급 카드 상자</b>(S급 확정 · 15일 1회) · <b>⚡ 특급 경험치 물약</b>(+4,800 · 15일 2회) · <b>💎 은하옥 주머니</b>(+500 · 15일 3회) · 각 상품에 <b>🔄 이번 주기 0/2</b> 처럼 사용량이 표시되고 한도를 다 쓰면 <b>한도 소진</b>으로 잠깁니다(15일마다 리셋) · 특가로 사도 <b>같은 주기 한도</b>를 함께 써서 재화가 무한 증식하지 않아요' },
+        { title: '💫 찬란한 별빛은 이제 판매하지 않아요', text: '상점 · 오늘의 특가에서 <b>찬란한 별빛</b> 상품을 제거했습니다 · <b>찬란한 별빛은 오직 S급 이상 뽑기</b>로만 획득할 수 있어요 (S +4 · SS +8 · SSS +16 · SSS+ +40)' },
+        { title: '🔥 오늘의 특가 로테이션 위젯', text: '🏠 홈 로비 우측 하단에 <b>🔥 오늘의 특가</b> 미니 카드가 생겼어요 · 오늘의 특가 상품이 <b>4.5초마다 부드럽게 다음 상품으로 넘어가며</b> 할인율 · 가격 · 남은 수량 · 자정까지 남은 시간을 보여줍니다 · 카드를 누르면 <b>상점의 오늘의 특가</b>로 바로 이동하고, <b>✕</b>를 누르면 오늘 하루 숨겨져요 · 모달 · 가이드 · 배틀 중에는 자동으로 숨김' },
+        { title: '🎟️ 쿠폰 입력을 홈 로비로', text: '숨어 있던 <b>쿠폰(충전 코드) 입력</b>을 🏠 홈 로비의 <b>🎟️ 쿠폰 입력</b> 카드로 꺼냈어요 · 누르면 바로 코드 입력 탭이 열립니다 (상점 안의 충전 코드 탭도 그대로)' },
+        { title: '🎓 튜토리얼 다시보기', text: '홈 로비에 <b>🎓 튜토리얼 다시보기</b> 카드가 생겼어요 · 이미 가이드를 끝낸 유저도 언제든 처음부터 최신 가이드 투어를 다시 볼 수 있습니다' },
+        { title: '📢 실시간 대박 뽑기 알림', text: '누군가 <b>SSS · SSS+</b>(카드 · 전용 서포터)를 뽑으면 접속 중인 모든 유저 화면 <b>상단에 알림 배너</b>가 내려옵니다 — <b>✨ 닉네임님이 SSS+ 카드명을(를) 뽑았습니다!</b> · 5초 뒤 부드럽게 사라지고 <b>✕</b>로 닫을 수 있어요 · 앱을 켠 뒤 새로 들어온 뽑기만 알리고(과거 기록은 알리지 않음), 내 카드 공개 연출 중에는 잠시 미뤘다가 보여줍니다' },
+        { title: '🟢 실시간 접속자 수', text: '화면 왼쪽 아래에 <b>🟢 N명 접속 중</b> 배지가 생겼어요 · 20초마다 하트비트를 보내고 <b>최근 60초 이내</b> 활동한 유저만 셉니다 · 배지를 누르면 <b>지금 접속 중인 유저 목록</b>을 볼 수 있고, 탭을 닫으면 바로 목록에서 빠집니다' },
+        { title: '🔁 복각 최대 3명 · 유저가 고르는 복각 뽑기', text: '<b>👑 편집 → ⭐ 픽업·복각·종료</b>에서 복각 캐릭터를 <b>최대 3명</b>까지 설정할 수 있어요 · 유저는 <b>🌠 도약 → 🔁 복각</b> 배너에서 1~3명 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하면 그 캐릭터가 확률 UP 대상이 됩니다 · 규칙은 ⭐픽업과 같은 <b>SSS+ 등장 시 50% 픽뚫 · 실패하면 다음은 확천(선택 캐릭터 100%)</b>, 픽업 티켓·천장 공유' },
+        { title: '⏰ 픽업 기간 종료 시 자동 전환 예약 (관리자)', text: '⭐ 픽업 종료 시각이 지나면 <b>다음 픽업 캐릭터 · 다음 종료 일시 · 다음 복각 캐릭터</b>로 자동 전환되도록 예약할 수 있어요 · 전환은 <b>종료 시각 기준 1회만</b> 실행되어 중복 전환되지 않고, Firebase <code>/gacha/config/pickupSchedule</code>에 저장되어 모든 유저 화면에 즉시 새 픽업이 표시됩니다 · 👑 Singmingee 전용' },
+        { title: '🎰 카드별 「뽑기 등장 ON/OFF」 (관리자)', text: 'E~SSS+ 모든 카드마다 <b>🎰 뽑기 등장</b> 토글이 생겼어요 · 끄면 그 카드는 <b>도감·보유 카드에는 그대로 남고 뽑기(픽업·복각·상시·일반 등급)에서만 나오지 않습니다</b> · 설정은 <code>/gacha/cardOverrides/{id}.inGacha</code>에 저장되고, 한 등급의 카드가 모두 OFF가 되어도 안전하게 다른 등급/카드로 대체됩니다 · 👑 Singmingee 전용' },
+        { title: '🎓 가이드 · 자산 v88', text: '홈 로비에서 <b>🎓 튜토리얼 다시보기</b>로 최신 가이드를 언제든 다시 볼 수 있고, 모든 스크립트/스타일 자산을 <b>v88</b>로 올렸습니다 — 새로고침만 하면 바로 적용됩니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🏠 홈 로비 · 📅 출석 보상 · 🌟 별빛 1,600 픽뚫 SSS+ · ✨ 잔광 상점 확장 + 🔥 오늘의 특가 · 🧪 카드 레벨업 · ⚔️ 배틀 터치 버그 수정',
       items: [
         { title: '🏠 홈 로비(허브) — 이제 게임에 들어오면 홈부터', text: '로그인 → ✨ 타이틀(클릭하여 게임 시작) → <b>🏠 홈 로비</b>로 들어옵니다 · 복잡한 작은 버튼 대신 <b>큰 카드</b>로 핵심 기능만 모았어요 — 🌠 도약(뽑기) · 🎮 돈 벌기 · 🛡️ 파티 편성 · 📖 도감·강화·레벨업 · 🛍️ 상점 교환 · 📅 출석 보상 · 🏅 커뮤니티(업적·친구·자랑·우편) · 카드를 누르면 바로 열리고, 🌠 도약을 누르면 <b>지금의 뽑기 화면 그대로</b> 들어갑니다 · 상단 🏠 홈 버튼으로 언제든 복귀' },
@@ -8940,12 +9057,22 @@
   function loadCardConfig() {
     return FB.get('/config').then(function (cfg) {
       applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
-      rerunId = (cfg && typeof cfg.rerunCardId === 'string' && E.BY_ID[cfg.rerunCardId]) ? cfg.rerunCardId : null;
-      if (E.setRerun) E.setRerun(rerunId);
+      /* 🔁 복각 캐릭터 — 최대 3명 (새 형식 rerunCardIds 우선 · 옛 단일 rerunCardId 하위 호환) */
+      var idsRaw = cfg ? cfg.rerunCardIds : null;
+      var rArr = [];
+      if (Array.isArray(idsRaw)) rArr = idsRaw.slice();
+      else if (idsRaw && typeof idsRaw === 'object') rArr = Object.keys(idsRaw).filter(function (k) { return !!idsRaw[k]; });
+      if (!rArr.length && cfg && typeof cfg.rerunCardId === 'string') rArr = [cfg.rerunCardId];
+      rerunIds = rArr.filter(function (id) { return typeof id === 'string' && E.BY_ID[id]; }).slice(0, 3);
+      rerunTarget = (state.rerunPick && rerunIds.indexOf(state.rerunPick) >= 0) ? state.rerunPick : (rerunIds[0] || null);
+      if (E.setRerunList) E.setRerunList(rerunIds, rerunTarget);
+      else if (E.setRerun) E.setRerun(rerunTarget);
       supporterPickupId = (cfg && typeof cfg.supporterPickupId === 'string' && cfg.supporterPickupId) ? cfg.supporterPickupId : null;
       if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
+      pickupSchedule = (cfg && cfg.pickupSchedule && typeof cfg.pickupSchedule === 'object') ? cfg.pickupSchedule : null;
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
+      checkPickupSchedule();
       if (curBanner === 'rerun') renderBanner();
       return cfg;
     }, function () { return null; });
@@ -9055,45 +9182,132 @@
         '<input type="datetime-local" id="end-' + r[0] + '" value="' + toLocalInput(bannerEnds[r[0]]) + '">' +
         '<button class="mini-btn" type="button" data-endclear="' + r[0] + '">비우기</button></label>';
     }).join('');
-    return '<h3 class="sub-h" style="margin-top:20px">🔁 복각 픽업 캐릭터 <span class="cnt-pill">' + (rc ? esc(rc.name) : '미지정') + '</span></h3>' +
-      '<div class="codes-note">🔁 <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 고르세요. ⭐ 픽업과 같은 <b>픽업 티켓</b>을 쓰고 <b>80 소프트 피티 ~ 160 확정 · 50:50 확천</b>을 <b>⭐ 픽업과 공유</b>해요. 지정하지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardId</code> <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+    return '<h3 class="sub-h" style="margin-top:20px">🔁 복각 캐릭터 (최대 3명) <span class="cnt-pill" id="rerunCount">' + rerunDraft.length + ' / 3명</span></h3>' +
+      '<div class="codes-note">🔁 <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 <b>최대 3명</b>까지 고르세요 (누르면 선택/해제). 유저는 복각 배너에서 이 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하고, 뽑기 규칙은 ⭐픽업과 같은 <b>50% 픽뚫 · 실패 시 다음 SSS+ 확천</b>입니다 (픽업 티켓 · 천장 공유). 하나도 고르지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardIds</code> <span class="ce-owner">👑 Singmingee 전용</span></div>' +
       '<div class="pickup-grid" id="rerunGrid"></div>' +
-      '<div class="p-actions"><button class="ghost-btn sm" id="btnRerunClear" type="button">🔁 복각 해제</button></div>' +
+      '<div class="p-actions"><button class="solid-btn sm" id="btnRerunSave" type="button">🔁 복각 저장</button><button class="ghost-btn sm" id="btnRerunClear" type="button">🔁 복각 전체 해제</button></div>' +
       '<h3 class="sub-h" style="margin-top:22px">⏳ 배너 종료 시간 <span class="cnt-pill">1초 카운트다운</span></h3>' +
       '<div class="codes-note">배너 제목 위에 <b>⏳ OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>⏰ 종료됨</b>. <code>/gacha/config/bannerEnds</code></div>' +
       '<div class="end-grid">' + rows + '</div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="btnEndSave" type="button">⏳ 종료 시간 저장</button><button class="ghost-btn sm" id="btnEndClear" type="button">초기화(전체)</button></div>' +
+      scheduleAdminHtml(ss) +
       '<p class="social-msg" id="bannerMsg"></p>';
   }
 
+  /* ── ⏰ 다음 픽업 자동 전환 예약 (관리자) ── */
+  var rerunDraft = [];
+  function scheduleAdminHtml(ss) {
+    var sc = pickupSchedule || null;
+    var cur = (E.pickupCard && E.pickupCard()) || null;
+    var opts = '<option value="">— 선택 안 함 —</option>' + ss.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (sc && sc.pickupId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.grade) + ')</option>';
+    }).join('');
+    var rOpts = '<option value="">— 선택 안 함 —</option>' + ss.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (sc && sc.rerunId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.grade) + ')</option>';
+    }).join('');
+    var nowEnd = Number(bannerEnds.pickup) || 0;
+    var status = sc && Number(sc.at)
+      ? ('⏳ <b>' + new Date(Number(sc.at)).toLocaleString('ko-KR') + '</b> 에 ⭐ <b>' + esc(((E.BY_ID[sc.pickupId] || {}).name) || (sc.pickupId || '현재 픽업 유지')) + '</b> (으)로 전환' +
+         (Number(sc.pickupEndsAt) ? ' · 새 종료 ' + esc(new Date(Number(sc.pickupEndsAt)).toLocaleString('ko-KR')) : ' · 새 종료 없음(상시)') +
+         (sc.rerunId ? ' · 복각 → ' + esc(((E.BY_ID[sc.rerunId] || {}).name) || sc.rerunId) : ''))
+      : '예약 없음 — 종료 시각이 지나면 현재 픽업이 그대로 유지됩니다.';
+    return '<h3 class="sub-h" style="margin-top:22px">⏰ 다음 픽업 자동 전환 예약 <span class="cnt-pill">' + (sc && Number(sc.at) ? '예약됨' : '없음') + '</span></h3>' +
+      '<div class="codes-note">⭐ <b>현재 픽업 종료 시각</b>(아래 ⏳ 종료 시간의 메인 픽업)이 지나면, 여기 예약한 <b>다음 픽업 캐릭터 · 다음 종료 일시</b>가 자동으로 현재 픽업으로 승격되고 Firebase <code>/gacha/config/banner</code>에 반영되어 <b>모든 유저 화면에 즉시</b> 새 픽업이 표시됩니다. 전환은 <b>종료 시각 기준 1회만</b> 실행됩니다. <code>/gacha/config/pickupSchedule</code> <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<p class="sch-now">현재 예약 · ' + status + '</p>' +
+      '<div class="sch-grid">' +
+        '<label class="ce-f">다음 픽업 캐릭터<select id="schPick">' + opts + '</select></label>' +
+        '<label class="ce-f">다음 픽업 종료 일시<input type="datetime-local" id="schEnd" value="' + (sc && Number(sc.pickupEndsAt) ? toLocalInput(Number(sc.pickupEndsAt)) : '') + '"></label>' +
+        '<label class="ce-f">다음 복각 캐릭터 (선택)<select id="schRerun">' + rOpts + '</select></label>' +
+      '</div>' +
+      (nowEnd > Date.now()
+        ? '<p class="sch-note">전환 기준 시각 · <b>' + esc(new Date(nowEnd).toLocaleString('ko-KR')) + '</b> (현재 ⭐ 픽업 종료)</p>'
+        : '<p class="sch-note is-warn">⚠️ 현재 ⭐ 메인 픽업 종료 시간이 비어 있어 예약할 수 없어요 — 먼저 위 ⏳ 종료 시간에서 <b>⭐ 메인 픽업</b>을 설정하고 저장해 주세요.</p>') +
+      '<div class="p-actions"><button class="solid-btn sm" id="schSave" type="button"' + (nowEnd > Date.now() ? '' : ' disabled') + '>⏰ 자동 전환 예약 저장</button>' +
+        '<button class="ghost-btn sm" id="schClear" type="button"' + (sc && Number(sc.at) ? '' : ' disabled') + '>예약 취소</button></div>';
+  }
+
   function bindBannerAdmin(box) {
-    var rc = rerunOpen() ? E.rerunCard() : null;
     var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
     var grid = $('#rerunGrid', box);
-    if (grid) {
+    function paintRerunGrid() {
+      if (!grid) return;
+      grid.innerHTML = '';
       ss.forEach(function (c) {
-        var on = !!(rc && rc.id === c.id);
+        var on = rerunDraft.indexOf(c.id) >= 0;
         var item = document.createElement('div');
         item.className = 'pickup-item' + (on ? ' is-on' : '');
         item.appendChild(buildCard(c, {}));
         var b = document.createElement('button');
         b.type = 'button';
         b.className = (on ? 'ghost-btn sm' : 'solid-btn sm') + ' pickup-btn';
-        b.textContent = on ? '✓ 복각 중' : '🔁 복각으로 설정';
-        b.disabled = on;
-        b.addEventListener('click', function () { changeRerun(c.id, $('#bannerMsg', box)); });
+        b.textContent = on ? '✓ 복각 선택 (' + (rerunDraft.indexOf(c.id) + 1) + ')' : '🔁 복각으로 선택';
+        b.addEventListener('click', function () {
+          var i = rerunDraft.indexOf(c.id);
+          if (i >= 0) rerunDraft.splice(i, 1);
+          else if (rerunDraft.length >= 3) { var m = $('#bannerMsg', box); if (m) m.textContent = '복각 캐릭터는 최대 3명까지 선택할 수 있어요.'; return; }
+          else rerunDraft.push(c.id);
+          var cnt = $('#rerunCount', box); if (cnt) cnt.textContent = rerunDraft.length + ' / 3명';
+          paintRerunGrid();
+        });
         item.appendChild(b);
         grid.appendChild(item);
       });
     }
+    paintRerunGrid();
+    var rsave = $('#btnRerunSave', box);
+    if (rsave) rsave.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      var arr = rerunDraft.slice(0, 3);
+      var jobs = [FB.put('/config/rerunCardIds', arr)];
+      if (arr.length) jobs.push(FB.put('/config/rerunCardId', arr[0]));
+      else jobs.push(FB.del('/config/rerunCardId'));
+      Promise.all(jobs).then(function () {
+        rerunIds = arr.slice();
+        rerunTarget = (state.rerunPick && arr.indexOf(state.rerunPick) >= 0) ? state.rerunPick : (arr[0] || null);
+        if (E.setRerunList) E.setRerunList(rerunIds, rerunTarget);
+        renderBanner(); renderStatus();
+        toast(arr.length ? ('🔁 복각 캐릭터 ' + arr.length + '명을 저장했어요.') : '🔁 복각을 전체 해제했어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
     var clearBtn = $('#btnRerunClear', box);
     if (clearBtn) clearBtn.addEventListener('click', function () {
-      FB.del('/config/rerunCardId').then(function () {
-        rerunId = null; if (E.setRerun) E.setRerun(null);
+      var msg = $('#bannerMsg', box);
+      Promise.all([FB.del('/config/rerunCardIds'), FB.del('/config/rerunCardId')]).then(function () {
+        rerunIds = []; rerunTarget = null; rerunDraft = [];
+        if (E.setRerunList) E.setRerunList([], null);
         renderBanner(); renderStatus();
-        toast('🔁 복각 픽업을 해제했어요.', 'gold');
+        toast('🔁 복각 픽업을 전체 해제했어요.', 'gold');
         refreshAdminKeepScroll();
-      }, function () { var m = $('#bannerMsg', box); if (m) m.textContent = '서버에 연결할 수 없어요.'; });
+      }, function () { if (msg) msg.textContent = '서버에 연결할 수 없어요.'; });
+    });
+    /* ⏰ 자동 전환 예약 */
+    var schSave = $('#schSave', box);
+    if (schSave) schSave.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      var at = Number(bannerEnds.pickup) || 0;
+      if (!at || at <= Date.now()) { if (msg) msg.textContent = '먼저 ⭐ 메인 픽업 종료 시간을 미래로 설정해 주세요.'; return; }
+      var pickId = ($('#schPick', box) || {}).value || '';
+      var endRaw = ($('#schEnd', box) || {}).value || '';
+      var endTs = endRaw ? Date.parse(endRaw) : 0;
+      if (!isFinite(endTs) || endTs < 0) endTs = 0;
+      var rerunNext = ($('#schRerun', box) || {}).value || '';
+      var payload = { at: at, pickupId: pickId, pickupEndsAt: endTs, rerunId: rerunNext, setAt: Date.now() };
+      schSave.disabled = true;
+      FB.put('/config/pickupSchedule', payload).then(function () {
+        pickupSchedule = payload;
+        toast('⏰ 자동 전환 예약을 저장했어요 — ' + new Date(at).toLocaleString('ko-KR') + ' 에 적용됩니다.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { schSave.disabled = false; if (msg) msg.textContent = '예약을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
+    var schClear = $('#schClear', box);
+    if (schClear) schClear.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      FB.del('/config/pickupSchedule').then(function () {
+        pickupSchedule = null;
+        toast('⏰ 자동 전환 예약을 취소했어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '예약을 취소하지 못했어요.'; });
     });
     $$('[data-endclear]', box).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -9134,28 +9348,11 @@
     });
   }
 
-  function changeRerun(id, msgEl) {
-    var card = E.BY_ID[id];
-    if (!card) return;
-    if (card.grade !== 'SSS+') {
-      if (msgEl) msgEl.textContent = '복각은 SSS+ 등급 카드만 설정할 수 있어요.';
-      return;
-    }
-    if (msgEl) msgEl.textContent = '';
-    FB.put('/config/rerunCardId', id).then(function () {
-      rerunId = id; if (E.setRerun) E.setRerun(id);
-      renderBanner(); renderStatus();
-      toast('🔁 복각 픽업을 "' + card.name + '"(으)로 설정했어요.', 'gold');
-      refreshAdminKeepScroll();
-    }, function () {
-      if (msgEl) msgEl.textContent = '변경하지 못했어요. 서버 연결을 확인해 주세요.';
-    });
-  }
-
   /* ── 탭 2: 현재 픽업 캐릭터 ── */
   function renderPickupTab(box) {
     var cur = E.pickupCard ? E.pickupCard() : null;
     var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
+    rerunDraft = (rerunIds || []).slice(0, 3);
     box.innerHTML =
       '<div class="codes-note">메인 배너에 크게 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>160뽑 확천</b>의 대상이 되며, Firebase <code>/gacha/config/pickupCardId</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
       '<div class="pickup-current">' +
@@ -9491,6 +9688,7 @@
             (isPick
               ? '<span class="ce-pick is-on">⭐ 현재 픽업</span>'
               : '<button class="ghost-btn sm ce-pick" data-ce-pick="' + esc(c.id) + '" type="button">⭐ 현재 픽업으로 설정</button>') +
+            '<button class="ghost-btn sm ce-gacha' + (c.inGacha !== false ? ' is-on' : '') + '" data-ce-gacha="' + esc(c.id) + '" type="button" title="끄면 이 카드가 모든 뽑기(픽업 · 복각 · 상시 · 일반 등급)에서 나오지 않아요. 숨기지 않고 뽑기에서만 빼고 싶을 때 사용하세요.">🎰 뽑기 등장 ' + (c.inGacha !== false ? 'ON' : 'OFF') + '</button>' +
             (c.grade === 'SSS+'
               ? '<button class="ghost-btn sm ce-offb' + (c.offBanner ? ' is-on' : '') + '" data-ce-offb="' + esc(c.id) + '" type="button" title="켜면 이 카드가 SSS+ 픽뚫(상시) 풀에 포함됩니다. 끄면(기본) 현재 픽업만 등장.">🎲 픽뚫(상시) 풀 포함 ' + (c.offBanner ? 'ON' : 'OFF') + '</button>'
               : '') +
@@ -9567,6 +9765,9 @@
       var offBanner = (opts && opts.offBanner !== undefined)
         ? !!opts.offBanner
         : ((cur.offBanner === true) ? true : ((cur.offBanner === false) ? false : defOff));
+      /* 🎰 뽑기 등장 — 기본 ON, 끈 경우에만 false 로 기록 */
+      var defInGacha = !(CARD_DEFAULTS[id] && CARD_DEFAULTS[id].inGacha === false);
+      var inGacha = (opts && opts.inGacha !== undefined) ? !!opts.inGacha : (cur.inGacha !== false);
       var statsHost = $('[data-stats="ce_' + id + '"]', body);
       var customStats = (opts && opts.stats !== undefined) ? opts.stats : readStatsInputs(statsHost);
       var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
@@ -9579,13 +9780,14 @@
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
       // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
       if (grade === 'SSS+' && offBanner !== defOff) rec.offBanner = offBanner;
+      if (inGacha !== defInGacha) rec.inGacha = inGacha;
       return rec;
     }
 
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && !rec.stats && !rec.position);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && !rec.stats && !rec.position);
       var op;
       if (isDefault) {
         delete cardOverrides[id];
@@ -9647,6 +9849,18 @@
     });
     $$('[data-ce-pick]', body).forEach(function (b) {
       b.addEventListener('click', function () { changePickup(b.dataset.cePick, msg); });
+    });
+    $$('[data-ce-gacha]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceGacha;
+        var c = E.BY_ID[id];
+        if (!c) return;
+        var next = (c.inGacha === false);      // OFF → ON / ON → OFF
+        b.disabled = true;
+        commitOverride(id, buildRecord(id, { inGacha: next }), next
+          ? '🎰 "' + c.name + '" 카드를 다시 뽑기에 등장시켰어요.'
+          : '🎰 "' + c.name + '" 카드를 뽑기에서 제외했어요 (도감 · 보유 카드는 그대로).');
+      });
     });
     $$('[data-ce-offb]', body).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -10356,6 +10570,7 @@
     document.body.classList.toggle('warp-on', want === 'warp');
     if (want === 'home') renderHome();
     else { renderStatus(); renderBannerTimer(); }
+    updateDealWidget();
     if (!(opts && opts.keepScroll)) { try { window.scrollTo(0, 0); } catch (e) {} }
   }
   function showHome() { setScreen('home'); }
@@ -10424,6 +10639,10 @@
       var pend = mailPendingCount();
       mSub.innerHTML = '🏅 업적 ' + fmt(achClaimable()) + '개 수령 대기 · 👥 친구 신청 ' + fmt(incomingList().length) + ' · 📬 우편 ' + fmt(pend);
     }
+
+    /* 🔥 오늘의 특가 로테이션 위젯 · 🟢 접속자 */
+    updateDealWidget();
+    renderPresenceBadge();
   }
   /** 홈 로비 재화 알약 동기화 */
   function syncHomeMoney() {
@@ -10439,6 +10658,35 @@
     var go = $('#homeWarp'); if (go) go.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
+    var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
+    var tour = $('#homeTour'); if (tour) tour.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); startTour({ force: true }); });
+    var pbadge = $('#presenceBadge');
+    if (pbadge) pbadge.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      presencePoll();
+      openModal('online', '🟢 실시간 접속자', renderOnline);
+    });
+    var dfBody = $('#dfBody');
+    if (dfBody) dfBody.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (window.Sound) window.Sound.ui('open');
+      openShop('ember');
+    });
+    var dfClose = $('#dfClose');
+    if (dfClose) dfClose.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      try { localStorage.setItem(dealWidgetHideKey(), '1'); } catch (e) {}
+      updateDealWidget();
+      toast('오늘 하루 🔥 오늘의 특가 미니 카드를 숨겼어요. 내일 다시 나와요!');
+    });
+    var laClose = $('#liveAnnClose');
+    if (laClose) laClose.addEventListener('click', function () {
+      clearTimeout(liveAnn.timer);
+      var el = $('#liveAnn');
+      if (el) { el.hidden = true; el.classList.add('is-out'); }
+      liveAnn.busy = false;
+      liveAnnNext();
+    });
     var att = $('#homeAttend'); if (att) att.addEventListener('click', function () { openAttendance(); });
     var attNav = $('#btnHomeAttend'); if (attNav) attNav.addEventListener('click', function () { openAttendance(); });
     var hb = $('#btnHome'); if (hb) hb.addEventListener('click', function () { if (!auth.user) { showGate(); return; } showHome(); });
@@ -10447,6 +10695,533 @@
       if (ev.target && ev.target.closest && ev.target.closest('#btnLogout')) return;
       if (!auth.user) { showGate(); return; }
       openModal('profile', '👤 내 프로필', renderProfile);
+    });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  👤 내 프로필 — 닉네임 · 아바타(보유 카드/이니셜) · 한줄 소개
+   *   · state.profile 에 저장 + /gacha/profiles/{id} 로 공개 동기화
+   *   · 상단 계정 칩 · 친구 목록 · 자랑 피드 · 친구 대결 화면에 함께 반영
+   * ==================================================================== */
+  var AVATAR_COLORS = ['#ff6fb5', '#ffd166', '#7b6cff', '#5ce1b9', '#66c2ff', '#ff8f6f'];
+  var PROFILES = {};              // /gacha/profiles 캐시 { id: { nick, avatar, bio, t } }
+  var PROFILES_LOADED = false;
+
+  function myProfile() {
+    if (!state.profile || typeof state.profile !== 'object') {
+      state.profile = { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 };
+    }
+    if (!state.profile.avatar || typeof state.profile.avatar !== 'object') state.profile.avatar = { type: 'initial', cardId: '', color: '' };
+    return state.profile;
+  }
+  function myNick() {
+    var p = myProfile();
+    return (p.nick && p.nick.trim()) ? p.nick : ((auth.user && auth.user.nick) || '');
+  }
+  /** 다른 유저의 공개 프로필 — 없으면 친구 기록의 닉네임으로 폴백 */
+  function profileOf(uid, fallbackNick) {
+    if (auth.user && uid === auth.user.id) return myProfile();
+    var p = PROFILES[uid];
+    if (p && typeof p === 'object') return p;
+    return { nick: fallbackNick || uid, avatar: null, bio: '' };
+  }
+  function profileNick(uid, fallback) {
+    var p = profileOf(uid, fallback);
+    return (p && p.nick) || fallback || uid || '?';
+  }
+  /** 아바타 HTML — 아바타 설정값(닉네임 · {type,cardId,color})으로 그림 */
+  function avatarSpecHtml(nick, av, extraCls) {
+    nick = String(nick || '?');
+    av = av || {};
+    var color = (av && av.color) || '';
+    var card = (av && av.type === 'card' && av.cardId && E.BY_ID[av.cardId]) ? E.BY_ID[av.cardId] : null;
+    var src = '';
+    if (card && card.mediaType !== 'video') {
+      var srcs = artSources(card);
+      src = (srcs && srcs[0]) || '';
+    }
+    var cls = 'avatar' + (extraCls ? ' ' + extraCls : '') + (src ? ' has-art' : '');
+    var style = '--ac:' + (color || (card ? META[card.grade].color : AVATAR_COLORS[0])) + ';';
+    if (src) style += 'background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;);';
+    return '<span class="' + cls + '" style="' + style + '" title="' + esc(nick) + '">' +
+      (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()" />' : '') +
+      '<b>' + esc(nick.slice(0, 1) || '?') + '</b></span>';
+  }
+  function avatarHtml(uid, fallbackNick, extraCls) {
+    var p = profileOf(uid, fallbackNick);
+    return avatarSpecHtml(profileNick(uid, fallbackNick), (p && p.avatar) || null, extraCls);
+  }
+  /** /gacha/profiles 전체를 한 번에 읽어 친구 · 자랑 피드에 최신 닉네임/아바타를 반영 */
+  function loadProfiles(force) {
+    if (PROFILES_LOADED && !force) return Promise.resolve(PROFILES);
+    return FB.get('/profiles').then(function (map) {
+      PROFILES = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+      PROFILES_LOADED = true;
+      return PROFILES;
+    }, function () { PROFILES_LOADED = true; return PROFILES; });
+  }
+  /** 내 프로필을 서버에 공개 — alsoAccount 면 계정 닉네임도 함께 갱신 */
+  function publishProfile(alsoAccount) {
+    if (!auth.user) return Promise.resolve();
+    var p = myProfile();
+    var nick = myNick();
+    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, bio: p.bio || '', t: Date.now() };
+    PROFILES[auth.user.id] = rec;
+    var jobs = [FB.put('/profiles/' + encodeURIComponent(auth.user.id), rec).catch(function () {})];
+    if (alsoAccount) jobs.push(FB.patchUser(auth.user.id, { nick: nick }).catch(function () {}));
+    return Promise.all(jobs);
+  }
+
+  /* ── ✏️ 프로필 편집 모달 ─────────────────────────────────────────── */
+  var profDraft = null;
+  function openProfileEdit() {
+    if (!auth.user) { showGate(); return; }
+    var p = myProfile();
+    profDraft = {
+      nick: myNick(),
+      bio: p.bio || '',
+      avatar: {
+        type: (p.avatar && p.avatar.type === 'card') ? 'card' : 'initial',
+        cardId: (p.avatar && p.avatar.cardId) || '',
+        color: (p.avatar && p.avatar.color) || AVATAR_COLORS[0]
+      }
+    };
+    openModal('profileEdit', '✏️ 내 프로필 편집', renderProfileEdit);
+  }
+  function myCardsForAvatar() {
+    return E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
+      .sort(function (a, b) {
+        return rank(b.grade) - rank(a.grade) || String(a.name).localeCompare(String(b.name));
+      });
+  }
+  function renderProfileEdit(body) {
+    if (!auth.user || !profDraft) return;
+    var d = profDraft;
+    var cards = myCardsForAvatar();
+    var isCard = d.avatar.type === 'card';
+    var cardHtml = isCard ? (
+      cards.length
+        ? '<div class="pe-cards">' + cards.map(function (c) {
+            var on = d.avatar.cardId === c.id;
+            return '<button class="pe-card' + (on ? ' is-on' : '') + '" type="button" data-avcard="' + esc(c.id) + '">' +
+              thumbHtml(c) + '<b>' + esc(c.name) + '</b><i>' + esc(c.grade) + (on ? ' · 선택됨' : '') + '</i></button>';
+          }).join('') + '</div>'
+        : '<p class="empty-note">아직 보유한 카드가 없어요 — 먼저 뽑기를 해 보세요! (이니셜 아바타는 바로 쓸 수 있어요)</p>'
+    ) : (
+      '<div class="pe-colors">' + AVATAR_COLORS.map(function (col) {
+        var on = (d.avatar.color || AVATAR_COLORS[0]) === col;
+        return '<button class="pe-color' + (on ? ' is-on' : '') + '" type="button" data-avcolor="' + esc(col) + '" style="--ac:' + esc(col) + '" aria-label="아바타 색 ' + esc(col) + '">' +
+          '<span></span>' + (on ? '✓' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<p class="pe-hint">이니셜 아바타는 닉네임 첫 글자와 선택한 색으로 표시돼요.</p>'
+    );
+    var mainCard = (d.avatar.type === 'card' && d.avatar.cardId && E.BY_ID[d.avatar.cardId]) ? E.BY_ID[d.avatar.cardId] : null;
+    body.innerHTML =
+      '<div class="pe-box">' +
+        '<div class="pe-top" id="peTop">' +
+          '<span class="pe-av">' + avatarSpecHtml(d.nick || auth.user.id, d.avatar, 'lg') + '</span>' +
+          '<div class="pe-top-tx">' +
+            '<b id="pePrevNick">' + esc(d.nick || auth.user.id) + '</b>' +
+            '<i>@' + esc(auth.user.id) + '</i>' +
+            '<small id="pePrevBio">' + esc(d.bio || '한줄 소개를 넣어 나를 소개해 보세요') + '</small>' +
+            (mainCard ? '<em id="pePrevCard">🖼 ' + esc(mainCard.name) + ' 일러스트</em>' : '<em id="pePrevCard"></em>') +
+          '</div>' +
+        '</div>' +
+        '<label class="pe-f">닉네임 <span class="pe-count"><b id="peNickLen">' + String(d.nick || '').length + '</b>/12</span>' +
+          '<input id="peNick" maxlength="12" value="' + esc(d.nick || '') + '" placeholder="친구들에게 보여질 닉네임" autocomplete="off" /></label>' +
+        '<label class="pe-f">한줄 소개 · 칭호 <span class="pe-count"><b id="peBioLen">' + String(d.bio || '').length + '</b>/40</span>' +
+          '<input id="peBio" maxlength="40" value="' + esc(d.bio || '') + '" placeholder="예: 성운을 걷는 뽑기 장인 ✦" autocomplete="off" /></label>' +
+        '<div class="pe-modes">' +
+          '<button class="pe-mode' + (!isCard ? ' is-on' : '') + '" type="button" data-avmode="initial">🔤 이니셜 · 컬러</button>' +
+          '<button class="pe-mode' + (isCard ? ' is-on' : '') + '" type="button" data-avmode="card">🖼 보유 카드 일러스트</button>' +
+        '</div>' +
+        '<div class="pe-picker">' + cardHtml + '</div>' +
+        '<p class="social-msg" id="peMsg"></p>' +
+        '<div class="p-actions">' +
+          '<button class="solid-btn" id="peSave" type="button">💾 저장하기</button>' +
+          '<button class="ghost-btn" id="peCancel" type="button">취소</button>' +
+        '</div>' +
+        '<p class="pe-note">저장하면 <b>상단 계정 칩 · 친구 목록 · 자랑 피드 · 친구 대결 화면</b>에 새 닉네임과 아바타가 바로 반영되고 서버(계정)에도 저장돼요.</p>' +
+      '</div>';
+
+    var nickInp = $('#peNick', body), bioInp = $('#peBio', body);
+    function repaintPreview() {
+      var av = $('#peTop .pe-av', body);
+      if (av) av.innerHTML = avatarSpecHtml(profDraft.nick || auth.user.id, profDraft.avatar, 'lg');
+      var pn = $('#pePrevNick', body); if (pn) pn.textContent = profDraft.nick || auth.user.id;
+      var pb = $('#pePrevBio', body); if (pb) pb.textContent = profDraft.bio || '한줄 소개를 넣어 나를 소개해 보세요';
+    }
+    if (nickInp) nickInp.addEventListener('input', function () {
+      profDraft.nick = nickInp.value;
+      var l = $('#peNickLen', body); if (l) l.textContent = nickInp.value.length;
+      repaintPreview();
+    });
+    if (bioInp) bioInp.addEventListener('input', function () {
+      profDraft.bio = bioInp.value;
+      var l = $('#peBioLen', body); if (l) l.textContent = bioInp.value.length;
+      repaintPreview();
+    });
+    $$('[data-avmode]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = b.dataset.avmode === 'card' ? 'card' : 'initial';
+        if (profDraft.avatar.type === m) return;
+        profDraft.avatar.type = m;
+        if (m === 'card' && !profDraft.avatar.cardId) {
+          var c = myCardsForAvatar()[0];
+          if (c) profDraft.avatar.cardId = c.id;
+        }
+        refreshModal();
+      });
+    });
+    $$('[data-avcard]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        profDraft.avatar.type = 'card';
+        profDraft.avatar.cardId = b.dataset.avcard;
+        refreshModal();
+      });
+    });
+    $$('[data-avcolor]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        profDraft.avatar.type = 'initial';
+        profDraft.avatar.color = b.dataset.avcolor;
+        refreshModal();
+      });
+    });
+    $('#peSave', body).addEventListener('click', saveProfileDraft);
+    $('#peCancel', body).addEventListener('click', function () { openModal('profile', '👤 내 프로필', renderProfile); });
+  }
+  function saveProfileDraft() {
+    if (!auth.user || !profDraft) return;
+    var nick = String(profDraft.nick || '').replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (nick.length < 2) { toast('닉네임은 2자 이상 입력해 주세요.', 'warn'); return; }
+    if (nick.length > 12) nick = nick.slice(0, 12);
+    var bio = String(profDraft.bio || '').replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    var av = profDraft.avatar || { type: 'initial' };
+    if (av.type === 'card' && !(av.cardId && ownedCount(av.cardId))) av = { type: 'initial', cardId: '', color: av.color || AVATAR_COLORS[0] };
+    var p = myProfile();
+    p.nick = nick;
+    p.bio = bio;
+    p.avatar = { type: av.type === 'card' ? 'card' : 'initial', cardId: av.type === 'card' ? av.cardId : '', color: av.color || AVATAR_COLORS[0] };
+    p.updatedAt = Date.now();
+    auth.user.nick = nick;
+    writeSession();
+    saveState({ immediate: true });
+    renderAccount();
+    if (curScreen === 'home') renderHome();
+    publishProfile(true);
+    logActivity('profile', '👤 프로필 편집 — 닉네임 "' + nick + '"' + (bio ? ' · ' + bio : '') + (p.avatar.type === 'card' ? ' · 아바타 카드' : ' · 이니셜 아바타'),
+      { nick: nick, bio: bio, avatar: p.avatar.type });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('👤 프로필을 저장했어요! 친구 목록 · 자랑 피드에도 바로 반영됩니다.', 'gold');
+    openModal('profile', '👤 내 프로필', renderProfile);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🟢 실시간 접속자 수 — /gacha/presence 하트비트(20초) + 60초 이내만 활성
+   * ==================================================================== */
+  var presence = { beat: null, poll: null, list: {}, count: 0 };
+  function presenceBeat() {
+    if (!auth.user) return;
+    FB.put('/presence/' + encodeURIComponent(auth.user.id), { t: Date.now(), nick: myNick() || auth.user.id })
+      .catch(function () {});
+  }
+  function presenceLeave() {
+    if (!auth.user) return;
+    try {
+      fetch(FB.BASE + '/presence/' + encodeURIComponent(auth.user.id) + '.json', { method: 'DELETE', keepalive: true })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  function presencePoll() {
+    if (!auth.user) return;
+    FB.get('/presence').then(function (map) {
+      var now = Date.now(), list = {};
+      Object.keys(map || {}).forEach(function (id) {
+        var r = map[id];
+        var t = (r && typeof r === 'object') ? (Number(r.t) || 0) : (Number(r) || 0);
+        if (!t || now - t > 60000) return;
+        list[id] = { id: id, nick: (r && r.nick) || id, t: t };
+      });
+      if (auth.user) {
+        list[auth.user.id] = { id: auth.user.id, nick: myNick() || auth.user.id, t: now, me: true };
+      }
+      presence.list = list;
+      presence.count = Object.keys(list).length;
+      renderPresenceBadge();
+    }, function () {});
+  }
+  function renderPresenceBadge() {
+    var el = $('#presenceCount');
+    if (el) el.textContent = fmt(presence.count || 1);
+    var badge = $('#presenceBadge');
+    if (badge) badge.title = '🟢 실시간 접속자 ' + fmt(presence.count || 1) + '명 — 누르면 접속자 목록';
+    var hb = $('#hOnline');
+    if (hb) hb.textContent = fmt(presence.count || 1);
+  }
+  function startPresence() {
+    stopPresence();
+    if (!auth.user) return;
+    presenceBeat();
+    presencePoll();
+    presence.beat = setInterval(function () { if (!document.hidden) presenceBeat(); }, 20000);
+    presence.poll = setInterval(function () { if (!document.hidden) presencePoll(); }, 15000);
+    renderPresenceBadge();
+  }
+  function stopPresence() {
+    if (presence.beat) { clearInterval(presence.beat); presence.beat = null; }
+    if (presence.poll) { clearInterval(presence.poll); presence.poll = null; }
+    presence.list = {};
+    presence.count = 0;
+  }
+  function renderOnline(body) {
+    var now = Date.now();
+    var ids = Object.keys(presence.list || {}).sort(function (a, b) {
+      var A = presence.list[a], B = presence.list[b];
+      if (A.me !== B.me) return A.me ? -1 : 1;
+      return (B.t || 0) - (A.t || 0);
+    });
+    body.innerHTML =
+      '<div class="on-box">' +
+        '<p class="on-lead">🟢 지금 <b>' + fmt(presence.count || 1) + '명</b>이 접속 중이에요 <span>· 20초마다 하트비트 · 최근 60초 이내만 표시</span></p>' +
+        (ids.length ? '<div class="on-list">' + ids.map(function (id) {
+          var u = presence.list[id];
+          return '<div class="on-row">' + avatarHtml(id, u.nick) +
+            '<span class="on-tx"><b>' + esc(profileNick(id, u.nick)) + '</b><i>@' + esc(id) + (u.me ? ' · 나' : '') + '</i></span>' +
+            '<span class="on-live">' + (now - u.t < 25000 ? '🟢 접속 중' : '🟡 ' + fmtAgo(u.t)) + '</span></div>';
+        }).join('') + '</div>' : '<p class="empty-note">지금은 나만 접속 중이에요.</p>') +
+        '<div class="p-actions"><button class="ghost-btn" type="button" id="onRefresh">↻ 새로고침</button><button class="ghost-btn" data-close="1" type="button">닫기</button></div>' +
+      '</div>';
+    var rf = $('#onRefresh', body);
+    if (rf) rf.addEventListener('click', function () { presencePoll(); setTimeout(function () { if (currentModal && currentModal.id === 'online') refreshModal(); }, 500); });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  📢 실시간 대박 뽑기 알림 — /gacha/liveAnnouncements 폴링
+   *   · SSS · SSS+ (카드 · 서포터) 획득을 접속 중인 모두의 상단에 5초간 표시
+   *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/SSS+) 중엔 잠시 보류
+   * ==================================================================== */
+  var liveAnn = { startKey: '', primed: false, queue: [], busy: false, timer: null, poll: null, loginAt: 0 };
+  function isRevealing() {
+    var s = $('#summon'), r = $('#results'), c = $('#ssspCinema');
+    return !!(tutActive || (s && !s.hidden) || (r && !r.hidden) || (c && !c.hidden));
+  }
+  function announceGradeOk(g) { return rank(String(g || '')) >= rank('SSS'); }
+  /** 뽑기 결과 중 SSS / SSS+ 를 서버에 알림으로 올립니다 */
+  function postLiveAnnounce(results, kind) {
+    if (!auth.user || !results || !results.length) return;
+    results.forEach(function (r) {
+      if (!r || !announceGradeOk(r.grade)) return;
+      var name = r.name || (r.card && r.card.name) || (r.supporter && r.supporter.name) || '???';
+      var rec = {
+        uid: auth.user.id, nick: myNick() || auth.user.id, grade: r.grade, name: String(name).slice(0, 40),
+        cardId: r.id || r.cardId || '', kind: kind || 'card', t: Date.now()
+      };
+      try { FB.post('/liveAnnouncements', rec).catch(function () {}); } catch (e) {}
+    });
+  }
+  function liveAnnPoll() {
+    if (!auth.user || document.hidden) return;
+    FB.getQuery('/liveAnnouncements', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=12')
+      .then(function (obj) {
+        var keys = Object.keys(obj || {}).sort();
+        if (!keys.length) { liveAnn.primed = true; return; }
+        if (!liveAnn.primed) {
+          liveAnn.startKey = keys[keys.length - 1];
+          liveAnn.primed = true;
+          return;
+        }
+        var now = Date.now(), fresh = [];
+        keys.forEach(function (k) {
+          if (liveAnn.startKey && k <= liveAnn.startKey) return;
+          var r = obj[k];
+          if (!r || typeof r !== 'object') return;
+          var t = Number(r.t) || 0;
+          if (!t || now - t > 180000) return;              // 3분 지난 기록은 무시
+          if (liveAnn.loginAt && t < liveAnn.loginAt - 5000) return;   // 앱 켜기 전 기록은 표시 안 함
+          fresh.push({ key: k, uid: r.uid || '', nick: r.nick || r.uid || '누군가', grade: String(r.grade || ''), name: String(r.name || ''), kind: r.kind || 'card', me: !!(auth.user && r.uid === auth.user.id) });
+        });
+        liveAnn.startKey = keys[keys.length - 1];
+        fresh.forEach(function (it) { liveAnn.queue.push(it); });
+        if (fresh.length) liveAnnNext();
+      }, function () {});
+  }
+  function liveAnnNext() {
+    if (liveAnn.busy) return;
+    if (!liveAnn.queue.length) return;
+    var el = $('#liveAnn'), tx = $('#liveAnnTx');
+    if (!el || !tx) { liveAnn.queue = []; return; }
+    if (document.hidden) { setTimeout(liveAnnNext, 2000); return; }
+    if (isRevealing()) { setTimeout(liveAnnNext, 1500); return; }
+    var it = liveAnn.queue.shift();
+    liveAnn.busy = true;
+    tx.innerHTML = '<span class="la-kicker">📢 실시간 뽑기 알림</span>' +
+      '<span class="la-line">✨ <b>' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b> ' +
+        (it.kind === 'supporter' ? '전용 서포터 ' : '') +
+        '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(it.grade) + ' ' + esc(it.name) + '</b>' +
+        '을(를) 뽑았습니다!</span>';
+    el.hidden = false;
+    el.classList.remove('is-out');
+    clearTimeout(liveAnn.timer);
+    liveAnn.timer = setTimeout(function () {
+      el.classList.add('is-out');
+      liveAnn.timer = setTimeout(function () {
+        el.hidden = true;
+        liveAnn.busy = false;
+        liveAnnNext();
+      }, 420);
+    }, 5000);
+  }
+  function startLiveAnnouncements() {
+    stopLiveAnnouncements();
+    if (!auth.user) return;
+    liveAnn.loginAt = Date.now();
+    liveAnn.primed = false;
+    liveAnn.startKey = '';
+    liveAnn.queue = [];
+    liveAnn.busy = false;
+    liveAnnPoll();
+    liveAnn.poll = setInterval(function () { if (!document.hidden) liveAnnPoll(); }, 7000);
+  }
+  function stopLiveAnnouncements() {
+    if (liveAnn.poll) { clearInterval(liveAnn.poll); liveAnn.poll = null; }
+    clearTimeout(liveAnn.timer);
+    liveAnn.queue = [];
+    liveAnn.busy = false;
+    var el = $('#liveAnn');
+    if (el) { el.hidden = true; el.classList.add('is-out'); }
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🔥 오늘의 특가 로테이션 위젯 (홈 로비 우측 하단 · 4.5초마다 부드럽게 교체)
+   * ==================================================================== */
+  var dealWidget = { idx: 0, rot: null, tick: null };
+  function dealWidgetHideKey() { return 'ng_deal_hide_' + kstDayKey(); }
+  function dealWidgetHidden() {
+    try { return localStorage.getItem(dealWidgetHideKey()) === '1'; } catch (e) { return false; }
+  }
+  function dealWidgetDeals() {
+    return dailyDeals().list.filter(function (d) { return !!emberItemDef(d.key); });
+  }
+  function dealSlideHtml(d) {
+    var def = emberItemDef(d.key);
+    var price = dealPrice(def.price, d.disc);
+    var left = Math.max(0, DEAL_LIMIT - dealBought(d.key));
+    return '<span class="df-badge">-' + d.disc + '%</span>' +
+      '<span class="df-ic">' + def.ico + '</span>' +
+      '<span class="df-tx"><b>' + esc(def.name) + '</b>' +
+        '<i>' + EMB_ICON + ' ' + fmt(price) + ' <s>' + fmt(def.price) + '</s>' +
+        (left > 0 ? ' · 오늘 ' + left + '개 남음' : ' · 오늘 완료') + '</i></span>';
+  }
+  function dealWidgetPaint(animate) {
+    var el = $('#dfSlide'), box = $('#dealFloat');
+    if (!el || !box) return;
+    var deals = dealWidgetDeals();
+    if (!deals.length) { box.hidden = true; return; }
+    var d = deals[dealWidget.idx % deals.length];
+    var html = dealSlideHtml(d);
+    if (!animate) { el.innerHTML = html; return; }
+    el.classList.add('is-swap');
+    setTimeout(function () {
+      el.innerHTML = html;
+      el.classList.remove('is-swap');
+    }, 280);
+  }
+  function updateDealWidget() {
+    var box = $('#dealFloat');
+    if (!box) return;
+    var show = !!auth.user && curScreen === 'home' && !dealWidgetHidden() && dealWidgetDeals().length > 0;
+    box.hidden = !show;
+    if (!show) return;
+    dealWidgetPaint(false);
+    var t = $('#dfTimer');
+    if (t) t.textContent = fmtDealLeft();
+  }
+  function startDealWidget() {
+    if (dealWidget.rot) clearInterval(dealWidget.rot);
+    if (dealWidget.tick) clearInterval(dealWidget.tick);
+    dealWidget.idx = 0;
+    updateDealWidget();
+    dealWidget.rot = setInterval(function () {
+      var box = $('#dealFloat');
+      if (!box || box.hidden) return;
+      dealWidget.idx += 1;
+      dealWidgetPaint(true);
+    }, 4500);
+    dealWidget.tick = setInterval(function () {
+      var box = $('#dealFloat');
+      if (!box || box.hidden) return;
+      var t = $('#dfTimer');
+      if (t) t.textContent = fmtDealLeft();
+    }, 1000);
+  }
+
+  /* ── ⏰ 픽업 자동 전환 예약 (관리자) ─────────────────────────────────── */
+  var pickupSchedule = null;   // /gacha/config/pickupSchedule
+  var scheduleTimer = null;
+  function startScheduleWatch() {
+    if (scheduleTimer) return;
+    scheduleTimer = setInterval(function () {
+      if (!document.hidden && auth.user && schedulePending()) checkPickupSchedule();
+    }, 20000);
+  }
+  function schedulePending() {
+    return !!(pickupSchedule && Number(pickupSchedule.at) > 0);
+  }
+  /** 예약 시각이 지났고 "지금 배너 종료 시각"과 정확히 같을 때만 1회 전환 (중복 방지) */
+  function checkPickupSchedule() {
+    var sc = pickupSchedule;
+    if (!sc || !Number(sc.at)) return;
+    var now = Date.now();
+    if (now < Number(sc.at)) return;
+    if (Number(bannerEnds.pickup) !== Number(sc.at)) return;    // 이미 전환됐거나 다른 이유로 바뀜
+    var ends = { pickup: Number(sc.pickupEndsAt) || 0, rerun: Number(bannerEnds.rerun) || 0, standard: Number(bannerEnds.standard) || 0 };
+    var jobs = [];
+    if (sc.pickupId && E.BY_ID[sc.pickupId]) {
+      jobs.push(FB.put('/config/pickupCardId', sc.pickupId).then(function () { applyPickupConfig(sc.pickupId); }));
+    }
+    jobs.push(FB.put('/config/bannerEnds', ends).then(function () { applyBannerEnds(ends); }));
+    if (sc.rerunId && E.BY_ID[sc.rerunId]) jobs.push(FB.put('/config/rerunCardId', sc.rerunId).then(function () { rerunId = sc.rerunId; if (E.setRerun) E.setRerun(sc.rerunId); }));
+    Promise.all(jobs).then(function () {
+      pickupSchedule = null;
+      FB.del('/config/pickupSchedule').catch(function () {});
+      refreshPool();
+      renderBanner();
+      toast('⏰ 픽업 기간이 끝나 예약된 다음 픽업으로 자동 전환했어요!', 'gold');
+      logActivity('banner', '⏰ 픽업 자동 전환 — 예약된 다음 픽업이 적용됨');
+    }, function () {});
+  }
+
+  /* ── 🔁 복각 캐릭터 선택 줄 (유저) — 1~3명 중 뽑고 싶은 캐릭터를 클릭 ── */
+  function renderRerunPickRow(show) {
+    var row = $('#rerunPickRow');
+    if (!row) return;
+    var list = (E.rerunList ? E.rerunList() : []);
+    if (!show || !list.length) { row.hidden = true; row.innerHTML = ''; return; }
+    var cur = (E.rerunCard && E.rerunCard()) || list[0];
+    row.hidden = false;
+    row.innerHTML =
+      '<div class="rp-head"><b>🔁 복각 캐릭터 선택</b>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>50%</b> 확률 · 픽뚫 시 다음은 확천</span></div>' +
+      '<div class="rp-row">' + list.map(function (c) {
+        var on = !!(cur && cur.id === c.id);
+        return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-rpick="' + esc(c.id) + '">' +
+          '<span class="rp-art">' + thumbHtml(c) + '</span>' +
+          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i></span>' +
+        '</button>';
+      }).join('') + '</div>';
+    $$('[data-rpick]', row).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.rpick;
+        if (!id) return;
+        state.rerunPick = id;
+        rerunTarget = id;
+        if (E.setRerunTarget) E.setRerunTarget(id);
+        saveState();
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        var c = E.BY_ID[id];
+        toast('🔁 복각 대상: ' + (c ? c.name : id) + ' — SSS+ 등장 시 50% 확률로 이 캐릭터!', 'gold');
+        renderBanner(); renderStatus();
+      });
     });
   }
 
@@ -10490,6 +11265,44 @@
     openShop: function (tab) { openShop(tab || 'star'); },
     openAdmin: function (tab) { openAdmin(tab || 'supporters'); },
     tour: function () { return TOUR_STEPS.map(function (t) { return t.title; }); },
+    replayTour: function () { startTour({ force: true }); },
+    /* 👤 프로필 · 🟢 접속자 · 📢 뽑기 알림 · 🔥 특가 위젯 검증용 */
+    profile: function () { return myProfile(); },
+    myNick: function () { return myNick(); },
+    editProfile: function () { openProfileEdit(); },
+    profiles: function () { return PROFILES; },
+    setProfile: function (nick, bio, avatar) {
+      var p = myProfile();
+      if (nick != null) p.nick = String(nick).slice(0, 12);
+      if (bio != null) p.bio = String(bio).slice(0, 40);
+      if (avatar) p.avatar = avatar;
+      p.updatedAt = Date.now();
+      if (p.nick) auth.user.nick = p.nick;
+      saveState({ immediate: true });
+      renderAccount();
+      if (curScreen === 'home') renderHome();
+      publishProfile(true);
+      return p;
+    },
+    presence: function () { return { count: presence.count, list: presence.list }; },
+    presencePoll: function () { presencePoll(); },
+    openOnline: function () { presencePoll(); openModal('online', '🟢 실시간 접속자', renderOnline); },
+    liveAnn: function () { return { primed: liveAnn.primed, startKey: liveAnn.startKey, queue: liveAnn.queue.length, busy: liveAnn.busy }; },
+    pushLiveAnn: function (rec) {
+      var base = { t: Date.now(), uid: 'debug_bot', nick: '테스트봇', kind: 'card', grade: 'SSS+', name: '검증카드' };
+      if (rec) Object.keys(rec).forEach(function (k) { base[k] = rec[k]; });
+      return FB.post('/liveAnnouncements', base);
+    },
+    liveAnnPoll: function () { liveAnnPoll(); },
+    deals: function () { return dailyDeals(); },
+    itemLeft: function (key) { var d = emberItemDef(key); return d ? itemLimitLeft(d) : null; },
+    shopBought: function () { return shopCycleInfo().bought; },
+    cycleLeftMs: function () { return shopCycleInfo().remain; },
+    dealWidget: function () { var b = $('#dealFloat'); return { hidden: b ? b.hidden : null, text: $('#dfSlide') ? $('#dfSlide').textContent.replace(/\s+/g, ' ').trim() : '' }; },
+    rerun: function () { return { ids: rerunIds, target: rerunTarget, list: (E.rerunList ? E.rerunList() : []).map(function (c) { return c.id; }), card: (E.rerunCard() || {}).id || null }; },
+    pickRerun: function (id) { state.rerunPick = id; if (E.setRerunTarget) E.setRerunTarget(id); saveState(); renderBanner(); return (E.rerunCard() || {}).id || null; },
+    schedule: function () { return pickupSchedule; },
+    checkSchedule: function () { checkPickupSchedule(); },
     /* 🌀 고유 스킬 검증용 */
     skills: SK,
     skill: function (id, enh) {
@@ -10633,9 +11446,24 @@
 
   function renderAccount() {
     if (!auth.user) return;
-    $('#ucAvatar').textContent = (auth.user.nick || '?').slice(0, 1);
-    $('#ucNick').textContent = auth.user.nick;
-    $('#ucId').textContent = '@' + auth.user.id;
+    var nick = myNick();
+    var av = myProfile().avatar || {};
+    var card = (av.type === 'card' && av.cardId && E.BY_ID[av.cardId]) ? E.BY_ID[av.cardId] : null;
+    var src = (card && card.mediaType !== 'video') ? ((artSources(card) || [])[0] || '') : '';
+    var el = $('#ucAvatar');
+    if (el) {
+      el.classList.toggle('has-art', !!src);
+      if (src) {
+        el.style.background = '';
+        el.style.backgroundImage = 'url("' + src + '")';
+      } else {
+        el.style.backgroundImage = '';
+        el.style.background = 'linear-gradient(135deg,' + (av.color || '#ff6fb5') + ',#2a1b4d)';
+      }
+      el.innerHTML = '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
+    }
+    var nickEl = $('#ucNick'); if (nickEl) nickEl.textContent = nick;
+    var idEl = $('#ucId'); if (idEl) idEl.textContent = '@' + auth.user.id;
   }
 
   function showAuthTab(tab) {
@@ -10898,6 +11726,7 @@
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
     state = E.normalize(st);
+    if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
@@ -10914,6 +11743,16 @@
     ensureMailState();
     startMailsForUser();
     if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
+    startScheduleWatch();                                  // ⏰ 픽업 자동 전환 예약 감시
+    startPresence();                                       // 🟢 실시간 접속자 수
+    startLiveAnnouncements();                              // 📢 실시간 대박 뽑기 알림
+    startDealWidget();                                     // 🔥 오늘의 특가 로테이션
+    loadProfiles().then(function () {
+      if (!auth.user) return;
+      publishProfile(false);
+      if (currentModal && ['friends', 'brags', 'profile'].indexOf(currentModal.id) >= 0) refreshModal();
+      if (curScreen === 'home') renderHome();
+    });
     if (!state.totalPulls && !state.charges && !Object.keys(state.owned || {}).length) {
       // 신규 시작: 안내는 상시 뽑기 튜토리얼 오버레이에서 보여 줍니다
     } else {
@@ -11204,6 +12043,9 @@
   function logout() {
     if (auth.user) { logActivity('logout', '@' + auth.user.id + ' 로그아웃'); }
     if (auth.user) flushState();
+    presenceLeave();
+    stopPresence();
+    stopLiveAnnouncements();
     clearTimeout(pushTimer);
     auth.user = null;
     state = E.createState();

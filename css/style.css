@@ -1358,6 +1358,12 @@ button[hidden] { display: none !important; }
   border-color: rgba(255, 190, 110, .7); color: #ffe1b0;
   background: rgba(255, 170, 80, .18);
 }
+/* 🎰 뽑기 등장 ON/OFF 토글 (관리자 카드 관리) */
+.ce-gacha { white-space: nowrap; }
+.ce-gacha.is-on {
+  border-color: rgba(92, 225, 185, .6); color: #c7ffef;
+  background: rgba(40, 180, 140, .16);
+}
 
 @keyframes prismSpin { to { transform: rotate(360deg); } }
 

@@ -18,7 +18,9 @@
   var BY_ID = {};
   var BY_GRADE = {};
   var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
-  var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/rerunCardId)
+  var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (기존 단일 설정 · 하위 호환)
+  var RERUN_IDS = [];        // 🔁 복각 캐릭터 최대 3명 (/gacha/config/rerunCardIds)
+  var RERUN_TARGET = null;   // 유저가 복각 배너에서 고른 대상 카드 id (state.rerunPick)
   var SUPPORTERS = [];       // 🌠 전용 서포터(광추) 목록 (/gacha/supporters)
   var SUPP_PICKUP_ID = null; // 🌠 현재 서포터 픽업 id (/gacha/config/supporterPickupId)
 
@@ -30,17 +32,51 @@
     return f.length ? f[0] : (ss[0] || null);
   }
 
-  /* 🔁 복각 픽업 카드 — 관리자가 지정한 SSS+ 카드 (없으면 null → 복각 배너 잠김) */
-  function rerunCard() {
-    if (RERUN_ID && BY_ID[RERUN_ID] && !BY_ID[RERUN_ID].deleted && BY_ID[RERUN_ID].grade === 'SSS+') return BY_ID[RERUN_ID];
-    return null;
+  /* 🔁 복각 캐릭터 — 관리자가 지정한 복각 SSS+ 카드 (최대 3명). 없으면 null → 복각 배너 잠김 */
+  function rerunList() {
+    var out = [];
+    RERUN_IDS.forEach(function (id) {
+      var c = BY_ID[id];
+      if (c && !c.deleted && c.grade === 'SSS+' && c.inGacha !== false && out.indexOf(c) < 0) out.push(c);
+    });
+    if (!out.length) {
+      var one = RERUN_ID && BY_ID[RERUN_ID];
+      if (one && !one.deleted && one.grade === 'SSS+' && one.inGacha !== false) out.push(one);
+    }
+    return out.slice(0, 3);
   }
-
-  /** 관리자: 복각 카드 지정 (null/'' → 해제) */
-  function setRerun(id) {
-    RERUN_ID = (typeof id === 'string' && BY_ID[id] && !BY_ID[id].deleted && BY_ID[id].grade === 'SSS+') ? id : null;
-    if (global.GachaEngine) global.GachaEngine.RERUN_ID = RERUN_ID;
-    return RERUN_ID;
+  /** 현재 복각 대상 — 유저가 고른 카드가 있으면 그 카드, 없으면 첫 번째 복각 캐릭터 */
+  function rerunCard() {
+    var list = rerunList();
+    if (!list.length) return null;
+    if (RERUN_TARGET) {
+      for (var i = 0; i < list.length; i++) { if (list[i].id === RERUN_TARGET) return list[i]; }
+    }
+    return list[0];
+  }
+  /** 관리자: 복각 캐릭터 목록 설정 (최대 3명 · 기존 setRerun 단일 API 와 호환) */
+  function setRerunList(ids, target) {
+    var arr = [];
+    (Array.isArray(ids) ? ids : (ids ? [ids] : [])).forEach(function (id) {
+      var c = (typeof id === 'string') ? BY_ID[id] : null;
+      if (c && !c.deleted && c.grade === 'SSS+' && arr.indexOf(id) < 0) arr.push(id);
+    });
+    RERUN_IDS = arr.slice(0, 3);
+    RERUN_ID = RERUN_IDS[0] || null;
+    RERUN_TARGET = (typeof target === 'string' && RERUN_IDS.indexOf(target) >= 0) ? target : (RERUN_IDS[0] || null);
+    if (global.GachaEngine) {
+      global.GachaEngine.RERUN_ID = RERUN_ID;
+      global.GachaEngine.RERUN_IDS = RERUN_IDS;
+      global.GachaEngine.RERUN_TARGET = RERUN_TARGET;
+    }
+    return RERUN_IDS;
+  }
+  function setRerun(id) { return setRerunList(id ? [id] : [], null); }
+  /** 유저: 복각 타겟 선택 */
+  function setRerunTarget(id) {
+    RERUN_TARGET = (typeof id === 'string' && rerunList().some(function (c) { return c.id === id; })) ? id : RERUN_TARGET;
+    if (global.GachaEngine) global.GachaEngine.RERUN_TARGET = RERUN_TARGET;
+    return rerunCard();
   }
 
   /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 · 카드 추가/숨김 시 호출) */
@@ -94,7 +130,7 @@
   function offBannerList() {
     var pc = pickupCard();
     return (BY_GRADE['SSS+'] || []).filter(function (c) {
-      return offBannerFor(c) && !c.deleted && (!pc || c.id !== pc.id);
+      return offBannerFor(c) && pullable(c) && (!pc || c.id !== pc.id);
     });
   }
 
@@ -215,6 +251,12 @@
       cardExp: {},
       /* 🔥 오늘의 특가 — { day: 'YYYY-MM-DD', bought: { itemId: 개수 } } */
       deals: { day: '', bought: {} },
+      /* 👤 내 프로필 — 유저가 직접 편집하는 닉네임 · 아바타 · 한줄 소개
+       *   · avatar: { type: 'initial' | 'card', cardId, color } (initial → 이니셜 + 색)
+       *   · 서버 /gacha/profiles/{id} 로도 동기화되어 친구 목록 · 자랑 피드에 반영됩니다 */
+      profile: { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 },
+      /* 🔁 유저가 복각 배너에서 고른 복각 대상 카드 id (복각 캐릭터 1~3명 중 선택) */
+      rerunPick: null,
       charges: 0,              // 무료 충전 횟수
       pullByBanner: { pickup: 0, standard: 0, rerun: 0 },  // 배너별 누적 뽑기 횟수 (📊 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
@@ -306,6 +348,23 @@
       var v = Math.floor(Number(state.cardExp[id]) || 0);
       if (!(state.owned[id] > 0) || v <= 0) delete state.cardExp[id]; else state.cardExp[id] = v;
     });
+    /* 🛍️ 15일 주기 구매 한도 — 티켓 외 아이템(box_a · box_s · gem_pouch · lvup_x)도 같은 통에 쌓입니다 */
+    Object.keys(state.shopBought).forEach(function (k) {
+      if (k === 'pickup' || k === 'standard') return;
+      var n = Math.floor(Number(state.shopBought[k]) || 0);
+      if (n <= 0) delete state.shopBought[k]; else state.shopBought[k] = Math.min(99, n);
+    });
+    /* 👤 내 프로필 — 값 검증 (닉네임 1~12자 · 아바타 형식 · 소개 60자) */
+    if (!state.profile || typeof state.profile !== 'object' || Array.isArray(state.profile)) state.profile = fresh.profile;
+    var pf = state.profile;
+    pf.nick = (typeof pf.nick === 'string') ? pf.nick.trim().slice(0, 12) : '';
+    pf.bio = (typeof pf.bio === 'string') ? pf.bio.trim().slice(0, 60) : '';
+    if (!pf.avatar || typeof pf.avatar !== 'object' || Array.isArray(pf.avatar)) pf.avatar = { type: 'initial', cardId: '', color: '' };
+    if (pf.avatar.type !== 'card') pf.avatar.type = 'initial';
+    pf.avatar.cardId = (typeof pf.avatar.cardId === 'string') ? pf.avatar.cardId.slice(0, 60) : '';
+    pf.avatar.color = (typeof pf.avatar.color === 'string') ? pf.avatar.color.slice(0, 24) : '';
+    if (typeof pf.avatar.type !== 'string') pf.avatar.type = 'initial';
+    if (typeof pf.updatedAt !== 'number' || !isFinite(pf.updatedAt) || pf.updatedAt < 0) pf.updatedAt = 0;
     if (!state.deals || typeof state.deals !== 'object' || Array.isArray(state.deals)) state.deals = { day: '', bought: {} };
     if (typeof state.deals.day !== 'string') state.deals.day = '';
     if (!state.deals.bought || typeof state.deals.bought !== 'object' || Array.isArray(state.deals.bought)) state.deals.bought = {};
@@ -314,6 +373,7 @@
       if (v <= 0) delete state.deals.bought[k]; else state.deals.bought[k] = Math.min(99, v);
     });
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
+    if (typeof state.rerunPick !== 'string' || !BY_ID[state.rerunPick]) state.rerunPick = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
       if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
@@ -352,21 +412,31 @@
 
   /* ── 뽑기 ────────────────────────────────────────────────────────────── */
 
+  /* 🎰 뽑기 등장 ON 인 카드만 대상 (관리자 카드 편집에서 OFF 가능) */
+  function pullable(c) { return !!c && !c.deleted && c.inGacha !== false; }
+  function gachaCount(grade) {
+    var list = BY_GRADE[grade] || [];
+    var n = 0;
+    for (var i = 0; i < list.length; i++) { if (pullable(list[i])) n += 1; }
+    return n;
+  }
   function pickFrom(list, rng) {
     if (!list || !list.length) return null;
     return list[Math.floor(rng() * list.length) % list.length];
   }
   /* 등급에 카드가 없으면(관리자 편집 등) 활동 중인 전체 풀에서 안전하게 선택 */
   function gradeList(grade) {
-    var list = BY_GRADE[grade];
-    if (list && list.length) return list;
-    var act = POOL.filter(function (c) { return !c.deleted; });
-    return act.length ? act : POOL;
+    var list = (BY_GRADE[grade] || []).filter(pullable);
+    if (list.length) return list;
+    var act = POOL.filter(pullable);
+    if (act.length) return act;
+    var any = POOL.filter(function (c) { return !c.deleted; });
+    return any.length ? any : POOL;
   }
 
   /* 카드가 0장인 등급(예: B)이 당첨됐을 때 활성 등급으로 안전 대체 (기본 확률 비율 유지) */
   function fallbackGrade(rng) {
-    var avail = OTHER_GRADES.filter(function (g) { return BY_GRADE[g] && BY_GRADE[g].length; });
+    var avail = OTHER_GRADES.filter(function (g) { return gachaCount(g) > 0; });
     if (!avail.length) return null;
     var total = 0;
     avail.forEach(function (g) { total += BASE[g]; });
@@ -426,8 +496,8 @@
     var before = (isStd ? state.stdPity : state.pity) - 1;   // 이번 뽑기 전 누적 천장
     var forcedByPity = before + 1 >= hard;                   // 천장 도달 = 강제
     var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng, hard);
-    // 그 등급에 카드가 0장이면(관리자 편집 등) 활성 등급으로 안전하게 대체
-    if (!BY_GRADE[grade] || !BY_GRADE[grade].length) {
+    // 그 등급에 카드가 0장이면(관리자 편집 · 🎰 뽑기 OFF) 활성 등급으로 안전하게 대체
+    if (!gachaCount(grade)) {
       var alt = fallbackGrade(rng);
       if (alt) grade = alt;
     }
@@ -440,7 +510,8 @@
     var card, featured = false, guaranteedUsed = false;
 
     if (grade === 'SSS+') {
-      var pc = pickupCard();
+      var pcRaw = pickupCard();
+      var pc = pullable(pcRaw) ? pcRaw : null;          // 🎰 뽑기 OFF 카드는 픽업으로도 나오지 않음
       var spList = gradeList('SSS+');
       var offList = offBannerList();
       if (isStd) {
@@ -894,6 +965,12 @@
     offBannerFor: offBannerFor,
     pickupCard: pickupCard,
     rerunCard: rerunCard,
+    rerunList: rerunList,
+    gachaCount: gachaCount,
+    gradeList: gradeList,
+    pullable: pullable,
+    setRerunList: setRerunList,
+    setRerunTarget: setRerunTarget,
     setRerun: setRerun,
     offBannerList: offBannerList,
     stdHardPity: stdHardPity,

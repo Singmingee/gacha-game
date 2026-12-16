@@ -9,12 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=87" />
-<link rel="stylesheet" href="css/onecard.css?v=87" />
-<link rel="stylesheet" href="css/holdem.css?v=87" />
-<link rel="stylesheet" href="css/seotda.css?v=87" />
-<link rel="stylesheet" href="css/battle2.css?v=87" />
-<link rel="stylesheet" href="css/home.css?v=87" />
+<link rel="stylesheet" href="css/style.css?v=88" />
+<link rel="stylesheet" href="css/onecard.css?v=88" />
+<link rel="stylesheet" href="css/holdem.css?v=88" />
+<link rel="stylesheet" href="css/seotda.css?v=88" />
+<link rel="stylesheet" href="css/battle2.css?v=88" />
+<link rel="stylesheet" href="css/home.css?v=88" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -123,11 +123,23 @@
     <button class="nav-btn adminlog" id="btnUsersLog" type="button" hidden title="Singmingee 전용 — 유저 활동·뽑기 전체 로그"><span>📜</span>유저 로그</button>
   </nav>
   <div class="user-chip" id="userChip" title="내 프로필 열기">
-    <span class="uc-avatar" id="ucAvatar">?</span>
+    <span class="uc-avatar" id="ucAvatar"><b>?</b></span>
     <span class="uc-text"><b id="ucNick">-</b><i id="ucId">@-</i></span>
     <button class="uc-logout" id="btnLogout" type="button" title="로그아웃">로그아웃</button>
   </div>
 </header>
+
+<!-- 🟢 실시간 접속자 수 -->
+<button class="presence-badge" id="presenceBadge" type="button" title="실시간 접속자 수 — 누르면 접속자 목록">
+  <span class="pb-dot" aria-hidden="true"></span><b id="presenceCount">1</b><span class="pb-tx">명 접속 중</span>
+</button>
+
+<!-- 📢 실시간 대박 뽑기 알림 (SSS · SSS+) -->
+<div class="live-ann" id="liveAnn" hidden aria-live="polite">
+  <span class="la-spark" aria-hidden="true">✨</span>
+  <p class="la-tx" id="liveAnnTx"></p>
+  <button class="la-close" id="liveAnnClose" type="button" aria-label="알림 닫기">✕</button>
+</div>
 
 <!-- ============================ 🏠 홈 로비 (허브) ============================ -->
 <main class="home" id="homeScreen" hidden aria-label="홈 로비">
@@ -158,7 +170,7 @@
           <span class="cp-tx"><i>은하옥</i><b id="hGems">0</b></span>
         </button>
       </div>
-      <p class="hh-cap">📦 보유 카드 <b id="hCap">0</b> / 200</p>
+      <p class="hh-cap">📦 보유 카드 <b id="hCap">0</b> / 200 <span class="hh-live" title="실시간 접속자">🟢 <b id="hOnline">1</b>명 접속 중</span></p>
     </div>
     <div class="hh-feature" id="hFeature">
       <span class="hf-aura" aria-hidden="true"></span>
@@ -213,6 +225,21 @@
         <span class="hc-tx"><b>상점 교환</b><small id="hShopSub">별빛 잔광 · 찬란한 별빛 · 은하옥</small></span>
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
+      <p class="hc-menu">🔥 오늘의 특가 · ✨ 별빛 잔광 · 🌟 찬란한 별빛(SSS+) · 🎟️ 쿠폰 입력</p>
+    </div>
+    <div class="home-card coupon">
+      <button class="hc-main" id="homeCoupon" type="button">
+        <span class="hc-ic" aria-hidden="true">🎟️</span>
+        <span class="hc-tx"><b>쿠폰 입력</b><small>충전 코드 · 한 번에 바로 입력하기</small></span>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="home-card guide">
+      <button class="hc-main" id="homeTour" type="button">
+        <span class="hc-ic" aria-hidden="true">🎓</span>
+        <span class="hc-tx"><b>튜토리얼 다시보기</b><small>처음부터 최신 가이드 투어 다시 보기</small></span>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
     </div>
     <div class="home-card attend" id="homeAttend">
       <button class="hc-main" id="btnHomeAttend" type="button">
@@ -234,6 +261,16 @@
       <p class="comm-sub" id="hCommSub">업적 · 친구 신청 · 우편 알림이 여기에 표시됩니다</p>
     </div>
   </section>
+
+  <!-- 🔥 오늘의 특가 — 우측 하단 플로팅 미니 카드 (모달·배틀 중 숨김 · 닫기 가능) -->
+  <aside class="deal-float" id="dealFloat" hidden aria-label="오늘의 특가 로테이션">
+    <button class="df-close" id="dfClose" type="button" aria-label="오늘 하루 숨기기" title="오늘 하루 숨기기">✕</button>
+    <button class="df-body" id="dfBody" type="button" title="누르면 상점의 오늘의 특가로 이동">
+      <span class="df-head"><b>🔥 오늘의 특가</b><i id="dfTimer">--:--:--</i></span>
+      <span class="df-slide" id="dfSlide"></span>
+      <span class="df-foot">누르면 상점으로 →</span>
+    </button>
+  </aside>
 
   <p class="home-foot">
     <button class="text-btn" id="btnGuide" type="button">🎓 가이드 다시 보기</button>
@@ -364,6 +401,9 @@
         </div>
         <div class="hero-art" id="heroArt" aria-label="픽업 캐릭터 일러스트"></div>
       </div>
+
+      <!-- 🔁 복각 캐릭터 1~3명 — 유저가 뽑고 싶은 복각 캐릭터를 선택 -->
+      <div class="rerun-pick" id="rerunPickRow" hidden></div>
 
       <!-- 하단 바: 왼쪽 📊 기록 · ? 확률표 / 오른쪽 1회 · 10회 뽑기 -->
       <div class="hero-actions">
@@ -538,17 +578,17 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=87"></script>
-<script src="data/skills.js?v=87"></script>
-<script src="js/gacha.js?v=87"></script>
-<script src="js/fb.js?v=87"></script>
-<script src="js/app.js?v=87"></script>
-<script src="js/party.js?v=87"></script>
-<script src="js/btteam.js?v=87"></script>
-<script src="js/pvp.js?v=87"></script>
-<script src="js/onecard.js?v=87"></script>
-<script src="js/holdem.js?v=87"></script>
-<script src="js/seotda.js?v=87"></script>
-<script src="js/sound.js?v=87"></script>
+<script src="data/pool.js?v=88"></script>
+<script src="data/skills.js?v=88"></script>
+<script src="js/gacha.js?v=88"></script>
+<script src="js/fb.js?v=88"></script>
+<script src="js/app.js?v=88"></script>
+<script src="js/party.js?v=88"></script>
+<script src="js/btteam.js?v=88"></script>
+<script src="js/pvp.js?v=88"></script>
+<script src="js/onecard.js?v=88"></script>
+<script src="js/holdem.js?v=88"></script>
+<script src="js/seotda.js?v=88"></script>
+<script src="js/sound.js?v=88"></script>
 </body>
 </html>
