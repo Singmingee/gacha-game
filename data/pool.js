@@ -16,9 +16,9 @@
  *       mediaType: 'video' 를 넣으면 img 경로의 mp4/webm 을 카드에서
  *                  <video autoplay loop muted playsinline> 로 재생합니다.
  *                  예) { id:'sssp_vid_01', grade:'SSS+', mediaType:'video',
- *                        img:'assets/cards/sssp_vid_01.mp4', fit:'contain' }
+ *                        img:'assets/cards/sssp_vid_01.mp4' }
  *       fit      : 'contain' 이면 카드 영역 안에 원본 비율 그대로(레터박스),
- *                  없으면 카드 영역을 꽉 채웁니다(cover).
+ *                  없으면 카드 영역을 꽉 채웁니다(cover · 동영상 기본값).
  *
  *  2) 확률 조정  →  RATES 배열 (합계 100)
  *  3) 천장/비용  →  GAME_CONFIG
@@ -102,7 +102,7 @@
      *  · sssp_vid_01 = 동영상 카드(mp4 · 1280×720 · 2초 · 0.35MB) — 픽뚫 풀이 아닌 일반 SSS+ */
     { id: 'sssp_01', name: '안경 쓴 천재 마법사', title: '황태자가 되기 싫습니다', grade: 'SSS+', featured: true, img: 'assets/cards/sssp_01.jpg' },
     { id: 'sssp_02', name: '북부대공의 반려용', title: '되기로 했습니다', grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
-    { id: 'sssp_vid_01', name: '스위스 후드 댄스 듀오', title: '하얀 스튜디오 위 2초의 합', grade: 'SSS+', featured: false, offBanner: false, mediaType: 'video', img: 'assets/cards/sssp_vid_01.mp4', fit: 'contain' },
+    { id: 'sssp_vid_01', name: '스위스 후드 댄스 듀오', title: '하얀 스튜디오 위 2초의 합', grade: 'SSS+', featured: false, offBanner: false, mediaType: 'video', img: 'assets/cards/sssp_vid_01.mp4' },
 
     /* SSS+ · 픽뚫(상시) 한정 6장 */
     { id: 'sssp_off_01', name: '워터밤 하트 장인', title: '무대 위 땀과 손가락 하트', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_01.jpg', fit: 'contain' },
