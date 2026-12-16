@@ -297,6 +297,32 @@
   border: 1px solid rgba(150, 170, 255, .35);
 }
 .ocg-opp-cards b { margin-left: 5px; font-family: var(--font-disp); font-size: 13px; color: #ffd166; }
+
+/* 🎨 상대가 장착한 카드 스킨 — 미니 손패 뒷면 · 좌석 썸네일 · 등급 배지 */
+.ocg-mini-back.has-skin {
+  background-image:
+    linear-gradient(160deg, rgba(8, 10, 24, .3), rgba(6, 8, 18, .55)),
+    var(--ocbg);
+  background-size: cover, cover; background-position: center, center; background-repeat: no-repeat;
+  border-color: rgba(255, 209, 102, .5);
+}
+.ocg-skin-prev {
+  flex: 0 0 auto; width: 21px; height: 29px; border-radius: 4px; margin-right: 2px;
+  border: 1px solid rgba(255, 209, 102, .5);
+  background-image:
+    linear-gradient(160deg, rgba(8, 10, 24, .34), rgba(6, 8, 18, .62)),
+    var(--ocbg);
+  background-size: cover, cover; background-position: center, center; background-repeat: no-repeat;
+  display: grid; place-items: center; box-shadow: 0 2px 7px -3px #000;
+}
+.ocg-skin-prev::after { content: "✦"; font-size: 9px; color: rgba(255, 255, 255, .92); text-shadow: 0 0 6px #000; }
+.ocg-skin-chip {
+  flex: 0 0 auto; font-family: var(--font-disp); font-size: 8.5px; font-weight: 900; line-height: 1;
+  padding: 2px 5px; border-radius: 999px; color: #0a0d1c; background: var(--sc, #ffd166);
+  box-shadow: 0 0 8px -3px var(--sc, #ffd166);
+}
+.ocg-seat .ocg-skin-prev { display: grid; margin: 0 auto 4px; }
+.ocg-seat .ocg-skin-chip { display: inline-block; margin-top: 4px; }
 .ocg-tag {
   position: absolute; right: 8px; top: 8px;
   font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 999px;

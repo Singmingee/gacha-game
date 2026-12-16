@@ -136,10 +136,60 @@
     return '기본 네온 트럼프';
   }
 
+  /* ── 🎨 상대 스킨: 플레이어가 장착한 카드 id → 배경 정보 ──────────── */
+  /* 카드 풀(data/pool.js)은 모든 접속자가 같은 데이터를 받으므로
+   *  id 만 주고받아도 상대 스킨 그림을 그대로 그릴 수 있습니다. */
+  function mySkinId() {
+    var b = M.bridge;
+    if (!b || !b.bgId) return '';
+    try { return b.bgId() || ''; } catch (e) { return ''; }
+  }
+  function skinBg(id) {
+    var b = M.bridge;
+    if (!b || !b.bgCard || !id) return null;
+    var bg = null;
+    try { bg = b.bgCard(String(id)); } catch (e) { bg = null; }
+    return (bg && bg.src) ? bg : null;
+  }
+  /* AI 스킨 후보: 카드 풀 전체에서 정적 이미지 카드만 (동영상 스킨 제외) */
+  var SKIN_POOL = null;
+  function skinPool() {
+    if (SKIN_POOL && SKIN_POOL.length) return SKIN_POOL;
+    var E = window.GachaEngine, out = [];
+    if (E && E.POOL && E.POOL.length) {
+      E.POOL.forEach(function (c) {
+        if (!c || !c.id || c.deleted) return;
+        if (c.mediaType === 'video') return;
+        out.push(c.id);
+      });
+    }
+    if (out.length) SKIN_POOL = out;
+    return out;
+  }
+  function pickSkin(pool, used) {
+    if (!pool || !pool.length) return '';
+    var cand = pool.filter(function (id) { return !used[id]; });
+    if (!cand.length) cand = pool;
+    var id = rand(cand);
+    used[id] = 1;
+    return id;
+  }
+  function skinChip(bg) {
+    if (!bg) return '';
+    return '<span class="ocg-skin-chip" style="--sc:' + esc(bg.color || '#8b7dff') + '"' +
+      ' title="카드 스킨 · ' + esc(bg.name) + ' (' + esc(bg.grade) + ')">' + esc(bg.grade) + '</span>';
+  }
+  /* 좌석에 보여 줄 상대 스킨 카드 뒷면 썸네일 */
+  function skinPrev(bg) {
+    if (!bg) return '';
+    return '<span class="ocg-skin-prev"' + bgVar(bg) + ' title="장착 스킨 · ' + esc(bg.name) + ' (' + esc(bg.grade) + ')"></span>';
+  }
+
   function cardEl(card, opt) {
     opt = opt || {};
     var s = SUITS[card.suit] || SUITS.S;
-    var bg = opt.noBg ? null : bgInfo();
+    /* opt.bg 를 넘기면 그 스킨으로 그립니다(상대가 낸 카드 = 상대 스킨) */
+    var bg = (opt.bg !== undefined) ? opt.bg : (opt.noBg ? null : bgInfo());
     var hasBg = !!(bg && bg.src);
     var cls = 'ocg-card' + (s.red ? ' red' : '') + (s.joker ? ' joker' : '');
     if (hasBg) cls += ' has-bg' + (bg.video ? (opt.live ? ' has-vid' : ' vid-fallback') : '');
@@ -164,8 +214,8 @@
     }
     return '<div class="' + cls + '"' + (opt.attr || '') + (hasBg ? bgVar(bg) : '') + '>' + layer + inner + '</div>';
   }
-  function cardBack(cls) {
-    var bg = bgInfo();
+  function cardBack(cls, bgOpt) {
+    var bg = (bgOpt !== undefined) ? bgOpt : bgInfo();
     var hasBg = !!(bg && bg.src && !bg.video);
     return '<div class="ocg-card back ' + (cls || '') + (hasBg ? ' back-bg' : '') + '"' +
       (hasBg ? bgVar(bg) : '') + '></div>';
@@ -404,6 +454,7 @@
     p.hand.splice(idx, 1);
     g.discard.push(card);
     g.lastPlayed = card;
+    g.lastPlayedBy = pi;          // 🎨 버림 더미 카드에 '낸 사람' 스킨을 입히기 위해 기록
     var atk = attackOf(card);
     if (atk > 0) g.pending += atk;
     g.activeSuit = needsSuit(card) ? suit : card.suit;
@@ -460,10 +511,15 @@
   function newGame(names, opts) {
     opts = opts || {};
     var deck = shuffle(makeDeck());
+    /* 🎨 카드 스킨: 사람은 각자 장착한 스킨, AI 는 카드 풀에서 무작위로 한 벌 */
+    var pool = skinPool();
+    var used = {};
     var players = names.map(function (n) {
+      var skin = n.skin || '';
+      if (!skin) skin = n.human ? mySkinId() : pickSkin(pool, used);
       return {
         name: n.name, human: !!n.human, char: n.char || null, style: n.style || 'cautious',
-        hand: [], out: false, declared: false, say: null, id: n.id || null
+        skin: skin, hand: [], out: false, declared: false, say: null, id: n.id || null
       };
     });
     for (var r = 0; r < 7; r++) {
@@ -481,7 +537,7 @@
       online: !!opts.online,
       players: players, deck: deck, discard: [top],
       turn: 0, dir: 1, activeSuit: top.suit, pending: 0,
-      status: 'playing', lastPlayed: top, awaitDeclare: null,
+      status: 'playing', lastPlayed: top, lastPlayedBy: null, awaitDeclare: null,
       winner: null, ranking: null, log: [], awarded: false
     };
     gLog(g, '게임 시작 · ' + players.length + '명 · ' + cardName(top) + '부터');
@@ -800,8 +856,9 @@
     var seats = '';
     for (var i = 0; i < n.max; i++) {
       var p = n.players[i];
+      var pbg = p ? skinBg(p.skin) : null;
       seats += '<div class="ocg-seat' + (p ? ' is-on' : '') + (p && p.id === n.pid ? ' is-me' : '') + '">' +
-        (p ? '<b>' + esc(p.name) + '</b><span>' + (p.host ? '방장' : '참가자') + '</span>'
+        (p ? skinPrev(pbg) + '<b>' + esc(p.name) + '</b><span>' + (p.host ? '방장' : '참가자') + '</span>' + skinChip(pbg)
            : '<b>빈 자리</b><span>' + (i + 1) + '번</span>') +
         '</div>';
     }
@@ -834,10 +891,11 @@
       return {
         mode: 'guest',
         players: (s.players || []).map(function (p, i) {
-          return { name: p.name, count: p.count || 0, declared: !!p.declared, out: !!p.out, turn: s.status === 'playing' && s.turn === i, me: i === n.myIndex };
+          return { name: p.name, count: p.count || 0, declared: !!p.declared, out: !!p.out, turn: s.status === 'playing' && s.turn === i, me: i === n.myIndex, skin: p.skin || '' };
         }),
         top: s.top, activeSuit: s.activeSuit, pending: s.pending || 0, dir: s.dir || 1,
         deckCount: s.deckCount || 0, status: s.status, winner: s.winner,
+        lastPlayedBy: (typeof s.lastPlayedBy === 'number') ? s.lastPlayedBy : null,
         log: s.log || [], myHand: n.hand || [], myIndex: n.myIndex, turn: s.turn,
         awaitDeclare: s.awaitDeclare && s.awaitDeclare.pi === n.myIndex ? s : null,
         online: true, code: n.code, isHost: false
@@ -848,10 +906,11 @@
     return {
       mode: g.online ? 'host' : 'ai',
       players: g.players.map(function (p, i) {
-        return { name: p.name, count: p.hand.length, declared: !!p.declared, out: !!p.out, turn: g.status === 'playing' && g.turn === i, me: i === 0, say: p.say };
+        return { name: p.name, count: p.hand.length, declared: !!p.declared, out: !!p.out, turn: g.status === 'playing' && g.turn === i, me: i === 0, say: p.say, skin: p.skin || '' };
       }),
       top: g.discard[g.discard.length - 1], activeSuit: g.activeSuit, pending: g.pending, dir: g.dir,
       deckCount: g.deck.length, status: g.status, winner: g.winner,
+      lastPlayedBy: (g.lastPlayedBy == null ? null : g.lastPlayedBy),
       log: g.log, myHand: g.players[0].hand, myIndex: 0, turn: g.turn,
       awaitDeclare: g.awaitDeclare && g.awaitDeclare.pi === 0 ? g : null,
       online: g.online, code: net().code, isHost: !g.online || net().mode === 'host',
@@ -935,12 +994,13 @@
   }
   function playTransitions(prev, v, old) {
     if (!old) return;
-    /* ① 카드 내기: 낸 사람 자리 → 버림 더미 */
+    /* ① 카드 내기: 낸 사람 자리 → 버림 더미 (날아가는 카드도 낸 사람 스킨) */
     if (v.top && prev.topId && prev.topId !== v.top.id) {
       var actor = prev.turn;
       var fromHand = old.handCard || old.hand;
       var from = (actor === v.myIndex) ? fromHand : old.opps[actor];
-      flyCard(cardEl(v.top, {}), from, old.pile, 300, fromHand ? fromHand.width : 54);
+      var sBg = (actor === v.myIndex) ? bgInfo() : (v.players[actor] ? skinBg(v.players[actor].skin) : null);
+      flyCard(cardEl(v.top, { bg: sBg }), from, old.pile, 300, fromHand ? fromHand.width : 54);
       var fx = specialFx(v.top);
       if (fx) setTimeout(function () { fxBadge(fx); }, 260);
     }
@@ -951,8 +1011,18 @@
     v.players.forEach(function (p, idx) {
       if (idx === v.myIndex) return;
       var d = p.count - (prev.counts[idx] || 0);
-      for (var k = 0; k < Math.min(4, Math.max(0, d)); k++) flyCard(cardBack(), old.deck, old.opps[idx], 320, 40);
+      var obg = skinBg(p.skin);
+      for (var k = 0; k < Math.min(4, Math.max(0, d)); k++) flyCard(cardBack('', obg || null), old.deck, old.opps[idx], 320, 40);
     });
+  }
+
+  /* 🎨 버림 더미 맨 위 카드를 낸 사람의 스킨 (내가 냈으면 내 스킨을 실시간으로) */
+  function topSkinBg(v) {
+    var pi = v.lastPlayedBy;
+    if (pi == null) return null;
+    if (pi === v.myIndex) return bgInfo();
+    var p = v.players[pi];
+    return p ? skinBg(p.skin) : null;
   }
 
   function renderTable() {
@@ -974,14 +1044,15 @@
     var opps = '';
     v.players.forEach(function (p, i) {
       if (i === v.myIndex) return;
+      var sbg = skinBg(p.skin);
       var backs = '';
       var shown = Math.min(p.count, 4);
-      for (var b = 0; b < shown; b++) backs += '<span class="ocg-mini-back"></span>';
+      for (var b = 0; b < shown; b++) backs += '<span class="ocg-mini-back' + (sbg ? ' has-skin' : '') + '"' + (sbg ? bgVar(sbg) : '') + '></span>';
       opps += '<div class="ocg-opp' + (p.turn ? ' is-turn' : '') + (p.out ? ' is-out' : '') + '" data-opp="' + i + '">' +
         (p.say ? '<span class="ocg-say">' + esc(p.say) + '</span>' : '') +
         '<div class="ocg-opp-top"><span class="ocg-avatar">' + esc(p.name.slice(0, 1)) + '</span>' +
-        '<span class="ocg-opp-name">' + esc(p.name) + '</span></div>' +
-        '<div class="ocg-opp-cards">' + backs + '<b>' + p.count + '</b></div>' +
+        '<span class="ocg-opp-name">' + esc(p.name) + '</span>' + skinChip(sbg) + '</div>' +
+        '<div class="ocg-opp-cards">' + skinPrev(sbg) + backs + '<b>' + p.count + '</b></div>' +
         (p.out ? '<span class="ocg-tag out">파산</span>' : (p.count === 1 && p.declared ? '<span class="ocg-tag shout">원카드</span>' : '')) +
         '</div>';
     });
@@ -989,6 +1060,7 @@
     /* 중앙 */
     var suitInfo = SUITS[v.activeSuit] || null;
     var openSuit = v.top && needsSuit(v.top);
+    var topBg = topSkinBg(v);
     var logLine = (v.log && v.log.length) ? v.log[v.log.length - 1] : '';
 
     /* 손패 */
@@ -1042,7 +1114,7 @@
         '<button class="ocg-deck" id="ocgDeck" type="button"' + (canAct || v.awaitDeclare ? '' : ' disabled') + '>' +
           cardBack() + '<b>' + v.deckCount + '</b></button>' +
         '<div class="ocg-pile">' +
-          (v.top ? cardEl(v.top, { cls: 'top' + (topChanged ? ' slam' : ''), live: true }) : '') +
+          (v.top ? cardEl(v.top, { cls: 'top' + (topChanged ? ' slam' : ''), live: true, bg: topBg }) : '') +
           (openSuit && suitInfo ? '<span class="ocg-suited ' + (suitInfo.red ? 'red' : '') + '">' + suitInfo.sym + '<small>지정</small></span>' : '') +
         '</div>' +
         '<div class="ocg-flags">' +
@@ -1161,7 +1233,7 @@
     layer.innerHTML = '<div class="ocg-picker-box wide">' +
       '<div class="ocg-picker-head"><b>🎨 카드 배경 커스텀</b>' +
         '<button class="ocg-x" id="ocgBgClose" type="button" aria-label="닫기">✕</button></div>' +
-      '<p class="ocg-note">내가 뽑은 카드의 일러스트를 원카드 <b>앞면 배경</b>으로 깔아요. 숫자·무늬는 어두운 배지 위에 올려 <b>한눈에 읽히게</b> 유지하고, <b>뒷면</b>에도 은은하게 비칩니다. 선택은 계정에 저장돼 새로고침해도 그대로예요.</p>' +
+      '<p class="ocg-note">내가 뽑은 카드의 일러스트를 원카드 <b>앞면 배경</b>으로 깔아요. 숫자·무늬는 어두운 배지 위에 올려 <b>한눈에 읽히게</b> 유지하고, <b>뒷면</b>에도 은은하게 비칩니다. 선택은 계정에 저장되고 <b>온라인 대전 상대에게도 내 스킨으로 보입니다</b>.</p>' +
       '<button class="ocg-bgc basic' + (cur ? '' : ' is-on') + '" data-bg="" type="button">' +
         '<span class="ocg-bgc-art basic-art">✦</span>' +
         '<span class="ocg-bgc-txt"><b>기본 네온 트럼프</b><i>배경 없음</i></span></button>' +
@@ -1181,8 +1253,9 @@
       var btn = e.target.closest ? e.target.closest('[data-bg]') : null;
       if (!btn) return;
       var id = btn.getAttribute('data-bg') || '';
-      if (b.setBg) b.setBg(id);
       close();
+      if (b.setBg) b.setBg(id);
+      syncMySkin();                       // 🎨 온라인 상대에게 내 스킨 즉시 반영
       render();
       toast(id ? '🎨 카드 배경을 바꿨어요' : '🎨 기본 카드 배경으로 돌아갔어요', 'gold');
     });
@@ -1446,6 +1519,30 @@
 
   /* ══════════════════ 온라인: 방장 ══════════════════ */
   function roomPath(code) { return ROOT + '/' + code; }
+
+  /* 🎨 내 스킨(내가 뽑은 카드)을 방 정보 · 대결 상태에 즉시 동기화 */
+  function syncMySkin() {
+    var n = net();
+    if (!n || !n.code || n.mode === 'idle') return;
+    var sid = mySkinId();
+    if (n.mode === 'host') {
+      var mine = n.players[0];
+      if (mine) mine.skin = sid;
+      fbPut(roomPath(n.code) + '/players/' + n.pid, { name: mine ? mine.name : onlineNick(), host: true, skin: sid }).catch(function () {});
+      fbPut(roomPath(n.code) + '/meta', hostMeta(n.status, n.gid)).catch(function () {});
+      if (M.G && M.G.players[0]) M.G.players[0].skin = sid;
+      if (M.G && M.G.status === 'playing') hostBroadcast();
+      if (M.view === 'table') renderTable();
+      else if (M.view === 'room') renderRoom();
+    } else if (n.mode === 'guest') {
+      var me2 = n.players[n.myIndex];
+      if (me2) me2.skin = sid;
+      fbPut(roomPath(n.code) + '/players/' + n.pid, { name: n.myName, host: false, skin: sid }).catch(function () {});
+      guestSend({ t: 'skin', skin: sid });
+      if (M.view === 'table') renderTable();
+      else if (M.view === 'room') renderRoom();
+    }
+  }
   function hostCreate(max) {
     var n = net();
     if (!FB) { toast('서버 연결을 사용할 수 없어요', 'warn'); return; }
@@ -1460,7 +1557,7 @@
       n.status = 'room';
       n.gid = 0;
       n.geo = geo || null;
-      n.players = [{ id: n.pid, name: onlineNick(), host: true }];
+      n.players = [{ id: n.pid, name: onlineNick(), host: true, skin: mySkinId() }];
       n.myIndex = 0;
       var meta = hostMeta('room', 0);
       fbPut(roomPath(n.code) + '/meta', meta).then(function () {
@@ -1538,7 +1635,7 @@
       if (pi >= 0) return;
       if (n.players.length >= n.max) return;            // 가득 참 → 손님이 메타에서 확인 후 안내
       if (n.status !== 'room') return;                // 이미 시작한 방 → 거절
-      n.players.push({ id: pid, name: String(msg.name || '친구').slice(0, 10), host: false });
+      n.players.push({ id: pid, name: String(msg.name || '친구').slice(0, 10), host: false, skin: String(msg.skin || '').slice(0, 48) });
       n.myIndex = 0;
       fbPut(roomPath(n.code) + '/meta', hostMeta('room', 0)).catch(function () {});
       if (M.view === 'room') renderRoom();
@@ -1547,6 +1644,19 @@
     }
     if (msg.t === 'leave') { if (pi > 0) hostDrop(pid, '방에서 나갔어요'); return; }
     if (pi <= 0) return;
+
+    /* 🎨 스킨 변경 — 방/대결 중 모두 반영 (판 상태 · 방 메타 갱신) */
+    if (msg.t === 'skin') {
+      var sk = String(msg.skin || '').slice(0, 48);
+      if (n.players[pi]) n.players[pi].skin = sk;
+      if (M.G && M.G.players[pi]) M.G.players[pi].skin = sk;
+      fbPut(roomPath(n.code) + '/meta', hostMeta(n.status, n.gid)).catch(function () {});
+      if (M.G && M.G.status === 'playing') hostBroadcast();
+      if (M.view === 'room') renderRoom();
+      else if (M.view === 'table') renderTable();
+      return;
+    }
+
     var g = M.G;
     if (!g || g.status !== 'playing') return;
 
@@ -1641,7 +1751,7 @@
     n.gid = gid;
     n.status = 'playing';
     var names = n.players.map(function (p) {
-      return { name: p.name, human: true, id: p.id };
+      return { name: p.name, human: true, id: p.id, skin: p.skin || '' };
     });
     M.G = newGame(names, { online: true, gid: gid, code: n.code });
     M.prev = null;
@@ -1660,9 +1770,10 @@
       top: g.discard[g.discard.length - 1], activeSuit: g.activeSuit, pending: g.pending,
       deckCount: g.deck.length,
       players: g.players.map(function (p) {
-        return { name: p.name, count: p.hand.length, declared: !!p.declared, out: !!p.out };
+        return { name: p.name, count: p.hand.length, declared: !!p.declared, out: !!p.out, skin: p.skin || '' };
       }),
       winner: g.winner, ranking: g.ranking, log: g.log.slice(-5),
+      lastPlayedBy: (g.lastPlayedBy == null ? null : g.lastPlayedBy),
       awaitDeclare: g.awaitDeclare ? { pi: g.awaitDeclare.pi, until: g.awaitDeclare.until } : null,
       seq: (n.seq = (n.seq || 0) + 1), updatedAt: Date.now()
     };
@@ -1707,7 +1818,7 @@
       n.pid = uid();
       n.hostPid = list[0] ? list[0].id : '';
       n.myName = onlineNick();
-      n.players = list.concat([{ id: n.pid, name: n.myName, host: false }]);
+      n.players = list.concat([{ id: n.pid, name: n.myName, host: false, skin: mySkinId() }]);
       n.myIndex = n.players.length - 1;
       n.joinedAt = Date.now();
       n.status = 'room';
@@ -1716,8 +1827,8 @@
       n.hand = [];
       n.lastHandKey = '';
       n.miss = 0;
-      fbPut(roomPath(code) + '/players/' + n.pid, { name: n.myName, host: false }).catch(function () {});
-      return fbPut(roomPath(code) + '/inbox/' + n.pid + '/' + key(), { t: 'join', name: n.myName });
+      fbPut(roomPath(code) + '/players/' + n.pid, { name: n.myName, host: false, skin: mySkinId() }).catch(function () {});
+      return fbPut(roomPath(code) + '/inbox/' + n.pid + '/' + key(), { t: 'join', name: n.myName, skin: mySkinId() });
     }).then(function () {
       n.busy = false;
       M.view = 'room';
