@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=70" />
-<link rel="stylesheet" href="css/onecard.css?v=70" />
-<link rel="stylesheet" href="css/holdem.css?v=70" />
-<link rel="stylesheet" href="css/seotda.css?v=70" />
+<link rel="stylesheet" href="css/style.css?v=71" />
+<link rel="stylesheet" href="css/onecard.css?v=71" />
+<link rel="stylesheet" href="css/holdem.css?v=71" />
+<link rel="stylesheet" href="css/seotda.css?v=71" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -356,31 +356,51 @@
 <!-- ============================ 결과 ============================ -->
 <div class="results" id="results" hidden aria-hidden="true">
   <div class="results-inner">
-    <div class="solo-stage" id="soloStage" hidden>
-      <div class="solo-burst" aria-hidden="true"></div>
-      <div class="solo-sparks" id="soloSparks" aria-hidden="true"></div>
-      <p class="solo-count" id="soloCount">1 / 10</p>
-      <p class="solo-banner" id="soloBanner"></p>
-      <div class="solo-card-wrap" id="soloCardWrap" role="button" tabindex="0" aria-label="다음 카드 보기"></div>
-      <p class="solo-hint" id="soloHint">화면을 클릭/탭하면 다음 카드</p>
-      <div class="solo-actions">
-        <button class="ghost-btn" id="btnSoloSkip" type="button">전체 결과 바로 보기 (SKIP)</button>
-      </div>
-    </div>
     <header class="results-head">
       <p class="r-eyebrow" id="resultsEyebrow">10회 뽑기 결과</p>
       <p class="bityk-badge" id="bitykBadge" hidden>🔥 비틱!</p>
       <h2 id="resultsTitle">결과</h2>
       <p class="r-summary" id="resultsSummary"></p>
+      <p class="r-reveal-tip" id="revealTip">🃏 카드를 눌러서 공개하세요 · 0 / 10</p>
     </header>
     <div class="results-grid" id="resultsGrid"></div>
     <div class="results-actions">
-      <button class="ghost-btn" id="btnRevealAll" type="button">전체 공개</button>
+      <button class="ghost-btn reveal-all" id="btnRevealAll" type="button">✨ 모두 한 번에 열기</button>
       <button class="ghost-btn brag-btn" id="btnBrag" type="button">📢 친구에게 자랑하기</button>
-      <button class="ghost-btn" id="btnCloseResults" type="button">확인</button>
+      <button class="ghost-btn" id="btnCloseResults" type="button">✅ 확인</button>
       <button class="solid-btn" id="btnPullAgain" type="button">한 번 더</button>
     </div>
   </div>
+</div>
+
+<!-- ============================ 🃏 SSS+ 풀스크린 시네마틱 ============================ -->
+<div class="sssp-cinema" id="ssspCinema" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="SSS+ 획득 연출">
+  <div class="sc-world" aria-hidden="true">
+    <div class="sc-sky"></div>
+    <canvas class="sc-canvas" id="ssspCanvas"></canvas>
+    <div class="sc-rays"><i class="sc-rays-spin"></i><i class="sc-rays-spin r2"></i></div>
+    <div class="sc-rift">
+      <i class="sc-rift-core"></i>
+      <i class="sc-frac" style="--r:-104deg"></i>
+      <i class="sc-frac" style="--r:-58deg;animation-delay:.06s"></i>
+      <i class="sc-frac" style="--r:-8deg;animation-delay:.1s"></i>
+      <i class="sc-frac" style="--r:44deg;animation-delay:.05s"></i>
+      <i class="sc-frac" style="--r:96deg;animation-delay:.12s"></i>
+      <i class="sc-frac" style="--r:148deg;animation-delay:.08s"></i>
+    </div>
+    <div class="sc-spot"></div>
+    <div class="sc-rings"><i></i><i></i><i></i></div>
+    <div class="sc-flash"></div>
+  </div>
+  <div class="sc-stage">
+    <p class="sc-kicker" id="scKicker">LIMITED · PICK-UP</p>
+    <h3 class="sc-grade" aria-label="SSS 플러스">SSS<span>+</span></h3>
+    <div class="sc-cardwrap"><div class="sc-card" id="scCard"></div></div>
+    <p class="sc-name" id="scName"></p>
+    <p class="sc-skill" id="scSkill"></p>
+    <button class="sc-go" id="scGo" type="button">✦ 감상 완료 · 계속</button>
+  </div>
+  <button class="sc-skip" id="scSkip" type="button">SKIP ▶▶</button>
 </div>
 
 <!-- ============================ 모달 ============================ -->
@@ -397,14 +417,14 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=70"></script>
-<script src="data/skills.js?v=70"></script>
-<script src="js/gacha.js?v=70"></script>
-<script src="js/fb.js?v=70"></script>
-<script src="js/app.js?v=70"></script>
-<script src="js/onecard.js?v=70"></script>
-<script src="js/holdem.js?v=70"></script>
-<script src="js/seotda.js?v=70"></script>
-<script src="js/sound.js?v=70"></script>
+<script src="data/pool.js?v=71"></script>
+<script src="data/skills.js?v=71"></script>
+<script src="js/gacha.js?v=71"></script>
+<script src="js/fb.js?v=71"></script>
+<script src="js/app.js?v=71"></script>
+<script src="js/onecard.js?v=71"></script>
+<script src="js/holdem.js?v=71"></script>
+<script src="js/seotda.js?v=71"></script>
+<script src="js/sound.js?v=71"></script>
 </body>
 </html>

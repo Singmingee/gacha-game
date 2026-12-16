@@ -1368,88 +1368,7 @@ button[hidden] { display: none !important; }
   background: rgba(255, 170, 80, .18);
 }
 
-/* =============================================================================
-   v2.7 — 결과 공개 플로우: 1장씩 단독 공개(solo stage) + SSS+ 특별 연출 + 전체 결과 SSS+ 지속 이펙트
-   ========================================================================== */
-.results.is-solo .results-head,
-.results.is-solo .results-grid,
-.results.is-solo .results-actions { display: none; }
-
-.solo-stage[hidden] { display: none !important; }
-.solo-banner { position: relative; z-index: 2; }
-.solo-stage {
-  position: relative; min-height: 72vh; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 10px; text-align: center;
-  padding: 14px 10px 30px; cursor: pointer; user-select: none;
-}
-.solo-count {
-  font-family: var(--font-disp); font-size: 13px; letter-spacing: .28em;
-  color: #cbd4ff; padding: 5px 16px; border-radius: 999px;
-  border: 1px solid rgba(160, 175, 255, .28); background: rgba(8, 10, 22, .6);
-}
-.solo-banner { min-height: 26px; font-weight: 900; font-size: clamp(15px, 2vw, 21px); letter-spacing: .01em; color: #e7ebff; }
-.solo-banner.is-ss { color: #ffd27a; text-shadow: 0 0 18px rgba(255, 180, 70, .55); }
-.solo-banner.is-sss { color: #ffe27a; text-shadow: 0 0 22px rgba(255, 210, 90, .75); }
-.solo-banner.is-sssp {
-  color: #fff; background: linear-gradient(90deg, #ff6b6b, #ffb347, #ffe66d, #6bffb8, #6bd5ff, #b28dff, #ff8ad8);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 10px rgba(255, 220, 130, .8)); font-size: clamp(18px, 2.5vw, 27px);
-}
-.solo-card-wrap {
-  width: clamp(210px, 26vw, 300px); aspect-ratio: 3 / 4; position: relative; z-index: 2;
-  cursor: pointer; border-radius: 18px;
-}
-.solo-card-wrap.pop { animation: soloPop .42s cubic-bezier(.2, 1.35, .4, 1) both; }
-.solo-card-wrap .card { height: 100%; border-radius: 18px; }
-@keyframes soloPop {
-  0% { transform: scale(.72) translateY(18px); opacity: 0; filter: brightness(1.6); }
-  60% { transform: scale(1.04) translateY(-4px); opacity: 1; }
-  100% { transform: scale(1) translateY(0); filter: brightness(1); }
-}
-.solo-hint { font-size: 12px; color: var(--dim); letter-spacing: .04em; }
-.solo-actions { margin-top: 6px; }
-#btnSoloSkip { position: relative; z-index: 3; }
-
-/* SSS+ 단독 공개: 황금/무지개 섬광 + 회전 프리즘 광선 + 스파클 */
-.solo-burst { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0; }
-.solo-stage.sssp-reveal .solo-burst {
-  opacity: 1;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .95), rgba(255, 225, 130, .65) 22%, rgba(255, 140, 200, .35) 40%, transparent 62%),
-    conic-gradient(from 0deg at 50% 50%, rgba(255, 80, 80, .5), rgba(255, 180, 60, .5), rgba(255, 240, 90, .5), rgba(90, 255, 170, .5), rgba(90, 190, 255, .5), rgba(170, 120, 255, .5), rgba(255, 110, 210, .5), rgba(255, 80, 80, .5));
-  animation: soloBurst 1.5s ease-out both, prismSpin 6s linear infinite;
-  mix-blend-mode: screen;
-  filter: blur(2px);
-}
-@keyframes soloBurst {
-  0% { opacity: 0; transform: scale(.4); }
-  12% { opacity: 1; transform: scale(1.06); }
-  100% { opacity: .55; transform: scale(1); }
-}
-.solo-stage.sssp-reveal .solo-card-wrap { animation: soloPop .42s cubic-bezier(.2, 1.35, .4, 1) both, ssspPulse 1.7s ease-in-out .5s infinite; }
-.solo-stage.sssp-reveal .solo-card-wrap::before {
-  content: ''; position: absolute; inset: -16%; border-radius: 50%; z-index: -1; pointer-events: none;
-  background: conic-gradient(from 0deg, rgba(255, 90, 90, .9), rgba(255, 190, 70, .9), rgba(255, 245, 110, .9), rgba(110, 255, 180, .9), rgba(110, 200, 255, .9), rgba(180, 130, 255, .9), rgba(255, 120, 216, .9), rgba(255, 90, 90, .9));
-  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%, #000 72%, transparent 74%);
-  mask: radial-gradient(circle, transparent 54%, #000 56%, #000 72%, transparent 74%);
-  animation: prismSpin 4.5s linear infinite;
-  filter: blur(1px) drop-shadow(0 0 22px rgba(255, 220, 120, .85));
-}
-@keyframes ssspPulse {
-  0%, 100% { filter: drop-shadow(0 0 18px rgba(255, 225, 130, .75)) drop-shadow(0 0 44px rgba(255, 150, 210, .45)); transform: scale(1); }
-  50% { filter: drop-shadow(0 0 30px rgba(255, 240, 170, 1)) drop-shadow(0 0 70px rgba(150, 190, 255, .7)); transform: scale(1.035); }
-}
 @keyframes prismSpin { to { transform: rotate(360deg); } }
-.solo-sparks { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
-.solo-spark {
-  position: absolute; left: 50%; top: 50%; color: var(--c, #ffd166);
-  font-size: 20px; text-shadow: 0 0 14px var(--c, #ffd166);
-  animation: soloSpark 1.1s ease-out var(--d, 0s) both;
-}
-@keyframes soloSpark {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(.5) rotate(0deg); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.25) rotate(160deg); }
-}
 
 /* 전체 결과 그리드 — SSS+ 지속 이펙트 */
 .rcard { position: relative; }
@@ -1502,7 +1421,6 @@ button[hidden] { display: none !important; }
   100% { opacity: 1; transform: scale(1.25) rotate(90deg); }
 }
 @media (max-width: 640px) {
-  .solo-card-wrap { width: min(62vw, 260px); }
   .sssp-fx .sp-tag { font-size: 9px; }
   .sssp-fx .sp-rays { inset: -18%; }
 }
@@ -1620,101 +1538,6 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 @media (max-width: 640px) {
   .summon-touch { bottom: 132px; padding: 11px 18px 9px; border-radius: 16px; }
   .summon-touch i { font-size: 9.5px; letter-spacing: .12em; }
-}
-
-/* ── ⑵ SSS+ 단독 공개: 뒷면 떨림(서스펜스) → 3D 플립 ────────────────── */
-.solo-flip { position: absolute; inset: 0; perspective: 1200px; }
-.solo-flip-inner {
-  position: absolute; inset: 0; z-index: 2; transform-style: preserve-3d;
-  transition: transform .8s cubic-bezier(.24, .82, .18, 1);
-}
-.solo-flip.is-flipped .solo-flip-inner { transform: rotateY(180deg); }
-.solo-shake { position: absolute; inset: 0; transform-style: preserve-3d; }
-.solo-face {
-  position: absolute; inset: 0; border-radius: 18px; overflow: hidden;
-  backface-visibility: hidden; -webkit-backface-visibility: hidden;
-}
-.solo-front { transform: rotateY(180deg); }
-.solo-front .card { height: 100%; border-radius: 18px; }
-.solo-back {
-  display: grid; place-items: center;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(150, 120, 255, .48), transparent 62%),
-    linear-gradient(160deg, #1b1636, #0a0818 72%);
-  border: 1px solid rgba(180, 160, 255, .34);
-  box-shadow: inset 0 0 60px rgba(140, 110, 255, .3), 0 0 40px -14px rgba(150, 120, 255, .85);
-}
-.solo-back-grid {
-  position: absolute; inset: 7%; border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, .12);
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 10px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 15px);
-}
-.solo-back-emblem {
-  position: relative; font-size: clamp(46px, 7vw, 62px); line-height: 1; color: #f2eaff;
-  text-shadow: 0 0 26px rgba(190, 160, 255, 1), 0 0 64px rgba(255, 170, 235, .85);
-  animation: soloEmblem 1.8s ease-in-out both;
-}
-.solo-back-tag {
-  position: absolute; bottom: 13%; font-family: var(--font-disp);
-  font-size: 14px; letter-spacing: .52em; color: rgba(255, 255, 255, .55);
-}
-@keyframes soloEmblem {
-  0% { transform: scale(.9) rotate(0deg); opacity: .6; }
-  60% { transform: scale(1.04) rotate(12deg); opacity: 1; }
-  100% { transform: scale(1.14) rotate(-8deg); opacity: 1; }
-}
-/* 점점 격렬해지는 떨림 (0 ~ 1.8s) */
-.solo-flip.is-suspense .solo-shake { animation: soloSuspense 1.8s cubic-bezier(.4, 0, .6, 1) both; }
-@keyframes soloSuspense {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  8%   { transform: translate3d(-1px, .8px, 0) rotate(-.4deg) scale(1.002); }
-  15%  { transform: translate3d(1px, -1px, 0) rotate(.45deg) scale(1.004); }
-  22%  { transform: translate3d(-1.4px, 1.2px, 0) rotate(-.6deg) scale(1.006); }
-  30%  { transform: translate3d(1.6px, -1.8px, 0) rotate(.7deg) scale(1.008); }
-  38%  { transform: translate3d(-2.2px, 2px, 0) rotate(-.9deg) scale(1.011); }
-  46%  { transform: translate3d(2.6px, -2.4px, 0) rotate(1.1deg) scale(1.014); }
-  54%  { transform: translate3d(-3.4px, 3px, 0) rotate(-1.4deg) scale(1.018); }
-  62%  { transform: translate3d(4.2px, -3.4px, 0) rotate(1.7deg) scale(1.023); }
-  70%  { transform: translate3d(-5.2px, 4.2px, 0) rotate(-2.1deg) scale(1.028); }
-  78%  { transform: translate3d(6.4px, -5px, 0) rotate(2.5deg) scale(1.034); }
-  86%  { transform: translate3d(-7.6px, 6px, 0) rotate(-3deg) scale(1.04); }
-  94%  { transform: translate3d(8.6px, -6.6px, 0) rotate(3.4deg) scale(1.047); }
-  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.054); }
-}
-.solo-flip.is-suspense .solo-back { animation: soloBackGlow 1.8s ease-in both; }
-@keyframes soloBackGlow {
-  0% { filter: brightness(1) saturate(1.05); transform: none; }
-  55% { filter: brightness(1.16) saturate(1.3); }
-  100% { filter: brightness(1.5) saturate(1.6); }
-}
-/* 테두리에서 새어 나오는 황금/무지개 빛 (카드 뒤에서 번지며 커짐) */
-.solo-leak {
-  position: absolute; inset: -7%; border-radius: 26px; pointer-events: none; opacity: 0; z-index: 1;
-  background: conic-gradient(from 0deg, #ff5a5a, #ffbe46, #fff56e, #6effb4, #6ec8ff, #b482ff, #ff78d8, #ff5a5a);
-  filter: blur(16px) saturate(1.55);
-}
-.solo-flip.is-suspense .solo-leak { animation: soloLeak 1.8s ease-in both, prismSpin 2.6s linear infinite; }
-.solo-flip.is-flipped .solo-leak { opacity: 0 !important; animation: none; transition: opacity .35s ease; }
-@keyframes soloLeak {
-  0% { opacity: 0; transform: scale(.93); }
-  30% { opacity: .3; transform: scale(.97); }
-  62% { opacity: .62; transform: scale(1.02); }
-  100% { opacity: 1; transform: scale(1.07); }
-}
-.solo-banner.is-suspense {
-  color: rgba(228, 232, 255, .82); letter-spacing: .16em; font-weight: 800;
-  animation: soloBannerPulse .9s ease-in-out infinite;
-}
-@keyframes soloBannerPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-/* 플립 직후 짠! — 회전 프리즘 링이 살짝 커졌다 자리잡음 */
-.solo-stage.sssp-reveal .solo-card-wrap { perspective: 1200px; }
-.solo-flip.is-flipped .solo-shake { animation: soloFlipSettle .8s cubic-bezier(.2, 1.1, .3, 1) both; }
-@keyframes soloFlipSettle {
-  0% { transform: scale(1.05); }
-  55% { transform: scale(1.09); }
-  100% { transform: scale(1); }
 }
 
 /* ── ⑶ 🎮 돈 벌기: 카드 배틀 — 출전 카드 · 난이도 선택 ──────────────── */
@@ -2091,14 +1914,6 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .bt-guide li { font-size: 11px; line-height: 1.5; color: #cdd6f2; }
 .bt-guide li b { color: #ffd166; }
 @media (max-width: 560px) { .bt-guide li { font-size: 10.5px; } }
-
-/* SSS+ 공개 섬광 — 사각 테두리가 보이지 않게 방사형으로 부드럽게 (v2 연출 보정) */
-.solo-stage.sssp-reveal .solo-burst {
-  filter: blur(12px) saturate(1.15);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
-}
-
 /* =============================================================================
    🎓 가이드 투어 — 단계별 하이라이트 + 말풍선 카드 (모든 기능 한 번씩)
    ========================================================================== */
@@ -3955,4 +3770,420 @@ body.title-on { overflow: hidden; }
   .banner-rail::-webkit-scrollbar-thumb {
     background: rgba(150, 175, 255, .38); border-radius: 999px;
   }
+}
+
+/* =============================================================================
+   v3.29 — 🃏 뒤집기 카드 공개
+     · 소환 뒤 모든 카드는 뒷면 → 클릭/터치하면 3D rotateY 플립으로 공개
+     · A급 이상(A · S · SS · SSS · SSS+)은 등급별 전용 빛 오라
+     · SSS+ 는 화면 전체를 쓰는 시네마틱(균열 → 섬광 → 스포트라이트 카드)
+   ========================================================================== */
+
+@keyframes soloPop {
+  0% { transform: scale(.72) translateY(18px); opacity: 0; filter: brightness(1.6); }
+  60% { transform: scale(1.04) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); filter: brightness(1); }
+}
+
+/* ── ⑴ 결과 그리드: 뒷면 카드 · 등급별 오라 ──────────────────────────── */
+.r-reveal-tip {
+  margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: .02em;
+  color: #cfd8ff;
+}
+.r-reveal-tip b { color: #ffd166; }
+.r-reveal-tip.is-done { color: #ffe9b3; text-shadow: 0 0 16px rgba(255, 209, 110, .6); }
+
+.results-grid { perspective: 1600px; }
+.results-grid.single { grid-template-columns: minmax(0, 288px); }
+
+.rcard {
+  position: relative; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 16px; outline: none;
+}
+.rcard:focus-visible { outline: 2px solid rgba(220, 230, 255, .75); outline-offset: 4px; }
+.rcard.face-down { z-index: 2; }
+.rcard.face-down .rcard-inner { box-shadow: 0 12px 26px -18px rgba(0, 0, 0, .9); }
+@media (hover: hover) {
+  .rcard.face-down:hover .rcard-inner { transform: translateY(-4px); }
+  .rcard.face-down:hover .rcard-aura { opacity: .9; }
+  .rcard.face-down:hover .rcard-back { border-color: rgba(210, 220, 255, .5); }
+  .rcard.has-aura.face-down:hover .rcard-back { border-color: var(--aura-line); }
+}
+
+/* 뒷면 안내 (TAP) */
+.rcard-tap {
+  position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%);
+  font-family: var(--font-disp); font-size: 8.5px; letter-spacing: .34em;
+  color: rgba(222, 230, 255, .5); text-transform: uppercase; pointer-events: none;
+}
+.rcard.has-aura .rcard-tap { color: var(--aura-line); text-shadow: 0 0 14px var(--aura-soft); }
+
+/* 등급별 오라 색 */
+.rcard.aura-a { --aura: #2fe6a6; --aura2: #0f9d78; --aura-soft: rgba(47, 230, 166, .42); --aura-line: rgba(96, 255, 199, .72); }
+.rcard.aura-s { --aura: #5b8cff; --aura2: #1d4ed8; --aura-soft: rgba(91, 140, 255, .44); --aura-line: rgba(130, 170, 255, .74); }
+.rcard.aura-ss { --aura: #b478ff; --aura2: #7c3aed; --aura-soft: rgba(180, 120, 255, .46); --aura-line: rgba(205, 160, 255, .78); }
+.rcard.aura-sss { --aura: #ffcf5a; --aura2: #e0a01b; --aura-soft: rgba(255, 207, 90, .48); --aura-line: rgba(255, 225, 150, .84); }
+.rcard.aura-sssp { --aura: #fff0c2; --aura2: #ffc44d; --aura-soft: rgba(255, 224, 150, .5); --aura-line: rgba(255, 240, 190, .92); }
+
+.rcard-aura {
+  position: absolute; inset: -20%; border-radius: 40px; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, var(--aura-soft), transparent 66%),
+    conic-gradient(from 0deg, transparent 0 58%, var(--aura-soft) 72%, transparent 88%);
+  filter: blur(13px) saturate(1.15);
+  opacity: .5;
+  animation: auraBreath 3.2s ease-in-out infinite;
+  transition: opacity .35s ease;
+}
+@keyframes auraBreath {
+  0%, 100% { opacity: .4; transform: scale(.97); }
+  50% { opacity: .72; transform: scale(1.04); }
+}
+.rcard-aura { will-change: transform, opacity; }
+.rcard.aura-sssp .rcard-aura {
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 246, 214, .5), rgba(255, 206, 110, .28) 36%, transparent 70%),
+    conic-gradient(from 0deg, rgba(140, 220, 255, .3), rgba(255, 214, 120, .34), rgba(255, 150, 220, .28), rgba(170, 255, 220, .26), rgba(140, 220, 255, .3));
+  filter: blur(15px) saturate(1.35);
+}
+
+/* A급 이상 뒷면 — 테두리에서 새어 나오는 등급빛 */
+.rcard.has-aura .rcard-back {
+  border-color: var(--aura-line);
+  box-shadow:
+    inset 0 0 34px var(--aura-soft),
+    0 0 26px -12px var(--aura),
+    0 0 0 1px rgba(255, 255, 255, .04);
+}
+.rcard.has-aura .rcard-back::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 14px; pointer-events: none;
+  background: linear-gradient(150deg, transparent 42%, var(--aura-soft) 50%, transparent 58%);
+  opacity: 0; animation: auraSweep 3.2s ease-in-out infinite;
+}
+@keyframes auraSweep {
+  0% { opacity: 0; transform: translate3d(-32%, 0, 0); }
+  28% { opacity: .7; }
+  100% { opacity: 0; transform: translate3d(32%, 0, 0); }
+}
+.rcard.aura-sssp .rcard-back {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(255, 238, 190, .46), transparent 64%),
+    conic-gradient(from 210deg at 50% 50%,
+      rgba(255, 214, 120, .34), rgba(160, 225, 255, .28), rgba(255, 170, 225, .3),
+      rgba(190, 255, 220, .26), rgba(255, 214, 120, .34)),
+    linear-gradient(160deg, #241a2e, #0a0812 74%);
+  border-color: rgba(255, 238, 190, .8);
+  box-shadow:
+    inset 0 0 46px rgba(255, 214, 120, .34),
+    0 0 30px -8px rgba(255, 214, 120, .8),
+    0 0 70px -18px rgba(190, 160, 255, .65);
+}
+.rcard.aura-sssp .rcard-back span {
+  color: #fff6dc;
+  text-shadow: 0 0 22px rgba(255, 226, 150, 1), 0 0 56px rgba(255, 170, 220, .9);
+  animation: ssspBackEmblem 3.6s ease-in-out infinite;
+}
+@keyframes ssspBackEmblem {
+  0%, 100% { transform: scale(1) rotate(-6deg); opacity: .92; }
+  50% { transform: scale(1.1) rotate(6deg); opacity: 1; }
+}
+
+/* 플립 순간 등급빛 충격파 */
+.rcard-ring {
+  position: absolute; inset: -6%; border-radius: 24px; z-index: 0; pointer-events: none; opacity: 0;
+  border: 2px solid var(--aura-line, rgba(220, 230, 255, .55));
+  box-shadow: 0 0 20px var(--aura, rgba(220, 230, 255, .5));
+}
+.rcard.flip .rcard-ring { animation: auraShock .95s cubic-bezier(.2, .85, .25, 1) .12s both; }
+@keyframes auraShock {
+  0% { opacity: .95; transform: scale(.86); }
+  70% { opacity: .3; }
+  100% { opacity: 0; transform: scale(1.32); }
+}
+
+/* A급 이상 — 뒤집히며 살짝 튀어오르는 착지 (앞면 유지) */
+.rcard.flip.has-aura .rcard-inner { animation: cardLand .64s cubic-bezier(.2, 1.12, .35, 1) both; }
+@keyframes cardLand {
+  0% { transform: rotateY(0deg) scale(.97); }
+  58% { transform: rotateY(180deg) scale(1.04); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+.rcard.flip.has-aura .rcard-aura { animation: auraBreath 3.4s ease-in-out .3s infinite; opacity: .8; }
+
+/* SSS+ 지속 이펙트는 앞면이 열린 뒤에만 */
+.sssp-fx { opacity: 0; transition: opacity .5s ease .25s; }
+.rcard.flip .sssp-fx { opacity: 1; }
+
+/* 최고 등급 글로우는 공개된 뒤에만 (뒷면에서 정체가 새지 않도록) */
+.rcard:not(.flip).best::after { display: none; }
+
+/* 모두 열었을 때 · SKIP 요약 상태 */
+.results.is-summary .results-head h2 { color: #fff; }
+.results.is-summary .r-reveal-tip { color: #ffe9b3; }
+.ghost-btn.reveal-all {
+  border-color: rgba(255, 214, 120, .55); color: #ffe9b3;
+  background: linear-gradient(135deg, rgba(255, 200, 90, .16), rgba(140, 110, 255, .16));
+}
+.ghost-btn:disabled, .ghost-btn[disabled] {
+  opacity: .55; cursor: not-allowed; border-color: var(--line); color: var(--dim);
+}
+.results-actions .ghost-btn.is-locked { opacity: .6; }
+
+/* 카드가 남았는데 닫으려 할 때 — 남은 카드 힌트 */
+.rcard.needs-open .rcard-back { animation: needOpen 1s ease-in-out 2; }
+@keyframes needOpen {
+  0%, 100% { box-shadow: inset 0 0 0 rgba(255, 255, 255, 0); }
+  50% { box-shadow: inset 0 0 40px rgba(255, 255, 255, .28), 0 0 24px -6px rgba(200, 220, 255, .8); }
+}
+
+/* ── ⑵ SSS+ 풀스크린 시네마틱 ───────────────────────────────────────── */
+.sssp-cinema {
+  position: fixed; inset: 0; z-index: 130;
+  display: grid; place-items: center;
+  overflow: hidden; isolation: isolate;
+  background: #020207;
+  animation: scIn .3s ease-out both;
+}
+.sssp-cinema[hidden] { display: none; }
+.sssp-cinema.is-out { animation: scOut .4s ease-in both; pointer-events: none; }
+@keyframes scIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scOut { from { opacity: 1; } to { opacity: 0; } }
+
+.sc-world { position: absolute; inset: 0; overflow: hidden; }
+.sssp-cinema.is-crack .sc-world { animation: scTremor .95s cubic-bezier(.4, 0, .6, 1) both; }
+@keyframes scTremor {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  18% { transform: translate3d(-1.5px, 1px, 0) scale(1.004); }
+  34% { transform: translate3d(2px, -1.5px, 0) scale(1.006); }
+  52% { transform: translate3d(-2.5px, 2px, 0) scale(1.009); }
+  68% { transform: translate3d(3px, -2px, 0) scale(1.011); }
+  84% { transform: translate3d(-2px, 1.5px, 0) scale(1.006); }
+  100% { transform: translate3d(0, 0, 0) scale(1.002); }
+}
+.sc-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 92% at 50% 46%, #1b1128 0%, #0a0714 44%, #030309 74%, #000 100%);
+}
+.sc-sky::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 46%, transparent 24%, rgba(0, 0, 0, .5) 60%, rgba(0, 0, 0, .9) 100%);
+}
+.sc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* 빛줄기 (God Rays) */
+.sc-rays { position: absolute; left: 50%; top: 47%; width: 170vmax; height: 170vmax; transform: translate(-50%, -50%); }
+.sc-rays { opacity: 0; }
+.sssp-cinema.is-crack .sc-rays { animation: scRaysIn 1.05s ease-out .05s both; }
+@keyframes scRaysIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.42); } to { opacity: .55; transform: translate(-50%, -50%) scale(1); } }
+.sc-rays-spin {
+  position: absolute; inset: 0;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 245, 216, .5) 0deg 0.8deg,
+    rgba(255, 214, 140, .16) 0.8deg 2deg,
+    transparent 2deg 8deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 5%, #000 20%, #000 44%, transparent 66%);
+  mask-image: radial-gradient(circle, transparent 5%, #000 20%, #000 44%, transparent 66%);
+  filter: blur(2.6px);
+  mix-blend-mode: screen;
+  animation: prismSpin 84s linear infinite;
+}
+.sc-rays-spin.r2 {
+  background: repeating-conic-gradient(from 12deg,
+    rgba(210, 236, 255, .32) 0deg 0.5deg,
+    transparent 0.5deg 13deg);
+  filter: blur(4.5px);
+  opacity: .62;
+  animation: prismSpin 132s linear infinite reverse;
+}
+
+/* 차원 균열 */
+.sc-rift { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); }
+.sc-rift-core {
+  position: absolute; left: 50%; top: 50%; width: 3px; height: min(72vh, 600px);
+  transform: translate(-50%, -50%) scaleY(0);
+  background: linear-gradient(180deg, transparent, #fff8e0 12%, #ffd98a 50%, #fff8e0 88%, transparent);
+  box-shadow: 0 0 22px #ffd98a, 0 0 60px rgba(255, 198, 110, .9), 0 0 130px rgba(255, 150, 220, .55);
+  border-radius: 999px;
+}
+.sssp-cinema.is-crack .sc-rift-core {
+  animation: scRiftOpen .4s cubic-bezier(.2, .9, .2, 1) both, scRiftBloom .78s ease-out .4s both;
+}
+@keyframes scRiftOpen {
+  0% { transform: translate(-50%, -50%) scaleY(0); opacity: 0; }
+  45% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scaleY(1); opacity: 1; }
+}
+@keyframes scRiftBloom {
+  0% { width: 3px; filter: blur(0); opacity: .95; }
+  45% { width: 48px; filter: blur(7px); opacity: .9; }
+  100% { width: 150px; filter: blur(20px); opacity: 0; }
+}
+.sc-frac {
+  position: absolute; left: 50%; top: 50%; width: 1.6px; height: 24vh;
+  transform-origin: 50% 0; transform: rotate(var(--r, 0deg)) scaleY(0);
+  background: linear-gradient(180deg, rgba(255, 248, 224, .95), rgba(255, 214, 120, .25) 58%, transparent);
+  box-shadow: 0 0 12px rgba(255, 220, 150, .8);
+  opacity: 0;
+}
+.sssp-cinema.is-crack .sc-frac {
+  animation: scFrac .72s cubic-bezier(.2, .9, .2, 1) both;
+}
+@keyframes scFrac {
+  0% { transform: rotate(var(--r, 0deg)) scaleY(0); opacity: 0; }
+  35% { opacity: .95; }
+  100% { transform: rotate(var(--r, 0deg)) scaleY(1); opacity: 0; }
+}
+
+/* 스포트라이트 */
+.sc-spot {
+  position: absolute; left: 50%; top: 52%; width: min(140vw, 960px); height: min(140vh, 960px);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse 40% 56% at 50% 46%,
+    rgba(255, 238, 196, .26), rgba(255, 200, 120, .1) 46%, transparent 72%);
+  opacity: 0; mix-blend-mode: screen; pointer-events: none;
+}
+.sssp-cinema.is-card .sc-spot { animation: scSpotIn 1s ease-out both; }
+@keyframes scSpotIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.7); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+/* 섬광 */
+.sc-flash {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, #fff 0%, #fff9ea 24%, rgba(255, 228, 164, .88) 46%, rgba(255, 190, 120, 0) 80%);
+  mix-blend-mode: screen;
+}
+.sssp-cinema.is-flash .sc-flash { animation: scFlash .84s cubic-bezier(.15, .85, .25, 1) both; }
+@keyframes scFlash {
+  0% { opacity: 0; transform: scale(.55); }
+  10% { opacity: 1; transform: scale(1.02); }
+  36% { opacity: .9; }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+
+/* 충격파 링 */
+.sc-rings { position: absolute; inset: 0; pointer-events: none; }
+.sc-rings i {
+  position: absolute; left: 50%; top: 46%; width: 38vmin; height: 38vmin; margin: -19vmin 0 0 -19vmin;
+  border-radius: 50%; opacity: 0;
+  border: 2px solid rgba(255, 234, 180, .85);
+  box-shadow: 0 0 30px rgba(255, 214, 140, .8), inset 0 0 30px rgba(255, 240, 200, .45);
+}
+.sssp-cinema.is-flash .sc-rings i { animation: scRing 1.65s cubic-bezier(.15, .8, .25, 1) both; }
+.sc-rings i:nth-child(2) { animation-delay: .16s; border-color: rgba(198, 232, 255, .75); }
+.sc-rings i:nth-child(3) { animation-delay: .34s; border-color: rgba(255, 190, 232, .7); }
+@keyframes scRing {
+  0% { opacity: .92; transform: scale(.1); }
+  62% { opacity: .45; }
+  100% { opacity: 0; transform: scale(2.9); }
+}
+
+/* 무대 · 카드 */
+.sc-stage {
+  position: relative; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 24px 16px; text-align: center;
+  opacity: 0; transform: translateY(20px) scale(.96);
+}
+.sssp-cinema.is-card .sc-stage { animation: scStageIn .82s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes scStageIn { to { opacity: 1; transform: none; } }
+
+.sc-kicker {
+  font-family: var(--font-disp); font-size: clamp(8.5px, 1.1vw, 11px);
+  letter-spacing: .58em; text-indent: .58em; color: rgba(255, 232, 180, .78);
+}
+.sc-grade {
+  font-family: var(--font-disp); font-weight: 700; line-height: .92;
+  font-size: clamp(32px, 5.4vw, 58px); letter-spacing: .16em; text-indent: .16em;
+  background: linear-gradient(96deg, #fff8e2 0%, #ffd98a 24%, #fff 42%, #ffe6a8 60%, #fff8e2 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 24px rgba(255, 216, 140, .8)) drop-shadow(0 0 56px rgba(255, 160, 220, .32));
+  animation: scShine 4.8s linear infinite;
+}
+.sc-grade span { font-size: .74em; letter-spacing: 0; }
+@keyframes scShine { 0% { background-position: 0% 50%; } 100% { background-position: 260% 50%; } }
+
+.sc-cardwrap {
+  position: relative; width: clamp(150px, min(64vw, 45vh), 296px); aspect-ratio: 3 / 4;
+  perspective: 1400px;
+  animation: scFloat 6.4s ease-in-out 1.5s infinite;
+}
+@keyframes scFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.sc-cardwrap::before {
+  content: ''; position: absolute; inset: -26%; border-radius: 50%; z-index: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 230, 160, .5), rgba(255, 180, 220, .2) 42%, transparent 70%);
+  filter: blur(16px); animation: auraBreath 3.6s ease-in-out infinite;
+}
+.sc-cardwrap::after {
+  content: ''; position: absolute; inset: -13%; border-radius: 50%; z-index: 0; pointer-events: none;
+  background: conic-gradient(from 0deg,
+    rgba(255, 238, 196, .95), rgba(160, 225, 255, .5), rgba(255, 170, 225, .58), rgba(190, 255, 220, .45), rgba(255, 238, 196, .95));
+  -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
+  mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
+  animation: prismSpin 9s linear infinite; opacity: .7; filter: blur(.7px);
+}
+.sc-card {
+  position: relative; z-index: 1; height: 100%; border-radius: 16px;
+  animation: scCardIn 1.05s cubic-bezier(.16, .9, .24, 1) both;
+}
+@keyframes scCardIn {
+  0% { opacity: 0; transform: translateY(30px) scale(.8) rotateX(12deg); filter: brightness(1.7) blur(7px); }
+  58% { opacity: 1; filter: brightness(1.1) blur(0); }
+  100% { opacity: 1; transform: none; filter: brightness(1); }
+}
+.sc-card .card {
+  height: 100%; border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(255, 245, 214, .62), 0 0 42px -6px rgba(255, 214, 130, .9), 0 0 96px -12px rgba(255, 170, 220, .68);
+}
+.sc-name {
+  font-size: clamp(16px, 2.2vw, 23px); font-weight: 900; letter-spacing: -.01em;
+  color: #fff8e8; text-shadow: 0 0 26px rgba(255, 214, 140, .7);
+}
+.sc-name .sc-tag {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 900; letter-spacing: .1em; vertical-align: 3px;
+  color: #2b1700; background: linear-gradient(135deg, #ffe37a, #ffb347);
+}
+.sc-skill { font-size: clamp(10.5px, 1.3vw, 12.5px); font-weight: 700; color: rgba(255, 233, 192, .92); }
+.sc-go {
+  margin-top: 4px; padding: 12px 30px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 240, 190, .75); color: #2b1a00; font-weight: 900; font-size: 13px;
+  background: linear-gradient(135deg, #fff1c4, #ffd166 46%, #ffb347);
+  box-shadow: 0 14px 40px -14px rgba(255, 190, 90, .95), inset 0 1px 0 rgba(255, 255, 255, .8);
+  opacity: 0; transform: translateY(10px);
+  transition: opacity .36s ease, transform .36s cubic-bezier(.2, 1.2, .4, 1), box-shadow .2s;
+}
+.sssp-cinema.is-ready .sc-go { opacity: 1; transform: none; }
+.sc-go:hover { box-shadow: 0 16px 46px -12px rgba(255, 210, 120, 1), inset 0 1px 0 rgba(255, 255, 255, .9); }
+.sc-skip {
+  position: absolute; right: clamp(12px, 2.6vw, 26px); bottom: clamp(12px, 2.6vw, 24px); z-index: 8;
+  padding: 9px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .26); background: rgba(6, 6, 14, .55);
+  font-family: var(--font-disp); font-size: 11px; letter-spacing: .16em; color: rgba(240, 236, 255, .82);
+  backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity .3s ease .1s;
+}
+.sssp-cinema.is-crack .sc-skip { opacity: 1; }
+.sc-skip:hover { background: rgba(255, 255, 255, .14); }
+
+/* 시네마틱 감상 후 남은 카드 안내 */
+.results.is-cinema .results-inner { filter: blur(1.5px) brightness(.7); }
+
+@media (max-width: 640px) {
+  .results-grid.single { grid-template-columns: minmax(0, 252px); }
+  .sc-grade { font-size: 38px; letter-spacing: .12em; }
+  .sc-stage { gap: 9px; padding: 16px 12px 24px; }
+  .sc-kicker { letter-spacing: .4em; text-indent: .4em; }
+  .sc-go { padding: 11px 22px; font-size: 12.5px; }
+  .sc-skip { font-size: 10px; padding: 8px 13px; }
+}
+@media (max-height: 560px) {
+  .sc-kicker, .sc-skill { display: none; }
+  .sc-stage { gap: 6px; }
+  .sc-grade { font-size: 30px; }
 }

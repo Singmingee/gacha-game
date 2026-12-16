@@ -1061,6 +1061,40 @@
     });
   }
 
+  /* ── ②-b SSS+ 풀스크린 시네마틱 — 균열(빌드업) → 섬광(임팩트) → 여운 ──── */
+  function revealCinematic() {
+    if (muted || !unlocked) return;
+    if (!ensure()) return;
+    suspenseStop();
+    play(function () {
+      var t = ctx.currentTime + 0.03;
+      /* ① 암전 · 차원 균열 : 낮은 드론 + 유리 갈라지는 소리 + 상승 라이저 */
+      thump(t, 0.32, 92, 32, 1.5);
+      pad(t, [73.42, 110, 146.83], 1.5, 0.1, { attack: 0.45, lp: 620, wet: 0.6 });
+      tone({ t: t, f: 55, f2: 43.65, dur: 1.3, gain: 0.07, type: 'sine', attack: 0.1, hold: 0.8, release: 0.5, wet: 0.3 });
+      riser(t + 0.06, 1.02, 0.085, 260, 7600);
+      [0.1, 0.26, 0.42, 0.58, 0.74, 0.9].forEach(function (d, i) {
+        noise({ t: t + d, dur: 0.15, gain: 0.055 - i * 0.005, filter: 'bandpass', f: 3400 + i * 900, q: 2.6, attack: 0.002, hold: 0.006, release: 0.13, wet: 0.5 });
+        if (i % 2 === 0) metalPing(t + d, 2200 + i * 260, 0.028, 0.22);
+      });
+      /* ② 섬광(약 1.1초) : 임팩트 + 웅장한 클라이맥스 화성 + 크래시 */
+      var hit = t + 1.12;
+      thump(hit, 0.5, 140, 26, 1.35);
+      crash(hit, 0.22, 3.0);
+      brass(hit, [146.83, 220, 293.66, 369.99, 587.33], 2.2, 0.2, { attack: 0.015, hold: 0.45, release: 1.9, lp: 4400, wet: 0.55 });
+      choir(hit, [293.66, 369.99, 440], 2.4, 0.055, { attack: 0.3, wet: 0.7 });
+      bell(hit + 0.01, 1174.66, 0.06, 2.6);
+      [1396.91, 1760, 2093, 2349.32, 2793.83, 3520].forEach(function (f, i) {
+        bell(hit + 0.06 + i * 0.075, f, 0.05 - i * 0.005, 2.2);
+      });
+      /* ③ 여운 : 스포트라이트 속 카드를 감상하는 동안 은은한 프리즘 아르페지오 */
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
+        bell(hit + 1.0 + i * 0.27, f, 0.032, 2.4);
+        pluck(hit + 1.0 + i * 0.27, f / 2, 0.022, 0.8, { lp: 2600 });
+      });
+    });
+  }
+
   /* ── ③ ⚔️ 카드 배틀 효과음 ─────────────────────────────────────────── */
   var Battle = {
     start: function () {
@@ -1337,7 +1371,8 @@
       suspense: suspense,
       suspenseStop: suspenseStop,
       flip: revealFlip,
-      card: revealCard
+      card: revealCard,
+      cinematic: revealCinematic
     },
     /* 🌌 도약(뽑기) 화면 BGM — 들릴 듯 말 듯 */
     mainBgm: {

@@ -730,7 +730,7 @@
     var canvas, ctx, raf = null, running = false, finishFn = null, timer = null, openTimer = null;
     var particles = [], stars = [], meteors = [], rifts = [], orbiters = [];
     var t0 = 0, dpr = 1, W = 0, H = 0;
-    var sssPlus = false, reduceMotion = false;
+    var sssPlus = false, reduceMotion = false, skipped = false;
     var STAGE2_AT = 1400, STAGE3_AT = 4000, CLIMAX_AT = 9000;   // 9.0초에 클라이맥스
     var READY_AT = CLIMAX_AT;                                    // 클라이맥스 = 터치 대기 진입
     var OPEN_MS = 820;                                           // 터치 후 열리는 연출 길이
@@ -1384,6 +1384,7 @@
       theme = (opts.theme === 'standard') ? 'standard' : 'pickup';
       var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       reduceMotion = reduce;
+      skipped = false;                       // SKIP 으로 닫혔는지 — 결과 화면 분기에 사용
       var preOn = sssPlus && !reduce;        // SSS+ 전조 연출 (0초부터)
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
@@ -1428,13 +1429,14 @@
           document.body.style.overflow = '';
           phase = 'build';
           finishFn = null;
-          resolve();
+          resolve(skipped);          // true = SKIP 으로 닫힘
         };
         // 자동 진행 타이머 없음 — 클라이맥스에서 사용자가 터치해야 열립니다
       });
     }
 
     function skip() {
+      skipped = true;
       if (window.Sound) window.Sound.summon.stop(0.45);   // SKIP → BGM 부드럽게 페이드아웃
       if (finishFn) finishFn();
     }
@@ -1457,11 +1459,22 @@
     revealTimers = [];
   }
 
-  var soloResults = null;
-  var soloIndex = 0;
-  var soloSuspenseTimer = null;
-  var soloFlipAt = 0;
-  var SOLO_SUSPENSE_MS = 1800;    // SSS+ 뒷면 떨림 → 정점에서 3D 플립 (1.6~2.0초)
+  /* ── 🃏 뒤집기 카드 공개 ────────────────────────────────────────────────
+   *  · 소환 연출이 끝나면 1장 / 10장 모두 '뒷면'으로 깔립니다.
+   *  · 카드를 클릭/터치하면 3D rotateY 플립으로 공개 (A급 이상은 등급별 빛 오라).
+   *  · SSS+ 를 누르면 화면 전체를 쓰는 시네마틱 → 닫으면 그리드로 복귀.
+   *  · 소환 SKIP : SSS+ 가 없으면 곧바로 전부 앞면 요약, 있으면 SSS+ 연출을
+   *    차례로 감상한 뒤 전부 앞면 요약 화면.
+   * ------------------------------------------------------------------- */
+  var revealState = null;      // { results, opened{}, count, total, titleText, summaryHtml, doneApplied }
+  var cinemaQueue = [];        // 아직 감상하지 않은 SSS+ 카드 index (SKIP·일괄 열기용)
+  var cinemaNow = null;        // { r, wrap } — 열려 있는 SSS+ 시네마틱
+
+  var AURA_CLASS = { A: 'aura-a', S: 'aura-s', SS: 'aura-ss', SSS: 'aura-sss', 'SSS+': 'aura-sssp' };
+  function hasAura(grade) { return !!AURA_CLASS[grade]; }
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
 
   /** 🔥 비틱 — 10연차에서 SSS+ 2장 이상, 또는 15뽑 이내에 SSS+ (완전 극악의 확률) */
   function isBityk(results) {
@@ -1478,8 +1491,85 @@
     return '🔥 비틱! ' + (cy || 1) + '뽑 만에 SSS+!';
   }
 
-  function showResults(results) {
+  /* 그리드 카드 엘리먼트 */
+  function resultCards() { return $$('.rcard', $('#resultsGrid')); }
+  function closedCards() {
+    return resultCards().filter(function (w) { return !w.classList.contains('flip'); });
+  }
+  function cardByIndex(i) {
+    var list = resultCards();
+    for (var k = 0; k < list.length; k++) { if (+list[k].dataset.i === i) return list[k]; }
+    return null;
+  }
+
+  /** 결과 카드 1장 DOM — 뒷면(기본) + 앞면(카드 · 스킬) + 등급 오라 */
+  function buildResultCard(r, i) {
+    var wrap = document.createElement('div');
+    wrap.className = 'rcard face-down' + (hasAura(r.grade) ? ' has-aura ' + AURA_CLASS[r.grade] : '') +
+      (r.grade === 'SSS+' ? ' sssp-special' : '');
+    wrap.dataset.i = i;
+    wrap.dataset.grade = r.grade;
+    wrap.setAttribute('role', 'button');
+    wrap.setAttribute('tabindex', '0');
+    wrap.setAttribute('aria-label', (i + 1) + '번째 카드 · 눌러서 공개');
+
+    if (hasAura(r.grade)) {
+      var aura = document.createElement('i');
+      aura.className = 'rcard-aura';
+      aura.setAttribute('aria-hidden', 'true');
+      var ring = document.createElement('i');
+      ring.className = 'rcard-ring';
+      ring.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(aura);
+      wrap.appendChild(ring);
+    }
+
+    var inner = document.createElement('div');
+    inner.className = 'rcard-inner';
+
+    var back = document.createElement('div');
+    back.className = 'rcard-face rcard-back';
+    back.innerHTML = '<span>✦</span><b class="rcard-tap">TAP</b>';
+
+    var front = document.createElement('div');
+    front.className = 'rcard-face rcard-front ' + gradeClass(r.grade) + (r.grade === 'SSS+' ? ' sssp-front' : '');
+    front.style.setProperty('--g', META[r.grade].color);
+    front.style.setProperty('--glow', META[r.grade].glow);
+    front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+    /* 🌀 고유 스킬 이름 — 뽑기 결과 상세에서 바로 확인 */
+    var skR = skillOf(r.card, enhLevel(r.cardId));
+    if (skR) {
+      var skTag = document.createElement('span');
+      skTag.className = 'rcard-skill';
+      skTag.textContent = skR.icon + ' ' + skR.name;
+      skTag.title = skR.name + ' — ' + skR.detail;
+      front.appendChild(skTag);
+    }
+
+    inner.appendChild(back);
+    inner.appendChild(front);
+    wrap.appendChild(inner);
+
+    // ✦ SSS+ 지속 이펙트 (앞면이 열린 뒤에만 보입니다 — .sssp-fx opacity)
+    if (r.grade === 'SSS+') {
+      var fx = document.createElement('div');
+      fx.className = 'sssp-fx';
+      fx.setAttribute('aria-hidden', 'true');
+      var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i><b class="sp-tag">✦ SSS+ ✦</b>';
+      for (var k = 0; k < 14; k++) {
+        fxHtml += '<span class="sp-spark" style="--x:' + Math.round(6 + Math.random() * 88) + '%;--y:' + Math.round(6 + Math.random() * 88) + '%;--d:' + (Math.random() * 1.8).toFixed(2) + 's;--s:' + (0.65 + Math.random() * 0.8).toFixed(2) + '">✦</span>';
+      }
+      fx.innerHTML = fxHtml;
+      wrap.appendChild(fx);
+    }
+    return wrap;
+  }
+
+  function showResults(results, opts) {
     if (!results || !results.length) return;
+    opts = opts || {};
+    var cinemaEl0 = $('#ssspCinema');
+    if (cinemaNow || (cinemaEl0 && !cinemaEl0.hidden)) closeSsspCinema({ hard: true });
     clearRevealTimers();
     var n = results.length;
     lastPullCount = n >= 10 ? 10 : 1;
@@ -1502,17 +1592,8 @@
     bragBtn.classList.toggle('is-high', rank(best.grade) >= rank('S'));
 
     $('#resultsEyebrow').textContent = n + '회 뽑기 결과';
-    /* 🔥 비틱 배지 — 10연차 다중 SSS+ / 15뽑 이내 SSS+ */
-    var bityk = isBityk(results);
-    var bitykEl = $('#bitykBadge');
-    if (bitykEl) {
-      bitykEl.hidden = !bityk;
-      bitykEl.textContent = bityk ? bitykLabel(results) : '';
-    }
-    if (bityk) {
-      setTimeout(function () { toast(bitykLabel(results), 'gold'); }, 260);
-    }
-    /* 🎧 1장씩 감상하는 동안 은은한 앰비언트 — 소환 팡파르 여운에서 크로스페이드 */
+
+    /* 🎧 카드를 뒤집어 보는 동안 은은한 앰비언트 — 소환 팡파르 여운에서 크로스페이드 */
     if (window.Sound && window.Sound.ambience) {
       window.Sound.ambience.start({
         theme: (results[0] && results[0].banner === 'standard') ? 'standard' : 'pickup',
@@ -1520,307 +1601,494 @@
         fade: 2.6
       });
     }
+
+    /* 머리말 · 집계는 '모두 공개한 뒤'에만 보여 줍니다 (뒷면 상태에서 정체가 새지 않도록) */
     var isHigh = rank(best.grade) >= rank('SSS');
-    $('#resultsTitle').textContent = isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과';
     var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
       .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
-    $('#resultsSummary').innerHTML = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
+    var summaryHtml = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
       (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">✨ 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '');
 
     var grid = $('#resultsGrid');
     grid.className = 'results-grid' + (n === 1 ? ' single' : '');
     grid.innerHTML = '';
-
-    results.forEach(function (r, i) {
-      var wrap = document.createElement('div');
-      wrap.className = 'rcard' + (r === best && rank(best.grade) >= rank('SS') ? ' best' : '') + (r.grade === 'SSS+' ? ' sssp-special' : '');
-      wrap.dataset.i = i;
-      var inner = document.createElement('div');
-      inner.className = 'rcard-inner';
-
-      var back = document.createElement('div');
-      back.className = 'rcard-face rcard-back';
-      back.innerHTML = '<span>✦</span>';
-
-      var front = document.createElement('div');
-      front.className = 'rcard-face rcard-front ' + gradeClass(r.grade) + (r.grade === 'SSS+' ? ' sssp-front' : '');
-      front.style.setProperty('--g', META[r.grade].color);
-      front.style.setProperty('--glow', META[r.grade].glow);
-      front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
-      /* 🌀 고유 스킬 이름 — 뽑기 결과 상세에서 바로 확인 */
-      var skR = skillOf(r.card, enhLevel(r.cardId));
-      if (skR) {
-        var skTag = document.createElement('span');
-        skTag.className = 'rcard-skill';
-        skTag.textContent = skR.icon + ' ' + skR.name;
-        skTag.title = skR.name + ' — ' + skR.detail;
-        front.appendChild(skTag);
-      }
-
-      inner.appendChild(back);
-      inner.appendChild(front);
-      wrap.appendChild(inner);
-
-      // ✦ SSS+ 전용 지속 이펙트 (회전 프리즘 광선 · 무지개/황금 아우라 · 스파클 파티클)
-      if (r.grade === 'SSS+') {
-        var fx = document.createElement('div');
-        fx.className = 'sssp-fx';
-        fx.setAttribute('aria-hidden', 'true');
-        var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i><b class="sp-tag">✦ SSS+ ✦</b>';
-        for (var k = 0; k < 14; k++) {
-          fxHtml += '<span class="sp-spark" style="--x:' + Math.round(6 + Math.random() * 88) + '%;--y:' + Math.round(6 + Math.random() * 88) + '%;--d:' + (Math.random() * 1.8).toFixed(2) + 's;--s:' + (0.65 + Math.random() * 0.8).toFixed(2) + '">✦</span>';
-        }
-        fx.innerHTML = fxHtml;
-        wrap.appendChild(fx);
-      }
-      grid.appendChild(wrap);
-    });
+    revealState = {
+      results: results,
+      opened: {},
+      count: 0,
+      total: n,
+      titleText: isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과',
+      summaryHtml: summaryHtml,
+      doneApplied: false,
+      bityk: isBityk(results)
+    };
+    results.forEach(function (r, i) { grid.appendChild(buildResultCard(r, i)); });
 
     var box = $('#results');
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
+    box.classList.remove('is-cinema', 'is-summary');
     box.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-    $('#btnRevealAll').style.display = 'none';
 
-    // 1장씩 순서대로 단독 공개 (1회 뽑기 포함) → 마지막 카드 후 전체 결과 그리드
-    soloResults = results;
-    soloIndex = 0;
-    startSolo();
+    /* 공개 전에는 정체를 숨깁니다 — 제목 · 집계 · 비틱 배지 모두 비움 */
+    $('#resultsTitle').textContent = '🃏 뽑기 결과';
+    var sumEl = $('#resultsSummary');
+    sumEl.innerHTML = '';
+    sumEl.style.display = 'none';
+    var bitykEl = $('#bitykBadge');
+    if (bitykEl) { bitykEl.hidden = true; bitykEl.textContent = ''; }
+
+    if (opts.skip) skipToSummary();
+    else updateRevealUI();
   }
 
-  /* ── 한 장씩 단독 공개 (solo stage) ── */
-  function startSolo() {
-    var box = $('#results');
-    box.classList.add('is-solo');
-    var st = $('#soloStage');
-    st.hidden = false;
-    renderSoloCard();
+  /** 진행 표시 · 확인 버튼 잠금 · 다 열리면 요약 공개 */
+  function updateRevealUI() {
+    var rs = revealState;
+    var total = rs ? rs.total : 0;
+    var done = rs ? rs.count : 0;
+    var left = total - done;
+
+    var tip = $('#revealTip');
+    if (tip) {
+      tip.classList.toggle('is-done', !!rs && !left);
+      tip.innerHTML = !rs ? '' : (!left
+        ? '✨ 모든 카드를 공개했어요 — <b>확인</b>으로 결과를 마무리하세요'
+        : '🃏 카드를 눌러서 공개하세요 · <b>' + done + ' / ' + total + '</b>');
+    }
+
+    var close = $('#btnCloseResults');
+    if (close && rs) {
+      var locked = left > 0;
+      close.disabled = locked;
+      close.classList.toggle('is-locked', locked);
+      close.textContent = locked ? '🃏 ' + done + ' / ' + total + ' 공개 — 남은 카드를 눌러 주세요' : '✅ 확인';
+      close.title = locked ? '카드를 모두 공개하면 결과를 닫을 수 있어요' : '결과를 닫고 메인으로';
+    }
+
+    var all = $('#btnRevealAll');
+    if (all) all.style.display = (rs && left > 0) ? '' : 'none';
+
+    if (rs && !left && !rs.doneApplied) applyRevealDone(rs);
   }
 
-  function spawnSoloSparks(count) {
-    var host = $('#soloSparks');
-    host.innerHTML = '';
-    var hues = ['#ffd166', '#ff8ad8', '#8be9ff', '#b6ff8a', '#c9a2ff', '#ffb36b'];
-    var total = count || 26;
-    for (var i = 0; i < total; i++) {
-      var sp = document.createElement('span');
-      sp.className = 'solo-spark';
-      var ang = Math.random() * Math.PI * 2;
-      var dist = 120 + Math.random() * 260;
-      sp.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
-      sp.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(0) + 'px');
-      sp.style.setProperty('--c', hues[i % hues.length]);
-      sp.style.setProperty('--d', (Math.random() * 0.5).toFixed(2) + 's');
-      sp.textContent = i % 3 === 0 ? '✦' : (i % 3 === 1 ? '★' : '✧');
-      host.appendChild(sp);
+  /** 모두 공개된 순간 — 제목 · 집계 · 비틱 배지를 한 번만 표시 */
+  function applyRevealDone(rs) {
+    rs.doneApplied = true;
+    $('#resultsTitle').textContent = rs.titleText;
+    var sum = $('#resultsSummary');
+    sum.innerHTML = rs.summaryHtml || '';
+    sum.style.display = '';
+    $('#results').classList.add('is-summary');
+    if (rs.bityk) {
+      var bitykEl = $('#bitykBadge');
+      if (bitykEl) { bitykEl.hidden = false; bitykEl.textContent = bitykLabel(rs.results); }
+      setTimeout(function () { toast(bitykLabel(rs.results), 'gold'); }, 220);
     }
   }
 
-  /* SSS+ 단독 공개: 뒷면(홀로그램) → 뒤틀린 떨림(점점 격렬) → 3D 플립 공개 */
-  function soloSuspense() {
-    var flip = $('#soloFlip');
-    return !!(flip && flip.classList.contains('is-suspense'));
+  /** 아직 남은 카드가 있을 때 — 닫기 대신 안내 + 남은 카드 힌트 */
+  function nudgeClosedCards() {
+    var rs = revealState;
+    if (!rs) return;
+    var left = rs.total - rs.count;
+    if (!left) return;
+    var open = closedCards();
+    open.forEach(function (w) {
+      w.classList.remove('needs-open');
+      void w.offsetWidth;
+      w.classList.add('needs-open');
+    });
+    if (open[0] && open[0].scrollIntoView) {
+      try { open[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { open[0].scrollIntoView(); }
+    }
+    toast('🃏 아직 ' + left + '장이 뒷면이에요 — 카드를 눌러 공개해 주세요', 'warn');
   }
 
-  function soloHintText() {
-    var n = soloResults ? soloResults.length : 1;
-    var isLast = soloIndex >= n - 1;
-    if (n === 1) return '탭하거나 [결과 확인]을 눌러 주세요';
-    if (isLast) return '마지막 카드! 탭하면 전체 결과로 넘어가요';
-    return '화면을 클릭/탭하면 다음 카드 (' + (soloIndex + 1) + ' / ' + n + ')';
+  /** 카드 1장 공개 (3D 플립) — SSS+ 는 시네마틱을 먼저 재생 */
+  function flipResultCard(wrap) {
+    var rs = revealState;
+    if (!rs || !wrap || cinemaNow) return;
+    if (wrap.classList.contains('flip') || wrap.classList.contains('is-locked')) return;
+    var r = rs.results[+wrap.dataset.i];
+    if (!r) return;
+    if (r.grade === 'SSS+') { openSsspCinema(r, wrap); return; }
+    markCardOpen(wrap, false);
   }
 
-  function flipSolo() {
-    clearTimeout(soloSuspenseTimer);
-    soloSuspenseTimer = null;
-    var flip = $('#soloFlip');
-    if (!flip || flip.classList.contains('is-flipped')) return;
-    var r = soloResults ? soloResults[soloIndex] : null;
-    flip.classList.remove('is-suspense');
-    void flip.offsetWidth;
-    flip.classList.add('is-flipped');
-    soloFlipAt = Date.now();
-    var st = $('#soloStage');
-    if (st) st.classList.add('sssp-reveal');
-    var banner = $('#soloBanner');
-    if (banner && r) {
-      banner.className = 'solo-banner is-sssp';
-      banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
-      var skF = skillOf(r.card, enhLevel(r.cardId));
-      if (skF) {
-        var li = document.createElement('i');
-        li.className = 'solo-skill';
-        li.textContent = '🌀 ' + skF.name + ' · ' + skF.lines[0];
-        banner.appendChild(li);
+  /** 앞면으로 넘기기 (애니메이션은 CSS · 사운드는 quiet=false 일 때만) */
+  function markCardOpen(wrap, quiet) {
+    var rs = revealState;
+    if (!wrap || wrap.classList.contains('flip')) { updateRevealUI(); return; }
+    var i = +wrap.dataset.i;
+    var r = rs ? rs.results[i] : null;
+    wrap.classList.add('flip');
+    wrap.classList.remove('face-down', 'needs-open');
+    if (r) {
+      if (rank(r.grade) >= rank('SS')) wrap.classList.add('best');
+      wrap.setAttribute('aria-label', r.name + ' · ' + r.grade + ' 카드');
+      if (!quiet && window.Sound) {
+        if (hasAura(r.grade)) window.Sound.reveal.flip(r.grade);
+        else window.Sound.reveal.card(r.grade);
       }
     }
-    spawnSoloSparks(34);
-    if (window.Sound) window.Sound.reveal.flip('SSS+');   // 무지개 팡파르 + 반짝이는 차임 코드
-    setTimeout(function () { if (soloResults && !soloSuspense()) spawnSoloSparks(18); }, 460);
-    var hint = $('#soloHint');
-    if (hint) hint.textContent = soloHintText();
-    var skipBtn = $('#btnSoloSkip');
-    if (skipBtn) skipBtn.textContent = soloResults && soloResults.length === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+    if (rs && !rs.opened[i]) { rs.opened[i] = true; rs.count += 1; }
+    updateRevealUI();
   }
 
-  function renderSoloCard() {
-    if (!soloResults) return;
-    var r = soloResults[soloIndex];
-    var n = soloResults.length;
-    var st = $('#soloStage');
-    var wrap = $('#soloCardWrap');
-    clearTimeout(soloSuspenseTimer);
-    soloSuspenseTimer = null;
-    st.classList.remove('sssp-reveal');
-    void st.offsetWidth;   // 애니메이션 재시작
-    wrap.innerHTML = '';
-    var banner = $('#soloBanner');
-    banner.className = 'solo-banner';
-    $('#soloCount').textContent = (soloIndex + 1) + ' / ' + n;
+  /** 전부 즉시 앞면으로 — SKIP 요약 · 일괄 열기의 마무리 */
+  function revealAllNow(quiet) {
+    var rs = revealState;
+    if (!rs) return;
+    var pending = closedCards();
+    if (!pending.length) { updateRevealUI(); return; }
+    pending.forEach(function (w) {
+      var i = +w.dataset.i;
+      var r = rs.results[i];
+      w.classList.add('flip');
+      w.classList.remove('face-down', 'needs-open', 'is-locked');
+      if (rank(r.grade) >= rank('SS')) w.classList.add('best');
+      w.setAttribute('aria-label', r.name + ' · ' + r.grade + ' 카드');
+      if (!rs.opened[i]) { rs.opened[i] = true; rs.count += 1; }
+    });
+    if (!quiet && window.Sound) window.Sound.ui('open');
+    updateRevealUI();
+  }
 
-    if (r.grade === 'SSS+') {
-      // ① 뒷면 상태로 등장 → ② 떨림 서스펜스 → ③ 3D 플립 공개
-      var flip = document.createElement('div');
-      flip.className = 'solo-flip is-suspense';
-      flip.id = 'soloFlip';
-      var inner = document.createElement('div');
-      inner.className = 'solo-flip-inner';
-      var shake = document.createElement('div');
-      shake.className = 'solo-shake';
+  /** ✨ 모두 한 번에 열기 — SSS+ 가 있으면 그 연출을 먼저 차례로 감상 */
+  function bulkOpen() {
+    var rs = revealState;
+    if (!rs) return;
+    var pending = closedCards();
+    if (!pending.length) { updateRevealUI(); return; }
+    var sssp = pending.filter(function (w) { return rs.results[+w.dataset.i].grade === 'SSS+'; });
+    if (!sssp.length) { revealAllNow(); return; }
+    cinemaQueue = sssp.map(function (w) { return +w.dataset.i; });
+    rs.summaryAfterCinema = true;      // 마지막 연출 뒤엔 전부 앞면 요약으로
+    playNextCinema();
+  }
 
-      var back = document.createElement('div');
-      back.className = 'solo-face solo-back';
-      back.innerHTML = '<i class="solo-back-grid" aria-hidden="true"></i>' +
-        '<b class="solo-back-emblem" aria-hidden="true">✦</b>' +
-        '<span class="solo-back-tag">???</span>';
+  /** 소환 SKIP — SSS+ 없으면 바로 요약, 있으면 전용 연출을 차례로 */
+  function skipToSummary() {
+    var rs = revealState;
+    if (!rs) return;
+    var sssp = closedCards().filter(function (w) { return rs.results[+w.dataset.i].grade === 'SSS+'; });
+    if (!sssp.length) { revealAllNow(); return; }
+    cinemaQueue = sssp.map(function (w) { return +w.dataset.i; });
+    rs.summaryAfterCinema = true;
+    playNextCinema();
+  }
 
-      var front = document.createElement('div');
-      front.className = 'solo-face solo-front';
-      front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
-
-      inner.appendChild(shake);
-      shake.appendChild(back);
-      shake.appendChild(front);
-
-      var leak = document.createElement('i');
-      leak.className = 'solo-leak';
-      leak.setAttribute('aria-hidden', 'true');
-
-      flip.appendChild(inner);
-      flip.appendChild(leak);
-      wrap.appendChild(flip);
-
-      banner.classList.add('is-suspense');
-      banner.textContent = '… 무언가 깨어나고 있다 …';
-      if (window.Sound) window.Sound.reveal.suspense();   // 두근… 두근… 두근두근! + 상승 톤
-      $('#soloHint').textContent = '카드를 탭하면 바로 공개!';
-      $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
-      soloSuspenseTimer = setTimeout(function () {
-        soloSuspenseTimer = null;
-        if (soloResults) flipSolo();
-      }, SOLO_SUSPENSE_MS);
-      return;
+  function playNextCinema() {
+    if (!revealState) { cinemaQueue = []; return; }
+    while (cinemaQueue.length) {
+      var i = cinemaQueue.shift();
+      var w = cardByIndex(i);
+      if (w && !w.classList.contains('flip')) { openSsspCinema(revealState.results[i], w); return; }
     }
+    if (revealState.summaryAfterCinema) revealAllNow(true);
+    else updateRevealUI();
+  }
 
-    wrap.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
-    wrap.classList.remove('pop');
-    void wrap.offsetWidth;
-    wrap.classList.add('pop');
-    if (window.Sound) window.Sound.reveal.card(r.grade);   // 등급별 카드 공개 차임
-    if (r.grade === 'SSS') {
-      banner.textContent = 'SSS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
-      banner.classList.add('is-sss');
-    } else if (r.grade === 'SS') {
-      banner.textContent = 'SS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
-      banner.classList.add('is-ss');
-    } else {
-      banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+  /* ── SSS+ 풀스크린 시네마틱 ──────────────────────────────────────────── */
+  function openSsspCinema(r, wrap) {
+    var box = $('#ssspCinema');
+    if (!box || !r || cinemaNow) return;
+    cinemaNow = { r: r, wrap: wrap };
+    $('#results').classList.add('is-cinema');
+
+    var cardHost = $('#scCard');
+    cardHost.innerHTML = '';
+    cardHost.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+
+    var nameEl = $('#scName');
+    nameEl.innerHTML = '';
+    nameEl.appendChild(document.createTextNode(r.name));
+    if (r.isNew) {
+      var nt = document.createElement('span');
+      nt.className = 'sc-tag'; nt.textContent = 'NEW';
+      nameEl.appendChild(nt);
     }
-    /* 🌀 고유 스킬 — 한 장씩 감상 화면에도 표시 */
-    var skSolo = skillOf(r.card, enhLevel(r.cardId));
-    if (skSolo) {
-      var skLine = document.createElement('i');
-      skLine.className = 'solo-skill';
-      skLine.textContent = '🌀 ' + skSolo.name + ' · ' + skSolo.lines[0];
-      banner.appendChild(skLine);
+    if (r.featured) {
+      var ft = document.createElement('span');
+      ft.className = 'sc-tag'; ft.textContent = '픽업';
+      nameEl.appendChild(ft);
     }
-    $('#soloHint').textContent = soloHintText();
-    $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+    var sk = skillOf(r.card, enhLevel(r.cardId));
+    $('#scSkill').textContent = sk ? (sk.icon + ' ' + sk.name + ' · ' + sk.lines[0]) : (r.title || '');
+    $('#scKicker').textContent =
+      (r.banner === 'standard' ? 'STANDARD WARP' : (r.banner === 'rerun' ? 'RERUN WARP' : 'LIMITED WARP')) +
+      (r.guaranteed ? ' · GUARANTEED' : (r.featured ? ' · PICK-UP' : ''));
+
+    box.hidden = false;
+    box.setAttribute('aria-hidden', 'false');
+    box.classList.remove('is-crack', 'is-flash', 'is-card', 'is-ready', 'is-out');
+    void box.offsetWidth;
+    box.classList.add('is-crack');
+    wrap.classList.add('is-locked');
+
+    if (window.Sound) {
+      if (window.Sound.ambience) window.Sound.ambience.stop(0.5);
+      if (window.Sound.reveal && window.Sound.reveal.cinematic) window.Sound.reveal.cinematic();
+    }
+    startSsspFx();
+
+    var reduce = reducedMotion();
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow) return;
+      box.classList.add('is-flash');
+    }, reduce ? 220 : 1120));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow) return;
+      box.classList.add('is-card');
+    }, reduce ? 380 : 1400));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow) return;
+      box.classList.add('is-ready');
+      var go = $('#scGo');
+      if (go) { try { go.focus({ preventScroll: true }); } catch (e) {} }
+    }, reduce ? 700 : 2500));
   }
 
-  /** 카드 탭/키 — SSS+ 떨림 중이면 먼저 뒤집기(스킵), 아니면 다음 카드 */
-  function soloTap() {
-    if (!soloResults) return;
-    if (soloSuspense()) { flipSolo(); return; }
-    if (soloFlipAt && Date.now() - soloFlipAt < 420) return;   // 플립 직후 오터치 방지
-    soloNext();
-  }
+  /**
+   * 시네마틱 닫기.
+   *  opts.skipRest : 남은 SSS+ 연출까지 건너뛰고 바로 요약으로
+   *  opts.hard     : 애니메이션 없이 즉시 정리 (결과 창 닫기 · 새 뽑기)
+   */
+  function closeSsspCinema(opts) {
+    opts = opts || {};
+    if (!cinemaNow) return;
+    var c = cinemaNow;
+    cinemaNow = null;
+    if (opts.skipRest) cinemaQueue = [];
+    var box = $('#ssspCinema');
 
-  function soloNext() {
-    if (!soloResults) return;
-    if (soloIndex >= soloResults.length - 1) { finishSolo(); return; }
-    soloIndex++;
-    renderSoloCard();
-  }
+    var finish = function () {
+      stopSsspFx();
+      box.hidden = true;
+      box.setAttribute('aria-hidden', 'true');
+      box.classList.remove('is-out', 'is-crack', 'is-flash', 'is-card', 'is-ready');
+      $('#results').classList.remove('is-cinema');
+      c.wrap.classList.remove('is-locked');
+      if (opts.hard || !revealState) return;
+      markCardOpen(c.wrap, true);
+      if (window.Sound && window.Sound.ambience) {
+        window.Sound.ambience.start({
+          theme: (revealState.results[0] && revealState.results[0].banner === 'standard') ? 'standard' : 'pickup',
+          sssPlus: true, fade: 1.5
+        });
+      }
+      if (cinemaQueue.length) { playNextCinema(); return; }
+      if (revealState && revealState.summaryAfterCinema) revealAllNow(true);
+    };
 
-  function finishSolo() {
-    if (!soloResults) return;
+    if (opts.hard) { finish(); return; }
+    stopSsspFx();
+    box.classList.add('is-out');
+    box.classList.remove('is-ready');
     if (window.Sound) window.Sound.ui('open');
-    clearTimeout(soloSuspenseTimer);
-    soloSuspenseTimer = null;
-    soloFlipAt = 0;
-    var box = $('#results');
-    soloResults = null;
-    box.classList.remove('is-solo');
-    $('#soloStage').hidden = true;
-    if (!lastResults) return;
-    var grid = $('#resultsGrid');
-    var cards = $$('.rcard', grid);
-    cards.forEach(function (w) { w.classList.remove('flip'); });
-    var order = cards.slice().sort(function (a, b) {
-      return rank(lastResults[+a.dataset.i].grade) - rank(lastResults[+b.dataset.i].grade);
-    });
-    order.forEach(function (w, k) {
-      revealTimers.push(setTimeout(function () { w.classList.add('flip'); }, 30 + k * 70));
-    });
-    var best = lastResults.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, lastResults[0]);
-    if (rank(best.grade) >= rank('SSS')) {
-      revealTimers.push(setTimeout(function () { toast('✦ ' + best.grade + ' · ' + best.name + ' 획득!', 'gold'); }, 30 + order.length * 70 + 200));
-    }
+    revealTimers.push(setTimeout(finish, 380));
   }
 
-  function flipCard(wrap, result) {
-    if (!wrap || wrap.classList.contains('flip')) return;
-    wrap.classList.add('flip');
-    if (result && result.grade === 'SSS+') {
-      wrap.classList.add('best');
-    }
+  /* ── SSS+ 60fps 파티클 (금빛 스타더스트 · 프리즘 파편 · 유성 궤적) ──── */
+  var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0 };
+
+  function scGlowSprite() {
+    var s = document.createElement('canvas');
+    s.width = 64; s.height = 64;
+    var c = s.getContext('2d');
+    if (!c) return s;
+    var g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,252,235,1)');
+    g.addColorStop(0.26, 'rgba(255,228,150,.92)');
+    g.addColorStop(0.58, 'rgba(255,190,110,.3)');
+    g.addColorStop(1, 'rgba(255,170,220,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    return s;
   }
 
-  function revealAll() {
-    clearRevealTimers();
-    $$('.rcard').forEach(function (w) { w.classList.add('flip'); });
-    $('#btnRevealAll').style.display = 'none';
+  function scSpawnBurst(w, h) {
+    var parts = [];
+    var cx = w * 0.5, cy = h * 0.47, i;
+    var dust = w < 520 ? 150 : 220;
+    var shards = w < 520 ? 38 : 56;
+    for (i = 0; i < dust; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 80 + Math.random() * Math.random() * 860;
+      parts.push({
+        k: 'dust', x: cx + Math.cos(a) * 10, y: cy + Math.sin(a) * 10,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.84,
+        r: 0.9 + Math.random() * 3.1, life: 0.9 + Math.random() * 1.5, t: 0,
+        drag: 2.0 + Math.random() * 1.9, hue: Math.random()
+      });
+    }
+    for (i = 0; i < shards; i++) {
+      var a2 = Math.random() * Math.PI * 2;
+      var sp2 = 240 + Math.random() * 900;
+      parts.push({
+        k: 'shard', x: cx, y: cy, vx: Math.cos(a2) * sp2, vy: Math.sin(a2) * sp2 * 0.86,
+        r: 7 + Math.random() * 26, life: 0.65 + Math.random() * 0.7, t: 0,
+        rot: a2, spin: (Math.random() - 0.5) * 9, drag: 1.5, hue: Math.random()
+      });
+    }
+    for (i = 0; i < 5; i++) {
+      var dir = i % 2 ? -1 : 1;
+      parts.push({
+        k: 'meteor', x: dir > 0 ? -w * 0.14 : w * 1.14, y: h * (0.12 + Math.random() * 0.7),
+        vx: dir * (w * (0.85 + Math.random() * 0.55)), vy: (Math.random() - 0.5) * h * 0.12,
+        r: 1.6, life: 0.8 + Math.random() * 0.45, t: 0, hue: Math.random()
+      });
+    }
+    return parts;
+  }
+
+  function scFrame(now) {
+    var S = scFx;
+    if (!S.ctx) return;
+    if (!S.last) S.last = now;
+    var dt = Math.min(0.048, Math.max(0.008, (now - S.last) / 1000));
+    S.last = now;
+    var t = (now - S.t0) / 1000;
+    var ctx = S.ctx;
+    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    ctx.clearRect(0, 0, S.w, S.h);
+    ctx.globalCompositeOperation = 'lighter';
+
+    var glow = Math.min(1, t / 0.55);
+    var rad = Math.min(S.w, S.h) * (0.22 + Math.min(1, t / 1.35) * 0.52);
+    var g = ctx.createRadialGradient(S.w / 2, S.h * 0.47, 0, S.w / 2, S.h * 0.47, rad);
+    g.addColorStop(0, 'rgba(255,238,180,' + (0.15 * glow).toFixed(3) + ')');
+    g.addColorStop(0.5, 'rgba(255,190,120,' + (0.07 * glow).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,160,210,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, S.w, S.h);
+
+    /* 카드가 등장한 뒤로는 아래에서 피어오르는 잔불 */
+    if (t > 1.1) {
+      S.gather += dt;
+      var guard = 0;
+      while (S.gather > 0.04 && guard < 6) {
+        S.gather -= 0.04; guard += 1;
+        S.parts.push({
+          k: 'ember', x: Math.random() * S.w, y: S.h + 8,
+          vx: (Math.random() - 0.5) * 20, vy: -16 - Math.random() * 44,
+          r: 0.7 + Math.random() * 2, life: 2.4 + Math.random() * 2.6, t: 0,
+          hue: Math.random(), sway: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    var alive = [];
+    for (var i = 0; i < S.parts.length; i++) {
+      var p = S.parts[i];
+      p.t += dt;
+      if (p.t >= p.life) continue;
+      var k = p.t / p.life;
+      var fade = 1 - k;
+      var drag = p.drag ? Math.exp(-p.drag * dt) : 1;
+      p.vx *= drag; p.vy *= drag;
+      if (p.k === 'ember') {
+        p.x += p.vx * dt + Math.sin(p.t * 1.7 + p.sway) * 13 * dt;
+        p.y += p.vy * dt;
+      } else {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+      }
+
+      if (p.k === 'dust') {
+        var sc = p.r * (0.6 + fade * 0.85);
+        ctx.globalAlpha = Math.min(1, fade * 1.5) * 0.95;
+        ctx.drawImage(S.sprite, p.x - sc * 3.2, p.y - sc * 3.2, sc * 6.4, sc * 6.4);
+      } else if (p.k === 'ember') {
+        ctx.globalAlpha = Math.min(1, Math.sin(Math.min(1, k) * Math.PI)) * 0.72;
+        ctx.drawImage(S.sprite, p.x - p.r * 3, p.y - p.r * 3, p.r * 6, p.r * 6);
+      } else if (p.k === 'shard') {
+        ctx.globalAlpha = Math.min(1, fade * 1.7);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot + p.spin * p.t);
+        var sg = ctx.createLinearGradient(-p.r, 0, p.r, 0);
+        sg.addColorStop(0, 'rgba(255,170,220,0)');
+        sg.addColorStop(0.5, p.hue > 0.5 ? 'rgba(255,246,214,.95)' : 'rgba(190,230,255,.9)');
+        sg.addColorStop(1, 'rgba(255,214,140,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(-p.r, -0.9, p.r * 2, 1.8);
+        ctx.restore();
+      } else if (p.k === 'meteor') {
+        var tail = 110 + 200 * Math.min(1, k * 3);
+        var dirx = p.vx >= 0 ? 1 : -1;
+        var slope = p.vy / Math.max(1, Math.abs(p.vx));
+        ctx.globalAlpha = Math.min(1, fade * 1.4);
+        var mg = ctx.createLinearGradient(p.x, p.y, p.x - dirx * tail, p.y - slope * tail);
+        mg.addColorStop(0, 'rgba(255,250,232,.95)');
+        mg.addColorStop(0.35, 'rgba(255,214,140,.6)');
+        mg.addColorStop(1, 'rgba(255,170,220,0)');
+        ctx.strokeStyle = mg;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - dirx * tail, p.y - slope * tail);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.drawImage(S.sprite, p.x - 7, p.y - 7, 14, 14);
+      }
+      alive.push(p);
+    }
+    S.parts = alive;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    S.raf = requestAnimationFrame(scFrame);
+  }
+
+  function startSsspFx() {
+    var cv = $('#ssspCanvas');
+    if (!cv || !cv.getContext) return;
+    stopSsspFx();
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = cv.clientWidth || window.innerWidth || 360;
+    var h = cv.clientHeight || window.innerHeight || 640;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+    scFx.cv = cv; scFx.ctx = ctx; scFx.w = w; scFx.h = h; scFx.dpr = dpr;
+    scFx.sprite = scFx.sprite || scGlowSprite();
+    scFx.parts = reducedMotion() ? [] : scSpawnBurst(w, h);
+    scFx.gather = 0; scFx.last = 0; scFx.t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (!scFx.parts.length) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
+    cancelAnimationFrame(scFx.raf);
+    scFx.raf = requestAnimationFrame(scFrame);
+  }
+
+  function stopSsspFx() {
+    cancelAnimationFrame(scFx.raf);
+    scFx.raf = 0;
+    if (scFx.ctx && scFx.cv) {
+      try {
+        scFx.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        scFx.ctx.clearRect(0, 0, scFx.cv.width, scFx.cv.height);
+      } catch (e) {}
+    }
+    scFx.parts = [];
+    scFx.ctx = null;
   }
 
   function closeResults() {
+    if (cinemaNow) closeSsspCinema({ hard: true });
+    cinemaQueue = [];
     if (window.Sound) {
       window.Sound.summon.stop(0.5);
       if (window.Sound.ambience) window.Sound.ambience.stop(1.0);
       window.Sound.ui('close');
     }
     clearRevealTimers();
-    clearTimeout(soloSuspenseTimer);
-    soloSuspenseTimer = null;
-    soloFlipAt = 0;
-    soloResults = null;
+    revealState = null;
     lastResults = null;
     var box = $('#results');
     box.hidden = true;
     box.setAttribute('aria-hidden', 'true');
-    box.classList.remove('is-solo');
-    var st = $('#soloStage'); if (st) st.hidden = true;
+    box.classList.remove('is-summary', 'is-cinema');
     document.body.style.overflow = '';
     renderStatus();
     saveState();
@@ -1929,8 +2197,9 @@
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
     bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
-    Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function () {
-      showResults(results);
+    Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function (skipped) {
+      /* ⏭️ SKIP 으로 닫혔으면 : SSS+ 없음 → 전부 앞면 요약 / SSS+ 있음 → 전용 연출 후 요약 */
+      showResults(results, { skip: !!skipped });
       pulling = false;
     });
   }
@@ -6598,6 +6867,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🃏 뒤집기 카드 공개 — 클릭해서 한 장씩 · A급 이상 전용 빛 · SSS+ 풀스크린 연출',
+      items: [
+        { title: '🃏 모두 뒤집힌 카드 — 클릭해서 한 장씩 공개', text: '소환이 끝나면 1회 뽑기는 중앙 대형 카드 1장, 10회 뽑기는 10장 전체가 뒷면으로 깔립니다 · 원하는 카드를 클릭/터치(또는 Enter·Space)하면 3D 회전 플립으로 카드 이미지·등급·이름·고유 스킬이 공개되고, 하단 [✨ 모두 한 번에 열기]로 한 번에 열 수도 있어요 · 모두 열어야 [✅ 확인]이 활성화되고, 남은 카드가 있으면 확인·ESC로 닫히지 않고 남은 카드를 안내합니다 · 공개 전에는 제목·등급 집계·🔥 비틱 배지가 숨겨져 뒷면에서 정체가 새지 않습니다' },
+        { title: '💠 A급 이상 전용 빛 오라', text: 'A · S · SS · SSS · SSS+ 는 뒤집기 전 뒷면 테두리에서 등급빛이 새어 나오고, 뒤집는 순간 등급별 오라 + 충격파 링 + 살짝 튀어오르는 착지가 터집니다 · A 청록·에메랄드 / S 코발트·사파이어 / SS 로열 바이올렛·아메시스트 / SSS 찬란한 황금빛 / SSS+ 백금·골드·프리즘 오로라 · E~B 등급은 깔끔한 기본 뒷면과 기본 플립 그대로' },
+        { title: '✦ SSS+ 풀스크린 시네마틱', text: 'SSS+ 카드를 누르면 화면이 어두워지며 짧게 떨리고, 중앙에서 프리즘·골드 차원 균열과 빛줄기가 열리며 금빛 스타더스트·프리즘 파편·유성 궤적이 60fps로 화면을 가로지릅니다 · 시네마틱 화이트·골드 섬광과 함께 SSS+ 대형 카드(동영상 카드는 자동 재생)가 스포트라이트 속에 등장하고, 웅장한 클라이맥스 화성·차임과 정확히 싱크된 뒤 은은한 BGM으로 이어져요 · [감상 완료 · 계속]을 누르면 원래 결과 그리드로 돌아와 남은 카드를 이어서 뒤집을 수 있습니다' },
+        { title: '⏭️ SKIP 은 SSS+ 유무로 갈립니다', text: '소환 중 [SKIP]을 누르면 : 이번 뽑기에 SSS+가 없으면 곧바로 카드가 전부 앞면인 요약 화면으로, SSS+가 있으면 SKIP을 눌러도 바로 넘어가지 않고 SSS+ 전용 풀스크린 연출을 차례로 감상한 뒤 전부 앞면 요약 화면으로 넘어갑니다 · [✨ 모두 한 번에 열기]도 같은 규칙을 따릅니다 · 1회 뽑기와 10회 뽑기 모두 동일' },
+        { title: '🎧 SSS+ 시네마틱 사운드', text: '낮은 드론과 유리 갈라지는 균열음 → 상승 라이저 → 섬광과 함께 터지는 임팩트·금관 화성·크래시 → 반짝이는 차임 캐스케이드 → 카드를 감상하는 동안 은은한 프리즘 아르페지오까지 한 흐름으로 합성됩니다 (Web Audio · 추가 오디오 파일 0개) · A급 이상 플립은 등급별 상승 차임, 그 아래는 가벼운 카드 차임' }
+      ]
+    },
+    {
+      tag: '이전 업데이트',
       title: '🌠 도약 화면 레이아웃 개편 — 실제 붕괴: 스타레일처럼 · 상단 재화 알약 · 🎮 돈 벌기 바 · 하단 1·10회',
       items: [
         { title: '🌠 오른쪽 컨트롤 박스 제거 — 실제 도약 화면 배치', text: '메인 뽑기(도약) 화면을 붕괴: 스타레일처럼 다시 짰어요 · 오른쪽에 길게 서 있던 컨트롤 박스를 없애고, 배너 주인공 카드 일러스트가 무대 전체를 크게 채웁니다(아우라·스포트라이트 연출) · 왼쪽 세로 WARP 레일은 그대로' },
@@ -7851,14 +8131,32 @@
       if (ev.target && ev.target.closest && ev.target.closest('#btnSkip')) return;
       if (Summon.isReady()) Summon.confirm();
     });
-    $('#btnRevealAll').addEventListener('click', revealAll);
-    $('#btnSoloSkip').addEventListener('click', function (ev) { ev.stopPropagation(); finishSolo(); });
-    $('#soloCardWrap').addEventListener('click', function (ev) { ev.stopPropagation(); soloTap(); });
-    $('#soloStage').addEventListener('click', function (ev) {
-      if (ev.target && ev.target.closest && ev.target.closest('#btnSoloSkip')) return;
-      soloTap();
+    /* 🃏 결과 그리드 — 카드를 눌러서/키보드로 뒤집어 공개 */
+    $('#resultsGrid').addEventListener('click', function (ev) {
+      var w = ev.target && ev.target.closest ? ev.target.closest('.rcard') : null;
+      if (w) flipResultCard(w);
     });
+    $('#resultsGrid').addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+      var w = ev.target && ev.target.closest ? ev.target.closest('.rcard') : null;
+      if (!w) return;
+      ev.preventDefault();
+      flipResultCard(w);
+    });
+    $('#btnRevealAll').addEventListener('click', bulkOpen);
     $('#btnCloseResults').addEventListener('click', closeResults);
+    /* 🃏 SSS+ 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
+    var scGoBtn = $('#scGo');
+    if (scGoBtn) scGoBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema(); });
+    var scSkipBtn = $('#scSkip');
+    if (scSkipBtn) scSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema({ skipRest: true }); });
+    var cinemaEl = $('#ssspCinema');
+    if (cinemaEl) cinemaEl.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (t && t.closest && (t.closest('#scGo') || t.closest('#scSkip') || t.closest('.sc-cardwrap'))) return;
+      if (!cinemaEl.classList.contains('is-ready')) return;
+      closeSsspCinema();
+    });
     $('#btnBrag').addEventListener('click', doBrag);
     $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다', renderEarn); });
     var guideBtn = $('#btnGuide');
@@ -7901,16 +8199,26 @@
       }
       if (ev.key === 'Escape') {
         if (!$('#summon').hidden) { Summon.skip(); return; }
-        if (!$('#results').hidden) { if (soloResults) { finishSolo(); return; } closeResults(); return; }
+        if (cinemaNow) { ev.preventDefault(); closeSsspCinema(); return; }
+        if (!$('#results').hidden) {
+          /* 🃏 아직 안 뒤집은 카드가 있으면 닫지 않고 안내 */
+          if (revealState && revealState.count < revealState.total) {
+            ev.preventDefault();
+            nudgeClosedCards();
+            return;
+          }
+          closeResults(); return;
+        }
         if (!modalRoot.hidden) { closeModal(); return; }
       }
       // 소환 클라이맥스: Space / Enter 로 "소환 열기"
       if (!$('#summon').hidden && (ev.key === ' ' || ev.key === 'Enter')) {
         if (Summon.isReady()) { ev.preventDefault(); Summon.confirm(); return; }
       }
-      if (!$('#results').hidden && soloResults) {
-        if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloTap(); return; }
-        if (ev.key === 'Escape') { ev.preventDefault(); finishSolo(); return; }
+      // SSS+ 시네마틱: Space / Enter 로 감상 마치고 계속
+      if (cinemaNow && (ev.key === ' ' || ev.key === 'Enter')) {
+        var scEl = $('#ssspCinema');
+        if (scEl && scEl.classList.contains('is-ready')) { ev.preventDefault(); closeSsspCinema(); return; }
       }
     });
   }
