@@ -1,0 +1,64 @@
+/* =============================================================================
+ *  css/icons.css  ·  NEBULA GACHA 전용 SVG 아이콘 스타일 (v104)
+ *  · js/icons.js 의 <svg class="ni ni-…"> 크기·정렬·컨테이너별 보정
+ *  · 무거운 필터/blur 없이 가볍게 (아이패드·태블릿 최적화)
+ * ========================================================================== */
+.ni {
+  display: inline-block;
+  width: 1.16em;
+  height: 1.16em;
+  vertical-align: -.22em;
+  flex: 0 0 auto;
+  margin: 0 .03em;
+  overflow: visible;
+  pointer-events: none;
+}
+.ni-online { color: #4ade80; }
+.ni-away { color: #fbbf24; }
+.ni-jade { filter: drop-shadow(0 1px 4px rgba(90, 220, 255, .4)); }
+
+/* 상단 내비게이션 */
+.topbar .nav-btn .ni { width: 1.25em; height: 1.25em; vertical-align: -.26em; }
+.topbar .nav-btn.home .ni { color: #ffb3c0; }
+.topbar .nav-btn.owner .ni { color: #ffd166; }
+.topbar .nav-btn.adminlog .ni { color: #cfd8ff; }
+.topbar .nav-btn.sound-toggle .ni { color: #9fdcff; }
+
+/* 홈 로비 큰 카드 */
+.hc-ic .ni { width: 1.32em; height: 1.32em; vertical-align: 0; }
+.hc-head .hc-ic .ni { width: 1.42em; height: 1.42em; }
+.hc-chip .ni, .comm-chip .ni { width: 1.3em; height: 1.3em; vertical-align: -.28em; }
+.hc-menu .ni { width: 1.2em; height: 1.2em; vertical-align: -.22em; }
+.hh-title .ni { width: 1.05em; height: 1.05em; vertical-align: -.14em; color: #ffd166; }
+.hd-top .ni { color: #ffb14e; }
+
+/* 도약(뽑기) 화면 */
+.banner-rail .banner-tab .bt-ic .ni { width: 1.3em; height: 1.3em; }
+.earn-bar .eb-ic .ni { width: 1.18em; height: 1.18em; vertical-align: 0; color: #ffd166; }
+.hero-top .mini-btn .ni, .hero-actions .mini-btn .ni { width: 1.18em; height: 1.18em; vertical-align: -.24em; }
+.shop-btn .sb-ic .ni { width: 1.3em; height: 1.3em; vertical-align: 0; color: #ffd166; }
+.banner-timer .ni { width: 1.15em; height: 1.15em; }
+.badge .ni { width: 1.1em; height: 1.1em; }
+
+/* 토스트·배너·모달 */
+.toast .ni { width: 1.25em; height: 1.25em; vertical-align: -.26em; }
+.tb-banner .ni { width: 1.2em; height: 1.2em; vertical-align: -.24em; }
+.modal-head h2 .ni { width: 1.15em; height: 1.15em; }
+.la-spark .ni { width: 1.15em; height: 1.15em; color: #ffd166; }
+.mail-empty .ni { width: 40px; height: 40px; margin-bottom: 6px; color: #8fa4ff; }
+.ts-start .ni { width: 1.12em; height: 1.12em; vertical-align: -.2em; color: #6b46c1; }
+.st-hand .ni { width: 1.1em; height: 1.1em; vertical-align: -.18em; color: #ffd9ee; }
+
+/* 배틀·모험 */
+.adv-dun-ic .ni { width: 1.5em; height: 1.5em; vertical-align: 0; }
+.adv-who .ni { width: 1.12em; height: 1.12em; vertical-align: -.2em; }
+.tb-over-emoji .ni { width: 1em; height: 1em; vertical-align: -.12em; }
+.bt-over-emoji .ni { width: 1em; height: 1em; vertical-align: -.12em; }
+.pick-pos .ni, .tb-pick-pos .ni, .tb-ally-pos .ni, .tb-now-pos .ni { vertical-align: -.2em; }
+.du-ic .ni { width: 1em; height: 1em; vertical-align: -.14em; }
+.cds-art .ni { width: 1.1em; height: 1.1em; vertical-align: -.16em; }
+
+/* 작은 화면에서 아이콘이 글자를 밀어내지 않도록 */
+@media (max-width: 560px) {
+  .nav-btn .ni { width: 1.18em; height: 1.18em; }
+}

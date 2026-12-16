@@ -1326,7 +1326,7 @@
     btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
     btn.title = muted ? '음소거 상태 — 눌러서 소리 켜기' : '사운드 켜짐 — 눌러서 음소거';
     var icon = btn.querySelector('span');
-    if (icon) icon.textContent = muted ? '🔇' : '🔊';
+    if (icon) icon.innerHTML = ico(muted ? 'sound-off' : 'sound-on');
     var label = btn.querySelector('[data-sound-label]');
     if (label) label.textContent = muted ? '음소거' : '사운드';
   }

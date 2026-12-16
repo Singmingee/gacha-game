@@ -15,20 +15,20 @@
 
   /* ── 능력 타입 메타 ─────────────────────────────────────────────────── */
   var TYPES = {
-    strike:  { label: '강타',           icon: '💥', color: '#ff8a9a', tag: '단일 강타 피해' },
-    pierce:  { label: '관통',           icon: '🗡️', color: '#ffc46b', tag: '방어 무시 피해' },
-    drain:   { label: '흡혈',           icon: '🩸', color: '#ff6f9c', tag: '피해 + 회복' },
-    heal:    { label: '회복',           icon: '💚', color: '#6ee7a8', tag: '아군 회복' },
-    shield:  { label: '보호막',         icon: '🛡️', color: '#8fd4ff', tag: '피해 흡수' },
-    burn:    { label: '화상',           icon: '🔥', color: '#ff9a5a', tag: '지속 피해' },
-    bleed:   { label: '출혈',           icon: '💧', color: '#ff5f6d', tag: '지속 피해' },
-    poison:  { label: '중독',           icon: '☠️', color: '#a6e34d', tag: '지속 피해' },
-    buffAtk: { label: '공격 강화',      icon: '⚔️', color: '#ffb03a', tag: '내 공격력 ↑' },
-    buffDef: { label: '방어 강화',      icon: '🧱', color: '#7fc4ff', tag: '내 방어력 ↑' },
-    weaken:  { label: '적 약화',        icon: '🔻', color: '#b48cff', tag: '적 공격력 ↓' },
-    vuln:    { label: '받는 피해 증가', icon: '🎯', color: '#ff7ad0', tag: '적 방어 ↓' },
-    sp:      { label: '기 충전',        icon: '🌀', color: '#9ef0ff', tag: '기(SP) 회복' },
-    counter: { label: '반격',           icon: '↩️', color: '#ffd166', tag: '피격 반격' }
+    strike:  { label: '강타',           icon: ico('impact'), color: '#ff8a9a', tag: '단일 강타 피해' },
+    pierce:  { label: '관통',           icon: ico('dagger'), color: '#ffc46b', tag: '방어 무시 피해' },
+    drain:   { label: '흡혈',           icon: ico('blood'), color: '#ff6f9c', tag: '피해 + 회복' },
+    heal:    { label: '회복',           icon: ico('heal'), color: '#6ee7a8', tag: '아군 회복' },
+    shield:  { label: '보호막',         icon: ico('shield'), color: '#8fd4ff', tag: '피해 흡수' },
+    burn:    { label: '화상',           icon: ico('fire'), color: '#ff9a5a', tag: '지속 피해' },
+    bleed:   { label: '출혈',           icon: ico('droplet'), color: '#ff5f6d', tag: '지속 피해' },
+    poison:  { label: '중독',           icon: ico('poison'), color: '#a6e34d', tag: '지속 피해' },
+    buffAtk: { label: '공격 강화',      icon: ico('sword'), color: '#ffb03a', tag: '내 공격력 ↑' },
+    buffDef: { label: '방어 강화',      icon: ico('wall'), color: '#7fc4ff', tag: '내 방어력 ↑' },
+    weaken:  { label: '적 약화',        icon: ico('debuff'), color: '#b48cff', tag: '적 공격력 ↓' },
+    vuln:    { label: '받는 피해 증가', icon: ico('target'), color: '#ff7ad0', tag: '적 방어 ↓' },
+    sp:      { label: '기 충전',        icon: ico('swirl'), color: '#9ef0ff', tag: '기(SP) 회복' },
+    counter: { label: '반격',           icon: ico('counter'), color: '#ffd166', tag: '피격 반격' }
   };
 
   /* ── 등급별 기본 계수 (표에 없는 카드 자동 생성 · 밸런스 기준) ────────── */
@@ -344,9 +344,9 @@
       fx: fx,
       lines: lines,
       /* 한 줄 요약 — 목록 · 카드 뱃지 */
-      short: meta.icon + ' ' + s.name,
+      short: s.name,
       /* 버튼 · 카드 상세용 요약 */
-      brief: meta.icon + ' ' + s.name + ' · 기 ' + cost + ' · ' + lines[0],
+      brief: s.name + ' · 기 ' + cost + ' · ' + lines[0],
       detail: lines.join(' · ')
     };
   }

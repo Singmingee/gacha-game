@@ -15,10 +15,10 @@
 
   /* ── 포지션 메타 ─────────────────────────────────────────────────────── */
   var POS = {
-    dealer:  { key: 'dealer',  name: '딜러',   icon: '⚔️', color: '#ff9aa8', tag: '주력 피해', synergy: '파티 피해 +15%' },
-    sub:     { key: 'sub',     name: '섭딜',   icon: '🎯', color: '#ffcf6b', tag: '추격 · 약화', synergy: '추격타 +12% · 적 방어 -8%' },
-    support: { key: 'support', name: '서포터', icon: '✨', color: '#8fd4ff', tag: '기 · 보호막', synergy: '아군 기 충전 · 보호막' },
-    healer:  { key: 'healer',  name: '힐러',   icon: '💚', color: '#7ff0b0', tag: '회복', synergy: '턴마다 아군 회복' }
+    dealer:  { key: 'dealer',  name: '딜러',   icon: ico('sword'), color: '#ff9aa8', tag: '주력 피해', synergy: '파티 피해 +15%' },
+    sub:     { key: 'sub',     name: '섭딜',   icon: ico('target'), color: '#ffcf6b', tag: '추격 · 약화', synergy: '추격타 +12% · 적 방어 -8%' },
+    support: { key: 'support', name: '서포터', icon: ico('sparkle'), color: '#8fd4ff', tag: '기 · 보호막', synergy: '아군 기 충전 · 보호막' },
+    healer:  { key: 'healer',  name: '힐러',   icon: ico('heal'), color: '#7ff0b0', tag: '회복', synergy: '턴마다 아군 회복' }
   };
   var KEYS = ['dealer', 'sub', 'support', 'healer'];
   var MAX = 4;
@@ -133,10 +133,10 @@
   function summaryHtml(b) {
     if (!b || !b.count) return '<p class="pp-empty">편성된 파티가 없어요. 아래에서 카드를 골라 4인 파티를 만들어 보세요!</p>';
     var chips = [];
-    if (b.atkPct) chips.push('<span class="pp-syn dealer">⚔️ 파티 피해 +' + b.atkPct + '%</span>');
-    if (b.followPct) chips.push('<span class="pp-syn sub">🎯 추격타 +' + b.followPct + '% · 적 방어 -' + b.defDownPct + '%</span>');
-    if (b.spStart) chips.push('<span class="pp-syn support">✨ 기 +' + b.spStart + ' 시작 · 매 턴 +' + b.spPerTurn + ' · 보호막 ' + b.shieldPct + '%</span>');
-    if (b.healPct) chips.push('<span class="pp-syn healer">💚 턴마다 아군 회복 ' + b.healPct + '%</span>');
+    if (b.atkPct) chips.push('<span class="pp-syn dealer">' + ico('sword') + ' 파티 피해 +' + b.atkPct + '%</span>');
+    if (b.followPct) chips.push('<span class="pp-syn sub">' + ico('target') + ' 추격타 +' + b.followPct + '% · 적 방어 -' + b.defDownPct + '%</span>');
+    if (b.spStart) chips.push('<span class="pp-syn support">' + ico('sparkle') + ' 기 +' + b.spStart + ' 시작 · 매 턴 +' + b.spPerTurn + ' · 보호막 ' + b.shieldPct + '%</span>');
+    if (b.healPct) chips.push('<span class="pp-syn healer">' + ico('heal') + ' 턴마다 아군 회복 ' + b.healPct + '%</span>');
     return '<div class="pp-syn-row">' + chips.join('') + '</div>';
   }
 
@@ -174,8 +174,8 @@
       '<span class="pp-slot-no">' + (idx + 1) + (idx === 0 ? ' · 리더' : '') + '</span>' +
       '<span class="pp-slot-art" data-art="' + esc(member.id) + '"></span>' +
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
-      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' 👑' : '') + '</span>' +
-      '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ⚡+' + member.enh : '') + '</span>' +
+      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + '</span>' +
+      '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';
   }
@@ -207,9 +207,9 @@
       return '<button class="pp-card' + (inParty[x.id] ? ' is-picked' : '') + '" data-card="' + esc(x.id) + '" type="button" style="--g:' + BR.META[x.card.grade].color + ';--p:' + m.color + '">' +
         '<span class="pp-card-art" data-art="' + esc(x.id) + '"></span>' +
         '<b class="pp-card-name">' + esc(x.card.name) + '</b>' +
-        '<i class="pp-card-lv">' + esc(x.card.grade) + ' · ⚡+' + x.enh + '</i>' +
+        '<i class="pp-card-lv">' + esc(x.card.grade) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
         '<span class="pp-card-pos">' + m.icon + ' ' + m.name + '</span>' +
-        '<span class="pp-card-stat">❤️' + fmt(st.hp) + ' ⚔️' + fmt(st.atk) + '</span>' +
+        '<span class="pp-card-stat">' + ico('heart') + fmt(st.hp) + ' ' + ico('sword') + fmt(st.atk) + '</span>' +
         (inParty[x.id] ? '<span class="pp-card-on">편성됨</span>' : '') +
         '</button>';
     }).join('') : '<p class="empty-note">조건에 맞는 보유 카드가 없어요.</p>';
@@ -219,20 +219,20 @@
     body.innerHTML =
       '<div class="pp">' +
         '<div class="pp-head">' +
-          '<h3>👥 4인 파티 편성</h3>' +
+          '<h3>' + ico('users') + ' 4인 파티 편성</h3>' +
           '<p>스타레일처럼 <b>최대 4인</b> 파티를 꾸려 카드 배틀에 출전해요. <b>1번 슬롯이 리더(출전) 카드</b>이고, 나머지는 포지션 시너지로 함께 싸웁니다.</p>' +
         '</div>' +
         '<div class="pp-slots">' + slots + '</div>' +
         '<div class="pp-tools">' +
-          '<button class="ghost-btn sm" id="ppAuto" type="button">✨ 자동 편성</button>' +
-          '<button class="ghost-btn sm" id="ppClear" type="button">🧹 전체 비우기</button>' +
+          '<button class="ghost-btn sm" id="ppAuto" type="button">' + ico('sparkle') + ' 자동 편성</button>' +
+          '<button class="ghost-btn sm" id="ppClear" type="button">' + ico('broom') + ' 전체 비우기</button>' +
           '<span class="pp-hint">' + (UI.slot === 0 ? '리더' : (UI.slot + 1) + '번') + ' 슬롯 선택됨 · 아래 카드를 누르면 배치' + (activeName ? ' (' + esc(activeName) + ')' : '') + '</span>' +
         '</div>' +
         summaryHtml(b) +
         '<div class="pp-tabs">' + tabs + '</div>' +
         '<div class="pp-grid">' + grid + '</div>' +
-        '<p class="pp-note">⚔️ <b>딜러</b> 주력 피해 +15% · 🎯 <b>섭딜</b> 추격타 +12% · 적 방어 -8% · ✨ <b>서포터</b> 기 충전·보호막 · 💚 <b>힐러</b> 턴마다 아군 회복<br>' +
-        '포지션은 카드의 고유 스킬에 맞춰 자동 배정되며, <b>SSS · SSS+</b> 카드는 👑 관리자 편집에서 직접 지정할 수 있어요.</p>' +
+        '<p class="pp-note">' + ico('sword') + ' <b>딜러</b> 주력 피해 +15% · ' + ico('target') + ' <b>섭딜</b> 추격타 +12% · 적 방어 -8% · ' + ico('sparkle') + ' <b>서포터</b> 기 충전·보호막 · ' + ico('heal') + ' <b>힐러</b> 턴마다 아군 회복<br>' +
+        '포지션은 카드의 고유 스킬에 맞춰 자동 배정되며, <b>SSS · SSS+</b> 카드는 ' + ico('crown') + ' 관리자 편집에서 직접 지정할 수 있어요.</p>' +
       '</div>';
 
     // 카드 아트
@@ -308,7 +308,7 @@
     var BR = window.GachaBattleBridge;
     if (!BR) return;
     UI.slot = 0;
-    BR.openModal('party', '👥 4인 파티 편성', renderParty);
+    BR.openModal('party', ico('users') + ' 4인 파티 편성', renderParty);
   }
 
   window.GachaParty = {

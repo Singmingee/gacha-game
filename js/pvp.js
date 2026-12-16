@@ -88,11 +88,16 @@
       def: stats.def, hp: stats.hp,
       sup: sup ? { name: sup.name, grade: sup.grade } : null,
       position: window.GachaParty ? GachaParty.of(card) : 'dealer',
-      skill: sk ? { name: sk.name, icon: sk.icon, cost: sk.cost, type: sk.type, detail: sk.detail } : null,
-      perk: perk ? { name: perk.name, icon: perk.icon, desc: perk.desc } : null,
+      skill: sk ? { name: sk.name, cost: sk.cost, type: sk.type, detail: sk.detail } : null,
+      perk: perk ? { name: perk.name, desc: perk.desc } : null,
       dupe: enh,
       party: pb
     };
+  }
+  function pvSkillIco(sk) {
+    if (!sk) return ico('swirl');
+    if (sk.type && window.GachaSkills && GachaSkills.TYPES[sk.type]) return GachaSkills.TYPES[sk.type].icon;
+    return sk.icon || ico('swirl');
   }
   function runtimeOf(f) {
     if (!f) return null;
@@ -145,7 +150,7 @@
     if (!tU || tU.hp <= 0) return { dmg: 0, absorbed: 0 };
     if (tU.dodge > 0 && !o.noDodge) {
       tU.dodge -= 1;
-      out.push({ t: '⭐ <b>' + esc(tF.name) + '</b> 공격을 완전히 무시!', k: 'buff' });
+      out.push({ t: ico('pickup') + ' <b>' + esc(tF.name) + '</b> 공격을 완전히 무시!', k: 'buff' });
       return { dmg: 0, absorbed: 0, dodged: true };
     }
     var inc = tU.vuln ? Math.round(raw * (1 + tU.vuln.p / 100)) : raw;
@@ -156,7 +161,7 @@
       tU.shield = 0; tU.shieldT = 0;
       tU.hp = Math.max(1, Math.round(tU.maxHp * 0.15));
       tU.sp = Math.min(100, 50);
-      out.push({ t: '🔮 <b>' + esc(tF.name) + '</b> +6강 불사 부활! (HP 15% · 기 50)', k: 'buff' });
+      out.push({ t: ico('orb') + ' <b>' + esc(tF.name) + '</b> +6강 불사 부활! (HP 15% · 기 50)', k: 'buff' });
       return { dmg: res.dmg, absorbed: res.absorbed, revived: true };
     }
     tU.hp = Math.max(0, tU.hp - res.dmg);
@@ -166,13 +171,13 @@
     if (pd.reflect && res.dmg > 0 && o.attackerU && o.attackerU.hp > 0) {
       var rf = Math.max(1, Math.round(res.dmg * pd.reflect));
       o.attackerU.hp = Math.max(0, o.attackerU.hp - rf);
-      out.push({ t: '⭐ <b>' + esc(tF.name) + '</b> 피해 반사 — <b>' + rf + '</b> 피해', k: 'crit' });
+      out.push({ t: ico('pickup') + ' <b>' + esc(tF.name) + '</b> 피해 반사 — <b>' + rf + '</b> 피해', k: 'crit' });
     }
     /* ↩️ 반격 태세 */
     if (tU.counter && tU.hp > 0 && res.dmg > 0 && !o.noCounter && o.attackerU && o.attackerU.hp > 0) {
       var cd = Math.max(1, Math.round(effAtk(tU, tF) * tU.counter.p / 100));
       hit(o.attackerU, o.attackerF, cd, { out: out, noCounter: true, noDodge: true });
-      out.push({ t: '↩️ <b>' + esc(tF.name) + '</b> 반격 — <b>' + cd + '</b> 피해', k: 'crit' });
+      out.push({ t: ico('counter') + ' <b>' + esc(tF.name) + '</b> 반격 — <b>' + cd + '</b> 피해', k: 'crit' });
     }
     return res;
   }
@@ -192,10 +197,10 @@
         d.turns -= 1;
       });
       u.dots = u.dots.filter(function (d) { return d.turns > 0; });
-      if (total > 0) out.push({ t: '🔥 <b>' + esc(f.name) + '</b> 지속 피해 <b>' + total + '</b>', k: 'dot' });
+      if (total > 0) out.push({ t: ico('fire') + ' <b>' + esc(f.name) + '</b> 지속 피해 <b>' + total + '</b>', k: 'dot' });
     }
   }
-  function dotText(k) { return k === 'burn' ? '🔥 화상' : (k === 'bleed' ? '💧 출혈' : '☠️ 중독'); }
+  function dotText(k) { return k === 'burn' ? ico('fire') + ' 화상' : (k === 'bleed' ? ico('droplet') + ' 출혈' : ico('poison') + ' 중독'); }
 
   /**
    * 내 행동 확정 — 행동하는 쪽 클라이언트가 계산해 서버에 올립니다.
@@ -230,44 +235,44 @@
       var dmg = rollDmg(effAtk(self, meF), effDef(foe));
       if (guarded) dmg = Math.max(1, Math.round(dmg * 0.45));
       self.sp = Math.min(100, self.sp + 14);
-      add('⚔️ <b>' + myName + '</b> 공격!' + (guarded ? ' <i>(🛡️ 막기 중)</i>' : ''), 'dmg');
+      add(ico('sword') + ' <b>' + myName + '</b> 공격!' + (guarded ? ' <i>(' + ico('shield') + ' 막기 중)</i>' : ''), 'dmg');
       var r = hit(foe, foeF, dmg, { out: out, attackerU: self, attackerF: meF });
       if (guarded) { foe.guarding = false; foe.guardCd = 1; }
-      add((guarded ? '🛡️ 막혔다! ' : '⚔️ ') + '<b>' + r.dmg + '</b> 피해' + (r.absorbed ? ' (🛡 ' + r.absorbed + ' 흡수)' : '') + ' · 기 +14', guarded ? 'block' : 'dmg');
+      add((guarded ? ico('shield') + ' 막혔다! ' : ico('sword') + ' ') + '<b>' + r.dmg + '</b> 피해' + (r.absorbed ? ' (' + ico('shield') + ' ' + r.absorbed + ' 흡수)' : '') + ' · 기 +14', guarded ? 'block' : 'dmg');
       if (pb.followPct && foe.hp > 0) {
         var fd = Math.max(1, Math.round(effAtk(self, meF) * pb.followPct / 100));
         var fr = hit(foe, foeF, fd, { out: out, noDodge: true, attackerU: self, attackerF: meF });
-        add('🎯 섭딜 시너지 — 추격타 <b>' + fr.dmg + '</b> 피해', 'crit');
+        add(ico('target') + ' 섭딜 시너지 — 추격타 <b>' + fr.dmg + '</b> 피해', 'crit');
       }
       if (pb.defDownPct && foe.hp > 0) {
         foe.defDown = { p: Math.max(pb.defDownPct, foe.defDown ? foe.defDown.p : 0), t: 2 };
-        add('🔻 섭딜 시너지 — 상대 방어 -' + foe.defDown.p + '% (2턴)', 'buff');
+        add(ico('debuff') + ' 섭딜 시너지 — 상대 방어 -' + foe.defDown.p + '% (2턴)', 'buff');
       }
     } else if (kind === 'guard') {
       if (self.guardCd > 0) return null;
       self.guarding = true;
       self.guardCd = 1;
       self.sp = Math.min(100, self.sp + 10);
-      add('🛡️ <b>' + myName + '</b> 막기 태세 — 다음 피해 50~60% 감소 · 기 +10', 'guard');
+      add(ico('shield') + ' <b>' + myName + '</b> 막기 태세 — 다음 피해 50~60% 감소 · 기 +10', 'guard');
     } else if (kind === 'special') {
       if (self.sp < 100) return null;
       self.sp = 0;
       var pierce = foe.guarding;
       var sd = rollDmg(effAtk(self, meF) * 2.25, effDef(foe));
       if (pierce) sd = Math.round(sd * 1.18);
-      add('✨ <b>' + myName + '</b> 필살기!' + (pierce ? ' <i>(방어 관통)</i>' : ''), 'crit');
+      add(ico('sparkle') + ' <b>' + myName + '</b> 필살기!' + (pierce ? ' <i>(방어 관통)</i>' : ''), 'crit');
       var sr = hit(foe, foeF, sd, { out: out, attackerU: self, attackerF: meF });
       if (pierce) { foe.guarding = false; foe.guardCd = 1; }
-      add('✨ <b>' + sr.dmg + '</b> 피해!' + (sr.absorbed ? ' (🛡 ' + sr.absorbed + ' 흡수)' : ''), 'crit');
+      add(ico('sparkle') + ' <b>' + sr.dmg + '</b> 피해!' + (sr.absorbed ? ' (' + ico('shield') + ' ' + sr.absorbed + ' 흡수)' : ''), 'crit');
       if (pb.followPct && foe.hp > 0) {
         var sd2 = Math.max(1, Math.round(effAtk(self, meF) * pb.followPct / 100));
         hit(foe, foeF, sd2, { out: out, noDodge: true, attackerU: self, attackerF: meF });
-        add('🎯 섭딜 시너지 — 추격타 <b>' + sd2 + '</b> 피해', 'crit');
+        add(ico('target') + ' 섭딜 시너지 — 추격타 <b>' + sd2 + '</b> 피해', 'crit');
       }
     } else if (kind === 'skill' && sk && fx) {
       self.sp = Math.max(0, self.sp - sk.cost);
       self.usedSkill = true;
-      add('🌀 <b>' + myName + '</b> 「' + esc(sk.name) + '」 발동! <i>' + esc(sk.label) + '</i>', 'skill');
+      add(ico('swirl') + ' <b>' + myName + '</b> 「' + esc(sk.name) + '」 발동! <i>' + esc(sk.label) + '</i>', 'skill');
       var pp = B.perkData(meF.cardId) || {};
       if (fx.dmgPct) {
         var raw = effAtk(self, meF) * fx.dmgPct / 100;
@@ -276,30 +281,30 @@
         if (foe.guarding && !fx.pierce) dd = Math.max(1, Math.round(dd * 0.5));
         var kr = hit(foe, foeF, dd, { out: out, attackerU: self, attackerF: meF });
         if (fx.pierce) { foe.guarding = false; foe.guardCd = 1; }
-        add((fx.pierce ? '🗡️ 방어를 뚫고 ' : '💥 ') + '<b>' + kr.dmg + '</b> 피해!' + (kr.absorbed ? ' (🛡 ' + kr.absorbed + ' 흡수)' : ''), (fx.pierce || pp.crit) ? 'crit' : 'dmg');
+        add((fx.pierce ? ico('dagger') + ' 방어를 뚫고 ' : ico('impact') + ' ') + '<b>' + kr.dmg + '</b> 피해!' + (kr.absorbed ? ' (' + ico('shield') + ' ' + kr.absorbed + ' 흡수)' : ''), (fx.pierce || pp.crit) ? 'crit' : 'dmg');
         if (fx.healFromDmg && kr.dmg > 0) {
           var healed = Math.round(kr.dmg * fx.healFromDmg);
           self.hp = Math.min(self.maxHp, self.hp + healed);
-          add('🩸 흡혈 — <b>' + healed + '</b> HP 회복', 'heal');
+          add(ico('blood') + ' 흡혈 — <b>' + healed + '</b> HP 회복', 'heal');
         }
       }
       if (fx.healPct) {
         var b4 = self.hp;
         self.hp = Math.min(self.maxHp, self.hp + Math.round(self.maxHp * fx.healPct / 100));
-        if (self.hp > b4) add('💚 최대 HP의 ' + fx.healPct + '%인 <b>' + (self.hp - b4) + '</b> HP 회복', 'heal');
+        if (self.hp > b4) add(ico('heal') + ' 최대 HP의 ' + fx.healPct + '%인 <b>' + (self.hp - b4) + '</b> HP 회복', 'heal');
       }
       if (fx.shieldPct) {
         var sv = Math.max(1, Math.round(self.maxHp * fx.shieldPct / 100));
         self.shield += sv;
         self.shieldT = Math.max(self.shieldT || 0, fx.shieldTurns || 2);
-        add('🛡️ 보호막 ' + sv + ' 생성 (' + self.shieldT + '턴)', 'shield');
+        add(ico('shield') + ' 보호막 ' + sv + ' 생성 (' + self.shieldT + '턴)', 'shield');
       }
-      if (fx.spGain) { self.sp = Math.min(100, self.sp + fx.spGain); add('🌀 기 +' + fx.spGain, 'buff'); }
-      if (fx.atkUp) { self.atkUp = { p: Math.max(fx.atkUp.p, self.atkUp ? self.atkUp.p : 0), t: fx.atkUp.turns }; add('⚔️ 내 공격력 +' + fx.atkUp.p + '% (' + fx.atkUp.turns + '턴)', 'buff'); }
-      if (fx.defUp) { self.defUp = { p: Math.max(fx.defUp.p, self.defUp ? self.defUp.p : 0), t: fx.defUp.turns }; add('🧱 내 방어력 +' + fx.defUp.p + '% (' + fx.defUp.turns + '턴)', 'buff'); }
-      if (fx.weak) { foe.weak = { p: Math.max(fx.weak.p, foe.weak ? foe.weak.p : 0), t: fx.weak.turns }; add('🔻 상대 공격력 -' + fx.weak.p + '% (' + fx.weak.turns + '턴)', 'buff'); }
-      if (fx.vuln) { foe.vuln = { p: Math.max(fx.vuln.p, foe.vuln ? foe.vuln.p : 0), t: fx.vuln.turns }; add('🎯 상대가 받는 피해 +' + fx.vuln.p + '%', 'dmg'); }
-      if (fx.counter) { self.counter = { p: fx.counter.p, t: fx.counter.turns }; add('↩️ 반격 태세 (' + fx.counter.turns + '턴 · ' + fx.counter.p + '%)', 'counter'); }
+      if (fx.spGain) { self.sp = Math.min(100, self.sp + fx.spGain); add(ico('swirl') + ' 기 +' + fx.spGain, 'buff'); }
+      if (fx.atkUp) { self.atkUp = { p: Math.max(fx.atkUp.p, self.atkUp ? self.atkUp.p : 0), t: fx.atkUp.turns }; add(ico('sword') + ' 내 공격력 +' + fx.atkUp.p + '% (' + fx.atkUp.turns + '턴)', 'buff'); }
+      if (fx.defUp) { self.defUp = { p: Math.max(fx.defUp.p, self.defUp ? self.defUp.p : 0), t: fx.defUp.turns }; add(ico('wall') + ' 내 방어력 +' + fx.defUp.p + '% (' + fx.defUp.turns + '턴)', 'buff'); }
+      if (fx.weak) { foe.weak = { p: Math.max(fx.weak.p, foe.weak ? foe.weak.p : 0), t: fx.weak.turns }; add(ico('debuff') + ' 상대 공격력 -' + fx.weak.p + '% (' + fx.weak.turns + '턴)', 'buff'); }
+      if (fx.vuln) { foe.vuln = { p: Math.max(fx.vuln.p, foe.vuln ? foe.vuln.p : 0), t: fx.vuln.turns }; add(ico('target') + ' 상대가 받는 피해 +' + fx.vuln.p + '%', 'dmg'); }
+      if (fx.counter) { self.counter = { p: fx.counter.p, t: fx.counter.turns }; add(ico('counter') + ' 반격 태세 (' + fx.counter.turns + '턴 · ' + fx.counter.p + '%)', 'counter'); }
       if (fx.dot && foe.hp > 0) {
         var per = fx.dot.maxHp
           ? Math.max(1, Math.round(foe.maxHp * fx.dot.p / 100))
@@ -309,7 +314,7 @@
         add(dotText(fx.dot.k) + ' ' + fx.dot.turns + '턴 부여 (턴당 ' + per + ')', 'dot');
       }
       var ignoreNext = pp.ignoreNext || (meF.dupe || 0) >= 2;
-      if (ignoreNext) { self.dodge = Math.max(self.dodge || 0, 1); add('⭐ 스킬 후 무적 — 다음 공격 1회 완전 무시', 'buff'); }
+      if (ignoreNext) { self.dodge = Math.max(self.dodge || 0, 1); add(ico('pickup') + ' 스킬 후 무적 — 다음 공격 1회 완전 무시', 'buff'); }
     } else {
       return null;
     }
@@ -319,21 +324,21 @@
       var h4 = Math.max(1, Math.round(self.maxHp * 0.06));
       var before4 = self.hp;
       self.hp = Math.min(self.maxHp, self.hp + h4);
-      if (self.hp > before4) add('✨ +4강 — HP <b>' + (self.hp - before4) + '</b> 회복', 'heal');
+      if (self.hp > before4) add(ico('sparkle') + ' +4강 — HP <b>' + (self.hp - before4) + '</b> 회복', 'heal');
       if (foe.hp > 0) {
         var d4 = Math.max(1, Math.round(effAtk(self, meF) * 0.12));
         foe.hp = Math.max(0, foe.hp - d4);
-        add('✨ +4강 — 추격 <b>' + d4 + '</b> 피해', 'dmg');
+        add(ico('sparkle') + ' +4강 — 추격 <b>' + d4 + '</b> 피해', 'dmg');
       }
     }
     /* 💚 힐러 시너지 */
     if (pb.healPct && self.hp > 0) {
       var bh = self.hp;
       self.hp = Math.min(self.maxHp, self.hp + Math.round(self.maxHp * pb.healPct / 100));
-      if (self.hp > bh) add('💚 힐러 시너지 — HP <b>' + (self.hp - bh) + '</b> 회복', 'heal');
+      if (self.hp > bh) add(ico('heal') + ' 힐러 시너지 — HP <b>' + (self.hp - bh) + '</b> 회복', 'heal');
     }
     /* ✨ 서포터 시너지 — 매 턴 기 충전 */
-    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add('✨ 서포터 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
+    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add(ico('sparkle') + ' 서포터 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
 
     /* 턴 종료 — 도트 · 지속 효과 */
     tickUnit(foe, foeF, out);
@@ -369,13 +374,13 @@
       '<div class="pv-f-info">' +
         '<div class="pv-f-name"><b>' + esc(f.nick || f.id) + '</b><span class="pv-f-card">' + esc(f.name) + '</span>' +
           '<span class="pv-f-grade ' + B.gradeClass(f.grade) + '">' + esc(f.grade) + '</span>' +
-          (f.enhance ? '<span class="pv-f-enh">⚡+' + f.enhance + '</span>' : '') + '</div>' +
-        '<div class="pv-f-stats"><span>❤️ ' + fmt(f.hp) + '</span><span>⚔️ ' + fmt(f.atk) + '</span><span>🛡️ ' + fmt(f.def) + '</span>' +
-          '<span>🎚️ Lv.' + (f.level || 1) + '</span>' +
+          (f.enhance ? '<span class="pv-f-enh">' + ico('bolt') + '+' + f.enhance + '</span>' : '') + '</div>' +
+        '<div class="pv-f-stats"><span>' + ico('heart') + ' ' + fmt(f.hp) + '</span><span>' + ico('sword') + ' ' + fmt(f.atk) + '</span><span>' + ico('shield') + ' ' + fmt(f.def) + '</span>' +
+          '<span>' + ico('slider') + ' Lv.' + (f.level || 1) + '</span>' +
           (md ? '<span class="pv-f-pos">' + md.icon + ' ' + md.name + '</span>' : '') + '</div>' +
-        (f.sup ? '<div class="pv-f-sup">🌠 ' + esc(f.sup.name) + '</div>' : '') +
-        (f.skill ? '<div class="pv-f-skill">' + f.skill.icon + ' ' + esc(f.skill.name) + ' <i>기 ' + f.skill.cost + '</i></div>' : '') +
-        (f.perk ? '<div class="pv-f-perk">' + f.perk.icon + ' ' + esc(f.perk.name) + '</div>' : '') +
+        (f.sup ? '<div class="pv-f-sup">' + ico('warp') + ' ' + esc(f.sup.name) + '</div>' : '') +
+        (f.skill ? '<div class="pv-f-skill">' + pvSkillIco(f.skill) + ' ' + esc(f.skill.name) + ' <i>기 ' + f.skill.cost + '</i></div>' : '') +
+        (f.perk ? '<div class="pv-f-perk">' + (f.perk.icon || ico('pickup')) + ' ' + esc(f.perk.name) + '</div>' : '') +
       '</div>' +
     '</div>';
   }
@@ -402,7 +407,7 @@
       return '<button class="pick-item' + (c.id === P.pickCard ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + B.META[c.grade].color + '">' +
         '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
         '<b class="pick-name">' + esc(c.name) + '</b>' +
-        '<i class="pick-lv">' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, (B.state.owned[c.id] || 1))) + (enh ? ' · ⚡+' + enh : '') + '</i>' +
+        '<i class="pick-lv">' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, (B.state.owned[c.id] || 1))) + (enh ? ' · ' + ico('bolt') + '+' + enh : '') + '</i>' +
         (sk ? '<span class="pick-skill">' + sk.icon + ' ' + esc(sk.name) + '</span>' : '') +
         (md ? '<span class="pv-pick-pos">' + md.icon + ' ' + md.name + '</span>' : '') +
         '</button>';
@@ -428,7 +433,7 @@
     P.mode = 'pick';
     P.pickCard = defaultPick();
     P.shownResult = null;
-    openScreen('pvp', '⚔️ 친구 대결 신청', renderPick);
+    openScreen('pvp', ico('sword') + ' 친구 대결 신청', renderPick);
   }
 
   function renderPick(el) {
@@ -437,15 +442,15 @@
     var f2 = P.pickCard ? fighterOf(P.pickCard) : null;
     var pb = window.GachaParty ? GachaParty.bonus(B.state, B) : null;
     var note = (pb && pb.count > 1 && f2 && window.GachaParty.ids(B.state).indexOf(f2.cardId) >= 0)
-      ? '<p class="pv-note">👥 파티 시너지 적용 — ' + [pb.atkPct ? '피해 +' + pb.atkPct + '%' : '', pb.followPct ? '추격타 +' + pb.followPct + '%' : '', pb.spStart ? '기 +' + pb.spStart : '', pb.healPct ? '회복 ' + pb.healPct + '%' : ''].filter(Boolean).join(' · ') + '</p>'
+      ? '<p class="pv-note">' + ico('users') + ' 파티 시너지 적용 — ' + [pb.atkPct ? '피해 +' + pb.atkPct + '%' : '', pb.followPct ? '추격타 +' + pb.followPct + '%' : '', pb.spStart ? '기 +' + pb.spStart : '', pb.healPct ? '회복 ' + pb.healPct + '%' : ''].filter(Boolean).join(' · ') + '</p>'
       : '';
-    el.innerHTML = headHtml('⚔️ @' + esc(f.id) + ' 님에게 대결 신청',
+    el.innerHTML = headHtml(ico('sword') + ' @' + esc(f.id) + ' 님에게 대결 신청',
       '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 전용 서포터</b>까지 그대로 반영돼요.') +
       (f2 ? fighterHtml(f2, { cls: 'is-me' }) : '') + note +
       '<p class="bt-pick-sub">내 출전 카드 <span>(' + list.length + '종 보유)</span></p>' +
       '<div class="pick-grid pv-pickgrid">' + pickGridHtml() + '</div>' +
       '<div class="pv-row">' +
-        '<button class="solid-btn" id="pvSend" type="button"' + (f2 ? '' : ' disabled') + '>⚔️ 대결 신청 보내기</button>' +
+        '<button class="solid-btn" id="pvSend" type="button"' + (f2 ? '' : ' disabled') + '>' + ico('sword') + ' 대결 신청 보내기</button>' +
         '<button class="ghost-btn" id="pvCancel" type="button">취소</button>' +
       '</div>' +
       '<p class="pv-tip">상대가 수락하면 상대도 자기 카드를 고르고 바로 배틀이 시작돼요 · 승리 <b>+60 은하옥</b> · 참가 <b>+15 은하옥</b></p>';
@@ -472,7 +477,7 @@
       host: meF, guest: null,
       turn: 'host', round: 1, seq: 1,
       battle: null,
-      log: [{ n: 1, t: '📨 <b>' + esc(P.me.nick) + '</b> 님이 대결을 신청했어요 — 수락을 기다리는 중…', k: 'wait' }],
+      log: [{ n: 1, t: ico('send') + ' <b>' + esc(P.me.nick) + '</b> 님이 대결을 신청했어요 — 수락을 기다리는 중…', k: 'wait' }],
       logN: 1,
       last: { seq: 1, by: 'host', kind: 'invite' }
     };
@@ -487,7 +492,7 @@
           { target: '@' + P.friend.id, card: meF.name, grade: meF.grade });
         B.toast('대결 신청을 보냈어요! 상대의 수락을 기다리는 중…', 'gold');
       }, function (err) {
-        if (btn) { btn.disabled = false; btn.textContent = '⚔️ 대결 신청 보내기'; }
+        if (btn) { btn.disabled = false; niText(btn, '⚔️ 대결 신청 보내기'); }
         B.toast('신청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
         console.warn('pvp create failed', err);
       });
@@ -495,9 +500,9 @@
 
   /* ── ② 신청 대기 ─────────────────────────────────────────────────────── */
   function renderWait() {
-    openScreen('pvp', '⏳ 대결 수락 대기', function (el) {
+    openScreen('pvp', ico('hourglass') + ' 대결 수락 대기', function (el) {
       var d = P.duel || {};
-      el.innerHTML = headHtml('⏳ 수락을 기다리는 중…',
+      el.innerHTML = headHtml(ico('hourglass') + ' 수락을 기다리는 중…',
         '@' + esc(d.guestId || '') + ' 님이 수락하면 바로 배틀이 시작돼요.') +
         fighterHtml(d.host, { cls: 'is-me' }) +
         '<div class="pv-wait"><span class="pv-spin" aria-hidden="true"></span>' +
@@ -570,13 +575,13 @@
     P.side = 'guest';
     var me = B.me();
     P.me = { id: me.id, nick: me.nick || me.id };
-    openScreen('pvp', '⚔️ 대결 초대', function (el) {
-      el.innerHTML = headHtml('⚔️ @' + esc(duel.hostNick || duel.hostId) + ' 님의 대결 초대!',
+    openScreen('pvp', ico('sword') + ' 대결 초대', function (el) {
+      el.innerHTML = headHtml(ico('sword') + ' @' + esc(duel.hostNick || duel.hostId) + ' 님의 대결 초대!',
         '수락하면 내 출전 카드를 고르고 바로 1:1 배틀이 시작돼요.') +
         fighterHtml(duel.host, { cls: 'is-foe' }) +
-        '<div class="pv-invite-meta"><span>🏆 승리 +' + REWARD.win + ' 은하옥</span><span>🎖️ 참가 +' + REWARD.lose + ' 은하옥</span></div>' +
+        '<div class="pv-invite-meta"><span>' + ico('trophy') + ' 승리 +' + REWARD.win + ' 은하옥</span><span>' + ico('pass') + ' 참가 +' + REWARD.lose + ' 은하옥</span></div>' +
         '<div class="pv-row">' +
-          '<button class="solid-btn" id="pvAccept" type="button">✅ 수락하고 카드 선택</button>' +
+          '<button class="solid-btn" id="pvAccept" type="button">' + ico('check') + ' 수락하고 카드 선택</button>' +
           '<button class="ghost-btn" id="pvDecline" type="button">거절</button>' +
         '</div>';
       fillArt();
@@ -606,17 +611,17 @@
 
   /* ── ④ 수락 후 카드 선택 → 배틀 시작 ────────────────────────────────── */
   function renderAcceptPick() {
-    openScreen('pvp', '⚔️ 출전 카드 선택', function (el) {
+    openScreen('pvp', ico('sword') + ' 출전 카드 선택', function (el) {
       var list = ownedCards();
       var f2 = P.pickCard ? fighterOf(P.pickCard) : null;
-      el.innerHTML = headHtml('⚔️ 내 출전 카드 선택',
+      el.innerHTML = headHtml(ico('sword') + ' 내 출전 카드 선택',
         '상대 <b>' + esc(P.duel && P.duel.host ? P.duel.host.name : '') + '</b> 와(과) 싸울 카드를 고르세요.') +
         fighterHtml(P.duel ? P.duel.host : null, { cls: 'is-foe' }) +
         (f2 ? fighterHtml(f2, { cls: 'is-me' }) : '') +
         '<p class="bt-pick-sub">출전 카드 <span>(' + list.length + '종 보유)</span></p>' +
         '<div class="pick-grid pv-pickgrid">' + pickGridHtml() + '</div>' +
         '<div class="pv-row">' +
-          '<button class="solid-btn" id="pvStart" type="button"' + (f2 ? '' : ' disabled') + '>⚔️ 전투 시작!</button>' +
+          '<button class="solid-btn" id="pvStart" type="button"' + (f2 ? '' : ' disabled') + '>' + ico('sword') + ' 전투 시작!</button>' +
           '<button class="ghost-btn" id="pvBack" type="button">거절</button>' +
         '</div>';
       fillArt();
@@ -640,7 +645,7 @@
     var upd = {
       guest: guest, status: 'battle', turn: 'host', round: 1, seq: 2,
       battle: battle, updated: Date.now(),
-      log: [{ n: 2, t: '⚔️ <b>' + esc(d.hostNick) + '</b> vs <b>' + esc(P.me.nick) + '</b> — 배틀 시작!', k: 'start' }],
+      log: [{ n: 2, t: ico('sword') + ' <b>' + esc(d.hostNick) + '</b> vs <b>' + esc(P.me.nick) + '</b> — 배틀 시작!', k: 'start' }],
       logN: 2,
       last: { seq: 2, by: 'guest', kind: 'start' }
     };
@@ -655,7 +660,7 @@
           { target: '@' + d.hostId, card: guest.name, grade: guest.grade });
         B.toast('배틀 시작! 상대 턴이에요.', 'gold');
       }, function () {
-        if (btn) { btn.disabled = false; btn.textContent = '⚔️ 전투 시작!'; }
+        if (btn) { btn.disabled = false; niText(btn, '⚔️ 전투 시작!'); }
         B.toast('배틀을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
       });
   }
@@ -669,40 +674,40 @@
   function statusChips(u) {
     if (!u) return '';
     var out = '';
-    if (u.shield > 0) out += '<span class="tb-chip shield">🛡' + u.shield + (u.shieldT && u.shieldT < 90 ? '·' + u.shieldT : '') + '</span>';
-    if (u.guarding) out += '<span class="tb-chip guard">🛡️ 막기</span>';
-    else if (u.guardCd > 0) out += '<span class="tb-chip muted">⏳ 재정비 ' + u.guardCd + '</span>';
-    if (u.dodge > 0) out += '<span class="tb-chip buff">⭐ 무시 ' + u.dodge + '</span>';
-    if (u.atkUp) out += '<span class="tb-chip buff">⚔️+' + u.atkUp.p + '%·' + u.atkUp.t + '</span>';
-    if (u.defUp) out += '<span class="tb-chip buff">🧱+' + u.defUp.p + '%·' + u.defUp.t + '</span>';
-    if (u.defDown) out += '<span class="tb-chip debuff">🧱-' + u.defDown.p + '%</span>';
-    if (u.weak) out += '<span class="tb-chip debuff">🔻-' + u.weak.p + '%·' + u.weak.t + '</span>';
-    if (u.vuln) out += '<span class="tb-chip debuff">🎯+' + u.vuln.p + '%·' + u.vuln.t + '</span>';
-    if (u.counter) out += '<span class="tb-chip counter">↩️' + u.counter.p + '%·' + u.counter.t + '</span>';
+    if (u.shield > 0) out += '<span class="tb-chip shield">' + ico('shield') + u.shield + (u.shieldT && u.shieldT < 90 ? '·' + u.shieldT : '') + '</span>';
+    if (u.guarding) out += '<span class="tb-chip guard">' + ico('shield') + ' 막기</span>';
+    else if (u.guardCd > 0) out += '<span class="tb-chip muted">' + ico('hourglass') + ' 재정비 ' + u.guardCd + '</span>';
+    if (u.dodge > 0) out += '<span class="tb-chip buff">' + ico('pickup') + ' 무시 ' + u.dodge + '</span>';
+    if (u.atkUp) out += '<span class="tb-chip buff">' + ico('sword') + '+' + u.atkUp.p + '%·' + u.atkUp.t + '</span>';
+    if (u.defUp) out += '<span class="tb-chip buff">' + ico('wall') + '+' + u.defUp.p + '%·' + u.defUp.t + '</span>';
+    if (u.defDown) out += '<span class="tb-chip debuff">' + ico('wall') + '-' + u.defDown.p + '%</span>';
+    if (u.weak) out += '<span class="tb-chip debuff">' + ico('debuff') + '-' + u.weak.p + '%·' + u.weak.t + '</span>';
+    if (u.vuln) out += '<span class="tb-chip debuff">' + ico('target') + '+' + u.vuln.p + '%·' + u.vuln.t + '</span>';
+    if (u.counter) out += '<span class="tb-chip counter">' + ico('counter') + u.counter.p + '%·' + u.counter.t + '</span>';
     (u.dots || []).forEach(function (d) {
-      var ic = d.k === 'burn' ? '🔥' : (d.k === 'bleed' ? '💧' : '☠️');
+      var ic = d.k === 'burn' ? ico('fire') : (d.k === 'bleed' ? ico('droplet') : ico('poison'));
       out += '<span class="tb-chip dot">' + ic + d.dmg + '·' + d.turns + '</span>';
     });
     return out;
   }
 
   function renderBattle() {
-    openScreen('pvp', '⚔️ 친구 대결', function (el) {
+    openScreen('pvp', ico('sword') + ' 친구 대결', function (el) {
       if (!P.duel) { el.innerHTML = '<p class="empty-note">대결 정보를 불러오지 못했어요.</p>'; return; }
       var mine = myF(), theirs = foeF();
       var md = (mine && window.GachaParty) ? GachaParty.meta(mine.position || 'dealer') : null;
       el.innerHTML =
         '<div class="pv" id="pvArena">' +
           '<div class="pv-top">' +
-            '<span class="pv-turn" id="pvTurn">' + (myTurn() ? '🟢 내 턴' : '⏳ 상대 턴') + '</span>' +
+            '<span class="pv-turn" id="pvTurn">' + (myTurn() ? ico('online') + ' 내 턴' : ico('hourglass') + ' 상대 턴') + '</span>' +
             '<span class="pv-round">라운드 <b id="pvRound">' + (P.duel.round || 1) + '</b></span>' +
-            '<span class="pv-reward">🏆+' + REWARD.win + ' · 🎖️+' + REWARD.lose + '</span>' +
+            '<span class="pv-reward">' + ico('trophy') + '+' + REWARD.win + ' · ' + ico('pass') + '+' + REWARD.lose + '</span>' +
             '<button class="tb-quit" id="pvLeave" type="button">나가기</button>' +
           '</div>' +
           '<div class="pv-side pv-foe" id="pvFoeSide">' +
             '<div class="pv-side-head"><b>' + esc(theirs ? (theirs.nick || theirs.id) : '상대') + '</b>' +
               '<span class="pv-side-card">' + esc(theirs ? theirs.name : '') + ' ' + esc(theirs ? theirs.grade : '') + '</span>' +
-              (theirs && theirs.enhance ? '<span class="pv-f-enh">⚡+' + theirs.enhance + '</span>' : '') + '</div>' +
+              (theirs && theirs.enhance ? '<span class="pv-f-enh">' + ico('bolt') + '+' + theirs.enhance + '</span>' : '') + '</div>' +
             '<span class="pv-hp"><i id="pvFoeHp"></i></span>' +
             '<span class="pv-hptxt" id="pvFoeHpTxt"></span>' +
             '<div class="pv-chips" id="pvFoeChips"></div>' +
@@ -723,12 +728,12 @@
             '<div class="pv-art" id="pvMeArt" data-art="' + esc(mine ? mine.cardId : '') + '"></div>' +
           '</div>' +
           '<div class="tb-actions">' +
-            '<button class="bt-btn atk" id="pvAtk" type="button">⚔️ 공격</button>' +
-            '<button class="bt-btn guard" id="pvGuard" type="button">🛡️ 막기</button>' +
-            '<button class="bt-btn skill" id="pvSkill" type="button" disabled>🌀 스킬</button>' +
-            '<button class="bt-btn sp" id="pvSp" type="button" disabled>✨ 필살기</button>' +
+            '<button class="bt-btn atk" id="pvAtk" type="button">' + ico('sword') + ' 공격</button>' +
+            '<button class="bt-btn guard" id="pvGuard" type="button">' + ico('shield') + ' 막기</button>' +
+            '<button class="bt-btn skill" id="pvSkill" type="button" disabled>' + ico('swirl') + ' 스킬</button>' +
+            '<button class="bt-btn sp" id="pvSp" type="button" disabled>' + ico('sparkle') + ' 필살기</button>' +
           '</div>' +
-          '<p class="pv-tip">⚔️공격 = 기 +14 · 🛡️막기 = 피해 50~60%↓ + 기 +10 (연속 불가) · 🌀고유 스킬 = 기 소모 · ✨필살기 = 기 100% (×2.25 · 막기 관통)<br>상대가 행동하면 자동으로 내 화면에 반영돼요.</p>' +
+          '<p class="pv-tip">' + ico('sword') + '공격 = 기 +14 · ' + ico('shield') + '막기 = 피해 50~60%↓ + 기 +10 (연속 불가) · ' + ico('swirl') + '고유 스킬 = 기 소모 · ' + ico('sparkle') + '필살기 = 기 100% (×2.25 · 막기 관통)<br>상대가 행동하면 자동으로 내 화면에 반영돼요.</p>' +
         '</div>' +
         '<div class="tb-over" id="pvOver" hidden></div>';
       fillArt();
@@ -756,7 +761,7 @@
     var mc = q('#pvMeChips'); if (mc) mc.innerHTML = statusChips(rs);
     var fc = q('#pvFoeChips'); if (fc) fc.innerHTML = statusChips(rf);
     var turnEl = q('#pvTurn');
-    if (turnEl) turnEl.textContent = P.duel.status === 'done' ? '🏁 종료' : (myTurn() ? '🟢 내 턴' : '⏳ 상대 턴');
+    if (turnEl) niText(turnEl, P.duel.status === 'done' ? '🏁 종료' : (myTurn() ? '🟢 내 턴' : '⏳ 상대 턴'));
     var rEl = q('#pvRound'); if (rEl) rEl.textContent = P.duel.round || 1;
 
     var mine = myF();
@@ -766,7 +771,7 @@
     if (atk) atk.disabled = lock;
     if (gd) {
       var cool = (rs.guardCd > 0 && !rs.guarding);
-      gd.textContent = cool ? '⏳ 재정비 ' + rs.guardCd : '🛡️ 막기';
+      niText(gd, cool ? '⏳ 재정비 ' + rs.guardCd : '🛡️ 막기');
       gd.disabled = lock || cool;
     }
     if (skb) {
@@ -774,10 +779,10 @@
         skb.innerHTML = sk.icon + ' ' + esc(sk.name.length > 7 ? sk.name.slice(0, 7) + '…' : sk.name) + '<small>기 ' + sk.cost + '</small>';
         skb.disabled = lock || (rs.sp || 0) < sk.cost;
         skb.classList.toggle('ready', !skb.disabled);
-      } else { skb.disabled = true; skb.innerHTML = '🌀 스킬'; }
+      } else { skb.disabled = true; skb.innerHTML = ico('swirl') + ' 스킬'; }
     }
     if (spb) {
-      spb.textContent = '✨ 필살기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '%';
+      niText(spb, '✨ 필살기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '%');
       spb.disabled = lock || (rs.sp || 0) < 100;
       spb.classList.toggle('ready', !spb.disabled);
     }
@@ -873,7 +878,7 @@
       var b = q('#pvBanner');
       if (b) {
         b.className = 'tb-banner is-on ' + (res.ended ? (res.ended.winner === P.side ? 'win' : 'lose') : (kind === 'guard' ? 'guard' : 'dmg'));
-        b.textContent = res.ended ? (res.ended.winner === P.side ? '🏆 승리!' : '💀 패배…') : (kind === 'guard' ? '🛡️ 막기 태세!' : '💥 ' + lastDmg + ' 피해!');
+        niText(b, res.ended ? (res.ended.winner === P.side ? '🏆 승리!' : '💀 패배…') : (kind === 'guard' ? '🛡️ 막기 태세!' : '💥 ' + lastDmg + ' 피해!'));
       }
     }, 160);
   }
@@ -940,7 +945,7 @@
     var el = q('#pvMeSide');
     var b = q('#pvBanner');
     if (el) { el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit'); }
-    if (b) { b.className = 'tb-banner is-on warn'; b.textContent = '💥 상대의 공격!'; }
+    if (b) { b.className = 'tb-banner is-on warn'; niText(b, '💥 상대의 공격!'); }
   }
 
   /* ── ⑧ 결과 · 보상 ───────────────────────────────────────────────────── */
@@ -972,14 +977,14 @@
     var d = P.duel || {};
     var opp = P.side === 'host' ? (d.guestNick || d.guestId) : (d.hostNick || d.hostId);
     var html = '<div class="bt-over-box ' + (won ? 'win' : 'lose') + '">' +
-      '<span class="bt-over-emoji">' + (won ? '🏆' : '💀') + '</span>' +
+      '<span class="bt-over-emoji">' + (won ? ico('trophy') : ico('skull')) + '</span>' +
       '<h4>' + (won ? '승리!' : '패배…') + '</h4>' +
       '<p class="bt-over-sub">vs @' + esc(opp || '') + (result && result.rounds ? ' · ' + result.rounds + '라운드' : '') + '</p>' +
       (reward
         ? '<p class="bt-over-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 ' + (won ? '획득!' : '참가 보상!') + '</p>'
         : '<p class="bt-over-sub">보상은 이미 지급됐어요.</p>') +
       '<div class="bt-over-actions">' +
-        '<button class="solid-btn" id="pvAgain" type="button">⚔️ 한 판 더</button>' +
+        '<button class="solid-btn" id="pvAgain" type="button">' + ico('sword') + ' 한 판 더</button>' +
         '<button class="ghost-btn" id="pvExit" type="button">나가기</button>' +
       '</div>' +
     '</div>';
@@ -989,7 +994,7 @@
       ov.innerHTML = html;
       bindResult(ov);
     } else {
-      openScreen('pvp', '🏆 대결 결과', function (el) {
+      openScreen('pvp', ico('trophy') + ' 대결 결과', function (el) {
         el.innerHTML = html;
         bindResult(el);
       });
@@ -1097,13 +1102,13 @@
     if (!host) return;
     pendingInvites().then(function (list) {
       if (!list.length) { host.innerHTML = ''; return; }
-      host.innerHTML = '<h3 class="sub-h">⚔️ 받은 대결 초대 <span class="cnt-pill">' + list.length + '</span></h3>' +
+      host.innerHTML = '<h3 class="sub-h">' + ico('sword') + ' 받은 대결 초대 <span class="cnt-pill">' + list.length + '</span></h3>' +
         '<div class="pv-invite-list">' + list.map(function (d) {
           var h = d.host || {};
           return '<div class="pv-invite-item">' +
             '<span class="avatar">' + esc((d.hostNick || '?').slice(0, 1)) + '</span>' +
             '<div class="pv-invite-body"><b>@' + esc(d.hostId) + '</b>' +
-              '<i>' + esc(h.grade || '') + ' ' + esc(h.name || '') + (h.enhance ? ' · ⚡+' + h.enhance : '') + '</i></div>' +
+              '<i>' + esc(h.grade || '') + ' ' + esc(h.name || '') + (h.enhance ? ' · ' + ico('bolt') + '+' + h.enhance : '') + '</i></div>' +
             '<button class="solid-btn sm" data-pv-accept="' + esc(d.id) + '" type="button">수락</button>' +
             '<button class="ghost-btn sm" data-pv-decline="' + esc(d.id) + '" type="button">거절</button>' +
           '</div>';
