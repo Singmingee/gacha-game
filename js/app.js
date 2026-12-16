@@ -1912,6 +1912,7 @@
     var rateP = E.sssPlusRate(pityP, hardP), rateS = E.sssPlusRate(pityS, hardS);
     var pb = (state.pullByBanner && typeof state.pullByBanner === 'object') ? state.pullByBanner : { pickup: 0, standard: 0 };
     var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0);
+    var rateTxt = function (r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; };
     var pbNote = pb.estimated ? ' <span style="font-size:10.5px;color:#8b93b8">(배너별 누적은 남아 있는 최근 기록 기준)</span>' : '';
     var tabs = [['all', '전체'], ['pickup', '⭐ 픽업'], ['standard', '🌌 상시']].map(function (t) {
       return '<button class="chip ' + (pullLogTab === t[0] ? 'is-on' : '') + '" data-pltab="' + t[0] + '">' + t[1] + '</button>';
@@ -1956,13 +1957,13 @@
         '<div class="plog-card">' +
           '<div class="plc-head"><b>⭐ 픽업 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityP) + '</b>뽑째</span></div>' +
           '<div class="plc-bar"><i style="width:' + Math.min(100, (pityP / hardP) * 100).toFixed(1) + '%"></i></div>' +
-          '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + (rateP >= 100 ? '100%' : rateP.toFixed(1) + '%') + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
+          '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateP) + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
             (state.guaranteed ? ' · <b class="plc-guar">✨ 확천 상태 (다음 SSS+ 100% 픽업)</b>' : '') + '</p>' +
         '</div>' +
         '<div class="plog-card">' +
           '<div class="plc-head"><b>🌌 상시 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityS) + '</b>뽑째</span></div>' +
           '<div class="plc-bar std"><i style="width:' + Math.min(100, (pityS / hardS) * 100).toFixed(1) + '%"></i></div>' +
-          '<p class="plc-note">누적 <b>' + fmt(cntS) + '뽑</b> · 다음 SSS+ 확률 <b>' + (rateS >= 100 ? '100%' : rateS.toFixed(1) + '%') + '</b> · 최대 <b>' + hardS + '뽑</b> 확정' +
+          '<p class="plc-note">누적 <b>' + fmt(cntS) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateS) + '</b> · 최대 <b>' + hardS + '뽑</b> 확정' +
             (!state.stdGotFirstSssPlus ? ' · 🌱 초보 50뽑' : '') + '</p>' +
         '</div>' +
       '</div>' +
