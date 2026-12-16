@@ -291,7 +291,8 @@
     net: null,
     timer: null, sayTimers: [],
     seen: { top: null, hand: 0, pending: 0 },
-    onlineNick: ''
+    onlineNick: '',
+    lastTableSig: '', handFit: null
   };
   function net() {
     if (!M.net) {
@@ -486,7 +487,7 @@
     clearTimeout(p.sayTimer);
     p.sayTimer = setTimeout(function () {
       if (p) p.say = null;
-      if (M.view === 'table') renderTable();
+      if (M.view === 'table' && M.G === g) renderTable();
     }, 2600);
   }
 
@@ -1126,18 +1127,43 @@
     return p ? skinBg(p.skin) : null;
   }
 
+  /* ⚡ 렌더 서명 — 게임 상태가 그대로면 DOM 전체를 다시 그리지 않습니다 */
+  function tableSig(v) {
+    var parts = [
+      v.online ? 1 : 0, v.code || '', v.mode, v.status || '', v.turn, v.myIndex,
+      v.top ? v.top.id : '', v.activeSuit || '', v.pending || 0, v.dir || 1, v.deckCount || 0,
+      v.lastPlayedBy == null ? '' : v.lastPlayedBy, v.awaitDeclare ? 1 : 0,
+      v.winner == null ? '' : v.winner, v.isHost ? 1 : 0, mySkinId()
+    ];
+    for (var i = 0; i < v.players.length; i++) {
+      var p = v.players[i];
+      parts.push([p.name, p.count, p.declared ? 1 : 0, p.out ? 1 : 0, p.turn ? 1 : 0, p.say || '', p.skin || ''].join('~'));
+    }
+    parts.push((v.myHand || []).map(function (c) { return c.id; }).join(','));
+    parts.push((v.log && v.log.length) ? v.log[v.log.length - 1] : '');
+    parts.push(M.G ? M.G.gid : ((M.net && M.net.state && M.net.state.gid) || ''));
+    return parts.join('|');
+  }
+
   function renderTable() {
     var v = tableView();
-    if (!v) { M.root.innerHTML = shell('<p class="ocg-note">게임을 준비하는 중…</p>'); return; }
+    if (!v) { M.root.innerHTML = shell('<p class="ocg-note">게임을 준비하는 중…</p>'); M.lastTableSig = ''; return; }
+    var sig = tableSig(v);
+    if (sig === M.lastTableSig && M.root.querySelector('.ocg-hand')) return;   // ⚡ 변화 없음 → 스킵
+    M.lastTableSig = sig;
     var n = net();
     var me = v.players[v.myIndex] || { count: 0 };
     var canAct = v.status === 'playing' && v.turn === v.myIndex && !v.awaitDeclare;
     var myHand = v.myHand || [];
 
-    /* 🎴 애니메이션: 이전 상태와 비교해 '낸 카드 / 받은 카드'를 움직입니다 */
+    /* 🎴 애니메이션: 이전 상태와 비교해 '낸 카드 / 받은 카드'가 있을 때만 위치를 잽니다 (강제 리플로우 방지) */
     var prev = M.prev;
     var topChanged = !!(prev && v.top && prev.topId && prev.topId !== v.top.id);
-    var oldRects = captureRects();
+    var countChanged = !!(prev && v.players.some(function (p, idx) {
+      return idx !== v.myIndex && p.count !== (prev.counts[idx] || 0);
+    }));
+    var handGrew = !!(prev && myHand.length > prev.hand.length);
+    var oldRects = (topChanged || countChanged || handGrew) ? captureRects() : null;
     var prevHand = {};
     if (prev) prev.hand.forEach(function (id) { prevHand[id] = 1; });
 
@@ -1295,11 +1321,17 @@
     var cards = hand.querySelectorAll('.ocg-card');
     var n = cards.length;
     if (!n) return;
-    var cw = cards[0].offsetWidth || 58;
-    var avail = (hand.clientWidth || 340) - 4;
-    var step = n > 1 ? (avail - cw) / (n - 1) : cw;
-    var overlap = (n > 1 && step < cw) ? Math.min(cw - 12, cw - step) : 0;
-    hand.style.setProperty('--ov', Math.round(Math.max(0, overlap)) + 'px');
+    /* ⚡ 손패 장수·화면 폭이 그대로면 레이아웃을 다시 읽지 않고 캐시된 간격을 적용 */
+    var vw = window.innerWidth || 0;
+    var fit = M.handFit;
+    if (!fit || fit.n !== n || fit.vw !== vw) {
+      var cw = cards[0].offsetWidth || 58;
+      var avail = (hand.clientWidth || 340) - 4;
+      var step = n > 1 ? (avail - cw) / (n - 1) : cw;
+      var overlap = (n > 1 && step < cw) ? Math.min(cw - 12, cw - step) : 0;
+      fit = M.handFit = { n: n, vw: vw, ov: Math.round(Math.max(0, overlap)) };
+    }
+    hand.style.setProperty('--ov', fit.ov + 'px');
   }
 
   /* ── 🎨 카드 배경 커스텀 (내가 뽑은 카드) ──────────────────────── */
@@ -1604,6 +1636,7 @@
   /* ══════════════════ AI 게임 시작 ══════════════════ */
   function startAI() {
     clearTimeout(M.timer);
+    M.lastTableSig = ''; M.handFit = null; M.prev = null;
     if (net().mode !== 'idle') leaveRoom(false);
     var need = M.aiCount - 1;
     var ids = aiCharIds().slice(0, need);
@@ -1856,7 +1889,7 @@
       return { name: p.name, human: true, id: p.id, skin: p.skin || '' };
     });
     M.G = newGame(names, { online: true, gid: gid, code: n.code });
-    M.prev = null;
+    M.prev = null; M.lastTableSig = ''; M.handFit = null;
     M.G.players.forEach(function (p, i) { p.id = n.players[i].id; });
     fbPut(roomPath(n.code) + '/meta', hostMeta('playing', gid)).catch(function () {});
     M.view = 'table';
@@ -2073,7 +2106,7 @@
     net().publish = publish;
     net().onlyNear = onlyNear;
     M.onlineNick = nickName;
-    M.G = null;
+    M.G = null; M.prev = null; M.lastTableSig = ''; M.handFit = null;
     M.view = goOnline === false ? 'home' : 'online';
     if (goOnline === false) { M.view = 'home'; render(); return; }
     renderOnline();
@@ -2169,6 +2202,7 @@
     M.G = null;
     M.timer = null;
     M.net = null;
+    M.prev = null; M.lastTableSig = ''; M.handFit = null;
     net();
     if (!M.root) return;
     window.addEventListener('pagehide', onPageHide);
@@ -2189,6 +2223,8 @@
     window.removeEventListener('pagehide', onPageHide);
     window.removeEventListener('beforeunload', onPageHide);
     clearTimeout(M.timer);
+    if (M.G && M.G.players) M.G.players.forEach(function (p) { if (p.sayTimer) { clearTimeout(p.sayTimer); p.sayTimer = null; } });
+    M.prev = null; M.lastTableSig = ''; M.handFit = null;
     stopDeclareTimer();
     var n = M.net;
     if (n && n.code) {

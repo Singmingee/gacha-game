@@ -17,8 +17,8 @@
   var B = null;                  // EarnBridge (app.js)
   var M = {
     root: null, view: 'lobby', T: null,
-    timers: [], posSig: '', eq: null, raiseTo: 0, ranksOpen: false,
-    handSeq: 0, logSeq: 0, awarded: {}
+    timers: [], posSig: '', eq: null, eqKey: '', raiseTo: 0, ranksOpen: false,
+    handSeq: 0, logSeq: 0, awarded: {}, tableSig: ''
   };
 
   /* ══════════════════ 공용 유틸 ══════════════════ */
@@ -904,21 +904,21 @@
     var T = M.T;
     if (!T || M.view !== 'table') return;
     var me = T.seats[mySeatIdx()];
-    if (!me.cards.length) { M.eq = null; return; }
-    if (!T.community.length && T.phase === 'betting' && T.street === 'preflop') {
-      /* 프리플랍은 상대 전원 가정으로 가볍게 */
-    }
+    if (!me.cards.length) { M.eq = null; M.eqKey = ''; return; }
     var opp = Math.max(1, T.seats.filter(function (s) { return inHand(s) && !s.human; }).length);
+    var key = me.cards.map(cardTxt).join(' ') + '|' + T.community.map(cardTxt).join(' ') + '|' + opp;
+    if (M.eqKey === key) return;                    // ⚡ 같은 패·보드면 승률을 다시 계산하지 않음
+    M.eqKey = key;
     M.eq = equityOf(me.cards, T.community, opp, 220);
   }
 
   /* ══════════════════ 렌더 ══════════════════ */
   function render() {
     if (!M.root) return;
-    if (M.view === 'result') renderResult();
-    else if (M.view === 'room') renderRoom();
+    if (M.view === 'result') { M.tableSig = ''; renderResult(); }
+    else if (M.view === 'room') { M.tableSig = ''; renderRoom(); }
     else if (M.view === 'table' && M.T) renderTable();
-    else renderLobby();
+    else { M.tableSig = ''; renderLobby(); }
   }
 
   function cardHtml(c, cls, skinId) {
@@ -994,6 +994,7 @@
 
   function renderLobby() {
     var root = M.root;
+    M.tableSig = '';
     root.innerHTML =
       '<div class="hm hm-lobby">' +
         '<div class="hm-hero">' +
@@ -1226,11 +1227,41 @@
     '</div>';
   }
 
+  /* ⚡ 렌더 서명 — 표시 내용이 그대로면 테이블 DOM을 다시 그리지 않습니다 */
+  function tableSig(T) {
+    var parts = [
+      M.view, T.gid || '', T.cfg.id, T.handNo, T.phase, T.turn, T.street, T.think || '', T.pot, T.currentBet,
+      T.button, T.sbSeat, T.bbSeat, T.community.length,
+      M.ranksOpen ? 1 : 0, M.skinOpen ? 1 : 0, M.eq == null ? '' : Math.round(M.eq * 100),
+      myTurn() ? M.raiseTo : '', mySkinId()
+    ];
+    for (var i = 0; i < T.community.length; i++) {
+      var cc = T.community[i];
+      parts.push(cc ? cc.r + ':' + cc.s : '-');
+    }
+    parts.push(T.winners.join(','));
+    for (var s = 0; s < T.seats.length; s++) {
+      var st = T.seats[s];
+      parts.push([
+        seatName(st), st.chips, st.bet, st.folded ? 1 : 0, st.out ? 1 : 0, st.allIn ? 1 : 0,
+        st.revealed ? 1 : 0, st.lastAct || '', st.win || 0, st.skin || '',
+        st.cards.map(function (c) { return c.r + ':' + c.s; }).join(','),
+        st.best ? st.best.name : ''
+      ].join('~'));
+    }
+    var lastLog = T.log.length ? T.log[T.log.length - 1] : null;
+    parts.push(lastLog ? (lastLog.id + ':' + lastLog.t) : '');
+    return parts.join('|');
+  }
+
   function renderTable() {
     var T = M.T;
     var root = M.root;
     if (!T || !root || !T.seats.length) return;
     var n = T.seats.length;
+    var sig = tableSig(T);
+    if (sig === M.tableSig && root.querySelector('.hm-tv')) return;   // ⚡ 변화 없음 → 스킵
+    M.tableSig = sig;
     layoutSeats(root);
 
     var me = T.seats[mySeatIdx()];
@@ -1504,8 +1535,8 @@
     if (N.mode !== 'idle') leaveOnlineRoom(true);
     M.view = 'lobby';
     M.T = null;
-    M.eq = null;
-    M.posSig = '';
+    M.eq = null; M.eqKey = '';
+    M.posSig = ''; M.tableSig = '';
     render();
   }
 
@@ -2094,8 +2125,8 @@
     M.root = container || null;
     M.view = 'lobby';
     M.T = null;
-    M.eq = null;
-    M.posSig = '';
+    M.eq = null; M.eqKey = '';
+    M.posSig = ''; M.tableSig = '';
     M.ranksOpen = false;
     M.onPanel = 'main';
     clearTimers();
@@ -2110,7 +2141,7 @@
     M.root = null;
     M.T = null;
     M.view = 'lobby';
-    M.eq = null;
+    M.eq = null; M.eqKey = ''; M.tableSig = '';
   }
 
   window.GachaHoldem = {

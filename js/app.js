@@ -490,7 +490,11 @@
     el.classList.remove('is-end');
     el.textContent = '⏳ ' + fmtRemain(left) + ' 후 종료';
   }
-  setInterval(renderBannerTimer, 1000);
+  /* ⚡ 모달이 열려 있거나 탭이 숨겨진 동안에는 1초 카운트다운 DOM 갱신을 건너뜁니다 */
+  setInterval(function () {
+    if (document.hidden || document.body.classList.contains('modal-open')) return;
+    renderBannerTimer();
+  }, 1000);
 
   function setBanner(b) {
     if (window.Sound) window.Sound.ui('banner');
@@ -2444,6 +2448,8 @@
     modalTitle.textContent = title;
     modalRoot.hidden = false;
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
+    if (titleOn && titleFx && titleFx.raf) { titlePausedByModal = true; titleFxStop(); }
     render(modalBody);
     bindSupporterSlots(modalBody);
     bgmDuck.modal = true; syncMainBgm();   // 모달 동안 메인 BGM 덕킹
@@ -2462,6 +2468,12 @@
     modalBody.innerHTML = '';
     currentModal = null;
     document.body.style.overflow = '';
+    document.body.classList.remove('modal-open');
+    if (titlePausedByModal) {
+      titlePausedByModal = false;
+      if (titleOn && titleFx && !titleFx.raf) titleFxStart();
+    }
+    renderBannerTimer();
     bgmDuck.modal = false; syncMainBgm();   // 메인으로 복귀 → BGM 복귀
   };
 
@@ -5064,6 +5076,7 @@
     var body = null;           // #modalBody
     var selId = null;          // 선택한 카드 id
     var mounted = false;
+    var pickArtIO = null;      // ⚡ 카드 목록 아트 지연 마운트 (보이는 카드만 생성)
 
     function T(fn, ms) { var id = setTimeout(fn, ms); TIMERS.push(id); return id; }
     function clearTimers() { for (var i = 0; i < TIMERS.length; i++) clearTimeout(TIMERS[i]); TIMERS = []; }
@@ -5216,6 +5229,7 @@
       S = null;
       clearTimers();
       mounted = false;
+      if (pickArtIO) { try { pickArtIO.disconnect(); } catch (e) {} pickArtIO = null; }
       var list = ownedCards();
       var gems = fmt(state.gems || 0);
 
@@ -5281,14 +5295,31 @@
           '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 <b>쉬움 +40 · 보통 +60 · 어려움 +200<i class="jade" aria-hidden="true"></i></b> — <b>160<i class="jade" aria-hidden="true"></i> = 티켓 1장</b>이에요. (쉬움 4승 = 1뽑)</p>' +
         '</div>';
 
-      // 카드 아트 채우기 (DOM 으로 만들어야 이미지가 붙습니다)
-      qa('[data-art]').forEach(function (host) {
+      // 카드 아트 채우기 — 보유 카드가 많아도 끊기지 않도록 보이는 카드부터 지연 마운트
+      var artHosts = qa('[data-art]');
+      function fillPickArt(host) {
+        if (!host || host.getAttribute('data-art-done') === '1') return;
         var id = host.dataset.art;
         var card = id === RENTAL.id ? RENTAL : E.BY_ID[id];
         if (!card) return;
+        host.setAttribute('data-art-done', '1');
         host.innerHTML = '';
         host.appendChild(buildCard(card, {}));
-      });
+      }
+      if (window.IntersectionObserver && artHosts.length > 12) {
+        var pre = artHosts.slice(0, 12);
+        pre.forEach(fillPickArt);
+        pickArtIO = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (!en.isIntersecting) return;
+            fillPickArt(en.target);
+            if (pickArtIO) pickArtIO.unobserve(en.target);
+          });
+        }, { root: null, rootMargin: '200px 0px' });
+        artHosts.forEach(function (host, idx) { if (idx >= 12) pickArtIO.observe(host); });
+      } else {
+        artHosts.forEach(fillPickArt);
+      }
 
       qa('[data-pick]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -5314,6 +5345,7 @@
 
     /* ── 화면 — 전투 ─────────────────────────────────────────────────── */
     function startBattle(diffKey) {
+      if (pickArtIO) { try { pickArtIO.disconnect(); } catch (e) {} pickArtIO = null; }
       var d = DIFFS[diffKey] || DIFFS.easy;
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
@@ -6062,6 +6094,7 @@
 
     function teardown() {
       clearTimers();
+      if (pickArtIO) { try { pickArtIO.disconnect(); } catch (e) {} pickArtIO = null; }
       S = null;
       mounted = false;
     }
@@ -9707,6 +9740,7 @@
   }
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
   var titleFx = { raf: 0, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0, reduced: false };
+  var titlePausedByModal = false, titlePausedByHidden = false;
   function titleFxStop() {
     if (titleFx.raf) { cancelAnimationFrame(titleFx.raf); titleFx.raf = 0; }
   }
@@ -9813,7 +9847,7 @@
     if (titleFx.reduced) { titleFxDraw(cv); return; }   // 모션 최소화 설정 존중 — 정지 화면 1장
     var last = 0;
     var loop = function (ts) {
-      if (!titleOn) { titleFx.raf = 0; return; }
+      if (!titleOn || document.body.classList.contains('modal-open') || document.hidden) { titleFx.raf = 0; return; }
       titleFx.raf = requestAnimationFrame(loop);
       if (ts - last < 33) return;                        // 최대 30fps — 가볍게
       last = ts;
@@ -9824,6 +9858,14 @@
     if (!titleFx._bound) {
       titleFx._bound = true;
       window.addEventListener('resize', function () { if (titleOn) { titleFxResize(cv); titleFxDraw(cv); } });
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          if (titleFx.raf) { titlePausedByHidden = true; titleFxStop(); }
+        } else if (titlePausedByHidden) {
+          titlePausedByHidden = false;
+          if (titleOn && !document.body.classList.contains('modal-open') && !titleFx.raf) titleFxStart();
+        }
+      });
     }
   }
 

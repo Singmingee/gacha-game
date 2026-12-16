@@ -55,7 +55,6 @@
 .hm-hero-top { display: flex; align-items: center; gap: 8px; }
 .hm-hero-sp {
   font-size: 26px; line-height: 1; color: #efcb83;
-  filter: drop-shadow(0 0 10px rgba(239, 203, 131, .4));
 }
 .hm-hero-tx { font-size: 15px; font-weight: 900; letter-spacing: .22em; color: #f7f1e2; }
 .hm-hero-sub { font-size: 11.5px; line-height: 1.6; color: #a9c0b4; margin-top: 7px; }
@@ -100,7 +99,7 @@
   color: #ffe9b8; font-size: 12px; font-weight: 800;
   box-shadow: 0 6px 14px -10px rgba(239, 203, 131, .9);
 }
-.hm-sit:hover { filter: brightness(1.14); }
+.hm-sit:hover { transform: translateY(-1px); }
 
 .hm-note {
   font-size: 11px; line-height: 1.7; color: #98ada1;
@@ -192,8 +191,8 @@
 .hm-seat.me { --cw: 30px; }
 @media (min-width: 860px) { .hm-seat.me { --cw: 34px; } }
 .hm-hole-empty { width: calc(var(--cw) * 2.1); }
-.hm-seat.folded { opacity: .42; filter: grayscale(.6); }
-.hm-seat.out { opacity: .28; filter: grayscale(.9); }
+.hm-seat.folded { opacity: .42; }
+.hm-seat.out { opacity: .28; }
 .hm-seat.folded .hm-hole { transform: translateY(2px) scale(.92); opacity: .55; }
 
 .hm-plate {
@@ -225,10 +224,9 @@
 }
 .hm-seat.winner .hm-plate {
   border-color: #8ef0bb; background: rgba(14, 60, 40, .96);
-  box-shadow: 0 0 0 1px rgba(142, 240, 187, .6), 0 0 20px rgba(142, 240, 187, .42);
   animation: hmWinPulse 1.3s ease-in-out infinite;
 }
-@keyframes hmWinPulse { 0%, 100% { box-shadow: 0 0 0 1px rgba(142, 240, 187, .5), 0 0 12px rgba(142, 240, 187, .3); } 50% { box-shadow: 0 0 0 2px rgba(142, 240, 187, .9), 0 0 24px rgba(142, 240, 187, .6); } }
+@keyframes hmWinPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 
 .hm-dealer {
   position: absolute; left: 0; top: -6px; width: 15px; height: 15px; border-radius: 50%;
@@ -378,7 +376,7 @@
 .hm-fold { border: 1px solid rgba(255, 130, 130, .26); background: linear-gradient(180deg, #3b1c1c, #26100f); color: #ffc9c9; }
 .hm-call { border: 1px solid rgba(142, 240, 187, .32); background: linear-gradient(180deg, #154a3c, #0a2a22); color: #cef7e2; }
 .hm-raise { border: 1px solid rgba(239, 203, 131, .5); background: linear-gradient(180deg, #6b5423, #3b2d11); color: #ffe9b8; }
-.hm-fold:hover:not(:disabled), .hm-call:hover:not(:disabled), .hm-raise:hover:not(:disabled) { filter: brightness(1.16); }
+.hm-fold:hover:not(:disabled), .hm-call:hover:not(:disabled), .hm-raise:hover:not(:disabled) { border-color: rgba(239, 203, 131, .6); }
 
 /* 오른쪽 패널 */
 .hm-panel {
@@ -413,7 +411,7 @@
 /* 족보표 오버레이 (테이블 위) */
 .hm-modal2 {
   position: fixed; inset: 0; z-index: 130; display: grid; place-items: center;
-  background: rgba(3, 8, 6, .72); backdrop-filter: blur(4px); padding: 18px;
+  background: rgba(3, 8, 6, .88); padding: 18px;
 }
 .hm-modal2-in {
   width: min(420px, 100%); max-height: 84vh; overflow: auto;
@@ -613,10 +611,25 @@
 
 /* v3.28e — 🐢 홀덤 템포 완화: 생각 중 · 카드 플립 · 액션 팝 */
 .hm-bar, .hm-phase { animation: hmThink 1.6s ease-in-out infinite; }
-@keyframes hmThink { 0%, 100% { opacity: .75; } 50% { opacity: 1; text-shadow: 0 0 14px rgba(255, 220, 160, .75); } }
-.hm-community .hm-card, .hm-ch .hm-card, .hm-flip { animation: hmFlip .45s ease-out both; }
-@keyframes hmFlip {
-  from { transform: rotateY(88deg) scale(.94); opacity: .4; }
-  to { transform: rotateY(0) scale(1); opacity: 1; }
+@keyframes hmThink { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+.hm-community .hm-card.hm-flip, .hm-ch .hm-card.hm-flip { animation: hmFlip .45s ease-out both; }
+.hm-act, .hm-bet, .hm-tag, .hm-pot { animation: none; }
+
+/* ⚡ v3.31 — 홀덤 성능 최적화: 다중 그림자 경량화 · 리렌더마다 전체 카드 플립 방지 */
+.hm-modal2 { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.hm-felt {
+  box-shadow: 0 10px 20px -16px #000, inset 0 0 24px rgba(0, 0, 0, .35);
 }
-.hm-act, .hm-bet, .hm-tag, .hm-pot { animation: hmPop .4s cubic-bezier(.2, 1.5, .4, 1) both; }
+.hm-seat.active .hm-plate { box-shadow: 0 0 0 1px rgba(239, 203, 131, .55); }
+.hm-seat.winner .hm-plate { box-shadow: 0 0 0 1px rgba(142, 240, 187, .6); }
+.hm-seat { transition: opacity .2s; }
+.hm-plate { transition: border-color .15s, background .15s; }
+.hm-felt::after { display: none; }
+.hm-card { box-shadow: 0 1px 3px rgba(0, 0, 0, .32); }
+.hm-card.hm-back { box-shadow: none; }
+.hm-card.hm-hl { box-shadow: 0 0 0 2px rgba(255, 216, 138, .95); }
+.hm-card.hm-skin-back { box-shadow: none; }
+.hm-tablecard { transition: transform .15s, border-color .15s; }
+.hm-tablecard:hover { box-shadow: none; }
+.hm-modal2-in, .hm-result .hm-res-hero, .hm-room { box-shadow: none; }
+.hm-chip, .hm-dealer, .hm-bet, .hm-win { box-shadow: none; }

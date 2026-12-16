@@ -79,7 +79,7 @@
   color: #dfe5ff; font-size: 13.5px; font-weight: 800;
   transition: transform .14s, box-shadow .2s, filter .2s;
 }
-.ocg-btn:hover:not([disabled]) { transform: translateY(-1px); filter: brightness(1.08); }
+.ocg-btn:hover:not([disabled]) { transform: translateY(-1px); }
 .ocg-btn[disabled] { opacity: .42; cursor: not-allowed; }
 .ocg-btn.gold {
   border-color: rgba(255, 209, 102, .55);
@@ -90,8 +90,8 @@
 .ocg-btn.shout.urgent { animation: ocgShout 1s ease-in-out infinite; }
 .ocg-btn.take { border-color: rgba(120, 170, 255, .45); background: linear-gradient(140deg, rgba(80, 140, 255, .26), rgba(120, 200, 255, .16)); }
 @keyframes ocgShout {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 111, 181, .0); }
-  50% { box-shadow: 0 0 0 4px rgba(255, 111, 181, .16), 0 0 22px -6px rgba(255, 111, 181, .8); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
 }
 .ocg-mini {
   padding: 7px 11px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
@@ -135,7 +135,7 @@
   background: linear-gradient(135deg, rgba(60, 120, 255, .16), rgba(139, 125, 255, .12));
   color: inherit;
 }
-.ocg-mode:hover { filter: brightness(1.1); }
+.ocg-mode:hover { transform: translateY(-1px); }
 .ocg-mode-emoji { font-size: 24px; }
 .ocg-mode-body { flex: 1 1 auto; }
 .ocg-mode-body b { display: block; font-size: 14.5px; font-weight: 900; }
@@ -182,7 +182,7 @@
   background: linear-gradient(120deg, rgba(60, 120, 255, .12), rgba(255, 255, 255, .02));
   color: inherit;
 }
-.ocg-room-item:hover { filter: brightness(1.12); border-color: rgba(255, 209, 102, .4); }
+.ocg-room-item:hover { border-color: rgba(255, 209, 102, .4); }
 .ocg-room-emoji { font-size: 18px; }
 .ocg-room-body { flex: 1 1 auto; min-width: 0; }
 .ocg-room-body b { display: block; font-size: 13px; font-weight: 800; color: #e6ebff; }
@@ -224,10 +224,10 @@
 }
 @keyframes ocgCardIn { from { opacity: 0; transform: translateY(-10px) scale(.94); } to { opacity: 1; transform: none; } }
 /* 새로 받은 손패만 살짝 올라오며 강조 (리렌더마다 전부 흔들리지 않도록) */
-.ocg-card.deal-in { animation: ocgDealIn .42s cubic-bezier(.2, .9, .3, 1) both; }
+.ocg-card.deal-in { animation: ocgDealIn .34s cubic-bezier(.2, .9, .3, 1) both; }
 @keyframes ocgDealIn {
   0% { opacity: 0; transform: translateY(-14px) scale(.9); }
-  60% { opacity: 1; transform: translateY(-5px) scale(1.04); box-shadow: 0 0 0 2px rgba(124, 245, 196, .55), 0 10px 22px -10px #000; }
+  60% { opacity: 1; transform: translateY(-5px) scale(1.04); }
   100% { transform: none; }
 }
 .ocg-card.red { color: #ff9dc0; border-color: rgba(255, 120, 180, .42); }
@@ -261,7 +261,7 @@
   transform: translateY(-6px);
 }
 .ocg-card.is-play:hover { transform: translateY(-11px); }
-.ocg-card.is-dead { opacity: .6; filter: grayscale(.55) brightness(.8); }
+.ocg-card.is-dead { opacity: .52; }
 .ocg-card.top { --w: clamp(58px, 17vw, 76px); box-shadow: 0 0 0 1px rgba(150, 170, 255, .3), 0 14px 30px -14px #000, 0 0 26px -12px rgba(139, 125, 255, .9); }
 
 /* ── 테이블 ──────────────────────────────────────────────────────── */
@@ -282,7 +282,7 @@
   display: flex; flex-direction: column; gap: 5px;
 }
 .ocg-opp.is-turn { border-color: rgba(255, 111, 181, .6); box-shadow: 0 0 22px -10px rgba(255, 111, 181, .9); }
-.ocg-opp.is-out { opacity: .5; filter: grayscale(.6); }
+.ocg-opp.is-out { opacity: .45; }
 .ocg-opp-top { display: flex; align-items: center; gap: 6px; }
 .ocg-avatar {
   width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
@@ -373,7 +373,7 @@
 }
 .ocg-flag.atk { border-color: rgba(255, 107, 129, .5); color: #ffc2cb; background: rgba(255, 107, 129, .14); animation: ocgPulse 1.2s ease-in-out infinite; }
 .ocg-flag.atk b { font-family: var(--font-disp); font-size: 12px; }
-@keyframes ocgPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 129, 0); } 50% { box-shadow: 0 0 14px -4px rgba(255, 107, 129, .9); } }
+@keyframes ocgPulse { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
 
 .ocg-log {
   min-height: 18px; text-align: center; font-size: 11.5px; color: var(--muted);
@@ -407,23 +407,16 @@
 
 
 /* ── 🎴 카드 내기 · 가져오기 애니메이션 ───────────────────────────── */
-.ocg-card.top.slam { animation: ocgSlam .46s cubic-bezier(.2, .9, .3, 1) both; animation-delay: .16s; }
+.ocg-card.top.slam { animation: ocgSlam .4s cubic-bezier(.2, .9, .3, 1) both; animation-delay: .16s; }
 @keyframes ocgSlam {
   0% { opacity: 0; transform: translateY(-16px) scale(1.3) rotate(-7deg); }
-  55% {
-    opacity: 1; transform: translateY(0) scale(1.07) rotate(0deg);
-    box-shadow: 0 0 0 6px rgba(255, 209, 102, .22), 0 0 34px -4px rgba(255, 209, 102, .75);
-  }
-  100% {
-    transform: none;
-    box-shadow: 0 0 0 1px rgba(150, 170, 255, .3), 0 14px 30px -14px #000, 0 0 26px -12px rgba(139, 125, 255, .9);
-  }
+  55% { opacity: 1; transform: translateY(0) scale(1.07) rotate(0deg); }
+  100% { transform: none; }
 }
 .ocg-fly {
   position: fixed; z-index: 130; pointer-events: none;
   transform-origin: center center; will-change: transform, opacity;
   transition: transform .3s cubic-bezier(.25, .9, .3, 1), opacity .3s ease-in;
-  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .65));
 }
 .ocg-fx {
   position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 5;
@@ -473,7 +466,7 @@
 .ocg-picker {
   position: fixed; inset: 0; z-index: 120;
   display: grid; place-items: center; padding: 18px;
-  background: rgba(3, 4, 10, .72); backdrop-filter: blur(6px);
+  background: rgba(3, 4, 10, .88);
 }
 .ocg-picker-box {
   width: min(360px, 100%); padding: 16px; border-radius: 16px;
@@ -616,17 +609,33 @@
 
 /* v3.28e — 🐢 원카드 템포 완화: 대사/배지/카드 애니메이션 */
 .ocg-say {
-  animation: ocgPop .45s cubic-bezier(.2, 1.4, .4, 1) both, ocgGlow 1.8s ease-in-out .45s infinite;
+  animation: ocgPop .4s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 @keyframes ocgPop { from { transform: translateY(6px) scale(.86); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes ocgGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22) drop-shadow(0 0 10px rgba(255,200,140,.8)); } }
-.ocg-badge, .ocg-jtag { animation: ocgBadgePulse 1.3s ease-in-out infinite; }
+.ocg-badge { animation: ocgBadgePulse 1.3s ease-in-out infinite; }
 @keyframes ocgBadgePulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 190, 90, .55); }
-  50% { transform: scale(1.08); box-shadow: 0 0 18px 2px rgba(255, 190, 90, .5); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
 }
-.ocg-card { transition: transform .24s ease, box-shadow .24s ease, filter .24s ease; }
-.ocg-card.fly, .ocg-fly { animation: ocgFly .5s ease-out both; }
-@keyframes ocgFly { from { transform: translateY(26px) scale(.86); opacity: .3; } to { transform: none; opacity: 1; } }
+.ocg-card { transition: transform .18s ease; }
+.ocg-card.fly, .ocg-fly { animation: ocgFly .42s ease-out both; }
+@keyframes ocgFly { from { transform: translateY(20px) scale(.9); opacity: .3; } to { transform: none; opacity: 1; } }
 .ocg-foe.is-turn, .ocg-tag.turn { animation: ocgTurnGlow 1.5s ease-in-out infinite; }
-@keyframes ocgTurnGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(120, 220, 255, .45); } 50% { box-shadow: 0 0 22px 2px rgba(120, 220, 255, .5); } }
+@keyframes ocgTurnGlow { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+/* ⚡ v3.31 — 원카드 성능 최적화: 무거운 다중 그림자·필터 경량화 */
+.ocg-card { box-shadow: 0 4px 10px -6px rgba(0, 0, 0, .85); }
+.ocg-card.is-play {
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, .7);
+  transform: translateY(-6px);
+}
+.ocg-card.top { box-shadow: 0 0 0 1px rgba(150, 170, 255, .35); }
+.ocg-card.has-bg .ocg-corner { box-shadow: none; }
+.ocg-card.has-bg .ocg-pip { text-shadow: 0 1px 4px #000; }
+.ocg-card.back::after { text-shadow: none; }
+.ocg-skin-chip { box-shadow: none; }
+.ocg-opp.is-turn { box-shadow: none; }
+.ocg-over.win { box-shadow: none; }
+.ocg-bgc.is-on { box-shadow: 0 0 0 2px color-mix(in srgb, var(--g, #ffd166) 60%, transparent); }
+.ocg-fx { box-shadow: 0 4px 12px -6px rgba(255, 209, 102, .8); }
+.ocg-picker { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

@@ -33,7 +33,8 @@
   var M = {
     root: null, view: 'lobby', G: null, net: null,
     timers: [], turnTimer: null, aiTimer: null,
-    onlineNick: '', ranksOpen: false, awarded: {}, result: null, skinOpen: false
+    onlineNick: '', ranksOpen: false, awarded: {}, result: null, skinOpen: false,
+    tableSig: ''
   };
 
   /* ══════════════════ 공용 유틸 ══════════════════ */
@@ -865,10 +866,13 @@
   function paint() {
     if (!M.root) return;
     if (M.view === 'table') renderTable();
-    else if (M.view === 'result') renderResult();
-    else if (M.view === 'room') renderRoom();
-    else if (M.view === 'online') renderOnline();
-    else renderLobby();
+    else {
+      M.tableSig = '';
+      if (M.view === 'result') renderResult();
+      else if (M.view === 'room') renderRoom();
+      else if (M.view === 'online') renderOnline();
+      else renderLobby();
+    }
     if (isHost()) hostBroadcast();
   }
 
@@ -1941,6 +1945,7 @@
     var V = currentView();
     if (!V) {
       root.innerHTML = '<div class="sd sd-table"><p class="sd-note">판 정보를 기다리는 중…</p></div>';
+      M.tableSig = '';
       return;
     }
     var n = net();
@@ -1952,6 +1957,11 @@
       if (n.actSent) myTurn = false;
     }
     var revealMine = V.phase === 'reveal' && me && me.pick < 0 && !me.done;
+    /* ⚡ 렌더 서명 — 화면에 나올 내용이 그대로면 DOM을 다시 그리지 않습니다 */
+    var sig = [M.ranksOpen ? 1 : 0, M.skinOpen ? 1 : 0, myTurn ? 1 : 0, revealMine ? 1 : 0,
+      mySkinId(), n.actSent || '', JSON.stringify(V)].join('|');
+    if (sig === M.tableSig && root.querySelector('.sd-table')) return;
+    M.tableSig = sig;
     var need = me ? Math.max(0, V.currentBet - me.bet) : 0;
     var modeTxt = (V.online ? '🌐 온라인 ' : '🤖 AI ') + V.players.length + '인전';
 
@@ -2184,6 +2194,7 @@
     M.result = null;
     M.ranksOpen = false;
     M.skinOpen = false;
+    M.tableSig = '';
     if (!M.root) return;
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
@@ -2215,6 +2226,7 @@
     M.root = null;
     M.skinOpen = false;
     M.view = 'lobby';
+    M.tableSig = '';
   }
 
   window.GachaSeotda = {
