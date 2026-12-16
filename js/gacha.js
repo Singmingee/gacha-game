@@ -19,6 +19,8 @@
   var BY_GRADE = {};
   var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
   var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/rerunCardId)
+  var SUPPORTERS = [];       // 🌠 전용 서포터(광추) 목록 (/gacha/supporters)
+  var SUPP_PICKUP_ID = null; // 🌠 현재 서포터 픽업 id (/gacha/config/supporterPickupId)
 
   /* 현재 픽업 카드: 설정값이 (숨김 아닌) SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
   function pickupCard() {
@@ -178,6 +180,7 @@
       stdTickets: (CFG.startStdTickets != null ? CFG.startStdTickets : 30), // 🌌 상시 티켓
       gems: CFG.startGems,
       embers: 0,               // ✨ 별빛 잔광 — 뽑기마다 등급별로 쌓이는 환급 재화 (상점 교환용)
+      starlight: 0,            // 🌟 찬란한 별빛 — S급 이상 뽑기에서만 쌓이는 영구 재화 (20개 = 티켓 1장 무제한)
       shopCycleStart: Date.now(),  // 🛍️ 상점 교환 15일 리셋 기준 시각
       shopBought: { pickup: 0, standard: 0 },  // 이번 주기에 교환한 티켓 수 (각 최대 7)
       pity: 0,                 // [픽업 배너] 마지막 SSS+ 이후 쌓인 뽑기 수
@@ -196,6 +199,11 @@
       readMails: {},           // 📬 우편함 — 읽은 우편 { mailId: true }
       claimedMails: {},        // 📬 우편함 — 선물을 받은 우편 { mailId: true }
       seenMailNotifs: {},      // 📬 우편함 — 도착 알림을 이미 띄운 우편 { mailId: true } (중복 알림 방지)
+      supporterInv: {},        // 🌠 보유 전용 서포터 { supporterId: 획득 수 }
+      equippedSupporters: {},  // 🌠 카드별 장착 서포터 { cardId: supporterId }
+      supPity: 0,              // [🌠 서포터 배너] 마지막 최고 등급 이후 쌓인 뽑기 수
+      supGuaranteed: false,    // [🌠 서포터 배너] 확천 상태 (다음 최고 등급 100% 픽업 서포터)
+      supHistory: [],          // 🌠 서포터 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
       onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
       charges: 0,              // 무료 충전 횟수
@@ -237,6 +245,7 @@
     if (typeof state.tickets !== 'number' || !isFinite(state.tickets) || state.tickets < 0) state.tickets = 0;
     if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
     if (typeof state.embers !== 'number' || !isFinite(state.embers) || state.embers < 0) state.embers = 0;
+    if (typeof state.starlight !== 'number' || !isFinite(state.starlight) || state.starlight < 0) state.starlight = 0;
     if (typeof state.shopCycleStart !== 'number' || !isFinite(state.shopCycleStart) || state.shopCycleStart <= 0) state.shopCycleStart = Date.now();
     if (!state.shopBought || typeof state.shopBought !== 'object' || Array.isArray(state.shopBought)) state.shopBought = { pickup: 0, standard: 0 };
     state.shopBought.pickup = Math.max(0, Math.floor(Number(state.shopBought.pickup) || 0));
@@ -245,6 +254,20 @@
     if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
+    /* 🌠 전용 서포터 — 보유/장착 (레지스트리가 아직 로드되지 않았을 수 있으므로 여기서는 id 유효성만 정리) */
+    if (!state.supporterInv || typeof state.supporterInv !== 'object' || Array.isArray(state.supporterInv)) state.supporterInv = {};
+    Object.keys(state.supporterInv).forEach(function (id) {
+      var v = Math.floor(Number(state.supporterInv[id]) || 0);
+      if (v <= 0) delete state.supporterInv[id]; else state.supporterInv[id] = v;
+    });
+    if (!state.equippedSupporters || typeof state.equippedSupporters !== 'object' || Array.isArray(state.equippedSupporters)) state.equippedSupporters = {};
+    Object.keys(state.equippedSupporters).forEach(function (cid) {
+      var sid = state.equippedSupporters[cid];
+      if (typeof sid !== 'string' || !sid) delete state.equippedSupporters[cid];
+    });
+    if (typeof state.supPity !== 'number' || !isFinite(state.supPity) || state.supPity < 0) state.supPity = 0;
+    if (typeof state.supGuaranteed !== 'boolean') state.supGuaranteed = !!state.supGuaranteed;
+    if (!Array.isArray(state.supHistory)) state.supHistory = [];
     if (!state.enhances || typeof state.enhances !== 'object' || Array.isArray(state.enhances)) state.enhances = {};
     Object.keys(state.enhances).forEach(function (id) {
       var lv = Math.floor(Number(state.enhances[id]) || 0);
@@ -602,6 +625,223 @@
     return autoBestCard(state);
   }
 
+  /* ═════════════════════════════════════════════════════════════════════
+   *  🌠 전용 서포터(광추) — 등록/픽업/뽑기/장착 보너스
+   * -------------------------------------------------------------------
+   *  · 관리자가 /gacha/supporters 에 1개 이상 등록하면 도약 배너 잠금이 풀립니다.
+   *  · 뽑기는 ⭐ 픽업 티켓을 쓰고, 카드와 같은 소프트 천장(74뽑~) · 하드 천장(160뽑)을
+   *    서포터 배너 전용 스택(state.supPity)으로 따로 쌓습니다.
+   *  · 최고 등급 서포터가 나올 때 현재 픽업 서포터가 있으면 50:50 → 픽뚫 시 다음은 확천.
+   *  · 장착 보너스는 카드 배틀 스탯에 그대로 합산되고, 전용 대상 카드에 장착하면 1.25배.
+   * ================================================================== */
+  var SUPPORTER_GRADE_MIN = 'A';          // 서포터는 A 이상 등급만
+  var SUPPORTER_MATCH_MUL = 1.25;         // 전용 대상 카드 일치 보너스 ×1.25
+  var SUPP_BY_ID = {};
+
+  function supNum(v) {
+    var n = Math.round(Number(v));
+    return (isFinite(n) && n > 0) ? Math.min(99999, n) : 0;
+  }
+
+  /** 서포터 레코드 정규화 */
+  function normSupporter(id, rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    var minIdx = ORDER.indexOf(SUPPORTER_GRADE_MIN);
+    var grade = (ORDER.indexOf(rec.grade) >= minIdx) ? rec.grade : SUPPORTER_GRADE_MIN;
+    var b = (rec.bonus && typeof rec.bonus === 'object') ? rec.bonus : {};
+    return {
+      id: id,
+      name: (typeof rec.name === 'string' && rec.name.trim()) ? rec.name.trim().slice(0, 30) : id,
+      sub: typeof rec.sub === 'string' ? rec.sub.trim().slice(0, 60) : '',
+      desc: typeof rec.desc === 'string' ? rec.desc.trim().slice(0, 240) : '',
+      img: typeof rec.img === 'string' ? rec.img : '',
+      grade: grade,
+      bonus: { hp: supNum(b.hp), atk: supNum(b.atk), def: supNum(b.def) },
+      effect: typeof rec.effect === 'string' ? rec.effect.trim().slice(0, 240) : '',
+      targetCardId: typeof rec.targetCardId === 'string' ? rec.targetCardId.trim() : '',
+      ts: Number(rec.ts) || 0
+    };
+  }
+
+  /** /gacha/supporters 응답 → 레지스트리 재구축 */
+  function setSupporters(map) {
+    var list = [];
+    if (map && typeof map === 'object' && !Array.isArray(map)) {
+      Object.keys(map).forEach(function (id) {
+        var s = normSupporter(id, map[id]);
+        if (s) list.push(s);
+      });
+    }
+    list.sort(function (a, b) {
+      var d = ORDER.indexOf(b.grade) - ORDER.indexOf(a.grade);
+      if (d) return d;
+      return (a.ts || 0) - (b.ts || 0) || a.name.localeCompare(b.name);
+    });
+    SUPPORTERS = list;
+    SUPP_BY_ID = {};
+    list.forEach(function (s) { SUPP_BY_ID[s.id] = s; });
+    if (SUPP_PICKUP_ID && !SUPP_BY_ID[SUPP_PICKUP_ID]) SUPP_PICKUP_ID = null;
+    if (global.GachaEngine) {
+      global.GachaEngine.SUPPORTERS = SUPPORTERS;
+      global.GachaEngine.SUPP_BY_ID = SUPP_BY_ID;
+      global.GachaEngine.SUPP_PICKUP_ID = SUPP_PICKUP_ID;
+    }
+    return SUPPORTERS;
+  }
+
+  function supporters() { return SUPPORTERS; }
+  function supporterById(id) { return (id && SUPP_BY_ID[id]) ? SUPP_BY_ID[id] : null; }
+  /** 등록된 서포터가 1개 이상이면 도약 배너 잠금 해제 */
+  function supportersOpen() { return SUPPORTERS.length > 0; }
+
+  /** 🌠 현재 픽업 서포터 — 지정값이 없으면 목록 첫 번째(가장 높은 등급) */
+  function supporterPickup() {
+    if (SUPP_PICKUP_ID && SUPP_BY_ID[SUPP_PICKUP_ID]) return SUPP_BY_ID[SUPP_PICKUP_ID];
+    return SUPPORTERS.length ? SUPPORTERS[0] : null;
+  }
+  /** 관리자: 서포터 픽업 지정 (null/'' → 자동) */
+  function setSupporterPickup(id) {
+    SUPP_PICKUP_ID = (typeof id === 'string' && SUPP_BY_ID[id]) ? id : null;
+    if (global.GachaEngine) global.GachaEngine.SUPP_PICKUP_ID = SUPP_PICKUP_ID;
+    return SUPP_PICKUP_ID;
+  }
+
+  /** 등록된 서포터 등급만 (낮은 → 높은) */
+  function supporterGrades() {
+    var seen = {};
+    SUPPORTERS.forEach(function (s) { seen[s.grade] = true; });
+    return ORDER.filter(function (g) { return seen[g]; });
+  }
+  function supportersOfGrade(g) {
+    return SUPPORTERS.filter(function (s) { return s.grade === g; });
+  }
+
+  /** 서포터 등급 추첨 — 카드 기본 확률(RATES) 비율을 등록된 등급 안에서 재정규화하고,
+   *  최고 등급에만 소프트/하드 천장 곡선을 적용합니다. */
+  function rollSupporterGrade(pity, rng, top, avail) {
+    var lower = avail.filter(function (g) { return g !== top; });
+    var pTop = (top === 'SSS+') ? sssPlusRate(pity, CFG.hardPity) : (BASE[top] || 0);
+    if (pity + 1 >= CFG.hardPity) return top;                    // 160뽑 하드 천장 = 최고 등급 확정
+    if (!lower.length) return top;                              // 최고 등급만 등록
+    if (rng() * 100 < pTop) return top;
+    var total = 0;
+    lower.forEach(function (g) { total += (BASE[g] || 0); });
+    if (total <= 0) return lower[Math.floor(rng() * lower.length) % lower.length];
+    var u = rng() * total, acc = 0;
+    for (var i = 0; i < lower.length; i++) {
+      acc += (BASE[lower[i]] || 0);
+      if (u < acc) return lower[i];
+    }
+    return lower[lower.length - 1];
+  }
+
+  /** 🌠 서포터 1회 뽑기 (티켓은 pullSupporters 에서 처리) */
+  function pullSupporterOnce(state, rng) {
+    rng = rng || Math.random;
+    if (!SUPPORTERS.length) return { error: 'SUPPORTER_LOCKED' };
+    if (!state.supporterInv || typeof state.supporterInv !== 'object') state.supporterInv = {};
+    state.supPity = Math.max(0, Number(state.supPity) || 0) + 1;
+    var pity = state.supPity - 1;
+    var avail = supporterGrades();
+    var top = avail[avail.length - 1];
+    var grade = rollSupporterGrade(pity, rng, top, avail);
+    var pool = supportersOfGrade(grade);
+    if (!pool.length) { pool = SUPPORTERS.slice(); grade = pool[0].grade; }
+
+    var pickup = supporterPickup();
+    var sup = null, featured = false, guaranteedUsed = false;
+    if (grade === top) {
+      var tops = supportersOfGrade(top);
+      if (pickup && pickup.grade === top && tops.length > 1) {
+        if (state.supGuaranteed) {
+          sup = pickup; featured = true; guaranteedUsed = true; state.supGuaranteed = false;
+        } else if (rng() < CFG.fiftyFifty) {
+          sup = pickup; featured = true; state.supGuaranteed = false;
+        } else {
+          sup = pickFrom(tops.filter(function (s) { return s.id !== pickup.id; }), rng) || pickFrom(tops, rng);
+          featured = false; state.supGuaranteed = true;
+        }
+      } else if (pickup && pickup.grade === top) {
+        sup = pickup; featured = true; state.supGuaranteed = false;
+      } else {
+        sup = pickFrom(tops, rng);
+      }
+    } else {
+      sup = pickFrom(pool, rng);
+    }
+    if (!sup) sup = SUPPORTERS[0];
+
+    var cycle = state.supPity;
+    if (grade === top) state.supPity = 0;                        // 최고 등급 획득 → 서포터 천장 리셋
+
+    var prev = state.supporterInv[sup.id] || 0;
+    state.supporterInv[sup.id] = prev + 1;
+
+    var result = {
+      supporter: sup,
+      supporterId: sup.id,
+      name: sup.name,
+      grade: sup.grade,
+      featured: !!featured,
+      guaranteed: !!guaranteedUsed,
+      banner: 'supporter',
+      isTop: grade === top,
+      cycle: cycle,
+      isNew: prev === 0,
+      t: Date.now()
+    };
+    if (!Array.isArray(state.supHistory)) state.supHistory = [];
+    state.supHistory.push({ id: sup.id, g: sup.grade, f: result.featured, cyc: cycle, t: result.t });
+    if (state.supHistory.length > 200) state.supHistory = state.supHistory.slice(-200);
+    state.updatedAt = Date.now();
+    return result;
+  }
+
+  /** 🌠 서포터 n회 뽑기 — ⭐ 픽업 티켓 사용 (1회 1장 · 10회 10장) */
+  function pullSupporters(state, n, rng) {
+    rng = rng || Math.random;
+    var results = [];
+    if (!SUPPORTERS.length) return { error: 'SUPPORTER_LOCKED', results: results };
+    var cost = (n >= 10) ? CFG.costTen : CFG.costSingle;
+    var bal = Number(state.tickets) || 0;
+    if (bal < cost) return { error: 'NO_TICKET', results: results };
+    state.tickets = bal - cost;
+    for (var i = 0; i < n; i++) {
+      var r = pullSupporterOnce(state, rng);
+      if (r.error) break;
+      results.push(r);
+    }
+    if (!results.length) { state.tickets = bal; return { error: 'NO_TICKET', results: results }; }
+    return { results: results, cost: cost };
+  }
+
+  /** 🌠 카드에 장착된 서포터 */
+  function equippedSupporter(state, cardId) {
+    var eq = (state && state.equippedSupporters) || {};
+    var id = cardId ? eq[cardId] : null;
+    return id ? supporterById(id) : null;
+  }
+  /** 🌠 장착 보너스 스탯 — 전용 대상 카드가 일치하면 ×1.25 */
+  function supporterBonus(sup, cardId) {
+    if (!sup) return null;
+    var match = !!(sup.targetCardId && cardId && sup.targetCardId === cardId);
+    var m = match ? SUPPORTER_MATCH_MUL : 1;
+    return {
+      hp: Math.round(sup.bonus.hp * m),
+      atk: Math.round(sup.bonus.atk * m),
+      def: Math.round(sup.bonus.def * m),
+      match: match
+    };
+  }
+  function equippedBonus(state, cardId) {
+    return supporterBonus(equippedSupporter(state, cardId), cardId);
+  }
+  /** 이 서포터를 이 카드에 장착할 수 있는가 (전용 대상 카드 제한) */
+  function canEquipSupporter(sup, cardId) {
+    if (!sup || !cardId) return false;
+    return !sup.targetCardId || sup.targetCardId === cardId;
+  }
+
   global.GachaEngine = {
     CONFIG: CFG,
     POOL: POOL,
@@ -627,6 +867,24 @@
     fallbackGrade: fallbackGrade,
     pullOnce: pullOnce,
     pullMany: pullMany,
+    /* 🌠 전용 서포터(광추) */
+    setSupporters: setSupporters,
+    supporters: supporters,
+    supporterById: supporterById,
+    supportersOpen: supportersOpen,
+    supporterPickup: supporterPickup,
+    setSupporterPickup: setSupporterPickup,
+    supporterGrades: supporterGrades,
+    supportersOfGrade: supportersOfGrade,
+    rollSupporterGrade: rollSupporterGrade,
+    pullSupporterOnce: pullSupporterOnce,
+    pullSupporters: pullSupporters,
+    equippedSupporter: equippedSupporter,
+    supporterBonus: supporterBonus,
+    equippedBonus: equippedBonus,
+    canEquipSupporter: canEquipSupporter,
+    SUPPORTER_MATCH_MUL: SUPPORTER_MATCH_MUL,
+    SUPPORTER_GRADE_MIN: SUPPORTER_GRADE_MIN,
     freeCharge: freeCharge,
     exchange: exchange,
     computeStats: computeStats,

@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=82" />
-<link rel="stylesheet" href="css/onecard.css?v=82" />
-<link rel="stylesheet" href="css/holdem.css?v=82" />
-<link rel="stylesheet" href="css/seotda.css?v=82" />
+<link rel="stylesheet" href="css/style.css?v=83" />
+<link rel="stylesheet" href="css/onecard.css?v=83" />
+<link rel="stylesheet" href="css/holdem.css?v=83" />
+<link rel="stylesheet" href="css/seotda.css?v=83" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -198,7 +198,6 @@
       <button class="banner-tab" id="tabRerun" data-banner="rerun" role="tab" aria-selected="false" type="button">
         <span class="bt-ic">🔁</span>
         <span class="bt-tx"><b>복각 픽업</b><small>지난 SSS+ 복각 · 천장 공유</small></span>
-        <i class="bt-lock" id="tabRerunLock" hidden>🔒</i>
       </button>
       <button class="banner-tab" id="tabStandard" data-banner="standard" role="tab" aria-selected="false" type="button">
         <span class="bt-ic">🌌</span>
@@ -207,10 +206,10 @@
       </button>
       <button class="banner-tab supporter" id="tabSupporter" data-banner="supporter" role="tab" aria-selected="false" type="button">
         <span class="bt-ic">🌠</span>
-        <span class="bt-tx"><b>전용 서포터</b><small>광추 도약 · 준비 중</small></span>
-        <i class="bt-lock">🔒</i>
+        <span class="bt-tx"><b>전용 서포터</b><small id="tabSupSub">광추 도약 · 준비 중</small></span>
+        <i class="bt-lock" id="tabSupLock">🔒</i>
       </button>
-      <p class="rail-foot">🌠 전용 서포터는 추후 업데이트 예정</p>
+      <p class="rail-foot" id="railFoot">🌠 전용 서포터는 추후 업데이트 예정</p>
     </aside>
 
     <!-- 중앙 메인 무대: 큰 주인공 + 카운트다운 + 이름/설명 -->
@@ -267,27 +266,8 @@
       </div>
       <p class="panel-foot">실제 결제가 없는 시뮬레이션입니다 · 기록은 내 계정(서버)에 자동 저장됩니다</p>
 
-      <!-- 🌠 전용 서포터 (광추) 준비 중 화면 -->
-      <div class="supporter-stage" id="supporterStage" hidden>
-        <div class="sup-art" aria-hidden="true">
-          <span class="sup-rays"></span>
-          <span class="sup-ring"></span>
-          <b class="sup-ico">🌠</b>
-          <i class="sup-chip">SUPPORTER</i>
-        </div>
-        <div class="sup-copy">
-          <p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER</p>
-          <h2 class="sup-title">전용 서포터 <small>· 광추 도약</small></h2>
-          <p class="sup-sub">카드 한 장에 전용 서포터 하나 — 지금은 칸만 미리 열어 두었어요.</p>
-          <ul class="sup-facts">
-            <li><b>1</b><span>카드당 장착 슬롯</span></li>
-            <li><b>중첩</b><span>강화 시스템 예정</span></li>
-            <li><b>준비 중</b><span>추후 업데이트</span></li>
-          </ul>
-          <p class="sup-note">🌠 <b>전용 서포터</b>는 카드의 고유 스킬을 더 강하게 만들어 주는 장비형 슬롯이에요. 이번 업데이트에서는 <b>칸만</b> 준비했고, <b>카드 상세 · 강화 창 · 배틀 준비 화면</b>에서 슬롯을 확인할 수 있어요.</p>
-          <p class="sup-eta">⏳ 추후 업데이트 예정 — 카드 고유 스킬을 먼저 만나 보세요!</p>
-        </div>
-      </div>
+      <!-- 🌠 전용 서포터(광추) 무대 — 잠금(준비 중) / 뽑기 화면은 js/app.js 가 그립니다 -->
+      <div class="supporter-stage" id="supporterStage" hidden></div>
     </div>
   </section>
 
@@ -436,14 +416,14 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=82"></script>
-<script src="data/skills.js?v=82"></script>
-<script src="js/gacha.js?v=82"></script>
-<script src="js/fb.js?v=82"></script>
-<script src="js/app.js?v=82"></script>
-<script src="js/onecard.js?v=82"></script>
-<script src="js/holdem.js?v=82"></script>
-<script src="js/seotda.js?v=82"></script>
-<script src="js/sound.js?v=82"></script>
+<script src="data/pool.js?v=83"></script>
+<script src="data/skills.js?v=83"></script>
+<script src="js/gacha.js?v=83"></script>
+<script src="js/fb.js?v=83"></script>
+<script src="js/app.js?v=83"></script>
+<script src="js/onecard.js?v=83"></script>
+<script src="js/holdem.js?v=83"></script>
+<script src="js/seotda.js?v=83"></script>
+<script src="js/sound.js?v=83"></script>
 </body>
 </html>

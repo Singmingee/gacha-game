@@ -411,24 +411,58 @@
     return '<span class="sk-chip" title="' + esc(s.brief) + '">' + s.icon + ' ' + esc(s.name) +
       ' <span class="sk-t">' + esc(s.label) + '</span></span>';
   }
-  /** 🌠 전용 서포터 장착 슬롯 (광추 슬롯 느낌 · 추후 추가 예정) */
+  /** 🌠 전용 서포터 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
   function supporterSlotHtml(opts) {
     opts = opts || {};
-    return '<div class="supporter-slot' + (opts.cls ? ' ' + opts.cls : '') + '">' +
+    var cardId = opts.cardId || '';
+    var sup = cardId ? E.equippedSupporter(state, cardId) : null;
+    var b = sup ? E.supporterBonus(sup, cardId) : null;
+    var owned = supOwnedIds().length;
+    var title, sub, tag;
+    if (sup) {
+      title = '🌠 ' + esc(sup.name) + ' · ' + esc(sup.grade);
+      sub = '장착 중' + (b ? ' · ❤️+' + fmt(b.hp) + ' ⚔️+' + fmt(b.atk) + ' 🛡️+' + fmt(b.def) : '') + (b && b.match ? ' · ✦ 전용 일치' : '');
+      tag = '교체';
+    } else if (!cardId) {
+      title = '🌠 내 전용 서포터';
+      sub = owned ? ('보유 ' + fmt(owned) + '종 · 눌러서 장착 현황 보기') : '아직 보유한 서포터가 없어요 · 🌠 탭에서 뽑기';
+      tag = owned ? '보기' : '뽑기';
+    } else if (owned) {
+      title = '🌠 전용 서포터 장착 슬롯';
+      sub = '보유 ' + fmt(owned) + '종 · 눌러서 장착 (카드마다 1칸)';
+      tag = '장착';
+    } else {
+      title = '🌠 전용 서포터 장착 슬롯';
+      sub = E.supportersOpen() ? '아직 뽑은 서포터가 없어요 · 🌠 탭에서 뽑기' : '관리자가 서포터를 등록하면 열립니다';
+      tag = '비어 있음';
+    }
+    return '<button class="supporter-slot' + (sup ? ' is-on' : '') + (opts.cls ? ' ' + opts.cls : '') + '" type="button" data-sup-slot="' + esc(cardId) + '">' +
       '<span class="ss-ico" aria-hidden="true">🌠</span>' +
-      '<span class="ss-tx"><b>' + (opts.title || '전용 서포터 장착 슬롯') + '</b>' +
-      '<span>' + (opts.sub || '전용 서포터 (추후 추가 예정)') + '</span></span>' +
-      '<i class="ss-tag">준비 중</i>' +
-    '</div>';
+      '<span class="ss-tx"><b>' + title + '</b><span>' + sub + '</span></span>' +
+      '<i class="ss-tag">' + tag + '</i>' +
+    '</button>';
+  }
+  /** 🌠 장착 슬롯 클릭 연결 (모달이 그려진 뒤 호출) */
+  function bindSupporterSlots(root) {
+    $$('[data-sup-slot]', root || document).forEach(function (b) {
+      if (b.dataset.supBound) return;
+      b.dataset.supBound = '1';
+      b.addEventListener('click', function () {
+        var cid = b.dataset.supSlot;
+        if (cid) openSupporterPicker(cid);
+        else openSupporterBox();
+      });
+    });
   }
   var STD_LOCK_MSG = '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.';
   var RERUN_LOCK_MSG = '복각 캐릭터가 아직 지정되지 않았어요. 관리자가 🔁 복각 캐릭터를 지정하면 열립니다.';
 
   /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
-  var bannerEnds = { pickup: 0, rerun: 0, standard: 0 };
+  var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0 };
+  var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter'];
   function applyBannerEnds(raw) {
     var o = (raw && typeof raw === 'object') ? raw : {};
-    ['pickup', 'rerun', 'standard'].forEach(function (k) {
+    BANNER_END_KEYS.forEach(function (k) {
       bannerEnds[k] = Math.max(0, Number(o[k]) || 0);
     });
     renderBannerTimer();
@@ -440,6 +474,13 @@
       two(Math.floor((t % 3600) / 60)) + '분 ' + two(t % 60) + '초';
   }
   function renderBannerTimer() {
+    var supEl = $('#supTimer');
+    if (supEl) {
+      var supEnd = Number(bannerEnds.supporter) || 0;
+      var supLeft = supEnd - Date.now();
+      supEl.textContent = !supEnd ? '⏳ 상시 진행 중' : (supLeft <= 0 ? '⏰ 종료됨' : '⏳ ' + fmtRemain(supLeft) + ' 후 종료');
+      supEl.classList.toggle('is-end', !!supEnd && supLeft <= 0);
+    }
     var el = $('#bannerTimer');
     if (!el) return;
     var end = Number(bannerEnds[curBanner]) || 0;
@@ -465,6 +506,7 @@
     if (stage) stage.classList.toggle('is-supporter', curBanner === 'supporter');
     var sup = $('#supporterStage');
     if (sup) sup.hidden = curBanner !== 'supporter';
+    if (curBanner === 'supporter') renderSupporterStage();
     renderBanner();
     renderStatus();
     renderBannerTimer();
@@ -491,6 +533,23 @@
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
     var titleEl = $('#bannerTitle');
+    /* 🌠 전용 서포터 탭 — 등록된 서포터가 1개 이상이면 자물쇠가 풀립니다 */
+    var tsup = $('#tabSupporter');
+    var lockSup = !E.supportersOpen();
+    var lsup = $('#tabSupLock');
+    if (lsup) lsup.hidden = !lockSup;
+    if (tsup) {
+      tsup.classList.toggle('is-locked', lockSup);
+      tsup.classList.toggle('is-open', !lockSup);
+    }
+    var supSubEl = $('#tabSupSub');
+    if (supSubEl) {
+      supSubEl.textContent = lockSup
+        ? '광추 도약 · 준비 중'
+        : ('광추 도약 · ' + fmt(E.supporters().length) + '종');
+    }
+    var railFoot = $('#railFoot');
+    if (railFoot) railFoot.hidden = !lockSup;
     /* 🌠 전용 서포터 탭 — 무대는 supporterStage 가 담당 (배너 렌더 x) */
     if (curBanner === 'supporter') return;
     var ts = $('#tabStandard');
@@ -501,9 +560,9 @@
     }
     var tr = $('#tabRerun');
     if (tr) {
-      var lockR = !rerunOpen();
-      var lr = $('#tabRerunLock'); if (lr) lr.hidden = !lockR;
-      tr.classList.toggle('is-locked', lockR);
+      /* 🔁 복각 캐릭터가 등록되어 있으니 탭 자물쇠 표시는 쓰지 않습니다 (미지정 안내는 배너 안에서) */
+      tr.classList.remove('is-locked');
+      var lr = $('#tabRerunLock'); if (lr) lr.hidden = true;
     }
     /* 🔁 복각 픽업 배너 */
     if (curBanner === 'rerun') {
@@ -1609,7 +1668,8 @@
     var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
       .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
     var summaryHtml = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
-      (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">✨ 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '');
+      (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">✨ 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
+      (lastStarGain ? ' &nbsp;·&nbsp; <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '');
 
     var grid = $('#resultsGrid');
     grid.className = 'results-grid' + (n === 1 ? ' single' : '');
@@ -2225,6 +2285,7 @@
   /* ── 뽑기 실행 ───────────────────────────────────────────────────────── */
   var pulling = false;
   var lastEmberGain = 0;      // ✨ 이번 뽑기에서 얻은 별빛 잔광 (결과 창 표시용)
+  var lastStarGain = 0;       // 🌟 이번 뽑기에서 얻은 찬란한 별빛 (S급 이상에서만)
 
   function doPull(n) {
     if (pulling) return;
@@ -2313,10 +2374,15 @@
     }
 
     /* ✨ 별빛 잔광 — 뽑기 1회마다 등급별로 적립 (10연차 약 100~150개) */
-    var emberGain = 0;
-    results.forEach(function (r) { emberGain += (EMBER_PER_GRADE[r.grade] || 10); });
+    var emberGain = 0, starGain = 0;
+    results.forEach(function (r) {
+      emberGain += (EMBER_PER_GRADE[r.grade] || 10);
+      starGain += (STAR_PER_GRADE[r.grade] || 0);
+    });
     state.embers = (state.embers || 0) + emberGain;
     lastEmberGain = emberGain;
+    if (starGain) state.starlight = (state.starlight || 0) + starGain;   // 🌟 S급 이상만
+    lastStarGain = starGain;
 
     saveState();
     renderStatus();
@@ -2378,10 +2444,11 @@
     modalRoot.hidden = false;
     document.body.style.overflow = 'hidden';
     render(modalBody);
+    bindSupporterSlots(modalBody);
     bgmDuck.modal = true; syncMainBgm();   // 모달 동안 메인 BGM 덕킹
   }
   function refreshModal() {
-    if (currentModal) currentModal.render(modalBody);
+    if (currentModal) { currentModal.render(modalBody); bindSupporterSlots(modalBody); }
   }
   function closeModal() {
     if (window.Sound) window.Sound.ui('close');
@@ -3224,7 +3291,7 @@
     body.innerHTML =
       '<div class="enh-top">' + capBarHtml(tot) + '<span class="enh-gems">보유 <i class="jade" aria-hidden="true"></i> <b>' + fmt(state.gems || 0) + '</b></span></div>' +
       tabs +
-      supporterSlotHtml({ cls: 'enh-sup', title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 카드 강화와 별도로 장착' }) +
+      supporterSlotHtml({ cls: 'enh-sup' }) +
       panel;
 
     $$('[data-etab]', body).forEach(function (b) {
@@ -3338,7 +3405,7 @@
             statDeltaRow('방어', '🛡️', st.def, next ? next.def : st.def) +
           '</div>' +
           skillHtml +
-          supporterSlotHtml({ title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 카드마다 1칸' }) +
+          supporterSlotHtml({ cardId: id }) +
           '<div class="cd-actions">' +
             '<button class="solid-btn" id="cdEnh" type="button"' + (can ? '' : ' disabled') + '>⚡ 강화하기 (중복 1장 소모)</button>' +
             '<button class="ghost-btn gold" id="cdDis" type="button">♻️ 1장 분해 (+<i class="jade" aria-hidden="true"></i> ' + fmt(gemsFor(card)) + ')</button>' +
@@ -4524,17 +4591,19 @@
   }
   function openShop(tab) {
     if (!auth.user) { showGate(); return; }
-    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember') ? tab : 'ember';
-    openModal('shop', '🛍️ 상점 교환 — 별빛 잔광 · 은하옥 · 충전 코드', renderShop);
+    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember' || tab === 'star') ? tab : 'ember';
+    openModal('shop', '🛍️ 상점 교환 — 별빛 잔광 · 찬란한 별빛 · 은하옥 · 충전 코드', renderShop);
   }
   function renderShop(body) {
     if (!auth.user) return;
     shopCycleInfo();
-    var isE = shopTab === 'ember', isG = shopTab === 'gem';
+    var isE = shopTab === 'ember', isG = shopTab === 'gem', isS = shopTab === 'star';
     body.innerHTML =
       '<div class="wal-box">' +
         '<div class="wal-sum">' +
           '<span class="ws-i">' + EMB_ICON + ' 별빛 잔광 <b>' + fmt(state.embers || 0) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">' + STAR_ICON + ' 찬란한 별빛 <b>' + fmt(state.starlight || 0) + '</b></span>' +
           '<span class="ws-sep">·</span>' +
           '<span class="ws-i">' + PICK_ICON + ' 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
           '<span class="ws-sep">·</span>' +
@@ -4542,8 +4611,9 @@
           '<span class="ws-sep">·</span>' +
           '<span class="ws-i">' + '<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
         '</div>' +
-        '<div class="wal-tabs wal-tabs3" role="tablist" aria-label="상점 교환">' +
+        '<div class="wal-tabs wal-tabs4" role="tablist" aria-label="상점 교환">' +
           '<button class="wal-tab' + (isE ? ' is-on' : '') + '" role="tab" aria-selected="' + (isE ? 'true' : 'false') + '" data-shoptab="ember" type="button">✨ 별빛 상점</button>' +
+          '<button class="wal-tab star' + (isS ? ' is-on' : '') + '" role="tab" aria-selected="' + (isS ? 'true' : 'false') + '" data-shoptab="star" type="button">' + STAR_ICON + ' 찬란한 별빛</button>' +
           '<button class="wal-tab' + (isG ? ' is-on' : '') + '" role="tab" aria-selected="' + (isG ? 'true' : 'false') + '" data-shoptab="gem" type="button">🎫 은하옥 교환</button>' +
           '<button class="wal-tab' + (shopTab === 'code' ? ' is-on' : '') + '" role="tab" aria-selected="' + (shopTab === 'code' ? 'true' : 'false') + '" data-shoptab="code" type="button">🎟️ 충전 코드</button>' +
         '</div>' +
@@ -4560,8 +4630,60 @@
     var pane = $('#walPane', body);
     if (!pane) return;
     if (isE) renderEmberShop(pane);
+    else if (isS) renderStarShop(pane);
     else if (isG) renderExchange(pane);
     else renderRedeem(pane);
+  }
+
+  /* ── 🌟 찬란한 별빛 상점 — 20개 = 티켓 1장 (무제한 · 리셋 없음) ───────── */
+  function renderStarShop(body) {
+    var stars = state.starlight || 0;
+    var rows = [
+      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: '⭐ 픽업 · 🔁 복각 · 🌠 전용 서포터 1회 뽑기' },
+      { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기' }
+    ];
+    body.innerHTML =
+      '<div class="shop-box star-shop">' +
+        '<div class="shop-head">' +
+          '<span class="shop-embers">' + STAR_ICON + ' 보유 <b>' + fmt(stars) + '</b></span>' +
+          '<span class="shop-reset star-reset">♾️ <b>무제한</b> 교환 · 15일 리셋 없음</span>' +
+        '</div>' +
+        '<p class="shop-note">뽑기에서 <b>S급 이상</b>이 나올 때만 쌓이는 <b>🌟 찬란한 별빛</b>이에요 — <b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>. ' +
+          '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 전용 서포터 뽑기 모두 해당)</p>' +
+        rows.map(function (r) {
+          var can1 = stars >= STAR_PRICE;
+          var can10 = stars >= STAR_PRICE * 10;
+          return '<div class="shop-row star-row">' +
+            '<span class="sr-ic">' + r.ico + '</span>' +
+            '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i></span>' +
+            '<span class="sr-price">' + STAR_ICON + ' ' + fmt(STAR_PRICE) + '</span>' +
+            '<span class="sr-btns">' +
+              '<button class="solid-btn sm" data-star="' + r.key + '" data-n="1" type="button"' + (can1 ? '' : ' disabled') + '>1장 교환</button>' +
+              '<button class="ghost-btn sm gold" data-star="' + r.key + '" data-n="10" type="button"' + (can10 ? '' : ' disabled') + '>10장</button>' +
+            '</span>' +
+          '</div>';
+        }).join('') +
+        '<p class="shop-foot">찬란한 별빛은 계정에 바로 저장돼요 · 별빛 잔광 상점(15일 리셋 · 각 7장)과는 별도로 무제한 교환됩니다</p>' +
+      '</div>';
+    $$('[data-star]', body).forEach(function (b) {
+      b.addEventListener('click', function () { buyStarTicket(b.dataset.star, Number(b.dataset.n) || 1); });
+    });
+  }
+  function buyStarTicket(kind, n) {
+    var key = kind === 'standard' ? 'standard' : 'pickup';
+    var count = Math.max(1, Math.floor(n || 1));
+    var need = STAR_PRICE * count;
+    if ((state.starlight || 0) < need) { toast('찬란한 별빛이 부족해요. (필요 ' + fmt(need) + ' · 보유 ' + fmt(state.starlight || 0) + ')', 'warn'); return; }
+    state.starlight = Math.max(0, (state.starlight || 0) - need);
+    if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + count;
+    else state.tickets = (state.tickets || 0) + count;
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('exchange', '🛍️ 찬란한 별빛 상점 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + count + '장 교환 (🌟 -' + fmt(need) + ')',
+      { tickets: key === 'standard' ? 0 : count, stdTickets: key === 'standard' ? count : 0, kind: key });
+    toast('🌟 찬란한 별빛 ' + fmt(need) + ' → ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + count + '장 교환 완료!', 'gold');
+    if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+    refreshModal();
   }
   function renderEmberShop(body) {
     var info = shopCycleInfo();
@@ -4835,7 +4957,9 @@
      *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
      *  · ⚡ 강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4)
      *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
-    function cardStats(grade, owned, mult, enh, card) {
+    /*  🌠 전용 서포터 보너스 — 장착한 서포터의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
+     *    (전용 대상 카드가 일치하면 ×1.25) · 상대(noSup=true)에는 적용하지 않습니다 */
+    function cardStats(grade, owned, mult, enh, card, noSup) {
       var gi = gradeIdx(grade);
       var lv = Math.max(1, Math.min(10, Math.floor(owned || 1)));   // 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
       var e = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(enh) || 0)));
@@ -4846,14 +4970,17 @@
       var hp0 = custom ? custom.hp : (92 + gi * 30);
       var atk0 = custom ? custom.atk : (15 + gi * 6);
       var def0 = custom ? custom.def : (5 + gi * 2.6);
+      var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
+      var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
         level: lv,
         enhance: e,
         role: role,
         custom: !!custom,
-        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult),
-        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult),
-        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult)
+        sup: sup ? { id: sup.id, name: sup.name, grade: sup.grade, bonus: supB } : null,
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult) + (supB ? supB.hp : 0),
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult) + (supB ? supB.atk : 0),
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult) + (supB ? supB.def : 0)
       };
     }
 
@@ -4954,6 +5081,7 @@
       return '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
         '<span>🎚️ Lv.<b>' + st.level + '</b></span>' +
         (st.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st.enhance + '</b></span>' : '') +
+        (st.sup ? '<span class="bt-sup-line">🌠 <b>' + esc(st.sup.name) + '</b> +❤️' + fmt(st.sup.bonus.hp) + ' ⚔️+' + fmt(st.sup.bonus.atk) + ' 🛡️+' + fmt(st.sup.bonus.def) + (st.sup.bonus.match ? ' ✦' : '') + '</span>' : '') +
         (sk ? '<span class="bt-enh-line" style="color:#a8ffe6">🌀 <b>' + esc(sk.name) + '</b> · 기 ' + sk.cost + '</span>' : '');
     }
     function skillInfoHtml(pick) {
@@ -5027,7 +5155,7 @@
               '</div>') +
           '<div class="bt-stat-line" id="btStatLine">' + statLineHtml(st0, pickedCard()) + '</div>' +
           '<div class="bt-skillinfo" id="btSkillInfo">' + skillInfoHtml(pickedCard()) + '</div>' +
-          supporterSlotHtml({ cls: 'bt-sup', title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 배틀에서 스킬 강화 예정' }) +
+          '<div id="btSupSlot">' + supporterSlotHtml({ cls: 'bt-sup', cardId: pickedCard().card.id }) + '</div>' +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 은하옥 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
           '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 <b>쉬움 +40 · 보통 +60 · 어려움 +200<i class="jade" aria-hidden="true"></i></b> — <b>160<i class="jade" aria-hidden="true"></i> = 티켓 1장</b>이에요. (쉬움 4승 = 1뽑)</p>' +
@@ -5052,6 +5180,8 @@
           if (line) line.innerHTML = statLineHtml(st, pc);
           var info = q('#btSkillInfo');
           if (info) info.innerHTML = skillInfoHtml(pc);
+          var supHost = q('#btSupSlot');
+          if (supHost) { supHost.innerHTML = supporterSlotHtml({ cls: 'bt-sup', cardId: pc.card.id }); bindSupporterSlots(supHost); }
         });
       });
       var goGacha = q('#btnGoGacha');
@@ -5067,7 +5197,7 @@
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard);
+      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true);   // 상대에게는 내 서포터 보너스를 주지 않음
       var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
       var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
@@ -5078,7 +5208,7 @@
         round: 1,
         me: {
           card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance,
-          hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0,
+          hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, sup: ms.sup || null,
           guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental, usedSkill: false,
           /* 🌀 고유 스킬 + 상태이상 */
           skill: skillOf(mine.card, ms.enhance),
@@ -5129,7 +5259,8 @@
             '<div class="bt-info">' +
               '<div class="bt-name"><b>' + esc(S.me.name) + '</b>' +
                 '<span class="bt-grade ' + gradeClass(S.me.grade) + '" style="--g:' + META[S.me.grade].color + '">' + esc(S.me.grade) + '</span>' +
-                '<em class="bt-lv">Lv.' + S.me.level + (S.me.enhance ? ' · ⚡+' + S.me.enhance : '') + (S.me.rental ? ' · 대여' : '') + '</em></div>' +
+                '<em class="bt-lv">Lv.' + S.me.level + (S.me.enhance ? ' · ⚡+' + S.me.enhance : '') + (S.me.rental ? ' · 대여' : '') + '</em>' +
+                (S.me.sup ? '<span class="bt-sup-chip" title="' + esc(S.me.sup.name) + ' · 보너스 HP+' + fmt(S.me.sup.bonus.hp) + ' 공+' + fmt(S.me.sup.bonus.atk) + ' 방+' + fmt(S.me.sup.bonus.def) + '">🌠 ' + esc(S.me.sup.name) + '</span>' : '') + '</div>' +
               '<div class="bt-hpbar"><i id="btMeHp"></i></div>' +
               '<div class="bt-hptxt" id="btMeHpTxt"></div>' +
               '<div class="bt-spbar"><i id="btMeSp"></i><span id="btMeSpTxt">기 0%</span></div>' +
@@ -6785,6 +6916,449 @@
     }, function () { toast('삭제하지 못했어요.', 'warn'); });
   }
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🌠 전용 서포터(광추) — 도약 배너 · 뽑기 · 보유 · 장착 (v3.29)
+   * ================================================================== */
+  var supPulling = false;                    // 🌠 서포터 뽑기 진행 중
+  var supReturn = null;                      // 🌠 화면에서 ← 돌아갈 모달 { id, title, render }
+  var supForm = { editId: null, img: '' };   // 👑 관리자 편집 중인 서포터 (null = 새로 추가)
+
+  function supOwned(id) { return Math.max(0, Math.floor(Number((state.supporterInv || {})[id]) || 0)); }
+
+  /** 보유 중인(레지스트리에 있는) 서포터 id 목록 — 높은 등급 순 */
+  function supOwnedIds() {
+    var inv = state.supporterInv || {};
+    return Object.keys(inv).filter(function (id) { return (Number(inv[id]) || 0) > 0 && E.supporterById(id); })
+      .sort(function (a, b) {
+        var A = E.supporterById(a), B = E.supporterById(b);
+        return rank(B.grade) - rank(A.grade) || A.name.localeCompare(B.name);
+      });
+  }
+  /** 이 서포터가 장착된 카드 수 */
+  function supEquippedCount(supId) {
+    var eq = state.equippedSupporters || {}, n = 0;
+    Object.keys(eq).forEach(function (cid) { if (eq[cid] === supId) n += 1; });
+    return n;
+  }
+  function supEquippedCardsTotal() {
+    var eq = state.equippedSupporters || {}, n = 0;
+    Object.keys(eq).forEach(function (cid) { if (E.supporterById(eq[cid])) n += 1; });
+    return n;
+  }
+
+  function supArtHtml(sup, cls) {
+    var grade = (sup && sup.grade) || 'A';
+    var meta = META[grade] || META['A'];
+    var body = (sup && sup.img)
+      ? '<img class="sa-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
+      : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">🌠</b>';
+    return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
+      '<span class="sa-grade">' + esc(grade) + '</span></div>';
+  }
+
+  /** 보너스 스탯 칩 (b = { hp, atk, def, match }) */
+  function supBonusChips(b, cls) {
+    if (!b) return '';
+    var out = '';
+    if (b.hp) out += '<span class="sb hp">❤️ HP +' + fmt(b.hp) + '</span>';
+    if (b.atk) out += '<span class="sb atk">⚔️ 공격 +' + fmt(b.atk) + '</span>';
+    if (b.def) out += '<span class="sb def">🛡️ 방어 +' + fmt(b.def) + '</span>';
+    if (b.match) out += '<span class="sb match">✦ 전용 일치 ×' + E.SUPPORTER_MATCH_MUL + '</span>';
+    return out ? '<div class="sup-bonus' + (cls ? ' ' + cls : '') + '">' + out + '</div>' : '';
+  }
+
+  function supTargetLabel(sup) {
+    if (!sup) return '';
+    if (!sup.targetCardId) return '전체 공용';
+    var c = E.BY_ID[sup.targetCardId];
+    return (c ? c.name : sup.targetCardId) + ' 전용';
+  }
+
+  /* ── 🌠 도약 배너 무대 — 등록 0개면 준비 중(잠금), 1개 이상이면 실제 뽑기 ── */
+  function supLockedHtml() {
+    return '<div class="sup-art" aria-hidden="true">' +
+        '<span class="sup-rays"></span><span class="sup-ring"></span>' +
+        '<b class="sup-ico">🌠</b><i class="sup-chip">SUPPORTER</i>' +
+      '</div>' +
+      '<div class="sup-copy">' +
+        '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER</p>' +
+        '<h2 class="sup-title">전용 서포터 <small>· 광추 도약</small></h2>' +
+        '<p class="sup-sub">카드 한 장에 전용 서포터 하나 — 지금은 칸만 미리 열어 두었어요.</p>' +
+        '<ul class="sup-facts">' +
+          '<li><b>1</b><span>카드당 장착 슬롯</span></li>' +
+          '<li><b>0</b><span>등록된 서포터</span></li>' +
+          '<li><b>준비 중</b><span>관리자 등록 대기</span></li>' +
+        '</ul>' +
+        '<p class="sup-note">🌠 <b>전용 서포터</b>는 카드의 전투 스탯(HP·공격력·방어력)을 끌어올리는 장비형 슬롯이에요. ' +
+          '관리자가 <b>전용 서포터를 1개 이상 등록하면 이 탭이 바로 열립니다.</b></p>' +
+        '<p class="sup-eta">🔒 아직 등록된 전용 서포터가 없어요 — 관리자 등록 후 뽑기가 열립니다.</p>' +
+      '</div>';
+  }
+
+  function renderSupporterStage() {
+    var host = $('#supporterStage');
+    if (!host) return;
+    var list = E.supporters ? E.supporters() : [];
+    if (!list.length) { host.innerHTML = supLockedHtml(); return; }
+    var pick = E.supporterPickup() || list[0];
+    var owned = supOwnedIds().length;
+    var equipped = supEquippedCardsTotal();
+    var hard = CFG.hardPity;
+    var stack = Math.max(0, Math.floor(Number(state.supPity) || 0));
+    host.innerHTML =
+      '<div class="sup-live">' +
+        '<div class="sup-visual">' +
+          supArtHtml(pick, 'sup-art live') +
+          '<span class="sup-ribbon">🌠 픽업 서포터</span>' +
+        '</div>' +
+        '<div class="sup-copy">' +
+          '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER · 광추 도약</p>' +
+          '<p class="banner-timer" id="supTimer">' + supTimerText() + '</p>' +
+          '<h2 class="sup-title">' + esc(pick.name) + ' <small>· ' + esc(pick.grade) + '</small></h2>' +
+          '<p class="sup-sub">' + esc(pick.sub || supTargetLabel(pick)) + '</p>' +
+          supBonusChips(pick.bonus, 'live') +
+          (pick.effect ? '<p class="sup-effect">🌠 <b>전용 효과</b> — ' + esc(pick.effect) + '</p>' : '') +
+          '<p class="sup-target">🎯 장착 대상 · <b>' + esc(supTargetLabel(pick)) + '</b>' +
+            (pick.targetCardId ? ' (일치 시 보너스 ×' + E.SUPPORTER_MATCH_MUL + ')' : '') + '</p>' +
+          '<ul class="sup-facts">' +
+            '<li><b>' + fmt(list.length) + '</b><span>등록 서포터</span></li>' +
+            '<li><b>' + hard + '</b><span>뽑 확정 천장</span></li>' +
+            '<li><b>' + fmt(owned) + '</b><span>내 보유 종</span></li>' +
+          '</ul>' +
+          '<div class="sup-pull">' +
+            '<button class="pull-btn" id="btnSupPull1" type="button"><span class="pb-top">1회 뽑기</span>' +
+              '<span class="pb-cost"><i class="tick pick" aria-hidden="true"></i> ' + CFG.costSingle + '</span></button>' +
+            '<button class="pull-btn primary" id="btnSupPull10" type="button"><span class="pb-shine" aria-hidden="true"></span>' +
+              '<span class="pb-top">10회 뽑기</span><span class="pb-cost"><i class="tick pick" aria-hidden="true"></i> ' + CFG.costTen + '</span></button>' +
+          '</div>' +
+          '<p class="sup-stack">🌠 서포터 스택 <b>' + fmt(stack) + '</b> / ' + hard +
+            (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
+            ' · 보유 <b>' + fmt(state.tickets) + '</b> 🎫 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
+          '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">🌠 내 전용 서포터 (' + fmt(owned) + '종)</button>' +
+        '</div>' +
+      '</div>';
+    var b1 = $('#btnSupPull1', host), b10 = $('#btnSupPull10', host);
+    if (b1) b1.addEventListener('click', function () { doSupporterPull(1); });
+    if (b10) b10.addEventListener('click', function () { doSupporterPull(10); });
+    var mine = $('#btnSupMine', host);
+    if (mine) mine.addEventListener('click', function () { openSupporterBox(); });
+  }
+
+  function supTimerText() {
+    var end = Number(bannerEnds.supporter) || 0;
+    if (!end) return '⏳ 상시 진행 중';
+    var left = end - Date.now();
+    if (left <= 0) return '⏰ 종료됨';
+    return '⏳ ' + fmtRemain(left) + ' 후 종료';
+  }
+
+  /* ── 🌠 서포터 뽑기 실행 ───────────────────────────────────────────── */
+  function doSupporterPull(n) {
+    if (supPulling) return;
+    if (!E.supportersOpen()) { toast('아직 등록된 전용 서포터가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
+    if (!auth.user) { showGate(); return; }
+    var count = (n >= 10) ? 10 : 1;
+    var cost = (count >= 10) ? CFG.costTen : CFG.costSingle;
+    var bal = Number(state.tickets) || 0;
+    if (bal < cost) {
+      var shortfall = cost - bal;
+      var gemNeed = shortfall * CFG.gemPerTicket;
+      if (state.gems >= gemNeed) {
+        var ok = window.confirm('픽업 티켓이 부족해요. (보유 🎫 ' + fmt(bal) + '장 / 필요 🎫 ' + cost + '장)\n\n' +
+          '부족한 ' + shortfall + '장을 은하옥 ' + fmt(gemNeed) + '개로 교환해서 바로 뽑기를 진행할까요?\n' +
+          '(보유 은하옥 ' + fmt(state.gems) + ' → ' + fmt(state.gems - gemNeed) + ')');
+        if (!ok) return;
+        var ex = E.exchange(state, shortfall, 'pickup');
+        if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
+        saveState();
+        renderStatus();
+      } else {
+        toast('픽업 티켓이 부족해요 · 🎫 ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
+        return;
+      }
+    }
+    supPulling = true;
+    var res = E.pullSupporters(state, count);
+    if (res.error === 'SUPPORTER_LOCKED') {
+      supPulling = false;
+      toast('아직 등록된 전용 서포터가 없어요.', 'warn');
+      renderSupporterStage(); renderBanner();
+      return;
+    }
+    if (res.error || !res.results || !res.results.length) {
+      supPulling = false;
+      toast('뽑기를 진행할 수 없습니다.', 'warn');
+      return;
+    }
+    var emberGain = 0, starGain = 0;
+    res.results.forEach(function (r) {
+      emberGain += (EMBER_PER_GRADE[r.grade] || 10);
+      starGain += (STAR_PER_GRADE[r.grade] || 0);
+    });
+    state.embers = (state.embers || 0) + emberGain;
+    state.starlight = (state.starlight || 0) + starGain;
+    lastEmberGain = emberGain;
+    lastStarGain = starGain;
+    saveState();
+    renderStatus();
+    renderSupporterStage();
+    logActivity('pull', '🌠 전용 서포터 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
+      { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
+    supPulling = false;
+    showSupporterResults(res.results, count);
+  }
+
+  /* ── 🌠 서포터 획득 결과 ───────────────────────────────────────────── */
+  function showSupporterResults(results, count) {
+    supReturn = null;
+    openModal('supresult', '🌠 전용 서포터 획득', function (body) {
+      var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
+      var cards = results.map(function (r) {
+        var sup = r.supporter || E.supporterById(r.supporterId);
+        if (!sup) return '';
+        var own = supOwned(sup.id);
+        return '<div class="sr-item ' + gradeClass(sup.grade) + '" style="--g:' + META[sup.grade].color + '">' +
+            '<div class="sr-artwrap">' + supArtHtml(sup, 'sr-art') +
+              (r.isNew ? '<b class="sr-new">NEW</b>' : '') +
+              (r.featured ? '<b class="sr-pick">픽업</b>' : '') +
+            '</div>' +
+            '<div class="sr-info">' +
+              '<div class="sr-head"><span class="sr-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name) + '</b>' +
+                (r.guaranteed ? '<i class="sr-guar">✦ 확천</i>' : '') + '</div>' +
+              '<p class="sr-sub">' + esc(sup.sub || '') + '</p>' +
+              supBonusChips(sup.bonus) +
+              (sup.effect ? '<p class="sr-effect">🌠 ' + esc(sup.effect) + '</p>' : '') +
+              '<p class="sr-own">' + esc(supTargetLabel(sup)) + ' · 보유 <b>×' + fmt(own) + '</b></p>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+      body.innerHTML =
+        '<p class="sr-lead">🕯️ ' + count + '회 뽑기 결과 · ' +
+          '최고 등급 <b>' + esc(best.grade) + '</b> — ' + esc(best.name) + '!' +
+          (lastEmberGain ? ' <span class="ember-gain">✨ 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
+          (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
+          ' <span class="sr-lead-note">획득한 서포터는 카드 상세 · ⚡ 강화 · 배틀 준비의 🌠 슬롯에서 장착할 수 있어요.</span></p>' +
+        '<div class="sr-grid">' + cards + '</div>' +
+        '<div class="p-actions">' +
+          '<button class="solid-btn" id="srMine" type="button">🌠 내 전용 서포터 · 장착하러 가기</button>' +
+          '<button class="ghost-btn" id="srAgain" type="button">한 번 더</button>' +
+        '</div>';
+      var mine = $('#srMine', body);
+      if (mine) mine.addEventListener('click', function () { openSupporterBox(); });
+      var again = $('#srAgain', body);
+      if (again) again.addEventListener('click', function () {
+        var n = count;
+        closeModal();
+        doSupporterPull(n);
+      });
+    });
+  }
+
+  /* ── 🌠 보유 서포터 · 장착 화면 ─────────────────────────────────────── */
+  /** 현재 모달을 기억해 두고 다른 화면으로 이동 (← 돌아오기용) */
+  function supPushReturn() {
+    if (!currentModal) return;
+    supReturn = {
+      id: currentModal.id,
+      title: modalTitle ? modalTitle.textContent : '',
+      render: currentModal.render
+    };
+  }
+  function supBackButton(label) {
+    return supReturn ? '<button class="ghost-btn sm" id="supBack" type="button">← ' + esc(label || '이전 화면') + '</button>' : '';
+  }
+
+  /** 🌠 내 서포터함 — 보유 목록 + 장착 현황 (카드 없이 여는 화면) */
+  function openSupporterBox() {
+    supPushReturn();
+    openModal('supbox', '🌠 내 전용 서포터', renderSupporterBox);
+  }
+  function renderSupporterBox(body) {
+    var ids = supOwnedIds();
+    var list = E.supporters ? E.supporters() : [];
+    var head = '<div class="sb-head">' +
+        '<p class="sb-sum">보유 <b>' + fmt(ids.length) + '</b>종 · 장착 <b>' + fmt(supEquippedCardsTotal()) + '</b>장 · ' +
+        '등록 <b>' + fmt(list.length) + '</b>종 <span class="sb-ticket">🎫 ' + fmt(state.tickets) + '</span></p>' +
+        '<button class="solid-btn sm" id="sbGoto" type="button">🌠 서포터 뽑기</button>' +
+      '</div>';
+    if (!list.length) {
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 전용 서포터가 없어요. 관리자가 등록하면 🌠 탭에서 뽑을 수 있어요.</p>' + supBackButton();
+      bindSupBack(body);
+      return;
+    }
+    if (!ids.length) {
+      body.innerHTML = head + '<p class="empty-note">아직 뽑은 전용 서포터가 없어요. 🌠 전용 서포터 뽑기에서 카드에 장착할 서포터를 모아 보세요!</p>' + supBackButton();
+      bindSupBack(body);
+      bindSbGoto(body);
+      return;
+    }
+    body.innerHTML = head +
+      '<div class="sb-list">' + ids.map(function (id) {
+        var sup = E.supporterById(id);
+        var eq = supEquippedCount(id);
+        return '<div class="sb-row ' + gradeClass(sup.grade) + '" style="--g:' + META[sup.grade].color + '">' +
+            supArtHtml(sup, 'sb-art') +
+            '<div class="sb-main">' +
+              '<div class="sb-name"><span class="sb-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name) + '</b>' +
+                '<i class="sb-x">×' + fmt(supOwned(id)) + '</i></div>' +
+              '<p class="sb-sub">' + esc(sup.sub || supTargetLabel(sup)) + '</p>' +
+              supBonusChips(sup.bonus) +
+              (sup.effect ? '<p class="sb-effect">🌠 ' + esc(sup.effect) + '</p>' : '') +
+              '<p class="sb-eq">🎯 ' + esc(supTargetLabel(sup)) + ' · 장착 중 <b>' + fmt(eq) + '</b> / ' + fmt(supOwned(id)) + '</p>' +
+            '</div>' +
+            '<button class="ghost-btn sm sb-pick" type="button" data-sup-pick="' + esc(id) + '">장착할 카드 선택 →</button>' +
+          '</div>';
+      }).join('') + '</div>' + supBackButton();
+    bindSupBack(body);
+    bindSbGoto(body);
+    $$('[data-sup-pick]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        supPushReturn();
+        var supId = b.dataset.supPick;
+        openModal('supequip', '🌠 장착할 카드 선택', function (bb) { renderSupporterEquipCard(bb, supId); });
+      });
+    });
+  }
+  function bindSbGoto(body) {
+    var g = $('#sbGoto', body);
+    if (g) g.addEventListener('click', function () {
+      closeModal();
+      setBanner('supporter');
+      var st = $('#supporterStage');
+      if (st && st.scrollIntoView) { try { st.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+    });
+  }
+  function bindSupBack(body) {
+    var b = $('#supBack', body);
+    if (b) b.addEventListener('click', function () {
+      var r = supReturn;
+      supReturn = null;
+      if (r && r.render) openModal(r.id, r.title || '', r.render);
+      else closeModal();
+    });
+  }
+
+  /** 카드 → 서포터 선택 (카드 상세 · 배틀 준비의 🌠 슬롯) */
+  function openSupporterPicker(cardId) {
+    supPushReturn();
+    openModal('suppicker', '🌠 전용 서포터 장착', function (body) { renderSupporterPicker(body, cardId); });
+  }
+  function renderSupporterPicker(body, cardId) {
+    var card = E.BY_ID[cardId];
+    var cur = E.equippedSupporter(state, cardId);
+    var ids = supOwnedIds().filter(function (id) { return E.canEquipSupporter(E.supporterById(id), cardId); });
+    var all = E.supporters ? E.supporters().length : 0;
+    var head = '<div class="sp-head">' +
+        (card ? '<p class="sp-card">🃏 <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 전용 서포터를 고르세요</p>' : '') +
+        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 서포터가 없어요</p>') +
+      '</div>';
+    if (!all) {
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 전용 서포터가 없어요.</p>' + supBackButton('카드로 돌아가기');
+      bindSupBack(body); return;
+    }
+    if (!ids.length) {
+      body.innerHTML = head + '<p class="empty-note">이 카드에 장착할 수 있는 서포터가 없어요. ' +
+        '전용 서포터는 <b>전용 대상 카드</b>에만 장착되며, 다른 서포터는 🌠 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
+      bindSupBack(body); return;
+    }
+    body.innerHTML = head +
+      '<div class="sp-list">' + ids.map(function (id) {
+        var sup = E.supporterById(id);
+        var b = E.supporterBonus(sup, cardId);
+        var eq = supEquippedCount(id);
+        var isOn = !!(cur && cur.id === id);
+        return '<button class="sp-item' + (isOn ? ' is-on' : '') + '" type="button" data-sup-eq="' + esc(id) + '" style="--g:' + META[sup.grade].color + '">' +
+            supArtHtml(sup, 'sp-art') +
+            '<span class="sp-main">' +
+              '<span class="sp-name"><i class="sp-g">' + esc(sup.grade) + '</i><b>' + esc(sup.name) + '</b>' +
+                (isOn ? '<em class="sp-on">✓ 장착 중</em>' : '') + '</span>' +
+              '<span class="sp-sub">' + esc(sup.sub || supTargetLabel(sup)) + '</span>' +
+              supBonusChips(b, 'sm') +
+              (sup.effect ? '<span class="sp-effect">🌠 ' + esc(sup.effect) + '</span>' : '') +
+              '<span class="sp-meta">' + esc(supTargetLabel(sup)) + ' · 장착 ' + fmt(eq) + '/' + fmt(supOwned(id)) + '</span>' +
+            '</span>' +
+          '</button>';
+      }).join('') + '</div>' +
+      '<div class="p-actions">' + (cur ? '<button class="ghost-btn" id="spUnequip" type="button">🌠 장착 해제</button>' : '') + supBackButton('카드로 돌아가기') + '</div>';
+    bindSupBack(body);
+    var un = $('#spUnequip', body);
+    if (un) un.addEventListener('click', function () { unequipSupporter(cardId); });
+    $$('[data-sup-eq]', body).forEach(function (b) {
+      b.addEventListener('click', function () { equipSupporter(cardId, b.dataset.supEq); });
+    });
+  }
+
+  /** 서포터 → 카드 선택 (서포터함에서 여는 화면) */
+  function renderSupporterEquipCard(body, supId) {
+    var sup = E.supporterById(supId);
+    if (!sup) { body.innerHTML = '<p class="empty-note">서포터를 찾을 수 없어요.</p>'; return; }
+    var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
+      .filter(function (c) { return E.canEquipSupporter(sup, c.id); })
+      .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id); });
+    var head = '<div class="sp-head">' +
+        '<div class="sp-sup">' + supArtHtml(sup, 'sp-art') +
+          '<div><b>' + esc(sup.name) + '</b> <i>' + esc(sup.grade) + '</i>' +
+          '<p>' + esc(supTargetLabel(sup)) + ' · 보유 ×' + fmt(supOwned(supId)) + ' · 장착 ' + fmt(supEquippedCount(supId)) + '</p></div>' +
+        '</div>' +
+        '<p class="sp-now">장착할 카드를 고르면 바로 적용돼요 (카드마다 1칸)</p>' +
+      '</div>';
+    if (!owned.length) {
+      body.innerHTML = head + '<p class="empty-note">장착할 보유 카드가 없어요.' +
+        (sup.targetCardId ? ' 이 서포터는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('서포터함으로');
+      bindSupBack(body); return;
+    }
+    body.innerHTML = head +
+      '<div class="sp-cardlist">' + owned.map(function (c) {
+        var on = state.equippedSupporters[c.id] === supId;
+        var other = E.equippedSupporter(state, c.id);
+        return '<button class="sp-carditem' + (on ? ' is-on' : '') + '" type="button" data-sup-card="' + esc(c.id) + '" style="--g:' + META[c.grade].color + '">' +
+            thumbHtml(c) +
+            '<span class="sp-cmain"><b>' + esc(c.name) + '</b>' +
+              '<i>' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, ownedCount(c.id))) + (enhLevel(c.id) ? ' · ⚡+' + enhLevel(c.id) : '') + '</i>' +
+              (on ? '<em class="sp-on">✓ 장착 중</em>' : (other ? '<em class="sp-other">' + esc(other.name) + ' 장착 중</em>' : '')) +
+            '</span>' +
+          '</button>';
+      }).join('') + '</div>' + supBackButton('서포터함으로');
+    bindSupBack(body);
+    $$('[data-sup-card]', body).forEach(function (b) {
+      b.addEventListener('click', function () { equipSupporter(b.dataset.supCard, supId); });
+    });
+  }
+
+  /** 🌠 카드에 서포터 장착 */
+  function equipSupporter(cardId, supId) {
+    var sup = E.supporterById(supId);
+    var card = E.BY_ID[cardId];
+    if (!sup || !card) return;
+    if (supOwned(supId) <= 0) { toast('보유하지 않은 서포터예요.', 'warn'); return; }
+    if (!E.canEquipSupporter(sup, cardId)) { toast('이 서포터는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
+    if (state.equippedSupporters[cardId] !== supId && supEquippedCount(supId) >= supOwned(supId)) {
+      toast('보유 수(' + supOwned(supId) + ')만큼만 장착할 수 있어요. 다른 카드에서 해제해 주세요.', 'warn');
+      return;
+    }
+    if (!state.equippedSupporters || typeof state.equippedSupporters !== 'object') state.equippedSupporters = {};
+    state.equippedSupporters[cardId] = supId;
+    saveState();
+    renderStatus();
+    var b = E.supporterBonus(sup, cardId);
+    toast('🌠 ' + sup.name + ' → ' + card.name + ' 장착! (❤️+' + b.hp + ' ⚔️+' + b.atk + ' 🛡️+' + b.def + ')', 'gold');
+    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 전용 서포터 "' + sup.name + '" 장착',
+      { card: card.name, supporter: sup.name, bonus: 'HP+' + b.hp + ' ATK+' + b.atk + ' DEF+' + b.def });
+    refreshModal();   /* 카드 상세 · 강화 · 배틀 준비 · 장착 화면 모두 새로 그리면 스탯에 바로 반영 */
+  }
+
+  function unequipSupporter(cardId) {
+    if (!state.equippedSupporters) return;
+    var sup = E.equippedSupporter(state, cardId);
+    delete state.equippedSupporters[cardId];
+    saveState();
+    renderStatus();
+    toast(sup ? ('🌠 ' + sup.name + ' 장착을 해제했어요.') : '🌠 서포터 장착을 해제했어요.');
+    refreshModal();
+  }
+
+  /* ── 👑 관리자: 🌠 전용 서포터 추가 · 편집 · 삭제 · 픽업 지정 ─────────── */
   /* ── 관리자(👑 Singmingee 전용): 카드 편집/추가/숨김 · 현재 픽업 · 충전 코드 ──
    *  · /gacha/cardOverrides/{id}   등급·이름·부제·이미지 덮어쓰기 / deleted:true → 숨김
    *  · /gacha/customCards/{id}     관리자가 새로 추가한 카드 (사진/동영상 DataURL 또는 URL)
@@ -6801,6 +7375,9 @@
   var overridesSource = null;
   var pickupSource = null;
   var customSource = null;
+  var supSource = null;              // 🌠 /gacha/supporters 스트리밍
+  var supportersMap = {};            // 🌠 등록된 전용 서포터 원본
+  var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
   var rerunId = null;           // /gacha/config/rerunCardId (null 이면 복각 배너 잠김)
   var patchNotesData = null;    // /gacha/config/patchNotes (null 이면 코드 기본값)
@@ -6913,6 +7490,33 @@
     }, function () { return customCards; });
   }
 
+  /* ── 🌠 전용 서포터 (/gacha/supporters) — 등록 1개 이상이면 도약 탭 잠금 해제 ── */
+  function applySupporters(map) {
+    supportersMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    if (E.setSupporters) E.setSupporters(supportersMap);
+    if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
+    renderBanner();
+    renderSupporterStage();
+    if (currentModal && ['supbox', 'suppicker', 'supequip', 'carddetail'].indexOf(currentModal.id) >= 0) refreshModal();
+  }
+  function loadSupporters() {
+    return FB.get('/supporters').then(function (data) {
+      applySupporters(data || {});
+      return supportersMap;
+    }, function () { return supportersMap; });
+  }
+  function subscribeSupporters() {
+    if (!window.EventSource || supSource) return;
+    try {
+      supSource = new EventSource(FB.BASE + '/supporters.json');
+      var onEvent = function (ev) {
+        streamApply(supportersMap, ev, function (next) { applySupporters(next); });
+      };
+      supSource.addEventListener('put', onEvent);
+      supSource.addEventListener('patch', onEvent);
+    } catch (e) { supSource = null; }
+  }
+
   function objSetPath(obj, path, value) {
     var segs = String(path || '/').split('/').filter(Boolean);
     if (!segs.length) return value;
@@ -6990,12 +7594,23 @@
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
   var EMB_ICON = '<i class="embre" aria-hidden="true"></i>';
+  /* 🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 20개 = 티켓 1장 무제한 교환 */
+  var STAR_PER_GRADE = { 'S': 4, 'SS': 8, 'SSS': 16, 'SSS+': 40 };
+  var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
+  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (무제한 · 15일 리셋 없음)
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '🃏 카드 뒤집기 공개 — 한 장씩 뒷면 등장 → 자동 3D 플립 · A급 이상 전용 빛 · SSS+ 3.3초 풀스크린 연출',
+      title: '🌠 전용 서포터(광추) 개방 · 🃏 카드 뒤집기 공개 · 🌟 찬란한 별빛 · 🔁 복각 자물쇠 제거 · 🎓 가이드 개편',
       items: [
+        { title: '🌠 전용 서포터(광추) 시스템 — 드디어 열렸어요!', text: '👑 편집 → 🌠 전용 서포터에서 이름 · 부제/설명 · 이미지(파일 업로드/URL) · 등급(A/S/SS/SSS/SSS+) · 보너스 스탯(HP · 공격력 · 방어력) · 전용 효과 설명 · 전용 대상 카드(특정 캐릭터 전용 또는 전체 공용)를 등록할 수 있어요 (/gacha/supporters) · 서포터 픽업 지정(/gacha/config/supporterPickupId)과 ⏳ 서포터 배너 종료 타이머도 지원합니다' },
+        { title: '🔓 등록 1개부터 자동 잠금 해제', text: '등록된 전용 서포터가 0개일 때만 왼쪽 WARP 레일의 🌠 탭이 🔒 준비 중으로 잠깁니다 · 관리자가 1개 이상 추가하면 즉시 잠금이 풀려 픽업 서포터 일러스트 · 보너스 능력 · 전용 효과 · ⏳ 카운트다운이 무대에 뜨고 1회 / 10회 뽑기가 열립니다 · ⭐ 픽업 티켓을 쓰고 80뽑 소프트 피티 ~ 160뽑 확정 · 최고 등급 50:50 확천 규칙은 카드와 동일해요' },
+        { title: '🌠 내 카드에 장착 — 배틀 스탯에 그대로 합산', text: '뽑은 서포터는 state.supporterInv 에 쌓이고, 카드 상세 · ⚡ 강화 · ⚔️ 배틀 준비 화면의 🌠 전용 서포터 장착 슬롯을 누르면 보유 서포터 중 하나를 골라 해당 카드에 장착/교체/해제할 수 있어요(state.equippedSupporters) · 장착하면 보너스 HP · 공격력 · 방어력이 실제 배틀 스탯에 더해지고, 전용 대상 카드와 일치하면 ×1.25 보너스! · 🌠 내 전용 서포터에서 장착 현황도 한눈에' },
+        { title: '🌟 찬란한 별빛 — S급 이상에서만 쌓이는 영구 재화', text: '카드 · 전용 서포터 뽑기에서 S급 이상이 나올 때만 적립됩니다 — S +4 · SS +8 · SSS +16 · SSS+ +40 · 뽑기 결과 요약에 「🌟 찬란한 별빛 +N」으로 표시되고 계정에 바로 저장돼요(state.starlight) · 전용 SVG 아이콘 적용' },
+        { title: '🛍️ 상점 교환 — 🌟 20개 = 티켓 1장 무제한', text: '상점 교환에 🌟 찬란한 별빛 탭이 추가됐어요 · 20개로 🎫 픽업 티켓 1장 / 🌌 상시 티켓 1장 교환 (1장 · 10장 버튼) · 15일 리셋이나 7장 한도 없이 무제한! · 기존 ✨ 별빛 잔광 상점(15일 리셋 · 각 7장)과 나란히 구분해서 표시됩니다' },
+        { title: '🔁 복각 픽업 자물쇠 표시 제거', text: '복각 캐릭터가 이미 등록되어 있으므로 왼쪽 WARP 레일의 🔁 복각 픽업 탭에 있던 🔒 표시를 없앴어요 · 캐릭터가 지정되지 않은 경우에도 탭은 열려 있고 안내는 배너 안에서만 보여 줍니다' },
+        { title: '🎓 가이드(튜토리얼) 전면 개편', text: '지금 화면에 맞춰 8단계로 다시 썼어요 — 🌠 WARP 4종 배너와 80/160 천장 · 0.01% 비틱 · 상시 초보 30장/7장 할인 → 🃏 카드 클릭 뒤집기 공개(A급 빛 · SSS+ 풀스크린 · SKIP 규칙) → 💠 은하옥·상점(✨ 별빛 잔광 / 🌟 찬란한 별빛) → 💰 돈 벌기 4종 → ⚡ 강화/분해/🌠 서포터 슬롯 → 🌠 전용 서포터 탭 → 🏅 업적·📊 기록·👥 친구·📬 우편함·🔊 사운드 → 🌌 상시 10회 뽑기 시작!' },
         { title: '🃏 한 장씩, 뒤집힌 채로 등장 → 자동으로 3D 플립', text: '소환이 끝나면 1회 뽑기는 1장, 10회 뽑기는 1/10 → 2/10 … 10/10 순서로 카드가 한 장씩 나옵니다 · 카드는 먼저 뒷면으로 등장해 잠깐 뜸을 들인 뒤 자동으로 3D 회전 플립으로 뒤집혀 카드 이미지·등급·이름·고유 스킬이 공개돼요 (따로 한 번 더 누를 필요 없음) · 화면을 누르거나 [다음 카드 →]·Space·Enter 로 다음 장으로 넘어가고, 10장을 다 보면 10장 전체가 앞면인 결과 요약 화면으로 이동합니다' },
         { title: '💠 A급 이상 전용 빛 오라', text: 'A · S · SS · SSS · SSS+ 는 뒷면일 때부터 테두리에서 등급빛이 새어 나오고, 플립되는 순간 등급별 오라 + 충격파 링 + 살짝 튀어오르는 착지가 터집니다 · A 청록·에메랄드 / S 코발트·사파이어 / SS 로열 바이올렛·아메시스트 / SSS 찬란한 황금빛 / SSS+ 백금·골드·프리즘 오로라 · E~B 등급은 깔끔한 기본 뒷면과 기본 플립 그대로' },
         { title: '✦ SSS+ 풀스크린 시네마틱 — 약 3.3초 긴장 빌드업', text: 'SSS+ 카드로 넘어가면 클릭 없이 곧바로 전용 연출이 터집니다 · 0~1.3초 화면 암전과 함께 프리즘·골드 차원 균열과 빛줄기가 쇄도하고("SSS+ 떴다!!"), 1.3~3.1초 정체를 숨긴 프리즘 실루엣이 점점 격렬하게 떨리며 심장 박동·크레센도가 고조됩니다("제발 픽뚫이 아니길…") · 3.1초 화이트·골드 폭발 섬광과 함께 60fps 금빛 스타더스트·프리즘 파편·유성 궤적이 터지고, 스포트라이트 속에 SSS+ 카드(동영상 카드는 자동 재생)·이름·고유 스킬이 등장합니다 · [감상 완료 · 계속] 또는 화면 탭으로 원래 흐름으로 돌아와 남은 카드를 이어서 봅니다' },
@@ -7004,7 +7619,7 @@
       ]
     },
     {
-      tag: '이전 업데이트',
+      tag: '이전 패치',
       title: '🌠 도약 화면 레이아웃 개편 — 실제 붕괴: 스타레일처럼 · 상단 재화 알약 · 🎮 돈 벌기 바 · 하단 1·10회',
       items: [
         { title: '🌠 오른쪽 컨트롤 박스 제거 — 실제 도약 화면 배치', text: '메인 뽑기(도약) 화면을 붕괴: 스타레일처럼 다시 짰어요 · 오른쪽에 길게 서 있던 컨트롤 박스를 없애고, 배너 주인공 카드 일러스트가 무대 전체를 크게 채웁니다(아우라·스포트라이트 연출) · 왼쪽 세로 WARP 레일은 그대로' },
@@ -7236,6 +7851,8 @@
       applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
       rerunId = (cfg && typeof cfg.rerunCardId === 'string' && E.BY_ID[cfg.rerunCardId]) ? cfg.rerunCardId : null;
       if (E.setRerun) E.setRerun(rerunId);
+      supporterPickupId = (cfg && typeof cfg.supporterPickupId === 'string' && cfg.supporterPickupId) ? cfg.supporterPickupId : null;
+      if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
       if (curBanner === 'rerun') renderBanner();
@@ -7292,6 +7909,7 @@
     }
     var tabs = [
       ['cards', '👑', '카드 편집'],
+      ['supporters', '🌠', '전용 서포터'],
       ['pickup', '⭐', '픽업 · 복각 · 종료'],
       ['add', '➕', '새 카드 추가'],
       ['mail', '✉️', '우편 보내기'],
@@ -7315,6 +7933,7 @@
     });
     var box = $('#adminTabBody', body);
     if (adminTab === 'codes') renderCodes(box);
+    else if (adminTab === 'supporters') renderSupportersTab(box);
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
     else if (adminTab === 'mail') {
@@ -7976,6 +8595,246 @@
     });
   }
 
+  /* ── 👑 관리자: 🌠 전용 서포터 CRUD + 픽업 · 종료 타이머 ─────────────── */
+  function supGradeOptions(cur) {
+    var minIdx = ORDER.indexOf(E.SUPPORTER_GRADE_MIN || 'A');
+    return ORDER.filter(function (g) { return ORDER.indexOf(g) >= minIdx; }).reverse().map(function (g) {
+      return '<option value="' + g + '"' + (g === cur ? ' selected' : '') + '>' + g + '</option>';
+    }).join('');
+  }
+  function supTargetOptions(cur) {
+    var cards = E.POOL.filter(function (c) { return !c.deleted; })
+      .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); });
+    return '<option value=""' + (!cur ? ' selected' : '') + '>전체 공용 (모든 카드에 장착 가능)</option>' +
+      cards.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>[' + esc(c.grade) + '] ' + esc(c.name) + '</option>';
+      }).join('');
+  }
+
+  function renderSupportersTab(box) {
+    var list = E.supporters ? E.supporters() : [];
+    var pick = E.supporterPickup();
+    var pickId = pick ? pick.id : '';
+    var edit = supForm.editId ? E.supporterById(supForm.editId) : null;
+    var s = edit || {
+      name: '', sub: '', desc: '', img: supForm.img || '', grade: 'SSS+',
+      bonus: { hp: 0, atk: 0, def: 0 }, effect: '', targetCardId: ''
+    };
+    var end = Number(bannerEnds.supporter) || 0;
+
+    var listHtml = list.length
+      ? list.map(function (x) {
+          var on = x.id === pickId;
+          return '<div class="sv-item' + (on ? ' is-pick' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
+              supArtHtml(x, 'sv-art') +
+              '<div class="sv-main">' +
+                '<div class="sv-name"><span class="sv-g">' + esc(x.grade) + '</span><b>' + esc(x.name) + '</b>' +
+                  (on ? '<i class="sv-pick">⭐ 픽업</i>' : '') + '</div>' +
+                '<p class="sv-sub">' + esc(x.sub || '—') + '</p>' +
+                supBonusChips(x.bonus, 'sm') +
+                (x.effect ? '<p class="sv-effect">🌠 ' + esc(x.effect) + '</p>' : '') +
+                '<p class="sv-meta">🎯 ' + esc(supTargetLabel(x)) + ' · <code>' + esc(x.id) + '</code></p>' +
+              '</div>' +
+              '<div class="sv-acts">' +
+                '<button class="' + (on ? 'ghost-btn sm' : 'solid-btn sm') + '" type="button" data-sv-pick="' + esc(x.id) + '"' + (on ? ' disabled' : '') + '>' + (on ? '✓ 픽업 중' : '⭐ 픽업 지정') + '</button>' +
+                '<button class="ghost-btn sm" type="button" data-sv-edit="' + esc(x.id) + '">✏️ 수정</button>' +
+                '<button class="ghost-btn sm danger" type="button" data-sv-del="' + esc(x.id) + '">🗑 삭제</button>' +
+              '</div>' +
+            '</div>';
+        }).join('')
+      : '<p class="empty-note">등록된 전용 서포터가 <b>0개</b> — 지금은 🌠 전용 서포터 탭이 <b>🔒 준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 잠금이 풀립니다.</p>';
+
+    box.innerHTML =
+      '<div class="codes-note">🌠 <b>전용 서포터(광추)</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 🌠 전용 서포터 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 서포터를 얻고, 카드 상세 · ⚡ 강화 · 배틀 준비의 🌠 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<h3 class="sub-h">등록된 전용 서포터 <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      '<div class="sv-list">' + listHtml + '</div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? '✏️ 서포터 수정 — ' + esc(edit.name) : '➕ 새 전용 서포터 추가') + '</h3>' +
+      '<form class="sv-form" id="svForm" novalidate>' +
+        '<div class="sv-grid">' +
+          '<label class="ce-f">이름 *<input id="svName" maxlength="24" placeholder="예: 황혼의 왕관" value="' + esc(s.name) + '" autocomplete="off" /></label>' +
+          '<label class="ce-f">등급<select id="svGrade">' + supGradeOptions(s.grade) + '</select></label>' +
+        '</div>' +
+        '<label class="ce-f">부제 · 한 줄 설명<input id="svSub" maxlength="48" placeholder="예: 빛을 삼킨 자의 광추" value="' + esc(s.sub) + '" autocomplete="off" /></label>' +
+        '<label class="ce-f">설명<input id="svDesc" maxlength="120" placeholder="예: 장착한 카드가 황혼의 가호를 받습니다" value="' + esc(s.desc) + '" autocomplete="off" /></label>' +
+        '<div class="sv-bonus-form">' +
+          '<div class="sv-bonus-head">📊 보너스 스탯 <span>장착한 카드의 배틀 HP · 공격력 · 방어력에 <b>그대로 합산</b></span></div>' +
+          '<div class="stat-inputs" id="svBonus">' +
+            '<label class="si-f">HP<input type="number" min="0" max="99999" step="1" data-sv-stat="hp" placeholder="0" value="' + (s.bonus.hp || '') + '" /></label>' +
+            '<label class="si-f">공격력<input type="number" min="0" max="99999" step="1" data-sv-stat="atk" placeholder="0" value="' + (s.bonus.atk || '') + '" /></label>' +
+            '<label class="si-f">방어력<input type="number" min="0" max="99999" step="1" data-sv-stat="def" placeholder="0" value="' + (s.bonus.def || '') + '" /></label>' +
+            '<span class="si-hint">전용 대상 카드에 장착하면 ×' + E.SUPPORTER_MATCH_MUL + ' 로 계산됩니다</span>' +
+          '</div>' +
+        '</div>' +
+        '<label class="ce-f">전용 효과 설명<textarea id="svEffect" maxlength="160" rows="2" placeholder="예: 장착 카드의 고유 스킬 피해 +15% · 매 턴 HP 2% 회복">' + esc(s.effect) + '</textarea></label>' +
+        '<label class="ce-f">전용 대상 카드<select id="svTarget">' + supTargetOptions(s.targetCardId) + '</select></label>' +
+        '<div class="sv-media">' +
+          '<div class="sv-media-head">🖼️ 서포터 일러스트 (파일 업로드 또는 URL)</div>' +
+          '<div class="ac-row">' +
+            '<button class="solid-btn sm" id="svFileBtn" type="button">📁 파일 선택</button>' +
+            '<input type="file" id="svFile" accept="image/*" hidden />' +
+            '<input id="svImg" class="ac-url" placeholder="https://.../supporter.jpg" value="' + esc(/^data:/.test(s.img) ? '' : (s.img || '')) + '" autocomplete="off" />' +
+          '</div>' +
+          '<div class="sv-preview" id="svPreview"></div>' +
+        '</div>' +
+        '<p class="social-msg" id="svMsg"></p>' +
+        '<div class="p-actions">' +
+          '<button class="solid-btn" id="svSave" type="submit">' + (edit ? '💾 수정 저장' : '➕ 전용 서포터 추가') + '</button>' +
+          '<button class="ghost-btn" id="svReset" type="button">' + (edit ? '✏️ 편집 취소' : '입력 초기화') + '</button>' +
+        '</div>' +
+      '</form>' +
+      '<h3 class="sub-h" style="margin-top:22px">⏳ 서포터 배너 종료 시간</h3>' +
+      '<div class="codes-note">🌠 전용 서포터 배너 위에 <b>⏳ OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>⏰ 종료됨</b>. <code>/gacha/config/bannerEnds/supporter</code></div>' +
+      '<div class="end-grid"><label class="end-row"><b>🌠 전용 서포터</b>' +
+        '<input type="datetime-local" id="supEnd" value="' + toLocalInput(end) + '">' +
+        '<button class="mini-btn" type="button" id="supEndClear">비우기</button></label></div>' +
+      '<div class="p-actions"><button class="solid-btn sm" id="supEndSave" type="button">⏳ 종료 시간 저장</button></div>';
+
+    var msg = $('#svMsg', box);
+    var preview = $('#svPreview', box);
+    var fileInput = $('#svFile', box);
+
+    function drawPreview() {
+      if (!preview) return;
+      var src = supForm.img || '';
+      preview.innerHTML = src
+        ? '<img src="' + esc(src) + '" alt="서포터 미리보기" />'
+        : '<span>아직 선택한 일러스트가 없어요 (없으면 🌠 기본 아이콘으로 표시)</span>';
+      preview.classList.toggle('has-img', !!src);
+    }
+    drawPreview();
+
+    function readForm() {
+      var g = function (id) { var el = $('#' + id, box); return el ? el.value.trim() : ''; };
+      var numOf = function (k) {
+        var el = $('[data-sv-stat="' + k + '"]', box);
+        var n = el ? Math.round(Number(el.value)) : 0;
+        return (isFinite(n) && n > 0) ? Math.min(99999, n) : 0;
+      };
+      return {
+        id: supForm.editId || null,
+        name: g('svName'), sub: g('svSub'), desc: g('svDesc'), grade: $('#svGrade', box).value,
+        bonus: { hp: numOf('hp'), atk: numOf('atk'), def: numOf('def') },
+        effect: g('svEffect'), targetCardId: $('#svTarget', box).value,
+        img: ($('#svImg', box).value.trim() || supForm.img || '')
+      };
+    }
+
+    var urlInput = $('#svImg', box);
+    if (urlInput) urlInput.addEventListener('input', function () {
+      supForm.img = urlInput.value.trim();
+      drawPreview();
+    });
+    var fileBtn = $('#svFileBtn', box);
+    if (fileBtn && fileInput) fileBtn.addEventListener('click', function () { fileInput.click(); });
+    if (fileInput) fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { if (msg) msg.textContent = '이미지 파일만 올릴 수 있어요.'; return; }
+      readImage(f, function (dataUrl) {
+        supForm.img = dataUrl;
+        if (urlInput) urlInput.value = '';
+        drawPreview();
+        if (msg) msg.textContent = '🖼️ 일러스트를 불러왔어요 — 저장을 누르면 적용됩니다.';
+      });
+      fileInput.value = '';
+    });
+
+    var reset = $('#svReset', box);
+    if (reset) reset.addEventListener('click', function () {
+      supForm.editId = null; supForm.img = '';
+      refreshAdminKeepScroll();
+    });
+
+    var form = $('#svForm', box);
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var rec = readForm();
+      if (!rec.name) { if (msg) msg.textContent = '서포터 이름을 입력해 주세요.'; return; }
+      var id = rec.id || ('sup_' + Date.now().toString(36));
+      if (msg) msg.textContent = '저장 중…';
+      var saveBtn = $('#svSave', box);
+      if (saveBtn) saveBtn.disabled = true;
+      var payload = {
+        name: rec.name, sub: rec.sub, desc: rec.desc, grade: rec.grade,
+        bonus: rec.bonus, effect: rec.effect, targetCardId: rec.targetCardId,
+        img: rec.img || '', ts: rec.id ? ((E.supporterById(rec.id) || {}).ts || Date.now()) : Date.now()
+      };
+      FB.put('/supporters/' + encodeURIComponent(id), payload).then(function () {
+        return FB.get('/supporters');            // 서버에 실제로 들어갔는지 재확인
+      }).then(function (data) {
+        applySupporters(data || {});
+        supForm.editId = null; supForm.img = '';
+        toast(rec.id ? ('🌠 "' + rec.name + '" 서포터를 수정했어요.') : ('🌠 "' + rec.name + '" 전용 서포터를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
+        refreshAdminKeepScroll();
+      }, function () {
+        if (saveBtn) saveBtn.disabled = false;
+        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    });
+
+    $$('[data-sv-edit]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        supForm.editId = b.dataset.svEdit;
+        supForm.img = '';
+        refreshAdminKeepScroll();
+      });
+    });
+    $$('[data-sv-pick]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svPick;
+        var sup = E.supporterById(id);
+        FB.put('/config/supporterPickupId', id).then(function () {
+          supporterPickupId = id;
+          if (E.setSupporterPickup) E.setSupporterPickup(id);
+          renderSupporterStage();
+          toast('🌠 전용 서포터 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
+          refreshAdminKeepScroll();
+        }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요. 서버 연결을 확인해 주세요.'; });
+      });
+    });
+    $$('[data-sv-del]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svDel;
+        var sup = E.supporterById(id);
+        if (!window.confirm('"' + (sup ? sup.name : id) + '" 전용 서포터를 삭제할까요?\n\n· 모든 사용자의 뽑기 목록에서 사라집니다 (이미 뽑은 서포터는 장착이 해제돼요).\n· 마지막 서포터를 지우면 🌠 탭이 다시 🔒 준비 중으로 잠깁니다.')) return;
+        b.disabled = true;
+        FB.del('/supporters/' + encodeURIComponent(id)).then(function () {
+          var jobs = [FB.get('/supporters')];
+          if (pickId === id) jobs.push(FB.del('/config/supporterPickupId').then(function () { supporterPickupId = null; if (E.setSupporterPickup) E.setSupporterPickup(null); }));
+          return Promise.all(jobs);
+        }).then(function (res) {
+          applySupporters((res && res[0]) || {});
+          toast('🗑 서포터를 삭제했어요.', 'gold');
+          refreshAdminKeepScroll();
+        }, function () {
+          b.disabled = false;
+          if (msg) msg.textContent = '삭제하지 못했어요. 서버 연결을 확인해 주세요.';
+        });
+      });
+    });
+
+    var endSave = $('#supEndSave', box);
+    if (endSave) endSave.addEventListener('click', function () {
+      var inp = $('#supEnd', box);
+      var v = inp && inp.value ? Date.parse(inp.value) : 0;
+      var ts = isFinite(v) && v > 0 ? v : 0;
+      (ts ? FB.put('/config/bannerEnds/supporter', ts) : FB.del('/config/bannerEnds/supporter')).then(function () {
+        bannerEnds.supporter = ts;
+        renderSupporterStage();
+        renderBannerTimer();
+        if (msg) msg.textContent = ts ? '⏳ 서포터 배너 종료 시간을 저장했어요.' : '⏳ 종료 시간을 비웠어요 (상시 진행 중).';
+        toast('⏳ 서포터 배너 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
+      }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
+    var endClear = $('#supEndClear', box);
+    if (endClear) endClear.addEventListener('click', function () {
+      var inp = $('#supEnd', box); if (inp) inp.value = '';
+      bannerEnds.supporter = 0;
+      renderSupporterStage(); renderBannerTimer();
+      if (msg) msg.textContent = '[supporter] 종료 시간을 비웠어요 · 저장을 눌러 적용하세요.';
+    });
+  }
+
   /* ── 탭 4: 📋 패치노트 편집 (/gacha/config/patchNotes) ── */
   function notesToText(list) {
     return (list || []).map(function (v) {
@@ -8390,6 +9249,26 @@
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
     stats: function () { return E.computeStats(state); },
     battle: Battle,
+    /* 🌠 전용 서포터 · 🌟 찬란한 별빛 검증용 */
+    supporters: function () { return E.supporters(); },
+    supporterPickup: function () { return E.supporterPickup(); },
+    supporterInv: function () { return state.supporterInv || {}; },
+    equippedSupporters: function () { return state.equippedSupporters || {}; },
+    supPull: function (n) { doSupporterPull(n || 1); },
+    openSupporterBox: function () { openSupporterBox(); },
+    equipSup: function (cardId, supId) { equipSupporter(cardId, supId); return state.equippedSupporters; },
+    unequipSup: function (cardId) { unequipSupporter(cardId); return state.equippedSupporters; },
+    supBonus: function (cardId) { return E.equippedBonus(state, cardId); },
+    battleStat: function (cardId) {
+      var c = E.BY_ID[cardId];
+      if (!c) return null;
+      return Battle.stats(c.grade, state.owned[cardId] || 1, 1, enhLevel(cardId), c);
+    },
+    starlight: function () { return state.starlight || 0; },
+    setStarlight: function (n) { state.starlight = Math.max(0, Math.floor(Number(n) || 0)); saveState(); renderStatus(); return state.starlight; },
+    openShop: function (tab) { openShop(tab || 'star'); },
+    openAdmin: function (tab) { openAdmin(tab || 'supporters'); },
+    tour: function () { return TOUR_STEPS.map(function (t) { return t.title; }); },
     /* 🌀 고유 스킬 검증용 */
     skills: SK,
     skill: function (id, enh) {
@@ -8831,75 +9710,67 @@
     bub.style.top = Math.max(8, r.top - (bub.offsetHeight || 84) - 12 + (window.scrollY || 0)) + 'px';
   }
   /* ── 🎓 가이드 투어 (모든 핵심 기능을 한 번씩) ─────────────────────────── */
+  /* ── 🎓 가이드 투어 — 현재 UI 전체를 순서대로 안내 (v3.29 개편) ───────── */
   var TOUR_STEPS = [
     {
       sel: '.banner-tabs',
-      title: '🌠 왼쪽 세로 배너 — ⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터',
-      html: '배너 선택이 <b>왼쪽 세로 리스트</b>로 바뀌었어요 (붕괴: 스타레일 도약 화면)! 왼쪽에서 배너를 고르면 무대에 일러스트·⏳ 카운트다운·이름/설명이 크게 나옵니다.<br>' +
-            '🎫 픽업 · 🌌 상시 · <i class="jade" aria-hidden="true"></i> 은하옥 보유수는 <b>맨 위 오른쪽 알약</b>에, 그 아래 <b>🎮 돈 벌기</b>, 무대 <b>왼쪽 아래 📊 기록 · 오른쪽 아래 1회/10회 뽑기</b> 순서예요.<br>' +
-            '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
-            '⭐ 픽업은 <b>80뽑부터 확률 UP · 50:50 픽뚫 · 최대 160뽑 확정</b>이고, 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b>로 사실상 0%에 가깝습니다.<br>' +
-            '4번째 칸 <b>🌠 전용 서포터</b>는 광추처럼 카드 스킬을 강화해 줄 슬롯으로 <b>추후 업데이트 예정</b>이에요. 몇 뽑째인지는 <b>📊 기록</b>, 보상은 <b>🏅 업적</b>에서!'
+      title: '🌠 WARP 세로 도약 — ⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터',
+      html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ⏳ 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
+            '⭐ <b>메인 픽업 · 🔁 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>80뽑부터 확률 UP · 최대 160뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
+            '🌌 <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
+            '🌠 <b>전용 서포터</b> — 광추 도약! 등록된 서포터가 있으면 1회/10회 뽑기로 카드에 장착할 서포터를 모읍니다.'
     },
     {
-      sel: '#tabSupporter',
-      title: '🌠 전용 서포터 (광추 도약 · 준비 중)',
-      html: '세로 리스트 맨 아래 <b>🌠 전용 서포터</b> 칸을 누르면 <b>추후 업데이트 예정</b> 안내 화면이 나와요.<br>' +
-            '카드마다 <b>광추 슬롯</b>이 하나씩 생길 예정이고, 지금도 <b>카드 상세 · ⚡ 강화 창 · ⚔️ 배틀 카드 준비 화면</b>에서 <b>🌠 전용 서포터 장착 슬롯</b>을 미리 볼 수 있습니다.'
-    },
-    {
-      sel: '#btnStatsNav',
-      title: '📊 기록 — 누적 뽑기 횟수 · 몇 뽑째 · SSS+ 몇 뽑 만에',
-      html: '메인 화면의 <b>천장 게이지 바는 삭제</b>되고, 내 스택은 <b>📊 기록·통계</b>에서 보여드려요.<br>' +
-            '· <b>총 누적 뽑기 횟수</b> + <b>⭐ 픽업 / 🌌 상시 별 누적 뽑기 횟수</b><br>' +
-            '· <b>현재 마지막 SSS+ 이후 몇 뽑째</b>인지 + 다음 SSS+ 확률<br>' +
-            '· <b>획득한 SSS+ 마다 몇 뽑 만에 나왔는지</b> — <b>🎉 84뽑 만에 획득!</b> 처럼 한눈에'
-    },
-    {
-      sel: '#btnAchNav',
-      title: '🏅 업적 — 달성하고 <i class="jade" aria-hidden="true"></i> 받기',
-      html: '뽑기 · 수집·성장 · 돈 벌기 · 소셜 <b>52개 업적</b>(뽑기 1~500뽑 · 비틱 · SSS+ 1·3장 · 도감 10~90종 · SSS/SSS+ 수집 · 강화 +1/+3/+5/+7/+10 · 분해 1~300장 · 배틀 난이도별·누적 승 · 고유 스킬 승리 · 원카드/홀덤/섯다 1·3·5승 · 4종 마스터 · 친구 · 대표 카드 · 우편)을 달성하면 <b><i class="jade" aria-hidden="true"></i> +20 ~ +80</b>(고난도 +100) 은하옥을 받아요.<br>' +
-            '받을 수 있는 업적이 있으면 메뉴 <b>🏅 업적</b>에 <b>금색 숫자 배지</b>가 떠요. <b>🎁 받기</b>로 하나씩, <b>✨ 모두 받기</b>로 받을 수 있는 보상을 <i class="jade" aria-hidden="true"></i> 합계와 함께 한 번에! (즉시 지급 + 계정 저장 + 활동 로그)'
-    },
-    {
-      sel: '#btnEarn',
-      title: '💰 돈 벌기 — 4가지 게임으로 <i class="jade" aria-hidden="true"></i> 은하옥 벌기',
-      html: '<b>⚔️ 카드 배틀</b> — 내 카드로 턴제 배틀! <b>🌀 고유 스킬</b> 버튼으로 강타·화상·회복·보호막·약화·반격을 쓰고, 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기. 이기면 <b><i class="jade" aria-hidden="true"></i> +40 / +60 / +200</b>.<br>' +
-            '<b>🃏 원카드</b> · <b>♠️ 텍사스 홀덤</b> · <b>🎴 섯다</b> — AI 대결은 물론 <b>🌐 온라인 방 코드 + 📍 5km 주변 대결</b>까지! 섯다는 화투 20장 <b>족보(광땡·땡·알리…)</b>로 한 판 승부.<br>' +
-            '원카드·홀덤에서는 <b>🎨 내가 뽑은 카드로 카드 스킨</b>도 바꿀 수 있어요.<br>' +
-            '모은 은하옥은 <b>160<i class="jade" aria-hidden="true"></i> = 티켓 1장</b>으로 교환! 입장료·상점 없이 게임만 즐기는 모드예요.'
-    },
-    {
-      sel: '#btnEnhance',
-      title: '🌀 고유 스킬 · ⚡ 카드 강화 (+' + ENH_MAX + '강) · ♻️ 분해',
-      html: '<b>카드마다 고유 스킬</b>이 하나씩 있어요 — E부터 SSS+까지 <b>101장 전원</b>, 강타 · 관통 · 흡혈 · 회복 · 보호막 · 화상 · 출혈 · 중독 · 공격/방어 강화 · 적 약화 · 기 충전 · 반격 <b>14가지 타입</b>.<br>' +
-            '같은 카드가 <b>2장 이상</b>이면 <b>+1 강화</b> — <b>HP +14% · 공격 +11% · 방어 +9%</b>에 더해 <b>스킬 위력 +8% · 3·6·9강마다 지속 턴 +1</b>까지 올라요 (최대 <b>+' + ENH_MAX + '강</b>).<br>' +
-            '남는 중복은 <b>♻️ 분해</b>해서 등급별 <b><i class="jade" aria-hidden="true"></i> 은하옥</b>으로! 보유 카드가 <b>📦 200장</b>을 넘으면 뽑기가 잠기니, 강화·분해로 자리를 비워 주세요.'
-    },
-    {
-      sel: '[data-open="friends"]',
-      title: '👥 친구 추가 & 프로필 · 🏆 자랑 피드',
-      html: '<b>@아이디</b>로 친구 요청을 보내고 수락하면, 친구의 <b>대표 아이템 · 도감</b>을 구경할 수 있어요.<br>' +
-            '<b>👤 내 프로필</b>에서 가장 아끼는 카드를 <b>대표 아이템</b>으로 걸고, <b>🏆 자랑 피드</b>에서 친구들의 뽑기 자랑을 보며 <b>👍 좋아요 · 🤤 부러워요</b>를 남겨 보세요!'
-    },
-    {
-      sel: '#btnMail',
-      title: '📬 우편함 & 🔊 사운드',
-      html: '관리자가 보내는 <b>선물(🎫 픽업 · 🌌 상시 · <i class="jade" aria-hidden="true"></i> 은하옥)</b>과 <b>메시지</b>가 오면 화면에 <b>실시간 알림 창</b>이 떠요.<br>' +
-            '상단 <b>📬 우편함</b>에서 <b>🎁 선물 받기 · 📥 전체 받기</b>로 한 번에 받고, 옆의 <b>🔊 사운드</b> 버튼으로 브금·효과음을 끄고 켤 수 있어요.'
+      sel: '.pull-row',
+      title: '🃏 카드를 클릭해서 뒤집어 공개 — A급 이상 빛 · SSS+ 풀스크린',
+      html: '뽑으면 결과가 <b>모두 뒷면</b>으로 깔려요. <b>카드를 하나씩 클릭(터치)</b>하면 <b>3D 플립</b>으로 뒤집히며 공개!<br>' +
+            '· <b>A급 이상</b>은 등급별 <b>전용 빛 오라</b>가 카드 주변에서 퍼지고 (A 청록 · S 사파이어 · SS 바이올렛 · SSS 황금 · SSS+ 프리즘)<br>' +
+            '· <b>SSS+</b>는 클릭 시 <b>화면 전체 시네마틱 연출</b> 뒤에 압도적으로 등장!<br>' +
+            '· <b>SKIP</b>을 누르면 — SSS+가 없으면 바로 <b>전체 공개 요약</b>, SSS+가 있으면 <b>SSS+ 전용 연출을 먼저</b> 본 뒤 요약으로!<br>' +
+            '<b>✨ 모두 한 번에 열기</b>로 일괄 공개도 가능해요.'
     },
     {
       sel: '#pillGems',
-      title: '📖 도감 · 📊 기록 · ? 확률표 · 🎫 티켓 교환/충전 코드',
-      html: '상단의 <b>🎫 픽업 티켓 · 🌌 상시 티켓 · <i class="jade" aria-hidden="true"></i> 은하옥</b> 알약(<b>+</b> 뱃지)을 누르면 <b>은하옥 → 티켓 교환</b>과 <b>🎟️ 충전 코드 입력</b>이 한 창에 열려요! (따로 버튼을 찾을 필요 없음)<br>' +
-            '뽑기 무대 <b>왼쪽 하단</b>의 <b>📊 기록</b>에서 누적 뽑기·현재 스택·미니게임 전적을, <b>? 확률표</b>에서 등급 확률·천장 규칙을 바로 확인해요.<br>' +
-            '<b>📖 도감</b>에서 수집 현황(수백 장의 카드!)을 보고, 친구에게 받은 <b>🎟️ 충전 코드</b>는 위 알약을 눌러 입력하면 보너스 티켓·은하옥이 바로 들어와요!' +
-      (E.POOL ? ' (현재 등록된 카드 <b>' + E.POOL.length + '장</b>)' : '')
+      title: '💠 은하옥 & 상단 재화 알약 · 🛍️ 상점 교환',
+      html: '맨 위 알약을 누르면 <b>🛍️ 상점 교환</b>이 열려요 — <b>🎫 픽업 · 🌌 상시 티켓 · ✨ 별빛 잔광 · 🌟 찬란한 별빛 · 💠 은하옥</b> 보유량이 한눈에!<br>' +
+            '· <b>🎫 은하옥 교환</b> — <b>은하옥 160 = 티켓 1장</b> · 🎟️ <b>충전 코드</b> 입력도 이 창에서<br>' +
+            '· <b>✨ 별빛 잔광 상점</b> — 뽑기마다 적립(E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100) → <b>15일마다 리셋 · 각 7장 한도</b><br>' +
+            '· <b>' + STAR_ICON + ' 찬란한 별빛 상점</b> — <b>S급 이상</b>에서만 적립(<b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>) → <b>20개 = 티켓 1장 · 무제한!</b>'
+    },
+    {
+      sel: '#btnEarn',
+      title: '💰 돈 벌기 4종 — ⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다',
+      html: '<b>⚔️ 카드 배틀</b> — 내 카드로 턴제 배틀! <b>🌀 고유 스킬</b>(강타·화상·회복·보호막·약화·반격)을 쓰고, ⚡ <b>강공격 예고</b>엔 🛡️ 막기 · 🛡️ 철벽 자세엔 ✨ 필살기. <b>강화할수록·서포터를 장착할수록</b> 더 강해져요. 승리 <b>💠 +40 / +60 / +200</b>.<br>' +
+            '<b>🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다</b> — AI 대결 + <b>🌐 온라인 방 코드 · 📍 5km 주변 대결</b>, 내가 뽑은 카드로 <b>🎨 카드 스킨</b>까지!<br>' +
+            '모은 은하옥으로 티켓을 사고 다시 뽑기 — <b>160💠 = 티켓 1장</b>.'
+    },
+    {
+      sel: '#btnEnhance',
+      title: '⚡ 강화(+' + ENH_MAX + '강) · ♻️ 분해 · 🌠 전용 서포터 슬롯',
+      html: '같은 카드 <b>2장 이상</b>이면 <b>+1 강화</b> — <b>HP +14% · 공격 +11% · 방어 +9%</b>, <b>스킬 위력 +8% · 3·6·9강마다 지속 턴 +1</b> (최대 <b>+' + ENH_MAX + '강</b>).<br>' +
+            '남는 중복은 <b>♻️ 분해</b>로 💠 은하옥으로! 보유 카드가 <b>📦 200장</b>을 넘으면 뽑기가 잠기니 강화·분해로 자리를 비워 주세요.<br>' +
+            '<b>🌠 전용 서포터 슬롯</b> — <b>카드 상세 · ⚡ 강화 · ⚔️ 배틀 준비</b>의 🌠 칸을 누르면 보유한 서포터를 골라 <b>그 카드에 장착/교체/해제</b>! 장착한 서포터의 <b>HP · 공격 · 방어</b>가 배틀 스탯에 그대로 더해지고, <b>전용 대상 카드</b>에 맞춰 장착하면 <b>×1.25</b> 보너스!'
+    },
+    {
+      sel: '#tabSupporter',
+      title: '🌠 전용 서포터 (광추 도약)',
+      html: '세로 리스트의 <b>🌠 전용 서포터</b> 칸 — 관리자가 서포터를 <b>1개 이상 등록하면 자물쇠가 풀리고</b> 바로 뽑을 수 있어요.<br>' +
+            '무대에는 <b>픽업 서포터 일러스트 · 등급(A~SSS+) · 보너스 능력 · 전용 효과 · ⏳ 종료 카운트다운</b>, 아래에는 <b>1회 / 10회 뽑기</b> 버튼이 나옵니다.<br>' +
+            '뽑은 서포터는 <b>🌠 내 전용 서포터</b>에 쌓이고, <b>160뽑 확정</b> · 최고 등급 50:50 확천도 카드와 같은 규칙이에요. (등록 전에는 🔒 준비 중 화면)'
+    },
+    {
+      sel: '#btnAchNav',
+      title: '🏅 업적 52개 · 📊 기록 · 👥 친구/자랑 · 📬 우편함 · 🔊 사운드',
+      html: '🏅 <b>업적 52개</b>(뽑기·수집·돈 벌기·소셜) — <b>🎁 받기 / ✨ 모두 받기</b>로 💠 은하옥 수령!<br>' +
+            '📊 <b>기록</b>(무대 왼쪽 아래) — 누적 뽑기 · 배너별 횟수 · 현재 스택 · SSS+ 몇 뽑 만에 · 미니게임 전적.<br>' +
+            '👥 <b>친구</b>는 @아이디로 추가해 <b>대표 아이템·도감</b>을 구경하고, 🏆 <b>자랑 피드</b>에 👍 좋아요 · 🤤 부러워요를 남겨요.<br>' +
+            '📬 <b>우편함</b>은 선물·메시지 실시간 알림 + 🎁 전체 받기, 옆 🔴 <b>사운드</b> 버튼으로 브금·효과음을 끄고 켤 수 있어요.'
     },
     {
       sel: '#btnPull10',
-      title: '🎁 준비 완료!',
-      html: '지금 <b>7장 초보 할인</b>으로 <b>🌌 상시 10연차</b>를 뽑아 보세요. <b>50뽑 안에 SSS+ 확정!</b>'
+      title: '🎁 준비 완료 — 🌌 상시 10회 뽑기 시작!',
+      html: '지금 <b>7장 초보 할인</b>으로 <b>🌌 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 SSS+ 확정!</b><br>' +
+            '카드를 클릭해 뒤집고, <b>A급 이상 빛</b>과 <b>SSS+ 풀스크린</b>을 직접 확인해 보세요. 🌟 찬란한 별빛도 함께 쌓입니다!'
     }
   ];
   var tourIdx = 0;
@@ -9173,6 +10044,8 @@
   subscribeCardOverrides();
   loadCustomCards();
   subscribeCustomCards();
+  loadSupporters();
+  subscribeSupporters();
   loadCardConfig();
   subscribePickupConfig();
   autoLogin();
