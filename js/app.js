@@ -2965,21 +2965,22 @@
 
   /* ── SSS+ 성능 차등 ─────────────────────────────────────────────────
    *  한정 픽업 SSS+ & 상시 SSS+ (bannerRole 'standard' — 북부대공의 반려늑대) = 100% 동급 최강
-   *  픽뚫 SSS+ (그 외 offBanner — 공주 · sssp_off_01~06) = 75% (확실히 약함) */
+   *  픽뚫 SSS+ (그 외 offBanner — 공주 · sssp_off_01~06) = 88% — 한정/상시보다는 약하지만
+   *  SSS · SS · S 보다 HP·공격·방어·스킬 위력이 모두 확실히 높습니다 (v3.29 밸런스 상향) */
   function ssspRoleOf(card) {
     if (!card || card.grade !== 'SSS+') return 'pickup';
     if (!(E.offBannerFor ? E.offBannerFor(card) : card.offBanner)) return 'pickup';
     return (card.bannerRole === 'standard') ? 'standard' : 'pikddul';
   }
   function ssspStatMul(card) {
-    return ssspRoleOf(card) === 'pikddul' ? 0.75 : 1;
+    return ssspRoleOf(card) === 'pikddul' ? 0.88 : 1;
   }
   function roleBadgeHtml(card, extraCls) {
     var r = ssspRoleOf(card);
     if (r === 'pickup') return '';
     var cls = 'role-badge ' + r + (extraCls ? ' ' + extraCls : '');
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
-    return '<span class="' + cls + '" title="픽뚫 SSS+ — 상시·한정 SSS+ 보다 스탯 -25%">픽뚫 · 스탯 -25%</span>';
+    return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
   }
   function canEnhance(id) { return ownedCount(id) >= 2 && enhLevel(id) < ENH_MAX; }
   function enhanceableList() {
@@ -4835,9 +4836,16 @@
    *    직접 입력하면 도감 · 카드 상세 · 강화 · 배틀 스탯의 기준이 됩니다
    * ==================================================================== */
   var STAT_MAX = 99999;
+  /* SSS+ 는 한 단계 더 벌어지는 '신화 보정'을 더해, 픽뚫(×0.88)이어도 SSS·SS·S 보다 확실히 강합니다 */
+  var TOP_GRADE_BONUS = { hp: 96, atk: 20, def: 10 };
   function gradeBaseStats(grade) {
     var gi = Math.max(0, ORDER.indexOf(grade));
-    return { hp: Math.round(92 + gi * 30), atk: Math.round(15 + gi * 6), def: Math.round(5 + gi * 2.6) };
+    var top = (grade === 'SSS+');
+    return {
+      hp: Math.round(92 + gi * 30 + (top ? TOP_GRADE_BONUS.hp : 0)),
+      atk: Math.round(15 + gi * 6 + (top ? TOP_GRADE_BONUS.atk : 0)),
+      def: Math.round(5 + gi * 2.6 + (top ? TOP_GRADE_BONUS.def : 0))
+    };
   }
   /** 입력값 → {hp,atk,def} | null (셋 다 1 이상일 때만 커스텀 스탯으로 인정) */
   function normStats(o) {
@@ -4967,9 +4975,10 @@
       mult = (mult == null ? 1 : mult) * role;
       /* 📊 관리자 커스텀 스탯(HP·공격·방어)이 있으면 등급 기본값 대신 그 값을 기준으로 */
       var custom = (card && typeof card.stats === 'object') ? normStats(card.stats) : null;
-      var hp0 = custom ? custom.hp : (92 + gi * 30);
-      var atk0 = custom ? custom.atk : (15 + gi * 6);
-      var def0 = custom ? custom.def : (5 + gi * 2.6);
+      var gb = gradeBaseStats(grade);
+      var hp0 = custom ? custom.hp : gb.hp;
+      var atk0 = custom ? custom.atk : gb.atk;
+      var def0 = custom ? custom.def : gb.def;
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
@@ -7609,6 +7618,7 @@
         { title: '🌠 내 카드에 장착 — 배틀 스탯에 그대로 합산', text: '뽑은 서포터는 state.supporterInv 에 쌓이고, 카드 상세 · ⚡ 강화 · ⚔️ 배틀 준비 화면의 🌠 전용 서포터 장착 슬롯을 누르면 보유 서포터 중 하나를 골라 해당 카드에 장착/교체/해제할 수 있어요(state.equippedSupporters) · 장착하면 보너스 HP · 공격력 · 방어력이 실제 배틀 스탯에 더해지고, 전용 대상 카드와 일치하면 ×1.25 보너스! · 🌠 내 전용 서포터에서 장착 현황도 한눈에' },
         { title: '🌟 찬란한 별빛 — S급 이상에서만 쌓이는 영구 재화', text: '카드 · 전용 서포터 뽑기에서 S급 이상이 나올 때만 적립됩니다 — S +4 · SS +8 · SSS +16 · SSS+ +40 · 뽑기 결과 요약에 「🌟 찬란한 별빛 +N」으로 표시되고 계정에 바로 저장돼요(state.starlight) · 전용 SVG 아이콘 적용' },
         { title: '🛍️ 상점 교환 — 🌟 20개 = 티켓 1장 무제한', text: '상점 교환에 🌟 찬란한 별빛 탭이 추가됐어요 · 20개로 🎫 픽업 티켓 1장 / 🌌 상시 티켓 1장 교환 (1장 · 10장 버튼) · 15일 리셋이나 7장 한도 없이 무제한! · 기존 ✨ 별빛 잔광 상점(15일 리셋 · 각 7장)과 나란히 구분해서 표시됩니다' },
+        { title: '⚖️ SSS+ 밸런스 상향 — 픽뚫 SSS+도 아랫등급보다 확실히 강하게', text: '픽뚫 SSS+ 계수를 75% → 88%로 올리고 SSS+ 등급에 신화 보정(HP +96 · 공격 +20 · 방어 +10)을 더했어요 · 이제 HP · 공격력 · 방어력 · 고유 스킬 위력이 모두 S < SS < SSS < SSS+(픽뚫) < SSS+(한정/복각) 순서를 확실히 지킵니다 — 예: HP 242 / 272 / 302 / 377 / 428, 스킬 위력 150 / 158 / 215 / 242 / 275 · 등급 배지도 「픽뚫 · 스탯 -12%」로 표시' },
         { title: '🔁 복각 픽업 자물쇠 표시 제거', text: '복각 캐릭터가 이미 등록되어 있으므로 왼쪽 WARP 레일의 🔁 복각 픽업 탭에 있던 🔒 표시를 없앴어요 · 캐릭터가 지정되지 않은 경우에도 탭은 열려 있고 안내는 배너 안에서만 보여 줍니다' },
         { title: '🎓 가이드(튜토리얼) 전면 개편', text: '지금 화면에 맞춰 8단계로 다시 썼어요 — 🌠 WARP 4종 배너와 80/160 천장 · 0.01% 비틱 · 상시 초보 30장/7장 할인 → 🃏 카드 클릭 뒤집기 공개(A급 빛 · SSS+ 풀스크린 · SKIP 규칙) → 💠 은하옥·상점(✨ 별빛 잔광 / 🌟 찬란한 별빛) → 💰 돈 벌기 4종 → ⚡ 강화/분해/🌠 서포터 슬롯 → 🌠 전용 서포터 탭 → 🏅 업적·📊 기록·👥 친구·📬 우편함·🔊 사운드 → 🌌 상시 10회 뽑기 시작!' },
         { title: '🃏 한 장씩, 뒤집힌 채로 등장 → 자동으로 3D 플립', text: '소환이 끝나면 1회 뽑기는 1장, 10회 뽑기는 1/10 → 2/10 … 10/10 순서로 카드가 한 장씩 나옵니다 · 카드는 먼저 뒷면으로 등장해 잠깐 뜸을 들인 뒤 자동으로 3D 회전 플립으로 뒤집혀 카드 이미지·등급·이름·고유 스킬이 공개돼요 (따로 한 번 더 누를 필요 없음) · 화면을 누르거나 [다음 카드 →]·Space·Enter 로 다음 장으로 넘어가고, 10장을 다 보면 10장 전체가 앞면인 결과 요약 화면으로 이동합니다' },
