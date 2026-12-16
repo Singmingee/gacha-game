@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070811" />
+<title>NEBULA GACHA · 성운 뽑기</title>
+<meta name="description" content="서브컬쳐 스타일 뽑기 확률 게임 템플릿 — 80뽑 천장 · 50% 픽뚫 · 160뽑 확천" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="bg-deco" aria-hidden="true">
+  <span class="orb orb-1"></span>
+  <span class="orb orb-2"></span>
+  <span class="orb orb-3"></span>
+  <div class="grid-lines"></div>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="./" aria-label="홈">
+    <span class="brand-mark">✦</span>
+    <span class="brand-text">
+      <b>NEBULA GACHA</b>
+      <i>성운 뽑기 · SSR+ 템플릿</i>
+    </span>
+  </a>
+  <nav class="nav" aria-label="주 메뉴">
+    <button class="nav-btn" data-open="rates"><span>?</span>확률표</button>
+    <button class="nav-btn" data-open="collection"><span>📖</span>도감</button>
+    <button class="nav-btn" data-open="stats"><span>📊</span>기록·통계</button>
+    <button class="nav-btn" data-open="images"><span>🖼️</span>카드 이미지</button>
+  </nav>
+</header>
+
+<main class="layout">
+  <section class="hero" aria-label="픽업 배너">
+    <div class="hero-glow" aria-hidden="true"></div>
+
+    <div class="hero-left">
+      <div class="hero-art" id="heroArt" aria-label="픽업 캐릭터 일러스트"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse-dot"></span> LIMITED PICK-UP</p>
+        <h1 class="hero-title" id="bannerTitle">루미나</h1>
+        <p class="hero-sub" id="bannerSub">성운의 계승자</p>
+        <p class="hero-note" id="bannerNote">SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.</p>
+        <ul class="hero-facts">
+          <li><b>80</b><span>뽑 천장</span></li>
+          <li><b>50<span>%</span></b><span>픽업 확률</span></li>
+          <li><b>160</b><span>뽑 확천 보장</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="hero-panel">
+      <div class="pity-card">
+        <div class="pity-head">
+          <span class="pity-label">천장 게이지</span>
+          <span class="pity-count"><b id="pityNow">0</b> <i>/ 80뽑</i></span>
+        </div>
+        <div class="pity-bar" role="progressbar" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0" id="pityBar">
+          <div class="pity-fill" id="pityFill"></div>
+          <div class="pity-soft" title="소프트 천장 시작(72뽑)"></div>
+        </div>
+        <div class="pity-foot">
+          <span id="pityHint">다음 SSS+ 까지 80뽑</span>
+          <span class="pity-rate" id="pityRate">SSS+ 0.30%</span>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-fifty is-on" id="badgeFifty">반천장 50 : 50</span>
+          <span class="badge badge-guarantee" id="badgeGuarantee">✨ 확천 100% 확정!</span>
+        </div>
+      </div>
+
+      <div class="currency-row">
+        <div class="cur cur-ticket">
+          <span class="cur-icon">🎫</span>
+          <span class="cur-body"><i>티켓</i><b id="curTickets">160</b></span>
+        </div>
+        <div class="cur cur-gem">
+          <span class="cur-icon">💎</span>
+          <span class="cur-body"><i>보석</i><b id="curGems">3,200</b></span>
+        </div>
+        <div class="cur-actions">
+          <button class="mini-btn" id="btnCharge" title="티켓 20장 + 보석 1,600">무료 충전</button>
+          <button class="mini-btn ghost" id="btnExchange" title="보석 160 → 티켓 1장">🎫 교환</button>
+        </div>
+      </div>
+
+      <div class="pull-row">
+        <button class="pull-btn" id="btnPull1">
+          <span class="pb-top">1회 뽑기</span>
+          <span class="pb-cost">🎫 1</span>
+        </button>
+        <button class="pull-btn primary" id="btnPull10">
+          <span class="pb-shine" aria-hidden="true"></span>
+          <span class="pb-top">10회 뽑기</span>
+          <span class="pb-cost">🎫 10</span>
+        </button>
+      </div>
+      <p class="panel-foot">실제 결제가 없는 시뮬레이션입니다 · 기록은 이 브라우저에 저장됩니다</p>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="lower-main">
+      <div class="section-head">
+        <h2>최근 획득</h2>
+        <button class="text-btn" data-open="stats">전체 기록 →</button>
+      </div>
+      <div class="recent" id="recentStrip"><p class="empty">아직 뽑기 기록이 없습니다. 1회 뽑기로 시작해 보세요.</p></div>
+      <div class="log-table" id="logPreview"></div>
+    </div>
+
+    <aside class="lower-side">
+      <div class="mini-stats" id="miniStats"></div>
+      <button class="wide-btn" data-open="collection">📖 도감 열기</button>
+      <button class="wide-btn" data-open="rates">? 확률 · 천장 규칙</button>
+      <button class="wide-btn" data-open="images">🖼️ 카드 이미지 관리</button>
+    </aside>
+  </section>
+</main>
+
+<!-- ============================ 뽑기 연출 ============================ -->
+<div class="summon" id="summon" hidden aria-hidden="true">
+  <canvas id="summonCanvas"></canvas>
+  <div class="summon-fx" aria-hidden="true">
+    <div class="fx-rings"><i></i><i></i><i></i></div>
+    <div class="fx-beam"></div>
+    <div class="fx-core"><span></span></div>
+    <div class="fx-flash"></div>
+  </div>
+  <div class="summon-caption" id="summonCaption">소환 중…</div>
+  <button class="skip-btn" id="btnSkip">SKIP <span>▶▶</span></button>
+</div>
+
+<!-- ============================ 결과 ============================ -->
+<div class="results" id="results" hidden aria-hidden="true">
+  <div class="results-inner">
+    <header class="results-head">
+      <p class="r-eyebrow" id="resultsEyebrow">10회 뽑기 결과</p>
+      <h2 id="resultsTitle">결과</h2>
+      <p class="r-summary" id="resultsSummary"></p>
+    </header>
+    <div class="results-grid" id="resultsGrid"></div>
+    <div class="results-actions">
+      <button class="ghost-btn" id="btnRevealAll">전체 공개</button>
+      <button class="ghost-btn" id="btnCloseResults">확인</button>
+      <button class="solid-btn" id="btnPullAgain">한 번 더</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ 모달 ============================ -->
+<div class="modal-root" id="modalRoot" hidden>
+  <div class="modal-scrim" data-close="1"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header class="modal-head">
+      <h2 id="modalTitle">제목</h2>
+      <button class="close-btn" data-close="1" aria-label="닫기">✕</button>
+    </header>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="data/pool.js"></script>
+<script src="js/gacha.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
