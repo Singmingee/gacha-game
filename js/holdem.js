@@ -5,8 +5,8 @@
  *    체크 · 콜 · 레이즈 · 폴드 · 올인 · 사이드 팟 · 쇼다운(7장 중 최고 5장)
  *    · 스플릿 팟(동률) · 딜러 버튼 회전 · 헤즈업(블라인드 자리) 규칙
  *  · 🤖 AI 2~5명 — 타이트/루즈/공격형 성향 + 몬테카를로 승률 & 팟 오즈 판단
- *  · 무료 입장 테이블(칩 소모·입금·출금·상점 없음) — 우승 시 💎 보석 보상
- *      클래식 테이블 +50💎 · 헤즈업 1:1 +30💎 · 하이 스테이크 +100💎
+ *  · 무료 입장 테이블(칩 소모·입금·출금·상점 없음) — 우승 시 <i class="jade" aria-hidden="true"></i> 은하옥 보상
+ *      클래식 테이블 +50<i class="jade" aria-hidden="true"></i> · 헤즈업 1:1 +30<i class="jade" aria-hidden="true"></i> · 하이 스테이크 +100<i class="jade" aria-hidden="true"></i>
  *  · 무료 재도전 가능 · 보상은 테이블 1회 우승당 1번
  *
  *  의존: GachaEarnBridge (js/app.js 가 주입), window.Sound (js/sound.js)
@@ -754,14 +754,14 @@
           try { localStorage.setItem(lock, JSON.stringify(list)); } catch (e) {}
           reward = T.cfg.reward;
           if (B && B.addGems) B.addGems(reward);
-          var summary = '♠️ 텍사스 홀덤 ' + T.cfg.name + ' 우승 💎 +' + reward;
+          var summary = '♠️ 텍사스 홀덤 ' + T.cfg.name + ' 우승 <i class="jade" aria-hidden="true"></i> +' + reward;
           if (B && B.log) B.log('holdem', summary, null);
           else if (window.GachaLog) {
             window.GachaLog('holdem', summary, null, {
               table: T.cfg.name, hands: T.handNo, gems: reward, place: me.place
             });
           }
-          toast('🏆 ' + T.cfg.name + ' 우승! 💎 +' + fmt(reward) + ' 보석을 받았습니다', 'gold');
+          toast('🏆 ' + T.cfg.name + ' 우승! +' + fmt(reward) + ' 은하옥을 받았습니다', 'gold');
         }
       }
     }
@@ -792,7 +792,7 @@
     if (!T) return;
     T.think = seatName(T.seats[T.turn]) + ' 생각 중…';
     paint();
-    var delay = 520 + rand(430);
+    var delay = 900 + rand(380);   // 🐢 AI 베팅 텀 상향
     timer(function () {
       var TT = M.T;
       if (!TT || TT.matchOver || TT.phase !== 'betting') return;
@@ -998,8 +998,8 @@
       '<div class="hm hm-lobby">' +
         '<div class="hm-hero">' +
           '<div class="hm-hero-top"><span class="hm-hero-sp">♠</span><span class="hm-hero-tx">TEXAS HOLD\'EM</span></div>' +
-          '<p class="hm-hero-sub">무료 입장 토너먼트 · 실제 홀덤 규칙 그대로 · 우승하면 💎 보석</p>' +
-          '<div class="hm-hero-gems">💎 <b>' + fmt(gems()) + '</b></div>' +
+          '<p class="hm-hero-sub">무료 입장 토너먼트 · 실제 홀덤 규칙 그대로 · 우승하면 <i class="jade" aria-hidden="true"></i> 은하옥</p>' +
+          '<div class="hm-hero-gems"><i class="jade" aria-hidden="true"></i> <b>' + fmt(gems()) + '</b></div>' +
         '</div>' +
         (B && B.statsHtml ? B.statsHtml('holdem') : '') +
         '<div class="hm-tables">' +
@@ -1014,7 +1014,7 @@
                 '<li>🎯 <b>' + c.sb + '/' + c.bb + '</b> 블라인드</li>' +
                 '<li>🃏 <b>' + c.hands + '</b>핸드</li>' +
               '</ul>' +
-              '<div class="hm-tc-foot"><span class="hm-tc-reward">🏆 우승 +' + c.reward + '💎</span>' +
+              '<div class="hm-tc-foot"><span class="hm-tc-reward">🏆 우승 +' + c.reward + '<i class="jade" aria-hidden="true"></i></span>' +
                 '<button class="hm-sit" type="button" data-table="' + c.id + '">앉기</button></div>' +
             '</div>';
           }).join('') +
@@ -1277,7 +1277,7 @@
           '<span class="hm-bt">' + T.cfg.emoji + ' ' + esc(T.cfg.name) + '</span>' +
           '<span class="hm-bi">핸드 <b>' + T.handNo + '</b>/' + T.cfg.hands + ' · 블라인드 ' + T.cfg.sb + '/' + T.cfg.bb + '</span>' +
           '<button class="hm-skinbtn hm-skinbtn-sm" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
-          '<span class="hm-br">🏆 우승 +' + T.cfg.reward + '💎</span>' +
+          '<span class="hm-br">🏆 우승 +' + T.cfg.reward + '<i class="jade" aria-hidden="true"></i></span>' +
         '</div>' +
         '<div class="hm-main">' +
           '<div class="hm-left">' +
@@ -1473,8 +1473,8 @@
           '<h3>' + (r.won ? '테이블 우승!' : (r.reason === 'bust' ? '탈락했어요' : '아쉽게 ' + r.place + '위')) + '</h3>' +
           '<p class="hm-res-sub">' + T.cfg.emoji + ' ' + esc(T.cfg.name) + ' · ' + r.hands + '핸드 · 최종 <b>' + fmt(r.chips) + '</b>칩</p>' +
           (r.reward > 0
-            ? '<div class="hm-res-reward">💎 +' + fmt(r.reward) + ' 보석 획득!</div>'
-            : '<div class="hm-res-noreward">' + (r.won ? '이미 이 테이블의 우승 보상을 받았어요' : '우승하면 💎 보석을 받아요') + '</div>') +
+            ? '<div class="hm-res-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(r.reward) + ' 은하옥 획득!</div>'
+            : '<div class="hm-res-noreward">' + (r.won ? '이미 이 테이블의 우승 보상을 받았어요' : '우승하면 <i class="jade" aria-hidden="true"></i> 은하옥을 받아요') + '</div>') +
           '<div class="hm-res-delta">시작 ' + fmt(r.start) + '칩 → ' + fmt(r.chips) + '칩 (' + (r.chips - r.start >= 0 ? '+' : '') + fmt(r.chips - r.start) + ')</div>' +
         '</div>' +
         '<ol class="hm-res-rank">' + ranked.map(function (s) {
@@ -1994,9 +1994,9 @@
           try { localStorage.setItem(lock, JSON.stringify(list)); } catch (e) {}
           reward = ONLINE_CFG.reward;
           if (B && B.addGems) B.addGems(reward);
-          var summary = '♠️ 텍사스 홀덤 온라인 방 우승 💎 +' + reward;
+          var summary = '♠️ 텍사스 홀덤 온라인 방 우승 <i class="jade" aria-hidden="true"></i> +' + reward;
           if (window.GachaLog) window.GachaLog('holdem', summary, null, { table: '온라인 방', hands: snap.handNo, gems: reward, place: me.place });
-          toast('🏆 온라인 방 우승! 💎 +' + fmt(reward) + ' 보석을 받았습니다', 'gold');
+          toast('🏆 온라인 방 우승! +' + fmt(reward) + ' 은하옥을 받았습니다', 'gold');
         }
       }
     }
@@ -2058,7 +2058,7 @@
           '<button class="hm-backbtn" type="button" data-act="room-leave">◀ 나가기</button>' +
           '<span class="hm-bt">🌐 온라인 홀덤 방</span>' +
           '<span class="hm-bi">참가 <b>' + N.players.length + '</b>/6' + (isHost ? ' · 방장' : '') + '</span>' +
-          (N.hostPid === N.pid ? '<span class="hm-br">🏆 우승 +' + ONLINE_CFG.reward + '💎</span>' : '') +
+          (N.hostPid === N.pid ? '<span class="hm-br">🏆 우승 +' + ONLINE_CFG.reward + '<i class="jade" aria-hidden="true"></i></span>' : '') +
         '</div>' +
         '<div class="hm-room-code"><span>방 코드</span><b>' + esc(N.code) + '</b>' +
           '<button type="button" data-act="copy-code">복사</button></div>' +

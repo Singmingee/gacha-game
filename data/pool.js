@@ -68,16 +68,16 @@
     costTen: 10,           // 10회 뽑기 티켓
     freeChargeTickets: 20, // 무료 충전 1회당 픽업 티켓
     freeChargeStdTickets: 20, // 무료 충전 1회당 상시 티켓
-    freeChargeGems: 1600,  // 무료 충전 1회당 보석
-    gemPerTicket: 160,     // 보석 160개 = 티켓 1장 (1,600개 = 10장) — 픽업/상시 공통
+    freeChargeGems: 1600,  // 무료 충전 1회당 은하옥
+    gemPerTicket: 160,     // 은하옥 160개 = 티켓 1장 (1,600개 = 10장) — 픽업/상시 공통
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
     startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
-    startGems: 0,          // 신규 가입 초기 보석 0개
+    startGems: 0,          // 신규 가입 초기 은하옥 0개
     stdCostTenBeginner: 7, // 🌌 상시 배너 초보 할인(첫 상시 SSS+ 획득 전) 10연차 티켓
     stdPityBeginner: 50,   // 🌌 상시 배너 초보 천장(첫 상시 SSS+ 획득 전) 50뽑
     cardCap: 200,          // 📦 보유 카드 총 장수 상한 (중복 포함) — 넘으면 뽑기 불가
     enhanceMax: 10,        // ⚡ 카드 강화 최대 레벨 (+10)
-    // ♻️ 등급별 카드 1장 분해 보상 (💎)
+    // ♻️ 등급별 카드 1장 분해 보상 (<i class="jade" aria-hidden="true"></i>)
     dismantleGems: { 'E': 2, 'D': 4, 'C': 7, 'B': 10, 'A': 15, 'S': 25, 'SS': 45, 'SSS': 80, 'SSS+': 150 },
     cardArtDir: 'assets/cards/',
     // true 로 두면 assets/cards/<id>.(webp|png|jpg|jpeg) 파일을 자동 탐색합니다.

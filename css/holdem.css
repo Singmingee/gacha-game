@@ -610,3 +610,13 @@
 .hm-room-nm i { font-style: normal; font-size: 9px; color: #2a1f05; background: #efcb83; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
 .hm-room-seat { margin-left: auto; font-size: 10px; color: #8b9c92; }
 .hm-room-empty { padding: 12px; text-align: center; font-size: 11px; color: #8b9c92; }
+
+/* v3.28e — 🐢 홀덤 템포 완화: 생각 중 · 카드 플립 · 액션 팝 */
+.hm-bar, .hm-phase { animation: hmThink 1.6s ease-in-out infinite; }
+@keyframes hmThink { 0%, 100% { opacity: .75; } 50% { opacity: 1; text-shadow: 0 0 14px rgba(255, 220, 160, .75); } }
+.hm-community .hm-card, .hm-ch .hm-card, .hm-flip { animation: hmFlip .45s ease-out both; }
+@keyframes hmFlip {
+  from { transform: rotateY(88deg) scale(.94); opacity: .4; }
+  to { transform: rotateY(0) scale(1); opacity: 1; }
+}
+.hm-act, .hm-bet, .hm-tag, .hm-pot { animation: hmPop .4s cubic-bezier(.2, 1.5, .4, 1) both; }
