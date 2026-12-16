@@ -1502,7 +1502,7 @@
           handName: mine ? (myHand ? myHand.name : '') : (q.h || ''),
           note: q.note || '', win: q.w || 0, mine: mine,
           pick: -1, done: mine && sent, mineSent: sent,
-          raises: q.rs || 0, skin: mine ? (mySkinId() || q.sk || '') : (q.sk || '')
+          raises: q.rs || 0, skin: mine ? mySkinId() : (q.sk || '')
         };
       })
     };
