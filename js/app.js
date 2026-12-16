@@ -6855,12 +6855,26 @@
   }
 
   /* ── 관리자 통합 모달 (탭: 카드 편집 · 현재 픽업 · 새 카드 추가 · 충전 코드) ── */
+  function loadPatchNotes(force) {
+    if (!force && patchNotesLoaded) return Promise.resolve(patchNotesData);
+    return FB.get('/config/patchNotes').then(function (data) {
+      patchNotesData = data || null;
+      patchNotesLoaded = true;
+      renderPatchNotes();
+      return patchNotesData;
+    }, function () { patchNotesLoaded = true; return patchNotesData; });
+  }
+  var patchNotesLoaded = false;
+
   function openAdmin(tab) {
     if (!auth.user) { showGate(); return; }
     if (!isOwner()) { toast('관리자 편집은 Singmingee 계정 전용이에요.', 'warn'); return; }
     adminTab = tab || 'cards';
     if (adminTab === 'codes') codesCache = null;
-    if (adminTab === 'patchnotes') { pnDraft = null; pnMode = 'form'; }
+    if (adminTab === 'patchnotes') {
+      pnDraft = null; pnMode = 'form';
+      loadPatchNotes(true).catch(function () {});   // 최신 저장본부터 편집
+    }
     openModal('admin', '👑 관리자 편집', renderAdmin);
   }
 
@@ -7642,9 +7656,9 @@
       forms +
       '<p class="social-msg" id="pnMsg"></p>' +
       '<div class="pn-edit-actions">' +
-        '<button class="solid-btn" type="button" id="btnPnSave">💾 패치노트 저장</button>' +
+        '<button class="solid-btn pn-save-btn" type="button" id="btnPnSave" data-pn-save="1">💾 패치노트 저장</button>' +
         '<button class="ghost-btn" type="button" id="btnPnMode">' + (pnMode === 'text' ? '📋 표 편집으로 돌아가기' : '📝 텍스트로 한 번에 편집') + '</button>' +
-        '<button class="ghost-btn" type="button" id="btnPnReset"' + (hasCustom ? '' : ' disabled') + '>↩️ 기본값으로 초기화</button>' +
+        '<button class="ghost-btn" type="button" id="btnPnReset" data-pn-reset="1"' + (hasCustom ? '' : ' disabled') + '>↩️ 기본값으로 초기화</button>' +
       '</div>';
     var msgEl = $('#pnMsg', box);
 
@@ -7698,38 +7712,74 @@
       refreshAdminKeepScroll();
     });
 
-    $('#btnPnSave', box).addEventListener('click', function () {
-      if (pnMode === 'text') pnDraft = textToNotes($('#pnTextArea', box).value);
-      else pnSyncFromDom(box);
-      var clean = normalizePatchNotes(pnDraft);
-      if (!clean) { msgEl.textContent = '저장할 내용이 없어요. 버전을 1개 이상, 항목 제목이나 설명을 입력해 주세요.'; return; }
-      msgEl.textContent = '저장 중…';
-      FB.put('/config/patchNotes', clean).then(function () {
-        patchNotesData = clean;
-        pnDraft = pnClone(clean);
-        renderPatchNotes();
-        refreshAdminKeepScroll();
-        var m2 = $('#pnMsg'); if (m2) m2.textContent = '✅ 저장 완료 · 모든 사용자 화면에 즉시 반영됐어요.';
-        toast('📋 패치노트를 저장했어요. 모든 사용자 화면에 즉시 반영됩니다.', 'gold');
-      }, function () {
-        var m2 = $('#pnMsg'); if (m2) m2.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
-      });
-    });
+    /* 저장/초기화는 모달에 한 번만 걸어 둔 이벤트 위임(bind)이 처리합니다 — 다시 그려져도 유지 */
+    var saveBtn = $('#btnPnSave', box);
+    if (saveBtn) saveBtn.disabled = false;
+  }
 
-    $('#btnPnReset', box).addEventListener('click', function () {
-      if (!window.confirm('저장된 패치노트를 지우고 코드 기본값으로 되돌릴까요?')) return;
-      msgEl.textContent = '초기화 중…';
-      FB.del('/config/patchNotes').then(function () {
-        patchNotesData = null;
-        pnDraft = pnClone(DEFAULT_PATCH_NOTES);
-        pnMode = 'form';
-        renderPatchNotes();
-        refreshAdminKeepScroll();
-        var m2 = $('#pnMsg'); if (m2) m2.textContent = '↩️ 기본값으로 초기화됐어요.';
-        toast('↩️ 패치노트를 기본값으로 되돌렸어요.', 'gold');
-      }, function () {
-        var m2 = $('#pnMsg'); if (m2) m2.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.';
-      });
+  /** 📋 패치노트 저장 — Firebase 저장 → 서버 재조회 검증 → 화면 갱신 (실패 시 명확한 안내) */
+  function savePatchNotesNow() {
+    var body = modalBody;
+    if (!body || !pnDraft) return;
+    var box = $('#adminTabBody', body) || body;
+    if (pnMode === 'text') {
+      var ta = $('#pnTextArea', body);
+      if (ta) pnDraft = textToNotes(ta.value);
+    } else {
+      pnSyncFromDom(box);
+    }
+    var clean = normalizePatchNotes(pnDraft);
+    var msg = $('#pnMsg', body);
+    if (!clean) {
+      if (msg) msg.textContent = '저장할 내용이 없어요. 버전을 1개 이상, 항목 제목이나 설명을 입력해 주세요.';
+      toast('저장할 내용이 없어요. (버전 1개 이상 · 제목/설명 입력)', 'warn');
+      return;
+    }
+    if (msg) msg.textContent = '저장 중… (서버에 기록하고 다시 확인합니다)';
+    var btn = $('[data-pn-save]', body);
+    if (btn) btn.disabled = true;
+    FB.put('/config/patchNotes', clean).then(function () {
+      return FB.get('/config/patchNotes');       // ✅ 서버에 실제로 들어갔는지 재확인
+    }).then(function (saved) {
+      var norm = normalizePatchNotes(saved);
+      if (!norm) throw new Error('verify-failed');
+      patchNotesData = norm;
+      pnDraft = pnClone(norm);
+      pnMode = 'form';
+      renderPatchNotes();
+      refreshAdminKeepScroll();
+      var m2 = $('#pnMsg') || $('#pnMsg', body);
+      if (m2) m2.textContent = '✅ 저장 완료 — 서버 /gacha/config/patchNotes 에 기록됐어요. (새로고침해도 유지)';
+      toast('💾 패치노트를 저장했어요. 모든 사용자 화면에 즉시 반영됩니다.', 'gold');
+    }, function (err) {
+      console.warn('패치노트 저장 실패', err);
+      var m2 = $('#pnMsg') || $('#pnMsg', body);
+      if (m2) m2.textContent = '저장하지 못했어요. 서버 연결을 확인하고 다시 시도해 주세요.';
+      toast('패치노트를 저장하지 못했어요. 다시 시도해 주세요.', 'warn');
+    }).then(function () {
+      var b2 = $('[data-pn-save]', modalBody);
+      if (b2) b2.disabled = false;
+    });
+  }
+  function resetPatchNotesNow() {
+    if (!window.confirm('저장된 패치노트를 지우고 코드 기본값으로 되돌릴까요?')) return;
+    var msg = $('#pnMsg', modalBody);
+    if (msg) msg.textContent = '초기화 중…';
+    FB.del('/config/patchNotes').then(function () {
+      return FB.get('/config/patchNotes');
+    }).then(function (saved) {
+      if (normalizePatchNotes(saved)) throw new Error('reset-failed');
+      patchNotesData = null;
+      pnDraft = pnClone(DEFAULT_PATCH_NOTES);
+      pnMode = 'form';
+      renderPatchNotes();
+      refreshAdminKeepScroll();
+      var m2 = $('#pnMsg');
+      if (m2) m2.textContent = '↩️ 기본값으로 초기화됐어요.';
+      toast('↩️ 패치노트를 기본값으로 되돌렸어요.', 'gold');
+    }, function () {
+      var m2 = $('#pnMsg');
+      if (m2) m2.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.';
     });
   }
 
@@ -7815,6 +7865,13 @@
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
     bindTitleScreen();
+    /* 📋 패치노트 저장/초기화 — 다시 그려져도 살아남는 위임 방식 */
+    modalBody.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-pn-save]')) { savePatchNotesNow(); return; }
+      if (t.closest('[data-pn-reset]')) { resetPatchNotesNow(); return; }
+    });
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
       closeResults();
@@ -7887,6 +7944,21 @@
     },
     summon: Summon,
     openUserLog: function () { openUserLog(); },
+    patchNotes: function () { return getPatchNotes(); },
+    savePatchNotes: function (list) {
+      var clean = normalizePatchNotes(list);
+      if (!clean) return Promise.reject(new Error('empty'));
+      return FB.put('/config/patchNotes', clean).then(function () { return FB.get('/config/patchNotes'); }).then(function (v) {
+        patchNotesData = v; patchNotesLoaded = true; renderPatchNotes();
+        return normalizePatchNotes(v);
+      });
+    },
+    resetPatchNotes: function () {
+      return FB.del('/config/patchNotes').then(function () { return FB.get('/config/patchNotes'); }).then(function (v) {
+        patchNotesData = null; patchNotesLoaded = true; renderPatchNotes();
+        return v;
+      });
+    },
     mailbox: function (id) { openMailbox(id); },
     mails: function () { return myMails(); },
     mailState: function () { return mailState; },

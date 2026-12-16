@@ -3927,3 +3927,18 @@ body.title-on { overflow: hidden; }
   .hero-actions .ha-left { width: 100%; }
   .shop-btn { flex: 1 1 auto; justify-content: center; }
 }
+
+/* v3.28l — 📋 패치노트 편집: 저장 버튼을 스크롤해도 보이는 하단 고정 바로 */
+.pn-edit-actions {
+  position: sticky; bottom: -1px; z-index: 6;
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  margin-top: 10px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(255, 209, 102, .35);
+  background: linear-gradient(180deg, rgba(20, 24, 46, .92), rgba(10, 12, 24, .97));
+  box-shadow: 0 -10px 24px -18px #000, inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.pn-save-btn {
+  font-weight: 900; letter-spacing: .01em;
+  box-shadow: 0 10px 24px -14px rgba(255, 209, 102, .9);
+}
+.pn-save-btn:disabled { opacity: .6; }
