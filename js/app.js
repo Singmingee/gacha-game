@@ -491,7 +491,8 @@
     }
     var el = $('#bannerTimer');
     if (!el) return;
-    var end = Number(bannerEnds[curBanner]) || 0;
+    var endKey = curBanner === 'supprerun' ? 'supporterRerun' : curBanner;
+    var end = Number(bannerEnds[endKey]) || 0;
     if (!end) { niText(el, '⏳ 상시 진행 중'); el.classList.remove('is-end'); return; }
     var left = end - Date.now();
     if (left <= 0) { niText(el, '⏰ 종료됨'); el.classList.add('is-end'); return; }
@@ -504,21 +505,27 @@
     renderBannerTimer();
   }, 1000);
 
+  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (서포터 픽업 · 복각 포함) */
+  function pullFromCurrent(n) {
+    if (curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
+    doPull(n);
+  }
+
   function setBanner(b) {
     if (window.Sound) window.Sound.ui('banner');
-    curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter') ? b : 'pickup';
+    curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter' || b === 'supprerun') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
-    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter']].forEach(function (t) {
+    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter'], ['#tabSuppRerun', 'supprerun']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
       el.classList.toggle('is-on', curBanner === t[1]);
       el.setAttribute('aria-selected', curBanner === t[1] ? 'true' : 'false');
     });
+    var isSupMode = (curBanner === 'supporter' || curBanner === 'supprerun');
     var stage = $('#heroStage');
-    if (stage) stage.classList.toggle('is-supporter', curBanner === 'supporter');
+    if (stage) stage.classList.toggle('is-supporter', isSupMode);
     var sup = $('#supporterStage');
-    if (sup) sup.hidden = curBanner !== 'supporter';
-    if (curBanner === 'supporter') renderSupporterStage();
+    if (sup) sup.hidden = true;              /* 서포터도 일반 배너와 같은 무대를 씁니다 */
     renderBanner();
     renderStatus();
     renderBannerTimer();
@@ -555,15 +562,27 @@
       tsup.classList.toggle('is-open', !lockSup);
     }
     var supSubEl = $('#tabSupSub');
+    var supPick = E.supporterPickup ? E.supporterPickup() : null;
     if (supSubEl) {
       supSubEl.textContent = lockSup
         ? '광추 도약 · 준비 중'
-        : ('광추 도약 · ' + fmt(E.supporters().length) + '종');
+        : ('광추 픽업 · ' + (supPick ? supPick.name : (fmt(E.supporters().length) + '종')));
     }
+    /* ♻️ 서포터 복각 탭 */
+    var trr = $('#tabSuppRerun');
+    var supRerunList = E.supporterRerun ? E.supporterRerun() : [];
+    var lockSupR = lockSup || !supRerunList.length;
+    var lrr = $('#tabSupRerunLock'); if (lrr) lrr.hidden = !lockSupR;
+    if (trr) { trr.classList.toggle('is-locked', lockSupR); trr.classList.toggle('is-open', !lockSupR); }
+    var supRrSub = $('#tabSupRerunSub');
+    if (supRrSub) supRrSub.textContent = lockSup ? '광추 도약 · 준비 중' : (supRerunList.length ? ('복각 ' + supRerunList.length + '명 · 선택해서 뽑기') : '복각 서포터 미지정');
     var railFoot = $('#railFoot');
     if (railFoot) railFoot.hidden = !lockSup;
-    /* 🌠 전용 서포터 탭 — 무대는 supporterStage 가 담당 (배너 렌더 x) */
-    if (curBanner === 'supporter') { renderRerunPickRow(false); return; }
+    /* 🌠 서포터 픽업 · 서포터 복각 — 일반 배너와 같은 무대(heroStage)를 그대로 씁니다 */
+    if (curBanner === 'supporter' || curBanner === 'supprerun') {
+      renderSupporterBanner(curBanner === 'supprerun');
+      return;
+    }
     renderRerunPickRow(false);
     var ts = $('#tabStandard');
     if (ts) {
@@ -648,6 +667,95 @@
     if (titleOn) renderTitleScreen();
   }
 
+  /* ═════════════════════════════════════════════════════════════════
+   *  🌠 서포터 픽업 / ♻️ 서포터 복각 — 일반 캐릭터 픽업과 똑같은 무대 사용
+   *  · 왼쪽 카피(타이머·제목·설명·확률) + 오른쪽 아트 + 하단 1회/10회 버튼 + 복각 선택 카드
+   * ==================================================================== */
+  function renderSupporterBanner(isRerun) {
+    var hero = $('#heroArt');
+    var eyebrow = document.querySelector('.hero .eyebrow');
+    var factsEl = $('#heroFacts');
+    var titleEl = $('#bannerTitle');
+    var list = E.supporters ? E.supporters() : [];
+    var rerunList = E.supporterRerun ? E.supporterRerun() : [];
+    var pick = null;
+    if (isRerun) {
+      if (rerunList.length) {
+        for (var i = 0; i < rerunList.length; i++) {
+          if (rerunList[i].id === state.suppRerunPick) { pick = rerunList[i]; break; }
+        }
+        if (!pick) { pick = rerunList[0]; if (E.setSupporterRerunPick) E.setSupporterRerunPick(state, pick.id); }
+      }
+    } else {
+      pick = (E.supporterPickup && E.supporterPickup()) || list[0] || null;
+    }
+    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isRerun ? 'SUPPORTER RERUN · 광추 복각' : 'DESTINY SUPPORTER · 광추 픽업');
+    if (!list.length || !pick) {
+      titleEl.textContent = isRerun ? '서포터 복각' : '서포터 픽업';
+      titleEl.classList.remove('long');
+      $('#bannerSub').textContent = isRerun ? '복각 서포터 지정 대기 중' : '등록된 전용 서포터 대기 중';
+      niText($('#bannerNote'), isRerun
+        ? '관리자가 복각 서포터를 지정하면 열립니다. (👑 편집 → 전용 서포터에서 복각 최대 3명 지정)'
+        : '관리자가 전용 서포터를 등록하면 열립니다.');
+      if (factsEl) factsEl.innerHTML = '<li><b>0</b><span>등록 서포터</span></li><li><b>—</b><span>픽업 미지정</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>';
+      if (hero) hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('warp') + '</span><b>' + (isRerun ? 'RERUN SOON' : 'COMING SOON') + '</b><small>👑 편집 → 전용 서포터에서 지정할 수 있어요</small></div>';
+      var rp0 = $('#rerunPickRow'); if (rp0) { rp0.hidden = true; rp0.innerHTML = ''; }
+      renderBannerTimer();
+      return;
+    }
+    titleEl.textContent = pick.name;
+    titleEl.classList.toggle('long', pick.name.length > 8);
+    $('#bannerSub').textContent = (pick.sub || supTargetLabel(pick)) + ' — ' + pick.grade + (isRerun ? ' RERUN' : ' PICK UP');
+    niText($('#bannerNote'), isRerun
+      ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 서포터를 눌러 대상을 바꿀 수 있어요 · 그 아래 등급은 일반 카드'
+      : 'SSS+ 등장 시에만 전용 서포터 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드');
+    var hasOffSup = list.some(function (x) { return x.offBanner !== false; });
+    if (factsEl) factsEl.innerHTML =
+      '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '서포터 픽업') + '</span></li>' +
+      '<li><b>' + (hasOffSup ? '25' : '0') + '<span>%</span></b><span>픽뚫(상시)</span></li>' +
+      '<li><b>' + fmt(CFG.hardPity) + '</b><span>뽑 확정</span></li>';
+    if (hero) {
+      hero.innerHTML = '<div class="sup-hero">' + supArtHtml(pick, 'sup-hero-art') +
+        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 서포터' : ico('warp') + ' 픽업 서포터') + '</b>' +
+        supBonusChips(pick.bonus, 'hero') +
+        (pick.effect ? '<p class="sup-hero-effect">' + ico('warp') + ' ' + esc(pick.effect) + '</p>' : '') +
+      '</div>';
+    }
+    renderSupporterPickRow(isRerun ? rerunList : [], pick);
+    renderBannerTimer();
+  }
+
+  /** 서포터 복각 선택 카드 줄 — 캐릭터 복각(.rp-*)과 같은 모양 */
+  function renderSupporterPickRow(list, cur) {
+    var row = $('#rerunPickRow');
+    if (!row) return;
+    if (!list || !list.length) { row.hidden = true; row.innerHTML = ''; return; }
+    row.hidden = false;
+    row.innerHTML =
+      '<div class="rp-head"><b>' + ico('recycle') + ' 복각 서포터 선택</b>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 그 서포터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
+      '<div class="rp-row">' + list.map(function (x) {
+        var on = !!(cur && cur.id === x.id);
+        return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rpick="' + esc(x.id) + '">' +
+          '<span class="rp-art">' + supArtHtml(x, 'srr-art') + '</span>' +
+          '<span class="rp-tx"><b>' + esc(x.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 서포터 뽑기') + '</i></span>' +
+        '</button>';
+      }).join('') + '</div>';
+    $$('[data-sup-rpick]', row).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.supRpick;
+        if (!id) return;
+        state.suppRerunPick = id;
+        if (E.setSupporterRerunPick) E.setSupporterRerunPick(state, id);
+        saveState();
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        var sp = E.supporterById(id);
+        toast('복각 서포터: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 서포터!', 'gold');
+        renderBanner(); renderStatus();
+      });
+    });
+  }
+
   function stdHardPity() { return state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50); }
   function pullCostFor(n, banner) {
     if (banner === 'standard') return (n >= 10) ? (state.stdGotFirstSssPlus ? CFG.costTen : (CFG.stdCostTenBeginner || 7)) : CFG.costSingle;
@@ -661,24 +769,46 @@
   function renderStatus() {
     var isStd = curBanner === 'standard';
     var isRerun = curBanner === 'rerun';
-    var lock = (isStd && !stdOpen()) || (isRerun && !rerunOpen());
+    var isSupP = curBanner === 'supporter';
+    var isSupR = curBanner === 'supprerun';
+    var isSupMode = isSupP || isSupR;
+    var supRerunN = (E.supporterRerun ? E.supporterRerun().length : 0);
+    var lock = (isStd && !stdOpen()) || (isRerun && !rerunOpen())
+      || (isSupP && !E.supportersOpen()) || (isSupR && (!E.supportersOpen() || !supRerunN));
     var hard = isStd ? stdHardPity() : CFG.hardPity;
     /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📊 기록·통계에서만 확인 */
     var hintEl = $('#pityHint');
     if (hintEl) {
-      niText(hintEl, isStd
+      niText(hintEl, isSupMode
+        ? (lock ? (isSupR ? '복각 서포터 지정 대기 중' : '전용 서포터 등록 대기 중')
+          : (state.supGuaranteed
+            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 서포터' : '픽업 서포터') + ' (스택은 📊 기록)'
+            : 'SSS+ 등장 시에만 전용 서포터 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
+        : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
             : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📊 기록에서'))
         : (isRerun && lock ? '🔁 복각 캐릭터 지정 대기 중'
           : (state.guaranteed
             ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isRerun ? '복각' : '픽업') + ' (스택은 📊 기록)'
-            : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록')));
+            : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록'))));
     }
     var plabel = document.querySelector('.pity-label');
-    if (plabel) niText(plabel, isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
-      : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙'));
-    if (isStd) {
+    if (plabel) niText(plabel, isSupMode
+      ? (isSupR ? '서포터 복각 규칙 · 천장 공유' : '서포터 픽업 규칙 · SSS+ 한정')
+      : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
+        : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
+    if (isSupMode) {
+      $('#badgeFifty').classList.toggle('is-on', !state.supGuaranteed);
+      $('#badgeGuarantee').classList.toggle('is-on', !!state.supGuaranteed);
+      $('.badge-row').classList.toggle('is-guaranteed', !!state.supGuaranteed);
+      var bSup = $('#badgeStd');
+      if (bSup) {
+        bSup.hidden = false;
+        bSup.classList.toggle('is-on', !lock);
+        niText(bSup, isSupR ? '♻️ 복각 서포터 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 전용 서포터');
+      }
+    } else if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
       $('#badgeGuarantee').classList.remove('is-on');
       $('.badge-row').classList.remove('is-guaranteed');
@@ -707,8 +837,12 @@
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
     var c1 = $('#costPull1'), c10 = $('#costPull10');
-    if (c1) c1.innerHTML = (isStd ? '<i class="tick std" aria-hidden="true"></i>' : '<i class="tick pick" aria-hidden="true"></i>') + ' ' + CFG.costSingle;
-    if (c10) {
+    var tkCostIco = isSupMode ? SUPP_ICON : (isStd ? '<i class="tick std" aria-hidden="true"></i>' : '<i class="tick pick" aria-hidden="true"></i>');
+    if (c1) c1.innerHTML = tkCostIco + ' ' + CFG.costSingle;
+    if (c10 && isSupMode) {
+      c10.innerHTML = SUPP_ICON + ' ' + CFG.costTen;
+      c10.classList.remove('is-discount');
+    } else if (c10) {
       if (isStd && !state.stdGotFirstSssPlus) {
         c10.innerHTML = '<i class="tick std" aria-hidden="true"></i> ' + (CFG.stdCostTenBeginner || 7) + '장 · 초보 할인!';
         c10.classList.add('is-discount');
@@ -723,7 +857,12 @@
     var pb10 = $('#btnPull10');
     if (pb10) pb10.classList.toggle('is-beginner-deal', isStd && !state.stdGotFirstSssPlus && !lock);
 
-    var lm = $('#stdLockMsg'); if (lm) lm.hidden = !lock;
+    var lm = $('#stdLockMsg'); if (lm) {
+      lm.hidden = !lock;
+      if (lock) niText(lm, isSupR ? '복각 서포터가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
+        : (isSupP ? '등록된 전용 서포터가 아직 없어요. 관리자가 등록하면 열립니다.'
+          : '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.'));
+    }
     var pr = document.querySelector('.pull-row'); if (pr) pr.classList.toggle('is-locked', lock);
     // 상시 배너가 잠겨 있으면 버튼 비활성(티켓 낭비 방지), 아니면 티켓 부족 시 은하옥 교환 후 뽑기 가능하도록 활성 유지
     $('#btnPull1').disabled = lock;
@@ -11491,8 +11630,8 @@
 
   /* ── 이벤트 연결 ─────────────────────────────────────────────────────── */
   function bind() {
-    $('#btnPull1').addEventListener('click', function () { doPull(1); });
-    $('#btnPull10').addEventListener('click', function () { doPull(10); });
+    $('#btnPull1').addEventListener('click', function () { pullFromCurrent(1); });
+    $('#btnPull10').addEventListener('click', function () { pullFromCurrent(10); });
     var pullLogBtn = $('#btnPullLog');
     if (pullLogBtn) pullLogBtn.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }

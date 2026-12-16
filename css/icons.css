@@ -269,3 +269,28 @@
 .srr-art, .sp-art, .sr-art, .sr-artwrap, .sup-art, .sa-wrap, .sp-sup { position: relative; }
 .srr-art { display: inline-flex; overflow: hidden; }
 .srr-art .sa-img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── 🌠 서포터 픽업/복각 배너 — 일반 픽업과 같은 무대에 놓이는 아트 카드 ── */
+.hero-art .sup-hero {
+  position: relative; width: 100%; max-width: 340px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+.sup-hero-art {
+  width: 100%; max-width: 320px; aspect-ratio: 3 / 4; border-style: solid;
+  border-color: rgba(190, 165, 255, .55);
+  box-shadow: 0 26px 70px -34px #000, inset 0 0 70px -26px var(--g, rgba(180, 150, 255, .8));
+}
+.sup-hero-art .sa-img { object-fit: cover; }
+.sup-hero .rr-ribbon { top: 10px; }
+.sup-hero .sup-bonus { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+.sup-hero-effect {
+  margin: 2px 0 0; font-size: 11.5px; line-height: 1.45; text-align: center;
+  color: #e6dcff; opacity: .92;
+}
+/* 복각 선택 카드 안의 작은 서포터 썸네일 */
+.rp-art { position: relative; overflow: hidden; }
+.rp-art .srr-art { width: 100%; height: 100%; border-radius: inherit; }
+@media (max-width: 1024px) {
+  .hero-art .sup-hero { max-width: 260px; }
+  .sup-hero-art { max-width: 240px; }
+}
