@@ -1223,7 +1223,7 @@
   function renderTable() {
     var T = M.T;
     var root = M.root;
-    if (!T || !root) return;
+    if (!T || !root || !T.seats.length) return;
     var n = T.seats.length;
     layoutSeats(root);
 
@@ -1731,7 +1731,10 @@
     N.poll = setTimeout(function () {
       if (!N.code) return;
       var job = (N.mode === 'host') ? hostPoll() : guestPoll();
-      Promise.resolve(job).catch(function () {}).then(function () {
+      Promise.resolve(job).catch(function (e) {
+        N.err = 'net: ' + ((e && e.message) || e);
+        try { if (window.__errors) window.__errors.push('holdem ' + N.err); } catch (x) {}
+      }).then(function () {
         if (N.code) pollTick();
       });
     }, 1200);
@@ -1891,7 +1894,10 @@
     try { sig = JSON.stringify(snap); } catch (e) { sig = String(Date.now()); }
     if (!force && sig === N.lastSig) return;
     N.lastSig = sig;
-    orPut(roomPath(N.code) + '/state', snap).catch(function () { N.miss++; });
+    orPut(roomPath(N.code) + '/state', snap).catch(function (e) {
+      N.miss++;
+      try { if (window.__errors) window.__errors.push('sync: ' + ((e && e.message) || e)); } catch (x) {}
+    });
     T.seats.forEach(function (s) {
       if (!s.pid) return;
       var hs = s.cards.map(cardKey).join(',');
@@ -1903,7 +1909,7 @@
   }
 
   function applyOnlineState(snap, myCards) {
-    if (!snap || !snap.seats) return;
+    if (!snap || !snap.seats || !snap.seats.length) return;
     var prev = M.T;
     var myIdx = 0;
     var seats = snap.seats.map(function (d, i) {
@@ -2099,6 +2105,10 @@
     teardown: teardown,
     isActive: function () { return !!M.root; },
     /* 검증용 — 규칙 엔진 단위 테스트 · 상태 열람 */
+    debugNet: function () {
+      return { mode: N.mode, code: N.code, pid: N.pid, hostPid: N.hostPid, players: N.players.length,
+               view: M.view, err: N.err, miss: N.miss, status: N.status };
+    },
     debug: function () {
       return {
         view: M.view,
