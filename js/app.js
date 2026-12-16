@@ -370,50 +370,111 @@
   }
 
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
+  /* 배너 2종: 'pickup' ⭐ 픽업 뽑기(80천장/50:50/160확천) · 'standard' 🌌 상시 뽑기(픽뚫 풀 전용, stdPity 별도) */
+  var curBanner = 'pickup';
+  try { if (localStorage.getItem('ng_banner') === 'standard') curBanner = 'standard'; } catch (e) {}
+  function stdOpen() { return !!(E.offBannerList && E.offBannerList().length > 0); }
+  var STD_LOCK_MSG = '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.';
+
+  function setBanner(b) {
+    curBanner = (b === 'standard') ? 'standard' : 'pickup';
+    try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
+    var tp = $('#tabPickup'), ts = $('#tabStandard');
+    if (tp) { tp.classList.toggle('is-on', curBanner === 'pickup'); tp.setAttribute('aria-selected', curBanner === 'pickup' ? 'true' : 'false'); }
+    if (ts) { ts.classList.toggle('is-on', curBanner === 'standard'); ts.setAttribute('aria-selected', curBanner === 'standard' ? 'true' : 'false'); }
+    renderBanner();
+    renderStatus();
+  }
+
   function renderBanner() {
+    var hero = $('#heroArt');
+    var eyebrow = document.querySelector('.hero .eyebrow');
+    var factsEl = $('#heroFacts');
+    var titleEl = $('#bannerTitle');
+    var ts = $('#tabStandard');
+    if (ts) {
+      var lockTab = !stdOpen();
+      var lk = $('#tabStdLock'); if (lk) lk.hidden = !lockTab;
+      ts.classList.toggle('is-locked', lockTab);
+    }
+    if (curBanner === 'standard') {
+      var off = (E.offBannerList ? E.offBannerList() : []);
+      var open = off.length > 0;
+      var stdCard = open ? off[0] : null;
+      if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> STANDARD BANNER · 상시 뽑기';
+      titleEl.textContent = open ? '상시 뽑기 — 픽뚫(상시) 캐릭터' : '상시 뽑기';
+      titleEl.classList.toggle('long', titleEl.textContent.length > 8);
+      $('#bannerSub').textContent = open ? (stdCard.name + ' · ' + stdCard.grade + ' — 픽뚫(상시) 풀 전용') : '픽뚫(상시) 캐릭터 등록 대기 중';
+      $('#bannerNote').textContent = open
+        ? 'SSS+ 등장 시 오직 픽뚫(상시) 풀에 등록된 SSS+ 카드만 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 80뽑 천장)'
+        : STD_LOCK_MSG;
+      if (factsEl) factsEl.innerHTML = '<li><b>80</b><span>상시 뽑 천장</span></li><li><b>0</b><span>픽업 카드 등장</span></li><li><b>100<span>%</span></b><span>픽뚫 풀 전용</span></li>';
+      hero.innerHTML = '';
+      if (stdCard) hero.appendChild(buildCard(stdCard, {}));
+      else hero.innerHTML = '<div class="std-hero-lock"><span>🌌</span><b>COMING SOON</b><small>관리자가 픽뚫(상시) 풀에 SSS+ 카드를 추가하면 열립니다</small></div>';
+      return;
+    }
     var featured = (E.pickupCard && E.pickupCard()) ||
       E.POOL.filter(function (c) { return !c.deleted && c.id === BANNER.featuredId; })[0] ||
       E.POOL.filter(function (c) { return !c.deleted; })[0] || null;
     var title = featured ? featured.name : BANNER.title;
-    var titleEl = $('#bannerTitle');
+    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> LIMITED PICK-UP';
     titleEl.textContent = title;
     titleEl.classList.toggle('long', title.length > 8);
     $('#bannerSub').textContent = featured ? (featured.title + ' — ' + featured.grade + ' PICK UP') : BANNER.subtitle;
-    $('#bannerNote').textContent = BANNER.note;
-    var hero = $('#heroArt');
+    var hasOff = stdOpen();
+    $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
+    if (factsEl) factsEl.innerHTML = hasOff
+      ? '<li><b>80</b><span>뽑 천장</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>160</b><span>뽑 확천 보장</span></li>'
+      : '<li><b>80</b><span>뽑 천장</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
     hero.innerHTML = '';
     if (featured) hero.appendChild(buildCard(featured, {}));
   }
 
   function renderStatus() {
-    var pity = state.pity;
+    var isStd = curBanner === 'standard';
+    var lock = isStd && !stdOpen();
+    var pity = isStd ? (state.stdPity || 0) : state.pity;
     var hard = CFG.hardPity;
     $('#pityNow').textContent = pity;
     var fill = $('#pityFill');
     fill.style.width = Math.min(100, (pity / hard) * 100) + '%';
     $('#pityBar').setAttribute('aria-valuenow', pity);
-    $('#pityBar').classList.toggle('rising', pity >= CFG.softPityStart);
+    $('#pityBar').classList.toggle('rising', !lock && pity >= CFG.softPityStart);
 
     var rate = E.sssPlusRate(pity);
     $('#pityRate').textContent = 'SSS+ ' + rate.toFixed(2) + '%';
-    if (state.guaranteed) {
-      $('#pityHint').textContent = '확천 상태 · 다음 SSS+ 100% 픽업';
-    } else if (pity >= CFG.softPityStart) {
-      $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
+    var plabel = document.querySelector('.pity-label');
+    if (plabel) plabel.textContent = isStd ? '상시 천장 게이지' : '천장 게이지';
+    if (isStd) {
+      $('#pityHint').textContent = lock ? '상시(픽뚫) 캐릭터 등록 대기 중' :
+        (pity >= CFG.softPityStart ? '확률 상승 구간 · ' + (hard - pity) + '뽑 남음' : '다음 상시 SSS+ 까지 ' + (hard - pity) + '뽑');
+      $('#badgeFifty').classList.remove('is-on');
+      $('#badgeGuarantee').classList.remove('is-on');
+      $('.badge-row').classList.remove('is-guaranteed');
+      var bStd = $('#badgeStd'); if (bStd) { bStd.hidden = false; bStd.classList.toggle('is-on', !lock); }
     } else {
-      $('#pityHint').textContent = '다음 SSS+ 까지 ' + (hard - pity) + '뽑';
+      if (state.guaranteed) {
+        $('#pityHint').textContent = '확천 상태 · 다음 SSS+ 100% 픽업';
+      } else if (pity >= CFG.softPityStart) {
+        $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
+      } else {
+        $('#pityHint').textContent = '다음 SSS+ 까지 ' + (hard - pity) + '뽑';
+      }
+      $('#badgeFifty').classList.toggle('is-on', !state.guaranteed);
+      $('#badgeGuarantee').classList.toggle('is-on', !!state.guaranteed);
+      $('.badge-row').classList.toggle('is-guaranteed', !!state.guaranteed);
+      var bStd2 = $('#badgeStd'); if (bStd2) { bStd2.hidden = true; bStd2.classList.remove('is-on'); }
     }
-
-    $('#badgeFifty').classList.toggle('is-on', !state.guaranteed);
-    $('#badgeGuarantee').classList.toggle('is-on', !!state.guaranteed);
-    $('.badge-row').classList.toggle('is-guaranteed', !!state.guaranteed);
 
     $('#curTickets').textContent = fmt(state.tickets);
     $('#curGems').textContent = fmt(state.gems);
 
-    // 티켓이 부족해도 누르면 보석으로 부족분을 교환해 뽑을 수 있도록 버튼은 항상 활성화
-    $('#btnPull1').disabled = false;
-    $('#btnPull10').disabled = false;
+    var lm = $('#stdLockMsg'); if (lm) lm.hidden = !lock;
+    var pr = document.querySelector('.pull-row'); if (pr) pr.classList.toggle('is-locked', lock);
+    // 상시 배너가 잠겨 있으면 버튼 비활성(티켓 낭비 방지), 아니면 티켓 부족 시 보석 교환 후 뽑기 가능하도록 활성 유지
+    $('#btnPull1').disabled = lock;
+    $('#btnPull10').disabled = lock;
 
     renderRecent();
     renderMiniStats();
@@ -1009,6 +1070,11 @@
 
   function doPull(n) {
     if (pulling) return;
+    var banner = curBanner;
+    if (banner === 'standard' && !stdOpen()) {
+      toast(STD_LOCK_MSG, 'warn');
+      return;
+    }
     var cost = n === 1 ? CFG.costSingle : CFG.costTen;
     if (state.tickets < cost) {
       var shortfall = cost - state.tickets;
@@ -1031,7 +1097,13 @@
       }
     }
     pulling = true;
-    var res = E.pullMany(state, n);
+    var res = E.pullMany(state, n, undefined, banner);
+    if (res.error === 'STD_LOCKED') {
+      pulling = false;
+      toast(STD_LOCK_MSG, 'warn');
+      renderBanner(); renderStatus();
+      return;
+    }
     if (res.error || !res.results.length) {
       pulling = false;
       toast('뽑기를 진행할 수 없습니다.', 'warn');
@@ -1134,7 +1206,7 @@
 
       '<div class="rules">' +
         '<div class="rule"><h3>80뽑 천장 <em>반천장</em></h3><p>80회 안에 SSS+가 나오지 않으면 <b>80회째에 반드시 SSS+</b>가 등장합니다. SSS+를 획득하면 천장 카운터는 0으로 초기화됩니다.</p></div>' +
-        '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.</p></div>' +
+        '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. 🌌 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>160뽑 확천 <em>100%</em></h3><p>확천 상태에서는 다음 SSS+가 <b>100% 픽업</b>으로 확정됩니다. 따라서 최악의 경우에도 <b>최대 160뽑</b> 안에 픽업 SSS+를 획득합니다.</p></div>' +
       '</div>' +
 
@@ -2157,7 +2229,8 @@
       img: media,
       mediaType: mediaType,
       fit: fit === 'cover' ? null : fit,
-      custom: true
+      custom: true,
+      offBanner: false
     };
   }
 
@@ -2184,6 +2257,7 @@
       var o = cardOverrides[c.id];
       if (o && typeof o === 'object' && !Array.isArray(o)) {
         c.deleted = (o.deleted === true);
+        c.offBanner = (o.offBanner === true);
         c.grade = ORDER.indexOf(o.grade) >= 0 ? o.grade : d.grade;
         c.name = (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 30) : d.name;
         c.title = (typeof o.title === 'string') ? o.title.trim().slice(0, 60) : d.title;
@@ -2194,7 +2268,7 @@
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
       } else {
-        c.deleted = false; c.grade = d.grade; c.name = d.name; c.title = d.title;
+        c.deleted = false; c.offBanner = false; c.grade = d.grade; c.name = d.name; c.title = d.title;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
       }
     });
@@ -2676,6 +2750,9 @@
             (isPick
               ? '<span class="ce-pick is-on">⭐ 현재 픽업</span>'
               : '<button class="ghost-btn sm ce-pick" data-ce-pick="' + esc(c.id) + '" type="button">⭐ 현재 픽업으로 설정</button>') +
+            (c.grade === 'SSS+'
+              ? '<button class="ghost-btn sm ce-offb' + (c.offBanner ? ' is-on' : '') + '" data-ce-offb="' + esc(c.id) + '" type="button" title="켜면 이 카드가 SSS+ 픽뚫(상시) 풀에 포함됩니다. 끄면(기본) 현재 픽업만 등장.">🎲 픽뚫(상시) 풀 포함 ' + (c.offBanner ? 'ON' : 'OFF') + '</button>'
+              : '') +
           '</div>' +
           '<label class="ce-f ce-f-title">부제 · 설명<input data-ce-title="' + esc(c.id) + '" maxlength="48" value="' + esc(c.title) + '" /></label>' +
           '<div class="ce-img-row">' +
@@ -2707,7 +2784,7 @@
     }).join('');
 
     body.innerHTML =
-      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 이미지</b>를 편집하고, 필요 없는 카드는 <b>삭제(숨김)</b>할 수 있어요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 뽑기 풀 · 도감 · 배너에 즉시 반영돼요. 새 카드 추가는 <b>➕ 새 카드 추가</b> 탭에서! <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 이미지</b>를 편집하고, 필요 없는 카드는 <b>삭제(숨김)</b>할 수 있어요. <b>SSS+ 카드</b>의 <b>🎲 픽뚫(상시) 풀 포함</b>을 켠 카드만 SSS+ 등장 시 50% 픽뚫로 등장하며, 기본(OFF)에서는 <b>현재 픽업 SSS+ 카드만 100%</b> 등장해요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 뽑기 풀 · 도감 · 배너에 즉시 반영돼요. 새 카드 추가는 <b>➕ 새 카드 추가</b> 탭에서! <span class="ce-owner">👑 Singmingee 전용</span></div>' +
       '<div class="ce-toolbar">' +
         '<span class="ce-status">전체 <b>' + active.length + '</b>장 · 편집됨 <b>' + changed + '</b>장 · 숨김 <b>' + hidden.length + '</b>장</span>' +
         '<button class="ghost-btn sm" id="ceResetAll" type="button"' + (Object.keys(cardOverrides || {}).length ? '' : ' disabled') + '>전체 기본값 복원</button>' +
@@ -2732,15 +2809,17 @@
       var title = opts && opts.title !== undefined ? opts.title : $('[data-ce-title="' + id + '"]', body).value.trim().slice(0, 48);
       var img = opts && opts.img !== undefined ? opts.img : ((typeof cur.img === 'string' && cur.img) ? cur.img : null);
       var fit = opts && opts.fit !== undefined ? opts.fit : ((typeof cur.img === 'string' && cur.img && cur.fit === 'contain') ? 'contain' : null);
+      var offBanner = (opts && opts.offBanner !== undefined) ? !!opts.offBanner : (cur.offBanner === true);
       var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
+      if (offBanner && grade === 'SSS+') rec.offBanner = true;
       return rec;
     }
 
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && !rec.offBanner);
       var op;
       if (isDefault) {
         delete cardOverrides[id];
@@ -2803,6 +2882,19 @@
     $$('[data-ce-pick]', body).forEach(function (b) {
       b.addEventListener('click', function () { changePickup(b.dataset.cePick, msg); });
     });
+    $$('[data-ce-offb]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceOffb;
+        var c = E.BY_ID[id];
+        if (!c) return;
+        if (c.grade !== 'SSS+') { msg.textContent = '픽뚫(상시) 풀은 SSS+ 등급 카드만 설정할 수 있어요.'; return; }
+        var next = !c.offBanner;
+        b.disabled = true;
+        commitOverride(id, buildRecord(id, { offBanner: next }), next
+          ? '🎲 "' + c.name + '" 카드를 픽뚫(상시) 풀에 포함했어요. 이제 SSS+ 등장 시 50% 확률로 픽뚫이 나올 수 있어요.'
+          : '🎲 "' + c.name + '" 카드를 픽뚫(상시) 풀에서 뺐어요.');
+      });
+    });
     $$('[data-ce-img]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var inp = $('[data-ce-file="' + b.dataset.ceImg + '"]', body);
@@ -2847,6 +2939,8 @@
   function bind() {
     $('#btnPull1').addEventListener('click', function () { doPull(1); });
     $('#btnPull10').addEventListener('click', function () { doPull(10); });
+    $('#tabPickup').addEventListener('click', function () { setBanner('pickup'); });
+    $('#tabStandard').addEventListener('click', function () { setBanner('standard'); });
     $('#btnCharge').addEventListener('click', function () {
       if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
       E.freeCharge(state);
@@ -3176,6 +3270,7 @@
   renderBanner();
   renderStatus();
   bind();
+  setBanner(curBanner);
   bindAuth();
   loadCardOverrides();
   subscribeCardOverrides();

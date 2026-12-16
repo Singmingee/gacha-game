@@ -44,6 +44,15 @@
     return true;
   }
 
+  /* 픽뚫(상시) 풀: 관리자가 각 SSS+ 카드에 offBanner:true 를 지정한 카드 중 현재 픽업 제외.
+   * 비어 있으면 SSS+ 는 100% 현재 픽업 카드만 등장! */
+  function offBannerList() {
+    var pc = pickupCard();
+    return (BY_GRADE['SSS+'] || []).filter(function (c) {
+      return !!c.offBanner && !c.deleted && (!pc || c.id !== pc.id);
+    });
+  }
+
   /** 현재 픽업 변경 (null 이면 풀의 featured 기본값으로) */
   function setPickup(id) {
     PICKUP_ID = id || null;
@@ -86,8 +95,9 @@
       version: 1,
       tickets: CFG.startTickets,
       gems: CFG.startGems,
-      pity: 0,                 // 마지막 SSS+ 이후 쌓인 뽑기 수
-      guaranteed: false,       // 확천 상태 (다음 SSS+ 100% 픽업)
+      pity: 0,                 // [픽업 배너] 마지막 SSS+ 이후 쌓인 뽑기 수
+      stdPity: 0,              // [상시 배너] 마지막 SSS+ 이후 쌓인 뽑기 수 (별도 관리)
+      guaranteed: false,       // [픽업 배너] 확천 상태 (다음 SSS+ 100% 픽업)
       totalPulls: 0,
       gradeCounts: counts,
       owned: {},               // { cardId: 획득 수 }
@@ -117,6 +127,9 @@
     });
     if (!Array.isArray(state.sssPlus)) state.sssPlus = [];
     if (!Array.isArray(state.history)) state.history = [];
+    if (typeof state.pity !== 'number' || !isFinite(state.pity) || state.pity < 0) state.pity = 0;
+    if (typeof state.stdPity !== 'number' || !isFinite(state.stdPity) || state.stdPity < 0) state.stdPity = 0;
+    if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
@@ -124,9 +137,11 @@
       var a = { sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0, offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0 };
       (state.sssPlus || []).forEach(function (e) {
         a.sssPlus += 1; a.cycleSum += e.cycle || 0;
-        if (e.guaranteed) a.guaranteed += 1;
-        else { a.fiftyAttempts += 1; if (e.featured) a.fiftyWins += 1; }
-        if (!e.featured) a.offrate += 1;
+        if (e.banner !== 'standard') {
+          if (e.guaranteed) a.guaranteed += 1;
+          else { a.fiftyAttempts += 1; if (e.featured) a.fiftyWins += 1; }
+          if (!e.featured) a.offrate += 1;
+        }
         if (e.fromPity) a.pity += 1;
         a.best = a.best ? Math.min(a.best, e.cycle) : e.cycle;
         a.worst = Math.max(a.worst, e.cycle || 0);
@@ -184,45 +199,58 @@
    * 1회 뽑기.
    * @returns {object} 결과 카드 정보
    */
-  function pullOnce(state, rng) {
+  function pullOnce(state, rng, banner) {
     rng = rng || Math.random;
-    if (state.tickets < CFG.costSingle) return { error: 'NO_TICKET' };
+    var isStd = banner === 'standard';
+    if (!state || state.tickets < CFG.costSingle) return { error: 'NO_TICKET' };
+    // 상시 배너: 픽뚫(상시) 풀에 SSS+ 카드가 0장이면 잠금 (티켓 소모 없음)
+    if (isStd && !offBannerList().length) return { error: 'STD_LOCKED' };
 
     state.tickets -= CFG.costSingle;
-    state.pity += 1;
+    if (isStd) state.stdPity = (state.stdPity || 0) + 1;
+    else state.pity += 1;
     state.totalPulls += 1;
 
-    var before = state.pity - 1;                   // 이번 뽑기 전 누적 천장
-    var forcedByPity = before + 1 >= CFG.hardPity; // 80회째 강제
+    var before = (isStd ? state.stdPity : state.pity) - 1;   // 이번 뽑기 전 누적 천장
+    var forcedByPity = before + 1 >= CFG.hardPity;           // 80회째 강제
     var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng);
     // 그 등급에 카드가 0장이면(관리자 편집 등) 활성 등급으로 안전하게 대체
     if (!BY_GRADE[grade] || !BY_GRADE[grade].length) {
       var alt = fallbackGrade(rng);
       if (alt) grade = alt;
     }
+    // 상시 배너의 SSS+ 는 픽뚫(상시) 풀에서만 — 풀이 비어 있으면 SSS+ 대신 활성 일반 등급으로 대체
+    if (isStd && grade === 'SSS+' && !offBannerList().length) {
+      var altStd = fallbackGrade(rng);
+      if (altStd) grade = altStd;
+    }
 
     var card, featured = false, guaranteedUsed = false;
 
     if (grade === 'SSS+') {
+      var pc = pickupCard();
       var spList = gradeList('SSS+');
-      if (state.guaranteed) {
-        // 확천 : 무조건 픽업
+      var offList = offBannerList();
+      if (isStd) {
+        // 🌌 상시 배너 : '픽뚫(상시) 풀 포함'으로 켠 SSS+ 카드 중에서만 (현재 픽업 카드는 절대 X)
+        //   · 50:50 / 확천 없음, 픽업 배너의 확천 상태(state.guaranteed)에 영향 없음
+        featured = false;
+        card = pickFrom(offList, rng);
+      } else if (state.guaranteed) {
+        // 확천 : 무조건 현재 픽업
         guaranteedUsed = true;
         featured = true;
-        var pick = spList.filter(function (c) { return c.featured; });
-        card = pickFrom(pick.length ? pick : spList, rng);
-      } else if (rng() < CFG.fiftyFifty) {
-        // 반천장 승리 : 픽업
-        featured = true;
-        var win = spList.filter(function (c) { return c.featured; });
-        card = pickFrom(win.length ? win : spList, rng);
-      } else {
-        // 픽뚫 : 상시 SSS+ → 다음은 확천
-        var off = spList.filter(function (c) { return !c.featured; });
-        card = pickFrom(off.length ? off : spList, rng);
+        card = pc || pickFrom(spList, rng);
+      } else if (offList.length && rng() >= CFG.fiftyFifty) {
+        // 픽뚫 : 관리자가 '픽뚫(상시) 풀 포함'으로 켠 SSS+ 카드 중에서 → 다음은 확천
+        card = pickFrom(offList, rng);
         state.guaranteed = true;
+      } else {
+        // 픽업 : 현재 픽업 카드 (픽뚫 풀이 0장이면 SSS+ 는 100% 현재 픽업만 등장)
+        featured = true;
+        card = pc || pickFrom(spList, rng);
       }
-      if (featured) state.guaranteed = false;      // 픽업 획득 → 확천 해제
+      if (!isStd && featured) state.guaranteed = false;      // 픽업 획득 → 확천 해제
     } else {
       card = pickFrom(gradeList(grade), rng);
     }
@@ -240,6 +268,7 @@
       grade: grade,
       featured: !!featured,
       guaranteed: !!guaranteedUsed,
+      banner: isStd ? 'standard' : 'pickup',
       fromPity: !!forcedByPity,
       cycle: state.pity,             // 이 SSS+ 까지 걸린 뽑기 수
       isNew: prev === 0,
@@ -251,12 +280,14 @@
       var agg = state.agg;
       agg.sssPlus += 1;
       agg.cycleSum += result.cycle;
-      if (result.guaranteed) agg.guaranteed += 1;
-      else {
-        agg.fiftyAttempts += 1;
-        if (result.featured) agg.fiftyWins += 1;
+      if (!isStd) {
+        if (result.guaranteed) agg.guaranteed += 1;
+        else {
+          agg.fiftyAttempts += 1;
+          if (result.featured) agg.fiftyWins += 1;
+        }
+        if (!result.featured) agg.offrate += 1;
       }
-      if (!result.featured) agg.offrate += 1;
       if (result.fromPity) agg.pity += 1;
       agg.best = agg.best ? Math.min(agg.best, result.cycle) : result.cycle;
       agg.worst = Math.max(agg.worst, result.cycle);
@@ -265,16 +296,18 @@
         name: card.name,
         featured: result.featured,
         guaranteed: result.guaranteed,
+        banner: result.banner,
         fromPity: result.fromPity,
         cycle: result.cycle,
         index: result.index,
         t: result.t
       });
       if (state.sssPlus.length > 400) state.sssPlus = state.sssPlus.slice(-400);
-      state.pity = 0;                // SSS+ 획득 → 천장 리셋
+      if (isStd) state.stdPity = 0;  // 상시 배너 SSS+ 획득 → 상시 천장 리셋
+      else state.pity = 0;           // 픽업 배너 SSS+ 획득 → 픽업 천장 리셋
     }
 
-    state.history.push({ i: result.index, id: card.id, g: grade, f: result.featured, t: Date.now() });
+    state.history.push({ i: result.index, id: card.id, g: grade, f: result.featured, b: result.banner, t: Date.now() });
     if (state.history.length > 400) state.history = state.history.slice(-400);
     state.updatedAt = Date.now();
 
@@ -282,14 +315,15 @@
   }
 
   /** n회 뽑기 (티켓 부족하면 가능한 만큼만) */
-  function pullMany(state, n, rng) {
+  function pullMany(state, n, rng, banner) {
     rng = rng || Math.random;
     var results = [];
     var cost = CFG.costSingle * n;
+    if (banner === 'standard' && !offBannerList().length) return { error: 'STD_LOCKED', results: results };
     if (state.tickets < cost) return { error: 'NO_TICKET', results: results };
     for (var i = 0; i < n; i++) {
-      var r = pullOnce(state, rng);
-      if (r.error) break;
+      var r = pullOnce(state, rng, banner);
+      if (r.error) { if (!results.length) return { error: r.error, results: results }; break; }
       results.push(r);
     }
     return { results: results };
@@ -358,6 +392,7 @@
       totalCards: totalCards,
       perGrade: perGrade,
       currentPity: state.pity,
+      stdPity: state.stdPity || 0,
       guaranteed: !!state.guaranteed
     };
   }
@@ -397,6 +432,7 @@
     rebuild: rebuild,
     setPickup: setPickup,
     pickupCard: pickupCard,
+    offBannerList: offBannerList,
     sssPlusRate: sssPlusRate,
     rateTable: rateTable,
     rollGrade: rollGrade,
