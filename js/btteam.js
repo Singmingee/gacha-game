@@ -51,6 +51,10 @@
     support: { atk: '🛡️ 지원',   sub: '약한 피해 · 아군 전체 기 +6' },
     healer:  { atk: '💚 응급',   sub: '약한 피해 · 자신 HP 6% 회복' }
   };
+  var POS_KIT = {
+    support: { atk: '🛡️ 성운 수호', sub: '아군 보호막 · 공격 +8% · 기 +1', guard: '🎯 전술 수비', guardSub: '최저 HP 아군 피해 감소 · 보호막' },
+    healer:  { atk: '💚 응급 치료', sub: '최저 HP 아군 회복 · 기 +1', guard: '🕊️ 수호 기도', guardSub: '전체 지속 회복 · 피해 감소' }
+  };
   function posOf(a) { return (a && POS_ACTION[a.position]) ? a.position : 'dealer'; }
   function posLabel(a) {
     var k = posOf(a);
@@ -591,7 +595,8 @@
           ' · 🎯 대상 <b id="tbTargetTxt">' + esc(tgt ? tgt.name : '-') + '</b></span>' +
         '<span class="tb-spbar"><i style="width:' + Math.max(0, Math.min(100, a.sp)) + '%"></i><em>기 ' + Math.min(100, Math.floor(a.sp)) + '%</em></span>' +
         '<div class="tb-now-chips">' + statusChips(a) + '</div>' +
-        '<p class="tb-now-act"><b>' + POS_ACTION[posOf(a)].atk + '</b> ' + esc(POS_ACTION[posOf(a)].sub) + '</p>' +
+        '<p class="tb-now-act"><b>' + (POS_KIT[posOf(a)] ? POS_KIT[posOf(a)].atk : POS_ACTION[posOf(a)].atk) + '</b> ' +
+          esc(POS_KIT[posOf(a)] ? POS_KIT[posOf(a)].sub : POS_ACTION[posOf(a)].sub) + '</p>' +
       '</div>';
     var art = q('[data-nowart]');
     if (art) { art.innerHTML = ''; art.appendChild(B().buildCard(a.card, { enhance: a.enhance })); }
@@ -657,10 +662,7 @@
     var atk = q('#tbAtk'), guard = q('#tbGuard'), skill = q('#tbSkill'), sp = q('#tbSp');
     var lock = S.busy || S.over || !a || !a.alive;
     var posB = a ? posOf(a) : 'dealer';
-    var KIT = {
-      support: { atk: '🛡️ 성운 수호', sub: '아군 보호막 · 공격 +8% · 기 +1', guard: '🎯 전술 수비', guardSub: '최저 HP 아군 피해 감소 · 보호막' },
-      healer:  { atk: '💚 응급 치료', sub: '최저 HP 아군 회복 · 기 +1', guard: '🕊️ 수호 기도', guardSub: '전체 지속 회복 · 피해 감소' }
-    };
+    var KIT = POS_KIT;
     if (atk) {
       atk.disabled = lock;
       if (KIT[posB]) atk.innerHTML = KIT[posB].atk + '<small>' + esc(KIT[posB].sub) + '</small>';
