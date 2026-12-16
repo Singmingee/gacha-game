@@ -57,11 +57,15 @@
     guaranteePulls: 160,   // 픽뚫 1회 이후 최대 160뽑 안에 픽업 확정
     costSingle: 1,         // 1회 뽑기 티켓
     costTen: 10,           // 10회 뽑기 티켓
-    freeChargeTickets: 20, // 무료 충전 1회당 티켓
+    freeChargeTickets: 20, // 무료 충전 1회당 픽업 티켓
+    freeChargeStdTickets: 20, // 무료 충전 1회당 상시 티켓
     freeChargeGems: 1600,  // 무료 충전 1회당 보석
-    gemPerTicket: 160,     // 보석 160개 = 티켓 1장 (1,600개 = 10장)
-    startTickets: 0,       // 신규 가입 초기 티켓 0장
-    startGems: 3200,       // 신규 가입 초기 보석 3,200개
+    gemPerTicket: 160,     // 보석 160개 = 티켓 1장 (1,600개 = 10장) — 픽업/상시 공통
+    startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
+    startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
+    startGems: 0,          // 신규 가입 초기 보석 0개
+    stdCostTenBeginner: 7, // 🌌 상시 배너 초보 할인(첫 상시 SSS+ 획득 전) 10연차 티켓
+    stdPityBeginner: 50,   // 🌌 상시 배너 초보 천장(첫 상시 SSS+ 획득 전) 50뽑
     cardArtDir: 'assets/cards/',
     // true 로 두면 assets/cards/<id>.(webp|png|jpg|jpeg) 파일을 자동 탐색합니다.
     // 기본값 false: 파일이 없을 때 404 요청을 만들지 않고 SVG 플레이스홀더를 씁니다.

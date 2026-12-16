@@ -69,14 +69,34 @@
 
   /* ── 확률 계산 ───────────────────────────────────────────────────────── */
 
-  /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%) */
-  function sssPlusRate(pity) {
-    if (pity + 1 >= CFG.hardPity) return 100;              // 80회째 = 확정
-    if (pity >= CFG.softPityStart) {                       // 소프트 천장
-      var steps = pity - CFG.softPityStart + 1;
+  /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%) — hard 생략 시 80뽑 기준 */
+  function sssPlusRate(pity, hard) {
+    hard = hard || CFG.hardPity;
+    var softStart = Math.max(1, hard - (CFG.hardPity - CFG.softPityStart));   // 80→72, 50→42
+    if (pity + 1 >= hard) return 100;                     // 천장 도달 = 확정
+    if (pity >= softStart) {                              // 소프트 천장
+      var steps = pity - softStart + 1;
       return Math.min(99, BASE['SSS+'] + CFG.softPityStep * steps);
     }
     return BASE['SSS+'];
+  }
+
+  /** 상시 배너 천장: 첫 SSS+ 획득 전에는 50뽑, 이후 80뽑 */
+  function stdHardPity(state) {
+    return (!state || state.stdGotFirstSssPlus) ? CFG.hardPity : (CFG.stdPityBeginner || 50);
+  }
+
+  /** 이번 뽑기의 티켓 비용 (상시 배너 첫 SSS+ 전 10연차는 7장 초보 할인) */
+  function pullCost(state, n, banner) {
+    if (banner === 'standard' && n >= 10 && !(state && state.stdGotFirstSssPlus)) {
+      return CFG.stdCostTenBeginner || 7;
+    }
+    return n >= 10 ? CFG.costTen : CFG.costSingle;
+  }
+
+  /** 배너별 티켓 잔액 */
+  function ticketBalance(state, banner) {
+    return banner === 'standard' ? ((state && state.stdTickets) || 0) : ((state && state.tickets) || 0);
   }
 
   /** 확률표(모달)용: 기본 확률 + 천장 구간별 SSS+ 확률 */
@@ -93,11 +113,14 @@
     ORDER.forEach(function (g) { counts[g] = 0; });
     return {
       version: 1,
-      tickets: CFG.startTickets,
+      tickets: CFG.startTickets,                                // ⭐ 픽업 티켓
+      stdTickets: (CFG.startStdTickets != null ? CFG.startStdTickets : 30), // 🌌 상시 티켓
       gems: CFG.startGems,
       pity: 0,                 // [픽업 배너] 마지막 SSS+ 이후 쌓인 뽑기 수
       stdPity: 0,              // [상시 배너] 마지막 SSS+ 이후 쌓인 뽑기 수 (별도 관리)
+      stdGotFirstSssPlus: false, // 상시 배너에서 SSS+ 를 한 번도 못 얻었으면 true 가 되기 전까지 초보 할인(10연차 7장)+50뽑 천장
       guaranteed: false,       // [픽업 배너] 확천 상태 (다음 SSS+ 100% 픽업)
+      tutorialDone: false,     // 신규 유저 상시 뽑기 튜토리얼 완료 여부
       totalPulls: 0,
       gradeCounts: counts,
       owned: {},               // { cardId: 획득 수 }
@@ -129,6 +152,11 @@
     if (!Array.isArray(state.history)) state.history = [];
     if (typeof state.pity !== 'number' || !isFinite(state.pity) || state.pity < 0) state.pity = 0;
     if (typeof state.stdPity !== 'number' || !isFinite(state.stdPity) || state.stdPity < 0) state.stdPity = 0;
+    if (typeof state.stdTickets !== 'number' || !isFinite(state.stdTickets) || state.stdTickets < 0) state.stdTickets = 0;
+    if (typeof state.tickets !== 'number' || !isFinite(state.tickets) || state.tickets < 0) state.tickets = 0;
+    if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
+    if (typeof state.stdGotFirstSssPlus !== 'boolean') state.stdGotFirstSssPlus = false;
+    if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
@@ -179,8 +207,8 @@
     return avail[avail.length - 1];
   }
 
-  function rollGrade(pity, rng) {
-    var pPlus = sssPlusRate(pity);
+  function rollGrade(pity, rng, hard) {
+    var pPlus = sssPlusRate(pity, hard);
     var r = rng() * 100;
     if (r < pPlus) return 'SSS+';
     // 남은 확률을 나머지 등급에 기본 비율대로 배분
@@ -199,21 +227,27 @@
    * 1회 뽑기.
    * @returns {object} 결과 카드 정보
    */
-  function pullOnce(state, rng, banner) {
+  function pullOnce(state, rng, banner, prepaid) {
     rng = rng || Math.random;
     var isStd = banner === 'standard';
-    if (!state || state.tickets < CFG.costSingle) return { error: 'NO_TICKET' };
+    if (!state) return { error: 'NO_TICKET' };
     // 상시 배너: 픽뚫(상시) 풀에 SSS+ 카드가 0장이면 잠금 (티켓 소모 없음)
     if (isStd && !offBannerList().length) return { error: 'STD_LOCKED' };
+    if (!prepaid) {
+      var bal = isStd ? (state.stdTickets || 0) : state.tickets;
+      if (bal < CFG.costSingle) return { error: 'NO_TICKET' };
+      if (isStd) state.stdTickets = bal - CFG.costSingle;
+      else state.tickets = bal - CFG.costSingle;
+    }
 
-    state.tickets -= CFG.costSingle;
     if (isStd) state.stdPity = (state.stdPity || 0) + 1;
     else state.pity += 1;
     state.totalPulls += 1;
 
+    var hard = isStd ? stdHardPity(state) : CFG.hardPity;    // 상시: 첫 SSS+ 전 50뽑 / 이후 80뽑
     var before = (isStd ? state.stdPity : state.pity) - 1;   // 이번 뽑기 전 누적 천장
-    var forcedByPity = before + 1 >= CFG.hardPity;           // 80회째 강제
-    var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng);
+    var forcedByPity = before + 1 >= hard;                   // 천장 도달 = 강제
+    var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng, hard);
     // 그 등급에 카드가 0장이면(관리자 편집 등) 활성 등급으로 안전하게 대체
     if (!BY_GRADE[grade] || !BY_GRADE[grade].length) {
       var alt = fallbackGrade(rng);
@@ -303,7 +337,7 @@
         t: result.t
       });
       if (state.sssPlus.length > 400) state.sssPlus = state.sssPlus.slice(-400);
-      if (isStd) state.stdPity = 0;  // 상시 배너 SSS+ 획득 → 상시 천장 리셋
+      if (isStd) { state.stdPity = 0; state.stdGotFirstSssPlus = true; }  // 상시 SSS+ 획득 → 상시 천장 리셋 + 초보 혜택 종료
       else state.pity = 0;           // 픽업 배너 SSS+ 획득 → 픽업 천장 리셋
     }
 
@@ -318,32 +352,41 @@
   function pullMany(state, n, rng, banner) {
     rng = rng || Math.random;
     var results = [];
-    var cost = CFG.costSingle * n;
     if (banner === 'standard' && !offBannerList().length) return { error: 'STD_LOCKED', results: results };
-    if (state.tickets < cost) return { error: 'NO_TICKET', results: results };
+    var cost = pullCost(state, n, banner);
+    var isStd = banner === 'standard';
+    var bal = isStd ? (state.stdTickets || 0) : state.tickets;
+    if (bal < cost) return { error: 'NO_TICKET', results: results };
+    if (isStd) state.stdTickets = bal - cost; else state.tickets = bal - cost;
     for (var i = 0; i < n; i++) {
-      var r = pullOnce(state, rng, banner);
-      if (r.error) { if (!results.length) return { error: r.error, results: results }; break; }
+      var r = pullOnce(state, rng, banner, true);
+      if (r.error) break;
       results.push(r);
     }
-    return { results: results };
+    if (!results.length) {
+      if (isStd) state.stdTickets = bal; else state.tickets = bal;   // 실패 시 전액 환불
+      return { error: 'NO_TICKET', results: results };
+    }
+    return { results: results, cost: cost };
   }
 
   /** 무료 충전 */
   function freeCharge(state) {
-    state.tickets += CFG.freeChargeTickets;
-    state.gems += CFG.freeChargeGems;
+    state.tickets = (state.tickets || 0) + CFG.freeChargeTickets;
+    state.stdTickets = (state.stdTickets || 0) + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets);
+    state.gems = (state.gems || 0) + CFG.freeChargeGems;
     state.charges += 1;
     state.updatedAt = Date.now();
     return state;
   }
 
-  /** 보석 → 티켓 교환 */
-  function exchange(state, tickets) {
+  /** 보석 → 티켓 교환 (kind: 'pickup' | 'standard') */
+  function exchange(state, tickets, kind) {
     var need = tickets * CFG.gemPerTicket;
     if (state.gems < need) return { error: 'NO_GEM' };
     state.gems -= need;
-    state.tickets += tickets;
+    if (kind === 'standard') state.stdTickets = (state.stdTickets || 0) + tickets;
+    else state.tickets = (state.tickets || 0) + tickets;
     state.updatedAt = Date.now();
     return { ok: true };
   }
@@ -393,6 +436,8 @@
       perGrade: perGrade,
       currentPity: state.pity,
       stdPity: state.stdPity || 0,
+      stdTickets: state.stdTickets || 0,
+      stdGotFirstSssPlus: !!state.stdGotFirstSssPlus,
       guaranteed: !!state.guaranteed
     };
   }
@@ -433,6 +478,9 @@
     setPickup: setPickup,
     pickupCard: pickupCard,
     offBannerList: offBannerList,
+    stdHardPity: stdHardPity,
+    pullCost: pullCost,
+    ticketBalance: ticketBalance,
     sssPlusRate: sssPlusRate,
     rateTable: rateTable,
     rollGrade: rollGrade,

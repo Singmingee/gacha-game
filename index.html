@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=9" />
+<link rel="stylesheet" href="css/style.css?v=10" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -158,7 +158,11 @@
       <div class="currency-row">
         <div class="cur cur-ticket">
           <span class="cur-icon">🎫</span>
-          <span class="cur-body"><i>티켓</i><b id="curTickets">160</b></span>
+          <span class="cur-body"><i>픽업 티켓</i><b id="curTickets">0</b></span>
+        </div>
+        <div class="cur cur-ticket std">
+          <span class="cur-icon">🌌</span>
+          <span class="cur-body"><i>상시 티켓</i><b id="curStdTickets">0</b></span>
         </div>
         <div class="cur cur-gem">
           <span class="cur-icon">💎</span>
@@ -177,12 +181,12 @@
       <div class="pull-row">
         <button class="pull-btn" id="btnPull1" type="button">
           <span class="pb-top">1회 뽑기</span>
-          <span class="pb-cost">🎫 1</span>
+          <span class="pb-cost" id="costPull1">🎫 1</span>
         </button>
         <button class="pull-btn primary" id="btnPull10" type="button">
           <span class="pb-shine" aria-hidden="true"></span>
           <span class="pb-top">10회 뽑기</span>
-          <span class="pb-cost">🎫 10</span>
+          <span class="pb-cost" id="costPull10">🎫 10</span>
         </button>
       </div>
       <p class="panel-foot">실제 결제가 없는 시뮬레이션입니다 · 기록은 내 계정(서버)에 자동 저장됩니다</p>
@@ -210,6 +214,24 @@
     </aside>
   </section>
 </main>
+
+<!-- ============================ 신규 유저 튜토리얼 ============================ -->
+<div class="tut-overlay" id="tutOverlay" hidden>
+  <div class="tut-dim"></div>
+  <div class="tut-card" id="tutCard" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <p class="tut-step">🎓 NEW PLAYER GUIDE · 신규 유저 튜토리얼</p>
+    <h3 id="tutTitle">🎁 신규 가입 축하! 상시 티켓 <b>30장</b>이 지급됐어요</h3>
+    <div class="tut-body">
+      <p>처음엔 <b>🌌 상시 뽑기</b> 배너에서 시작해요! 지금은 새 계정 전용 <b>초보 할인</b>이 적용돼요.</p>
+      <p class="tut-quote">“처음엔 7장으로 10연차! 50뽑 안에 SSS+ 확정!”</p>
+      <p class="tut-sub">10회 뽑기가 <b>7장 · 초보 할인!</b> · 상시 천장은 <b>50뽑</b>!<br>첫 상시 SSS+를 뽑고 나면 정상 요금(10장) · 80뽑 천장으로 바뀌어요.</p>
+    </div>
+    <div class="tut-actions">
+      <button class="ghost-btn" id="btnTutSkip" type="button">건너뛰기</button>
+      <button class="solid-btn" id="btnTutGo" type="button">🌌 상시 뽑기 10연차 하러 가기</button>
+    </div>
+  </div>
+</div>
 
 <!-- ============================ 뽑기 연출 ============================ -->
 <div class="summon" id="summon" hidden aria-hidden="true">
@@ -262,9 +284,9 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=8"></script>
-<script src="js/gacha.js?v=8"></script>
-<script src="js/fb.js?v=8"></script>
-<script src="js/app.js?v=8"></script>
+<script src="data/pool.js?v=10"></script>
+<script src="js/gacha.js?v=10"></script>
+<script src="js/fb.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

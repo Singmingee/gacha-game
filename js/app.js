@@ -431,32 +431,54 @@
     if (featured) hero.appendChild(buildCard(featured, {}));
   }
 
+  function stdHardPity() { return state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50); }
+  function pullCostFor(n, banner) {
+    if (banner === 'standard') return (n >= 10) ? (state.stdGotFirstSssPlus ? CFG.costTen : (CFG.stdCostTenBeginner || 7)) : CFG.costSingle;
+    return (n >= 10) ? CFG.costTen : CFG.costSingle;
+  }
+  function ticketBalanceFor(banner) { return banner === 'standard' ? (state.stdTickets || 0) : state.tickets; }
+
   function renderStatus() {
     var isStd = curBanner === 'standard';
     var lock = isStd && !stdOpen();
+    var hard = isStd ? stdHardPity() : CFG.hardPity;
     var pity = isStd ? (state.stdPity || 0) : state.pity;
-    var hard = CFG.hardPity;
     $('#pityNow').textContent = pity;
     var fill = $('#pityFill');
     fill.style.width = Math.min(100, (pity / hard) * 100) + '%';
+    $('#pityBar').setAttribute('aria-valuemax', String(hard));
     $('#pityBar').setAttribute('aria-valuenow', pity);
-    $('#pityBar').classList.toggle('rising', !lock && pity >= CFG.softPityStart);
+    $('#pityBar').classList.toggle('rising', !lock && pity >= Math.max(1, hard - (CFG.hardPity - CFG.softPityStart)));
+    var softMark = document.querySelector('.pity-soft');
+    if (softMark) {
+      var softStart = Math.max(1, hard - (CFG.hardPity - CFG.softPityStart));
+      softMark.style.left = ((softStart / hard) * 100).toFixed(1) + '%';
+      softMark.title = '소프트 천장 시작(' + softStart + '뽑)';
+    }
+    var cntEl = document.querySelector('.pity-count i'); if (cntEl) cntEl.textContent = '/ ' + hard + '뽑';
 
-    var rate = E.sssPlusRate(pity);
-    $('#pityRate').textContent = 'SSS+ ' + rate.toFixed(2) + '%';
+    var rate = E.sssPlusRate(pity, hard);
+    $('#pityRate').textContent = 'SSS+ ' + (rate >= 100 ? '100%' : rate.toFixed(2) + '%');
     var plabel = document.querySelector('.pity-label');
-    if (plabel) plabel.textContent = isStd ? '상시 천장 게이지' : '천장 게이지';
+    if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 게이지' : '상시 천장 게이지 · 초보 50뽑') : '천장 게이지';
     if (isStd) {
-      $('#pityHint').textContent = lock ? '상시(픽뚫) 캐릭터 등록 대기 중' :
-        (pity >= CFG.softPityStart ? '확률 상승 구간 · ' + (hard - pity) + '뽑 남음' : '다음 상시 SSS+ 까지 ' + (hard - pity) + '뽑');
+      if (lock) $('#pityHint').textContent = '상시(픽뚫) 캐릭터 등록 대기 중';
+      else if (!state.stdGotFirstSssPlus) $('#pityHint').textContent = '🌱 초보 천장 · ' + (hard - pity) + '뽑 뒤 SSS+ 확정';
+      else if (pity >= softStart) $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
+      else $('#pityHint').textContent = '다음 상시 SSS+ 까지 ' + (hard - pity) + '뽑';
       $('#badgeFifty').classList.remove('is-on');
       $('#badgeGuarantee').classList.remove('is-on');
       $('.badge-row').classList.remove('is-guaranteed');
-      var bStd = $('#badgeStd'); if (bStd) { bStd.hidden = false; bStd.classList.toggle('is-on', !lock); }
+      var bStd = $('#badgeStd');
+      if (bStd) {
+        bStd.hidden = false;
+        bStd.classList.toggle('is-on', !lock);
+        bStd.textContent = state.stdGotFirstSssPlus ? '🌌 상시(픽뚫) 풀 전용 · 현재 픽업 제외' : '🌱 초보 혜택 · 10연차 7장 · 50뽑 천장';
+      }
     } else {
       if (state.guaranteed) {
         $('#pityHint').textContent = '확천 상태 · 다음 SSS+ 100% 픽업';
-      } else if (pity >= CFG.softPityStart) {
+      } else if (pity >= softStart) {
         $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
       } else {
         $('#pityHint').textContent = '다음 SSS+ 까지 ' + (hard - pity) + '뽑';
@@ -467,14 +489,36 @@
       var bStd2 = $('#badgeStd'); if (bStd2) { bStd2.hidden = true; bStd2.classList.remove('is-on'); }
     }
 
+    // 재화 (픽업 티켓 / 상시 티켓 / 보석)
     $('#curTickets').textContent = fmt(state.tickets);
+    var stEl = $('#curStdTickets'); if (stEl) stEl.textContent = fmt(state.stdTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
+
+    // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
+    var c1 = $('#costPull1'), c10 = $('#costPull10');
+    if (c1) c1.textContent = isStd ? '🌌 ' + CFG.costSingle : '🎫 ' + CFG.costSingle;
+    if (c10) {
+      if (isStd && !state.stdGotFirstSssPlus) {
+        c10.textContent = '🌌 ' + (CFG.stdCostTenBeginner || 7) + '장 · 초보 할인!';
+        c10.classList.add('is-discount');
+      } else if (isStd) {
+        c10.textContent = '🌌 ' + CFG.costTen;
+        c10.classList.remove('is-discount');
+      } else {
+        c10.textContent = '🎫 ' + CFG.costTen;
+        c10.classList.remove('is-discount');
+      }
+    }
+    var pb10 = $('#btnPull10');
+    if (pb10) pb10.classList.toggle('is-beginner-deal', isStd && !state.stdGotFirstSssPlus && !lock);
 
     var lm = $('#stdLockMsg'); if (lm) lm.hidden = !lock;
     var pr = document.querySelector('.pull-row'); if (pr) pr.classList.toggle('is-locked', lock);
     // 상시 배너가 잠겨 있으면 버튼 비활성(티켓 낭비 방지), 아니면 티켓 부족 시 보석 교환 후 뽑기 가능하도록 활성 유지
     $('#btnPull1').disabled = lock;
     $('#btnPull10').disabled = lock;
+
+    if (typeof positionTutBubble === 'function') positionTutBubble();
 
     renderRecent();
     renderMiniStats();
@@ -1175,24 +1219,28 @@
       toast(STD_LOCK_MSG, 'warn');
       return;
     }
-    var cost = n === 1 ? CFG.costSingle : CFG.costTen;
-    if (state.tickets < cost) {
-      var shortfall = cost - state.tickets;
+    var cost = pullCostFor(n, banner);
+    var bal = ticketBalanceFor(banner);
+    var isStd = banner === 'standard';
+    var ticketName = isStd ? '상시 티켓' : '픽업 티켓';
+    var ticketIcon = isStd ? '🌌' : '🎫';
+    if (bal < cost) {
+      var shortfall = cost - bal;
       var gemNeed = shortfall * CFG.gemPerTicket;
       if (state.gems >= gemNeed) {
         var ok = window.confirm(
-          '티켓이 부족해요. (보유 🎫 ' + fmt(state.tickets) + '장 / ' + n + '회 뽑기 필요 🎫 ' + cost + '장)\n\n' +
-          '부족한 티켓 ' + shortfall + '장을 보석 ' + fmt(gemNeed) + '개로 교환해서 바로 ' + n + '회 뽑기를 진행할까요?\n' +
+          ticketName + '이(가) 부족해요. (보유 ' + ticketIcon + ' ' + fmt(bal) + '장 / ' + n + '회 뽑기 필요 ' + ticketIcon + ' ' + cost + '장' + (isStd && n >= 10 && !state.stdGotFirstSssPlus ? ' · 초보 할인 7장 적용' : '') + ')\n\n' +
+          '부족한 ' + ticketName + ' ' + shortfall + '장을 보석 ' + fmt(gemNeed) + '개로 교환해서 바로 ' + n + '회 뽑기를 진행할까요?\n' +
           '(보유 💎 ' + fmt(state.gems) + ' → 💎 ' + fmt(state.gems - gemNeed) + ')'
         );
         if (!ok) return;
-        var ex = E.exchange(state, shortfall);
+        var ex = E.exchange(state, shortfall, isStd ? 'standard' : 'pickup');
         if (ex.error) { toast('보석이 부족합니다.', 'warn'); return; }
         saveState();
         renderStatus();
-        toast('💎 ' + fmt(gemNeed) + ' → 🎫 ' + shortfall + '장 교환 후 뽑기를 시작합니다!', 'gold');
+        toast('💎 ' + fmt(gemNeed) + ' → ' + ticketIcon + ' ' + ticketName + ' ' + shortfall + '장 교환 후 뽑기를 시작합니다!', 'gold');
       } else {
-        toast('티켓이 부족해요. 🎫 ' + shortfall + '장 부족 (💎 ' + fmt(gemNeed) + ' 필요) · ' + (isOwner() ? '[무료 충전]' : '[🎟️ 충전 코드 입력]') + '으로 재화를 모아 보세요.', 'warn');
+        toast(ticketName + '이(가) 부족해요. ' + ticketIcon + ' ' + shortfall + '장 부족 (💎 ' + fmt(gemNeed) + ' 필요) · ' + (isOwner() ? '[무료 충전]' : '[🎟️ 충전 코드 입력]') + '으로 재화를 모아 보세요.', 'warn');
         return;
       }
     }
@@ -1211,6 +1259,15 @@
     }
     var results = res.results;
     var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
+
+    // 첫 뽑기 완료 → 튜토리얼 완료 처리
+    if (tutActive || !state.tutorialDone) {
+      state.tutorialDone = true;
+      var ov = $('#tutOverlay'); if (ov) ov.hidden = true;
+      var bub = $('#tutBubble'); if (bub) bub.hidden = true;
+      document.body.classList.remove('tut-on');
+      tutActive = false;
+    }
 
     saveState();
     renderStatus();
@@ -1314,7 +1371,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 💎 보석 3,200개로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (미니게임, 준비 중)]으로 재화를 얻습니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (미니게임, 준비 중)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -1560,7 +1617,7 @@
    *  · 코드는 /gacha/codes/{code} 에 저장, 사용 기록은 내 state.redeemedCodes 에 남음
    */
   var DEFAULT_CODES = {
-    'NEBULA-GIFT-2026': { tickets: 20, gems: 1600, label: '기본 충전 코드' }
+    'NEBULA-GIFT-2026': { tickets: 20, stdTickets: 10, gems: 1600, label: '기본 충전 코드' }
   };
   var codesCache = null;
 
@@ -1610,8 +1667,10 @@
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
             '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
-            '<div class="ps"><i>천장</i><b>' + fmt(state.pity) + '/80</b></div>' +
-            '<div class="ps"><i>🎫 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
+            '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/80</b></div>' +
+            '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? '80' : '50') + '</b></div>' +
+            '<div class="ps"><i>🎫 픽업 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
+            '<div class="ps"><i>🌌 상시 티켓</i><b>' + fmt(state.stdTickets || 0) + '</b></div>' +
             '<div class="ps"><i>💎 보석</i><b>' + fmt(state.gems) + '</b></div>' +
           '</div>' +
           '<div class="p-grades">' + gradeSummaryHTML(state) + '</div>' +
@@ -2037,37 +2096,50 @@
   }
 
   /* ── 보석 → 티켓 교환 모달 (1장 / 10장 / 최대 교환) ── */
+  var exKind = 'pickup';
   function renderExchange(body) {
     var per = CFG.gemPerTicket;
     var gems = state.gems || 0;
     var maxT = Math.floor(gems / per);
+    var isStd = exKind === 'standard';
+    var cur = isStd ? (state.stdTickets || 0) : state.tickets;
     var tenCost = per * CFG.costTen;
+    var ico = isStd ? '🌌' : '🎫';
+    var nm = isStd ? '상시' : '픽업';
     body.innerHTML =
       '<div class="ex-box">' +
+        '<div class="ex-kinds">' +
+          '<button class="ex-kind' + (!isStd ? ' is-on' : '') + '" data-exkind="pickup" type="button">🎫 픽업 티켓 교환</button>' +
+          '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">🌌 상시 티켓 교환</button>' +
+        '</div>' +
         '<div class="ex-top">' +
-          '<div class="ex-cur"><i>🎫 보유 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
+          '<div class="ex-cur"><i>' + ico + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
           '<span class="ex-arrow">⇄</span>' +
           '<div class="ex-cur"><i>💎 보유 보석</i><b>' + fmt(gems) + '</b></div>' +
         '</div>' +
-        '<p class="ex-rate">교환 비율 · <b>보석 ' + fmt(per) + '개 = 티켓 1장</b> · <b>보석 ' + fmt(tenCost) + '개 = 티켓 10장</b></p>' +
+        '<p class="ex-rate">교환 비율 · <b>보석 ' + fmt(per) + '개 = ' + nm + ' 티켓 1장</b> · <b>보석 ' + fmt(tenCost) + '개 = ' + nm + ' 티켓 10장</b></p>' +
         '<div class="ex-options">' +
-          '<button class="ex-opt" data-ex="1" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>🎫 1장</b><span>💎 ' + fmt(per) + '</span></button>' +
-          '<button class="ex-opt" data-ex="10" type="button"' + (maxT < 10 ? ' disabled' : '') + '><b>🎫 10장</b><span>💎 ' + fmt(tenCost) + '</span></button>' +
-          '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 보석으로 🎫 ' + fmt(maxT) + '장 · 💎 ' + fmt(maxT * per) + '</span></button>' +
+          '<button class="ex-opt" data-ex="1" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>' + ico + ' 1장</b><span>💎 ' + fmt(per) + '</span></button>' +
+          '<button class="ex-opt" data-ex="10" type="button"' + (maxT < 10 ? ' disabled' : '') + '><b>' + ico + ' 10장</b><span>💎 ' + fmt(tenCost) + '</span></button>' +
+          '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 보석으로 ' + ico + ' ' + fmt(maxT) + '장 · 💎 ' + fmt(maxT * per) + '</span></button>' +
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '보석이 부족해요. 충전 코드를 입력해 보석을 모아 보세요.' : '') + '</p>' +
-        '<p class="ex-note">티켓이 부족한 상태에서 뽑기를 누르면, 보유 보석이 충분할 때 부족분을 자동으로 교환할지 물어봐요.</p>' +
+        '<p class="ex-note">티켓이 부족한 상태에서 뽑기를 누르면, 보유 보석이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않는 별도 재화예요)</p>' +
       '</div>';
+    $$('[data-exkind]', body).forEach(function (b) {
+      b.addEventListener('click', function () { exKind = b.dataset.exkind === 'standard' ? 'standard' : 'pickup'; refreshModal(); });
+    });
     $$('[data-ex]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var n = b.dataset.ex === 'max' ? Math.floor(state.gems / per) : Number(b.dataset.ex);
         var msg = $('#exMsg', body);
         if (!n || n < 1) { msg.textContent = '보석이 부족해요.'; return; }
-        var r = E.exchange(state, n);
+        var kind = exKind;
+        var r = E.exchange(state, n, kind === 'standard' ? 'standard' : 'pickup');
         if (r.error) { msg.textContent = '보석이 부족합니다. (티켓 1장 = 💎 ' + fmt(per) + ')'; return; }
         saveState();
         renderStatus();
-        toast('💎 ' + fmt(n * per) + ' → 🎫 ' + fmt(n) + '장 교환 완료!', 'gold');
+        toast('💎 ' + fmt(n * per) + ' → ' + (kind === 'standard' ? '🌌 상시' : '🎫 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!', 'gold');
         refreshModal();
       });
     });
@@ -2112,13 +2184,15 @@
       if (rec.usedBy && rec.usedBy[auth.user.id]) throw '이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.';
       if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw '사용 기한이 지난 코드예요.';
       var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
+      var stdTickets = Math.max(0, Math.floor(Number(rec.stdTickets) || 0));
       var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
-      if (!tickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
+      if (!tickets && !stdTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
       var now = Date.now();
       state.tickets = (state.tickets || 0) + tickets;
+      state.stdTickets = (state.stdTickets || 0) + stdTickets;
       state.gems = (state.gems || 0) + gems;
       if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object') state.redeemedCodes = {};
-      state.redeemedCodes[code] = { t: now, tickets: tickets, gems: gems };
+      state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
       if (fromDb) {
@@ -2126,7 +2200,7 @@
         ub[auth.user.id] = now;
         FB.patchCode(code, { usedBy: ub }).catch(function () {});
       }
-      return { code: code, tickets: tickets, gems: gems, label: rec.label || '' };
+      return { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' };
     });
   }
 
@@ -2139,7 +2213,7 @@
         '<div class="redeem-head">' +
           '<span class="redeem-icon">🎟️</span>' +
           '<div><h3>충전 코드를 입력해 주세요</h3>' +
-          '<p>친구에게 받은 충전 코드를 넣으면 <b>티켓과 보석</b>이 즉시 충전되고 계정에 저장돼요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</p></div>' +
+          '<p>친구에게 받은 충전 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 보석</b>이 즉시 충전되고 계정에 저장돼요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</p></div>' +
         '</div>' +
         '<form class="redeem-form" id="redeemForm" novalidate>' +
           '<input id="redeemCode" class="redeem-input" maxlength="32" placeholder="예: NEB-ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
@@ -2149,7 +2223,7 @@
         (usedKeys.length ? '<h3 class="sub-h">내가 사용한 코드 <span class="cnt-pill">' + usedKeys.length + '</span></h3><div class="used-list">' +
           usedKeys.map(function (k) {
             var u = used[k] || {};
-            return '<div class="used-item"><b>' + esc(k) + '</b><span>🎫 +' + fmt(u.tickets) + ' · 💎 +' + fmt(u.gems) + '</span><i>' + esc(fmtAgo(u.t)) + '</i></div>';
+            return '<div class="used-item"><b>' + esc(k) + '</b><span>🎫 +' + fmt(u.tickets) + (u.stdTickets ? ' · 🌌 +' + fmt(u.stdTickets) : '') + ' · 💎 +' + fmt(u.gems) + '</span><i>' + esc(fmtAgo(u.t)) + '</i></div>';
           }).join('') + '</div>' : '') +
       '</div>';
     var form = $('#redeemForm', body);
@@ -2161,7 +2235,7 @@
       btn.disabled = true;
       redeemCode(inp.value).then(function (r) {
         btn.disabled = false;
-        toast('🎟️ 충전 완료! 🎫 +' + fmt(r.tickets) + ' · 💎 +' + fmt(r.gems), 'gold');
+        toast('🎟️ 충전 완료! 🎫 +' + fmt(r.tickets) + (r.stdTickets ? ' · 🌌 +' + fmt(r.stdTickets) : '') + ' · 💎 +' + fmt(r.gems), 'gold');
         refreshModal();
       }, function (err) {
         btn.disabled = false;
@@ -2208,7 +2282,7 @@
       var usedN = c.usedBy && typeof c.usedBy === 'object' ? Object.keys(c.usedBy).length : 0;
       return '<div class="code-item' + (c.active === false ? ' is-off' : '') + '">' +
         '<div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
-          '<span class="code-reward">🎫 ' + fmt(c.tickets) + ' · 💎 ' + fmt(c.gems) + '</span>' +
+          '<span class="code-reward">🎫 ' + fmt(c.tickets) + (c.stdTickets ? ' · 🌌 ' + fmt(c.stdTickets) : '') + ' · 💎 ' + fmt(c.gems) + '</span>' +
           '<i class="code-meta">' + usedN + '명 사용' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i></div>' +
         '<div class="code-btns">' +
           '<button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button>' +
@@ -2220,15 +2294,16 @@
     var defHtml = defKeys.map(function (k) {
       var d = DEFAULT_CODES[k];
       return '<div class="code-item default"><div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
-        '<span class="code-reward">🎫 ' + fmt(d.tickets) + ' · 💎 ' + fmt(d.gems) + '</span>' +
+        '<span class="code-reward">🎫 ' + fmt(d.tickets) + (d.stdTickets ? ' · 🌌 ' + fmt(d.stdTickets) : '') + ' · 💎 ' + fmt(d.gems) + '</span>' +
         '<i class="code-meta">' + esc(d.label || '기본 코드') + ' · 1인 1회</i></div>' +
         '<div class="code-btns"><button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button></div></div>';
     }).join('');
 
     body.innerHTML =
-      '<div class="codes-note">친구에게 나눠줄 <b>충전 코드</b>를 만들어요. 받은 사람은 <b>🎟️ 충전 코드 입력</b>에서 코드를 넣으면 티켓·보석을 즉시 받아요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</div>' +
+      '<div class="codes-note">친구에게 나눠줄 <b>충전 코드</b>를 만들어요. 받은 사람은 <b>🎟️ 충전 코드 입력</b>에서 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 보석</b>을 즉시 받아요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</div>' +
       '<form class="code-gen" id="codeGenForm" novalidate>' +
-        '<label>🎫 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
+        '<label>🎫 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
+        '<label>🌌 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>💎 보석 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
         '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
       '</form>' +
@@ -2241,18 +2316,19 @@
     $('#codeGenForm', body).addEventListener('submit', function (ev) {
       ev.preventDefault();
       var tickets = Math.floor(Number($('#genTickets', body).value));
+      var stdTickets = Math.floor(Number(($('#genStdTickets', body) || {}).value || 0));
       var gems = Math.floor(Number($('#genGems', body).value));
       var msg = $('#codeMsg', body), btn = $('#genBtn', body);
       msg.textContent = '';
-      if (!(tickets >= 0) || !(gems >= 0) || (tickets + gems <= 0)) { msg.textContent = '티켓과 보석을 0 이상으로 입력해 주세요. (둘 다 0은 안 돼요)'; return; }
-      if (tickets > 100000 || gems > 1000000) { msg.textContent = '한 번에 너무 큰 값이에요. (티켓 100,000 / 보석 1,000,000 이하)'; return; }
+      if (!(tickets >= 0) || !(stdTickets >= 0) || !(gems >= 0) || (tickets + stdTickets + gems <= 0)) { msg.textContent = '픽업 티켓 · 상시 티켓 · 보석을 0 이상으로 입력해 주세요. (셋 다 0은 안 돼요)'; return; }
+      if (tickets > 100000 || stdTickets > 100000 || gems > 1000000) { msg.textContent = '한 번에 너무 큰 값이에요. (티켓 각 100,000 / 보석 1,000,000 이하)'; return; }
       btn.disabled = true;
       var code = genCodeStr();
       var tries = 0;
       (function create() {
         FB.loadCode(code).then(function (existing) {
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
-          var rec = { code: code, tickets: tickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+          var rec = { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
           return FB.saveCode(code, rec).then(function () {
             codesCache = null;
             return loadCodes(true).then(function () {
@@ -3046,7 +3122,7 @@
       E.freeCharge(state);
       saveState();
       renderStatus();
-      toast('무료 충전 완료 · 🎫 ' + CFG.freeChargeTickets + ' · 💎 ' + fmt(CFG.freeChargeGems));
+      toast('무료 충전 완료 · 🎫 픽업 +' + CFG.freeChargeTickets + ' · 🌌 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 💎 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -3111,6 +3187,10 @@
     me: function () { return auth.user; },
     pull: function (n) { doPull(n || 1); },
     setTickets: function (n) { state.tickets = n; saveState(); renderStatus(); },
+    setStdTickets: function (n) { state.stdTickets = n; saveState(); renderStatus(); },
+    setStdPity: function (n) { state.stdPity = Math.max(0, n || 0); saveState(); renderStatus(); },
+    tutorial: function () { return { active: tutActive, done: !!state.tutorialDone }; },
+    finishTutorial: function () { finishTutorial(true); },
     setPity: function (n, guaranteed) {
       state.pity = Math.max(0, Math.min(CFG.hardPity - 1, n || 0));
       state.guaranteed = !!guaranteed;
@@ -3241,13 +3321,72 @@
     refreshSocial();
     updateFriendDot();
     if (!state.totalPulls && !state.charges && !Object.keys(state.owned || {}).length) {
-      setTimeout(function () {
-        var msg = '가입 축하! 💎 보석 ' + fmt(CFG.startGems) + '개' + (CFG.startTickets ? ' · 🎫 티켓 ' + fmt(CFG.startTickets) + '장' : '') + '가 지급되었습니다. ' + (CFG.startTickets ? '' : '[🎫 교환]에서 티켓으로 바꿔 ') + '뽑아 보세요!';
-        toast(msg);
-      }, 700);
+      // 신규 시작: 안내는 상시 뽑기 튜토리얼 오버레이에서 보여 줍니다
     } else {
-      toast(auth.user.nick + ' 님, 다시 오신 걸 환영해요! (' + fmt(state.tickets) + '🎫 · ' + fmt(state.gems) + '💎)', 'gold');
+      toast(auth.user.nick + ' 님, 다시 오신 걸 환영해요! (🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · ' + fmt(state.gems) + '💎)', 'gold');
     }
+    // 🎓 신규 유저 튜토리얼: 아직 뽑기 기록이 없고 튜토리얼을 안 봤다면 로그인 직후 안내
+    if (state.totalPulls === 0 && !state.tutorialDone) {
+      setTimeout(function () { startTutorial(); }, 700);
+    }
+  }
+
+  /* ── 신규 유저 상시 뽑기 튜토리얼 ─────────────────────────────────────── */
+  var tutActive = false;
+  function positionTutBubble() {
+    var bub = $('#tutBubble');
+    if (!bub || bub.hidden) return;
+    var btn = $('#btnPull10');
+    if (!btn) return;
+    var r = btn.getBoundingClientRect();
+    var bw = bub.offsetWidth || 250;
+    var left = r.left + r.width / 2 - bw / 2;
+    left = Math.max(10, Math.min((window.innerWidth || 360) - bw - 10, left));
+    bub.style.left = left + 'px';
+    bub.style.top = Math.max(8, r.top - (bub.offsetHeight || 84) - 12 + (window.scrollY || 0)) + 'px';
+  }
+  function startTutorial() {
+    if (!auth.user) return;
+    if (state.totalPulls !== 0 || state.tutorialDone) return;
+    var ov = $('#tutOverlay');
+    if (!ov) return;
+    setBanner('standard');                       // 자동으로 🌌 상시 뽑기 배너로 안내
+    ov.hidden = false;
+    tutActive = true;
+    document.body.classList.add('tut-on');
+    var bub = $('#tutBubble');
+    if (!bub) {
+      bub = document.createElement('div');
+      bub.id = 'tutBubble';
+      bub.className = 'tut-bubble';
+      bub.setAttribute('role', 'status');
+      bub.innerHTML = '<span class="tut-bub-spark" aria-hidden="true">✨</span><b>처음엔 7장으로 10연차!</b><span>50뽑 안에 SSS+ 확정!</span><i class="tut-bub-arrow" aria-hidden="true">▼</i>';
+      document.body.appendChild(bub);
+    }
+    bub.hidden = false;
+    positionTutBubble();
+    setTimeout(positionTutBubble, 120);
+    $('#btnTutSkip').onclick = function () {
+      finishTutorial(true);
+      toast('튜토리얼을 건너뛰었어요. 🌌 상시 뽑기는 상단 [🌌 상시 뽑기] 탭에서 언제든 이용할 수 있어요.');
+    };
+    $('#btnTutGo').onclick = function () {
+      ov.hidden = true;             // 오버레이만 닫고, 10회 뽑기 버튼 하이라이트·말풍선은 첫 뽑기까지 유지
+      var pr = document.querySelector('.pull-row');
+      if (pr && pr.scrollIntoView) { try { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { pr.scrollIntoView(); } }
+      setTimeout(positionTutBubble, 350);
+      setTimeout(positionTutBubble, 800);
+    };
+    window.addEventListener('resize', positionTutBubble);
+    window.addEventListener('scroll', positionTutBubble, true);
+  }
+  function finishTutorial(saveDone) {
+    tutActive = false;
+    var ov = $('#tutOverlay'); if (ov) ov.hidden = true;
+    var bub = $('#tutBubble'); if (bub) bub.hidden = true;
+    document.body.classList.remove('tut-on');
+    if (saveDone && state && !state.tutorialDone) { state.tutorialDone = true; saveState(); }
+    else if (state && !state.tutorialDone) { state.tutorialDone = true; saveState(); }
   }
 
   function signup(idRaw, pw, nick) {
