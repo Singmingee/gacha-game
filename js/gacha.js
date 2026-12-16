@@ -67,6 +67,7 @@
   /** 이 카드가 픽뚫(상시) 풀에 포함되는가 — 카드 기본값 + 관리자 오버라이드 */
   function offBannerFor(c) {
     if (!c) return false;
+    if (c.mediaType === 'video') return false;       // 🎬 동영상 카드(예: A2O Gay — sssp_vid_01)는 픽업 전용 · 픽뚫(상시) 풀 제외
     var o = overrideOf(c.id);
     if (o && o.offBanner === false) return false;   // 명시적 제외
     if (o && o.offBanner === true) return true;     // 명시적 포함

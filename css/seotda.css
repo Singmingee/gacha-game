@@ -571,6 +571,89 @@
 .sd-rv-btns { display: flex; gap: 8px; width: 100%; }
 .sd-rv-btns .sd-btn { flex: 1; }
 
+/* ── 🎨 카드 스킨 ─────────────────────────────────────────────────── */
+.sd-skinbar { display: flex; gap: 8px; }
+.sd-skinbtn {
+  height: 30px; padding: 0 12px; border-radius: 999px; max-width: 100%;
+  border: 1px solid rgba(255, 209, 102, .34); background: rgba(255, 209, 102, .1);
+  color: #ffe9b8; font-size: 11.5px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sd-skinbtn:hover { background: rgba(255, 209, 102, .2); }
+.sd-skinbtn.sd-mini { height: 26px; padding: 0 10px; font-size: 10.5px; }
+.sd-on-top .sd-skinbtn { margin-left: auto; }
+
+/* 스킨이 입혀진 화투패 — 월 숫자·월 이름·光/띠 배지 가독성 유지 */
+.sd-card.face.has-skin { background-size: cover; background-position: center; border-color: rgba(0, 0, 0, .55); }
+.sd-card.face.has-skin::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, .14) 46%, rgba(0, 0, 0, .58) 100%);
+}
+.sd-card.face.has-skin .sd-sheen { display: none; }
+.sd-card.face.has-skin .sd-num,
+.sd-card.face.has-skin .sd-mname,
+.sd-card.face.has-skin .sd-g,
+.sd-card.face.has-skin .sd-t { z-index: 2; }
+.sd-card.face.has-skin .sd-num { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 7px rgba(0, 0, 0, .85); }
+.sd-card.face.has-skin .sd-mname { color: #fff; opacity: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 5px rgba(0, 0, 0, .8); }
+.sd-card.face.has-skin .sd-g { box-shadow: 0 1px 4px rgba(0, 0, 0, .7), 0 0 0 1px rgba(0, 0, 0, .35); }
+.sd-card.face.has-skin .sd-t { background: rgba(0, 0, 0, .55); border-color: rgba(255, 255, 255, .5); }
+.sd-card.face.has-skin.is-gwang { box-shadow: 0 0 0 1px rgba(255, 226, 150, .7), 0 4px 14px rgba(255, 209, 102, .26); }
+
+.sd-card.back.has-skin { background-size: cover; background-position: center; border-color: rgba(255, 209, 102, .5); }
+.sd-card.back.has-skin::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, .12) 50%, rgba(0, 0, 0, .4));
+}
+.sd-card.back.has-skin i, .sd-card.back.has-skin b {
+  position: relative; z-index: 2; color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .85);
+}
+.sd-card.back.has-skin i { opacity: .96; }
+.sd-card.back.has-skin b { opacity: .85; }
+
+/* 스킨 픽커 */
+.sd-modal2 {
+  position: fixed; inset: 0; z-index: 130; display: grid; place-items: center;
+  background: rgba(4, 6, 14, .74); backdrop-filter: blur(4px); padding: 18px;
+}
+.sd-modal2-in {
+  width: min(420px, 100%); max-height: 84vh; overflow: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 15px; border-radius: 16px;
+  background: linear-gradient(160deg, #1a1d38, #0a0c18);
+  border: 1px solid rgba(255, 209, 102, .32);
+  box-shadow: 0 30px 70px -30px #000;
+}
+.sd-modal2-in.sd-sk-in { width: min(560px, 100%); }
+.sd-sk-head { font-size: 13px; font-weight: 900; color: #ffe9b8; }
+.sd-sk-note { font-size: 10.5px; line-height: 1.6; color: var(--dim); }
+.sd-sk-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+  max-height: 52vh; overflow: auto; padding: 2px;
+}
+@media (max-width: 520px) { .sd-sk-grid { grid-template-columns: repeat(3, 1fr); } }
+.sd-sk-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px 5px; border-radius: 11px; cursor: pointer;
+  border: 1px solid rgba(140, 160, 255, .14); background: rgba(255, 255, 255, .04);
+  color: #cfd6f5; font-size: 9.5px; overflow: hidden;
+}
+.sd-sk-cell.is-on {
+  border-color: rgba(255, 209, 102, .8);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, .5), 0 0 16px -6px rgba(255, 209, 102, .9);
+  background: rgba(255, 209, 102, .12);
+}
+.sd-sk-thumb {
+  width: 100%; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden;
+  background: #1a1730 center/cover no-repeat; display: grid; place-items: center;
+  font-size: 18px; color: rgba(255, 209, 102, .55); border: 1px solid rgba(0, 0, 0, .4);
+}
+.sd-sk-default { background: linear-gradient(160deg, #322a56, #17122c); }
+.sd-sk-g { font-size: 8px; font-weight: 900; color: var(--g, #8b7dff); }
+.sd-sk-cell i { font-size: 8.5px; color: #9aa0c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sd-sk-close { height: 32px; font-size: 12px; }
+
 /* ── 반응형 ────────────────────────────────────────────────────────── */
 @media (max-width: 720px) {
   .sd-mode { padding: 10px 11px; }

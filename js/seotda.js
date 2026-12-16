@@ -33,7 +33,7 @@
   var M = {
     root: null, view: 'lobby', G: null, net: null,
     timers: [], turnTimer: null, aiTimer: null,
-    onlineNick: '', ranksOpen: false, awarded: {}, result: null
+    onlineNick: '', ranksOpen: false, awarded: {}, result: null, skinOpen: false
   };
 
   /* ══════════════════ 공용 유틸 ══════════════════ */
@@ -67,6 +67,32 @@
   function nick() { return (B && B.nick) ? B.nick() : '플레이어'; }
   function sfx(fn) { try { if (window.Sound && typeof fn === 'function') fn(); } catch (e) {} }
   function ui(k) { sfx(function () { window.Sound.ui(k || 'tap'); }); }
+
+  /* ── 🎨 내 뽑기 카드 스킨 (섯다 전용 저장 키: seotdaBgCardId) ── */
+  function mySkinId() {
+    try { return (B && B.sdBgId) ? (B.sdBgId() || '') : ''; } catch (e) { return ''; }
+  }
+  function skinCard(id) {
+    if (!id) return null;
+    try { return (B && B.sdBgCard) ? B.sdBgCard(id) : null; } catch (e) { return null; }
+  }
+  function skinList() {
+    try { return (B && B.sdBgCards) ? (B.sdBgCards() || []) : []; } catch (e) { return []; }
+  }
+  function skinCss(id) {
+    var c = skinCard(id);
+    if (!c || !c.src || c.video) return '';
+    return ' background-image:url(' + JSON.stringify(c.src).replace(/^"|"$/g, '') + ');';
+  }
+  function aiSkinFor(list, used) {
+    if (!list || !list.length) return '';
+    var cand = list.filter(function (c) { return c.src && !used[c.id]; });
+    if (!cand.length) cand = list.filter(function (c) { return c.src; });
+    if (!cand.length) return '';
+    var pickId = cand[rnd(cand.length)].id;
+    used[pickId] = 1;
+    return pickId;
+  }
 
   function timer(fn, ms) {
     var id = setTimeout(function () {
@@ -142,13 +168,14 @@
   }
   function isPic(c) { return !!c && c.type !== 'tti'; }
 
-  /** 앞면 — 월별 그라데이션 + 월 숫자 + 광(1·3·8)·띠 표시 */
-  function faceHtml(c, cls) {
+  /** 앞면 — 월별 그라데이션 + 월 숫자 + 광(1·3·8)·띠 표시 (skinId 가 있으면 배경 사진 + 고대비 오버레이) */
+  function faceHtml(c, cls, skinId) {
     if (!c) return '<span class="sd-card empty' + (cls ? ' ' + cls : '') + '"></span>';
     var md = monthOf(c.month);
     var g = c.type === 'gwang';
-    return '<span class="sd-card face m' + c.month + (g ? ' is-gwang' : '') + (c.type === 'tti' ? ' is-tti' : '') + (cls ? ' ' + cls : '') + '"' +
-      ' style="--c1:' + md.c1 + ';--c2:' + md.c2 + '">' +
+    var sk = skinCss(skinId);
+    return '<span class="sd-card face m' + c.month + (g ? ' is-gwang' : '') + (c.type === 'tti' ? ' is-tti' : '') + (sk ? ' has-skin' : '') + (cls ? ' ' + cls : '') + '"' +
+      ' style="--c1:' + md.c1 + ';--c2:' + md.c2 + (sk ? ';' + sk : '') + '">' +
       '<i class="sd-sheen"></i>' +
       '<b class="sd-num">' + c.month + '</b>' +
       '<em class="sd-mname">' + md.name + '</em>' +
@@ -156,8 +183,10 @@
       (c.type === 'tti' ? '<u class="sd-t">띠</u>' : '') +
       '</span>';
   }
-  function backHtml(cls) {
-    return '<span class="sd-card back' + (cls ? ' ' + cls : '') + '"><i>섯</i><b>セ</b></span>';
+  function backHtml(cls, skinId) {
+    var sk = skinCss(skinId);
+    return '<span class="sd-card back' + (sk ? ' has-skin' : '') + (cls ? ' ' + cls : '') + '"' +
+      (sk ? ' style="' + sk + '"' : '') + '><i>섯</i><b>セ</b></span>';
   }
   function miniHtml(c) {
     var md = monthOf(c.month);
@@ -287,6 +316,7 @@
         idx: i,
         name: i === 0 ? nick() : base,
         id: nm && nm.id ? nm.id : '',
+        skin: (nm && typeof nm === 'object' && nm.skin) ? String(nm.skin).slice(0, 120) : '',
         human: !!nm && nm.human !== undefined ? !!nm.human : i === 0,
         chips: STACK, cards: [], pick: -1, flipped: false, showAll: false,
         bet: 0, total: 0, folded: false, allIn: false, out: false,
@@ -877,7 +907,7 @@
       status: status || n.status, gid: gid || n.gid || 0,
       createdAt: n.createdAt || (n.createdAt = Date.now()), updatedAt: Date.now(),
       playerCount: n.players.length,
-      players: n.players.map(function (p) { return { id: p.id, name: p.name, host: !!p.host }; }),
+      players: n.players.map(function (p) { return { id: p.id, name: p.name, host: !!p.host, skin: p.skin || '' }; }),
       lat: n.geo ? n.geo.lat : null, lng: n.geo ? n.geo.lng : null,
       publish: !!n.geo
     };
@@ -900,6 +930,7 @@
           cs: p.showAll ? p.cards : null,
           h: p.showAll && p.hand ? p.hand.name : '',
           note: p.showAll && p.hand ? p.hand.note : '',
+          sk: p.skin || '',
           act: p.act || '', w: p.win || 0, rs: p.raises || 0
         };
       }),
@@ -936,7 +967,7 @@
       n.geo = geo || null;
       n.hostName = onlineNick();
       n.createdAt = Date.now();
-      n.players = [{ id: n.pid, name: onlineNick(), host: true }];
+      n.players = [{ id: n.pid, name: onlineNick(), host: true, skin: mySkinId() }];
       n.myIndex = 0;
       n.state = null;
       n.seq = 0;
@@ -1009,7 +1040,7 @@
       if (n.players.length >= n.max) return;              // 가득 참 → 손님이 메타에서 확인
       if (n.status !== 'room' || (M.G && M.G.phase !== 'over')) return;
       var nm = String(msg.name || '친구').slice(0, 10);
-      n.players.push({ id: pid, name: nm, host: false });
+      n.players.push({ id: pid, name: nm, host: false, skin: String(msg.skin || '').slice(0, 120) });
       fbPut(roomPath(n.code) + '/meta', hostMeta(n.status, n.gid)).catch(function () {});
       if (M.view === 'room') renderRoom();
       ui('banner');
@@ -1018,6 +1049,15 @@
     }
     if (msg.t === 'leave') { if (pi > 0) hostDrop(pid, '방에서 나갔어요'); return; }
     if (pi <= 0) return;
+
+    if (msg.t === 'skin') {                       // 🎨 게스트가 스킨을 바꿈 → 좌석 정보·공개 상태에 반영
+      n.players[pi].skin = String(msg.skin || '').slice(0, 120);
+      if (M.G && M.G.players[pi]) M.G.players[pi].skin = n.players[pi].skin;
+      fbPut(roomPath(n.code) + '/meta', hostMeta(n.status, n.gid)).catch(function () {});
+      if (M.view === 'room') renderRoom();
+      if (M.G) hostBroadcast();
+      return;
+    }
 
     var G = M.G;
     if (!G) return;
@@ -1070,8 +1110,8 @@
     var gid = Date.now();
     n.gid = gid;
     n.status = 'playing';
-    var names = n.players.map(function (p) {
-      return { name: p.name, human: true, id: p.id };
+    var names = n.players.map(function (p, i) {
+      return { name: p.name, human: true, id: p.id, skin: p.skin || (i === 0 ? mySkinId() : '') };
     });
     M.G = newGame(names, { online: true, gid: gid, code: n.code });
     M.G.players[0].human = true;
@@ -1133,7 +1173,8 @@
       n.hostName = meta.hostName || '방장';
       n.myName = onlineNick();
       n.myIndex = list.length;
-      n.players = list.concat([{ id: n.pid, name: n.myName, host: false }]);
+      var list2 = list.map(function (p) { return { id: p.id, name: p.name, host: !!p.host, skin: p.skin || '' }; });
+      n.players = list2.concat([{ id: n.pid, name: n.myName, host: false, skin: mySkinId() }]);
       n.joinedAt = Date.now();
       n.status = 'room';
       n.gid = 0;
@@ -1142,7 +1183,7 @@
       n.lastHandKey = '';
       n.seq = 0;
       M.G = null;
-      return fbPut(roomPath(code) + '/inbox/' + n.pid + '/' + msgKey(), { t: 'join', name: n.myName }).then(function () {
+      return fbPut(roomPath(code) + '/inbox/' + n.pid + '/' + msgKey(), { t: 'join', name: n.myName, skin: mySkinId() }).then(function () {
         return fbPut(roomPath(code) + '/seen/' + n.pid, Date.now());
       });
     }).then(function () {
@@ -1202,7 +1243,7 @@
       fbGet(roomPath(n.code) + '/meta').then(function (meta) {
         if (!meta) { guestKicked('방장이 방을 닫았어요'); return; }
         var list = meta.players || [];
-        var sig = list.map(function (p) { return p.id + ':' + p.name; }).join('|');
+        var sig = list.map(function (p) { return p.id + ':' + p.name + ':' + (p.skin || ''); }).join('|');
         var changed = sig !== n.roomSig;
         n.roomSig = sig;
         n.players = list;
@@ -1301,6 +1342,7 @@
       fbDelBeacon(roomPath(n.code) + '/seen/' + n.pid);
     }
     var geo = n.geo, publish = n.publish, onlyNear = n.onlyNear;
+    M.skinOpen = false;
     M.net = null;
     net().geo = geo;
     net().publish = publish;
@@ -1421,7 +1463,7 @@
           handName: (mine || p.showAll) && h ? h.name : '',
           note: (mine || p.showAll) && h ? h.note : '',
           win: p.win || 0, mine: mine, pick: mine ? p.pick : -1, done: false,
-          raises: p.raises || 0
+          raises: p.raises || 0, skin: p.skin || ''
         };
       })
     };
@@ -1460,7 +1502,7 @@
           handName: mine ? (myHand ? myHand.name : '') : (q.h || ''),
           note: q.note || '', win: q.w || 0, mine: mine,
           pick: -1, done: mine && sent, mineSent: sent,
-          raises: q.rs || 0
+          raises: q.rs || 0, skin: mine ? (mySkinId() || q.sk || '') : (q.sk || '')
         };
       })
     };
@@ -1501,6 +1543,74 @@
     '</div>';
   }
 
+  /* ── 🎨 카드 스킨 픽커 ─────────────────── */
+  function skinPickerHtml() {
+    var cur = mySkinId();
+    var list = skinList();
+    var me = skinCard(cur);
+    var cells = '<button class="sd-sk-cell' + (!cur ? ' is-on' : '') + '" type="button" data-sk="">' +
+        '<span class="sd-sk-thumb sd-sk-default">🎴</span><b>기본 화투패</b></button>';
+    cells += list.map(function (c) {
+      var on = c.id === cur;
+      return '<button class="sd-sk-cell' + (on ? ' is-on' : '') + '" type="button" data-sk="' + esc(c.id) + '">' +
+        '<span class="sd-sk-thumb"' + (c.src ? ' style="background-image:url(' + esc(c.src) + ')"' : '') + '>' +
+          (!c.src ? esc(String(c.name || '?').slice(0, 1)) : '') + '</span>' +
+        '<b class="sd-sk-g" style="--g:' + esc(c.color || '#8b7dff') + '">' + esc(c.grade || '') + '</b>' +
+        '<i>' + esc(c.name || '') + '</i></button>';
+    }).join('');
+    return '<div class="sd-modal2" data-act="skin-close">' +
+      '<div class="sd-modal2-in sd-sk-in" data-stop="1">' +
+        '<div class="sd-sk-head">🎨 섯다 카드 스킨' + (me ? ' · ' + esc(me.name) : ' · 기본 화투패') + '</div>' +
+        '<p class="sd-sk-note">내가 뽑은 카드를 화투패 앞면·뒷면 배경으로 쓸 수 있어요. AI·온라인 상대에게도 내 스킨이 보입니다. (영상 카드는 사용할 수 없어요)</p>' +
+        '<div class="sd-sk-grid">' + (list.length ? cells : '<p class="sd-note">아직 보유한 카드가 없어요. 뽑기에서 카드를 모아 보세요!</p>') + '</div>' +
+        '<button class="sd-btn sd-sk-close" type="button" data-act="skin-close">닫기</button>' +
+      '</div></div>';
+  }
+
+  function onSkinPicked(id) {
+    try { if (B && B.sdSetBg) B.sdSetBg(id || null); } catch (e) {}
+    M.skinOpen = false;
+    ui('on');
+    var my = mySkinId();
+    var n = net();
+    if (n.mode === 'host' && n.code) {
+      if (n.players[0]) n.players[0].skin = my;
+      if (M.G && M.G.players[0]) M.G.players[0].skin = my;
+      fbPut(roomPath(n.code) + '/meta', hostMeta(n.status, n.gid)).catch(function () {});
+      if (M.G) hostBroadcast();
+    } else if (n.mode === 'guest' && n.code) {
+      if (n.players[n.myIndex]) n.players[n.myIndex].skin = my;
+      guestSend({ t: 'skin', skin: my });
+    }
+    paint();
+  }
+
+  function bindSkinUi(root) {
+    $$('[data-act="skin-open"]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        M.skinOpen = true; ui('tap'); paint();
+      });
+    });
+    if (!M.skinOpen) return;
+    $$('[data-sk]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        onSkinPicked(el.getAttribute('data-sk') || '');
+      });
+    });
+    $$('[data-stop]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    });
+    $$('[data-act="skin-close"]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!M.skinOpen) return;
+        M.skinOpen = false; paint();
+      });
+    });
+  }
+
   /* ── 로비 ─────────────────────────────────────────── */
   function renderLobby() {
     var root = M.root;
@@ -1512,12 +1622,14 @@
           '<p class="sd-hero-sub">화투 20장 · 2장 패방 · 공개 한 장으로 승부하는 단판 승부</p>' +
           '<div class="sd-hero-gem">💎 <b>' + fmt(gems()) + '</b></div>' +
           '<div class="sd-hero-cards">' +
-            faceHtml({ month: 8, type: 'gwang' }, 'sd-hc a') +
-            faceHtml({ month: 3, type: 'gwang' }, 'sd-hc b') +
-            faceHtml({ month: 7, type: 'tti' }, 'sd-hc c') +
+            faceHtml({ month: 8, type: 'gwang' }, 'sd-hc a', mySkinId()) +
+            faceHtml({ month: 3, type: 'gwang' }, 'sd-hc b', mySkinId()) +
+            faceHtml({ month: 7, type: 'tti' }, 'sd-hc c', mySkinId()) +
           '</div>' +
         '</div>' +
         (B && B.statsHtml ? B.statsHtml('seotda') : '') +
+        '<div class="sd-skinbar"><button class="sd-skinbtn" type="button" data-act="skin-open">🎨 카드 스킨' +
+          (skinCard(mySkinId()) ? ' · ' + esc(skinCard(mySkinId()).name) : '') + '</button></div>' +
         '<div class="sd-modes">' +
           [
             { n: 2, r: REWARD[2], d: '가벼운 한 판' },
@@ -1541,6 +1653,7 @@
         '</div>' +
         '<div class="sd-note">💡 입장료 없이 무제한 재도전! 칩을 모두 잃으면 다시 앉으면 됩니다. 한 판 승리 보상은 판마다 한 번씩 지급됩니다.</div>' +
         '<div class="sd-note sd-dim">입금 · 출금 · 상점 기능은 없어요. 순수하게 게임만 즐기는 테이블입니다.</div>' +
+        (M.skinOpen ? skinPickerHtml() : '') +
       '</div>';
 
     $$('[data-ai]', root).forEach(function (b) {
@@ -1553,6 +1666,7 @@
     if (go) go.addEventListener('click', function () { ui('tab'); M.view = 'online'; renderOnline(); loadNearby(); });
     var gt = $('[data-act="ranks"]', root);
     if (gt) gt.addEventListener('click', function () { M.ranksOpen = !M.ranksOpen; renderLobby(); });
+    bindSkinUi(root);
   }
 
   function startAi(n) {
@@ -1562,8 +1676,13 @@
     var pool = shuffle(AI_NAMES);
     for (var i = 1; i < n; i++) names.push({ name: pool[i - 1] || ('상대' + i), human: false });
     M.lastAi = n;
+    var sl = skinList(), used = {}, mySd = mySkinId();
+    if (mySd) used[mySd] = 1;
+    names[0].skin = mySd;
+    for (var si = 1; si < names.length; si++) names[si].skin = aiSkinFor(sl, used);
     M.G = newGame(names, { online: false, gid: Date.now() });
     M.ranksOpen = false;
+    M.skinOpen = false;
     M.view = 'table';
     startHand();
   }
@@ -1578,6 +1697,7 @@
         '<div class="sd-on-top">' +
           '<button class="sd-back" data-act="back" type="button">← 로비</button>' +
           '<b class="sd-on-title">🌐 섯다 온라인 대결</b>' +
+          '<button class="sd-mini sd-skinbtn" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
         '</div>' +
         '<div class="sd-on-box">' +
           '<label class="sd-field"><span>친구에게 보일 이름</span>' +
@@ -1609,6 +1729,7 @@
           '<label class="sd-check"><input type="checkbox" id="sdOnlyNear"' + (n.onlyNear ? ' checked' : '') + ' />' +
             '<span>5km 이내 공개 방만 보기</span></label>' +
         '</div>' +
+        (M.skinOpen ? skinPickerHtml() : '') +
       '</div>';
 
     var nameInput = $('#sdName', root);
@@ -1652,6 +1773,7 @@
     if (near) near.addEventListener('click', function () { ui('tap'); loadNearby(); });
     var back = $('[data-act="back"]', root);
     if (back) back.addEventListener('click', function () { M.view = 'lobby'; renderLobby(); });
+    bindSkinUi(root);
     fillNearbyBox();
   }
 
@@ -1702,6 +1824,7 @@
         '<div class="sd-on-top">' +
           '<button class="sd-back" data-act="leave" type="button">← 나가기</button>' +
           '<b class="sd-on-title">🎴 섯다 대기방</b>' +
+          '<button class="sd-mini sd-skinbtn" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
         '</div>' +
         '<div class="sd-code"><span>방 코드</span><b>' + esc(n.code) + '</b>' +
           '<button class="sd-mini" data-act="copy" type="button">복사</button></div>' +
@@ -1725,6 +1848,7 @@
                 (n.players.length < 2 ? '상대를 기다리는 중…' : '🎴 게임 시작 (' + n.players.length + '명)') + '</button>' +
             '</div>'
           : '<div class="sd-room-btns"><p class="sd-wait">방장이 시작하기를 기다리는 중…</p></div>') +
+        (M.skinOpen ? skinPickerHtml() : '') +
       '</div>';
 
     var copy = $('[data-act="copy"]', root);
@@ -1748,6 +1872,7 @@
       ui('tab');
       hostStart();
     });
+    bindSkinUi(root);
   }
 
   /* ── 테이블 ────────────────────────────────────────── */
@@ -1757,6 +1882,7 @@
   }
 
   function seatHtml(p, V) {
+    var skin = p.skin || '';
     var cls = ['sd-seat'];
     if (p.folded) cls.push('folded');
     if (p.out) cls.push('out');
@@ -1765,11 +1891,11 @@
 
     var cards = '';
     if (p.cards) {
-      cards = p.cards.map(function (c, i) { return faceHtml(c, 'sm' + (V.phase === 'showdown' ? ' pop' : '')); }).join('');
+      cards = p.cards.map(function (c, i) { return faceHtml(c, 'sm' + (V.phase === 'showdown' ? ' pop' : ''), skin); }).join('');
     } else if (p.revealed) {
-      cards = faceHtml(p.revealed, 'sm') + backHtml('sm');
+      cards = faceHtml(p.revealed, 'sm', skin) + backHtml('sm', skin);
     } else {
-      cards = backHtml('sm') + backHtml('sm');
+      cards = backHtml('sm', skin) + backHtml('sm', skin);
     }
 
     var tag = '';
@@ -1832,17 +1958,18 @@
         (me.note ? '<i>' + esc(me.note) + '</i>' : '') + '</span>';
     }
 
+    var mySkin = mySkinId();
     var myCards = '';
     if (me) {
       var cs = (me.cards && me.cards.length) ? me.cards : (n.hand && n.hand.length ? n.hand : []);
       myCards = cs.map(function (c, i) {
         if (revealMine) {
-          return '<button class="sd-pickbtn" data-pick="' + i + '" type="button">' + faceHtml(c, 'big') +
+          return '<button class="sd-pickbtn" data-pick="' + i + '" type="button">' + faceHtml(c, 'big', mySkin) +
             '<span class="sd-pickcover">이 카드 공개</span></button>';
         }
         var on = (me.pick === i && V.phase !== 'over') ? ' chosen' : '';
-        return faceHtml(c, 'big' + on);
-      }).join('') || (backHtml('big') + backHtml('big'));
+        return faceHtml(c, 'big' + on, mySkin);
+      }).join('') || (backHtml('big', mySkin) + backHtml('big', mySkin));
     }
 
     /* 베팅 버튼 */
@@ -1918,6 +2045,7 @@
           '<span class="sd-pill pot">🪙 판돈 <b>' + fmt(V.pot) + '</b></span>' +
           '<span class="sd-pill gem">💎 <b>' + fmt(gems()) + '</b></span>' +
           '<span class="sd-sp"></span>' +
+          '<button class="sd-mini sd-skinbtn" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
           '<button class="sd-mini" data-act="ranks" type="button">족보표</button>' +
           '<button class="sd-mini" data-act="leave" type="button">' + (V.online ? '나가기' : '나가기') + '</button>' +
         '</div>' +
@@ -1944,6 +2072,7 @@
         '<div class="sd-acts">' + actBtns + '</div>' +
         '<div class="sd-log">' + logLines + '</div>' +
         (M.ranksOpen ? ranksPanelHtml() : '') +
+        (M.skinOpen ? skinPickerHtml() : '') +
       '</div>';
 
     /* 이벤트 */
@@ -1996,6 +2125,7 @@
         }
       });
     });
+    bindSkinUi(root);
   }
 
   /* ── 결과 (칩 소진) ───────────────────────────────── */
@@ -2050,6 +2180,7 @@
     M.net = null;
     M.result = null;
     M.ranksOpen = false;
+    M.skinOpen = false;
     if (!M.root) return;
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
@@ -2079,6 +2210,7 @@
     M.net = null;
     M.G = null;
     M.root = null;
+    M.skinOpen = false;
     M.view = 'lobby';
   }
 

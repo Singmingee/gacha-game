@@ -4341,6 +4341,38 @@
       }
       return now;
     },
+    /* 🎨 섯다 카드 스킨 (state.seotdaBgCardId) */
+    sdBgId: function () {
+      var id = state.seotdaBgCardId;
+      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
+      if (E.BY_ID[id].mediaType === 'video') return '';      // 영상 카드는 섯다 화투패 배경에 쓸 수 없어요
+      return id;
+    },
+    sdBgCard: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      return c && !c.deleted ? bgCardInfo(c) : null;
+    },
+    sdBgCards: function () {
+      var owned = state.owned || {};
+      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id] && c.mediaType !== 'video'; })
+        .sort(function (a, b) {
+          var d = rank(b.grade) - rank(a.grade);
+          return d || String(a.name).localeCompare(String(b.name), 'ko');
+        })
+        .map(bgCardInfo);
+    },
+    sdSetBg: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      var before = state.seotdaBgCardId || '';
+      state.seotdaBgCardId = (c && !c.deleted && (state.owned || {})[id] && c.mediaType !== 'video') ? id : null;
+      saveState({ immediate: true });
+      var now = state.seotdaBgCardId || '';
+      if (now !== before) {
+        logActivity('skin', '🎨 섯다 카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
+          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
+      }
+      return now;
+    },
     /* ⚔️🃏 전적 — 승패 기록 + 로비 배지 */
     recordResult: function (kind, info) { return recordPlayResult(kind, info); },
     statsHtml: function (kind) { return playStatHtml(kind); }
@@ -5381,6 +5413,15 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎨 섯다 카드 스킨 · 📋 패치노트 컴팩트 스크롤 · 🌌 상시(픽뚫) 풀 정리',
+      items: [
+        { title: '🎨 섯다 카드 스킨', text: '🎴 섯다 로비·게임 테이블 상단 🎨 카드 스킨 버튼 — 내가 뽑은 카드(영상 제외)로 화투패 앞면·뒷면 배경 꾸미기 · 월 숫자·光/띠 배지 가독성 유지 · AI는 랜덤 스킨 · 온라인 방에서 상대 스킨도 카드 뒷면·공개 패에 표시' },
+        { title: '📋 패치노트 컴팩트 스크롤', text: '패치노트 패널을 최신 + 바로 이전 업데이트까지만 한눈에 보이도록 축소 — 그 이전 업데이트는 패널 안쪽 스크롤로 확인(페이지가 길어지지 않음) · 각 업데이트 제목을 누르면 펼쳐서 볼 수 있어요' },
+        { title: '🌌 상시(픽뚫) 풀 정리', text: '동영상 카드 「A2O Gay」(sssp_vid_01)는 픽업 전용으로 상시(픽뚫) 풀에서 제외 — 상시 배너 한정 SSS+ 는 7종(sssp_off_01~07) 유지' }
+      ],
+    },
+    {
+      tag: '이전 업데이트',
       title: '🎴 섯다 (AI · 온라인) 추가 · 🌌 상시 뽑기 7종 정리',
       items: [
         { title: '🎴 섯다 (돈 벌기 4번째 탭)', text: '💰 돈 벌기 모달 상단에 ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다 4탭 · 화투 1~10월 20장(광 1·3·8 · 열끗 · 띠) · 2장 패방 · 공개할 1장 선택 → 베팅 1회 → 순차 쇼다운' },
@@ -5480,11 +5521,12 @@
     var list = getPatchNotes();
     host.innerHTML = list.map(function (v, i) {
       var latest = i === 0;
+      var open = i <= 1;           // 최신 + 바로 이전 업데이트만 펼침 · 그 이전은 접힌 제목(제목을 누르면 펼침)
       var tag = String(v.tag || '').trim();
       var items = (v.items || []).map(function (it) {
         return '<li><b>' + esc(it.title || '') + '</b>' + (it.text ? '<span>' + esc(it.text) + '</span>' : '') + '</li>';
       }).join('');
-      return '<details class="pn-card' + (latest ? ' pn-latest' : '') + '" open>' +
+      return '<details class="pn-card' + (latest ? ' pn-latest' : (i === 1 ? ' pn-prev' : '')) + '"' + (open ? ' open' : '') + '>' +
         '<summary>' +
           (tag ? '<span class="pn-tag' + (latest ? ' latest' : '') + '">' + esc(tag) + '</span>' : '') +
           '<b>' + esc(v.title || '') + '</b>' +
@@ -5495,6 +5537,56 @@
     }).join('');
     var eb = $('#btnPatchEdit');
     if (eb) eb.hidden = !isOwner();
+    bindPatchScroll();
+    syncPatchNotesScroll();
+  }
+
+  /** 패치노트 내부 스크롤 높이 — 최신 카드 전체 + 바로 이전 카드 제목 줄까지 보이도록 자동 조정 (화면 크기·편집 내용과 무관하게 동작) */
+  function syncPatchNotesScroll() {
+    var host = $('#pnList');
+    if (!host) return;
+    var cards = Array.prototype.slice.call(host.querySelectorAll('.pn-card'));
+    var hint = $('#pnScrollHint');
+    host.style.maxHeight = '';
+    var over = false;
+    if (cards.length > 1) {
+      var hostTop = host.getBoundingClientRect().top;
+      var firstBottom = cards[0].getBoundingClientRect().bottom;
+      var prevSum = cards[1].querySelector('summary');
+      var sumH = prevSum ? prevSum.getBoundingClientRect().height : 40;
+      var want = Math.ceil(firstBottom - hostTop + 8 + sumH + 14);   // 최신 전체 + 바로 이전 제목 + 살짝 여유
+      var cap = Math.max(220, Math.min(Math.round((window.innerHeight || 800) * 0.52), 440));
+      host.style.maxHeight = Math.min(want, cap) + 'px';
+      over = host.scrollHeight > host.clientHeight + 2;
+    } else {
+      over = host.scrollHeight > host.clientHeight + 2;
+    }
+    host.classList.toggle('is-scrollable', over);
+    if (hint) hint.hidden = !over;
+  }
+
+  var pnScrollBound = false;
+  function bindPatchScroll() {
+    if (pnScrollBound) return;
+    pnScrollBound = true;
+    var host = $('#pnList');
+    if (host) {
+      host.addEventListener('toggle', function () { syncPatchNotesScroll(); }, true);
+      host.addEventListener('scroll', function () {
+        var hint = $('#pnScrollHint');
+        if (!hint || hint.hidden) return;
+        hint.classList.toggle('at-end', host.scrollTop + host.clientHeight >= host.scrollHeight - 4);
+      }, { passive: true });
+    }
+    var t = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(t);
+      t = setTimeout(syncPatchNotesScroll, 120);
+    });
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(function () { syncPatchNotesScroll(); });
+    }
+    window.addEventListener('load', function () { setTimeout(syncPatchNotesScroll, 60); });
   }
 
   function applyPatchNotes(raw) {

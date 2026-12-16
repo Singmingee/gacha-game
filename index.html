@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=45" />
-<link rel="stylesheet" href="css/onecard.css?v=45" />
-<link rel="stylesheet" href="css/holdem.css?v=45" />
-<link rel="stylesheet" href="css/seotda.css?v=45" />
+<link rel="stylesheet" href="css/style.css?v=46" />
+<link rel="stylesheet" href="css/onecard.css?v=46" />
+<link rel="stylesheet" href="css/holdem.css?v=46" />
+<link rel="stylesheet" href="css/seotda.css?v=46" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -214,7 +214,8 @@
       <h2>📋 패치노트</h2>
       <span class="pn-head-right"><span class="pn-sub">무엇이 바뀌었나요?</span><button class="ghost-btn sm pn-edit-btn" id="btnPatchEdit" type="button" hidden>✏️ 편집</button></span>
     </div>
-    <div id="pnList"></div>
+    <div id="pnList" class="pn-scroll" tabindex="0" aria-label="패치노트 목록"></div>
+    <div class="pn-scroll-hint" id="pnScrollHint" hidden>↕ 이전 패치노트는 위아래로 스크롤해서 확인하세요</div>
   </section>
 
   <section class="lower">
@@ -311,13 +312,13 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=45"></script>
-<script src="js/gacha.js?v=45"></script>
-<script src="js/fb.js?v=45"></script>
-<script src="js/app.js?v=45"></script>
-<script src="js/onecard.js?v=45"></script>
-<script src="js/holdem.js?v=45"></script>
-<script src="js/seotda.js?v=45"></script>
-<script src="js/sound.js?v=45"></script>
+<script src="data/pool.js?v=46"></script>
+<script src="js/gacha.js?v=46"></script>
+<script src="js/fb.js?v=46"></script>
+<script src="js/app.js?v=46"></script>
+<script src="js/onecard.js?v=46"></script>
+<script src="js/holdem.js?v=46"></script>
+<script src="js/seotda.js?v=46"></script>
+<script src="js/sound.js?v=46"></script>
 </body>
 </html>

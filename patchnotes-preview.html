@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PATCH NOTES SCROLL PREVIEW</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #070811; min-height: 100%; }
+  iframe { border: 0; display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<iframe id="fr" src="./index.html"></iframe>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var fr = document.getElementById('fr');
+  var w = +q.get('w') || 1440;
+  var h = +q.get('h') || 960;
+  fr.style.width = w + 'px';
+  fr.style.height = h + 'px';
+  var tries = 0;
+  var timer = setInterval(function () {
+    tries++;
+    try {
+      var d = fr.contentDocument;
+      if (!d) return;
+      var cards = d.querySelectorAll('#pnList .pn-card');
+      if (!cards.length) { if (tries > 80) clearInterval(timer); return; }
+      clearInterval(timer);
+      var gate = d.getElementById('authGate'); if (gate) gate.style.display = 'none';
+      d.documentElement.style.overflow = 'auto';
+      if (d.body) d.body.style.overflow = 'auto';
+      var pn = d.getElementById('patchNotes');
+      var y = Math.max(0, pn.getBoundingClientRect().top + d.defaultView.scrollY - 10);
+      d.defaultView.scrollTo(0, y);
+      window.__pn = {
+        cards: cards.length,
+        openCount: d.querySelectorAll('#pnList .pn-card[open]').length,
+        panelHeight: Math.round(pn.getBoundingClientRect().height),
+        scrollClientHeight: d.getElementById('pnList').clientHeight,
+        scrollHeight: d.getElementById('pnList').scrollHeight,
+        hintVisible: !d.getElementById('pnScrollHint').hidden,
+        docHeight: d.documentElement.scrollHeight
+      };
+    } catch (e) { window.__pnErr = String(e); }
+  }, 100);
+})();
+</script>
+</body>
+</html>
