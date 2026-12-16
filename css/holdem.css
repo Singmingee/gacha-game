@@ -176,16 +176,16 @@
 /* 좌석 */
 .hm-seats { position: absolute; inset: 0; z-index: 3; }
 .hm-seat {
-  position: absolute; width: 82px; transform: translate(-50%, -50%);
+  position: absolute; width: 88px; transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   transition: opacity .25s, filter .25s;
-  --cw: 21px;
+  --cw: 24px;
 }
-@media (min-width: 860px) { .hm-seat { width: 96px; --cw: 24px; } }
-.hm-seat .hm-hole { display: flex; gap: 2px; align-items: flex-end; height: calc(var(--cw) * 1.6); }
-.hm-seat.me .hm-hole { height: calc(var(--cw) * 1.9); }
-.hm-seat.me { --cw: 26px; }
-@media (min-width: 860px) { .hm-seat.me { --cw: 30px; } }
+@media (min-width: 860px) { .hm-seat { width: 104px; --cw: 27px; } }
+.hm-seat .hm-hole { display: flex; gap: 3px; align-items: flex-end; height: calc(var(--cw) * 1.55); }
+.hm-seat.me .hm-hole { height: calc(var(--cw) * 1.62); }
+.hm-seat.me { --cw: 30px; }
+@media (min-width: 860px) { .hm-seat.me { --cw: 34px; } }
 .hm-hole-empty { width: calc(var(--cw) * 2.1); }
 .hm-seat.folded { opacity: .42; filter: grayscale(.6); }
 .hm-seat.out { opacity: .28; filter: grayscale(.9); }
@@ -275,15 +275,16 @@
   width: max-content; max-width: 96%;
 }
 .hm-pot {
-  font-size: 10px; font-weight: 800; color: #ffe9b8;
+  font-size: 10.5px; font-weight: 800; color: #ffe9b8;
   background: rgba(4, 20, 14, .8); border: 1px solid rgba(239, 203, 131, .3);
-  padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+  padding: 3px 12px; border-radius: 999px; white-space: nowrap;
+  box-shadow: 0 0 18px -6px rgba(239, 203, 131, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
 }
 .hm-pot b { font-variant-numeric: tabular-nums; }
-.hm-community { display: flex; gap: 4px; }
-.hm-community .hm-card { --cw: 30px; }
-@media (min-width: 640px) { .hm-community .hm-card { --cw: 38px; } }
-@media (min-width: 900px) { .hm-community .hm-card { --cw: 44px; } }
+.hm-community { display: flex; gap: 5px; }
+.hm-community .hm-card { --cw: 32px; }
+@media (min-width: 640px) { .hm-community .hm-card { --cw: 42px; } }
+@media (min-width: 900px) { .hm-community .hm-card { --cw: 50px; } }
 .hm-phase {
   font-size: 9px; letter-spacing: .1em; color: rgba(223, 240, 230, .72);
   text-transform: uppercase; text-align: center; max-width: 260px;
