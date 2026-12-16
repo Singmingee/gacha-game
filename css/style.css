@@ -3642,3 +3642,18 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   font-size: 58px; line-height: 1; color: rgba(160, 175, 255, .06);
   pointer-events: none;
 }
+
+/* =============================================================================
+   v3.28c — 💠 은하옥(Jade) 전용 SVG 아이콘
+     · 이모지 💎 대신 쓰는 크리스탈 다면체 인라인 아이콘 (class="jade")
+   ========================================================================== */
+.jade {
+  display: inline-block; width: 1em; height: 1em; vertical-align: -.14em;
+  margin: 0 .05em; flex: 0 0 auto;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23b6fff4'/%3E%3Cstop offset='.45' stop-color='%234fe0d0'/%3E%3Cstop offset='1' stop-color='%238f7bff'/%3E%3C/linearGradient%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff8d0'/%3E%3Cstop offset='1' stop-color='%23ffc857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M24 3.2 37 14l-4.8 24.4H15.8L11 14z' fill='url(%23g1)'/%3E%3Cpath d='M24 3.2 37 14l-13 6.4L11 14z' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M24 20.4 37 14l-4.8 24.4H24z' fill='%23332a6e' opacity='.34'/%3E%3Cpath d='M11 14l13 6.4v18H15.8z' fill='%23d8fffa' opacity='.3'/%3E%3Cpath d='M24 20.4 17 32l7 6.4 7-6.4z' fill='%23ffffff' opacity='.22'/%3E%3Cpath d='M37.5 5.4l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z' fill='url(%23g2)'/%3E%3Ccircle cx='9' cy='9' r='1.6' fill='%23e9fff9' opacity='.85'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 1px 4px rgba(90, 220, 255, .45));
+}
+.jade.lg { width: 1.35em; height: 1.35em; vertical-align: -.2em; }
+.jade.hero-ico { width: 30px; height: 30px; }
+.cur-pill .cp-ic .jade { width: 18px; height: 18px; vertical-align: 0; }
+.cur-pill.gem .cp-ic .jade { width: 19px; height: 19px; }

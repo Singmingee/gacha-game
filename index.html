@@ -42,7 +42,7 @@
       </div>
     </div>
     <h1 class="auth-title" id="authTitle">로그인하고 뽑기 시작!</h1>
-    <p class="auth-sub">계정에 로그인하면 티켓·보석·천장·도감·대표 아이템이 <b>서버에 자동 저장</b>되어 어느 기기에서든 이어서 플레이할 수 있어요.</p>
+    <p class="auth-sub">계정에 로그인하면 티켓·은하옥·천장·도감·대표 아이템이 <b>서버에 자동 저장</b>되어 어느 기기에서든 이어서 플레이할 수 있어요.</p>
 
     <div class="auth-tabs" role="tablist">
       <button class="auth-tab is-on" type="button" role="tab" data-auth="login">로그인</button>
@@ -102,7 +102,7 @@
     <button class="nav-btn" data-open="collection"><span>📖</span>도감</button>
     <button class="nav-btn enhance" id="btnEnhance" type="button" title="⚡ 카드 강화 · ♻️ 카드 분해"><span>⚡</span>강화<i class="nav-dot gold" id="enhDot" hidden>0</i></button>
     <button class="nav-btn" data-open="stats" id="btnStatsNav" type="button" title="📊 기록·통계 — 누적 뽑기 횟수 · 현재 스택 · 뽑기/전적 기록"><span>📊</span>기록·통계</button>
-    <button class="nav-btn ach" data-open="ach" id="btnAchNav" type="button" title="🏅 업적 — 달성하고 💎 보석 받기"><span>🏅</span>업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
+    <button class="nav-btn ach" data-open="ach" id="btnAchNav" type="button" title="🏅 업적 — 달성하고 은하옥 받기"><span>🏅</span>업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
     <button class="nav-btn" data-open="profile"><span>👤</span>내 프로필</button>
     <button class="nav-btn" data-open="friends"><span>👥</span>친구<i class="nav-dot" id="friendDot" hidden>0</i></button>
     <button class="nav-btn" data-open="brags"><span>🏆</span>자랑 피드</button>
@@ -123,27 +123,27 @@
   <section class="hero" aria-label="뽑기 배너">
     <div class="hero-glow" aria-hidden="true"></div>
 
-    <!-- ── 상단 바: 🎫 픽업 · 🌌 상시 · 💎 보석 (누르면 교환/충전 코드 모달) ── -->
+    <!-- ── 상단 바: 🎫 픽업 · 🌌 상시 · <i class="jade" aria-hidden="true"></i> 은하옥 (누르면 교환/충전 코드 모달) ── -->
     <div class="hero-top">
       <div class="hero-cur" role="group" aria-label="보유 재화">
-        <button class="cur-pill ticket" id="pillTickets" type="button" title="🎫 픽업 티켓 — 눌러서 💎 보석 교환 · 🎟️ 충전 코드 입력">
+        <button class="cur-pill ticket" id="pillTickets" type="button" title="🎫 픽업 티켓 — 눌러서 은하옥 교환 · 🎟️ 충전 코드 입력">
           <span class="cp-ic" aria-hidden="true">🎫</span>
           <span class="cp-tx"><i>픽업 티켓</i><b id="curTickets">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
-        <button class="cur-pill ticket std" id="pillStdTickets" type="button" title="🌌 상시 티켓 — 눌러서 💎 보석 교환 · 🎟️ 충전 코드 입력">
+        <button class="cur-pill ticket std" id="pillStdTickets" type="button" title="🌌 상시 티켓 — 눌러서 은하옥 교환 · 🎟️ 충전 코드 입력">
           <span class="cp-ic" aria-hidden="true">🌌</span>
           <span class="cp-tx"><i>상시 티켓</i><b id="curStdTickets">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
-        <button class="cur-pill gem" id="pillGems" type="button" title="💎 보석 — 눌러서 🎫 티켓 교환 · 🎟️ 충전 코드 입력">
-          <span class="cp-ic" aria-hidden="true">💎</span>
-          <span class="cp-tx"><i>보석</i><b id="curGems">3,200</b></span>
+        <button class="cur-pill gem" id="pillGems" type="button" title="은하옥 — 눌러서 🎫 티켓 교환 · 🎟️ 충전 코드 입력">
+          <span class="cp-ic" aria-hidden="true"><i class="jade" aria-hidden="true"></i></span>
+          <span class="cp-tx"><i>은하옥</i><b id="curGems">3,200</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
       </div>
       <div class="hero-tools">
-        <button class="mini-btn" id="btnCharge" type="button" hidden title="티켓 20장 + 상시 20장 + 보석 1,600 (Singmingee 전용 테스트 충전)">무료 충전</button>
+        <button class="mini-btn" id="btnCharge" type="button" hidden title="티켓 20장 + 상시 20장 + 은하옥 1,600 (Singmingee 전용 테스트 충전)">무료 충전</button>
         <button class="mini-btn codes" id="btnCodes" type="button" hidden title="Singmingee 전용 — 친구에게 나눠줄 충전 코드 생성·관리">🎟️ 충전 코드 관리</button>
         <div class="cap-meter" id="capMeter" role="status" aria-live="polite">
           <span class="cm-txt">📦 보유 카드 <b>0</b> / 200</span>
@@ -159,7 +159,7 @@
     </div>
 
     <!-- ── 🎮 돈 벌기 — 상단 조금 밑에 크게 ────────────────────────────── -->
-    <button class="earn-bar" id="btnEarn" type="button" title="내 카드로 턴제 배틀 + AI·온라인 원카드 + AI 토너먼트 텍사스 홀덤 + AI·온라인 섯다 → 보석 벌기">
+    <button class="earn-bar" id="btnEarn" type="button" title="내 카드로 턴제 배틀 + AI·온라인 원카드 + AI 토너먼트 텍사스 홀덤 + AI·온라인 섯다 → 은하옥 벌기">
       <span class="eb-shine" aria-hidden="true"></span>
       <span class="eb-ic" aria-hidden="true">🎮</span>
       <span class="eb-tx"><b>돈 벌기</b><small>배틀 · 원카드 · 홀덤 · 섯다</small></span>

@@ -508,7 +508,7 @@
     return state;
   }
 
-  /** 보석 → 티켓 교환 (kind: 'pickup' | 'standard') */
+  /** 은하옥 → 티켓 교환 (kind: 'pickup' | 'standard') */
   function exchange(state, tickets, kind) {
     var need = tickets * CFG.gemPerTicket;
     if (state.gems < need) return { error: 'NO_GEM' };

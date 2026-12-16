@@ -7,7 +7,7 @@
  *          구사(4+9) · 멍텅구리 구사(4열+9열)
  *  · 진행: 2장 배분 → 공개할 1장 선택 → 베팅 1회(체크·콜·삥·따당·하프·다이)
  *          → 순차 쇼다운(구사 성공 시 판돈 이월 재경기)
- *  · 🤖 AI 2~4인 대결 — 한 판 승리 +40 / +70 / +120 💎
+ *  · 🤖 AI 2~4인 대결 — 한 판 승리 +40 / +70 / +120 <i class="jade" aria-hidden="true"></i>
  *  · 🌐 온라인 대결 — /gacha/seotdaRooms/{code} 방 · 방장 권위 릴레이
  *    6자리 방 코드 입장 + 📍 반경 5km 주변 공개 방 목록
  *  · 입금·출금·상점 없음 — 순수하게 게임만
@@ -815,12 +815,12 @@
         reward = rewardFor(Math.max(2, G.players.length));
         if (B && B.addGems) B.addGems(reward);
         G.earned += reward;
-        var summary = '🎴 섯다 ' + mode + ' 한 판 승리 💎 +' + reward;
+        var summary = '🎴 섯다 ' + mode + ' 한 판 승리 <i class="jade" aria-hidden="true"></i> +' + reward;
         if (B && B.log) B.log('seotda', summary, null, { mode: mode, players: G.players.length, gems: reward, hand: (me.hand ? me.hand.name : '') });
         else if (window.GachaLog) {
           window.GachaLog('seotda', summary, null, { mode: mode, players: G.players.length, gems: reward, hand: (me.hand ? me.hand.name : '') });
         }
-        toast('🏆 섯다 승리! 💎 +' + fmt(reward) + ' 보석을 받았습니다', 'gold');
+        toast('🏆 섯다 승리! +' + fmt(reward) + ' 은하옥을 받았습니다', 'gold');
       }
       sfx(function () { window.Sound.uno.win(); });
     } else {
@@ -1287,10 +1287,10 @@
       var rw = myWin ? rewardFor(cnt) : 0;
       if (B && B.recordResult) B.recordResult('seotda', { win: myWin, mode: '온라인 ' + cnt + '인전', reward: rw });
       if (myWin && awardOnce('on:' + n.code + ':' + st.gid + ':' + st.handNo, rw)) {
-        var summary = '🎴 섯다 온라인 ' + cnt + '인전 한 판 승리 💎 +' + rw;
+        var summary = '🎴 섯다 온라인 ' + cnt + '인전 한 판 승리 <i class="jade" aria-hidden="true"></i> +' + rw;
         if (B && B.log) B.log('seotda', summary, null, { mode: '온라인 ' + cnt + '인전', players: cnt, gems: rw, code: n.code });
         else if (window.GachaLog) window.GachaLog('seotda', summary, null, { mode: '온라인 ' + cnt + '인전', players: cnt, gems: rw, code: n.code });
-        toast('🏆 섯다 승리! 💎 +' + fmt(rw) + ' 보석을 받았습니다', 'gold');
+        toast('🏆 섯다 승리! +' + fmt(rw) + ' 은하옥을 받았습니다', 'gold');
       }
       sfx(function () { if (myWin) window.Sound.uno.win(); else window.Sound.uno.lose(); });
     }
@@ -1620,7 +1620,7 @@
         '<div class="sd-hero">' +
           '<div class="sd-hero-top"><span class="sd-hero-sp">🎴</span><span class="sd-hero-tx">SEOTDA</span></div>' +
           '<p class="sd-hero-sub">화투 20장 · 2장 패방 · 공개 한 장으로 승부하는 단판 승부</p>' +
-          '<div class="sd-hero-gem">💎 <b>' + fmt(gems()) + '</b></div>' +
+          '<div class="sd-hero-gem"><i class="jade" aria-hidden="true"></i> <b>' + fmt(gems()) + '</b></div>' +
           '<div class="sd-hero-cards">' +
             faceHtml({ month: 8, type: 'gwang' }, 'sd-hc a', mySkinId()) +
             faceHtml({ month: 3, type: 'gwang' }, 'sd-hc b', mySkinId()) +
@@ -1639,12 +1639,12 @@
             return '<button class="sd-mode" data-ai="' + m.n + '" type="button">' +
               '<span class="sd-mode-em">🤖</span>' +
               '<b>' + m.n + '인 AI 대결</b><i>' + m.d + '</i>' +
-              '<span class="sd-mode-rw">한 판 승리 +' + m.r + '💎</span></button>';
+              '<span class="sd-mode-rw">한 판 승리 +' + m.r + '<i class="jade" aria-hidden="true"></i></span></button>';
           }).join('') +
           '<button class="sd-mode online" id="sdGoOnline" type="button">' +
             '<span class="sd-mode-em">🌐</span>' +
             '<b>온라인 대결</b><i>방 코드 · 5km 주변 방</i>' +
-            '<span class="sd-mode-rw">2~4인 · +' + REWARD[2] + '~' + REWARD[4] + '💎</span></button>' +
+            '<span class="sd-mode-rw">2~4인 · +' + REWARD[2] + '~' + REWARD[4] + '<i class="jade" aria-hidden="true"></i></span></button>' +
         '</div>' +
         '<div class="sd-guide">' +
           '<button class="sd-guide-toggle" data-act="ranks" type="button">' +
@@ -2034,7 +2034,7 @@
         '<div class="sd-rhead">' + head + '</div>' +
         (me && me.handName ? '<div class="sd-rmy">내 패 <b>' + esc(me.handName) + '</b></div>' : '') +
         '<div class="sd-rlist">' + rows + '</div>' +
-        '<div class="sd-rrw">판돈 ' + fmt(r.pot || 0) + '칩' + (r.reward ? ' · 💎 +' + fmt(r.reward) : '') + '</div>' +
+        '<div class="sd-rrw">판돈 ' + fmt(r.pot || 0) + '칩' + (r.reward ? ' · <i class="jade" aria-hidden="true"></i> +' + fmt(r.reward) : '') + '</div>' +
         '<div class="sd-rbtns">' + btns + '</div>' +
       '</div>';
     }
@@ -2046,7 +2046,7 @@
         '<div class="sd-bar">' +
           '<span class="sd-pill mode">' + modeTxt + (V.online ? ' · ' + esc(V.code) : '') + '</span>' +
           '<span class="sd-pill pot">🪙 판돈 <b>' + fmt(V.pot) + '</b></span>' +
-          '<span class="sd-pill gem">💎 <b>' + fmt(gems()) + '</b></span>' +
+          '<span class="sd-pill gem"><i class="jade" aria-hidden="true"></i> <b>' + fmt(gems()) + '</b></span>' +
           '<span class="sd-sp"></span>' +
           '<button class="sd-mini sd-skinbtn" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
           '<button class="sd-mini" data-act="ranks" type="button">족보표</button>' +
@@ -2144,7 +2144,7 @@
         '<div class="sd-rv-grid">' +
           '<div><b>' + fmt(r.wins || 0) + '</b><i>승리</i></div>' +
           '<div><b>' + fmt(r.losses || 0) + '</b><i>패배</i></div>' +
-          '<div><b>💎 ' + fmt(r.earned || 0) + '</b><i>획득 보석</i></div>' +
+          '<div><b><i class="jade" aria-hidden="true"></i> ' + fmt(r.earned || 0) + '</b><i>획득 은하옥</i></div>' +
         '</div>' +
         '<div class="sd-rv-btns">' +
           (r.online ? '' : '<button class="sd-btn gold" id="sdAgain" type="button">다시 앉기</button>') +
