@@ -289,6 +289,8 @@
   }
 
   function startMatch(cfg) {
+    clearTimers();
+    M.posSig = '';
     var seats = [];
     var used = {};
     for (var i = 0; i < cfg.players; i++) {
@@ -911,7 +913,7 @@
         '<div class="hm-note hm-note-dim">입금 · 출금 · 상점 기능은 없어요. 순수하게 게임만 즐기는 테이블입니다.</div>' +
       '</div>';
 
-    $$('[data-table]', root).forEach(function (el) {
+    $$('.hm-tablecard', root).forEach(function (el) {
       el.addEventListener('click', function () {
         var id = el.getAttribute('data-table');
         if (!id) return;
@@ -927,13 +929,30 @@
     });
   }
 
-  function seatPositions(n) {
-    var map = {
-      2: [34, 30], 3: [34, 30], 4: [38, 31], 5: [39, 32],
-      6: [39, 32], 7: [40, 32], 8: [40, 32], 9: [41, 33]
-    };
-    var p = map[n] || [39, 32];
-    return { rx: p[0], ry: p[1] };
+  /* 좌석 배치 — 타원(내 자리는 아래쪽) · 실제 좌석/스테이지 크기를 재서 잘리지 않게 */
+  function layoutSeats(root) {
+    var T = M.T;
+    if (!T) return;
+    var n = T.seats.length;
+    var stage = root.querySelector('.hm-stage');
+    var W = (stage && stage.clientWidth) || 700;
+    var Hh = (stage && stage.clientHeight) || 380;
+    var maxW = 96, maxH = 86;
+    var prev = root.querySelector('.hm-seat');
+    if (prev && prev.offsetWidth) {
+      maxW = prev.offsetWidth;
+      maxH = prev.offsetHeight || maxH;
+    }
+    var RX = Math.max(20, 50 - ((maxW / 2 + 3) / W) * 100);
+    var RY = Math.max(14, 50 - ((maxH / 2 + 4) / Hh) * 100);
+    var no = {};
+    for (var i = 0; i < n; i++) {
+      var th = (90 + i * (360 / n)) * Math.PI / 180;
+      var x = 50 + RX * Math.cos(th);
+      var y = 50 + RY * Math.sin(th);
+      no[i] = { x: x, y: y };
+    }
+    T.pos = no;
   }
 
   function seatHtml(s, si) {
@@ -994,17 +1013,7 @@
     var root = M.root;
     if (!T || !root) return;
     var n = T.seats.length;
-    var pr = seatPositions(n);
-    var rot = 0;
-    T.pos = T.pos || {};
-    var sig = n + ':' + rot;
-    if (M.posSig !== sig) {
-      M.posSig = sig;
-      T.seats.forEach(function (s, i) {
-        var theta = (90 + ((i - rot) * (360 / n))) * Math.PI / 180;
-        T.pos[i] = { x: 50 + pr.rx * Math.cos(theta), y: 50 + pr.ry * Math.sin(theta) };
-      });
-    }
+    layoutSeats(root);
 
     var me = T.seats[0];
     var need = toCallOf(me);
