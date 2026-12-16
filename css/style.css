@@ -3921,10 +3921,6 @@ body.title-on { overflow: hidden; }
 /* 모두 열었을 때 · SKIP 요약 상태 */
 .results.is-summary .results-head h2 { color: #fff; }
 .results.is-summary .r-reveal-tip { color: #ffe9b3; }
-.ghost-btn.reveal-all {
-  border-color: rgba(255, 214, 120, .55); color: #ffe9b3;
-  background: linear-gradient(135deg, rgba(255, 200, 90, .16), rgba(140, 110, 255, .16));
-}
 .ghost-btn:disabled, .ghost-btn[disabled] {
   opacity: .55; cursor: not-allowed; border-color: var(--line); color: var(--dim);
 }
@@ -4186,4 +4182,49 @@ body.title-on { overflow: hidden; }
   .sc-kicker, .sc-skill { display: none; }
   .sc-stage { gap: 6px; }
   .sc-grade { font-size: 30px; }
+}
+
+/* ── ⑴-b 한 장씩 단독 공개 — 뒷면으로 등장 → 카드를 눌러 3D 플립 ───────── */
+.results.is-solo .results-head,
+.results.is-solo .results-grid,
+.results.is-solo .results-actions { display: none; }
+
+.solo-stage {
+  position: relative; min-height: 74vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; text-align: center;
+  padding: 16px 10px 26px;
+}
+.solo-stage[hidden] { display: none !important; }
+.solo-count {
+  font-family: var(--font-disp); font-size: 12.5px; letter-spacing: .28em;
+  color: #cbd4ff; padding: 5px 16px; border-radius: 999px;
+  border: 1px solid rgba(160, 175, 255, .28); background: rgba(8, 10, 22, .6);
+}
+.solo-banner { min-height: 24px; font-weight: 900; font-size: clamp(15px, 2vw, 20px); color: #e7ebff; }
+.solo-banner.is-ss { color: #ffd27a; text-shadow: 0 0 18px rgba(255, 180, 70, .55); }
+.solo-banner.is-sss { color: #ffe27a; text-shadow: 0 0 22px rgba(255, 210, 90, .7); }
+.solo-banner.is-sssp {
+  color: #fff;
+  background: linear-gradient(90deg, #ff6b6b, #ffb347, #ffe66d, #6bffb8, #6bd5ff, #b28dff, #ff8ad8);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 12px rgba(255, 220, 130, .8));
+  font-size: clamp(18px, 2.6vw, 26px);
+}
+.solo-banner .solo-skill {
+  display: block; margin-top: 5px; font-family: var(--font-body, inherit);
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0;
+  color: #d9cfff; -webkit-text-fill-color: #d9cfff; filter: none;
+}
+.solo-slot { position: relative; z-index: 2; width: clamp(200px, 27vw, 288px); }
+.solo-slot.pop { animation: soloPop .42s cubic-bezier(.2, 1.35, .4, 1) both; }
+.solo-slot .rcard { width: 100%; }
+.solo-slot .rcard-face { border-radius: 16px; }
+.solo-slot .rcard .card { border-radius: 16px; }
+.solo-hint { font-size: 12px; color: var(--dim); letter-spacing: .03em; }
+.solo-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; justify-content: center; }
+#btnSoloNext[hidden] { display: none !important; }
+.ghost-btn.solo-skip { border-color: rgba(160, 175, 255, .4); color: #c9d3ff; }
+@media (max-width: 640px) {
+  .solo-slot { width: min(62vw, 250px); }
+  .solo-stage { min-height: 70vh; gap: 8px; }
 }
