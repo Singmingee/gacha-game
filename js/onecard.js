@@ -179,9 +179,9 @@
     return '<span class="ocg-skin-chip" style="--sc:' + esc(bg.color || '#8b7dff') + '"' +
       ' title="카드 스킨 · ' + esc(bg.name) + ' (' + esc(bg.grade) + ')">' + esc(bg.grade) + '</span>';
   }
-  /* 좌석에 보여 줄 상대 스킨 카드 뒷면 썸네일 */
+  /* 좌석에 보여 줄 상대 스킨 카드 뒷면 썸네일 (동영상 스킨은 등급 배지로만) */
   function skinPrev(bg) {
-    if (!bg) return '';
+    if (!bg || bg.video) return '';
     return '<span class="ocg-skin-prev"' + bgVar(bg) + ' title="장착 스킨 · ' + esc(bg.name) + ' (' + esc(bg.grade) + ')"></span>';
   }
 
