@@ -2420,6 +2420,8 @@
     saveState();
     renderStatus();
     logPullActivity(results, n, banner);
+    bpBump('pull', n);      // 🎖️ 배틀패스 — 일일 '뽑기 5회'
+    bpBump('wpull', n);     // 🎖️ 배틀패스 — 주간 '뽑기 30회'
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
     bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
@@ -2487,6 +2489,7 @@
   }
   function closeModal() {
     if (window.Sound) window.Sound.ui('close');
+    if (bpTick) { clearInterval(bpTick); bpTick = null; }   // 🎖️ 배틀패스 남은 시간 타이머 정리
     if (actState && actState.timer) { clearInterval(actState.timer); actState.timer = null; }
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
@@ -3220,6 +3223,7 @@
     renderStatus();
     var st = Battle.stats(card.grade, state.owned[id], 1, lv + 1, card);
     toast('⚡ ' + card.name + ' +' + (lv + 1) + ' 강화! · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def), 'gold');
+    bpBump('grow', 1);   // 🎖️ 배틀패스 일일 미션 — 카드 강화·레벨업 1회
     return true;
   }
 
@@ -3601,6 +3605,7 @@
     if (r.ups > 0) {
       logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + r.lv + ' 달성 (물약 사용 · 경험치 +' + fmt(def.exp) + ')',
         { card: card.name, grade: card.grade, cardLv: r.lv, item: def.name, exp: def.exp });
+      bpBump('grow', 1);   // 🎖️ 배틀패스 일일 미션 — 카드 강화·레벨업 1회
     }
     return true;
   }
@@ -4053,6 +4058,7 @@
     login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard', holdem: 'holdem', seotda: 'seotda',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
     brag: 'social', reaction: 'social', skin: 'social', ach: 'ach',
+    battlepass: 'money',
     mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail',
     enhance: 'card', dismantle: 'card'
   };
@@ -4061,7 +4067,7 @@
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
     brag: '자랑', reaction: '리액션', skin: '스킨 변경',
     mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음',
-    enhance: '카드 강화', dismantle: '카드 분해', ach: '업적'
+    enhance: '카드 강화', dismantle: '카드 분해', ach: '업적', battlepass: '배틀패스'
   };
   var actState = {
     tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
@@ -5159,6 +5165,8 @@
   /* ── 🌟 찬란한 별빛 상점 — 20개 = 티켓 1장 (무제한 · 리셋 없음) ───────── */
   function renderStarShop(body) {
     var stars = state.starlight || 0;
+    var premOwned = bpPremiumOwned();
+    var premEnded = bpEnded();
     var rows = [
       { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: '⭐ 픽업 · 🔁 복각 · 🌠 전용 서포터 1회 뽑기' },
       { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기' }
@@ -5171,6 +5179,21 @@
         '</div>' +
         '<p class="shop-note">뽑기에서 <b>S급 이상</b>이 나올 때만 쌓이는 <b>🌟 찬란한 별빛</b>이에요 — <b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>. ' +
           '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 전용 서포터 뽑기 모두 해당)</p>' +
+        '<div class="bp-prem-shop">' +
+          '<div class="bps-head"><span class="bps-ic" aria-hidden="true">👑</span>' +
+            '<span class="bps-tx"><b>배틀패스 프리미엄 해금권</b>' +
+              '<i>🎖️ ' + esc(bpSeasonName()) + ' · Lv.1~' + BP_MAX_LEVEL + ' 프리미엄 보상 트랙 잠금 해제 · <b>시즌당 1회</b></i></span>' +
+            '<span class="bps-price">' + STAR_ICON + ' <b>' + fmt(BP_PREMIUM_PRICE) + '</b></span>' +
+          '</div>' +
+          '<div class="bps-foot">' +
+            (premOwned
+              ? '<span class="bps-owned">✅ 이번 시즌 프리미엄 해금 완료</span><button class="ghost-btn sm" type="button" data-bpprem-go="1">🎖️ 패스 열기</button>'
+              : (premEnded
+                ? '<span class="bps-owned warn">⏰ 종료된 시즌 — 새 시즌에 해금할 수 있어요</span>'
+                : '<button class="solid-btn sm gold" type="button" data-bpprem="1"' + (stars >= BP_PREMIUM_PRICE ? '' : ' disabled') + '>👑 프리미엄 해금 · ' + STAR_ICON + ' ' + fmt(BP_PREMIUM_PRICE) + '</button>' +
+                  '<span class="bps-need">' + (stars >= BP_PREMIUM_PRICE ? '보유 ' + fmt(stars) + ' → ' + fmt(stars - BP_PREMIUM_PRICE) : STAR_ICON + ' ' + fmt(BP_PREMIUM_PRICE - stars) + '개 더 필요') + '</span>')) +
+          '</div>' +
+        '</div>' +
         rows.map(function (r) {
           var can1 = stars >= STAR_PRICE;
           var can10 = stars >= STAR_PRICE * 10;
@@ -5206,6 +5229,10 @@
     $$('[data-star]', body).forEach(function (b) {
       b.addEventListener('click', function () { buyStarTicket(b.dataset.star, Number(b.dataset.n) || 1); });
     });
+    var premBtn = $('[data-bpprem]', body);
+    if (premBtn) premBtn.addEventListener('click', function () { bpBuyPremium(); });
+    var premGo = $('[data-bpprem-go]', body);
+    if (premGo) premGo.addEventListener('click', function () { openBattlePass(); });
     var ssBtn = $('#starSssp', body);
     if (ssBtn) ssBtn.addEventListener('click', function () { openStarSelect(); });
   }
@@ -5260,6 +5287,7 @@
       { card: card.name, grade: card.grade, starlight: -STAR_SSSP_PRICE, owned: state.owned[cardId] });
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('🌠 ' + card.name + ' 획득! ' + (isNew ? '새로운 SSS+ 보유 카드로 지급됐어요.' : '중복 1장 — ⚡ 강화 재료로 쓸 수 있어요.'), 'gold');
+    bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
     openModal('starresult', '✨ SSS+ 교환 완료', function (body) {
       body.innerHTML = '<div class="sres">' +
         '<p class="sres-kicker">🌟 찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + ' 교환 완료</p>' +
@@ -5288,6 +5316,7 @@
       { tickets: key === 'standard' ? 0 : count, stdTickets: key === 'standard' ? count : 0, kind: key });
     toast('🌟 찬란한 별빛 ' + fmt(need) + ' → ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + count + '장 교환 완료!', 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+    bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
     refreshModal();
   }
   /* ════════════════════════════════════════════════════════════════════
@@ -5350,6 +5379,7 @@
       { day: info.dayIdx, gems: info.reward, streak: a.streak });
     toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    bpBump('att', 1);   // 🎖️ 배틀패스 일일 미션 — 출석 체크
     refreshModal();
     return true;
   }
@@ -5404,6 +5434,635 @@
       '</div>';
     var btn = $('#attClaim', body);
     if (btn) btn.addEventListener('click', function () { claimAttendance(); });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🎖️ 배틀패스(시즌 패스) — 「무명의 공훈」 스타일
+   *   · 🎯 미션(일일 = KST 자정 리셋 · 주간 = 월요일 KST 00:00 리셋)
+   *     → 미션 수령으로 패스 EXP → 레벨업 (Lv.1 ~ Lv.30, 레벨당 120 EXP)
+   *   · 🎁 무료 트랙 + 👑 프리미엄 트랙 (상점 🌟 찬란한 별빛 100개 · 시즌당 1회)
+   *   · 👑 관리자: 시즌 이름 · 종료 일시 → /gacha/config/battlePass
+   * ==================================================================== */
+  var BP_MAX_LEVEL = 30;
+  var BP_XP_PER_LEVEL = 120;
+  var BP_PREMIUM_PRICE = 100;                 // 🌟 찬란한 별빛 100개 (시즌당 1회)
+  var BP_DEFAULT_NAME = '무명의 공훈 · 시즌 1';
+  var bpConfig = { name: BP_DEFAULT_NAME, endsAt: 0, seasonId: 'bp-default' };
+  var bpTab = 'missions';
+  var bpTick = null;
+
+  /* ── 🎯 미션 — 실제 플레이 액션에 자동 연동 ─────────────────────────── */
+  var BP_DAILY = [
+    { id: 'att',   ico: '📅', name: '출석 체크',              goal: 1,  xp: 25 },
+    { id: 'pull',  ico: '🎫', name: '뽑기 5회',                goal: 5,  xp: 35 },
+    { id: 'play',  ico: '🎮', name: '미니게임·카드배틀 1회',   goal: 1,  xp: 25 },
+    { id: 'grow',  ico: '⚡', name: '카드 강화·레벨업 1회',    goal: 1,  xp: 15 }
+  ];
+  var BP_WEEKLY = [
+    { id: 'wpull', ico: '🎫', name: '뽑기 30회',              goal: 30, xp: 180 },
+    { id: 'wwin',  ico: '🏆', name: '돈 벌기 5회 승리',       goal: 5,  xp: 160 },
+    { id: 'wshop', ico: '🛍️', name: '상점 교환 2회',          goal: 2,  xp: 60 }
+  ];
+  function bpFindMission(scope, id) {
+    var list = scope === 'weekly' ? BP_WEEKLY : BP_DAILY;
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; }
+    return null;
+  }
+
+  /* ── 🎁 보상 트랙 — Lv.1 ~ Lv.30 (무료 · 프리미엄) ──────────────────── */
+  var BP_POT_NAME = { lvup_s: '하급 물약', lvup_m: '중급 물약', lvup_l: '상급 물약', lvup_x: '특급 물약' };
+  function bpPot(key, n) { return { type: 'item', key: key, n: n, ico: '🧪', name: BP_POT_NAME[key] }; }
+  function bpGems(n)  { return { type: 'gems',      n: n, ico: '💎', name: '은하옥' }; }
+  function bpEmbers(n){ return { type: 'embers',    n: n, ico: '✨', name: '별빛 잔광' }; }
+  function bpStars(n) { return { type: 'starlight', n: n, ico: '🌟', name: '찬란한 별빛' }; }
+  function bpPick(n)  { return { type: 'ticket',    n: n, ico: '🎫', name: '픽업 티켓' }; }
+  function bpStd(n)   { return { type: 'stdTicket', n: n, ico: '🌌', name: '상시 티켓' }; }
+  function bpBox(min, n) {
+    return { type: 'box', min: min || '', n: n, ico: '🎲',
+      name: min === 'S' ? '랜덤 S급 카드 상자' : (min === 'A' ? '랜덤 A급 카드 상자' : '랜덤 카드 상자') };
+  }
+  var BP_TRACK = [
+    { free: [bpPot('lvup_s', 1)],  prem: [bpPick(1)] },                 // Lv.1
+    { free: [bpGems(30)],          prem: [bpEmbers(300)] },             // Lv.2
+    { free: [bpBox('', 1)],        prem: [bpPot('lvup_m', 1)] },        // Lv.3
+    { free: [bpPot('lvup_s', 2)],  prem: [bpGems(80)] },               // Lv.4
+    { free: [bpStd(1)],            prem: [bpBox('A', 1)] },             // Lv.5
+    { free: [bpGems(40)],          prem: [bpEmbers(400)] },             // Lv.6
+    { free: [bpPot('lvup_m', 1)],  prem: [bpPot('lvup_l', 1)] },        // Lv.7
+    { free: [bpBox('', 1)],        prem: [bpStd(2)] },                  // Lv.8
+    { free: [bpGems(50)],          prem: [bpStars(10)] },               // Lv.9
+    { free: [bpPick(1)],           prem: [bpBox('S', 1)] },             // Lv.10
+    { free: [bpPot('lvup_s', 2)],  prem: [bpGems(100)] },               // Lv.11
+    { free: [bpGems(60)],          prem: [bpEmbers(600)] },             // Lv.12
+    { free: [bpBox('', 1)],        prem: [bpPot('lvup_l', 1)] },        // Lv.13
+    { free: [bpPot('lvup_m', 1)],  prem: [bpPick(1)] },                 // Lv.14
+    { free: [bpStd(2)],            prem: [bpBox('S', 1)] },             // Lv.15
+    { free: [bpGems(70)],          prem: [bpStars(15)] },               // Lv.16
+    { free: [bpPot('lvup_s', 3)],  prem: [bpEmbers(800)] },             // Lv.17
+    { free: [bpBox('', 1)],        prem: [bpPot('lvup_l', 2)] },        // Lv.18
+    { free: [bpGems(80)],          prem: [bpGems(150)] },               // Lv.19
+    { free: [bpPick(1)],           prem: [bpPick(2)] },                 // Lv.20
+    { free: [bpPot('lvup_m', 2)],  prem: [bpEmbers(900)] },             // Lv.21
+    { free: [bpGems(90)],          prem: [bpBox('A', 1)] },             // Lv.22
+    { free: [bpBox('', 1)],        prem: [bpPot('lvup_x', 1)] },        // Lv.23
+    { free: [bpPot('lvup_l', 1)],  prem: [bpStars(20)] },               // Lv.24
+    { free: [bpGems(100)],         prem: [bpGems(200)] },               // Lv.25
+    { free: [bpStd(2)],            prem: [bpBox('S', 1)] },             // Lv.26
+    { free: [bpPot('lvup_l', 1)],  prem: [bpEmbers(1200)] },            // Lv.27
+    { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 1)] },        // Lv.28
+    { free: [bpGems(120)],         prem: [bpPick(2)] },                 // Lv.29
+    { free: [bpBox('S', 1), bpGems(150)], prem: [bpBox('S', 1), bpStars(30)] }  // Lv.30
+  ];
+
+  /* ── 시즌 키 · 상태(시즌 변경 시 자동 초기화 · 일일/주간 리셋) ─────────── */
+  function bpSeasonKey() { return (bpConfig && bpConfig.seasonId) || 'bp-default'; }
+  function bpSeasonName() { return (bpConfig && bpConfig.name) || BP_DEFAULT_NAME; }
+  function bpEndsAt() { return bpConfig ? Math.max(0, Number(bpConfig.endsAt) || 0) : 0; }
+  function bpEnded() { var e = bpEndsAt(); return !!e && Date.now() > e; }
+  /** KST 기준 월요일 시작 주 키 (예: '2026-12-14') */
+  function kstWeekKey(ts) {
+    var d = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
+    var back = (d.getUTCDay() + 6) % 7;      // 월요일부터 0
+    var monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back) - 9 * 3600 * 1000;
+    return kstDayKey(monday);
+  }
+  function bpBlankMissions(keyName, keyValue) {
+    var o = { done: {}, claimed: {} };
+    o[keyName] = keyValue == null ? '' : keyValue;
+    return o;
+  }
+  function bpFreshDaily() { return bpBlankMissions('day', kstDayKey()); }
+  function bpFreshWeekly() { return bpBlankMissions('week', kstWeekKey()); }
+  /** state.battlePass 보정 — 시즌이 바뀌면 진행도 초기화, 자정/월요일 리셋 */
+  function bpState() {
+    if (!state.battlePass || typeof state.battlePass !== 'object' || Array.isArray(state.battlePass)) {
+      state.battlePass = { seasonId: '', xp: 0, premium: false, claimedFree: {}, claimedPrem: {},
+        daily: bpFreshDaily(), weekly: bpFreshWeekly() };
+    }
+    var b = state.battlePass;
+    var dirty = false;
+    if (b.seasonId !== bpSeasonKey()) {          // 🆕 새 시즌 — XP · 레벨 · 수령 · 프리미엄 전부 초기화
+      b.seasonId = bpSeasonKey();
+      b.xp = 0; b.premium = false;
+      b.claimedFree = {}; b.claimedPrem = {};
+      b.daily = bpFreshDaily(); b.weekly = bpFreshWeekly();
+      dirty = true;
+    }
+    if (!b.daily || typeof b.daily !== 'object' || Array.isArray(b.daily)) { b.daily = bpFreshDaily(); dirty = true; }
+    if (!b.weekly || typeof b.weekly !== 'object' || Array.isArray(b.weekly)) { b.weekly = bpFreshWeekly(); dirty = true; }
+    if (b.daily.day !== kstDayKey()) { b.daily = bpFreshDaily(); dirty = true; }
+    if (b.weekly.week !== kstWeekKey()) { b.weekly = bpFreshWeekly(); dirty = true; }
+    if (!b.claimedFree || typeof b.claimedFree !== 'object') { b.claimedFree = {}; dirty = true; }
+    if (!b.claimedPrem || typeof b.claimedPrem !== 'object') { b.claimedPrem = {}; dirty = true; }
+    if (!b.daily.done || typeof b.daily.done !== 'object') { b.daily.done = {}; dirty = true; }
+    if (!b.daily.claimed || typeof b.daily.claimed !== 'object') { b.daily.claimed = {}; dirty = true; }
+    if (!b.weekly.done || typeof b.weekly.done !== 'object') { b.weekly.done = {}; dirty = true; }
+    if (!b.weekly.claimed || typeof b.weekly.claimed !== 'object') { b.weekly.claimed = {}; dirty = true; }
+    b.xp = Math.max(0, Math.floor(Number(b.xp) || 0));
+    if (dirty && auth.user) saveState();
+    return b;
+  }
+  function bpLevel() {
+    var xp = Math.max(0, Math.floor(Number(bpState().xp) || 0));
+    return Math.min(BP_MAX_LEVEL, Math.floor(xp / BP_XP_PER_LEVEL) + 1);
+  }
+  function bpLevelXp() { return Math.max(0, bpState().xp - (bpLevel() - 1) * BP_XP_PER_LEVEL); }
+  function bpLeftMs() { var e = bpEndsAt(); return e ? Math.max(0, e - Date.now()) : 0; }
+  function bpLeftText() {
+    var e = bpEndsAt();
+    if (!e) return '상시 진행 중';
+    var ms = bpLeftMs();
+    if (ms <= 0) return '⏰ 시즌 종료';
+    var t = Math.floor(ms / 1000);
+    var d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
+    return d > 0 ? (d + '일 ' + h + '시간 ' + m + '분 남음') : (h + '시간 ' + m + '분 남음');
+  }
+  /** 미션 진행도 — 출석은 state.attendance 를 그대로 반영 */
+  function bpMissionProg(scope, m) {
+    var b = bpState();
+    var box = scope === 'weekly' ? b.weekly : b.daily;
+    var n = Math.max(0, Math.floor(Number((box.done || {})[m.id]) || 0));
+    if (m.id === 'att') {
+      var today = state.attendance && state.attendance.last === kstDayKey();
+      n = Math.max(n, today ? 1 : 0);
+    }
+    return Math.min(m.goal, n);
+  }
+  function bpMissionReady(scope, m) {
+    var box = scope === 'weekly' ? bpState().weekly : bpState().daily;
+    return !(box.claimed || {})[m.id] && bpMissionProg(scope, m) >= m.goal;
+  }
+  /** 실제 플레이 → 미션 진행도 적립 (완료만 표시, EXP는 수령 시 지급) */
+  function bpBump(id, n) {
+    if (!auth.user) return;
+    if (bpEnded()) return;                     // ⏰ 시즌이 끝났으면 미션 적립 중단
+    var b = bpState();
+    var scope = 'daily', m = bpFindMission('daily', id);
+    if (!m) { scope = 'weekly'; m = bpFindMission('weekly', id); }
+    if (!m) return;
+    var box = scope === 'weekly' ? b.weekly : b.daily;
+    if ((box.claimed || {})[m.id]) return;     // 이미 받은 미션은 더 쌓지 않음
+    var cur = Math.max(0, Math.floor(Number((box.done || {})[m.id]) || 0));
+    var next = Math.min(m.goal, cur + Math.max(1, Math.floor(Number(n) || 1)));
+    if (next === cur) return;
+    box.done[m.id] = next;
+    saveState();
+    updateBpDot();
+  }
+  /** 수령 가능한 보상 목록 [{ lv, track:'free'|'prem', rewards:[…] }] */
+  function bpClaimable() {
+    var b = bpState(), lv = bpLevel(), out = [];
+    for (var i = 1; i <= lv; i++) {
+      var row = BP_TRACK[i - 1];
+      if (!row) continue;
+      if (!b.claimedFree[i]) out.push({ lv: i, track: 'free', rewards: row.free });
+      if (b.premium && !b.claimedPrem[i]) out.push({ lv: i, track: 'prem', rewards: row.prem });
+    }
+    return out;
+  }
+  function bpReadyMissionCount() {
+    var n = 0;
+    BP_DAILY.forEach(function (m) { if (bpMissionReady('daily', m)) n += 1; });
+    BP_WEEKLY.forEach(function (m) { if (bpMissionReady('weekly', m)) n += 1; });
+    return n;
+  }
+  function bpBadgeCount() { return bpClaimable().length + bpReadyMissionCount(); }
+  function updateBpDot() {
+    if (!auth.user) return;
+    var n = bpBadgeCount();
+    $$('.bp-dot').forEach(function (el) {
+      el.hidden = !n;
+      el.textContent = n > 99 ? '99+' : ('NEW' + (n > 1 ? ' ' + n : ''));
+    });
+    var card = $('#homeBpass');
+    if (card) card.classList.toggle('is-ready', !!(n || bpState().premium));
+    var nav = $('#btnHomeBpass');
+    if (nav) nav.classList.toggle('is-ready', !!n);
+  }
+
+  /* ── 🎁 보상 지급 — 상자 보상은 모아서 한 번에 공개 ──────────────────── */
+  var bpBoxQueue = [];
+  function bpGrantReward(r, sink) {
+    var n = Math.max(1, Math.floor(Number(r.n) || 1));
+    if (r.type === 'item') {
+      state.items = state.items || {};
+      state.items[r.key] = Math.max(0, Math.floor(Number(state.items[r.key]) || 0)) + n;
+      return r.name + ' ×' + fmt(n);
+    }
+    if (r.type === 'gems') { state.gems = (state.gems || 0) + n; return '은하옥 +' + fmt(n); }
+    if (r.type === 'embers') { state.embers = (state.embers || 0) + n; return '✨ 별빛 잔광 +' + fmt(n); }
+    if (r.type === 'starlight') { state.starlight = (state.starlight || 0) + n; return '🌟 찬란한 별빛 +' + fmt(n); }
+    if (r.type === 'ticket') { state.tickets = (state.tickets || 0) + n; return '🎫 픽업 티켓 ×' + fmt(n); }
+    if (r.type === 'stdTicket') { state.stdTickets = (state.stdTickets || 0) + n; return '🌌 상시 티켓 ×' + fmt(n); }
+    if (r.type === 'box') {
+      (sink || bpBoxQueue).push({ n: n, min: r.min || '', name: r.name });
+      return r.name + ' ×' + fmt(n);
+    }
+    return '';
+  }
+  /** 🎲 모아 둔 상자 일괄 공개 — 보유 카드 한도(200장)를 넘는 상자는 은하옥으로 대체 */
+  function bpOpenBoxes(queue) {
+    if (!queue || !queue.length) return;
+    var got = [], gemFallback = 0;
+    queue.forEach(function (q) {
+      for (var i = 0; i < q.n; i++) {
+        if (ownedTotal() + got.length + 1 > CARD_CAP && !isOwner()) { gemFallback += 200; continue; }
+        var g = rollBoxGrade(q.min);
+        var pool = (E.BY_GRADE[g] || []).filter(function (c) { return !c.deleted; });
+        if (!pool.length) pool = E.POOL.filter(function (c) { return !c.deleted; });
+        var card = pool[Math.floor(Math.random() * pool.length)];
+        if (!card) { gemFallback += 200; continue; }
+        state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+        got.push({ card: card, isNew: state.owned[card.id] === 1, box: q.name });
+      }
+    });
+    if (gemFallback) state.gems = (state.gems || 0) + gemFallback;
+    saveState({ immediate: true });
+    renderStatus();
+    if (!got.length) {
+      if (gemFallback) toast('📦 보유 카드가 가득 차서 상자 대신 은하옥 +' + fmt(gemFallback) + '을(를) 받았어요.', 'gold');
+      return;
+    }
+    var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
+    logActivity('battlepass', '🎖️ 배틀패스 상자 — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+      { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
+    if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
+    openModal('bpbox', '🎖️ 배틀패스 상자 결과', function (body) {
+      body.innerHTML = '<div class="box-result">' +
+        '<p class="br-head">🎖️ 패스 상자에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
+        '<div class="br-grid">' + got.map(function (x) {
+          return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
+            thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
+        }).join('') + '</div>' +
+        (gemFallback ? '<p class="bp-note">📦 보유 카드 한도 초과분은 은하옥 +' + fmt(gemFallback) + '으로 대체됐어요.</p>' : '') +
+        '<button class="solid-btn" type="button" data-close="1">✅ 확인</button></div>';
+    });
+  }
+
+  /* ── 🎯 미션 수령 → 패스 EXP ────────────────────────────────────────── */
+  function bpClaimMission(scope, id) {
+    if (!auth.user) return false;
+    if (bpEnded()) { toast('⏰ 시즌이 종료되어 미션을 받을 수 없어요. 관리자가 새 시즌을 열면 다시 시작됩니다.', 'warn'); return false; }
+    var m = bpFindMission(scope, id);
+    if (!m) return false;
+    var b = bpState();
+    var box = scope === 'weekly' ? b.weekly : b.daily;
+    if ((box.claimed || {})[m.id]) { toast('이미 받은 미션이에요.', 'warn'); return false; }
+    if (bpMissionProg(scope, m) < m.goal) { toast('아직 미션을 완료하지 않았어요. (' + bpMissionProg(scope, m) + '/' + m.goal + ')', 'warn'); return false; }
+    box.claimed[m.id] = true;
+    box.done[m.id] = m.goal;
+    var before = bpLevel();
+    b.xp = Math.max(0, Math.floor(Number(b.xp) || 0)) + m.xp;
+    var after = bpLevel();
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('battlepass', '🎖️ 배틀패스 ' + (scope === 'weekly' ? '주간' : '일일') + ' 미션 수령 — ' + m.name + ' · XP +' + m.xp + ' (Lv.' + after + (after > before ? ' ⬆️' : '') + ')',
+      { mission: m.name, scope: scope, xp: m.xp, level: after });
+    if (window.Sound && window.Sound.ui) window.Sound.ui(after > before ? 'gold' : 'tap');
+    toast('🎖️ 미션 완료! 패스 EXP +' + m.xp + (after > before ? (' · 🎉 Lv.' + after + ' 달성!') : ''), 'gold');
+    refreshModal();
+    updateBpDot();
+    return true;
+  }
+
+  /* ── 🎁 레벨 보상 수령 ──────────────────────────────────────────────── */
+  function bpClaim(lv, track) {
+    if (!auth.user) return false;
+    var b = bpState();
+    var n = Math.floor(Number(lv) || 0);
+    var row = BP_TRACK[n - 1];
+    if (!row) return false;
+    if (n > bpLevel()) { toast('아직 도달하지 않은 레벨이에요. (현재 Lv.' + bpLevel() + ')', 'warn'); return false; }
+    var isPrem = track === 'prem';
+    if (isPrem && !b.premium) { toast('👑 프리미엄 해금이 필요해요 — 상점의 🌟 찬란한 별빛 탭에서 해금할 수 있어요.', 'warn'); return false; }
+    var map = isPrem ? b.claimedPrem : b.claimedFree;
+    if (map[n]) { toast('이미 받은 보상이에요.', 'warn'); return false; }
+    var rewards = isPrem ? row.prem : row.free;
+    var labels = [];
+    var boxes = [];
+    rewards.forEach(function (r) { var s = bpGrantReward(r, boxes); if (s) labels.push(s); });
+    map[n] = true;
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('battlepass', '🎖️ 배틀패스 Lv.' + n + ' ' + (isPrem ? '👑 프리미엄' : '무료') + ' 보상 수령 — ' + labels.join(' · '),
+      { level: n, track: isPrem ? 'prem' : 'free', rewards: labels });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('🎁 Lv.' + n + ' ' + (isPrem ? '👑 프리미엄' : '무료') + ' 보상 — ' + labels.join(' · '), 'gold');
+    updateBpDot();
+    if (boxes.length) bpOpenBoxes(boxes);
+    else refreshModal();
+    return true;
+  }
+  /** ✨ 수령 가능한 보상 모두 받기 */
+  function bpClaimAll() {
+    if (!auth.user) return false;
+    var list = bpClaimable();
+    if (!list.length) { toast('지금 받을 수 있는 보상이 없어요.', 'warn'); return false; }
+    var b = bpState();
+    var labels = [], boxes = [], lvFrom = 99, lvTo = 0, gained = 0, premCount = 0;
+    list.forEach(function (it) {
+      var map = it.track === 'prem' ? b.claimedPrem : b.claimedFree;
+      if (map[it.lv]) return;
+      it.rewards.forEach(function (r) {
+        var s = bpGrantReward(r, boxes);
+        if (s) { labels.push(s); gained += 1; }
+      });
+      map[it.lv] = true;
+      if (it.lv < lvFrom) lvFrom = it.lv;
+      if (it.lv > lvTo) lvTo = it.lv;
+      if (it.track === 'prem') premCount += 1;
+    });
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('battlepass', '🎖️ 배틀패스 보상 모두 받기 — Lv.' + lvFrom + '~' + lvTo + ' · ' + labels.length + '종' + (premCount ? ' (프리미엄 ' + premCount + '개 포함)' : ''),
+      { from: lvFrom, to: lvTo, count: labels.length });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('✨ 수령 가능한 보상 ' + labels.length + '종을 모두 받았어요!' + (boxes.length ? ' (🎲 카드 상자 ' + boxes.reduce(function (a, q) { return a + q.n; }, 0) + '개 공개)' : ''), 'gold');
+    updateBpDot();
+    if (boxes.length) bpOpenBoxes(boxes);
+    else refreshModal();
+    return true;
+  }
+
+  /* ── 👑 프리미엄 해금 (상점 🌟 찬란한 별빛 100개 · 시즌당 1회) ─────────── */
+  function bpPremiumOwned() {
+    var b = bpState();
+    return !!(b.premium && b.seasonId === bpSeasonKey());
+  }
+  function bpBuyPremium(noConfirm) {
+    if (!auth.user) return false;
+    if (bpPremiumOwned()) { toast('👑 이번 시즌 프리미엄은 이미 해금했어요. (해금 완료 · 시즌당 1회)', 'warn'); return false; }
+    if (bpEnded()) { toast('⏰ 종료된 시즌에는 프리미엄을 해금할 수 없어요. 새 시즌을 기다려 주세요.', 'warn'); return false; }
+    if ((state.starlight || 0) < BP_PREMIUM_PRICE) {
+      toast('🌟 찬란한 별빛이 부족해요. (필요 ' + fmt(BP_PREMIUM_PRICE) + ' · 보유 ' + fmt(state.starlight || 0) + ') — S급 이상 뽑기로 모을 수 있어요!', 'warn');
+      return false;
+    }
+    if (!noConfirm && !window.confirm('👑 배틀패스 프리미엄 해금\n\n· 가격: 🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개\n· 효과: Lv.1~' + BP_MAX_LEVEL + ' 프리미엄 보상 트랙 잠금 해제 (+ 이미 도달한 레벨 보상 즉시 수령 가능)\n· 시즌당 1회\n\n보유 ' + fmt(state.starlight || 0) + ' → ' + fmt((state.starlight || 0) - BP_PREMIUM_PRICE) + '\n지금 해금할까요?')) return false;
+    var b = bpState();
+    state.starlight = Math.max(0, (state.starlight || 0) - BP_PREMIUM_PRICE);
+    b.premium = true;
+    b.seasonId = bpSeasonKey();
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('battlepass', '👑 배틀패스 프리미엄 해금 — 🌟 찬란한 별빛 -' + fmt(BP_PREMIUM_PRICE) + ' (시즌 ' + bpSeasonName() + ')',
+      { premium: true, starlight: -BP_PREMIUM_PRICE, season: bpSeasonName() });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('👑 배틀패스 프리미엄 해금 완료! Lv.' + bpLevel() + '까지 프리미엄 보상을 바로 받을 수 있어요.', 'gold');
+    updateBpDot();
+    if (currentModal && currentModal.id === 'shop') refreshModal();
+    else if (currentModal && currentModal.id === 'battlepass') refreshModal();
+    return true;
+  }
+
+  /* ── 🎖️ 배틀패스 모달 ──────────────────────────────────────────────── */
+  function openBattlePass() {
+    if (!auth.user) { showGate(); return; }
+    bpState();
+    openModal('battlepass', '🎖️ 배틀패스 — ' + bpSeasonName(), renderBattlePass);
+  }
+  function bpRewardChip(r, compact) {
+    var n = Math.max(1, Math.floor(Number(r.n) || 1));
+    var label = r.name + (r.type === 'gems' || r.type === 'embers' || r.type === 'starlight' ? ' +' + fmt(n) : ' ×' + fmt(n));
+    return '<span class="bp-rw' + (compact ? ' sm' : '') + '">' + r.ico + ' ' + esc(label) + '</span>';
+  }
+  function bpMissionHtml(scope, m) {
+    var prog = bpMissionProg(scope, m);
+    var done = prog >= m.goal;
+    var box = scope === 'weekly' ? bpState().weekly : bpState().daily;
+    var claimed = !!(box.claimed || {})[m.id];
+    var pct = Math.round(prog / m.goal * 100);
+    return '<div class="bp-ms' + (claimed ? ' is-claimed' : (done ? ' is-done' : '')) + '">' +
+      '<span class="bp-ms-ic" aria-hidden="true">' + m.ico + '</span>' +
+      '<span class="bp-ms-tx">' +
+        '<b>' + esc(m.name) + '</b>' +
+        '<span class="bp-ms-bar"><i style="width:' + pct + '%"></i></span>' +
+        '<small>' + (claimed ? '✅ 수령 완료' : (prog + ' / ' + m.goal)) + ' · XP +' + m.xp + '</small>' +
+      '</span>' +
+      (claimed
+        ? '<span class="bp-ms-got">완료</span>'
+        : '<button class="' + (done ? 'solid-btn sm' : 'ghost-btn sm') + '" type="button" data-bpms="' + scope + ':' + m.id + '"' + (done ? '' : ' disabled') + '>' + (done ? '받기' : '진행 중') + '</button>') +
+    '</div>';
+  }
+  function renderBattlePass(body) {
+    if (!auth.user) return;
+    var b = bpState();
+    var lv = bpLevel(), curXp = bpLevelXp(), ended = bpEnded(), prem = bpPremiumOwned();
+    var claimables = bpClaimable(), readyMissions = bpReadyMissionCount();
+    var tabs = [['missions', '🎯 미션'], ['track', '🎁 보상 트랙']].map(function (t) {
+      return '<button class="bp-tab' + (bpTab === t[0] ? ' is-on' : '') + '" type="button" data-bptab="' + t[0] + '" role="tab" aria-selected="' + (bpTab === t[0] ? 'true' : 'false') + '">' + t[1] + '</button>';
+    }).join('');
+
+    var head =
+      '<div class="bp-hero' + (prem ? ' is-prem' : '') + '">' +
+        '<div class="bp-hero-top">' +
+          '<span class="bp-season"><i>🎖️ 시즌</i><b>' + esc(bpSeasonName()) + '</b></span>' +
+          '<span class="bp-end' + (ended ? ' is-over' : '') + '" id="bpEndsTx">' + (ended ? '⏰ 시즌 종료' : '⏳ ' + bpLeftText()) + '</span>' +
+        '</div>' +
+        '<div class="bp-lv-row">' +
+          '<span class="bp-lv"><i>Lv.</i><b>' + lv + '</b><small> / ' + BP_MAX_LEVEL + '</small></span>' +
+          '<span class="bp-xp"><span class="bp-xp-bar"><i style="width:' + (lv >= BP_MAX_LEVEL ? 100 : Math.round(curXp / BP_XP_PER_LEVEL * 100)) + '%"></i></span>' +
+            '<small>' + (lv >= BP_MAX_LEVEL ? 'MAX 레벨 달성 🎉' : ('XP ' + fmt(curXp) + ' / ' + fmt(BP_XP_PER_LEVEL) + ' · 다음 레벨까지 ' + fmt(BP_XP_PER_LEVEL - curXp))) + '</small></span>' +
+          (prem
+            ? '<span class="bp-prem-chip on">👑 프리미엄 해금 완료</span>'
+            : '<button class="bp-prem-chip" id="bpUnlock" type="button">👑 프리미엄 해금 (🌟 ' + fmt(BP_PREMIUM_PRICE) + ')</button>') +
+        '</div>' +
+        '<p class="bp-hero-note">미션을 완료하고 <b>받기</b>를 누르면 패스 EXP가 쌓여요 · 레벨당 <b>' + fmt(BP_XP_PER_LEVEL) + ' EXP</b> · 무료 트랙은 누구나, 👑 프리미엄 트랙은 <b>상점 🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개</b>로 해금(시즌당 1회)' + (ended ? ' · <b class="bp-warn">⏰ 종료된 시즌 — 보상 수령만 가능해요</b>' : '') + '</p>' +
+        '<div class="bp-hero-btns">' +
+          '<button class="solid-btn sm" id="bpClaimAll" type="button"' + (claimables.length ? '' : ' disabled') + '>✨ 수령 가능한 보상 모두 받기' + (claimables.length ? ' (' + claimables.length + ')' : '') + '</button>' +
+          '<button class="ghost-btn sm" id="bpClaimMissions" type="button"' + (readyMissions ? '' : ' disabled') + '>🎯 완료 미션 모두 받기' + (readyMissions ? ' (' + readyMissions + ')' : '') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    var missionsHtml =
+      '<div class="bp-mission-box">' +
+        '<div class="bp-ms-head"><b>🎯 일일 미션</b><span>매일 <b>KST 00:00</b> 리셋 · 다음 리셋 ' + fmtHms(kstMidnightLeft()) + ' 후</span></div>' +
+        BP_DAILY.map(function (m) { return bpMissionHtml('daily', m); }).join('') +
+        '<div class="bp-ms-head"><b>🗓️ 주간 미션</b><span>매주 <b>월요일 KST 00:00</b> 리셋</span></div>' +
+        BP_WEEKLY.map(function (m) { return bpMissionHtml('weekly', m); }).join('') +
+        '<p class="bp-note">💡 뽑기 · 배틀 · 미니게임 · 강화 · 상점 교환은 실제 플레이와 자동으로 연동돼요. 완료한 미션은 <b>받기</b>를 눌러야 EXP가 들어갑니다.</p>' +
+      '</div>';
+
+    var rows = '';
+    for (var i = 1; i <= BP_MAX_LEVEL; i++) {
+      var row = BP_TRACK[i - 1];
+      var reached = i <= lv;
+      var freeGot = !!b.claimedFree[i];
+      var premGot = !!b.claimedPrem[i];
+      var freeReady = reached && !freeGot;
+      var premReady = reached && prem && !premGot;
+      rows +=
+        '<div class="bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + ' bp-row-' + i + '">' +
+          '<span class="bp-row-lv"><i>Lv.</i><b>' + i + '</b></span>' +
+          '<span class="bp-row-side free">' +
+            '<span class="bp-row-tag">무료</span>' +
+            '<span class="bp-row-rw">' + row.free.map(function (r) { return bpRewardChip(r, true); }).join('') + '</span>' +
+            (freeGot ? '<span class="bp-row-got">✅</span>'
+              : freeReady ? '<button class="solid-btn sm" type="button" data-bpclaim="' + i + ':free">받기</button>'
+              : '<span class="bp-row-lock">🔒</span>') +
+          '</span>' +
+          '<span class="bp-row-side prem' + (prem ? ' is-open' : '') + '">' +
+            '<span class="bp-row-tag">👑 프리미엄</span>' +
+            '<span class="bp-row-rw">' + row.prem.map(function (r) { return bpRewardChip(r, true); }).join('') + '</span>' +
+            (premGot ? '<span class="bp-row-got">✅</span>'
+              : premReady ? '<button class="solid-btn sm gold" type="button" data-bpclaim="' + i + ':prem">받기</button>'
+              : '<span class="bp-row-lock">' + (prem ? '🔒' : '👑') + '</span>') +
+          '</span>' +
+        '</div>';
+    }
+    var trackHtml =
+      '<div class="bp-track-box">' +
+        '<div class="bp-ms-head"><b>🎁 보상 트랙</b><span>현재 <b>Lv.' + lv + '</b> · ' + (prem ? '👑 프리미엄 해금 완료' : '무료 트랙 수령 중') + '</span></div>' +
+        '<div class="bp-track-legend"><span>무료 — 누구나</span><span>👑 프리미엄 — 상점 🌟 ' + fmt(BP_PREMIUM_PRICE) + '개</span></div>' +
+        '<div class="bp-rows">' + rows + '</div>' +
+        '<p class="bp-note">Lv.' + BP_MAX_LEVEL + '까지 <b>총 ' + fmt(BP_MAX_LEVEL * BP_XP_PER_LEVEL) + ' EXP</b> · 일일 미션 100 XP + 주간 미션 400 XP = 하루 100 · 일주일 1,100 XP</p>' +
+      '</div>';
+
+    body.innerHTML =
+      '<div class="bp-box">' + head +
+        '<div class="bp-tabs" role="tablist" aria-label="배틀패스">' + tabs + '</div>' +
+        (bpTab === 'missions' ? missionsHtml : trackHtml) +
+      '</div>';
+
+    $$('[data-bptab]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        if (bpTab === el.dataset.bptab) return;
+        bpTab = el.dataset.bptab;
+        refreshModal();
+        var mb = $('#modalBody'); if (mb) mb.scrollTop = 0;
+      });
+    });
+    $$('[data-bpms]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        var parts = String(el.dataset.bpms).split(':');
+        bpClaimMission(parts[0], parts[1]);
+      });
+    });
+    $$('[data-bpclaim]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        var parts = String(el.dataset.bpclaim).split(':');
+        bpClaim(Number(parts[0]), parts[1]);
+      });
+    });
+    var all = $('#bpClaimAll', body); if (all) all.addEventListener('click', function () { bpClaimAll(); });
+    var msAll = $('#bpClaimMissions', body); if (msAll) msAll.addEventListener('click', function () { bpClaimAllMissions(); });
+    var unlock = $('#bpUnlock', body);
+    if (unlock) unlock.addEventListener('click', function () {
+      if (!bpBuyPremium()) {
+        if ((state.starlight || 0) < BP_PREMIUM_PRICE) { openShop('star'); }
+      }
+    });
+    /* ⏳ 남은 시간 — 1초마다 갱신 */
+    if (bpTick) { clearInterval(bpTick); bpTick = null; }
+    bpTick = setInterval(function () {
+      var el = $('#bpEndsTx');
+      if (!el) { clearInterval(bpTick); bpTick = null; return; }
+      el.textContent = bpEnded() ? '⏰ 시즌 종료' : '⏳ ' + bpLeftText();
+    }, 1000);
+  }
+  /** 🎯 완료한 미션 모두 받기 */
+  function bpClaimAllMissions() {
+    if (!auth.user) return 0;
+    var got = 0, xpGain = 0;
+    function take(scope, list) {
+      list.forEach(function (m) {
+        if (!bpMissionReady(scope, m)) return;
+        var box = scope === 'weekly' ? bpState().weekly : bpState().daily;
+        box.claimed[m.id] = true;
+        box.done[m.id] = m.goal;
+        state.battlePass.xp = Math.max(0, Math.floor(Number(state.battlePass.xp) || 0)) + m.xp;
+        xpGain += m.xp;
+        got += 1;
+      });
+    }
+    take('daily', BP_DAILY);
+    take('weekly', BP_WEEKLY);
+    if (!got) { toast('받을 수 있는 완료 미션이 없어요.', 'warn'); return 0; }
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('battlepass', '🎖️ 배틀패스 완료 미션 ' + got + '개 수령 · XP +' + xpGain + ' → Lv.' + bpLevel(),
+      { missions: got, xp: xpGain, level: bpLevel() });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('🎯 완료 미션 ' + got + '개 수령! XP +' + xpGain + ' → Lv.' + bpLevel(), 'gold');
+    updateBpDot();
+    refreshModal();
+    return got;
+  }
+
+  /** 🎖️ 관리자 — 시즌 이름 · 종료 일시 (/gacha/config/battlePass) */
+  function applyBattlePassConfig(raw) {
+    var c = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
+    bpConfig = {
+      name: (c && typeof c.name === 'string' && c.name.trim()) ? c.name.trim().slice(0, 40) : BP_DEFAULT_NAME,
+      endsAt: c ? Math.max(0, Number(c.endsAt) || 0) : 0,
+      seasonId: (c && typeof c.seasonId === 'string' && c.seasonId) ? c.seasonId.slice(0, 40) : 'bp-default'
+    };
+    bpState();
+    updateBpDot();
+    if (currentModal && currentModal.id === 'battlepass') refreshModal();
+  }
+  function renderBpAdminTab(box) {
+    var ends = bpEndsAt();
+    box.innerHTML =
+      '<div class="codes-note">🎖️ <b>배틀패스 시즌</b>의 <b>이름</b>과 <b>종료 일시</b>를 설정합니다. 저장하면 Firebase <code>/gacha/config/battlePass</code>에 기록되어 <b>모든 유저</b>의 패스 헤더 · 남은 시간이 즉시 바뀝니다. 비워 두면 종료 없이 <b>상시 진행</b>. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="sch-grid">' +
+        '<label class="ce-f">시즌 이름<input type="text" id="bpName" maxlength="40" value="' + esc(bpSeasonName()) + '" placeholder="' + esc(BP_DEFAULT_NAME) + '"></label>' +
+        '<label class="ce-f">시즌 종료 일시<input type="datetime-local" id="bpEnd" value="' + toLocalInput(ends) + '"></label>' +
+      '</div>' +
+      '<p class="sch-now">현재 · <b>' + esc(bpSeasonName()) + '</b> · ' + (ends ? '⏳ ' + esc(new Date(ends).toLocaleString('ko-KR')) + ' 종료' : '상시 진행 중') + ' · 시즌 ID <code>' + esc(bpSeasonKey()) + '</code> · Lv.' + BP_MAX_LEVEL + ' · 레벨당 ' + fmt(BP_XP_PER_LEVEL) + ' EXP</p>' +
+      '<div class="p-actions">' +
+        '<button class="solid-btn sm" id="bpSave" type="button">🎖️ 시즌 저장</button>' +
+        '<button class="ghost-btn sm" id="bpRotate" type="button">🆕 새 시즌 시작 (전원 진행도 초기화)</button>' +
+        '<button class="ghost-btn sm" id="bpReset" type="button">기본값으로</button>' +
+      '</div>' +
+      '<p class="codes-note" style="margin-top:14px">💡 <b>새 시즌 시작</b>은 시즌 ID를 새로 발급해 <b>모든 유저의 XP · 레벨 · 수령 기록 · 프리미엄 해금</b>을 초기화합니다(유저가 패스를 열 때 자동 적용). 종료 일시가 지나면 미션 적립·프리미엄 해금은 멈추고 <b>이미 도달한 보상 수령만</b> 가능해요.</p>' +
+      '<p class="social-msg" id="bpMsg"></p>';
+    var msg = $('#bpMsg', box);
+    var save = $('#bpSave', box);
+    if (save) save.addEventListener('click', function () {
+      var nameEl = $('#bpName', box), endEl = $('#bpEnd', box);
+      var name = (nameEl ? nameEl.value : '').trim().slice(0, 40) || BP_DEFAULT_NAME;
+      var raw = endEl ? endEl.value : '';
+      var ts = raw ? Date.parse(raw) : 0;
+      if (!isFinite(ts) || ts < 0) ts = 0;
+      save.disabled = true;
+      FB.put('/config/battlePass', { name: name, endsAt: ts, seasonId: bpSeasonKey(), setAt: Date.now() }).then(function () {
+        bpConfig = { name: name, endsAt: ts, seasonId: bpSeasonKey() };
+        save.disabled = false;
+        toast('🎖️ 배틀패스 시즌을 저장했어요 — ' + name + (ts ? ' · ' + new Date(ts).toLocaleString('ko-KR') + ' 종료' : ' · 상시'), 'gold');
+        updateBpDot();
+        refreshAdminKeepScroll();
+      }, function () {
+        save.disabled = false;
+        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    });
+    var rotate = $('#bpRotate', box);
+    if (rotate) rotate.addEventListener('click', function () {
+      if (!window.confirm('🆕 새 시즌을 시작할까요?\n\n· 시즌 ID가 새로 발급됩니다\n· 모든 유저의 배틀패스 XP · 레벨 · 수령 기록 · 프리미엄 해금이 초기화됩니다\n\n(카드 · 재화 · 다른 진행도는 그대로예요)')) return;
+      var nameEl = $('#bpName', box), endEl = $('#bpEnd', box);
+      var name = (nameEl ? nameEl.value : '').trim().slice(0, 40) || BP_DEFAULT_NAME;
+      var raw = endEl ? endEl.value : '';
+      var ts = raw ? Date.parse(raw) : 0;
+      if (!isFinite(ts) || ts < 0) ts = 0;
+      var newId = 'bp' + Date.now().toString(36);
+      rotate.disabled = true;
+      FB.put('/config/battlePass', { name: name, endsAt: ts, seasonId: newId, setAt: Date.now() }).then(function () {
+        bpConfig = { name: name, endsAt: ts, seasonId: newId };
+        bpState();
+        rotate.disabled = false;
+        toast('🆕 새 배틀패스 시즌 시작 — ' + name + ' · 모든 유저 진행도가 초기화됩니다.', 'gold');
+        updateBpDot();
+        refreshAdminKeepScroll();
+      }, function () { rotate.disabled = false; if (msg) msg.textContent = '새 시즌을 시작하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
+    var reset = $('#bpReset', box);
+    if (reset) reset.addEventListener('click', function () {
+      FB.del('/config/battlePass').then(function () {
+        applyBattlePassConfig(null);
+        toast('🎖️ 배틀패스 시즌을 기본값으로 되돌렸어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
   }
 
   /* ✨ 별빛 잔광 상점 아이템 — limit: 15일 주기 구매 한도 (없으면 무제한) */
@@ -5587,6 +6246,7 @@
       logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
         { item: def.name, count: n, embers: -total, deal: isDeal });
       renderStatus();
+      bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
       openCardBox(n, def.minGrade, def.name);
       return;
     }
@@ -5594,6 +6254,7 @@
     renderStatus();
     if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
     toast(msg, 'gold');
+    bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
     refreshModal();
   }
 
@@ -7010,6 +7671,8 @@
     }
     /* 🏅 업적 — 배틀·원카드·홀덤·섯다 승리는 위 전적(st.wins)으로 바로 집계 */
     saveState({ immediate: true });
+    bpBump('play', 1);                       // 🎖️ 배틀패스 — 일일 '미니게임·카드배틀 1회'
+    if (info.win) bpBump('wwin', 1);          // 🎖️ 배틀패스 — 주간 '돈 벌기 5회 승리'
     return st;
   }
 
@@ -8753,6 +9416,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎖️ 배틀패스(시즌 패스) · 🎯 일일/주간 미션 · 🎁 Lv.1~30 무료/👑 프리미엄 보상 · 🔥 오늘의 특가 인라인 배너 · 🟢 중복 접속자 배지 정리',
+      items: [
+        { title: '🎖️ 배틀패스(시즌 패스) 오픈 — 「무명의 공훈」 스타일', text: '홈 로비에 <b>🎖️ 배틀패스</b> 카드가 생겼어요 · 카드에 <b>현재 Lv.N</b>과 <b>받을 보상 NEW 배지</b>가 표시됩니다 · 패스는 <b>Lv.1 ~ Lv.30</b>, 레벨당 <b>120 EXP</b> · 시즌 이름과 남은 시간이 헤더에 나오고 진행도는 계정(<code>state.battlePass</code>)에 바로 저장돼요' },
+        { title: '🎯 일일 · 주간 미션 — 실제 플레이와 자동 연동', text: '<b>일일 미션</b>(KST 자정 리셋): 📅 출석 체크 1회 · 🎫 뽑기 5회 · 🎮 미니게임·카드배틀 1회 · ⚡ 카드 강화·레벨업 1회 — 하루 최대 <b>100 XP</b> · <b>주간 미션</b>(월요일 KST 00:00 리셋): 🎫 뽑기 30회 · 🏆 돈 벌기 5회 승리 · 🛍️ 상점 교환 2회 — 주 최대 <b>400 XP</b> · 뽑기 · 배틀 · 원카드 · 홀덤 · 섯다 · 강화 · 물약 레벨업 · 상점 교환을 하면 진행도가 자동으로 차고, <b>받기</b>(또는 <b>🎯 완료 미션 모두 받기</b>)를 누르면 EXP가 들어갑니다' },
+        { title: '🎁 보상 트랙 — 무료 + 👑 프리미엄 (Lv.1~30)', text: '무료 트랙: 🧪 하급/중급/상급 물약 · 💎 은하옥 · 🎲 랜덤 카드 상자 · 🎫 픽업/🌌 상시 티켓 · Lv.30 <b>🎲 랜덤 S급 카드 상자</b> · 프리미엄 트랙: 🎫 픽업 티켓 · ✨ 별빛 잔광 · 💎 은하옥 · 🧪 특급 물약 · 🌟 찬란한 별빛 · 🎲 A/S급 카드 상자 · <b>✨ 수령 가능한 보상 모두 받기</b> 버튼으로 한 번에 수령 · 도달한 레벨까지 소급 수령되고 상자는 모아서 한 번에 공개됩니다' },
+        { title: '👑 프리미엄 해금 — 🛍️ 상점 🌟 찬란한 별빛 100개 (시즌당 1회)', text: '패스의 <b>👑 프리미엄 해금</b>은 <b>🛍️ 상점 교환 → 🌟 찬란한 별빛 탭</b>의 <b>👑 배틀패스 프리미엄 해금권</b>으로 구매해요 · 가격 <b>🌟 찬란한 별빛 100개</b> · <b>시즌당 1회</b>만 구매 가능하고 이미 해금했으면 상점·패스 모두 <b>해금 완료</b>로 잠집니다 · 패스 안의 <b>👑 프리미엄 해금 (🌟 100)</b> 버튼을 누르면 확인 후 바로 차감·해금되고, 별빛이 부족하면 상점의 🌟 탭으로 안내합니다' },
+        { title: '👑 관리자 — 시즌 이름 · 종료 일시 설정', text: '<b>👑 편집 → 🎖️ 배틀패스</b>에서 시즌 <b>이름</b>과 <b>종료 일시</b>를 설정할 수 있어요(<code>/gacha/config/battlePass</code>) · 저장하면 모든 유저의 패스 헤더와 남은 시간이 즉시 바뀌고, <b>🆕 새 시즌 시작</b>을 누르면 시즌 ID가 새로 발급되어 <b>전원의 XP·레벨·수령 기록·프리미엄 해금</b>이 초기화됩니다(카드·재화는 그대로) · 종료 뒤에는 미션 적립·프리미엄 해금이 멈추고 도달한 보상만 받을 수 있어요' },
+        { title: '🔥 오늘의 특가 — 히어로 카드 안 인라인 로테이션', text: '우측 하단에 떠 있던 <b>🔥 오늘의 특가</b> 플로팅 카드를 없애고, <b>홈 히어로 카드의 빈 공간</b>(환영 인사 · 재화 · 보유 카드 바로 아래)으로 옮겼어요 · <b>4.5초마다</b> 다음 특가로 부드럽게 넘어가고 <b>할인율 · 상품명 · 가격(원가 취소선) · 오늘 남은 수량 · 자정까지 남은 시간</b>이 한눈에 보입니다 · 카드를 누르면 <b>상점의 오늘의 특가</b>로 바로 이동하고 <b>✕</b>로 오늘 하루 숨길 수 있어요' },
+        { title: '🟢 접속자 배지 중복 정리', text: '홈 로비 히어로 안에 이미 <b>🟢 N명 접속 중</b>이 있어서, 좌하단에 겹쳐 보이던 <b>실시간 접속자 플로팅 배지</b>를 홈 로비에서는 숨겼어요 · 도약(뽑기) 화면 등 히어로 밖에서만 보이고, 히어로의 표시를 누르면 그대로 접속자 목록이 열립니다' },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '👤 프로필 편집 · 🛍️ 상점 한도 상품 · 🔥 오늘의 특가 로테이션 위젯 · 📢 실시간 뽑기 알림 · 🟢 접속자 · 🔁 복각 3인 선택 · ⏰ 자동 전환 예약',
       items: [
         { title: '👤 내 프로필 편집 — 닉네임 · 아바타 · 한줄 소개', text: '<b>👤 내 프로필</b>에서 <b>✏️ 프로필 편집</b>을 누르면 <b>닉네임</b>(2~12자) · <b>한줄 소개·칭호</b>(40자) · <b>아바타</b>를 직접 바꿀 수 있어요 · 아바타는 <b>🔤 이니셜 + 6가지 색</b> 또는 <b>🖼 보유한 카드 일러스트</b> 중 선택 · 저장하면 <b>상단 계정 칩 · 친구 목록 · 자랑 피드 · 친구 대결 화면</b>에 즉시 반영되고 서버(<code>state.profile</code> · <code>/gacha/profiles</code>)에 저장됩니다' },
@@ -9072,6 +9748,7 @@
       pickupSchedule = (cfg && cfg.pickupSchedule && typeof cfg.pickupSchedule === 'object') ? cfg.pickupSchedule : null;
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
+      applyBattlePassConfig(cfg ? cfg.battlePass : null);   // 🎖️ 배틀패스 시즌 (이름 · 종료 일시 · 시즌 ID)
       checkPickupSchedule();
       if (curBanner === 'rerun') renderBanner();
       return cfg;
@@ -9129,6 +9806,7 @@
       ['cards', '👑', '카드 편집'],
       ['supporters', '🌠', '전용 서포터'],
       ['pickup', '⭐', '픽업 · 복각 · 종료'],
+      ['battlepass', '🎖️', '배틀패스'],
       ['add', '➕', '새 카드 추가'],
       ['mail', '✉️', '우편 보내기'],
       ['patchnotes', '📋', '패치노트'],
@@ -9153,6 +9831,7 @@
     if (adminTab === 'codes') renderCodes(box);
     else if (adminTab === 'supporters') renderSupportersTab(box);
     else if (adminTab === 'pickup') renderPickupTab(box);
+    else if (adminTab === 'battlepass') renderBpAdminTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
     else if (adminTab === 'mail') {
       /* 목록은 탭을 처음 열 때 한 번만 자동 로드 — 실패 시 반복 요청·재렌더로 입력을 지우지 않도록 */
@@ -10633,6 +11312,16 @@
       : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> 받기';
     updateAttDot();
 
+    /* 🎖️ 배틀패스 */
+    var bpSub = $('#hBpSub');
+    if (bpSub) {
+      var bpCur = bpLevel(), bpReady = bpClaimable().length, bpMs = bpReadyMissionCount();
+      bpSub.innerHTML = 'Lv.<b>' + bpCur + '</b> / ' + BP_MAX_LEVEL +
+        (bpPremiumOwned() ? ' · 👑 프리미엄' : '') +
+        (bpReady ? ' · 받을 보상 <b>' + fmt(bpReady) + '개</b>' : (bpMs ? ' · 완료 미션 <b>' + fmt(bpMs) + '개</b>' : ' · 미션으로 EXP 모으기'));
+    }
+    updateBpDot();
+
     /* 🏅 커뮤니티 */
     var mSub = $('#hCommSub');
     if (mSub) {
@@ -10658,6 +11347,7 @@
     var go = $('#homeWarp'); if (go) go.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
+    var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
     var tour = $('#homeTour'); if (tour) tour.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); startTour({ force: true }); });
     var pbadge = $('#presenceBadge');
@@ -11266,6 +11956,31 @@
     openAdmin: function (tab) { openAdmin(tab || 'supporters'); },
     tour: function () { return TOUR_STEPS.map(function (t) { return t.title; }); },
     replayTour: function () { startTour({ force: true }); },
+    /* 🎖️ 배틀패스 검증용 */
+    bp: function () {
+      var b = bpState();
+      return {
+        season: bpSeasonKey(), name: bpSeasonName(), endsAt: bpEndsAt(), ended: bpEnded(),
+        xp: b.xp, level: bpLevel(), levelXp: bpLevelXp(), premium: bpPremiumOwned(),
+        claimable: bpClaimable().length, readyMissions: bpReadyMissionCount(),
+        daily: b.daily, weekly: b.weekly, claimedFree: b.claimedFree, claimedPrem: b.claimedPrem
+      };
+    },
+    bpOpen: function () { openBattlePass(); },
+    bpTab: function (t) { bpTab = t === 'track' ? 'track' : 'missions'; if (currentModal && currentModal.id === 'battlepass') refreshModal(); return bpTab; },
+    bpBump: function (id, n) { bpBump(id, n || 1); return bpState().daily; },
+    bpClaimMission: function (scope, id) { return bpClaimMission(scope || 'daily', id); },
+    bpClaim: function (lv, track) { return bpClaim(lv, track || 'free'); },
+    bpClaimAll: function () { return bpClaimAll(); },
+    bpClaimMissions: function () { return bpClaimAllMissions(); },
+    bpPremium: function (noConfirm) { return bpBuyPremium(noConfirm !== false); },
+    bpSetXp: function (n) { var b = bpState(); b.xp = Math.max(0, Math.floor(Number(n) || 0)); saveState({ immediate: true }); updateBpDot(); if (currentModal && currentModal.id === 'battlepass') refreshModal(); return bpLevel(); },
+    bpSetConfig: function (name, endsAt, newSeason) {
+      var id = newSeason ? ('bp' + Date.now().toString(36)) : bpSeasonKey();
+      var payload = { name: String(name || BP_DEFAULT_NAME).slice(0, 40), endsAt: Math.max(0, Number(endsAt) || 0), seasonId: id, setAt: Date.now() };
+      return FB.put('/config/battlePass', payload).then(function () { applyBattlePassConfig(payload); return bpSeasonKey(); });
+    },
+    bpConfig: function () { return { name: bpSeasonName(), endsAt: bpEndsAt(), seasonId: bpSeasonKey() }; },
     /* 👤 프로필 · 🟢 접속자 · 📢 뽑기 알림 · 🔥 특가 위젯 검증용 */
     profile: function () { return myProfile(); },
     myNick: function () { return myNick(); },

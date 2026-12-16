@@ -9,12 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=88" />
-<link rel="stylesheet" href="css/onecard.css?v=88" />
-<link rel="stylesheet" href="css/holdem.css?v=88" />
-<link rel="stylesheet" href="css/seotda.css?v=88" />
-<link rel="stylesheet" href="css/battle2.css?v=88" />
-<link rel="stylesheet" href="css/home.css?v=88" />
+<link rel="stylesheet" href="css/style.css?v=89" />
+<link rel="stylesheet" href="css/onecard.css?v=89" />
+<link rel="stylesheet" href="css/holdem.css?v=89" />
+<link rel="stylesheet" href="css/seotda.css?v=89" />
+<link rel="stylesheet" href="css/battle2.css?v=89" />
+<link rel="stylesheet" href="css/home.css?v=89" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -171,6 +171,19 @@
         </button>
       </div>
       <p class="hh-cap">📦 보유 카드 <b id="hCap">0</b> / 200 <span class="hh-live" title="실시간 접속자">🟢 <b id="hOnline">1</b>명 접속 중</span></p>
+      <!-- 🔥 오늘의 특가 — 히어로 카드 안 인라인 로테이션 (4.5초마다 교체 · KST 자정까지 카운트다운) -->
+      <div class="home-deal" id="dealFloat" hidden aria-label="오늘의 특가 로테이션">
+        <div class="hd-top">
+          <b>🔥 오늘의 특가</b>
+          <span class="hd-timer"><i id="dfTimer">--:--:--</i> 남음</span>
+          <button class="hd-close" id="dfClose" type="button" aria-label="오늘 하루 숨기기" title="오늘 하루 숨기기">✕</button>
+        </div>
+        <button class="hd-body" id="dfBody" type="button" title="누르면 상점의 오늘의 특가로 이동">
+          <span class="df-slide" id="dfSlide"></span>
+          <span class="hd-go" aria-hidden="true">상점 →</span>
+        </button>
+        <p class="hd-foot">매일 KST 자정에 새 특가로 바뀌어요 · 카드를 누르면 상점 오늘의 특가로 이동</p>
+      </div>
     </div>
     <div class="hh-feature" id="hFeature">
       <span class="hf-aura" aria-hidden="true"></span>
@@ -249,6 +262,14 @@
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
+    <div class="home-card bpass" id="homeBpass">
+      <button class="hc-main" id="btnHomeBpass" type="button">
+        <span class="hc-ic" aria-hidden="true">🎖️</span>
+        <span class="hc-tx"><b>배틀패스</b><small id="hBpSub">Lv.1 / 30 · 미션으로 EXP 모으기</small></span>
+        <i class="nav-dot gold bp-dot" hidden>NEW</i>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
+    </div>
     <div class="home-card comm">
       <div class="hc-head"><span class="hc-ic" aria-hidden="true">🏅</span><b>커뮤니티</b></div>
       <div class="comm-chips">
@@ -261,16 +282,6 @@
       <p class="comm-sub" id="hCommSub">업적 · 친구 신청 · 우편 알림이 여기에 표시됩니다</p>
     </div>
   </section>
-
-  <!-- 🔥 오늘의 특가 — 우측 하단 플로팅 미니 카드 (모달·배틀 중 숨김 · 닫기 가능) -->
-  <aside class="deal-float" id="dealFloat" hidden aria-label="오늘의 특가 로테이션">
-    <button class="df-close" id="dfClose" type="button" aria-label="오늘 하루 숨기기" title="오늘 하루 숨기기">✕</button>
-    <button class="df-body" id="dfBody" type="button" title="누르면 상점의 오늘의 특가로 이동">
-      <span class="df-head"><b>🔥 오늘의 특가</b><i id="dfTimer">--:--:--</i></span>
-      <span class="df-slide" id="dfSlide"></span>
-      <span class="df-foot">누르면 상점으로 →</span>
-    </button>
-  </aside>
 
   <p class="home-foot">
     <button class="text-btn" id="btnGuide" type="button">🎓 가이드 다시 보기</button>
@@ -578,17 +589,17 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=88"></script>
-<script src="data/skills.js?v=88"></script>
-<script src="js/gacha.js?v=88"></script>
-<script src="js/fb.js?v=88"></script>
-<script src="js/app.js?v=88"></script>
-<script src="js/party.js?v=88"></script>
-<script src="js/btteam.js?v=88"></script>
-<script src="js/pvp.js?v=88"></script>
-<script src="js/onecard.js?v=88"></script>
-<script src="js/holdem.js?v=88"></script>
-<script src="js/seotda.js?v=88"></script>
-<script src="js/sound.js?v=88"></script>
+<script src="data/pool.js?v=89"></script>
+<script src="data/skills.js?v=89"></script>
+<script src="js/gacha.js?v=89"></script>
+<script src="js/fb.js?v=89"></script>
+<script src="js/app.js?v=89"></script>
+<script src="js/party.js?v=89"></script>
+<script src="js/btteam.js?v=89"></script>
+<script src="js/pvp.js?v=89"></script>
+<script src="js/onecard.js?v=89"></script>
+<script src="js/holdem.js?v=89"></script>
+<script src="js/seotda.js?v=89"></script>
+<script src="js/sound.js?v=89"></script>
 </body>
 </html>

@@ -181,6 +181,13 @@
 .home-card.shop .hc-ic { background: rgba(139, 125, 255, .16); border-color: rgba(139, 125, 255, .3); }
 .home-card.attend { border-color: rgba(92, 225, 185, .26); }
 .home-card.attend .hc-ic { background: rgba(92, 225, 185, .14); border-color: rgba(92, 225, 185, .3); }
+.home-card.bpass { border-color: rgba(255, 209, 102, .28); }
+.home-card.bpass .hc-ic { background: rgba(255, 209, 102, .14); border-color: rgba(255, 209, 102, .32); }
+.home-card.bpass.is-ready {
+  border-color: rgba(255, 209, 102, .6);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, .22), 0 16px 40px -26px rgba(255, 209, 102, .45);
+}
+.bp-dot { position: static; }
 .home-card.attend.is-ready {
   border-color: rgba(255, 209, 102, .7);
   box-shadow: 0 0 0 1px rgba(255, 209, 102, .3), 0 16px 40px -24px rgba(255, 209, 102, .55);
@@ -737,53 +744,52 @@ body.home-on .topbar { position: sticky; }
 }
 .la-close:hover { color: #fff; border-color: rgba(255, 255, 255, .4); }
 
-/* ── 🔥 오늘의 특가 플로팅 미니 카드 ─────────────────────────────────── */
-.deal-float {
-  position: fixed; right: 14px; bottom: 16px; z-index: 71;
-  width: 268px; max-width: calc(100vw - 28px);
-  border-radius: 18px; overflow: hidden;
+/* ── 🔥 오늘의 특가 — 홈 히어로 카드 안 인라인 로테이션 배너 ─────────── */
+.home-deal {
+  position: relative;
+  margin-top: 12px;
+  width: 100%;
+  border-radius: 16px; overflow: hidden;
   border: 1px solid rgba(255, 130, 90, .42);
-  background: linear-gradient(160deg, rgba(58, 24, 24, .95), rgba(18, 14, 28, .96));
-  box-shadow: 0 20px 44px -22px rgba(0, 0, 0, .95);
-  animation: dfIn .4s cubic-bezier(.2, .9, .25, 1) both;
+  background: linear-gradient(135deg, rgba(58, 24, 24, .92), rgba(18, 14, 28, .94));
+  box-shadow: 0 16px 34px -26px rgba(0, 0, 0, .95), 0 0 0 1px rgba(255, 130, 90, .06) inset;
 }
-.deal-float[hidden] { display: none !important; }
-body.modal-open .deal-float,
-body.tut-on .deal-float,
-body.auth-locked .deal-float { display: none !important; }
-@keyframes dfIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
-.df-body {
-  display: flex; flex-direction: column; gap: 7px; width: 100%;
-  padding: 11px 13px 10px; border: 0; background: transparent; text-align: left; color: inherit;
+.home-deal[hidden] { display: none !important; }
+body.auth-locked .home-deal { display: none !important; }
+.hd-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.hd-top b { flex: 0 0 auto; font-size: 11.5px; color: #ffd0b8; letter-spacing: .02em; }
+.hd-timer { margin-left: auto; display: inline-flex; align-items: baseline; gap: 4px; font-size: 10px; color: #e7b7a8; white-space: nowrap; }
+.hd-timer i { font-style: normal; font-family: var(--font-disp); font-size: 11.5px; letter-spacing: .05em; color: #ffd166; }
+.hd-close {
+  flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(10, 8, 14, .55);
+  color: #cbbfc8; font-size: 10px; line-height: 1;
 }
-.df-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.df-head b { font-size: 12px; color: #ffd0b8; letter-spacing: .01em; }
-.df-head i { font-style: normal; font-family: var(--font-disp); font-size: 10.5px; color: #ffd166; }
+.hd-close:hover { color: #fff; border-color: rgba(255, 255, 255, .45); }
+.hd-body {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 12px 6px; border: 0; background: transparent; text-align: left; color: inherit;
+}
 .df-slide {
-  display: flex; align-items: center; gap: 8px; min-height: 34px;
+  flex: 1 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 34px;
   transition: opacity .28s ease, transform .28s ease;
 }
 .df-slide.is-swap { opacity: 0; transform: translateY(6px); }
 .df-badge {
-  flex: 0 0 auto; padding: 2px 6px; border-radius: 7px;
+  flex: 0 0 auto; padding: 3px 7px; border-radius: 8px;
   background: linear-gradient(135deg, #ff7a59, #ff4d8d); color: #fff;
-  font-family: var(--font-disp); font-size: 10.5px; font-weight: 900;
+  font-family: var(--font-disp); font-size: 11px; font-weight: 900;
 }
-.df-ic { font-size: 17px; }
-.df-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.df-tx b { font-size: 12.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.df-tx i { font-style: normal; font-size: 10.5px; color: #d9b7b0; }
+.df-ic { font-size: 19px; }
+.df-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.df-tx b { font-size: 13.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.df-tx i { font-style: normal; font-size: 11px; color: #d9b7b0; }
 .df-tx i s { color: #8d7a86; margin-left: 3px; }
-.df-foot { font-size: 10px; color: #b9a6b6; }
-.df-close {
-  position: absolute; top: 6px; right: 6px; z-index: 2;
-  width: 20px; height: 20px; border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, .18); background: rgba(10, 8, 14, .7);
-  color: #cbbfc8; font-size: 10px; line-height: 1;
-}
-.df-close:hover { color: #fff; border-color: rgba(255, 255, 255, .45); }
-@media (max-width: 520px) {
-  .deal-float { right: 10px; bottom: 52px; width: 232px; }
+.hd-go { flex: 0 0 auto; font-size: 10.5px; color: #ffb9a0; white-space: nowrap; }
+.hd-foot { padding: 0 12px 10px; font-size: 10px; color: #b9a6b6; line-height: 1.35; }
+@media (max-width: 560px) {
+  .hd-go { display: none; }
+  .hf-tx { min-width: 0; }
 }
 
 /* ── 홈 카드 보조 문구 · 접속자 ──────────────────────────────────────── */
@@ -922,10 +928,178 @@ body.auth-locked .deal-float { display: none !important; }
 .shop-note-dim { color: #7c86ac; }
 
 /* 접속자 배지는 로그인 후에만 (타이틀·로그인 화면에서는 숨김) */
+body.home-on .presence-badge,
 body.auth-locked .presence-badge,
 body.title-on .presence-badge { display: none !important; }
 
-/* 🔥 특가 플로팅 카드가 마지막 내용을 가리지 않도록 홈 로비 하단 여백 (좁은 화면) */
-@media (max-width: 520px) {
-  .home { padding-bottom: 108px; }
+/* 🔥 특가 인라인 배너로 옮기며 하단 여백 불필요 */
+
+/* ════════════════════════════════════════════════════════════════════
+   🎖️ 배틀패스(시즌 패스) — 미션 · 보상 트랙 · 프리미엄 해금
+   ==================================================================== */
+.bp-box { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── 히어로(시즌 · 레벨 · XP · 프리미엄) ─────────────────────────────── */
+.bp-hero {
+  position: relative;
+  padding: 14px 15px 13px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 209, 102, .26);
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255, 209, 102, .14), transparent 60%),
+    linear-gradient(135deg, rgba(48, 34, 16, .94), rgba(16, 16, 38, .95));
+  overflow: hidden;
+}
+.bp-hero.is-prem {
+  border-color: rgba(255, 209, 102, .55);
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255, 200, 90, .22), transparent 62%),
+    linear-gradient(135deg, rgba(62, 40, 12, .96), rgba(24, 18, 46, .96));
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, .18), 0 18px 44px -30px rgba(255, 190, 80, .7);
+}
+.bp-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.bp-season { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bp-season i { font-style: normal; font-size: 9.5px; letter-spacing: .16em; color: #ffcf9a; text-transform: uppercase; }
+.bp-season b { font-size: 15.5px; color: #fff; letter-spacing: -.01em; }
+.bp-end {
+  flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, .3); background: rgba(255, 209, 102, .1);
+  font-size: 10.5px; color: #ffe6b0; white-space: nowrap;
+}
+.bp-end.is-over { border-color: rgba(255, 120, 120, .4); background: rgba(255, 90, 90, .12); color: #ffb4a8; }
+.bp-lv-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.bp-lv {
+  flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 2px;
+  padding: 6px 12px; border-radius: 14px;
+  border: 1px solid rgba(255, 209, 102, .42); background: rgba(255, 209, 102, .12);
+}
+.bp-lv i { font-style: normal; font-size: 10.5px; color: #ffe0a8; }
+.bp-lv b { font-family: var(--font-disp); font-size: 22px; color: #ffd166; line-height: 1; }
+.bp-lv small { font-size: 10.5px; color: #c9b184; }
+.bp-xp { flex: 1 1 190px; display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.bp-xp-bar { display: block; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bp-xp-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffcf6a, #ff8fb8); transition: width .35s ease; }
+.bp-xp small { font-size: 10.5px; color: #cfd5f5; }
+.bp-prem-chip {
+  flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, .42); background: rgba(255, 209, 102, .12);
+  color: #ffe6b0; font-size: 11.5px; font-weight: 700;
+}
+.bp-prem-chip:hover { border-color: #ffd166; background: rgba(255, 209, 102, .2); color: #fff; }
+.bp-prem-chip.on { border-color: rgba(255, 209, 102, .6); background: rgba(255, 209, 102, .2); color: #fff3d2; }
+.bp-hero-note { margin-top: 10px; font-size: 10.5px; color: #b9c0e0; line-height: 1.5; }
+.bp-warn { color: #ffb4a8; }
+.bp-hero-btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+
+/* ── 탭 ─────────────────────────────────────────────────────────────── */
+.bp-tabs { display: flex; gap: 6px; }
+.bp-tab {
+  flex: 1 1 0; padding: 9px 10px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(16, 20, 40, .8);
+  color: #cfd5f5; font-size: 12.5px; font-weight: 700;
+}
+.bp-tab.is-on { border-color: rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .14); color: #fff; }
+
+/* ── 미션 목록 ──────────────────────────────────────────────────────── */
+.bp-mission-box { display: flex; flex-direction: column; gap: 7px; }
+.bp-ms-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.bp-ms-head b { font-size: 13px; color: #fff; }
+.bp-ms-head span { font-size: 10px; color: var(--dim); }
+.bp-ms {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(16, 20, 40, .78);
+  transition: .16s ease;
+}
+.bp-ms.is-done { border-color: rgba(255, 209, 102, .5); background: rgba(58, 44, 16, .66); }
+.bp-ms.is-claimed { opacity: .68; border-color: rgba(92, 225, 185, .3); background: rgba(20, 46, 40, .5); }
+.bp-ms-ic {
+  flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 11px; font-size: 17px;
+  background: rgba(255, 209, 102, .1); border: 1px solid rgba(255, 209, 102, .22);
+}
+.bp-ms-tx { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bp-ms-tx b { font-size: 12.5px; color: #fff; }
+.bp-ms-bar { display: block; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bp-ms-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8ec7ff, #ffd166); transition: width .3s ease; }
+.bp-ms-tx small { font-size: 10px; color: #a8b0d4; }
+.bp-ms-got { flex: 0 0 auto; font-size: 10.5px; color: #9fe8cf; }
+.bp-note { margin-top: 4px; font-size: 10.5px; color: var(--dim); line-height: 1.5; }
+
+/* ── 보상 트랙 ──────────────────────────────────────────────────────── */
+.bp-track-box { display: flex; flex-direction: column; gap: 8px; }
+.bp-track-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10px; color: var(--dim); }
+.bp-rows { display: flex; flex-direction: column; gap: 6px; }
+.bp-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px; align-items: stretch;
+  padding: 7px; border-radius: 13px;
+  border: 1px solid var(--line); background: rgba(14, 17, 36, .72);
+  opacity: .62;
+}
+.bp-row.is-reached { opacity: 1; }
+.bp-row.is-now { border-color: rgba(255, 209, 102, .55); box-shadow: 0 0 0 1px rgba(255, 209, 102, .18); }
+.bp-row-lv {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 10px; background: rgba(255, 255, 255, .05);
+}
+.bp-row-lv i { font-style: normal; font-size: 8.5px; color: #9aa3c7; }
+.bp-row-lv b { font-family: var(--font-disp); font-size: 15px; color: #dfe4ff; line-height: 1; }
+.bp-row.is-reached .bp-row-lv b { color: #ffd166; }
+.bp-row.is-reached .bp-row-lv { background: rgba(255, 209, 102, .1); }
+.bp-row-side {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 6px 8px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .06); background: rgba(255, 255, 255, .028);
+}
+.bp-row-side.prem { border-color: rgba(255, 209, 102, .18); background: rgba(255, 209, 102, .05); }
+.bp-row-side.prem.is-open { border-color: rgba(255, 209, 102, .38); background: rgba(255, 209, 102, .1); }
+.bp-row-tag { flex: 0 0 auto; font-size: 9px; color: #9aa3c7; letter-spacing: .02em; }
+.bp-row-side.prem .bp-row-tag { color: #ffcf9a; }
+.bp-row-rw { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.bp-rw {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .05);
+  font-size: 10.5px; color: #e6eaff; white-space: nowrap;
+}
+.bp-rw.sm { font-size: 10px; padding: 1px 6px; }
+.bp-row-got { flex: 0 0 auto; font-size: 12px; color: #9fe8cf; }
+.bp-row-lock { flex: 0 0 auto; font-size: 11px; color: #6b7396; }
+.bp-row-side .solid-btn, .bp-row-side .ghost-btn { flex: 0 0 auto; padding: 5px 9px; font-size: 10.5px; }
+@media (max-width: 620px) {
+  .bp-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .bp-row-side.prem { grid-column: 2; }
+  .bp-lv b { font-size: 19px; }
+}
+
+/* ── 상점 · 배틀패스 프리미엄 해금권 ─────────────────────────────────── */
+.bp-prem-shop {
+  margin: 10px 0 12px; padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 209, 102, .4);
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(255, 209, 102, .18), transparent 62%),
+    linear-gradient(135deg, rgba(52, 38, 14, .92), rgba(18, 16, 38, .94));
+}
+.bps-head { display: flex; align-items: center; gap: 10px; }
+.bps-ic { flex: 0 0 auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; font-size: 19px; background: rgba(255, 209, 102, .16); border: 1px solid rgba(255, 209, 102, .34); }
+.bps-tx { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bps-tx b { font-size: 13.5px; color: #fff; }
+.bps-tx i { font-style: normal; font-size: 10.5px; color: #d9c6a6; line-height: 1.4; }
+.bps-price { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #cfd5f5; }
+.bps-price b { font-family: var(--font-disp); font-size: 15px; color: #ffe6b0; }
+.bps-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bps-owned { font-size: 11px; color: #9fe8cf; }
+.bps-owned.warn { color: #ffb4a8; }
+.bps-need { font-size: 10.5px; color: #cfd5f5; }
+
+/* 히어로 좌측 빈 공간을 특가 배너가 채우도록 (세로로 늘어남) */
+.hh-text { display: flex; flex-direction: column; min-width: 0; }
+.home-deal { margin-top: auto; display: flex; flex-direction: column; }
+.home-deal .hd-body { flex: 1 1 auto; align-items: center; }
+.home-deal .hd-foot { margin-top: auto; }
+@media (max-width: 760px) {
+  .hh-text .home-deal { margin-top: 14px; }
 }

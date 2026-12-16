@@ -251,6 +251,15 @@
       cardExp: {},
       /* 🔥 오늘의 특가 — { day: 'YYYY-MM-DD', bought: { itemId: 개수 } } */
       deals: { day: '', bought: {} },
+      /* 🎖️ 배틀패스(시즌 패스) — 미션으로 EXP를 모아 Lv.1~30 무료/프리미엄 보상 수령
+       *   · seasonId: 진행도가 속한 시즌 (관리자가 새 시즌을 열면 자동 초기화)
+       *   · daily.week: KST 날짜/주(월요일 시작) 키 — 자정·월요일 00:00 에 리셋 */
+      battlePass: {
+        seasonId: '', xp: 0, premium: false,
+        claimedFree: {}, claimedPrem: {},
+        daily: { day: '', done: {}, claimed: {} },
+        weekly: { week: '', done: {}, claimed: {} }
+      },
       /* 👤 내 프로필 — 유저가 직접 편집하는 닉네임 · 아바타 · 한줄 소개
        *   · avatar: { type: 'initial' | 'card', cardId, color } (initial → 이니셜 + 색)
        *   · 서버 /gacha/profiles/{id} 로도 동기화되어 친구 목록 · 자랑 피드에 반영됩니다 */
@@ -373,6 +382,32 @@
       if (v <= 0) delete state.deals.bought[k]; else state.deals.bought[k] = Math.min(99, v);
     });
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
+    /* 🎖️ 배틀패스 — 미션 · 보상 수령 기록 검증 */
+    if (!state.battlePass || typeof state.battlePass !== 'object' || Array.isArray(state.battlePass)) state.battlePass = fresh.battlePass;
+    var bp = state.battlePass;
+    if (typeof bp.seasonId !== 'string') bp.seasonId = '';
+    bp.xp = Math.max(0, Math.floor(Number(bp.xp) || 0));
+    bp.premium = !!bp.premium;
+    ['claimedFree', 'claimedPrem'].forEach(function (k) {
+      if (!bp[k] || typeof bp[k] !== 'object' || Array.isArray(bp[k])) bp[k] = {};
+      Object.keys(bp[k]).forEach(function (lv) {
+        var n = Math.floor(Number(lv) || 0);
+        if (!(n >= 1 && n <= 30) || !bp[k][lv]) delete bp[k][lv];
+      });
+    });
+    [['daily', 'day'], ['weekly', 'week']].forEach(function (pair) {
+      var box = bp[pair[0]];
+      if (!box || typeof box !== 'object' || Array.isArray(box)) box = bp[pair[0]] = {};
+      if (typeof box[pair[1]] !== 'string') box[pair[1]] = '';
+      ['done', 'claimed'].forEach(function (k) {
+        if (!box[k] || typeof box[k] !== 'object' || Array.isArray(box[k])) box[k] = {};
+        Object.keys(box[k]).forEach(function (id) {
+          if (k === 'claimed') { if (!box[k][id]) delete box[k][id]; return; }
+          var v = Math.floor(Number(box[k][id]) || 0);
+          if (v <= 0) delete box[k][id]; else box[k][id] = Math.min(999, v);
+        });
+      });
+    });
     if (typeof state.rerunPick !== 'string' || !BY_ID[state.rerunPick]) state.rerunPick = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
