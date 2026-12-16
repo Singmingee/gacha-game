@@ -3816,3 +3816,8 @@ body.title-on { overflow: hidden; }
   0% { box-shadow: 0 0 0 0 rgba(150, 220, 255, .9); }
   100% { box-shadow: 0 0 26px 10px rgba(150, 220, 255, 0); }
 }
+
+/* v3.28f — 타이틀 미리보기 카드 크기 · 남은 시간 */
+.ts-banner .ts-card { width: 78px; }
+.ts-banner .ts-left { font-size: 10.5px; color: #ffe0a8; }
+@media (max-width: 640px) { .ts-banner .ts-card { width: 64px; } }
