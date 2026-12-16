@@ -229,7 +229,6 @@
   }
 
   function artSources(card) {
-    if (images[card.id]) return [images[card.id]];
     if (card.img) return [card.img];
     if (CFG.autoDetectArt) {
       return CFG.cardArtExts.map(function (ext) { return CFG.cardArtDir + card.id + '.' + ext; });
@@ -2229,7 +2228,6 @@
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
         else if (id === 'collection') openModal('collection', '📖 도감 · 보유 현황', renderCollection);
         else if (id === 'stats') openModal('stats', '📊 뽑기 기록 · 통계', renderStats);
-        else if (id === 'images') openModal('images', '🖼️ 카드 이미지 관리', renderImages);
         else if (id === 'profile') openModal('profile', '👤 내 프로필', renderProfile);
         else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
