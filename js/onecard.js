@@ -500,7 +500,7 @@
         g.awaitDeclare = { pi: pi, card: card, until: g.online ? Date.now() + 9000 : 0 };
         return 'await';
       }
-      if (Math.random() < 0.86) {
+      if (Math.random() < 0.97) {
         p.declared = true;
         gLog(g, p.name + ': 원카드!');
         say(g, pi, 'onecard');
@@ -576,37 +576,85 @@
   }
 
   /* ══════════════════ AI 사고 ══════════════════ */
+  /** 공격 방어 — 필요한 만큼만 쓰고 큰 공격 카드는 반격용으로 아낀다 */
   function pickDefense(g, pi, defs) {
     var p = g.players[pi];
-    var sorted = defs.slice().sort(function (a, b) { return attackOf(a) - attackOf(b); });
+    var sorted = defs.slice().sort(function (a, b) {
+      var d = attackOf(a) - attackOf(b);
+      if (d) return d;
+      return gSuitCount(g, pi, b.suit) - gSuitCount(g, pi, a.suit);
+    });
     var next = gNeighbor(g, pi, true);
-    if (p.style === 'aggressive') return sorted[sorted.length - 1];
-    if (p.style === 'sharp') return next.hand.length <= 3 ? sorted[sorted.length - 1] : sorted[0];
+    var nextN = next.hand.length;
+    /* 다음 사람이 1~2장이면 확실하게 끊는다 (큰 공격 카드로 마무리) */
+    if (nextN <= 2) return sorted[sorted.length - 1];
+    if (p.style === 'aggressive' && nextN <= 4) return sorted[sorted.length - 1];
+    /* 그 외에는 가장 약한 방어 카드로 막고, ♠A·조커 같은 강한 카드는 아껴둔다 */
     return sorted[0];
   }
+
+  /** 낼 카드 선택 — ① 공격 타이밍 ② K/Q 연속 콤보 ③ 점프 ④ 7 무늬 전환 ⑤ 무늬 유지 */
   function pickPlay(g, pi, plays) {
     var p = g.players[pi];
     var next = gNeighbor(g, pi, true), prev = gNeighbor(g, pi, false);
     var nextN = next.hand.length, prevN = prev.hand.length;
-    var threat = nextN <= 3, urgent = nextN <= 2;
-    var scout = p.style === 'sharp' ? 1.15 : (p.style === 'cautious' ? 0.85 : 1);
+    var alive = gAlive(g);
+    var myN = p.hand.length;
+    var majority = gMajority(g, pi);
+    var majCount = gSuitCount(g, pi, majority);
+    var urgent = nextN <= 2, threat = nextN <= 3;          // 다음 사람 손패가 1~2 / 1~3장
+    var atkCount = p.hand.filter(function (x) { return attackOf(x) > 0; }).length;
+    var scout = p.style === 'sharp' ? 1.2 : (p.style === 'cautious' ? 0.9 : 1.05);
     var best = null, bestScore = -1e9;
+
     plays.forEach(function (c) {
-      var sc = Math.random() * 6;
+      var sc = Math.random() * 4;                            // 약간의 변칙성
       var atk = attackOf(c);
+      var joker = (c.suit === 'BJ' || c.suit === 'CJ');
+
+      /* ① 공격 카드 — 다음 사람이 적을수록 강하게 날린다 */
       if (atk > 0) {
-        var base = 16 + atk * 2;
-        if (p.style === 'aggressive') base += 22 + atk * 3;
-        else if (p.style === 'cautious') base -= 12;
-        if (urgent) base += 70 * scout; else if (threat) base += 38 * scout;
+        var base = 16 + atk * 2.6;
+        if (urgent) base += 96 * scout;
+        else if (threat) base += 54 * scout;
+        else base += atkCount >= 3 ? 12 : -4;                // 많이 들고 있으면 털어내기
+        if (joker) base -= 24;                               // 조커는 아껴둔다
+        if (p.style === 'aggressive') base += 14;
+        else if (p.style === 'cautious') base -= 8;
         sc += base;
       }
-      if (c.rank === 'J') sc += urgent ? 62 * scout : (threat ? 24 * scout : 5);
-      if (c.rank === 'K') sc += urgent ? 18 * scout : 4;
-      if (c.rank === 'Q') sc += (prevN < nextN && prevN <= 2) ? 40 * scout : 3;
-      if (c.rank === '7') sc += 9 + (p.style === 'sharp' ? 6 : 0);
-      if (c.suit === 'BJ' || c.suit === 'CJ') sc += (urgent || threat) ? -6 : -18;
-      sc += (4 - gSuitCount(g, pi, c.suit)) * 1.3;
+
+      /* ② K (한 번 더) — 연속으로 털어낼 수 있으면 최우선 */
+      if (c.rank === 'K') {
+        sc += 36 + (myN <= 4 ? 26 : 0) + (myN <= 2 ? 24 : 0);
+      }
+
+      /* ② Q (방향 전환) — 2인전에서는 '한 번 더', 3인 이상은 위험한 다음 사람을 피한다 */
+      if (c.rank === 'Q') {
+        if (alive === 2) sc += 36 + (myN <= 4 ? 26 : 0);
+        else sc += (prevN >= 4 ? 16 : 2) + (urgent ? 10 : 0);
+      }
+
+      /* ③ 점프(J) — 다음 사람이 적으면 확실하게 끊는다 */
+      if (c.rank === 'J') sc += urgent ? 90 * scout : (threat ? 42 * scout : 4);
+
+      /* ④ 7 — 내 손패에서 가장 많은 무늬로 바꿔 다음 턴을 이어간다 */
+      if (c.rank === '7') {
+        sc += 10 + majCount * 4 + (myN <= 3 ? 10 : 0);
+        if (majCount <= 1) sc -= 14;
+      }
+
+      /* ⑤ 조커 — 무늬·숫자 어디에나 붙는 만능이라 아껴둔다 */
+      if (joker) sc -= 14;
+
+      /* ⑥ 무늬 유지 — 같은 무늬를 이어서 낼 수 있는 카드 우선 */
+      if (!joker && c.rank !== '7') {
+        var same = gSuitCount(g, pi, c.suit) - 1;            // 이 카드를 빼고 남는 같은 무늬
+        sc += same * 7;
+        if (c.suit === majority) sc += 6;
+        if (same === 0 && myN > 2) sc -= 5;                  // 무늬가 끊기는 수는 손해
+      }
+
       if (sc > bestScore) { bestScore = sc; best = c; }
     });
     return best;

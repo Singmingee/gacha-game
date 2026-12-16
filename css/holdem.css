@@ -7,8 +7,13 @@
 /* ── 돈 벌기 탭 3개(카드 배틀 · 원카드 · 텍사스 홀덤) ───────────────── */
 .earn-switch.earn-3 { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 640px) {
-  .earn-switch.earn-3 { grid-template-columns: 1fr; gap: 6px; }
-  .earn-switch.earn-3 .earn-tab { padding: 8px 10px; }
+  .earn-switch.earn-3 { grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 5px; }
+  .earn-switch.earn-3 .earn-tab {
+    flex-direction: column; gap: 3px; padding: 7px 3px;
+    align-items: center; text-align: center; justify-content: center;
+  }
+  .earn-switch.earn-3 .earn-tab .et-emoji { font-size: 16px; }
+  .earn-switch.earn-3 .earn-tab .et-txt b { font-size: 11px; white-space: nowrap; }
   .earn-switch.earn-3 .earn-tab .et-txt i { display: none; }
 }
 /* 관리자 유저 로그 배지 */

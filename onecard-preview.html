@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ONECARD AI PREVIEW · 원카드 AI 상향 검증</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://raw.githubusercontent.com/Singmingee/gacha-game/83cb1b317fe402f4cba9c73263f7abb6dd1d0947/css/style.css" />
+<link rel="stylesheet" href="https://raw.githubusercontent.com/Singmingee/gacha-game/83cb1b317fe402f4cba9c73263f7abb6dd1d0947/css/onecard.css" />
+<style>
+  body { background: #070811; }
+  #errbox { position: fixed; left: 8px; bottom: 8px; z-index: 999; max-width: 46vw; font: 11px/1.4 monospace; color: #ff9a9a; background: rgba(40,0,0,.85); padding: 6px 8px; border-radius: 8px; display: none; white-space: pre-wrap; }
+</style>
+<script>
+  window.__errors = [];
+  addEventListener('error', function (e) {
+    window.__errors.push((e.message || 'resource') + ' @ ' + (e.filename || (e.target && e.target.src) || '') + ':' + (e.lineno || ''));
+    var b = document.getElementById('errbox');
+    if (b) { b.style.display = 'block'; b.textContent = window.__errors.join('\n'); }
+  }, true);
+</script>
+</head>
+<body>
+<div class="modal-root">
+  <div class="modal-scrim"></div>
+  <div class="modal">
+    <header class="modal-head">
+      <h2>🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드</h2>
+      <button class="close-btn" type="button">✕</button>
+    </header>
+    <div class="modal-body">
+      <div class="earn-switch" role="tablist">
+        <button class="earn-tab" type="button"><span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>내 카드로 턴제 배틀</i></span></button>
+        <button class="earn-tab is-on" type="button"><span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>
+      </div>
+      <div id="ocPanel"></div>
+    </div>
+  </div>
+</div>
+<div id="errbox"></div>
+<script src="https://raw.githubusercontent.com/Singmingee/gacha-game/83cb1b317fe402f4cba9c73263f7abb6dd1d0947/js/onecard.js"></script>
+<script>
+(function () {
+  var g = 3200;
+  var bridge = {
+    gems: function () { return g; },
+    addGems: function (n) { g += n; return g; },
+    toast: function () {},
+    fmt: function (n) { return Number(n || 0).toLocaleString('ko-KR'); },
+    esc: function (s) { return String(s == null ? '' : s); },
+    nick: function () { return '승민'; },
+    bgId: function () { return ''; },
+    uid: function () { return 'preview'; },
+    close: function () {},
+    recordResult: function () { return null; },
+    statsHtml: function () { return ''; }
+  };
+  window.GachaOneCard.mount(document.getElementById('ocPanel'), bridge);
+})();
+</script>
+</body>
+</html>
