@@ -3973,16 +3973,16 @@ body.title-on { overflow: hidden; }
 .sc-rays { position: absolute; left: 50%; top: 47%; width: 170vmax; height: 170vmax; transform: translate(-50%, -50%); }
 .sc-rays { opacity: 0; }
 .sssp-cinema.is-crack .sc-rays { animation: scRaysIn 1.05s ease-out .05s both; }
-@keyframes scRaysIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.42); } to { opacity: .4; transform: translate(-50%, -50%) scale(1); } }
+@keyframes scRaysIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.42); } to { opacity: .3; transform: translate(-50%, -50%) scale(1); } }
 .sc-rays-spin {
   position: absolute; inset: 0;
   background: repeating-conic-gradient(from 0deg,
     rgba(255, 245, 216, .5) 0deg 0.8deg,
     rgba(255, 214, 140, .16) 0.8deg 2deg,
     transparent 2deg 8deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 8%, #000 22%, #000 40%, transparent 62%);
-  mask-image: radial-gradient(circle, transparent 8%, #000 22%, #000 40%, transparent 62%);
-  filter: blur(3.4px);
+  -webkit-mask-image: radial-gradient(circle, transparent 10%, #000 24%, #000 34%, transparent 54%);
+  mask-image: radial-gradient(circle, transparent 10%, #000 24%, #000 34%, transparent 54%);
+  filter: blur(6px);
   mix-blend-mode: screen;
   animation: prismSpin 84s linear infinite;
 }
@@ -4122,7 +4122,7 @@ body.title-on { overflow: hidden; }
     rgba(255, 238, 196, .95), rgba(160, 225, 255, .5), rgba(255, 170, 225, .58), rgba(190, 255, 220, .45), rgba(255, 238, 196, .95));
   -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
   mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
-  animation: prismSpin 9s linear infinite; opacity: .5; filter: blur(1px);
+  animation: prismSpin 9s linear infinite; opacity: .32; filter: blur(2.2px);
 }
 .sc-card {
   position: relative; z-index: 1; height: 100%; border-radius: 16px;
@@ -4273,9 +4273,9 @@ body.title-on { overflow: hidden; }
   position: absolute; inset: -12%; border-radius: 50%; z-index: 0;
   background: conic-gradient(from 0deg,
     rgba(255, 238, 196, .9), rgba(160, 225, 255, .45), rgba(255, 170, 225, .5), rgba(190, 255, 220, .4), rgba(255, 238, 196, .9));
-  -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
-  mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
-  filter: blur(.8px); opacity: .7;
+  -webkit-mask: radial-gradient(circle, transparent 66%, #000 68%, #000 70%, transparent 72%);
+  mask: radial-gradient(circle, transparent 66%, #000 68%, #000 70%, transparent 72%);
+  filter: blur(1.4px); opacity: .45;
   animation: prismSpin 5.2s linear infinite;
 }
 
