@@ -4300,6 +4300,37 @@
     },
     uid: function () { return auth.user ? auth.user.id : ''; },
     close: closeModal,
+    /* 🎨 홀덤 카드 스킨 (state.holdemBgCardId) */
+    hmBgId: function () {
+      var id = state.holdemBgCardId;
+      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
+      return id;
+    },
+    hmBgCard: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      return c && !c.deleted ? bgCardInfo(c) : null;
+    },
+    hmBgCards: function () {
+      var owned = state.owned || {};
+      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id]; })
+        .sort(function (a, b) {
+          var d = rank(b.grade) - rank(a.grade);
+          return d || String(a.name).localeCompare(String(b.name), 'ko');
+        })
+        .map(bgCardInfo);
+    },
+    hmSetBg: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      var before = state.holdemBgCardId || '';
+      state.holdemBgCardId = (c && !c.deleted && (state.owned || {})[id]) ? id : null;
+      saveState({ immediate: true });
+      var now = state.holdemBgCardId || '';
+      if (now !== before) {
+        logActivity('skin', '🎨 홀덤 카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
+          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
+      }
+      return now;
+    },
     /* ⚔️🃏 전적 — 승패 기록 + 로비 배지 */
     recordResult: function (kind, info) { return recordPlayResult(kind, info); },
     statsHtml: function (kind) { return playStatHtml(kind); }

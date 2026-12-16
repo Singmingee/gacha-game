@@ -479,3 +479,134 @@
 .hm .play-stat .w { color: #8ef0bb; }
 .hm .play-stat .l { color: #ffb0b0; }
 .hm .play-stat .ps-total { margin-left: auto; }
+
+/* ── 🎨 카드 스킨 ─────────────────────────────────────────────────── */
+.hm-skinbar { display: flex; gap: 8px; }
+.hm-skinbtn {
+  height: 28px; padding: 0 12px; border-radius: 999px; max-width: 100%;
+  border: 1px solid rgba(239, 203, 131, .32); background: rgba(239, 203, 131, .1);
+  color: #ffeec6; font-size: 11px; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hm-skinbtn:hover { background: rgba(239, 203, 131, .18); }
+.hm-skinbtn-sm { height: 24px; padding: 0 9px; font-size: 10px; }
+
+/* 스킨이 입혀진 카드 — 모서리 숫자·무늬는 고대비 */
+.hm-card.hm-skin { background-size: cover; background-position: center; border-color: rgba(0, 0, 0, .55); }
+.hm-card.hm-skin::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .46) 0%, rgba(0, 0, 0, .12) 46%, rgba(0, 0, 0, .52) 100%);
+}
+.hm-card.hm-skin b, .hm-card.hm-skin i { position: relative; z-index: 2; }
+.hm-card.hm-skin b {
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 5px rgba(0, 0, 0, .85);
+}
+.hm-card.hm-skin i { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 5px rgba(0, 0, 0, .85); }
+.hm-card.hm-skin.red b, .hm-card.hm-skin.red i { color: #ff8f84; text-shadow: 0 1px 2px rgba(0, 0, 0, 1), 0 0 6px rgba(0, 0, 0, .9); }
+.hm-card.hm-skin-back::before { background: linear-gradient(180deg, rgba(0, 0, 0, .3), rgba(0, 0, 0, .12) 50%, rgba(0, 0, 0, .34)); }
+.hm-card.hm-skin-back i { font-size: calc(var(--cw) * .42); opacity: .8; }
+.hm-card.hm-skin-back { box-shadow: inset 0 0 0 1px rgba(239, 203, 131, .38), 0 2px 6px rgba(0, 0, 0, .45); }
+
+/* 스킨 픽커 */
+.hm-sk-in { width: min(560px, 100%); }
+.hm-sk-note { font-size: 10.5px; line-height: 1.6; color: #93a89d; margin: 2px 0 4px; }
+.hm-sk-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+  max-height: 52vh; overflow: auto; padding: 2px;
+}
+@media (max-width: 520px) { .hm-sk-grid { grid-template-columns: repeat(3, 1fr); } }
+.hm-sk-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 4px 5px; border-radius: 11px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .04);
+  color: #cfded4; font-size: 9.5px; overflow: hidden;
+}
+.hm-sk-cell.is-on { border-color: rgba(239, 203, 131, .75); box-shadow: 0 0 0 1px rgba(239, 203, 131, .5), 0 0 16px -6px rgba(239, 203, 131, .9); background: rgba(239, 203, 131, .12); }
+.hm-sk-thumb {
+  width: 100%; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden;
+  background: #12261c center/cover no-repeat; display: grid; place-items: center;
+  font-size: 18px; color: rgba(239, 203, 131, .5); border: 1px solid rgba(0, 0, 0, .4);
+}
+.hm-sk-default { background: linear-gradient(160deg, #0f3527, #082018); }
+.hm-sk-g { font-size: 8px; font-weight: 900; color: var(--g, #8b7dff); }
+.hm-sk-cell i { font-size: 8.5px; color: #93a89d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ── 🌐 온라인 방 ─────────────────────────────────────────────────── */
+.hm-on {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border-radius: 15px;
+  border: 1px solid rgba(120, 170, 255, .22);
+  background:
+    radial-gradient(80% 120% at 100% 0%, rgba(70, 120, 220, .18), transparent 60%),
+    linear-gradient(160deg, rgba(20, 30, 52, .8), rgba(8, 14, 26, .85));
+}
+.hm-on-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.hm-on-head span { font-size: 13px; font-weight: 900; color: #dfe8ff; }
+.hm-on-head i { font-size: 10.5px; font-style: normal; color: #8fa0c8; }
+.hm-on-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+@media (max-width: 560px) { .hm-on-btns { grid-template-columns: 1fr; } }
+.hm-on-btns button {
+  height: 34px; border-radius: 10px; font-size: 11.5px; font-weight: 800;
+  border: 1px solid rgba(140, 180, 255, .3); background: rgba(90, 130, 220, .14); color: #d8e4ff;
+}
+.hm-on-btns button:hover { background: rgba(90, 130, 220, .26); }
+.hm-on-box {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 11px; border-radius: 12px;
+  background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .07);
+}
+.hm-on-check { display: flex; align-items: flex-start; gap: 7px; font-size: 11.5px; color: #cfded4; cursor: pointer; }
+.hm-on-check input { margin-top: 2px; }
+.hm-on-check i { display: block; font-style: normal; font-size: 10px; color: #8b9c92; margin-top: 2px; }
+.hm-on-tip { font-size: 10.5px; line-height: 1.6; color: #93a89d; }
+.hm-on-err { font-size: 10.5px; line-height: 1.6; color: #ffb0b0; font-weight: 700; }
+.hm-on-code input {
+  width: 100%; height: 40px; border-radius: 10px; text-align: center;
+  font-size: 18px; font-weight: 900; letter-spacing: .34em; text-transform: uppercase;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(140, 180, 255, .3); color: #eaf1ff;
+}
+.hm-on-code input:focus { outline: none; border-color: rgba(239, 203, 131, .7); box-shadow: 0 0 0 3px rgba(239, 203, 131, .16); }
+.hm-ghost {
+  height: 30px; border-radius: 9px; font-size: 11px; font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: #cfded4;
+}
+.hm-near-list { display: flex; flex-direction: column; gap: 5px; }
+.hm-near-list button {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+  padding: 8px 10px; border-radius: 10px; font-size: 11px;
+  border: 1px solid rgba(140, 180, 255, .22); background: rgba(255, 255, 255, .04); color: #d8e4ff;
+}
+.hm-near-list button:hover { border-color: rgba(239, 203, 131, .5); background: rgba(239, 203, 131, .1); }
+.hm-near-host { font-weight: 800; }
+.hm-near-meta { color: #8fa0c8; font-size: 10px; }
+.hm-near-code { margin-left: auto; font-weight: 900; letter-spacing: .16em; color: #ffe9b8; font-size: 10.5px; }
+
+/* 대기방 */
+.hm-room { max-width: 560px; }
+.hm-room-code {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 13px;
+  border: 1px solid rgba(239, 203, 131, .32); background: rgba(239, 203, 131, .1);
+}
+.hm-room-code span { font-size: 11px; color: #a4b8ab; }
+.hm-room-code b { font-size: 22px; font-weight: 900; letter-spacing: .3em; color: #ffe9b8; }
+.hm-room-code button {
+  margin-left: auto; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 10.5px; font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .07); color: #cfded4;
+}
+.hm-room-list { display: flex; flex-direction: column; gap: 5px; }
+.hm-room-p {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 12px; border-radius: 11px; font-size: 12px;
+  background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); color: #cfded4;
+}
+.hm-room-p.me { background: rgba(239, 203, 131, .12); border-color: rgba(239, 203, 131, .3); color: #ffeec6; }
+.hm-room-av {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 900; color: #d9f2e5;
+  background: linear-gradient(160deg, #1d6a4e, #0d3a2b); border: 1px solid rgba(239, 203, 131, .25);
+}
+.hm-room-nm { font-weight: 800; }
+.hm-room-nm i { font-style: normal; font-size: 9px; color: #2a1f05; background: #efcb83; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+.hm-room-seat { margin-left: auto; font-size: 10px; color: #8b9c92; }
+.hm-room-empty { padding: 12px; text-align: center; font-size: 11px; color: #8b9c92; }

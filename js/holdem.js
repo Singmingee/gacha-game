@@ -44,6 +44,32 @@
   function nick() { return (B && B.nick) ? B.nick() : '나'; }
   function sfx(fn) { try { if (window.Sound && typeof fn === 'function') fn(); } catch (e) {} }
 
+  /* ── 🎨 내 뽑기 카드 스킨 (홀덤 전용 저장 키: holdemBgCardId) ── */
+  function mySkinId() {
+    try { return (B && B.hmBgId) ? (B.hmBgId() || '') : ''; } catch (e) { return ''; }
+  }
+  function skinCard(id) {
+    if (!id) return null;
+    try { return (B && B.hmBgCard) ? B.hmBgCard(id) : null; } catch (e) { return null; }
+  }
+  function skinList() {
+    try { return (B && B.hmBgCards) ? (B.hmBgCards() || []) : []; } catch (e) { return []; }
+  }
+  function skinCss(id) {
+    var c = skinCard(id);
+    if (!c || !c.src || c.video) return '';
+    return ' background-image:url(' + JSON.stringify(c.src).replace(/^"|"$/g, '') + ');';
+  }
+  function aiSkinFor(list, used) {
+    if (!list || !list.length) return '';
+    var cand = list.filter(function (c) { return c.src && !used[c.id]; });
+    if (!cand.length) cand = list.filter(function (c) { return c.src; });
+    if (!cand.length) return '';
+    var pickId = cand[rand(cand.length)].id;
+    used[pickId] = 1;
+    return pickId;
+  }
+
   function timer(fn, ms) {
     var id = setTimeout(function () {
       var i = M.timers.indexOf(id);
@@ -260,6 +286,8 @@
 
   /* ══════════════════ 엔진 ══════════════════ */
   function seatName(s) { return s.human ? nick() : s.name; }
+  /* 내 좌석 인덱스 — 로컬/AI 테이블은 0, 온라인 방은 내 pid 자리 */
+  function mySeatIdx() { return (M.T && M.T.myIdx != null) ? M.T.myIdx : 0; }
   function liveSeats() { return M.T ? M.T.seats : []; }
   function inHand(s) { return !s.folded && !s.out; }
   function canAct(s) { return inHand(s) && !s.allIn && s.chips > 0; }
@@ -296,7 +324,7 @@
     for (var i = 0; i < cfg.players; i++) {
       if (i === 0) {
         seats.push({
-          idx: 0, human: true, name: nick(), chips: cfg.stack, cards: [],
+          idx: 0, human: true, name: nick(), chips: cfg.stack, cards: [], skin: mySkinId(),
           folded: false, allIn: false, bet: 0, total: 0, acted: false, out: false,
           revealed: false, win: 0, lastAct: '', aggr: 0.6, bluff: 0.12, note: '나'
         });
@@ -309,12 +337,17 @@
         if (!a) a = AI_POOL[i % AI_POOL.length];
         used[a.name] = 1;
         seats.push({
-          idx: i, human: false, name: a.name, chips: cfg.stack, cards: [],
+          idx: i, human: false, name: a.name, chips: cfg.stack, cards: [], skin: '',
           folded: false, allIn: false, bet: 0, total: 0, acted: false, out: false,
           revealed: false, win: 0, lastAct: '', aggr: a.aggr, bluff: a.bluff, note: a.note
         });
       }
     }
+    /* 🤖 AI 좌석에도 랜덤 카드 스킨 */
+    var pool = skinList(), used = {};
+    seats.forEach(function (st) {
+      if (!st.human) st.skin = aiSkinFor(pool, used);
+    });
     M.T = {
       cfg: cfg, seats: seats, button: rand(cfg.players), sbSeat: -1, bbSeat: -1,
       deck: [], community: [], pot: 0, street: 'preflop', currentBet: 0, minRaise: cfg.bb,
@@ -340,7 +373,7 @@
     });
     var alive = T.seats.filter(function (s) { return !s.out; });
     if (alive.length < 2) return endMatch('bust');
-    if (T.seats[0].out) return endMatch('bust');
+    if (!T.online && T.seats[mySeatIdx()].out) return endMatch('bust');
 
     T.handNo++;
     M.handSeq++;
@@ -407,7 +440,7 @@
     log('— ' + T.handNo + '번째 핸드 · 블라인드 ' + fmt(T.cfg.sb) + '/' + fmt(T.cfg.bb) + ' —');
     sfx(function () { window.Sound.uno.draw(); });
     paint();
-    if (!T.seats[T.turn].human) scheduleAI();
+    scheduleTurn();
   }
 
   function log(txt) {
@@ -424,7 +457,7 @@
   }
   function maxRaiseTo() {
     var T = M.T;
-    var s = T.seats[0];
+    var s = T.seats[mySeatIdx()];
     return s.chips + s.bet;
   }
 
@@ -499,7 +532,7 @@
     T.turn = nxt;
     M.raiseTo = Math.min(minRaiseTo(), maxRaiseTo());
     paint();
-    if (!T.seats[nxt].human) scheduleAI();
+    scheduleTurn();
   }
 
   function nextStreet() {
@@ -530,8 +563,8 @@
     M.raiseTo = Math.min(minRaiseTo(), maxRaiseTo());
     computeEq();
     paint();
-    if (!T.seats[first].human) scheduleAI();
-    else sfx(function () { window.Sound.ui('tab'); });
+    scheduleTurn();
+    if (T.seats[first].human) sfx(function () { window.Sound.ui('tab'); });
   }
 
   function runout() {
@@ -672,7 +705,7 @@
     if (!T || T.matchOver) return;
     T.seats.forEach(function (s) { if (s.chips <= 0) s.out = true; });
     var alive = T.seats.filter(function (s) { return !s.out; });
-    if (T.seats[0].out) return endMatch('bust');
+    if (!T.online && T.seats[mySeatIdx()].out) return endMatch('bust');
     if (alive.length < 2) return endMatch('win');
     if (T.handNo >= T.cfg.hands) return endMatch('hands');
 
@@ -699,7 +732,7 @@
       if (i > 0 && ranked[i - 1].chips === s.chips) s.place = ranked[i - 1].place;
       else s.place = i + 1;
     });
-    var me = T.seats[0];
+    var me = T.seats[mySeatIdx()];
     var won = me.place === 1;
     var reward = 0;
     if (won) {
@@ -737,6 +770,7 @@
       if (won) window.Sound.uno.win();
       else window.Sound.uno.lose();
     });
+    if (T.online && N.mode === 'host') onlineSync(true);
     M.view = 'result';
     render();
   }
@@ -760,6 +794,36 @@
       if (!s || s.human || !canAct(s)) return step();
       aiAct(s);
     }, delay);
+  }
+
+  /* 차례 스케줄 — AI 는 생각 후 행동, 온라인 사람은 30초 제한(시간 초과 시 체크/폴드) */
+  function scheduleTurn() {
+    var T = M.T;
+    if (!T || T.matchOver || T.phase !== 'betting') return;
+    var s = T.seats[T.turn];
+    if (!s) return;
+    if (!s.human) return scheduleAI();
+    if (!T.online) return;                       // 로컬 테이블 — 내 차례는 기다린다
+    clearTurnTimer();
+    var idx = T.turn;
+    T.turnTimer = timer(function () {
+      var TT = M.T;
+      if (!TT || TT !== T || TT.matchOver) return;
+      if (TT.phase !== 'betting' || TT.turn !== idx) return;
+      var seat = TT.seats[idx];
+      if (!seat || !canAct(seat)) return step();
+      TT.think = seatName(seat) + ' 시간 초과 — 자동 ' + (toCallOf(seat) > 0 ? '폴드' : '체크');
+      if (toCallOf(seat) > 0) actFold(seat); else actCheckCall(seat);
+      if (N.mode === 'host') onlineSync();
+      paint();
+      step();
+    }, 30000);
+  }
+  function clearTurnTimer() {
+    if (M.T && M.T.turnTimer) {
+      clearTimeout(M.T.turnTimer);
+      M.T.turnTimer = null;
+    }
   }
 
   function aiAct(s) {
@@ -827,13 +891,13 @@
   /* ══════════════════ 내 턴 · 승률 ══════════════════ */
   function myTurn() {
     var T = M.T;
-    return !!(T && T.phase === 'betting' && T.turn === 0 && canAct(T.seats[0]));
+    return !!(T && T.phase === 'betting' && T.turn === mySeatIdx() && canAct(T.seats[mySeatIdx()]));
   }
 
   function computeEq() {
     var T = M.T;
     if (!T || M.view !== 'table') return;
-    var me = T.seats[0];
+    var me = T.seats[mySeatIdx()];
     if (!me.cards.length) { M.eq = null; return; }
     if (!T.community.length && T.phase === 'betting' && T.street === 'preflop') {
       /* 프리플랍은 상대 전원 가정으로 가볍게 */
@@ -846,17 +910,22 @@
   function render() {
     if (!M.root) return;
     if (M.view === 'result') renderResult();
+    else if (M.view === 'room') renderRoom();
     else if (M.view === 'table' && M.T) renderTable();
     else renderLobby();
   }
 
-  function cardHtml(c, cls) {
+  function cardHtml(c, cls, skinId) {
     if (!c) return '<span class="hm-card hm-empty' + (cls ? ' ' + cls : '') + '"></span>';
-    return '<span class="hm-card ' + (isRed(c) ? 'red' : 'black') + (cls ? ' ' + cls : '') + '">' +
+    var sk = skinCss(skinId);
+    return '<span class="hm-card ' + (isRed(c) ? 'red' : 'black') + (sk ? ' hm-skin' : '') + (cls ? ' ' + cls : '') + '"' +
+      (sk ? ' style="' + sk + '"' : '') + '>' +
       '<b>' + RANK[c.r] + '</b><i>' + SUIT[c.s] + '</i></span>';
   }
-  function backHtml(cls) {
-    return '<span class="hm-card hm-back' + (cls ? ' ' + cls : '') + '"><i>♠</i></span>';
+  function backHtml(cls, skinId) {
+    var sk = skinCss(skinId);
+    return '<span class="hm-card hm-back' + (sk ? ' hm-skin hm-skin-back' : '') + (cls ? ' ' + cls : '') + '"' +
+      (sk ? ' style="' + sk + '"' : '') + '><i>♠</i></span>';
   }
 
   function rankList() {
@@ -872,6 +941,49 @@
       ['원페어', '같은 숫자 2장'],
       ['하이카드', '아무것도 없을 때 (Top 5)']
     ];
+  }
+
+  /* ── 🎨 카드 스킨 픽커 ─────────────────── */
+  function skinPickerHtml() {
+    var cur = mySkinId();
+    var list = skinList();
+    var me = skinCard(cur);
+    var cells = '<button class="hm-sk-cell' + (!cur ? ' is-on' : '') + '" type="button" data-sk="">' +
+        '<span class="hm-sk-thumb hm-sk-default">♠</span><b>기본 카드</b></button>';
+    cells += list.map(function (c) {
+      var on = c.id === cur;
+      return '<button class="hm-sk-cell' + (on ? ' is-on' : '') + '" type="button" data-sk="' + esc(c.id) + '">' +
+        '<span class="hm-sk-thumb"' + (c.src ? ' style="background-image:url(' + esc(c.src) + ')"' : '') + '>' +
+          (!c.src ? esc(String(c.name || '?').slice(0, 1)) : '') + '</span>' +
+        '<b class="hm-sk-g" style="--g:' + esc(c.color || '#8b7dff') + '">' + esc(c.grade || '') + '</b>' +
+        '<i>' + esc(c.name || '') + '</i></button>';
+    }).join('');
+    return '<div class="hm-modal2" data-act="skin-close">' +
+      '<div class="hm-modal2-in hm-sk-in" data-stop="1">' +
+        '<div class="hm-ph">🎨 카드 배경 커스텀' + (me ? ' · ' + esc(me.name) : ' · 기본') + '</div>' +
+        '<p class="hm-sk-note">내가 뽑은 카드를 홀덤 카드 앞면·뒷면 배경으로 쓸 수 있어요. AI·온라인 상대에게도 내 스킨이 보입니다.</p>' +
+        '<div class="hm-sk-grid">' + (list.length ? cells : '<p class="hm-on-tip">아직 보유한 카드가 없어요. 뽑기에서 카드를 모아 보세요!</p>') + '</div>' +
+        '<button class="hm-close2" type="button" data-act="skin-close">닫기</button>' +
+      '</div></div>';
+  }
+  function bindSkinPicker(root) {
+    $$('[data-sk]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var id = el.getAttribute('data-sk') || '';
+        try { if (B && B.hmSetBg) B.hmSetBg(id || null); } catch (e) {}
+        M.skinOpen = false;
+        sfx(function () { window.Sound.ui('on'); });
+        render();
+        if (M.T && M.T.online && N.mode === 'host') onlineSync(true);
+      });
+    });
+    $$('[data-stop]', root).forEach(function (el) {
+      el.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    });
+    $$('.hm-modal2[data-act="skin-close"]', root).forEach(function (el) {
+      el.addEventListener('click', function () { M.skinOpen = false; render(); });
+    });
   }
 
   function renderLobby() {
@@ -910,7 +1022,19 @@
             return '<div class="hm-rankrow"><span class="hm-rk">' + (i + 1) + '</span><b>' + r[0] + '</b><i>' + r[1] + '</i></div>';
           }).join('') + '<p class="hm-ranknote">같은 족보는 숫자(키커)가 높은 쪽이 이겨요. 스트레이트에서는 A-2-3-4-5가 가장 낮습니다.</p></div>' : '') +
         '</div>' +
+        '<div class="hm-on">' +
+          '<div class="hm-on-head"><span>🌐 온라인 홀덤 방</span><i>2~6인 · 친구·주변 유저와 실시간 대결</i></div>' +
+          '<div class="hm-skinbar"><button class="hm-skinbtn" type="button" data-act="skin-open">🎨 카드 배경 커스텀' +
+            (skinCard(mySkinId()) ? ' · ' + esc(skinCard(mySkinId()).name) : '') + '</button></div>' +
+          '<div class="hm-on-btns">' +
+            '<button type="button" data-act="on-make">➕ 방 만들기</button>' +
+            '<button type="button" data-act="on-code">🔑 코드로 입장</button>' +
+            '<button type="button" data-act="on-near">📍 5km 주변 방</button>' +
+          '</div>' +
+          onlinePanelHtml() +
+        '</div>' +
         '<div class="hm-note hm-note-dim">입금 · 출금 · 상점 기능은 없어요. 순수하게 게임만 즐기는 테이블입니다.</div>' +
+        (M.skinOpen ? skinPickerHtml() : '') +
       '</div>';
 
     $$('.hm-tablecard', root).forEach(function (el) {
@@ -926,6 +1050,93 @@
     if (gt) gt.addEventListener('click', function () {
       M.ranksOpen = !M.ranksOpen;
       renderLobby();
+    });
+    bindOnlineLobby(root);
+    if (M.skinOpen) bindSkinPicker(root);
+  }
+
+  /* ── 로비 안 온라인 패널 ─────────────────────── */
+  function onlinePanelHtml() {
+    var h = '';
+    if (M.onPanel === 'make') {
+      h += '<div class="hm-on-box">' +
+        '<label class="hm-on-check"><input type="checkbox" id="hmNear"' + (N.publish ? ' checked' : '') + ' /> ' +
+          '📍 주변(5km) 공개 방으로 열기 <i>위치를 허용하면 근처 유저가 목록에서 바로 입장할 수 있어요</i></label>' +
+        '<p class="hm-on-tip">방을 만들면 6자리 코드가 생겨요. 친구에게 코드를 알려줘도 됩니다.</p>' +
+        '<button class="hm-again" type="button" data-act="on-create"' + (N.busy === 'create' ? ' disabled' : '') + '>' +
+          (N.busy === 'create' ? '방 만드는 중…' : '♠️ 방 만들기') + '</button>' +
+      '</div>';
+    } else if (M.onPanel === 'code') {
+      h += '<div class="hm-on-box">' +
+        '<div class="hm-on-code"><input id="hmCodeIn" type="text" maxlength="6" inputmode="latin" ' +
+          'placeholder="방 코드 6자리" value="' + esc(N.joinCode || '') + '" /></div>' +
+        '<button class="hm-again" type="button" data-act="on-join"' + (N.busy === 'join' ? ' disabled' : '') + '>' +
+          (N.busy === 'join' ? '입장 중…' : '🔑 입장') + '</button>' +
+        (N.err ? '<p class="hm-on-err">' + esc(N.err) + '</p>' : '') +
+      '</div>';
+    } else if (M.onPanel === 'near') {
+      if (N.nearbyState === 'idle' || N.nearbyState === 'loading') {
+        h += '<div class="hm-on-box"><p class="hm-on-tip">📍 내 위치 기준 반경 5km 안의 대기방을 찾는 중…</p></div>';
+      } else if (N.nearbyState === 'denied' || N.nearbyState === 'error') {
+        h += '<div class="hm-on-box"><p class="hm-on-err">' + esc(N.nearbyMsg) + '</p>' +
+          '<button class="hm-ghost" type="button" data-act="on-near-retry">🔄 다시 찾기</button></div>';
+      } else if (!N.nearby.length) {
+        h += '<div class="hm-on-box"><p class="hm-on-tip">' + esc(N.nearbyMsg || '반경 5km 안에 대기 중인 방이 없어요.') + '</p>' +
+          '<button class="hm-ghost" type="button" data-act="on-near-retry">🔄 새로고침</button></div>';
+      } else {
+        h += '<div class="hm-on-box"><ol class="hm-near-list">' + N.nearby.map(function (r) {
+          return '<li><button type="button" data-join="' + esc(r.code) + '">' +
+            '<span class="hm-near-host">' + esc(r.hostName) + '의 방</span>' +
+            '<span class="hm-near-meta">👥 ' + r.count + '/' + r.max + ' · ' +
+              (r.dist == null ? '거리 미공개' : (r.dist < 1000 ? Math.round(r.dist) + 'm' : (r.dist / 1000).toFixed(1) + 'km')) +
+            '</span><span class="hm-near-code">' + esc(r.code) + '</span></button></li>';
+        }).join('') + '</ol>' +
+        '<button class="hm-ghost" type="button" data-act="on-near-retry">🔄 새로고침</button></div>';
+      }
+    }
+    return h;
+  }
+
+  function bindOnlineLobby(root) {
+    $$('[data-act]', root).forEach(function (el) {
+      var a = el.getAttribute('data-act');
+      if (a === 'on-make') {
+        el.addEventListener('click', function () { M.onPanel = 'make'; N.err = ''; renderLobby(); });
+      } else if (a === 'on-code') {
+        el.addEventListener('click', function () { M.onPanel = 'code'; renderLobby(); });
+      } else if (a === 'on-near') {
+        el.addEventListener('click', function () {
+          M.onPanel = 'near';
+          renderLobby();
+          loadNearby().then(function () { if (M.onPanel === 'near') renderLobby(); });
+        });
+      } else if (a === 'on-near-retry') {
+        el.addEventListener('click', function () {
+          N.nearbyState = 'idle';
+          renderLobby();
+          loadNearby().then(function () { if (M.onPanel === 'near') renderLobby(); });
+        });
+      } else if (a === 'skin-open') {
+        el.addEventListener('click', function () { M.skinOpen = true; render(); });
+      } else if (a === 'on-create') {
+        el.addEventListener('click', function () { createOnlineRoom(); });
+      } else if (a === 'on-join') {
+        el.addEventListener('click', function () {
+          var inp = $('#hmCodeIn', root);
+          N.joinCode = inp ? inp.value : '';
+          joinOnlineRoom(N.joinCode);
+        });
+      }
+    });
+    var near = $('#hmNear', root);
+    if (near) near.addEventListener('change', function () { N.publish = !!near.checked; });
+    var ci = $('#hmCodeIn', root);
+    if (ci) {
+      ci.addEventListener('input', function () { N.joinCode = ci.value.toUpperCase(); });
+      ci.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') joinOnlineRoom(ci.value); });
+    }
+    $$('[data-join]', root).forEach(function (b) {
+      b.addEventListener('click', function () { joinOnlineRoom(b.getAttribute('data-join')); });
     });
   }
 
@@ -979,10 +1190,11 @@
           var on = s.best.cards.some(function (k) { return k.r === c.r && k.s === c.s; });
           if (on && T.winners.indexOf(si) >= 0) hl = ' hm-hl';
         }
-        return cardHtml(c, (M.T.fresh['h' + si] ? 'hm-deal' : '') + hl);
+        return cardHtml(c, (M.T.fresh['h' + si] ? 'hm-deal' : '') + hl, s.skin);
       }).join('');
     } else {
-      hole = backHtml(M.T.fresh['h' + si] ? 'hm-deal' : '') + backHtml(M.T.fresh['h' + si] ? 'hm-deal hm-deal2' : '');
+      hole = backHtml(M.T.fresh['h' + si] ? 'hm-deal' : '', s.skin) +
+             backHtml(M.T.fresh['h' + si] ? 'hm-deal hm-deal2' : '', s.skin);
     }
 
     var tag = '';
@@ -1015,7 +1227,7 @@
     var n = T.seats.length;
     layoutSeats(root);
 
-    var me = T.seats[0];
+    var me = T.seats[mySeatIdx()];
     var need = toCallOf(me);
     var myTurnNow = myTurn();
     var eq = M.eq;
@@ -1058,6 +1270,7 @@
           '<button class="hm-backbtn" type="button" data-act="leave">◀ 나가기</button>' +
           '<span class="hm-bt">' + T.cfg.emoji + ' ' + esc(T.cfg.name) + '</span>' +
           '<span class="hm-bi">핸드 <b>' + T.handNo + '</b>/' + T.cfg.hands + ' · 블라인드 ' + T.cfg.sb + '/' + T.cfg.bb + '</span>' +
+          '<button class="hm-skinbtn hm-skinbtn-sm" type="button" data-act="skin-open">🎨 카드 스킨</button>' +
           '<span class="hm-br">🏆 우승 +' + T.cfg.reward + '💎</span>' +
         '</div>' +
         '<div class="hm-main">' +
@@ -1073,7 +1286,7 @@
                     [0, 1, 2, 3, 4].map(function (i) {
                       var c = T.community[i];
                       return c
-                        ? cardHtml(c, 'hm-big' + (T.fresh['c' + i] ? ' hm-flip' : ''))
+                        ? cardHtml(c, 'hm-big' + (T.fresh['c' + i] ? ' hm-flip' : ''), mySkinId())
                         : '<span class="hm-card hm-slot hm-big"></span>';
                     }).join('') +
                   '</div>' +
@@ -1135,6 +1348,7 @@
           }).join('') + '</div><button class="hm-close2" type="button" data-act="ranks-close">닫기</button></div></div>' : '') +
       '</div>';
 
+    if (M.skinOpen) root.insertAdjacentHTML('beforeend', skinPickerHtml());
     T.fresh = {};
     T.animDeal = false;
     bindTable();
@@ -1151,6 +1365,7 @@
         var a = el.getAttribute('data-act');
         if (a === 'leave') return leaveTable();
         if (a === 'ranks') { M.ranksOpen = true; renderTable(); return; }
+        if (a === 'skin-open') { M.skinOpen = true; renderTable(); return; }
         if (a === 'ranks-close') { M.ranksOpen = false; renderTable(); return; }
         if (!myTurn()) return;
         if (a === 'fold') { doHuman('fold'); return; }
@@ -1162,7 +1377,7 @@
     $$('[data-q]', root).forEach(function (el) {
       el.addEventListener('click', function () {
         if (!myTurn()) return;
-        var me = T.seats[0];
+        var me = T.seats[mySeatIdx()];
         var q = el.getAttribute('data-q');
         var to = M.raiseTo;
         var bb = T.cfg.bb;
@@ -1182,7 +1397,7 @@
     $$('[data-d]', root).forEach(function (el) {
       el.addEventListener('click', function () {
         if (!myTurn()) return;
-        var me = T.seats[0];
+        var me = T.seats[mySeatIdx()];
         var d = Number(el.getAttribute('data-d')) || 0;
         var stepAmt = Math.max(1, Math.abs(d));
         var to = M.raiseTo + Math.sign(d) * stepAmt;
@@ -1199,7 +1414,7 @@
         if (out) out.textContent = fmt(M.raiseTo);
         var rb = $('.hm-raise i', root);
         if (rb) rb.textContent = fmt(M.raiseTo);
-        var me2 = T.seats[0];
+        var me2 = T.seats[mySeatIdx()];
         var lab = $('.hm-raise', root);
         if (lab && myTurn()) {
           var isAllin = M.raiseTo >= me2.chips + me2.bet;
@@ -1212,10 +1427,21 @@
   function doHuman(kind, to) {
     var T = M.T;
     if (!T || !myTurn()) return;
-    var me = T.seats[0];
+    var me = T.seats[mySeatIdx()];
+    /* 온라인 게스트 — 방장에게 내 행동을 전송하고 결과를 기다린다 */
+    if (T.online && N.mode === 'guest') {
+      if (N.sending) return;
+      N.sending = true;
+      sendAction(kind, to);
+      T.think = '전송 중…';
+      paint();
+      timer(function () { N.sending = false; }, 2500);
+      return;
+    }
     if (kind === 'fold') actFold(me);
     else if (kind === 'call') actCheckCall(me);
     else actRaise(me, to);
+    if (T.online && N.mode === 'host') onlineSync();
     paint();
     step();
   }
@@ -1225,6 +1451,7 @@
     var T = M.T;
     if (!T || M.view !== 'table') return;
     renderTable();
+    if (T.online && N.mode === 'host') onlineSync();
   }
 
   function renderResult() {
@@ -1267,6 +1494,7 @@
 
   function goLobby() {
     clearTimers();
+    if (N.mode !== 'idle') leaveOnlineRoom(true);
     M.view = 'lobby';
     M.T = null;
     M.eq = null;
@@ -1282,6 +1510,555 @@
     goLobby();
   }
 
+  /* ══════════════════ 🌐 온라인 홀덤 방 (Firebase 릴레이) ══════════════════
+   *  · 방장 권위: 방장이 게임 엔진을 돌리고 공개 상태만 /state 에 공개
+   *  · 각 참가자의 패는 /hands/{pid} 에 본인 몫만 저장 (다른 사람 패는 비공개)
+   *  · 손님 행동은 /inbox/{hostPid}/{key} 로 보내면 방장이 읽고 적용
+   *  · 📍 주변 공개 방: lat/lng 저장 → 5km(Haversine) 안의 대기방 목록
+   * ====================================================================== */
+  var FB = window.GachaFB || null;
+  var OR = '/holdemRooms';
+  var ONLINE_CFG = { id: 'online', emoji: '🌐', name: '온라인 방', sub: '친구·주변 유저와 대결', players: 6, stack: 1000, sb: 10, bb: 20, hands: 10, reward: 50 };
+  var N = {
+    mode: 'idle',          // idle | host | guest
+    code: '', pid: '', hostPid: '', name: '', status: 'entry',
+    players: [], geo: null, near: true, publish: true,
+    poll: null, beat: null, miss: 0, lastSig: '', handSig: {},
+    nearby: [], nearbyState: 'idle', nearbyMsg: '',
+    err: '', joinCode: '', sending: false, finished: false, busy: ''
+  };
+
+  function genPid() { return 'h' + Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6); }
+  function genCode() {
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 6; i++) s += A.charAt(rand(A.length));
+    return s;
+  }
+  function roomPath(code) { return OR + '/' + (code || N.code); }
+  function orUrl(path, query) { return FB.BASE + path + '.json' + (query || ''); }
+  function orReq(method, path, val, ms, query) {
+    if (!FB) return Promise.reject(new Error('firebase'));
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) { ctl = null; }
+    var opt = { method: method, cache: 'no-store' };
+    if (ctl) opt.signal = ctl.signal;
+    if (val !== undefined) {
+      opt.headers = { 'Content-Type': 'application/json' };
+      opt.body = JSON.stringify(val);
+    }
+    var t = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 9000);
+    return fetch(orUrl(path, query), opt).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) throw new Error('fb ' + r.status);
+      return r.text().then(function (x) { return x ? JSON.parse(x) : null; });
+    }, function (e) { clearTimeout(t); throw e || new Error('net'); });
+  }
+  function orGet(p) { return orReq('GET', p); }
+  function orPut(p, v) { return orReq('PUT', p, v); }
+  function orDel(p) { return orReq('DELETE', p); }
+  function orDelBeacon(p) {
+    try { if (FB) fetch(orUrl(p), { method: 'DELETE', keepalive: true }).catch(function () {}); } catch (e) {}
+  }
+
+  function getGeo() {
+    return new Promise(function (resolve) {
+      if (N.geo) return resolve(N.geo);
+      if (!navigator.geolocation) return resolve(null);
+      var done = false;
+      var finish = function (v) { if (!done) { done = true; resolve(v); } };
+      setTimeout(function () { finish(null); }, 9000);
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        N.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        finish(N.geo);
+      }, function () { finish(null); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+    });
+  }
+  function distM(a, b, c, d) {
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (c - a) * rad, dLng = (d - b) * rad;
+    var s1 = Math.sin(dLat / 2), s2 = Math.sin(dLng / 2);
+    var h = s1 * s1 + Math.cos(a * rad) * Math.cos(c * rad) * s2 * s2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  /* ── 방 목록 ─────────────────────────────────────── */
+  function loadNearby() {
+    if (!FB) { N.nearbyState = 'error'; N.nearbyMsg = '서버에 연결할 수 없어요.'; return Promise.resolve(); }
+    N.nearbyState = 'loading';
+    return getGeo().then(function (geo) {
+      if (!geo) {
+        N.nearbyState = 'denied';
+        N.nearbyMsg = '위치를 허용하지 않아 5km 주변 방을 찾을 수 없어요. 방 코드로 입장해 주세요.';
+        return null;
+      }
+      return orGet(OR).then(function (rooms) {
+        var now = Date.now(), out = [];
+        Object.keys(rooms || {}).forEach(function (code) {
+          var r = rooms[code]; if (!r || !r.meta) return;
+          var m = r.meta;
+          if (m.status !== 'waiting' || !m.near) return;
+          if (!m.updatedAt || now - m.updatedAt > 180000) return;
+          if (m.hostPid === N.pid) return;
+          var n = r.players ? Object.keys(r.players).length : 1;
+          if (n >= (m.max || 6)) return;
+          var d = (m.lat != null && m.lng != null) ? distM(geo.lat, geo.lng, m.lat, m.lng) : null;
+          if (d != null && d > 5000) return;
+          out.push({ code: code, hostName: m.hostName || '방장', count: n, max: m.max || 6, dist: d, updatedAt: m.updatedAt });
+        });
+        out.sort(function (a, b) {
+          if (a.dist == null && b.dist == null) return b.updatedAt - a.updatedAt;
+          if (a.dist == null) return 1;
+          if (b.dist == null) return -1;
+          return a.dist - b.dist;
+        });
+        N.nearby = out;
+        N.nearbyState = 'done';
+        N.nearbyMsg = out.length ? '' : '반경 5km 안에 대기 중인 방이 없어요. 내가 방을 만들어 보세요!';
+        return null;
+      });
+    }).catch(function () {
+      N.nearbyState = 'error';
+      N.nearbyMsg = '주변 방 목록을 불러오지 못했어요.';
+    });
+  }
+
+  /* ── 방 만들기 / 입장 / 나가기 ─────────────────── */
+  function createOnlineRoom() {
+    if (!FB) { toast('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.', 'warn'); return; }
+    N.mode = 'host';
+    N.pid = genPid();
+    N.name = nick();
+    N.hostPid = N.pid;
+    N.code = genCode();
+    N.status = 'waiting';
+    N.finished = false;
+    N.busy = 'create';
+    render();
+    var geoP = N.publish ? getGeo() : Promise.resolve(null);
+    geoP.then(function (geo) {
+      var meta = {
+        code: N.code, hostPid: N.pid, hostName: N.name, max: 6, status: 'waiting',
+        near: !!(N.publish && geo), lat: geo ? geo.lat : null, lng: geo ? geo.lng : null,
+        createdAt: Date.now(), updatedAt: Date.now()
+      };
+      return orPut(roomPath(N.code) + '/meta', meta)
+        .then(function () { return orPut(roomPath(N.code) + '/players/' + N.pid, { name: N.name, lastSeen: Date.now(), host: true, joinedAt: Date.now(), skin: mySkinId() }); })
+        .then(function () {
+          N.busy = '';
+          M.view = 'room';
+          startNetLoops();
+          render();
+        });
+    }).catch(function () {
+      N.busy = '';
+      toast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
+      render();
+    });
+  }
+
+  function joinOnlineRoom(raw) {
+    if (!FB) { N.err = '서버에 연결할 수 없어요.'; render(); return; }
+    var code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (code.length !== 6) { N.err = '방 코드 6자리를 입력해 주세요.'; render(); return; }
+    N.err = '';
+    N.busy = 'join';
+    render();
+    orGet(roomPath(code) + '/meta').then(function (meta) {
+      if (!meta || !meta.hostPid) throw new Error('nofound');
+      if (meta.status === 'playing') throw new Error('playing');
+      N.pid = N.pid || genPid();
+      N.name = nick();
+      N.code = code;
+      N.hostPid = meta.hostPid;
+      N.mode = 'guest';
+      N.status = 'waiting';
+      N.finished = false;
+      return orPut(roomPath(code) + '/players/' + N.pid, { name: N.name, lastSeen: Date.now(), joinedAt: Date.now(), skin: mySkinId() });
+    }).then(function () {
+      N.busy = '';
+      N.err = '';
+      M.view = 'room';
+      startNetLoops();
+      render();
+    }).catch(function (e) {
+      N.busy = '';
+      var m = (e && e.message) || '';
+      N.err = m === 'playing' ? '이미 시작된 방이에요.' : (m === 'nofound' ? '방을 찾을 수 없어요. 코드를 확인해 주세요.' : '입장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      render();
+    });
+  }
+
+  function stopNetLoops() {
+    clearTimeout(N.poll);
+    clearInterval(N.beat);
+    N.poll = null;
+    N.beat = null;
+  }
+  function leaveOnlineRoom(silent) {
+    var code = N.code, pid = N.pid, host = N.mode === 'host';
+    stopNetLoops();
+    if (code && pid) {
+      if (host) orDelBeacon(roomPath(code));
+      else orDelBeacon(roomPath(code) + '/players/' + pid);
+    }
+    N.mode = 'idle';
+    N.code = '';
+    N.hostPid = '';
+    N.players = [];
+    N.status = 'entry';
+    N.lastSig = '';
+    N.handSig = {};
+    N.finished = false;
+    N.sending = false;
+    if (!silent) toast('방에서 나왔어요', 'info');
+  }
+
+  function startNetLoops() {
+    stopNetLoops();
+    /* 하트비트 — 내가 아직 있다는 표시 */
+    N.beat = setInterval(function () {
+      if (!N.code || !N.pid) return;
+      orPut(roomPath(N.code) + '/players/' + N.pid + '/lastSeen', Date.now()).catch(function () {});
+    }, 4000);
+    pollTick();
+  }
+  function pollTick() {
+    clearTimeout(N.poll);
+    N.poll = setTimeout(function () {
+      if (!N.code) return;
+      var job = (N.mode === 'host') ? hostPoll() : guestPoll();
+      Promise.resolve(job).catch(function () {}).then(function () {
+        if (N.code) pollTick();
+      });
+    }, 1200);
+  }
+
+  function hostPoll() {
+    var code = N.code;
+    return Promise.all([
+      orGet(roomPath(code) + '/players'),
+      orGet(roomPath(code) + '/inbox/' + N.pid)
+    ]).then(function (res) {
+      var players = res[0] || {}, inbox = res[1] || {};
+      var list = [];
+      Object.keys(players).forEach(function (pid) {
+        var p = players[pid] || {};
+        if (!p.lastSeen || Date.now() - p.lastSeen > 15000) return;
+        list.push({ pid: pid, name: p.name || '플레이어', joinedAt: p.joinedAt || 0, host: !!p.host, skin: p.skin || '' });
+      });
+      list.sort(function (a, b) { return (a.joinedAt - b.joinedAt) || a.pid.localeCompare(b.pid); });
+      N.players = list;
+      Object.keys(inbox).forEach(function (k) {
+        var msg = inbox[k];
+        if (msg && msg.t === 'act') hostApplyAct(msg);
+        orDel(roomPath(code) + '/inbox/' + N.pid + '/' + k).catch(function () {});
+      });
+      /* 게임 중 사라진 참가자 — 자동 폴드/탈락 처리 */
+      var T = M.T;
+      if (T && T.online && !T.matchOver && T.phase === 'betting') {
+        var live = {};
+        list.forEach(function (p) { live[p.pid] = 1; });
+        var changed = false;
+        T.seats.forEach(function (s) {
+          if (!s.pid || s.out || live[s.pid]) return;
+          s.out = true;
+          s.folded = true;
+          s.acted = true;
+          log(seatName(s) + ' 퇴장 — 자동 폴드');
+          changed = true;
+        });
+        if (changed) {
+          var cur = T.seats[T.turn];
+          if (cur && !canAct(cur)) { onlineSync(); paint(); step(); }
+          else onlineSync();
+        }
+      }
+      if (M.view === 'room' && M.root) render();
+    });
+  }
+
+  function guestPoll() {
+    var code = N.code, pid = N.pid;
+    return orGet(roomPath(code) + '/meta').then(function (meta) {
+      if (!meta || meta.status === 'closed') {
+        toast('방장이 방을 닫았어요', 'warn');
+        leaveOnlineRoom(true);
+        goLobby();
+        return null;
+      }
+      return orGet(roomPath(code) + '/players').then(function (players) {
+        var list = [];
+        Object.keys(players || {}).forEach(function (id) {
+          var p = players[id] || {};
+          if (!p.lastSeen || Date.now() - p.lastSeen > 15000) return;
+          list.push({ pid: id, name: p.name || '플레이어', joinedAt: p.joinedAt || 0, host: !!p.host, skin: p.skin || '' });
+        });
+        list.sort(function (a, b) { return (a.joinedAt - b.joinedAt) || a.pid.localeCompare(b.pid); });
+        N.players = list;
+        if (meta.status === 'playing' || M.view === 'table') {
+          return Promise.all([
+            orGet(roomPath(code) + '/state'),
+            orGet(roomPath(code) + '/hands/' + pid)
+          ]).then(function (r) {
+            if (r[0]) applyOnlineState(r[0], r[1] || []);
+            return null;
+          });
+        }
+        if (M.view === 'room' && M.root) render();
+        return null;
+      });
+    });
+  }
+
+  /* ── 방장 시작 ─────────────────── */
+  function hostStart() {
+    if (N.mode !== 'host') return;
+    var list = N.players.slice(0, 6);
+    if (list.length < 2) { toast('2명 이상 모여야 시작할 수 있어요', 'warn'); return; }
+    orPut(roomPath(N.code) + '/meta/status', 'playing').catch(function () {});
+    startOnlineMatch(list);
+  }
+
+  function startOnlineMatch(players) {
+    clearTimers();
+    var seats = players.map(function (p, i) {
+      return {
+        idx: i, pid: p.pid, human: true, name: p.name, chips: ONLINE_CFG.stack, cards: [], skin: p.skin || '',
+        folded: false, allIn: false, bet: 0, total: 0, acted: false, out: false,
+        revealed: false, win: 0, lastAct: '', aggr: 0.5, bluff: 0.1, note: ''
+      };
+    });
+    M.T = {
+      cfg: ONLINE_CFG, seats: seats, button: rand(seats.length), sbSeat: -1, bbSeat: -1,
+      deck: [], community: [], pot: 0, street: 'preflop', currentBet: 0, minRaise: ONLINE_CFG.bb,
+      turn: -1, handNo: 0, phase: 'idle', log: [], winners: [], result: null,
+      gid: 'hm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      revealQueue: [], fresh: {}, animDeal: false, think: '', matchOver: false,
+      online: true, myIdx: 0
+    };
+    M.view = 'table';
+    M.raiseTo = 0;
+    M.eq = null;
+    N.lastSig = '';
+    N.handSig = {};
+    render();
+    timer(function () { startHand(); onlineSync(true); }, 420);
+  }
+
+  /* ── 상태 직렬화 / 적용 ─────────────────── */
+  function decCard(v) { return { r: Math.floor(v / 4), s: v % 4 }; }
+  function snapshot() {
+    var T = M.T;
+    var showAll = (T.phase === 'over' || T.phase === 'pay' || T.matchOver);
+    return {
+      gid: T.gid, handNo: T.handNo, street: T.street, pot: T.pot, phase: T.phase,
+      turn: T.turn, button: T.button, sb: T.sbSeat, bb: T.bbSeat,
+      currentBet: T.currentBet, minRaise: T.minRaise,
+      community: T.community.map(cardKey), winners: (T.winners || []).slice(0),
+      think: T.think || '', over: !!T.matchOver, ts: Date.now(),
+      seats: T.seats.map(function (s) {
+        return {
+          i: s.idx, pid: s.pid || '', name: s.name, chips: s.chips, bet: s.bet, total: s.total,
+          folded: s.folded, allIn: s.allIn, acted: s.acted, out: s.out,
+          revealed: !!s.revealed, win: s.win || 0, lastAct: s.lastAct || '',
+          skin: s.skin || '',
+          cards: (s.revealed || showAll) ? s.cards.map(cardKey) : null
+        };
+      }),
+      log: T.log.slice(-12),
+      result: T.result ? {
+        won: T.result.won, place: T.result.place, hands: T.result.hands, reason: T.result.reason,
+        ranked: (T.result.ranked || []).map(function (s) { return { pid: s.pid, name: s.name, chips: s.chips, place: s.place, idx: s.idx }; })
+      } : null
+    };
+  }
+
+  function onlineSync(force) {
+    if (!FB || N.mode !== 'host' || !N.code || !M.T || !M.T.online) return;
+    var T = M.T;
+    var snap = snapshot();
+    var sig = '';
+    try { sig = JSON.stringify(snap); } catch (e) { sig = String(Date.now()); }
+    if (!force && sig === N.lastSig) return;
+    N.lastSig = sig;
+    orPut(roomPath(N.code) + '/state', snap).catch(function () { N.miss++; });
+    T.seats.forEach(function (s) {
+      if (!s.pid) return;
+      var hs = s.cards.map(cardKey).join(',');
+      if (N.handSig[s.pid] === hs) return;
+      N.handSig[s.pid] = hs;
+      orPut(roomPath(N.code) + '/hands/' + s.pid, s.cards.map(cardKey)).catch(function () {});
+    });
+    orPut(roomPath(N.code) + '/meta/updatedAt', Date.now()).catch(function () {});
+  }
+
+  function applyOnlineState(snap, myCards) {
+    if (!snap || !snap.seats) return;
+    var prev = M.T;
+    var myIdx = 0;
+    var seats = snap.seats.map(function (d, i) {
+      var mine = d.pid === N.pid;
+      if (mine) myIdx = i;
+      var cards = mine ? (myCards || []).map(decCard) : ((d.cards || []).map(decCard));
+      return {
+        idx: i, pid: d.pid, human: mine, name: mine ? nick() : d.name, chips: d.chips,
+        cards: cards, folded: !!d.folded, allIn: !!d.allIn, bet: d.bet || 0, total: d.total || 0,
+        acted: !!d.acted, out: !!d.out, revealed: !!d.revealed, win: d.win || 0,
+        lastAct: d.lastAct || '', aggr: 0.5, bluff: 0.1, note: '', skin: d.skin || ''
+      };
+    });
+    var T = prev && prev.online ? prev : {};
+    T.cfg = ONLINE_CFG;
+    T.online = true;
+    T.myIdx = myIdx;
+    T.gid = snap.gid;
+    T.handNo = snap.handNo;
+    T.street = snap.street;
+    T.pot = snap.pot;
+    T.phase = snap.phase;
+    T.turn = snap.turn;
+    T.button = snap.button;
+    T.sbSeat = snap.sb;
+    T.bbSeat = snap.bb;
+    T.currentBet = snap.currentBet;
+    T.minRaise = snap.minRaise;
+    T.community = (snap.community || []).map(decCard);
+    T.winners = snap.winners || [];
+    T.think = snap.think || '';
+    T.seats = seats;
+    T.log = snap.log || T.log || [];
+    T.deck = T.deck || [];
+    T.fresh = {};
+    T.matchOver = !!snap.over;
+    T.turnTimer = null;
+
+    /* 쇼다운 조합 표시 */
+    seats.forEach(function (s) {
+      if (s.revealed && s.cards.length) s.best = bestOf(s.cards.concat(T.community));
+    });
+
+    if (M.view === 'room') M.view = 'table';
+    if (M.view === 'table') renderTable();
+    if (snap.over && !N.finished) guestFinish(snap);
+    if (M.view === 'table') timer(computeEq, 40);
+  }
+
+  function guestFinish(snap) {
+    N.finished = true;
+    var T = M.T;
+    var myPid = N.pid;
+    var me = null, ranked = (snap.result && snap.result.ranked) || [];
+    ranked.forEach(function (r) { if (r.pid === myPid) me = r; });
+    if (!me) me = { chips: 0, place: ranked.length || 1, name: nick() };
+    var won = me.place === 1;
+    var reward = 0;
+    if (won) {
+      var key = ONLINE_CFG.id + ':' + (snap.gid || '');
+      if (!M.awarded[key]) {
+        M.awarded[key] = 1;
+        var lock = 'nebulaGacha.holdem.awards.v2';
+        var list = [];
+        try { list = JSON.parse(localStorage.getItem(lock) || '[]') || []; } catch (e) { list = []; }
+        if (list.indexOf(key) < 0) {
+          list.push(key);
+          if (list.length > 60) list = list.slice(-60);
+          try { localStorage.setItem(lock, JSON.stringify(list)); } catch (e) {}
+          reward = ONLINE_CFG.reward;
+          if (B && B.addGems) B.addGems(reward);
+          var summary = '♠️ 텍사스 홀덤 온라인 방 우승 💎 +' + reward;
+          if (window.GachaLog) window.GachaLog('holdem', summary, null, { table: '온라인 방', hands: snap.handNo, gems: reward, place: me.place });
+          toast('🏆 온라인 방 우승! 💎 +' + fmt(reward) + ' 보석을 받았습니다', 'gold');
+        }
+      }
+    }
+    if (B && B.recordResult) B.recordResult('holdem', { win: won, mode: '온라인 방', reward: reward });
+    T.result = {
+      won: won, reason: snap.result ? snap.result.reason : 'hands', reward: reward, place: me.place,
+      chips: me.chips, start: ONLINE_CFG.stack, hands: snap.handNo || 0,
+      ranked: ranked.map(function (r) {
+        return { idx: r.idx, name: r.pid === myPid ? nick() : r.name, chips: r.chips, place: r.place, human: r.pid === myPid };
+      })
+    };
+    T.matchOver = true;
+    T.phase = 'over';
+    sfx(function () { if (won) window.Sound.uno.win(); else window.Sound.uno.lose(); });
+    M.view = 'result';
+    render();
+  }
+
+  function sendAction(kind, to) {
+    if (!FB || N.mode !== 'guest' || !N.code) return;
+    var key = ('0000000000000' + Date.now()).slice(-13) + '-' + Math.random().toString(36).slice(2, 6);
+    orPut(roomPath(N.code) + '/inbox/' + N.hostPid + '/' + key,
+      { t: 'act', pid: N.pid, kind: kind, to: Math.round(to || 0) }
+    ).catch(function () { toast('행동을 서버로 보내지 못했어요', 'warn'); });
+  }
+
+  function hostApplyAct(msg) {
+    var T = M.T;
+    if (!T || !T.online || T.matchOver || T.phase !== 'betting') return;
+    var idx = -1;
+    T.seats.forEach(function (s, i) { if (s.pid === msg.pid) idx = i; });
+    if (idx < 0) return;
+    var s = T.seats[idx];
+    if (T.turn !== idx || !canAct(s)) return;
+    if (msg.kind === 'fold') actFold(s);
+    else if (msg.kind === 'call') actCheckCall(s);
+    else if (msg.kind === 'raise') actRaise(s, Number(msg.to) || minRaiseTo());
+    else return;
+    clearTurnTimer();
+    onlineSync();
+    paint();
+    step();
+  }
+
+  /* ── 대기방 화면 ─────────────────── */
+  function renderRoom() {
+    var root = M.root;
+    if (!root) return;
+    var isHost = N.mode === 'host';
+    var rows = N.players.map(function (p, i) {
+      return '<li class="hm-room-p' + (p.pid === N.pid ? ' me' : '') + '">' +
+        '<span class="hm-room-av">' + esc(String(p.name).slice(0, 1)) + '</span>' +
+        '<span class="hm-room-nm">' + esc(p.pid === N.pid ? nick() : p.name) + (p.host ? ' <i>방장</i>' : '') + '</span>' +
+        '<span class="hm-room-seat">' + (i + 1) + '번 자리</span></li>';
+    }).join('');
+    root.innerHTML =
+      '<div class="hm hm-room">' +
+        '<div class="hm-bar">' +
+          '<button class="hm-backbtn" type="button" data-act="room-leave">◀ 나가기</button>' +
+          '<span class="hm-bt">🌐 온라인 홀덤 방</span>' +
+          '<span class="hm-bi">참가 <b>' + N.players.length + '</b>/6' + (isHost ? ' · 방장' : '') + '</span>' +
+          (N.hostPid === N.pid ? '<span class="hm-br">🏆 우승 +' + ONLINE_CFG.reward + '💎</span>' : '') +
+        '</div>' +
+        '<div class="hm-room-code"><span>방 코드</span><b>' + esc(N.code) + '</b>' +
+          '<button type="button" data-act="copy-code">복사</button></div>' +
+        '<div class="hm-note">친구에게 코드 <b>' + esc(N.code) + '</b> 를 알려주거나, 📍 주변 방 목록에서 입장할 수 있어요. ' +
+          '방장이 시작하면 게임이 열립니다. (2~6인 · 칩 ' + fmt(ONLINE_CFG.stack) + ' · 블라인드 ' + ONLINE_CFG.sb + '/' + ONLINE_CFG.bb + ')</div>' +
+        '<ol class="hm-room-list">' + (rows || '<li class="hm-room-empty">참가자를 기다리는 중…</li>') + '</ol>' +
+        '<div class="hm-res-btns">' +
+          (isHost
+            ? '<button class="hm-again" type="button" data-act="start-online"' + (N.players.length < 2 ? ' disabled' : '') + '>♠️ 게임 시작 (' + N.players.length + '명)</button>'
+            : '<button class="hm-again" type="button" data-act="none" disabled>방장이 시작하길 기다리는 중…</button>') +
+          '<button class="hm-lobby-btn" type="button" data-act="room-leave">나가기</button>' +
+        '</div>' +
+      '</div>';
+    $$('[data-act]', root).forEach(function (el) {
+      el.addEventListener('click', function () {
+        var a = el.getAttribute('data-act');
+        if (a === 'room-leave') { leaveOnlineRoom(); goLobby(); return; }
+        if (a === 'start-online') { hostStart(); return; }
+        if (a === 'copy-code') {
+          try {
+            if (navigator.clipboard) navigator.clipboard.writeText(N.code);
+            toast('방 코드 ' + N.code + ' 복사했어요', 'info');
+          } catch (e) { toast('방 코드: ' + N.code, 'info'); }
+          return;
+        }
+      });
+    });
+  }
+
   /* ══════════════════ 공개 API ══════════════════ */
   function mount(container, bridge) {
     B = bridge || window.GachaEarnBridge || null;
@@ -1291,11 +2068,16 @@
     M.eq = null;
     M.posSig = '';
     M.ranksOpen = false;
+    M.onPanel = 'main';
     clearTimers();
+    stopNetLoops();
+    N.mode = 'idle'; N.code = ''; N.players = []; N.err = ''; N.nearby = []; N.nearbyState = 'idle';
     render();
   }
   function teardown() {
     clearTimers();
+    stopNetLoops();
+    if (N.mode !== 'idle') leaveOnlineRoom(true);
     M.root = null;
     M.T = null;
     M.view = 'lobby';
