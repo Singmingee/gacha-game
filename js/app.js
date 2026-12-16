@@ -21,7 +21,9 @@
   function rank(g) { return ORDER.indexOf(g); }
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function nowTime(t) {
-    return new Date(t).toLocaleTimeString('ko-KR', { hour12: false });
+    var d = new Date(t);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
   function nowDate(t) {
     var d = new Date(t);
@@ -155,7 +157,7 @@
         '<path d="M139 168 h22 v22 l-11 8 -11 -8 Z" fill="#0a0e1e"/>' +
         /* 머리 */
         '<ellipse cx="150" cy="141" rx="31" ry="37" fill="url(#hair' + uid + ')"/>' +
-        '<ellipse cx="140" cy="147" rx="14" ry="19" fill="url(#face' + uid + ')"/>' +
+        '<ellipse cx="140" cy="148" rx="13" ry="18" fill="url(#face' + uid + ')" opacity=".32"/>' +
         /* 앞머리 */
         '<path d="M119 138 C119 107 132 93 150 93 C168 93 181 107 181 138 C174 119 165 111 155 107 C147 118 134 122 126 116 C122 122 120 130 119 138 Z" fill="#10152c"/>' +
         /* 머리 하이라이트 */
