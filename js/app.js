@@ -572,6 +572,7 @@
       : '<li><b>80</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
     hero.innerHTML = '';
     if (featured) hero.appendChild(buildCard(featured, {}));
+    if (titleOn) renderTitleScreen();
   }
 
   function stdHardPity() { return state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50); }
