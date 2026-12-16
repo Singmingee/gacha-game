@@ -8342,6 +8342,7 @@
       if (ev.key === 'Escape') {
         if (!$('#summon').hidden) { Summon.skip(); return; }
         if (cinemaNow) { ev.preventDefault(); closeSsspCinema(); return; }
+        if (soloState && !$('#results').hidden) { ev.preventDefault(); enterSummary(); return; }
         if (!$('#results').hidden) {
           /* 🃏 아직 안 뒤집은 카드가 있으면 닫지 않고 안내 */
           if (revealState && revealState.count < revealState.total) {
@@ -8360,7 +8361,6 @@
       // 🃏 단독 공개: Space / Enter / → 다음 카드(또는 뒤집기), Escape 는 요약으로
       if (soloState && !$('#results').hidden && !cinemaNow) {
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloAdvance(); return; }
-        if (ev.key === 'Escape') { ev.preventDefault(); enterSummary(); return; }
       }
       // SSS+ 시네마틱: Space / Enter 로 감상 마치고 계속
       if (cinemaNow && (ev.key === ' ' || ev.key === 'Enter')) {
