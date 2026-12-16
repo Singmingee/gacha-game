@@ -559,9 +559,10 @@
     });
     var isSupMode = (curBanner === 'supporter' || curBanner === 'supprerun');
     var stage = $('#heroStage');
-    if (stage) stage.classList.toggle('is-supporter', isSupMode);
+    /* 🚫 예전 'supporter 전용 무대' 클래스는 이제 쓰지 않습니다 — 공용 배너 레이아웃을 그대로 사용 */
+    if (stage) stage.classList.remove('is-supporter');
     var sup = $('#supporterStage');
-    if (sup) sup.hidden = true;              /* 파트너도 일반 배너와 같은 무대를 씁니다 */
+    if (sup) { sup.hidden = true; sup.innerHTML = ''; }   /* 파트너도 일반 배너와 같은 무대를 씁니다 */
     renderBanner();
     renderStatus();
     renderBannerTimer();

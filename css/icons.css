@@ -357,3 +357,10 @@
   40% { opacity: 1; }
   100% { transform: scale(1); opacity: 1; filter: brightness(1); }
 }
+
+/* 이전 파트너 전용 무대 클래스가 남아 있어도 공용 배너가 절대 숨지 않도록 */
+.hero-stage.is-supporter { grid-template-columns: revert; }
+.hero-stage.is-supporter .hero-left,
+.hero-stage.is-supporter .hero-actions,
+.hero-stage.is-supporter .panel-foot,
+.hero-stage.is-supporter .hero-panel { display: revert !important; }
