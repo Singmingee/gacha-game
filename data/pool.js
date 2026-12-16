@@ -104,13 +104,15 @@
     { id: 'sssp_02', name: '북부대공의 반려용', title: '되기로 했습니다', grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
     { id: 'sssp_vid_01', name: '스위스 후드 댄스 듀오', title: '하얀 스튜디오 위 2초의 합', grade: 'SSS+', featured: false, offBanner: false, mediaType: 'video', img: 'assets/cards/sssp_vid_01.mp4' },
 
-    /* SSS+ · 픽뚫(상시) 한정 6장 */
+    /* SSS+ · 픽뚫(상시) 한정 8장 */
     { id: 'sssp_off_01', name: '워터밤 하트 장인', title: '무대 위 땀과 손가락 하트', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_01.jpg', fit: 'contain' },
     { id: 'sssp_off_02', name: '개꿀쌉야르 고양이단', title: '개꿀쌉야르인 상황', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_02.jpg' },
     { id: 'sssp_off_03', name: '뽀뽀해 줄께~!!', title: '피할 수 없는 애정 공세', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_03.jpg', fit: 'contain' },
     { id: 'sssp_off_04', name: '오은영 선생님 FaceTime', title: '지금 바로 상담이 필요합니다', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_04.jpg', fit: 'contain' },
     { id: 'sssp_off_05', name: '정은이와 키스권', title: '유효기간 2099.07.20까지', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_05.jpg' },
     { id: 'sssp_off_06', name: '푸히히 아따따', title: '에베베베 피히', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_06.jpg', fit: 'contain' },
+    { id: 'sssp_off_07', name: '유리구두의 공주', title: '자정 전까지만 허락된 왕궁의 주인', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_07.jpg', fit: 'contain' },
+    { id: 'sssp_off_08', name: '북부대공의 반려늑대', title: '북부대공의 반려늑대가 되었습니다', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_08.jpg' },
 
     /* SSS · 2장 */
     { id: 'sss_01', name: '황태자 전하', title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },
