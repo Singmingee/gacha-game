@@ -477,18 +477,19 @@
     });
   }
 
-  /* ── 소환 연출 ───────────────────────────────────────────────────────── */
-  var FX_HTML = '' +
-    '<div class="fx-rings"><i></i><i></i><i></i></div>' +
-    '<div class="fx-beam"></div>' +
-    '<div class="fx-core"><span></span></div>' +
-    '<div class="fx-stamp"><span></span></div>' +
-    '<div class="fx-flash"></div>';
-
+  /* ── 소환 연출 ───────────────────────────────────────────────────────────
+   *  · 모든 등급(E~SSS+)에게 똑같은 미스터리 코스믹(은하 블루) 연출 — 등급 스포일러 없음
+   *  · 약 29초 4단계 빌드업: ① 차원문 개방 → ② 성운·별빛 응집 → ③ 코어 회전 가속 → ④ 임계점 폭발
+   *  · SSS+ 가 포함됐을 때만 21초 부근부터 화면 진동 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
+   *  · SKIP 버튼은 언제든 즉시 결과 화면으로
+   * ===================================================================== */
   var Summon = (function () {
     var canvas, ctx, raf = null, running = false, finishFn = null, timer = null;
-    var particles = [], t0 = 0, duration = 1900, color = '#ff6fb5', color2 = '#ffd166';
-    var dpr = 1, W = 0, H = 0;
+    var particles = [], stars = [], meteors = [], rifts = [], orbiters = [];
+    var t0 = 0, duration = 29000, dpr = 1, W = 0, H = 0;
+    var sssPlus = false, reduceMotion = false;
+    var CLIMAX_AT = 21000, STAGE2_AT = 5000, STAGE3_AT = 13000;
+    var lastCaption = '', lastShake = false;
 
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -498,130 +499,388 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function makeParticles(n) {
+    function setupParticles() {
+      var i;
       particles = [];
-      for (var i = 0; i < n; i++) {
-        particles.push(spawn(true));
+      for (i = 0; i < 280; i++) {
+        particles.push({
+          a: Math.random() * Math.PI * 2,
+          r: 0.06 + Math.random() * 1.05,
+          speed: 0.05 + Math.random() * 0.16,
+          hue: Math.random() < 0.55 ? 218 + Math.random() * 20 : 250 + Math.random() * 22,
+          alpha: 0.35 + Math.random() * 0.55,
+          w: 0.6 + Math.random() * 1.7
+        });
+      }
+      stars = [];
+      for (i = 0; i < 180; i++) stars.push({ x: Math.random(), y: Math.random(), sz: 0.4 + Math.random() * 1.5, tw: Math.random() * 6.28, sp: 0.5 + Math.random() * 1.4 });
+      orbiters = [];
+      for (i = 0; i < 3; i++) orbiters.push({ tilt: (i - 1) * 0.48 + (Math.random() - 0.5) * 0.15, speed: 0.6 + i * 0.5, phase: Math.random() * 6.28, rad: 0.46 + i * 0.14 });
+      meteors = [];
+      for (i = 0; i < 170; i++) meteors.push(newMeteor(true));
+      rifts = [];
+      for (i = 0; i < 24; i++) {
+        var ang = (i / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
+        var steps = 5 + Math.floor(Math.random() * 4);
+        var len = 0.32 + Math.random() * 0.52;
+        var pts = [];
+        for (var j = 0; j <= steps; j++) {
+          pts.push({ r: (j / steps) * len, off: j === 0 ? 0 : (Math.random() - 0.5) * 0.085 });
+        }
+        rifts.push({ ang: ang, pts: pts, hue: Math.floor(Math.random() * 360), delay: Math.random() * 1100, w: 1.6 + Math.random() * 2.4 });
       }
     }
 
-    function spawn(initial) {
-      var maxR = Math.hypot(W, H) * 0.62;
+    function newMeteor(initial) {
       return {
-        a: Math.random() * Math.PI * 2,
-        r: initial ? Math.random() * maxR : maxR * (0.85 + Math.random() * 0.4),
-        speed: 160 + Math.random() * 420,
-        w: 0.6 + Math.random() * 1.6,
-        len: 40 + Math.random() * 150,
-        hue: Math.random() < 0.25 ? color2 : color
+        ang: Math.random() * Math.PI * 2,
+        r: initial ? (0.45 + Math.random() * 0.9) : (1.12 + Math.random() * 0.35),
+        speed: 0.0007 + Math.random() * 0.0016,
+        len: 0.05 + Math.random() * 0.16,
+        w: 1 + Math.random() * 2.8,
+        hue: Math.floor(Math.random() * 360),
+        gold: Math.random() < 0.32,
+        tw: Math.random() * 6.28
       };
+    }
+
+    function easeOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
+
+    function stageCaption(t) {
+      if (reduceMotion) return '소환 중…';
+      if (t < STAGE2_AT) return '1 / 4 · 차원문이 열린다';
+      if (t < STAGE3_AT) return '2 / 4 · 성운과 별빛이 모인다';
+      if (t < CLIMAX_AT) return '3 / 4 · 코어 회전 가속';
+      if (sssPlus) return (t - CLIMAX_AT < 2400) ? '4 / 4 · 임계점 돌파 — 차원 균열 개방!' : '✦ 차원 균열이 열린다 ✦';
+      return '4 / 4 · 차원문이 열린다';
     }
 
     function frame(now) {
       if (!running) return;
       var t = now - t0;
+      if (t > duration) t = duration;
       var cx = W / 2, cy = H / 2;
+      var minD = Math.min(W, H);
+      var maxR = Math.hypot(W, H) * 0.54;
+      var dt = 1 / 60;
+      var inClimax = sssPlus && t >= CLIMAX_AT && !reduceMotion;
+      var flashT = t - CLIMAX_AT;
+      var neutralEnd = !sssPlus && t >= 24500 && !reduceMotion;
+      var endP = (t - 24500) / 4500;
+      var st = t < STAGE2_AT ? 0 : (t < STAGE3_AT ? 1 : (t < CLIMAX_AT ? 2 : 3));
+      var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
+
+      // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만)
+      var cap = stageCaption(t);
+      if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
+      var shakeOn = inClimax && flashT < 4300;
+      if (shakeOn !== lastShake) {
+        lastShake = shakeOn;
+        var sw = $('#summon'); if (sw) sw.classList.toggle('shake', shakeOn);
+      }
+      var shx = 0, shy = 0;
+      if (shakeOn) {
+        var mag = Math.max(0, 1 - flashT / 4300) * 8 + 2.5;
+        shx = (Math.random() - 0.5) * mag * 2;
+        shy = (Math.random() - 0.5) * mag * 2;
+      }
+
       ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      ctx.translate(shx, shy);
       ctx.globalCompositeOperation = 'lighter';
 
-      // 중심 글로우
-      var gsz = 40 + Math.min(1, t / duration) * Math.min(W, H) * 0.55;
-      var grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, gsz);
-      var alpha = 0.10 + Math.min(0.5, t / duration * 0.5);
-      grd.addColorStop(0, 'rgba(255,255,255,' + alpha.toFixed(3) + ')');
-      grd.addColorStop(0.35, hexA(color, alpha * 0.55));
-      grd.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grd;
-      ctx.beginPath(); ctx.arc(cx, cy, gsz, 0, Math.PI * 2); ctx.fill();
+      // 1) 별 배경 (반짝임)
+      for (var s = 0; s < stars.length; s++) {
+        var star = stars[s];
+        var sa = 0.18 + 0.55 * Math.abs(Math.sin(t * 0.0009 * star.sp + star.tw));
+        ctx.fillStyle = 'rgba(196,210,255,' + sa.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(star.x * W, star.y * H, star.sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      var dt = 1 / 60;
+      // 2) 성운 구름 (2단계부터 점점 짙어짐)
+      if (st >= 1 || reduceMotion) {
+        var nebAmt = st === 1 ? 0.35 + 0.65 * stProgress : 1;
+        for (var n = 0; n < 5; n++) {
+          var na = (n / 5) * Math.PI * 2 + t * 0.00011 * (n % 2 ? 1 : -1);
+          var nx = cx + Math.cos(na) * minD * 0.2;
+          var ny = cy + Math.sin(na) * minD * 0.16;
+          var nr = minD * (0.3 + 0.06 * (n % 3));
+          var ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
+          var nh = n % 2 ? 226 : 262;
+          ng.addColorStop(0, 'hsla(' + nh + ',85%,70%,' + (0.13 * nebAmt).toFixed(3) + ')');
+          ng.addColorStop(0.55, 'hsla(' + (nh + 14) + ',80%,58%,' + (0.05 * nebAmt).toFixed(3) + ')');
+          ng.addColorStop(1, 'hsla(' + nh + ',80%,50%,0)');
+          ctx.fillStyle = ng;
+          ctx.beginPath(); ctx.arc(nx, ny, nr, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 3) 차원문 고리 (기본 은하 블루 — 등급 색 없음)
+      var openP = easeOutCubic(Math.min(1, t / 6000));
+      var ringR = minD * (0.05 + 0.25 * openP);
+      if (neutralEnd) ringR = minD * (0.30 + 0.34 * easeOutCubic(endP));
+      if (inClimax) ringR = minD * (0.30 + 0.26 * easeOutCubic(Math.min(1, flashT / 2200)));
+      var spin = t * (0.00003 + stProgress * 0.00005) * (st === 2 ? 2.4 : 1);
+      var ringAlpha = 0.25 + 0.5 * Math.min(1, t / 5000) + (st === 2 ? 0.2 * stProgress : 0);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(spin);
+      ctx.strokeStyle = 'rgba(186,204,255,' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([Math.max(6, ringR * 0.08), Math.max(8, ringR * 0.1)]);
+      ctx.lineDashOffset = -t * (0.02 + stProgress * 0.06);
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR), 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,175,255,' + Math.min(0.8, ringAlpha * 0.8).toFixed(3) + ')';
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([3, Math.max(6, ringR * 0.045)]);
+      ctx.lineDashOffset = t * 0.035;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR * 0.84), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // 4) 궤도 고리 (3단계에서 회전 가속)
+      if (st >= 2 || reduceMotion) {
+        var orbAmt = st === 2 ? 0.35 + 0.65 * stProgress : 1;
+        for (var o = 0; o < orbiters.length; o++) {
+          var ob = orbiters[o];
+          ob.phase += ob.speed * dt * (st === 2 ? 1.5 + stProgress * 5 : (inClimax ? 8 : 3));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(ob.tilt);
+          ctx.strokeStyle = 'rgba(165,190,255,' + (0.28 * orbAmt).toFixed(3) + ')';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, minD * ob.rad * 0.62, minD * ob.rad * 0.22, 0, ob.phase, ob.phase + Math.PI * 1.35);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 5) 중심 코어
+      var corePulse = 0.5 + 0.5 * Math.sin(t * 0.004 * (st === 2 ? 1 + stProgress * 2.2 : 1));
+      var coreR = minD * (0.055 + 0.035 * stProgress + (st === 2 ? 0.03 * corePulse * stProgress : 0));
+      if (inClimax) coreR = minD * (0.15 + 0.025 * Math.sin(t * 0.02));
+      else if (neutralEnd) coreR = minD * (0.10 + 0.32 * easeOutCubic(endP));
+      var coreA = Math.min(0.95, 0.25 + 0.55 * Math.min(1, t / 4000) + (st === 2 ? 0.25 * stProgress : 0));
+      if (neutralEnd) coreA *= (1 - 0.5 * endP);
+      var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, coreR));
+      if (inClimax) {
+        cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
+        cg.addColorStop(0.35, 'rgba(255,225,140,' + (coreA * 0.9).toFixed(3) + ')');
+        cg.addColorStop(0.7, 'hsla(' + ((t * 0.25) % 360).toFixed(0) + ',100%,68%,' + (coreA * 0.55).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(255,180,60,0)');
+      } else {
+        cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
+        cg.addColorStop(0.4, 'rgba(165,190,255,' + (coreA * 0.6).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(90,110,255,0)');
+      }
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, coreR), 0, Math.PI * 2); ctx.fill();
+
+      // 6) 성운 별가루 소용돌이 (안쪽으로 응집)
+      var convSpeed = reduceMotion ? 0.4 : (st === 0 ? 0.5 : st === 1 ? 1.15 : st === 2 ? 1.8 + stProgress * 1.6 : (inClimax ? 2.2 : 2.6));
       for (var i = 0; i < particles.length; i++) {
         var p = particles[i];
-        p.r -= (p.speed * (1 + (1 - p.r / (Math.hypot(W, H) * 0.6)) * 2.4)) * dt;
-        if (p.r < 12) { particles[i] = spawn(false); continue; }
-        var x1 = cx + Math.cos(p.a) * p.r;
-        var y1 = cy + Math.sin(p.a) * p.r;
-        var x2 = cx + Math.cos(p.a) * (p.r + p.len * (p.r / (Math.hypot(W, H) * 0.5)));
-        var y2 = cy + Math.sin(p.a) * (p.r + p.len * (p.r / (Math.hypot(W, H) * 0.5)));
-        var op = Math.min(0.9, 0.15 + (1 - p.r / (Math.hypot(W, H) * 0.6)) * 0.85);
-        var lg = ctx.createLinearGradient(x2, y2, x1, y1);
-        lg.addColorStop(0, hexA(p.hue, 0));
-        lg.addColorStop(1, hexA(p.hue, op));
-        ctx.strokeStyle = lg;
+        p.a -= p.speed * dt * convSpeed * (0.5 + p.r);
+        p.r -= p.speed * dt * 1.4 * convSpeed * (0.4 + p.r);
+        if (p.r < 0.035) { p.r = 0.72 + Math.random() * 0.55; p.a = Math.random() * Math.PI * 2; }
+        var pR = p.r * maxR;
+        var pA = p.a;
+        var x1 = cx + Math.cos(pA) * pR, y1 = cy + Math.sin(pA) * pR;
+        var tail = 0.05 + 0.05 * Math.min(1, p.r);
+        var x2 = cx + Math.cos(pA + tail * (1 + p.r)) * (pR + p.r * maxR * 0.05), y2 = cy + Math.sin(pA + tail * (1 + p.r)) * (pR + p.r * maxR * 0.05);
+        var hue = inClimax ? ((p.hue % 360) + Math.floor(t * 0.22)) % 360 : p.hue;
+        var pAlpha = p.alpha * (inClimax ? 0.95 : 0.35 + 0.5 * stProgress);
+        var pg = ctx.createLinearGradient(x2, y2, x1, y1);
+        pg.addColorStop(0, 'hsla(' + hue.toFixed(0) + ',90%,72%,0)');
+        pg.addColorStop(1, 'hsla(' + hue.toFixed(0) + ',90%,72%,' + pAlpha.toFixed(3) + ')');
+        ctx.strokeStyle = pg;
         ctx.lineWidth = p.w;
         ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x1, y1); ctx.stroke();
       }
 
-      // 회전하는 별가루 링
-      var ringR = Math.min(W, H) * 0.34;
-      for (var k = 0; k < 26; k++) {
-        var ang = (k / 26) * Math.PI * 2 + t * 0.0022;
-        var sx = cx + Math.cos(ang) * ringR;
-        var sy = cy + Math.sin(ang) * ringR * 0.72;
-        ctx.fillStyle = hexA(k % 3 === 0 ? '#ffffff' : color, 0.5);
-        ctx.beginPath(); ctx.arc(sx, sy, k % 3 === 0 ? 2.1 : 1.2, 0, Math.PI * 2); ctx.fill();
+      // 7) 3단계: 코어 회전 가속 — 안쪽으로 수축하는 하이프 링
+      if (st === 2 && !inClimax) {
+        for (var hr = 0; hr < 3; hr++) {
+          var hp = ((t - STAGE3_AT) / 2600 + hr / 3) % 1;
+          var hR = minD * (0.34 - 0.26 * hp);
+          ctx.strokeStyle = 'rgba(200,215,255,' + (0.5 * (1 - hp)).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, hR), 0, Math.PI * 2); ctx.stroke();
+        }
       }
-      ctx.globalCompositeOperation = 'source-over';
 
-      if (t < duration) {
-        raf = requestAnimationFrame(frame);
+      // 8) 4단계 — SSS+ 전용: 섬광 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
+      if (inClimax) {
+        // 8-1) 임계점 섬광
+        if (flashT < 1000) {
+          var fa = flashT < 140 ? flashT / 140 : Math.pow(1 - (flashT - 140) / 860, 1.6);
+          ctx.fillStyle = 'rgba(255,255,255,' + Math.max(0, Math.min(1, fa)).toFixed(3) + ')';
+          ctx.fillRect(-60, -60, W + 120, H + 120);
+        }
+        // 8-2) 차원 균열 (무지개 + 황금 테두리)
+        for (var rI = 0; rI < rifts.length; rI++) {
+          var rf = rifts[rI];
+          var lt = flashT - 120 - rf.delay;
+          if (lt < 0) continue;
+          var grow = easeOutCubic(Math.min(1, lt / 1500));
+          var wob = Math.sin(t * 0.02 + rI) * 0.012;
+          var rpts = rf.pts;
+          var ca = Math.cos(rf.ang + wob), sa2 = Math.sin(rf.ang + wob);
+          for (var pass = 0; pass < 2; pass++) {
+            ctx.beginPath();
+            for (var k = 0; k < rpts.length; k++) {
+              var rr = rpts[k].r * minD * 1.15 * grow;
+              var ox = -sa2 * rpts[k].off * minD, oy = ca * rpts[k].off * minD;
+              var px = cx + ca * rr + ox, py = cy + sa2 * rr + oy;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            var rhue = (rf.hue + Math.floor(t * 0.16)) % 360;
+            if (pass === 0) {
+              ctx.lineWidth = rf.w + 4.5; ctx.strokeStyle = 'rgba(255,200,70,' + (0.55 * grow).toFixed(3) + ')';
+              ctx.shadowColor = 'rgba(255,205,80,.95)'; ctx.shadowBlur = 22;
+            } else {
+              ctx.lineWidth = rf.w; ctx.strokeStyle = 'hsla(' + rhue + ',100%,70%,' + (0.95 * grow).toFixed(3) + ')';
+              ctx.shadowColor = 'hsla(' + rhue + ',100%,65%,.9)'; ctx.shadowBlur = 12;
+            }
+            ctx.stroke();
+          }
+          ctx.shadowBlur = 0;
+        }
+        // 8-3) 무지개 · 황금 쇼크웨이브
+        var swOffsets = [0, 560, 1120];
+        for (var wI = 0; wI < swOffsets.length; wI++) {
+          if (flashT - 120 + swOffsets[wI] < 0) continue;
+          var sp2 = ((flashT - 120 + swOffsets[wI]) % 1750) / 1750;
+          var sR = minD * (0.06 + 0.62 * easeOutCubic(sp2));
+          var sA = (1 - sp2) * 0.9;
+          ctx.lineWidth = 2 + 5 * (1 - sp2);
+          var conic = null;
+          if (ctx.createConicGradient) {
+            try { conic = ctx.createConicGradient(t * 0.0022 + wI, cx, cy); } catch (e) { conic = null; }
+          }
+          if (conic) {
+            for (var cs = 0; cs <= 6; cs++) conic.addColorStop(cs / 6, 'hsla(' + ((cs * 60 + Math.floor(t * 0.2)) % 360) + ',100%,66%,' + sA.toFixed(3) + ')');
+            ctx.strokeStyle = conic;
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, sR), 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,214,110,' + (sA * 0.75).toFixed(3) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, sR + 7), 0, Math.PI * 2); ctx.stroke();
+          } else {
+            for (var seg = 0; seg < 48; seg++) {
+              var a0 = (seg / 48) * Math.PI * 2 + t * 0.001;
+              ctx.strokeStyle = 'hsla(' + ((seg * 7.5 + Math.floor(t * 0.2)) % 360) + ',100%,66%,' + sA.toFixed(3) + ')';
+              ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, sR), a0, a0 + Math.PI / 48); ctx.stroke();
+            }
+          }
+        }
+        // 8-4) 레인보우 유성 폭풍 (안쪽으로 쏟아지는 무지개 · 황금 유성)
+        for (var mI = 0; mI < meteors.length; mI++) {
+          var mt = meteors[mI];
+          mt.r -= mt.speed * dt * 380;
+          if (mt.r < 0.14) { meteors[mI] = newMeteor(false); continue; }
+          var mAng = mt.ang + Math.sin(t * 0.001 + mt.tw) * 0.05;
+          var r1 = mt.r * maxR, r2 = (mt.r + mt.len) * maxR;
+          var mx1 = cx + Math.cos(mAng) * r1, my1 = cy + Math.sin(mAng) * r1;
+          var mx2 = cx + Math.cos(mAng) * r2, my2 = cy + Math.sin(mAng) * r2;
+          var mh = mt.gold ? 46 : ((mt.hue + Math.floor(t * 0.35)) % 360);
+          var mg = ctx.createLinearGradient(mx2, my2, mx1, my1);
+          mg.addColorStop(0, 'hsla(' + mh + ',100%,68%,0)');
+          mg.addColorStop(1, 'hsla(' + mh + ',100%,' + (mt.gold ? 66 : 70) + '%,0.95)');
+          ctx.strokeStyle = mg;
+          ctx.lineWidth = mt.w;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = mt.gold ? 'rgba(255,205,80,.9)' : 'hsla(' + mh + ',100%,65%,.8)';
+          ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.moveTo(mx2, my2); ctx.lineTo(mx1, my1); ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        // 8-5) 황금 스파크
+        for (var gI = 0; gI < 46; gI++) {
+          var ga = gI * 0.1366 + t * 0.0016;
+          var gr1 = minD * (0.2 + 0.1 * Math.sin(t * 0.003 + gI));
+          var gr2 = gr1 + minD * (0.03 + 0.04 * Math.abs(Math.sin(t * 0.004 + gI * 1.7)));
+          ctx.strokeStyle = 'rgba(255,222,130,' + (0.35 + 0.45 * Math.abs(Math.sin(t * 0.005 + gI))).toFixed(3) + ')';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ga) * gr1, cy + Math.sin(ga) * gr1);
+          ctx.lineTo(cx + Math.cos(ga) * gr2, cy + Math.sin(ga) * gr2);
+          ctx.stroke();
+        }
       }
+
+      // 9) 4단계 — SSS+ 가 아닐 때: 조용한 은하빛 개방으로 마무리 (무지개/황금/진동 없음)
+      if (neutralEnd) {
+        for (var nrI = 0; nrI < 2; nrI++) {
+          var np = (endP * 1.15 + nrI * 0.35) % 1;
+          var nR = minD * (0.08 + 0.52 * easeOutCubic(np));
+          ctx.strokeStyle = 'rgba(195,210,255,' + (0.6 * (1 - np)).toFixed(3) + ')';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, nR), 0, Math.PI * 2); ctx.stroke();
+        }
+        var bloom = easeOutCubic(Math.min(1, endP / 0.6)) * 0.75;
+        var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, minD * 0.5);
+        bg.addColorStop(0, 'rgba(235,242,255,' + bloom.toFixed(3) + ')');
+        bg.addColorStop(0.4, 'rgba(170,195,255,' + (bloom * 0.55).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(90,110,255,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(cx, cy, minD * 0.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
+      raf = requestAnimationFrame(frame);
     }
 
-    function hexA(hex, a) {
-      var h = hex.replace('#', '');
-      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-      var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-      return 'rgba(' + r + ',' + g + ',' + b + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
-    }
-
-    function start(grade, opts) {
+    function start(opts) {
       opts = opts || {};
-      var meta = META[grade] || META['SSS+'];
-      color = meta.color; color2 = meta.color2;
+      sssPlus = !!opts.sssPlus;
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
-      fx.innerHTML = FX_HTML;                   // 애니메이션 재시작
+      fx.innerHTML = '<div class="fx-vignette"></div>';
       wrap.hidden = false;
       wrap.setAttribute('aria-hidden', 'false');
-      wrap.classList.remove('skip');
-      wrap.style.setProperty('--sc', color);
-      var stamp = $('.fx-stamp', wrap);
-      if (stamp) stamp.querySelector('span').textContent = grade;
-      wrap.classList.toggle('show-stamp', rank(grade) >= rank('S'));
-      $('#summonCaption').textContent = opts.label || (opts.count > 1 ? opts.count + '회 소환 중…' : '소환 중…');
+      wrap.classList.remove('skip', 'shake', 'climax');
+      wrap.style.setProperty('--sc', '#93a7ff');
+      $('#summonCaption').textContent = '차원문을 여는 중…';
       document.body.style.overflow = 'hidden';
 
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      duration = reduce ? 420 : 1900;
+      var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      reduceMotion = reduce;
+      duration = reduce ? 1200 : 29000;
+      lastCaption = ''; lastShake = false;
 
       canvas = $('#summonCanvas');
       ctx = canvas.getContext('2d');
       resize();
-      makeParticles(reduce ? 40 : 150);
+      setupParticles();
       running = true; t0 = performance.now();
+      cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
 
       return new Promise(function (resolve) {
         finishFn = function () {
           running = false;
-          if (raf) cancelAnimationFrame(raf);
+          cancelAnimationFrame(raf);
           clearTimeout(timer);
           wrap.hidden = true;
           wrap.setAttribute('aria-hidden', 'true');
+          wrap.classList.remove('shake', 'climax');
           document.body.style.overflow = '';
           finishFn = null;
           resolve();
         };
-        timer = setTimeout(function () { if (finishFn) finishFn(); }, duration + 60);
+        timer = setTimeout(function () { if (finishFn) finishFn(); }, duration + 80);
       });
     }
 
     function skip() { if (finishFn) finishFn(); }
 
     window.addEventListener('resize', function () {
-      if (running) resize();
+      if (running && canvas && canvas.clientWidth) resize();
     });
 
     return { start: start, skip: skip };
@@ -784,7 +1043,7 @@
     saveState();
     renderStatus();
 
-    Summon.start(best.grade, { count: n }).then(function () {
+    Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }) }).then(function () {
       showResults(results);
       pulling = false;
     });
