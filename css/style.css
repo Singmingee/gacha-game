@@ -3821,3 +3821,12 @@ body.title-on { overflow: hidden; }
 .ts-banner .ts-card { width: 78px; }
 .ts-banner .ts-left { font-size: 10.5px; color: #ffe0a8; }
 @media (max-width: 640px) { .ts-banner .ts-card { width: 64px; } }
+
+/* v3.28h — ✨ 타이틀 라이브 배경 (canvas 우주) */
+.ts-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-stars i, .ts-nebula, .ts-banner, .ts-start, .ts-note, .ts-logo { animation: none !important; }
+}

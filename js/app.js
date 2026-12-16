@@ -7945,6 +7945,128 @@
     host.appendChild(art);
     host.appendChild(meta);
   }
+  /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
+  var titleFx = { raf: 0, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0, reduced: false };
+  function titleFxStop() {
+    if (titleFx.raf) { cancelAnimationFrame(titleFx.raf); titleFx.raf = 0; }
+  }
+  function titleFxResize(cv) {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = cv.clientWidth || window.innerWidth || 800;
+    var h = cv.clientHeight || window.innerHeight || 600;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var cx = cv.getContext('2d');
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    titleFx.w = w; titleFx.h = h;
+    /* 별 3층 + 부유 파티클 */
+    var n = Math.round(Math.min(260, Math.max(90, (w * h) / 7000)));
+    titleFx.stars = [];
+    for (var i = 0; i < n; i++) {
+      var layer = i % 3;
+      titleFx.stars.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: layer === 0 ? 0.6 + Math.random() * 0.5 : (layer === 1 ? 1 + Math.random() * 0.8 : 1.5 + Math.random() * 1.1),
+        sp: (layer + 1) * 0.06, ph: Math.random() * Math.PI * 2, tw: 0.6 + Math.random() * 1.6
+      });
+    }
+    titleFx.puffs = [];
+    for (var p = 0; p < 7; p++) {
+      titleFx.puffs.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.max(w, h) * (0.22 + Math.random() * 0.3),
+        vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.1,
+        hue: [200, 280, 320, 190][p % 4], a: 0.05 + Math.random() * 0.06
+      });
+    }
+  }
+  function titleFxDraw(cv) {
+    var cx = cv.getContext('2d');
+    if (!cx) return;
+    var w = titleFx.w, h = titleFx.h, t = titleFx.t;
+    /* 배경 — 짙은 우주 + 위쪽 푸른 기운 */
+    var g = cx.createLinearGradient(0, 0, w * 0.3, h);
+    g.addColorStop(0, '#05060f'); g.addColorStop(0.55, '#090b1e'); g.addColorStop(1, '#04050c');
+    cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+    /* 흐르는 성운 덩어리 */
+    cx.globalCompositeOperation = 'lighter';
+    titleFx.puffs.forEach(function (p) {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < -p.r) p.x = w + p.r; if (p.x > w + p.r) p.x = -p.r;
+      if (p.y < -p.r) p.y = h + p.r; if (p.y > h + p.r) p.y = -p.r;
+      var rg = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      rg.addColorStop(0, 'hsla(' + p.hue + ',85%,65%,' + p.a + ')');
+      rg.addColorStop(1, 'hsla(' + p.hue + ',85%,65%,0)');
+      cx.fillStyle = rg; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill();
+    });
+    /* 은하 궤도 링 (느린 회전) */
+    titleFx.ring += 0.0016;
+    cx.save();
+    cx.translate(w * 0.5, h * 0.46);
+    cx.rotate(titleFx.ring);
+    for (var r = 0; r < 3; r++) {
+      cx.beginPath();
+      cx.ellipse(0, 0, Math.min(w, h) * (0.42 + r * 0.14), Math.min(w, h) * (0.16 + r * 0.06), r * 0.5, 0, Math.PI * 2);
+      cx.strokeStyle = 'rgba(150,190,255,' + (0.05 - r * 0.012) + ')';
+      cx.lineWidth = 1.2; cx.stroke();
+    }
+    cx.restore();
+    /* 별빛 (반짝 + 아주 느린 표류) */
+    titleFx.stars.forEach(function (s) {
+      s.ph += 0.012 * s.tw;
+      s.y += s.sp * 0.16;
+      if (s.y > h + 2) { s.y = -2; s.x = Math.random() * w; }
+      var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
+      cx.fillStyle = 'rgba(220,235,255,' + a.toFixed(3) + ')';
+      cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, Math.PI * 2); cx.fill();
+      if (s.r > 1.8) {
+        cx.fillStyle = 'rgba(180,210,255,' + (a * 0.16).toFixed(3) + ')';
+        cx.beginPath(); cx.arc(s.x, s.y, s.r * 3.4, 0, Math.PI * 2); cx.fill();
+      }
+    });
+    /* 가끔 스치는 유성 */
+    if (Math.random() < 0.006 && titleFx.meteors.length < 3) {
+      var fromLeft = Math.random() < 0.5;
+      titleFx.meteors.push({
+        x: fromLeft ? -40 : w + 40, y: Math.random() * h * 0.55 + h * 0.05,
+        vx: (fromLeft ? 1 : -1) * (6 + Math.random() * 5), vy: 2.2 + Math.random() * 1.8,
+        life: 0, max: 90 + Math.random() * 50
+      });
+    }
+    titleFx.meteors = titleFx.meteors.filter(function (m) {
+      m.life += 1; m.x += m.vx; m.y += m.vy;
+      var a2 = Math.max(0, 1 - m.life / m.max);
+      var lg = cx.createLinearGradient(m.x, m.y, m.x - m.vx * 9, m.y - m.vy * 9);
+      lg.addColorStop(0, 'rgba(255,255,255,' + (0.85 * a2).toFixed(3) + ')');
+      lg.addColorStop(1, 'rgba(180,220,255,0)');
+      cx.strokeStyle = lg; cx.lineWidth = 2; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(m.x - m.vx * 9, m.y - m.vy * 9); cx.stroke();
+      return m.life < m.max && m.x > -80 && m.x < w + 80 && m.y < h + 80;
+    });
+    cx.globalCompositeOperation = 'source-over';
+  }
+  function titleFxStart() {
+    var cv = $('#tsCanvas');
+    if (!cv) return;
+    titleFx.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    titleFxResize(cv);
+    titleFxStop();
+    if (titleFx.reduced) { titleFxDraw(cv); return; }   // 모션 최소화 설정 존중 — 정지 화면 1장
+    var last = 0;
+    var loop = function (ts) {
+      if (!titleOn) { titleFx.raf = 0; return; }
+      titleFx.raf = requestAnimationFrame(loop);
+      if (ts - last < 33) return;                        // 최대 30fps — 가볍게
+      last = ts;
+      titleFx.t += 1;
+      titleFxDraw(cv);
+    };
+    titleFx.raf = requestAnimationFrame(loop);
+    if (!titleFx._bound) {
+      titleFx._bound = true;
+      window.addEventListener('resize', function () { if (titleOn) { titleFxResize(cv); titleFxDraw(cv); } });
+    }
+  }
+
   function showTitle() {
     var el = $('#titleScreen');
     if (!el) return;
@@ -7952,6 +8074,7 @@
     el.hidden = false;
     document.body.classList.add('title-on');
     renderTitleScreen();
+    titleFxStart();
     syncMainBgm();
   }
   function hideTitle(opts) {
@@ -7960,6 +8083,7 @@
     if (!titleOn && !(opts && opts.force)) { if (el && !el.hidden) el.hidden = true; return; }
     titleOn = false;
     document.body.classList.remove('title-on');
+    titleFxStop();
     syncMainBgm();
     /* 타이틀을 닫은 뒤 미뤄 둔 안내(튜토리얼 · 우편) 실행 */
     setTimeout(function () {
