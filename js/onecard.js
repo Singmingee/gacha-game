@@ -568,7 +568,7 @@
 
   function scheduleAI() {
     clearTimeout(M.timer);
-    M.timer = setTimeout(aiTurn, 620 + Math.random() * 320);
+    M.timer = setTimeout(aiTurn, 880 + Math.random() * 260);
   }
 
   function afterLocal() {
@@ -843,6 +843,102 @@
     };
   }
 
+  /* ── 🎴 카드 내기·가져오기 애니메이션 ──────────────────────────── */
+  function toRect(r) {
+    if (!r || !r.width || !r.height) return null;
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  function rectOf(sel) {
+    if (!M.root) return null;
+    var el = M.root.querySelector(sel);
+    return el ? toRect(el.getBoundingClientRect()) : null;
+  }
+  function captureRects() {
+    var opps = {};
+    if (M.root) {
+      var list = M.root.querySelectorAll('[data-opp]');
+      for (var i = 0; i < list.length; i++) {
+        var r = toRect(list[i].getBoundingClientRect());
+        if (r) opps[list[i].getAttribute('data-opp')] = r;
+      }
+    }
+    return {
+      deck: rectOf('.ocg-deck'), pile: rectOf('.ocg-pile'), hand: rectOf('.ocg-hand'),
+      handCard: rectOf('.ocg-hand .ocg-card'), opps: opps
+    };
+  }
+  function snap(v) {
+    return {
+      topId: v.top ? v.top.id : null,
+      turn: v.turn,
+      counts: v.players.map(function (p) { return p.count; }),
+      hand: (v.myHand || []).map(function (c) { return c.id; })
+    };
+  }
+  function flyCard(html, from, to, ms, w) {
+    if (!from || !to) return;
+    var el = document.createElement('div');
+    el.className = 'ocg-fly';
+    el.style.left = from.left + 'px';
+    el.style.top = from.top + 'px';
+    el.style.setProperty('--w', Math.round(w || 54) + 'px');
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+    var rot = Math.random() * 12 - 6;
+    var tilt = Math.random() * 8 - 4;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(' + rot.toFixed(1) + 'deg) scale(.94)';
+        el.style.opacity = '0.08';
+      });
+    });
+    void tilt;
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, (ms || 300) + 90);
+  }
+  function fxBadge(text) {
+    var host = M.root && (M.root.querySelector('.ocg-middle') || M.root.querySelector('.ocg'));
+    if (!host) return;
+    var b = document.createElement('span');
+    b.className = 'ocg-fx';
+    b.textContent = text;
+    host.appendChild(b);
+    setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 1700);
+  }
+  function specialFx(card) {
+    if (!card) return '';
+    var atk = attackOf(card);
+    if (card.suit === 'BJ' || card.suit === 'CJ') return '🃏 조커 · 공격 +' + atk;
+    if (card.rank === '7') return '7 · 무늬 변경';
+    if (card.rank === 'J') return 'J · 점프';
+    if (card.rank === 'Q') return 'Q · 방향 전환';
+    if (card.rank === 'K') return 'K · 한 번 더';
+    if (atk > 0) return '⚔️ 공격 +' + atk;
+    return '';
+  }
+  function playTransitions(prev, v, old) {
+    if (!old) return;
+    /* ① 카드 내기: 낸 사람 자리 → 버림 더미 */
+    if (v.top && prev.topId && prev.topId !== v.top.id) {
+      var actor = prev.turn;
+      var fromHand = old.handCard || old.hand;
+      var from = (actor === v.myIndex) ? fromHand : old.opps[actor];
+      flyCard(cardEl(v.top, {}), from, old.pile, 300, fromHand ? fromHand.width : 54);
+      var fx = specialFx(v.top);
+      if (fx) setTimeout(function () { fxBadge(fx); }, 260);
+    }
+    /* ② 카드 가져오기: 덱 → 내 손패 / 상대 좌석 */
+    var myGain = (v.myHand || []).length - prev.hand.length;
+    var i;
+    for (i = 0; i < Math.min(4, Math.max(0, myGain)); i++) flyCard(cardBack(), old.deck, old.hand, 320, 44);
+    v.players.forEach(function (p, idx) {
+      if (idx === v.myIndex) return;
+      var d = p.count - (prev.counts[idx] || 0);
+      for (var k = 0; k < Math.min(4, Math.max(0, d)); k++) flyCard(cardBack(), old.deck, old.opps[idx], 320, 40);
+    });
+  }
+
   function renderTable() {
     var v = tableView();
     if (!v) { M.root.innerHTML = shell('<p class="ocg-note">게임을 준비하는 중…</p>'); return; }
@@ -851,6 +947,13 @@
     var canAct = v.status === 'playing' && v.turn === v.myIndex && !v.awaitDeclare;
     var myHand = v.myHand || [];
 
+    /* 🎴 애니메이션: 이전 상태와 비교해 '낸 카드 / 받은 카드'를 움직입니다 */
+    var prev = M.prev;
+    var topChanged = !!(prev && v.top && prev.topId && prev.topId !== v.top.id);
+    var oldRects = captureRects();
+    var prevHand = {};
+    if (prev) prev.hand.forEach(function (id) { prevHand[id] = 1; });
+
     /* 상대 */
     var opps = '';
     v.players.forEach(function (p, i) {
@@ -858,7 +961,7 @@
       var backs = '';
       var shown = Math.min(p.count, 4);
       for (var b = 0; b < shown; b++) backs += '<span class="ocg-mini-back"></span>';
-      opps += '<div class="ocg-opp' + (p.turn ? ' is-turn' : '') + (p.out ? ' is-out' : '') + '">' +
+      opps += '<div class="ocg-opp' + (p.turn ? ' is-turn' : '') + (p.out ? ' is-out' : '') + '" data-opp="' + i + '">' +
         (p.say ? '<span class="ocg-say">' + esc(p.say) + '</span>' : '') +
         '<div class="ocg-opp-top"><span class="ocg-avatar">' + esc(p.name.slice(0, 1)) + '</span>' +
         '<span class="ocg-opp-name">' + esc(p.name) + '</span></div>' +
@@ -882,6 +985,7 @@
       }
       handHtml += cardEl(c, {
         play: playable, dead: canAct && !playable,
+        cls: (prev && !prevHand[c.id]) ? 'deal-in' : '',
         attr: ' data-card="' + i + '"'
       });
     });
@@ -922,7 +1026,7 @@
         '<button class="ocg-deck" id="ocgDeck" type="button"' + (canAct || v.awaitDeclare ? '' : ' disabled') + '>' +
           cardBack() + '<b>' + v.deckCount + '</b></button>' +
         '<div class="ocg-pile">' +
-          (v.top ? cardEl(v.top, { cls: 'top', live: true }) : '') +
+          (v.top ? cardEl(v.top, { cls: 'top' + (topChanged ? ' slam' : ''), live: true }) : '') +
           (openSuit && suitInfo ? '<span class="ocg-suited ' + (suitInfo.red ? 'red' : '') + '">' + suitInfo.sym + '<small>지정</small></span>' : '') +
         '</div>' +
         '<div class="ocg-flags">' +
@@ -954,6 +1058,8 @@
     M.seen.pending = v.pending;
     fitHand();
     wireTable();
+    if (prev) playTransitions(prev, v, oldRects);
+    M.prev = snap(v);
   }
 
   function gCanPlayLike(v, c) {
@@ -1316,6 +1422,7 @@
     });
     names.unshift({ name: '나', human: true });
     M.G = newGame(names, { online: false, gid: Date.now() });
+    M.prev = null;
     M.view = 'table';
     renderTable();
     if (!M.G.players[0].human) scheduleAI();
@@ -1517,6 +1624,7 @@
       return { name: p.name, human: true, id: p.id };
     });
     M.G = newGame(names, { online: true, gid: gid, code: n.code });
+    M.prev = null;
     M.G.players.forEach(function (p, i) { p.id = n.players[i].id; });
     fbPut(roomPath(n.code) + '/meta', hostMeta('playing', gid)).catch(function () {});
     M.view = 'table';
