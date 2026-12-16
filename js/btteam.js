@@ -30,8 +30,8 @@
     hard: {
       key: 'hard', label: '⚡ 어려움', icon: '⚡', reward: 300,
       phases: [{ n: 3, grades: ['S', 'SS'] }, { n: 3, grades: ['SS', 'SSS'] }, { n: 4, grades: ['SSS', 'SSS+'] }],
-      hpMul: 1.95, atkMul: 1.6, bossHp: 2.2, bossAtk: 1.6, skillMul: 1.55,
-      tip: '3페이즈 · 최종 Phase 에서 보스 + 호위 3명과 싸워요'
+      hpMul: 3.2, atkMul: 2.25, bossHp: 2.7, bossAtk: 2.05, skillMul: 1.85,
+      tip: '초극악 3페이즈 · 서포터 보호막+힐러 케어 없이는 버틸 수 없어요'
     }
   };
 
