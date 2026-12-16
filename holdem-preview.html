@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070811" />
+<title>HOLDEM PREVIEW · 텍사스 홀덤 검증</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css?v=36" />
+<link rel="stylesheet" href="css/onecard.css?v=36" />
+<link rel="stylesheet" href="css/holdem.css?v=36" />
+<style>
+  body { background: #070811; }
+  #errbox { position: fixed; left: 8px; bottom: 8px; z-index: 999; max-width: 46vw; font: 11px/1.4 monospace; color: #ff9a9a; background: rgba(40,0,0,.8); padding: 6px 8px; border-radius: 8px; display: none; white-space: pre-wrap; }
+  .pv-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 900; background: rgba(20,24,44,.96); border: 1px solid rgba(255,209,102,.5); color: #ffe9b8; font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 999px; }
+</style>
+<script>
+  window.__errors = [];
+  addEventListener('error', function (e) {
+    window.__errors.push((e.message || 'resource') + ' @ ' + (e.filename || (e.target && e.target.src) || '') + ':' + (e.lineno || ''));
+    var b = document.getElementById('errbox');
+    if (b) { b.style.display = 'block'; b.textContent = window.__errors.join('\n'); }
+  }, true);
+  addEventListener('unhandledrejection', function (e) { window.__errors.push('promise: ' + e.reason); });
+</script>
+</head>
+<body>
+<div class="modal-root" id="modalRoot">
+  <div class="modal-scrim"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header class="modal-head">
+      <h2 id="modalTitle">🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤</h2>
+      <button class="close-btn" type="button" aria-label="닫기">✕</button>
+    </header>
+    <div class="modal-body" id="modalBody">
+      <div class="earn-switch earn-3" role="tablist">
+        <button class="earn-tab" type="button" role="tab">
+          <span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>내 카드로 턴제 배틀</i></span></button>
+        <button class="earn-tab" type="button" role="tab">
+          <span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>
+        <button class="earn-tab is-on" type="button" role="tab" aria-selected="true">
+          <span class="et-emoji">♠️</span><span class="et-txt"><b>텍사스 홀덤</b><i>AI와 토너먼트 테이블</i></span></button>
+      </div>
+      <div id="earnPanel"></div>
+    </div>
+  </div>
+</div>
+<div id="errbox"></div>
+<script src="js/holdem.js?v=36"></script>
+<script>
+(function () {
+  var g = 3200;
+  var bridge = {
+    gems: function () { return g; },
+    addGems: function (n) { g += n; return g; },
+    toast: function (msg) {
+      var d = document.createElement('div');
+      d.className = 'pv-toast';
+      d.textContent = msg;
+      document.body.appendChild(d);
+      setTimeout(function () { d.remove(); }, 2600);
+    },
+    fmt: function (n) { return Number(n || 0).toLocaleString('ko-KR'); },
+    esc: function (s) { return String(s == null ? '' : s); },
+    nick: function () { return '승민'; },
+    bgId: function () { return ''; },
+    uid: function () { return 'preview'; },
+    close: function () {},
+    recordResult: function () { return null; },
+    statsHtml: function () { return '<div class="play-stat"><span class="ps-last">직전 판: <b>🏆 승리 (클래식 테이블 · +50💎)</b></span><span class="ps-total">통산 <b class="w">3</b>승 <b class="l">2</b>패</span></div>'; },
+    log: function (type, summary) { console.log('[log]', type, summary); }
+  };
+  window.GachaHoldem.mount(document.getElementById('earnPanel'), bridge);
+})();
+</script>
+</body>
+</html>
