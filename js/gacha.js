@@ -44,12 +44,39 @@
     return true;
   }
 
-  /* 픽뚫(상시) 풀: 관리자가 각 SSS+ 카드에 offBanner:true 를 지정한 카드 중 현재 픽업 제외.
+  /* 픽뚫(상시) 풀: 각 SSS+ 카드가 offBanner 로 지정된 카드 중 현재 픽업 제외.
+   *  · 카드 자체의 c.offBanner === true  또는
+   *  · 관리자 오버라이드(/gacha/cardOverrides/{id}).offBanner === true  → 포함
+   *  · 오버라이드에 명시적 false 가 있으면 제외, 값이 없으면 카드 기본값 유지
    * 비어 있으면 SSS+ 는 100% 현재 픽업 카드만 등장! */
+  var OVERRIDE_LOOKUP = null;
+
+  /** 관리자 오버라이드 조회 함수 등록 (app.js 가 /gacha/cardOverrides 를 연결) */
+  function setOverrideLookup(fn) {
+    OVERRIDE_LOOKUP = (typeof fn === 'function') ? fn : null;
+    rebuild();
+    return true;
+  }
+
+  function overrideOf(id) {
+    if (!OVERRIDE_LOOKUP) return null;
+    try { var o = OVERRIDE_LOOKUP(id); return (o && typeof o === 'object') ? o : null; }
+    catch (e) { return null; }
+  }
+
+  /** 이 카드가 픽뚫(상시) 풀에 포함되는가 — 카드 기본값 + 관리자 오버라이드 */
+  function offBannerFor(c) {
+    if (!c) return false;
+    var o = overrideOf(c.id);
+    if (o && o.offBanner === false) return false;   // 명시적 제외
+    if (o && o.offBanner === true) return true;     // 명시적 포함
+    return c.offBanner === true;                   // 카드 기본값 유지
+  }
+
   function offBannerList() {
     var pc = pickupCard();
     return (BY_GRADE['SSS+'] || []).filter(function (c) {
-      return !!c.offBanner && !c.deleted && (!pc || c.id !== pc.id);
+      return offBannerFor(c) && !c.deleted && (!pc || c.id !== pc.id);
     });
   }
 
@@ -476,6 +503,8 @@
     normalize: normalize,
     rebuild: rebuild,
     setPickup: setPickup,
+    setOverrideLookup: setOverrideLookup,
+    offBannerFor: offBannerFor,
     pickupCard: pickupCard,
     offBannerList: offBannerList,
     stdHardPity: stdHardPity,

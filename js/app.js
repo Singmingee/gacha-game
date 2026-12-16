@@ -386,6 +386,22 @@
     renderStatus();
   }
 
+  /* 🌌 상시 배너 미스터리 프리뷰 — 사진/이름 없이 글씨만 (정체는 뽑아서 확인) */
+  function blindStdCardHtml(n) {
+    var qs = '';
+    for (var i = 0; i < Math.max(1, Math.min(9, n)); i++) qs += '<i>?</i>';
+    return '<div class="std-blind" role="img" aria-label="상시(픽뚫) 한정 SSS+ ' + n + '종 · 정체 비공개">' +
+      '<span class="std-blind-badge">SSS+</span>' +
+      '<span class="std-blind-rays" aria-hidden="true"></span>' +
+      '<div class="std-blind-body">' +
+        '<b class="std-blind-mark">???</b>' +
+        '<span class="std-blind-count">상시(픽뚫) 한정 ' + n + '종</span>' +
+        '<span class="std-blind-hint">직접 뽑아서 정체를 확인하세요!</span>' +
+      '</div>' +
+      '<div class="std-blind-q" aria-hidden="true">' + qs + '</div>' +
+      '</div>';
+  }
+
   function renderBanner() {
     var hero = $('#heroArt');
     var eyebrow = document.querySelector('.hero .eyebrow');
@@ -400,18 +416,23 @@
     if (curBanner === 'standard') {
       var off = (E.offBannerList ? E.offBannerList() : []);
       var open = off.length > 0;
-      var stdCard = open ? off[0] : null;
       if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> STANDARD BANNER · 상시 뽑기';
-      titleEl.textContent = open ? '상시 뽑기 — 픽뚫(상시) 캐릭터' : '상시 뽑기';
+      titleEl.textContent = open ? '상시 뽑기 — 미스터리 한정' : '상시 뽑기';
       titleEl.classList.toggle('long', titleEl.textContent.length > 8);
-      $('#bannerSub').textContent = open ? (stdCard.name + ' · ' + stdCard.grade + ' — 픽뚫(상시) 풀 전용') : '픽뚫(상시) 캐릭터 등록 대기 중';
+      // ⚠️ 상시(픽뚫) 카드는 배너에서 사진·이름을 절대 노출하지 않습니다. 글씨만!
+      $('#bannerSub').textContent = open
+        ? ('상시(픽뚫) 한정 ' + off.length + '종 · 정체는 뽑아서 확인!')
+        : '픽뚫(상시) 캐릭터 등록 대기 중';
       $('#bannerNote').textContent = open
-        ? 'SSS+ 등장 시 오직 픽뚫(상시) 풀에 등록된 SSS+ 카드만 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 80뽑 천장)'
+        ? 'SSS+ 등장 시 50% 확률로 상시(픽뚫) 한정 캐릭터가 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 천장)'
         : STD_LOCK_MSG;
-      if (factsEl) factsEl.innerHTML = '<li><b>80</b><span>상시 뽑 천장</span></li><li><b>0</b><span>픽업 카드 등장</span></li><li><b>100<span>%</span></b><span>픽뚫 풀 전용</span></li>';
-      hero.innerHTML = '';
-      if (stdCard) hero.appendChild(buildCard(stdCard, {}));
-      else hero.innerHTML = '<div class="std-hero-lock"><span>🌌</span><b>COMING SOON</b><small>관리자가 픽뚫(상시) 풀에 SSS+ 카드를 추가하면 열립니다</small></div>';
+      if (factsEl) {
+        var hardStd = stdHardPity();
+        factsEl.innerHTML = '<li><b>' + hardStd + '</b><span>상시 뽑 천장</span></li>' +
+          '<li><b>' + off.length + '</b><span>한정 캐릭터</span></li>' +
+          '<li><b>100<span>%</span></b><span>픽뚫 풀 전용</span></li>';
+      }
+      hero.innerHTML = open ? blindStdCardHtml(off.length) : '<div class="std-hero-lock"><span>🌌</span><b>COMING SOON</b><small>관리자가 픽뚫(상시) 풀에 SSS+ 카드를 추가하면 열립니다</small></div>';
       return;
     }
     var featured = (E.pickupCard && E.pickupCard()) ||
@@ -584,16 +605,23 @@
 
   /* ── 소환 연출 ───────────────────────────────────────────────────────────
    *  · 모든 등급(E~SSS+)에게 똑같은 미스터리 코스믹(은하 블루) 연출 — 등급 스포일러 없음
-   *  · 약 29초 4단계 빌드업: ① 차원문 개방 → ② 성운·별빛 응집 → ③ 코어 회전 가속 → ④ 임계점 폭발
-   *  · SSS+ 가 포함됐을 때만 21초 부근부터 화면 진동 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
+   *  · v3: 29초 → 약 9초. 초반부터 빠른 템포로 4단계 빌드업
+   *        ① 차원문 개방(0~1.4s) → ② 성운·별빛 응집(~4.0s) → ③ 코어 회전 가속(~9.0s) → ④ 임계점(9.0s)
+   *  · 임계점에서 자동으로 넘기지 않고, 빛나는 차원문 위에 "👆 화면을 터치해서 소환 열기!" 안내를 띄우고
+   *    사용자가 직접 클릭/터치/Space/Enter 를 해야 결과 화면으로 넘어갑니다.
+   *  · SSS+ 가 포함됐을 때만 임계점부터 화면 진동 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
    *  · SKIP 버튼은 언제든 즉시 결과 화면으로
    * ===================================================================== */
   var Summon = (function () {
-    var canvas, ctx, raf = null, running = false, finishFn = null, timer = null;
+    var canvas, ctx, raf = null, running = false, finishFn = null, timer = null, openTimer = null;
     var particles = [], stars = [], meteors = [], rifts = [], orbiters = [];
-    var t0 = 0, duration = 29000, dpr = 1, W = 0, H = 0;
+    var t0 = 0, dpr = 1, W = 0, H = 0;
     var sssPlus = false, reduceMotion = false;
-    var CLIMAX_AT = 21000, STAGE2_AT = 5000, STAGE3_AT = 13000;
+    var STAGE2_AT = 1400, STAGE3_AT = 4000, CLIMAX_AT = 9000;   // 9.0초에 클라이맥스
+    var READY_AT = CLIMAX_AT;                                    // 클라이맥스 = 터치 대기 진입
+    var OPEN_MS = 820;                                           // 터치 후 열리는 연출 길이
+    var phase = 'build';                                         // 'build' → 'ready' → 'opening'
+    var openT0 = 0;
     var lastCaption = '', lastShake = false;
 
     function resize() {
@@ -652,31 +680,62 @@
     function easeOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
 
     function stageCaption(t) {
-      if (reduceMotion) return '소환 중…';
+      if (reduceMotion) return '소환 준비 완료';
       if (t < STAGE2_AT) return '1 / 4 · 차원문이 열린다';
       if (t < STAGE3_AT) return '2 / 4 · 성운과 별빛이 모인다';
       if (t < CLIMAX_AT) return '3 / 4 · 코어 회전 가속';
-      if (sssPlus) return (t - CLIMAX_AT < 2400) ? '4 / 4 · 임계점 돌파 — 차원 균열 개방!' : '✦ 차원 균열이 열린다 ✦';
-      return '4 / 4 · 차원문이 열린다';
+      if (sssPlus) return '4 / 4 · 임계점 돌파 — 차원 균열 개방!';
+      return '4 / 4 · 차원문이 열렸다';
     }
+
+    /* 클라이맥스 도달 — 자동 진행하지 않고 사용자의 터치를 기다립니다 */
+    function enterReady() {
+      if (phase !== 'build') return;
+      phase = 'ready';
+      var wrap = $('#summon');
+      if (wrap) wrap.classList.add('ready');
+      var touch = $('#summonTouch');
+      if (touch) touch.hidden = false;
+      var cap = $('#summonCaption');
+      if (cap) cap.textContent = sssPlus ? '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦' : '✦ 차원문이 활짝 열렸다 ✦';
+    }
+
+    /* 터치/클릭/Space/Enter — 820ms 열림 연출 후 결과로 */
+    function confirmOpen() {
+      if (phase !== 'ready') return;
+      phase = 'opening';
+      openT0 = performance.now();
+      var wrap = $('#summon');
+      if (wrap) { wrap.classList.remove('ready'); wrap.classList.add('opening'); }
+      var touch = $('#summonTouch');
+      if (touch) touch.hidden = true;
+      var cap = $('#summonCaption');
+      if (cap) cap.textContent = '';
+      clearTimeout(openTimer);
+      openTimer = setTimeout(function () { if (finishFn) finishFn(); }, (reduceMotion ? 220 : OPEN_MS) + 60);
+    }
+
+    function isReady() { return phase === 'ready'; }
 
     function frame(now) {
       if (!running) return;
       var t = now - t0;
-      if (t > duration) t = duration;
+      if (phase === 'build' && t >= READY_AT) enterReady();
+      var opening = phase === 'opening';
+      var opT = opening ? (now - openT0) : 0;
+      var endP = opening ? Math.min(1, opT / (reduceMotion ? 220 : OPEN_MS)) : 0;
       var cx = W / 2, cy = H / 2;
       var minD = Math.min(W, H);
       var maxR = Math.hypot(W, H) * 0.54;
       var dt = 1 / 60;
       var inClimax = sssPlus && t >= CLIMAX_AT && !reduceMotion;
       var flashT = t - CLIMAX_AT;
-      var neutralEnd = !sssPlus && t >= 24500 && !reduceMotion;
-      var endP = (t - 24500) / 4500;
+      var neutralEnd = !sssPlus && opening && !reduceMotion;
       var st = t < STAGE2_AT ? 0 : (t < STAGE3_AT ? 1 : (t < CLIMAX_AT ? 2 : 3));
       var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
 
-      // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만)
-      var cap = stageCaption(t);
+      // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만 · 대기 중엔 잦아든다)
+      var cap = opening ? '' : (phase === 'ready' ? (sssPlus ? '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦' : '✦ 차원문이 활짝 열렸다 ✦') : stageCaption(t));
       if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
       var shakeOn = inClimax && flashT < 4300;
       if (shakeOn !== lastShake) {
@@ -936,6 +995,61 @@
         ctx.beginPath(); ctx.arc(cx, cy, minD * 0.5, 0, Math.PI * 2); ctx.fill();
       }
 
+      // 10) 임계점 대기(터치 전) — 차원문이 숨쉬듯 빛나며 "여기를 눌러라" 신호를 계속 냅니다
+      if (phase === 'ready' && !opening) {
+        var rp = 0.5 + 0.5 * Math.sin(t * 0.005);
+        var inviteR = minD * (0.31 + 0.035 * rp);
+        ctx.save();
+        ctx.lineWidth = 2 + 2 * rp;
+        ctx.strokeStyle = sssPlus
+          ? 'hsla(' + ((t * 0.18) % 360) + ',100%,70%,' + (0.35 + 0.4 * rp).toFixed(3) + ')'
+          : 'rgba(198,216,255,' + (0.30 + 0.38 * rp).toFixed(3) + ')';
+        ctx.shadowColor = sssPlus ? 'rgba(255,220,130,.95)' : 'rgba(150,180,255,.9)';
+        ctx.shadowBlur = 26 + 20 * rp;
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, inviteR), 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+        // 아래에서 위로 솟는 손끝 안내 광선
+        var beamA = 0.16 + 0.16 * rp;
+        var lb = ctx.createLinearGradient(cx, cy + inviteR * 1.5, cx, cy);
+        lb.addColorStop(0, 'rgba(255,255,255,0)');
+        lb.addColorStop(1, 'rgba(235,244,255,' + beamA.toFixed(3) + ')');
+        ctx.fillStyle = lb;
+        ctx.beginPath();
+        ctx.moveTo(cx - minD * 0.05, cy + inviteR * 1.6);
+        ctx.lineTo(cx + minD * 0.05, cy + inviteR * 1.6);
+        ctx.lineTo(cx + minD * 0.012, cy - minD * 0.04);
+        ctx.lineTo(cx - minD * 0.012, cy - minD * 0.04);
+        ctx.closePath(); ctx.fill();
+      }
+
+      // 11) 터치 후 열림 연출 — 섬광 + 확산 링 (SSS+ 는 무지개/황금으로 한 번 더 크게)
+      if (opening) {
+        var oa = Math.max(0, 1 - endP);
+        var og = ctx.createRadialGradient(cx, cy, 0, cx, cy, minD * (0.16 + 0.62 * easeOutCubic(endP)));
+        if (sssPlus) {
+          og.addColorStop(0, 'rgba(255,255,255,' + (oa * 0.95).toFixed(3) + ')');
+          og.addColorStop(0.35, 'rgba(255,228,150,' + (oa * 0.75).toFixed(3) + ')');
+          og.addColorStop(0.7, 'hsla(' + ((t * 0.4) % 360) + ',100%,68%,' + (oa * 0.5).toFixed(3) + ')');
+          og.addColorStop(1, 'rgba(255,180,60,0)');
+        } else {
+          og.addColorStop(0, 'rgba(255,255,255,' + (oa * 0.9).toFixed(3) + ')');
+          og.addColorStop(0.45, 'rgba(175,200,255,' + (oa * 0.5).toFixed(3) + ')');
+          og.addColorStop(1, 'rgba(90,110,255,0)');
+        }
+        ctx.fillStyle = og;
+        ctx.beginPath(); ctx.arc(cx, cy, minD * (0.16 + 0.62 * easeOutCubic(endP)), 0, Math.PI * 2); ctx.fill();
+        for (var oI = 0; oI < 3; oI++) {
+          var op = Math.max(0, endP - oI * 0.18);
+          if (op <= 0) continue;
+          ctx.strokeStyle = sssPlus
+            ? 'hsla(' + ((oI * 110 + t * 0.3) % 360) + ',100%,72%,' + (0.8 * (1 - op)).toFixed(3) + ')'
+            : 'rgba(200,218,255,' + (0.8 * (1 - op)).toFixed(3) + ')';
+          ctx.lineWidth = 3.5 * (1 - op) + 1;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, minD * (0.12 + 0.75 * easeOutCubic(op))), 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
       ctx.restore();
       raf = requestAnimationFrame(frame);
     }
@@ -948,14 +1062,17 @@
       fx.innerHTML = '<div class="fx-vignette"></div>';
       wrap.hidden = false;
       wrap.setAttribute('aria-hidden', 'false');
-      wrap.classList.remove('skip', 'shake', 'climax');
+      wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening');
       wrap.style.setProperty('--sc', '#93a7ff');
       $('#summonCaption').textContent = '차원문을 여는 중…';
+      var touchEl = $('#summonTouch');
+      if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
 
       var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       reduceMotion = reduce;
-      duration = reduce ? 1200 : 29000;
+      READY_AT = reduce ? 700 : CLIMAX_AT;   // 동작 줄이기 설정이면 바로 터치 대기로
+      phase = 'build';
       lastCaption = ''; lastShake = false;
 
       canvas = $('#summonCanvas');
@@ -971,14 +1088,17 @@
           running = false;
           cancelAnimationFrame(raf);
           clearTimeout(timer);
+          clearTimeout(openTimer);
           wrap.hidden = true;
           wrap.setAttribute('aria-hidden', 'true');
-          wrap.classList.remove('shake', 'climax');
+          wrap.classList.remove('shake', 'climax', 'ready', 'opening');
+          var te = $('#summonTouch'); if (te) te.hidden = true;
           document.body.style.overflow = '';
+          phase = 'build';
           finishFn = null;
           resolve();
         };
-        timer = setTimeout(function () { if (finishFn) finishFn(); }, duration + 80);
+        // 자동 진행 타이머 없음 — 클라이맥스에서 사용자가 터치해야 열립니다
       });
     }
 
@@ -988,7 +1108,7 @@
       if (running && canvas && canvas.clientWidth) resize();
     });
 
-    return { start: start, skip: skip };
+    return { start: start, skip: skip, confirm: confirmOpen, isReady: isReady };
   })();
 
   /* ── 결과 화면 ───────────────────────────────────────────────────────── */
@@ -1004,6 +1124,9 @@
 
   var soloResults = null;
   var soloIndex = 0;
+  var soloSuspenseTimer = null;
+  var soloFlipAt = 0;
+  var SOLO_SUSPENSE_MS = 1800;    // SSS+ 뒷면 떨림 → 정점에서 3D 플립 (1.6~2.0초)
 
   function showResults(results) {
     if (!results || !results.length) return;
@@ -1097,11 +1220,12 @@
     renderSoloCard();
   }
 
-  function spawnSoloSparks() {
+  function spawnSoloSparks(count) {
     var host = $('#soloSparks');
     host.innerHTML = '';
     var hues = ['#ffd166', '#ff8ad8', '#8be9ff', '#b6ff8a', '#c9a2ff', '#ffb36b'];
-    for (var i = 0; i < 26; i++) {
+    var total = count || 26;
+    for (var i = 0; i < total; i++) {
       var sp = document.createElement('span');
       sp.className = 'solo-spark';
       var ang = Math.random() * Math.PI * 2;
@@ -1115,28 +1239,108 @@
     }
   }
 
+  /* SSS+ 단독 공개: 뒷면(홀로그램) → 뒤틀린 떨림(점점 격렬) → 3D 플립 공개 */
+  function soloSuspense() {
+    var flip = $('#soloFlip');
+    return !!(flip && flip.classList.contains('is-suspense'));
+  }
+
+  function soloHintText() {
+    var n = soloResults ? soloResults.length : 1;
+    var isLast = soloIndex >= n - 1;
+    if (n === 1) return '탭하거나 [결과 확인]을 눌러 주세요';
+    if (isLast) return '마지막 카드! 탭하면 전체 결과로 넘어가요';
+    return '화면을 클릭/탭하면 다음 카드 (' + (soloIndex + 1) + ' / ' + n + ')';
+  }
+
+  function flipSolo() {
+    clearTimeout(soloSuspenseTimer);
+    soloSuspenseTimer = null;
+    var flip = $('#soloFlip');
+    if (!flip || flip.classList.contains('is-flipped')) return;
+    var r = soloResults ? soloResults[soloIndex] : null;
+    flip.classList.remove('is-suspense');
+    void flip.offsetWidth;
+    flip.classList.add('is-flipped');
+    soloFlipAt = Date.now();
+    var st = $('#soloStage');
+    if (st) st.classList.add('sssp-reveal');
+    var banner = $('#soloBanner');
+    if (banner && r) {
+      banner.className = 'solo-banner is-sssp';
+      banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+    }
+    spawnSoloSparks(34);
+    setTimeout(function () { if (soloResults && !soloSuspense()) spawnSoloSparks(18); }, 460);
+    var hint = $('#soloHint');
+    if (hint) hint.textContent = soloHintText();
+    var skipBtn = $('#btnSoloSkip');
+    if (skipBtn) skipBtn.textContent = soloResults && soloResults.length === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+  }
+
   function renderSoloCard() {
     if (!soloResults) return;
     var r = soloResults[soloIndex];
     var n = soloResults.length;
     var st = $('#soloStage');
     var wrap = $('#soloCardWrap');
+    clearTimeout(soloSuspenseTimer);
+    soloSuspenseTimer = null;
     st.classList.remove('sssp-reveal');
     void st.offsetWidth;   // 애니메이션 재시작
     wrap.innerHTML = '';
+    var banner = $('#soloBanner');
+    banner.className = 'solo-banner';
+    $('#soloCount').textContent = (soloIndex + 1) + ' / ' + n;
+
+    if (r.grade === 'SSS+') {
+      // ① 뒷면 상태로 등장 → ② 떨림 서스펜스 → ③ 3D 플립 공개
+      var flip = document.createElement('div');
+      flip.className = 'solo-flip is-suspense';
+      flip.id = 'soloFlip';
+      var inner = document.createElement('div');
+      inner.className = 'solo-flip-inner';
+      var shake = document.createElement('div');
+      shake.className = 'solo-shake';
+
+      var back = document.createElement('div');
+      back.className = 'solo-face solo-back';
+      back.innerHTML = '<i class="solo-back-grid" aria-hidden="true"></i>' +
+        '<b class="solo-back-emblem" aria-hidden="true">✦</b>' +
+        '<span class="solo-back-tag">???</span>';
+
+      var front = document.createElement('div');
+      front.className = 'solo-face solo-front';
+      front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+
+      inner.appendChild(shake);
+      shake.appendChild(back);
+      shake.appendChild(front);
+
+      var leak = document.createElement('i');
+      leak.className = 'solo-leak';
+      leak.setAttribute('aria-hidden', 'true');
+
+      flip.appendChild(inner);
+      flip.appendChild(leak);
+      wrap.appendChild(flip);
+
+      banner.classList.add('is-suspense');
+      banner.textContent = '… 무언가 깨어나고 있다 …';
+      $('#soloHint').textContent = '카드를 탭하면 바로 공개!';
+      $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+      soloSuspenseTimer = setTimeout(function () {
+        soloSuspenseTimer = null;
+        if (soloResults) flipSolo();
+      }, SOLO_SUSPENSE_MS);
+      return;
+    }
+
     wrap.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
     wrap.classList.remove('pop');
     void wrap.offsetWidth;
     wrap.classList.add('pop');
-    $('#soloCount').textContent = (soloIndex + 1) + ' / ' + n;
-    var banner = $('#soloBanner');
-    banner.className = 'solo-banner';
-    if (r.grade === 'SSS+') {
-      st.classList.add('sssp-reveal');
-      banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
-      banner.classList.add('is-sssp');
-      spawnSoloSparks();
-    } else if (r.grade === 'SSS') {
+    if (r.grade === 'SSS') {
       banner.textContent = 'SSS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
       banner.classList.add('is-sss');
     } else if (r.grade === 'SS') {
@@ -1145,11 +1349,16 @@
     } else {
       banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
     }
-    var isLast = soloIndex >= n - 1;
-    if (n === 1) $('#soloHint').textContent = '탭하거나 [결과 확인]을 눌러 주세요';
-    else if (isLast) $('#soloHint').textContent = '마지막 카드! 탭하면 전체 결과로 넘어가요';
-    else $('#soloHint').textContent = '화면을 클릭/탭하면 다음 카드 (' + (soloIndex + 1) + ' / ' + n + ')';
+    $('#soloHint').textContent = soloHintText();
     $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+  }
+
+  /** 카드 탭/키 — SSS+ 떨림 중이면 먼저 뒤집기(스킵), 아니면 다음 카드 */
+  function soloTap() {
+    if (!soloResults) return;
+    if (soloSuspense()) { flipSolo(); return; }
+    if (soloFlipAt && Date.now() - soloFlipAt < 420) return;   // 플립 직후 오터치 방지
+    soloNext();
   }
 
   function soloNext() {
@@ -1161,6 +1370,9 @@
 
   function finishSolo() {
     if (!soloResults) return;
+    clearTimeout(soloSuspenseTimer);
+    soloSuspenseTimer = null;
+    soloFlipAt = 0;
     var box = $('#results');
     soloResults = null;
     box.classList.remove('is-solo');
@@ -1197,6 +1409,9 @@
 
   function closeResults() {
     clearRevealTimers();
+    clearTimeout(soloSuspenseTimer);
+    soloSuspenseTimer = null;
+    soloFlipAt = 0;
     soloResults = null;
     lastResults = null;
     var box = $('#results');
@@ -1327,11 +1542,12 @@
     if (currentModal) currentModal.render(modalBody);
   }
   function closeModal() {
+    if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
     document.body.style.overflow = '';
-  }
+  };
 
   modalRoot.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-close]')) closeModal();
@@ -1371,7 +1587,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (미니게임, 준비 중)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (카드 배틀 — 쉬움 +20💎 · 보통 +45💎 · 어려움 +90💎)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -2145,19 +2361,547 @@
     });
   }
 
-  /* ── 돈 벌기 (미니게임 준비 중) ── */
+  /* ════════════════════════════════════════════════════════════════════
+   *  🎮 돈 벌기 — 내 뽑기 카드로 포켓몬 스타일 턴제 카드 배틀
+   * ────────────────────────────────────────────────────────────────────
+   *  · 카드 등급(E~SSS+) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
+   *  · 난이도 3단계(쉬움 +80💎 / 보통 +160💎 / 어려움 +320💎) · 상대는 풀 내 랜덤 카드 몬스터
+   *  · 적 AI: 일반 공격 + "⚡ 적이 필살기를 모으고 있다!" 예고 → 다음 적 턴에 필살기
+   *         예고 뒤에 🛡️ 막기로 받아치면 피해 80% 경감 + 완벽 방어 카운터
+   *  · 승리 시 💎 즉시 지급 + saveState() 서버 저장 (패배 시 보상 없음 · 재도전 가능)
+   * ==================================================================== */
+  var Battle = (function () {
+    var DIFFS = {
+      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, foe: 0.84, grades: ['E', 'D', 'C'],           tip: '약한 상대 · 8승이면 1뽑' },
+      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, foe: 1.06, grades: ['C', 'A', 'S'],           tip: '비슷한 등급 · 막기 타이밍이 관건' },
+      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, foe: 1.34, grades: ['S', 'SS', 'SSS', 'SSS+'], tip: '강적 · 완벽 방어 없이는 힘들어요' }
+    };
+    var TIMERS = [];
+    var S = null;              // 전투 세션
+    var body = null;           // #modalBody
+    var selId = null;          // 선택한 카드 id
+    var mounted = false;
+
+    function T(fn, ms) { var id = setTimeout(fn, ms); TIMERS.push(id); return id; }
+    function clearTimers() { for (var i = 0; i < TIMERS.length; i++) clearTimeout(TIMERS[i]); TIMERS = []; }
+    function q(sel) { return body ? body.querySelector(sel) : null; }
+    function qa(sel) { return body ? Array.prototype.slice.call(body.querySelectorAll(sel)) : []; }
+
+    function gradeIdx(g) { var i = ORDER.indexOf(g); return i < 0 ? 0 : i; }
+
+    /** 카드 등급 + 보유 중복 수(레벨) → HP · 공격력 · 방어력 */
+    function cardStats(grade, owned, mult) {
+      var gi = gradeIdx(grade);
+      var lv = Math.max(1, Math.min(10, Math.floor(owned || 1)));   // 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
+      mult = (mult == null) ? 1 : mult;
+      return {
+        level: lv,
+        hp: Math.round((92 + gi * 30) * (1 + 0.07 * (lv - 1)) * mult),
+        atk: Math.round((15 + gi * 5.4) * (1 + 0.05 * (lv - 1)) * mult),
+        def: Math.round((5 + gi * 2.6) * (1 + 0.04 * (lv - 1)) * mult)
+      };
+    }
+
+    function ownedCards() {
+      var owned = state.owned || {};
+      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id]; })
+        .sort(function (a, b) {
+          var d = gradeIdx(b.grade) - gradeIdx(a.grade);
+          if (d) return d;
+          return (owned[b.id] || 0) - (owned[a.id] || 0);
+        });
+    }
+
+    var RENTAL = { id: '__rental', name: '연습용 목검', title: '임시 대여 카드', grade: 'E' };
+
+    function pickedCard() {
+      var owned = state.owned || {};
+      if (selId && selId !== RENTAL.id && E.BY_ID[selId] && owned[selId]) {
+        return { card: E.BY_ID[selId], grade: E.BY_ID[selId].grade, owned: owned[selId] || 1, rental: false };
+      }
+      var list = ownedCards();
+      if (!list.length) return { card: RENTAL, grade: 'E', owned: 1, rental: true };
+      var c = E.BY_ID[selId] && owned[selId] ? E.BY_ID[selId] : list[0];
+      return { card: c, grade: c.grade, owned: owned[c.id] || 1, rental: false };
+    }
+
+    function foePool(diff) {
+      var pool = [];
+      diff.grades.forEach(function (g) {
+        (E.BY_GRADE[g] || []).forEach(function (c) { if (!c.deleted) pool.push(c); });
+      });
+      if (!pool.length) pool = E.POOL.filter(function (c) { return !c.deleted; });
+      return pool;
+    }
+    function pickFoe(diff) {
+      var pool = foePool(diff);
+      if (!pool.length) return RENTAL;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    /* ── 작은 연출들 ───────────────────────────────────────────────── */
+    function log(msg) {
+      var l = q('#btLog');
+      if (!l) return;
+      l.textContent = msg;
+      l.classList.remove('pop');
+      void l.offsetWidth;
+      l.classList.add('pop');
+    }
+    function banner(msg, kind) {
+      var b = q('#btBanner');
+      if (!b) return;
+      b.className = 'bt-banner' + (kind ? ' ' + kind : '');
+      b.textContent = msg || '';
+      if (!msg) return;
+      b.classList.remove('is-on');
+      void b.offsetWidth;
+      b.classList.add('is-on');
+    }
+    function popup(sel, text, kind) {
+      var host = q(sel);
+      if (!host) return;
+      var s = document.createElement('span');
+      s.className = 'bt-pop ' + (kind || '');
+      s.textContent = text;
+      host.appendChild(s);
+      setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1150);
+    }
+    function hit(sel) {
+      var host = q(sel);
+      if (!host) return;
+      host.classList.remove('is-hit');
+      void host.offsetWidth;
+      host.classList.add('is-hit');
+      setTimeout(function () { host.classList.remove('is-hit'); }, 560);
+    }
+    function dash(sel, cls, cb) {
+      var host = q(sel);
+      if (!host) { if (cb && S) cb(); return; }
+      host.classList.remove('dash-up', 'dash-up-big', 'dash-down', 'dash-down-big');
+      void host.offsetWidth;
+      host.classList.add(cls);
+      setTimeout(function () { if (cb && S) cb(); }, 200);
+      setTimeout(function () { host.classList.remove(cls); }, 640);
+    }
+    function flashArena() {
+      var a = q('#btArena');
+      if (!a) return;
+      a.classList.remove('is-flash');
+      void a.offsetWidth;
+      a.classList.add('is-flash');
+      setTimeout(function () { a.classList.remove('is-flash'); }, 620);
+    }
+
+    /* ── 화면 — 출전 카드 · 난이도 선택 ─────────────────────────────── */
+    function renderPick() {
+      if (!body) return;
+      S = null;
+      clearTimers();
+      mounted = false;
+      var list = ownedCards();
+      var gems = fmt(state.gems || 0);
+
+      if (!list.length) selId = RENTAL.id;
+      else if (!selId || (selId !== RENTAL.id && !(state.owned || {})[selId])) selId = list[0].id;
+
+      var gridHtml = '';
+      if (list.length) {
+        gridHtml = list.map(function (c) {
+          return '<button class="pick-item' + (c.id === selId ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + META[c.grade].color + '">' +
+            '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
+            '<b class="pick-name">' + esc(c.name) + '</b>' +
+            '<i class="pick-lv">' + c.grade + ' · Lv.' + Math.max(1, Math.min(10, (state.owned[c.id] || 1))) + '</i>' +
+            '</button>';
+        }).join('');
+      }
+
+      var st0 = cardStats(pickedCard().grade, pickedCard().owned, 1);
+      var diffsHtml = Object.keys(DIFFS).map(function (k) {
+        var d = DIFFS[k];
+        return '<button class="diff-btn ' + k + '" data-diff="' + k + '" type="button">' +
+          '<b>' + d.label + '</b><em>+' + d.reward + '💎</em><i>' + d.tip + '</i>' +
+          '<span class="diff-foe">상대 ' + d.grades[0] + '~' + d.grades[d.grades.length - 1] + '</span>' +
+          '</button>';
+      }).join('');
+
+      body.innerHTML =
+        '<div class="bt-pick">' +
+          '<div class="bt-pick-head">' +
+            '<span class="bt-pick-icon">🎮</span>' +
+            '<div><h3>카드 배틀로 보석 벌기</h3>' +
+            '<p>도감에 보유한 카드를 골라 출전하세요. <b>등급이 높고 중복 보유가 많을수록</b> HP·공격력·방어력이 강해집니다.</p></div>' +
+          '</div>' +
+          '<div class="bt-pick-gems">보유 💎 <b>' + gems + '</b></div>' +
+          (list.length
+            ? '<p class="bt-pick-sub">내 카드 선택 <span>(' + list.length + '종 보유)</span></p>' +
+              '<div class="pick-grid">' + gridHtml + '</div>'
+            : '<div class="bt-rental">' +
+                '<span class="bt-rental-card" data-art="' + RENTAL.id + '"></span>' +
+                '<div><b>🥋 연습용 카드로 출전합니다</b>' +
+                '<p>아직 보유한 카드가 없어요. 기본 연습용 카드(E)를 임시 대여해 드려요. 뽑기로 더 강한 카드를 모으면 배틀이 훨씬 유리해집니다!</p>' +
+                '<button class="ghost-btn" id="btnGoGacha" type="button">🎫 뽑기 하러 가기</button></div>' +
+              '</div>') +
+          '<div class="bt-stat-line" id="btStatLine">' +
+            '<span>⚔️ 공격 <b>' + st0.atk + '</b></span><span>🛡️ 방어 <b>' + st0.def + '</b></span><span>❤️ HP <b>' + st0.hp + '</b></span>' +
+            '<span>🎚️ Lv.<b>' + st0.level + '</b></span>' +
+          '</div>' +
+          '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
+          '<div class="diff-grid">' + diffsHtml + '</div>' +
+          '<p class="bt-tip">⚡ 적이 필살기를 모으는 예고가 뜨면, 다음 턴에 🛡️ 막기를 눌러 완벽 방어 + 카운터!<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
+        '</div>';
+
+      // 카드 아트 채우기 (DOM 으로 만들어야 이미지가 붙습니다)
+      qa('[data-art]').forEach(function (host) {
+        var id = host.dataset.art;
+        var card = id === RENTAL.id ? RENTAL : E.BY_ID[id];
+        if (!card) return;
+        host.innerHTML = '';
+        host.appendChild(buildCard(card, {}));
+      });
+
+      qa('[data-pick]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          selId = b.dataset.pick;
+          qa('[data-pick]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+          var pc = pickedCard();
+          var st = cardStats(pc.grade, pc.owned, 1);
+          var line = q('#btStatLine');
+          if (line) line.innerHTML =
+            '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
+            '<span>🎚️ Lv.<b>' + st.level + '</b></span>';
+        });
+      });
+      var goGacha = q('#btnGoGacha');
+      if (goGacha) goGacha.addEventListener('click', function () { closeModal(); });
+      qa('[data-diff]').forEach(function (b) {
+        b.addEventListener('click', function () { startBattle(b.dataset.diff); });
+      });
+    }
+
+    /* ── 화면 — 전투 ─────────────────────────────────────────────────── */
+    function startBattle(diffKey) {
+      var d = DIFFS[diffKey] || DIFFS.easy;
+      var mine = pickedCard();
+      var ms = cardStats(mine.grade, mine.owned, 1);
+      var foeCard = pickFoe(d);
+      var fs = cardStats(foeCard.grade, 1, d.foe);
+
+      S = {
+        diff: d,
+        over: false,
+        busy: false,
+        round: 1,
+        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, rental: mine.rental },
+        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: fs.hp, maxHp: fs.hp, atk: fs.atk, def: fs.def, charging: false }
+      };
+      renderArena();
+      banner('배틀 시작!');
+      log('⚔️ ' + S.foe.name + ' 이(가) 나타났다!');
+    }
+
+    function renderArena() {
+      if (!body || !S) return;
+      clearTimers();
+      mounted = true;
+      body.innerHTML =
+        '<div class="battle" id="btArena">' +
+          '<div class="bt-topbar">' +
+            '<span class="bt-diff-pill ' + S.diff.key + '">' + S.diff.label + '</span>' +
+            '<span class="bt-reward-pill">승리 보상 <b>+' + S.diff.reward + '💎</b></span>' +
+            '<button class="bt-quit" id="btQuit" type="button">나가기</button>' +
+          '</div>' +
+          '<div class="bt-row bt-foe" id="btFoe">' +
+            '<span class="bt-portrait" id="btFoeCard"></span>' +
+            '<div class="bt-info">' +
+              '<div class="bt-name"><b>' + esc(S.foe.name) + '</b>' +
+                '<span class="bt-grade ' + gradeClass(S.foe.grade) + '" style="--g:' + META[S.foe.grade].color + '">' + esc(S.foe.grade) + '</span></div>' +
+              '<div class="bt-hpbar foe"><i id="btFoeHp"></i></div>' +
+              '<div class="bt-hptxt" id="btFoeHpTxt"></div>' +
+              '<div class="bt-chips" id="btFoeChips"></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="bt-mid">' +
+            '<div class="bt-banner" id="btBanner"></div>' +
+            '<div class="bt-log" id="btLog"></div>' +
+          '</div>' +
+          '<div class="bt-row bt-me" id="btMe">' +
+            '<span class="bt-portrait" id="btMeCard"></span>' +
+            '<div class="bt-info">' +
+              '<div class="bt-name"><b>' + esc(S.me.name) + '</b>' +
+                '<span class="bt-grade ' + gradeClass(S.me.grade) + '" style="--g:' + META[S.me.grade].color + '">' + esc(S.me.grade) + '</span>' +
+                '<em class="bt-lv">Lv.' + S.me.level + (S.me.rental ? ' · 대여' : '') + '</em></div>' +
+              '<div class="bt-hpbar"><i id="btMeHp"></i></div>' +
+              '<div class="bt-hptxt" id="btMeHpTxt"></div>' +
+              '<div class="bt-spbar"><i id="btMeSp"></i><span id="btMeSpTxt">기 0%</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="bt-actions">' +
+            '<button class="bt-btn atk" id="btAtk" type="button">⚔️ 공격하기</button>' +
+            '<button class="bt-btn guard" id="btGuard" type="button">🛡️ 막기</button>' +
+            '<button class="bt-btn sp" id="btSp" type="button" disabled>✨ 필살기</button>' +
+          '</div>' +
+          '<p class="bt-tip">⚔️ 공격 = 기 충전 · 🛡️ 막기 = 피해 78% 감소 + 기 대충전 · ✨ 필살기 = 기 100%에서 발동</p>' +
+        '</div>' +
+        '<div class="bt-over" id="btOver" hidden></div>';
+
+      var meHost = q('#btMeCard'), foeHost = q('#btFoeCard');
+      meHost.appendChild(buildCard(S.me.card, {}));
+      foeHost.appendChild(buildCard(S.foe.card, {}));
+
+      refreshBars();
+
+      q('#btAtk').addEventListener('click', function () { act('attack'); });
+      q('#btGuard').addEventListener('click', function () { act('guard'); });
+      q('#btSp').addEventListener('click', function () { act('special'); });
+      q('#btQuit').addEventListener('click', function () {
+        teardown();
+        renderPick();
+      });
+    }
+
+    function refreshBars() {
+      if (!S || !body) return;
+      var fPct = Math.max(0, S.foe.hp / S.foe.maxHp * 100);
+      var mPct = Math.max(0, S.me.hp / S.me.maxHp * 100);
+      var fHp = q('#btFoeHp'), mHp = q('#btMeHp'), spEl = q('#btMeSp');
+      if (fHp) { fHp.style.width = fPct + '%'; fHp.className = fPct <= 25 ? 'low' : (fPct <= 55 ? 'mid' : ''); }
+      if (mHp) { mHp.style.width = mPct + '%'; mHp.className = mPct <= 25 ? 'low' : (mPct <= 55 ? 'mid' : ''); }
+      var fTxt = q('#btFoeHpTxt'); if (fTxt) fTxt.textContent = 'HP ' + S.foe.hp + ' / ' + S.foe.maxHp;
+      var mTxt = q('#btMeHpTxt'); if (mTxt) mTxt.textContent = 'HP ' + S.me.hp + ' / ' + S.me.maxHp;
+      if (spEl) spEl.style.width = S.me.sp + '%';
+      var spTxt = q('#btMeSpTxt'); if (spTxt) spTxt.textContent = '기 ' + S.me.sp + '%';
+      var chips = q('#btFoeChips');
+      if (chips) {
+        chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 필살기 모으는 중!</span>' : '') +
+          (S.me.guarding ? '<span class="bt-chip guard">🛡️ 방어 태세</span>' : '') +
+          '<span class="bt-chip muted">공격 ' + S.foe.atk + ' · 방어 ' + S.foe.def + '</span>';
+      }
+      var spBtn = q('#btSp');
+      if (spBtn) {
+        spBtn.textContent = '✨ 필살기 ' + S.me.sp + '%';
+        spBtn.disabled = S.busy || S.over || S.me.sp < 100;
+        spBtn.classList.toggle('ready', S.me.sp >= 100 && !S.busy && !S.over);
+      }
+      var atkBtn = q('#btAtk'), defBtn = q('#btGuard');
+      if (atkBtn) atkBtn.disabled = S.busy || S.over;
+      if (defBtn) defBtn.disabled = S.busy || S.over;
+      var arena = q('#btArena');
+      if (arena) arena.classList.toggle('guarding', !!S.me.guarding);
+    }
+
+    function rollDmg(atk, def) {
+      var base = atk * (0.9 + Math.random() * 0.2) - def * 0.45;
+      return Math.max(1, Math.round(base));
+    }
+
+    function act(kind) {
+      if (!S || S.over || S.busy) return;
+      if (kind === 'special' && S.me.sp < 100) return;
+      S.busy = true;
+      refreshBars();
+
+      if (kind === 'attack') {
+        var dmg = rollDmg(S.me.atk, S.foe.def);
+        S.me.sp = Math.min(100, S.me.sp + 25);
+        log('⚔️ 내 공격!');
+        dash('#btMe', 'dash-up', function () {
+          S.foe.hp = Math.max(0, S.foe.hp - dmg);
+          hit('#btFoe');
+          popup('#btFoe', '-' + dmg, 'dmg');
+          log('⚔️ ' + dmg + ' 피해를 입혔다! (기 +25)');
+          refreshBars();
+          T(afterPlayer, 600);
+        });
+        return;
+      }
+
+      if (kind === 'guard') {
+        S.me.guarding = true;
+        S.me.sp = Math.min(100, S.me.sp + 35);
+        banner('🛡️ 막기 태세!', 'guard');
+        popup('#btMe', '🛡️ 방어', 'block');
+        log('🛡️ 방어 태세 · 이번 턴 받는 피해 78% 감소 (기 +35)');
+        refreshBars();
+        T(afterPlayer, 520);
+        return;
+      }
+
+      // ✨ 필살기 — 기 100% 소모, 등급에 어울리는 강력한 일격
+      var sd = rollDmg(S.me.atk * 2.75, S.foe.def);
+      S.me.sp = 0;
+      flashArena();
+      banner('✨ ' + S.me.grade + ' 필살기!!', 'special');
+      log('✨ 필살기 발동!');
+      dash('#btMe', 'dash-up-big', function () {
+        S.foe.hp = Math.max(0, S.foe.hp - sd);
+        hit('#btFoe');
+        popup('#btFoe', '-' + sd, 'crit');
+        log('✨ 필살기 강타! ' + sd + ' 피해!');
+        refreshBars();
+        T(afterPlayer, 680);
+      });
+    }
+
+    function afterPlayer() {
+      if (!S || S.over) return;
+      if (S.foe.hp <= 0) { win(); return; }
+      T(enemyTurn, 380);
+    }
+
+    function enemyTurn() {
+      if (!S || S.over) return;
+      var guarded = S.me.guarding;
+
+      // ⚡ 예고된 필살기 발동
+      if (S.foe.charging) {
+        var raw = rollDmg(S.foe.atk * 2.3, S.me.def);
+        var dmg = guarded ? Math.max(1, Math.round(raw * 0.2)) : raw;
+        S.foe.charging = false;
+        banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 필살기!!', guarded ? 'perfect' : 'warn');
+        refreshBars();
+        dash('#btFoe', 'dash-down-big', function () {
+          S.me.hp = Math.max(0, S.me.hp - dmg);
+          hit('#btMe');
+          popup('#btMe', '-' + dmg, guarded ? 'block' : 'dmg');
+          refreshBars();
+          if (guarded) {
+            var cd = Math.max(1, Math.round(S.me.atk * 0.75));
+            S.me.sp = Math.min(100, S.me.sp + 20);
+            log('🛡️ 완벽 방어! 피해 ' + dmg + '만 받고 반격 준비');
+            T(function () {
+              if (!S || S.over) return;
+              S.foe.hp = Math.max(0, S.foe.hp - cd);
+              hit('#btFoe');
+              popup('#btFoe', '-' + cd, 'crit');
+              log('🛡️ 완벽 방어 → 카운터 ' + cd + ' 피해! (기 +20)');
+              refreshBars();
+              T(endRound, 520);
+            }, 400);
+            return;
+          }
+          log('💥 적의 필살기 적중! ' + dmg + ' 피해');
+          T(endRound, 560);
+        });
+        return;
+      }
+
+      // 3라운드마다 필살기를 모은다 (예고)
+      if (S.round % 3 === 0) {
+        S.foe.charging = true;
+        banner('⚡ 적이 필살기를 모으고 있다!', 'warn');
+        log('⚡ 적이 필살기를 모으고 있다! 다음 턴 🛡️ 막기로 받아치세요');
+        refreshBars();
+        T(endRound, 680);
+        return;
+      }
+
+      var nd = rollDmg(S.foe.atk, S.me.def);
+      if (guarded) nd = Math.max(1, Math.round(nd * 0.22));
+      dash('#btFoe', 'dash-down', function () {
+        S.me.hp = Math.max(0, S.me.hp - nd);
+        hit('#btMe');
+        popup('#btMe', '-' + nd, guarded ? 'block' : 'dmg');
+        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다' : '👹 적의 공격! ' + nd + ' 피해');
+        refreshBars();
+        T(endRound, 540);
+      });
+    }
+
+    function endRound() {
+      if (!S || S.over) return;
+      S.me.guarding = false;
+      S.round += 1;
+      S.busy = false;
+      if (S.me.hp <= 0) { lose(); return; }
+      if (S.foe.hp <= 0) { win(); return; }
+      refreshBars();
+    }
+
+    /* ── 승패 · 보상 ────────────────────────────────────────────────── */
+    function win() {
+      if (!S || S.over) return;
+      S.over = true;
+      S.busy = true;
+      var reward = S.diff.reward;
+      state.gems = (state.gems || 0) + reward;
+      saveState({ immediate: true });
+      renderStatus();
+      banner('🏆 승리!', 'win');
+      log('🏆 승리! 💎 +' + fmt(reward) + ' 보석을 받았습니다');
+      refreshBars();
+      T(function () { showOver(true, reward); }, 520);
+    }
+
+    function lose() {
+      if (!S || S.over) return;
+      S.over = true;
+      S.busy = true;
+      banner('💀 패배…', 'lose');
+      log('💀 쓰러졌습니다. 보상은 없지만 다시 도전할 수 있어요!');
+      refreshBars();
+      T(function () { showOver(false, 0); }, 520);
+    }
+
+    function showOver(won, reward) {
+      var ov = q('#btOver');
+      if (!ov) return;
+      ov.hidden = false;
+      ov.innerHTML =
+        '<div class="bt-over-box ' + (won ? 'win' : 'lose') + '">' +
+          '<span class="bt-over-emoji">' + (won ? '🏆' : '💀') + '</span>' +
+          '<h4>' + (won ? '승리!' : '패배…') + '</h4>' +
+          (won
+            ? '<p class="bt-over-reward">💎 +' + fmt(reward) + ' 보석 획득!</p>' +
+              '<p class="bt-over-sub">지금 바로 계정에 저장됐어요 · 보유 💎 ' + fmt(state.gems) + '</p>'
+            : '<p class="bt-over-sub">보상은 없어요. 카드를 바꾸거나 난이도를 낮춰 다시 도전해 보세요!</p>') +
+          '<div class="bt-over-actions">' +
+            '<button class="solid-btn" id="btAgain" type="button">' + (won ? '한 번 더' : '다시 도전') + '</button>' +
+            '<button class="ghost-btn" id="btChange" type="button">카드·난이도 선택</button>' +
+            '<button class="ghost-btn" id="btClose" type="button">닫기</button>' +
+          '</div>' +
+        '</div>';
+      q('#btAgain').addEventListener('click', function () { startBattle(S.diff.key); });
+      q('#btChange').addEventListener('click', function () { renderPick(); });
+      q('#btClose').addEventListener('click', function () { closeModal(); });
+    }
+
+    function teardown() {
+      clearTimers();
+      S = null;
+      mounted = false;
+    }
+
+    function open(bodyEl) {
+      body = bodyEl;
+      teardown();
+      renderPick();
+    }
+
+    return {
+      open: open,
+      teardown: teardown,
+      isActive: function () { return mounted; },
+      /* 검증용 */
+      stats: cardStats,
+      diff: function (k) { return DIFFS[k]; },
+      force: function (opt) {
+        if (!S || !opt) return;
+        if (opt.meHp != null) { S.me.hp = opt.meHp; }
+        if (opt.foeHp != null) { S.foe.hp = opt.foeHp; }
+        if (opt.sp != null) { S.me.sp = opt.sp; }
+        if (opt.charging != null) { S.foe.charging = !!opt.charging; }
+        refreshBars();
+      },
+      session: function () { return S; },
+      start: function (k) { startBattle(k); },
+      act: function (k) { act(k); }
+    };
+  })();
+
+  /* ── 돈 벌기 (카드 배틀) 모달 ── */
   function renderEarn(body) {
-    body.innerHTML =
-      '<div class="earn-box">' +
-        '<div class="earn-icon">🎮</div>' +
-        '<h3>돈 벌기 미니게임</h3>' +
-        '<p class="earn-msg">미니게임 준비 중! 추후 재미있는 돈 벌기 미니게임이 추가될 예정입니다.</p>' +
-        '<p class="earn-sub">' + (isOwner()
-          ? '지금은 테스트를 위해 <b>무료 충전</b>과 <b>충전 코드</b>로 티켓·보석을 채울 수 있어요.'
-          : '지금은 친구에게 받은 <b>충전 코드</b>로 티켓·보석을 채울 수 있어요.') + '</p>' +
-        '<button class="solid-btn" id="btnEarnClose" type="button">알겠어요</button>' +
-      '</div>';
-    $('#btnEarnClose', body).addEventListener('click', closeModal);
+    Battle.open(body);
   }
 
   /* ── 충전 코드 입력 (Singmingee 외 모든 사용자) ── */
@@ -2369,7 +3113,7 @@
   var BASE_POOL = E.POOL.slice();
   var CARD_DEFAULTS = {};
   BASE_POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: 'image', fit: c.fit || null, custom: false };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner };
   });
   var cardOverrides = {};
   var customCards = {};
@@ -2406,7 +3150,7 @@
       mediaType: mediaType,
       fit: fit === 'cover' ? null : fit,
       custom: true,
-      offBanner: false
+      offBanner: !!rec.offBanner
     };
   }
 
@@ -2419,7 +3163,7 @@
       if (!rec || typeof rec !== 'object' || !rec.media) return;
       var card = customToCard(id, rec);
       list.push(card);
-      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true };
+      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner };
     });
     Object.keys(CARD_DEFAULTS).forEach(function (id) { if (CARD_DEFAULTS[id].custom && !customCards[id]) delete CARD_DEFAULTS[id]; });
     var pool = E.POOL;
@@ -2433,7 +3177,8 @@
       var o = cardOverrides[c.id];
       if (o && typeof o === 'object' && !Array.isArray(o)) {
         c.deleted = (o.deleted === true);
-        c.offBanner = (o.offBanner === true);
+        // offBanner: 명시적 true/false 가 있으면 그것을, 없으면 카드 자체 기본값 유지
+        c.offBanner = (o.offBanner === true) ? true : ((o.offBanner === false) ? false : !!d.offBanner);
         c.grade = ORDER.indexOf(o.grade) >= 0 ? o.grade : d.grade;
         c.name = (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 30) : d.name;
         c.title = (typeof o.title === 'string') ? o.title.trim().slice(0, 60) : d.title;
@@ -2444,12 +3189,13 @@
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
       } else {
-        c.deleted = false; c.offBanner = false; c.grade = d.grade; c.name = d.name; c.title = d.title;
+        c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
       }
     });
 
     // 3) 엔진 재구축 (픽업 카드 포함) + 화면 갱신
+    if (E.setOverrideLookup) E.setOverrideLookup(function (id) { return cardOverrides[id] || null; });
     if (E.setPickup) E.setPickup(pickupId || defaultPickupId());
     else if (E.rebuild) E.rebuild();
     renderBanner();
@@ -2985,17 +3731,21 @@
       var title = opts && opts.title !== undefined ? opts.title : $('[data-ce-title="' + id + '"]', body).value.trim().slice(0, 48);
       var img = opts && opts.img !== undefined ? opts.img : ((typeof cur.img === 'string' && cur.img) ? cur.img : null);
       var fit = opts && opts.fit !== undefined ? opts.fit : ((typeof cur.img === 'string' && cur.img && cur.fit === 'contain') ? 'contain' : null);
-      var offBanner = (opts && opts.offBanner !== undefined) ? !!opts.offBanner : (cur.offBanner === true);
+      var defOff = !!(CARD_DEFAULTS[id] && CARD_DEFAULTS[id].offBanner);
+      var offBanner = (opts && opts.offBanner !== undefined)
+        ? !!opts.offBanner
+        : ((cur.offBanner === true) ? true : ((cur.offBanner === false) ? false : defOff));
       var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
-      if (offBanner && grade === 'SSS+') rec.offBanner = true;
+      // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
+      if (grade === 'SSS+' && offBanner !== defOff) rec.offBanner = offBanner;
       return rec;
     }
 
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && !rec.offBanner);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined);
       var op;
       if (isDefault) {
         delete cardOverrides[id];
@@ -3137,16 +3887,24 @@
     });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
+    $('#summon').addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#btnSkip')) return;
+      if (Summon.isReady()) Summon.confirm();
+    });
+    $('#summon').addEventListener('pointerdown', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#btnSkip')) return;
+      if (Summon.isReady()) Summon.confirm();
+    });
     $('#btnRevealAll').addEventListener('click', revealAll);
     $('#btnSoloSkip').addEventListener('click', function (ev) { ev.stopPropagation(); finishSolo(); });
-    $('#soloCardWrap').addEventListener('click', function (ev) { ev.stopPropagation(); soloNext(); });
+    $('#soloCardWrap').addEventListener('click', function (ev) { ev.stopPropagation(); soloTap(); });
     $('#soloStage').addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('#btnSoloSkip')) return;
-      soloNext();
+      soloTap();
     });
     $('#btnCloseResults').addEventListener('click', closeResults);
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (미니게임)', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (카드 배틀)', renderEarn); });
     $('#btnLogout').addEventListener('click', logout);
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
@@ -3173,8 +3931,12 @@
         if (!$('#results').hidden) { if (soloResults) { finishSolo(); return; } closeResults(); return; }
         if (!modalRoot.hidden) { closeModal(); return; }
       }
+      // 소환 클라이맥스: Space / Enter 로 "소환 열기"
+      if (!$('#summon').hidden && (ev.key === ' ' || ev.key === 'Enter')) {
+        if (Summon.isReady()) { ev.preventDefault(); Summon.confirm(); return; }
+      }
       if (!$('#results').hidden && soloResults) {
-        if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloNext(); return; }
+        if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloTap(); return; }
         if (ev.key === 'Escape') { ev.preventDefault(); finishSolo(); return; }
       }
     });
