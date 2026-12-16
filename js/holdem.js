@@ -733,7 +733,7 @@
       else s.place = i + 1;
     });
     var me = T.seats[mySeatIdx()];
-    var won = me.place === 1;
+    var won = me.place === 1 && (!T.online || T.handNo >= 2);   // 1핸드 만에 끝난 방은 보상 제외
     var reward = 0;
     if (won) {
       var key = T.cfg.id + ':' + T.gid;
@@ -1472,9 +1472,10 @@
           '<div class="hm-res-delta">시작 ' + fmt(r.start) + '칩 → ' + fmt(r.chips) + '칩 (' + (r.chips - r.start >= 0 ? '+' : '') + fmt(r.chips - r.start) + ')</div>' +
         '</div>' +
         '<ol class="hm-res-rank">' + ranked.map(function (s) {
-          return '<li class="' + (s.human ? 'me' : '') + '">' +
+          var isMe = s.human && (!T.online || !s.pid || s.pid === N.pid);
+          return '<li class="' + (isMe ? 'me' : '') + '">' +
             '<span class="hm-rp">' + (s.place === 1 ? '🥇' : s.place === 2 ? '🥈' : s.place === 3 ? '🥉' : s.place) + '</span>' +
-            '<span class="hm-rn">' + esc(seatName(s)) + (s.human ? ' <i>(나)</i>' : '') + '</span>' +
+            '<span class="hm-rn">' + esc(T.online ? s.name : seatName(s)) + (isMe ? ' <i>(나)</i>' : '') + '</span>' +
             '<b class="hm-rc">' + fmt(s.chips) + '</b></li>';
         }).join('') + '</ol>' +
         '<div class="hm-res-btns">' +
@@ -1972,7 +1973,7 @@
     var me = null, ranked = (snap.result && snap.result.ranked) || [];
     ranked.forEach(function (r) { if (r.pid === myPid) me = r; });
     if (!me) me = { chips: 0, place: ranked.length || 1, name: nick() };
-    var won = me.place === 1;
+    var won = me.place === 1 && (snap.handNo || 0) >= 2;
     var reward = 0;
     if (won) {
       var key = ONLINE_CFG.id + ':' + (snap.gid || '');
