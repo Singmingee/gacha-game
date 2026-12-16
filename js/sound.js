@@ -1217,7 +1217,7 @@
     }
     if (muted && score) { score.stop(0.3); score = null; }
     if (muted) ambienceStop(0.12);
-    if (muted) mainBgmStop(0.25);
+    if (muted) { var keepMain = wantMain; mainBgmStop(0.25); wantMain = keepMain; }   // 음소거는 재생 의사(wantMain)를 지우지 않음
     else if (wantMain) { mainBgmStart(); mainBgmRamp(mainDuck ? 0.06 : 1, 1.0); }
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
