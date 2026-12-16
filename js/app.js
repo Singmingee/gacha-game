@@ -987,11 +987,11 @@
         cg.addColorStop(0.7, 'hsla(' + ((t * 0.25) % 360).toFixed(0) + ',100%,68%,' + (coreA * 0.55).toFixed(3) + ')');
         cg.addColorStop(1, 'rgba(255,180,60,0)');
       } else if (pre) {
-        // 코어가 처음부터 찬란한 골드/무지개 오라로 변색
+        // 코어가 처음부터 찬란한 골드 오라로 변색 (무지개는 헤일로·광선·유성이 맡음)
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
-        cg.addColorStop(0.26, 'rgba(255,236,164,' + (coreA * 0.95).toFixed(3) + ')');
-        cg.addColorStop(0.58, 'hsla(' + ((t * 0.45) % 360).toFixed(0) + ',100%,70%,' + (coreA * 0.62).toFixed(3) + ')');
-        cg.addColorStop(1, 'rgba(255,170,50,0)');
+        cg.addColorStop(0.24, 'rgba(255,240,180,' + (coreA * 0.96).toFixed(3) + ')');
+        cg.addColorStop(0.55, 'rgba(255,196,74,' + (coreA * 0.6).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(255,150,30,0)');
       } else {
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
         cg.addColorStop(0.4, 'rgba(' + th().core2 + ',' + (coreA * 0.6).toFixed(3) + ')');
