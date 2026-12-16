@@ -1003,7 +1003,7 @@
     var sssPlus = false, reduceMotion = false, skipped = false;
     var STAGE2_AT = 1400, STAGE3_AT = 4000, CLIMAX_AT = 9000;   // 9.0초에 클라이맥스
     var READY_AT = CLIMAX_AT;                                    // 클라이맥스 = 터치 대기 진입
-    var OPEN_MS = 820;                                           // 터치 후 열리는 연출 길이
+    var OPEN_MS = 900;                                           // 터치 후 열리는 연출 길이 (성운 줌인 → 화이트아웃)
     var phase = 'build';                                         // 'build' → 'ready' → 'opening'
     var openT0 = 0;
     var lastCaption = '', lastShake = false;
@@ -1192,7 +1192,9 @@
         w.className = 'fx-warp';
         w.setAttribute('aria-hidden', 'true');
         w.innerHTML = '<i class="fxw-core"></i><i class="fxw-rim"></i><i class="fxw-ring"></i><i class="fxw-ring r2"></i>' +
-          '<i class="fxw-spark s1"></i><i class="fxw-spark s2"></i><i class="fxw-spark s3"></i>';
+          '<i class="fxw-streak st1"></i><i class="fxw-streak st2"></i><i class="fxw-streak st3"></i>' +
+          '<i class="fxw-spark s1"></i><i class="fxw-spark s2"></i><i class="fxw-spark s3"></i>' +
+          '<i class="fxw-white"></i>';
         w.style.setProperty('--warp-a', th().openA);
         w.style.setProperty('--warp-b', th().openB);
         fx.appendChild(w);
@@ -1725,7 +1727,7 @@
           wrap.classList.remove('shake', 'climax', 'ready', 'opening', 'is-sssp');
           var te = $('#summonTouch'); if (te) te.hidden = true;
           var rs = $('#results');
-          if (rs) { rs.classList.add('is-warping'); setTimeout(function () { rs.classList.remove('is-warping'); }, 950); }
+          if (rs) { rs.classList.add('is-warping'); setTimeout(function () { rs.classList.remove('is-warping'); }, 1100); }
           document.body.style.overflow = '';
           phase = 'build';
           finishFn = null;

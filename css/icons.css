@@ -152,16 +152,17 @@
  * ========================================================================== */
 .summon.opening { pointer-events: none; }
 .summon.opening #summonCanvas {
-  transform: scale(1.55);
-  transition: transform .84s cubic-bezier(.33, .0, .35, 1), opacity .84s ease-in;
-  opacity: .35;
+  transform: scale(2.6) rotate(2.5deg);
+  transition: transform .96s cubic-bezier(.42, .0, .28, 1), opacity .9s ease-in;
+  opacity: .55;
+  transform-origin: 50% 50%;
 }
 .summon.opening .summon-caption, .summon.opening .summon-touch { opacity: 0; transition: opacity .18s ease; }
 .fx-warp {
   position: absolute; left: 50%; top: 50%; width: min(46vmin, 420px); height: min(46vmin, 420px);
   margin-left: calc(min(46vmin, 420px) / -2); margin-top: calc(min(46vmin, 420px) / -2);
   pointer-events: none; transform: translateZ(0);
-  animation: fxwDive .86s cubic-bezier(.36, .02, .24, 1) forwards;
+  animation: fxwDive .94s cubic-bezier(.36, .02, .24, 1) forwards;
   will-change: transform, opacity;
 }
 .fxw-core {
@@ -192,10 +193,11 @@
 .fxw-spark.s3 { animation-delay: .16s; }
 
 @keyframes fxwDive {
-  0%   { transform: scale(.22); opacity: .0; }
-  18%  { opacity: 1; }
-  55%  { transform: scale(1.05); opacity: 1; }
-  100% { transform: scale(3.4); opacity: 0; }
+  0%   { transform: scale(.18) rotate(-6deg); opacity: 0; }
+  14%  { opacity: 1; }
+  48%  { transform: scale(1.1) rotate(2deg); opacity: 1; }
+  78%  { transform: scale(4.2) rotate(9deg); opacity: .92; }
+  100% { transform: scale(7.5) rotate(14deg); opacity: 0; }
 }
 @keyframes fxwBloom {
   0% { filter: brightness(1.1); opacity: .9; }
@@ -306,3 +308,52 @@
 .supporter-card-tag .ni { width: 1.1em; height: 1.1em; vertical-align: -.2em; }
 .card.supporter-card .card-body.supporter-body { gap: 4px; }
 .card.supporter-card .supporter-body .card-sub { font-size: 11px; line-height: 1.35; opacity: .9; }
+
+
+/* ── 🌌 성운 속으로 빨려 들어가며 화면이 하얗게 차오르는 전환 ───────────────── */
+.fxw-white {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #ffffff 38%, rgba(255, 255, 255, .92) 58%, rgba(232, 240, 255, .55) 78%, rgba(210, 225, 255, 0) 100%);
+  opacity: 0;
+  animation: fxwWhite .9s cubic-bezier(.55, .06, .9, .35) forwards;
+  will-change: opacity, transform;
+}
+@keyframes fxwWhite {
+  0%   { opacity: 0; transform: scale(.35); }
+  42%  { opacity: .35; transform: scale(1.1); }
+  70%  { opacity: .92; transform: scale(1.5); }
+  100% { opacity: 1; transform: scale(1.9); }
+}
+.fxw-streak {
+  position: absolute; left: 50%; top: 50%; width: 2px; height: 46%;
+  margin-left: -1px; transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .85) 55%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0; animation: fxwStreak .78s ease-out forwards;
+}
+.fxw-streak.st1 { --r: 18deg; transform: rotate(18deg); animation-delay: .02s; }
+.fxw-streak.st2 { --r: 132deg; transform: rotate(132deg); animation-delay: .07s; }
+.fxw-streak.st3 { --r: 248deg; transform: rotate(248deg); animation-delay: .12s; }
+@keyframes fxwStreak {
+  0% { opacity: 0; transform: translateY(-18%) rotate(var(--r, 0deg)) scaleY(.4); }
+  40% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-42%) rotate(var(--r, 0deg)) scaleY(1.5); }
+}
+
+/* 결과 화면 — 하얀 빛이 걷히며 카드가 드러남 */
+.results.is-warping::before {
+  content: ''; position: absolute; inset: 0; z-index: 40; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #ffffff 46%, rgba(255, 255, 255, .9) 66%, rgba(235, 242, 255, .5) 84%, rgba(235, 242, 255, 0) 100%);
+  animation: rsWhiteVeil 1.02s cubic-bezier(.3, .6, .35, 1) forwards;
+}
+@keyframes rsWhiteVeil {
+  0%   { opacity: 1; }
+  32%  { opacity: .96; }
+  72%  { opacity: .34; }
+  100% { opacity: 0; }
+}
+.results.is-warping .results-inner { animation-duration: 1.02s; }
+@keyframes rsWarpIn {
+  0% { transform: scale(1.09); opacity: .3; filter: brightness(1.5); }
+  40% { opacity: 1; }
+  100% { transform: scale(1); opacity: 1; filter: brightness(1); }
+}
