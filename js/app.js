@@ -351,7 +351,7 @@
 
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
   function renderBanner() {
-    var featured = E.BY_ID[BANNER.featuredId] || E.BY_GRADE['SSS+'][0];
+    var featured = (E.pickupCard && E.pickupCard()) || E.BY_ID[BANNER.featuredId] || E.BY_GRADE['SSS+'][0];
     var title = featured ? featured.name : BANNER.title;
     var titleEl = $('#bannerTitle');
     titleEl.textContent = title;
@@ -1101,6 +1101,8 @@
     if (redeem) redeem.hidden = owner;
     var cardEditBtn = $('#btnCardEdit');
     if (cardEditBtn) cardEditBtn.hidden = !owner;
+    var adminBtn = $('#btnAdmin');
+    if (adminBtn) adminBtn.hidden = !owner;
   }
 
   function gradeSummaryHTML(st) {
@@ -1152,9 +1154,9 @@
     $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
     $('#btnProfileBrags', body).addEventListener('click', function () { openModal('brags', '🏆 친구 자랑 피드', renderBrags); });
     var pc = $('#btnProfileCodes', body);
-    if (pc) pc.addEventListener('click', function () { codesCache = null; openModal('codes', '🎟️ 충전 코드 관리', renderCodes); });
+    if (pc) pc.addEventListener('click', function () { openAdmin('codes'); });
     var pce = $('#btnProfileCards', body);
-    if (pce) pce.addEventListener('click', function () { openModal('cardEdit', '👑 카드 편집 (관리자)', renderCardEdit); });
+    if (pce) pce.addEventListener('click', function () { openAdmin('cards'); });
   }
 
   /* ── 친구 (목록 · 추가 · 받은/보낸 요청) ── */
@@ -1682,7 +1684,7 @@
     if (codesCache === null) {
       body.innerHTML = '<p class="empty-note">충전 코드 목록을 불러오는 중…</p>';
       loadCodes(true).catch(function () { codesCache = {}; }).then(function () {
-        if (currentModal && currentModal.id === 'codes') refreshModal();
+        if (currentModal && currentModal.id === 'admin' && adminTab === 'codes') refreshModal();
       });
       return;
     }
@@ -1770,13 +1772,31 @@
     });
   }
 
-  /* ── 카드 편집 (Singmingee 전용) → /gacha/cardOverrides ── */
+  /* ── 관리자(👑 Singmingee 전용): 카드 편집 · 현재 픽업 · 충전 코드 ──
+   *  · /gacha/cardOverrides/{id}   카드 등급·이름·부제·이미지 덮어쓰기
+   *  · /gacha/config/pickupCardId  현재 픽업(SSS+) 카드
+   *  · /gacha/codes/{code}         충전 코드 (위 renderCodes 참고)
+   */
   var CARD_DEFAULTS = {};
   E.POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null };
   });
   var cardOverrides = {};
   var overridesSource = null;
+  var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
+  var pickupSource = null;
+  var adminTab = 'cards';
+
+  function defaultPickupId() {
+    var fid = null, first = null;
+    E.POOL.forEach(function (c) {
+      var d = CARD_DEFAULTS[c.id];
+      if (!d || d.grade !== 'SSS+') return;
+      if (!first) first = c.id;
+      if (d.featured && !fid) fid = c.id;
+    });
+    return fid || first;
+  }
 
   function applyCardOverrides(map) {
     cardOverrides = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
@@ -1788,12 +1808,13 @@
         c.grade = ORDER.indexOf(o.grade) >= 0 ? o.grade : d.grade;
         c.name = (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 30) : d.name;
         c.title = (typeof o.title === 'string') ? o.title.trim().slice(0, 60) : d.title;
-        c.featured = (o.featured === true);
+        c.img = (typeof o.img === 'string' && o.img) ? o.img : d.img;
       } else {
-        c.grade = d.grade; c.name = d.name; c.title = d.title; c.featured = d.featured;
+        c.grade = d.grade; c.name = d.name; c.title = d.title; c.img = d.img;
       }
     });
-    if (E.rebuild) E.rebuild();
+    if (E.setPickup) E.setPickup(pickupId || defaultPickupId());
+    else if (E.rebuild) E.rebuild();
     renderBanner();
     renderStatus();
     if (currentModal && ['collection', 'profile', 'stats', 'friends', 'friendProfile', 'brags'].indexOf(currentModal.id) >= 0) {
@@ -1821,7 +1842,7 @@
     return obj;
   }
 
-  /** Firebase RTDB REST 스트리밍(SSE) — 다른 기기/사용자가 편집하면 열린 화면에도 즉시 반영 */
+  /** Firebase RTDB REST 스트리밍(SSE) — 다른 기기에서 편집하면 열린 화면에도 즉시 반영 */
   function subscribeCardOverrides() {
     if (!window.EventSource || overridesSource) return;
     try {
@@ -1855,15 +1876,153 @@
     } catch (e) { overridesSource = null; }
   }
 
+  /* ── 현재 픽업 설정 (/gacha/config/pickupCardId) ── */
+  function applyPickupConfig(id) {
+    pickupId = (typeof id === 'string' && CARD_DEFAULTS[id]) ? id : null;
+    applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides || {})));
+  }
+
+  function loadCardConfig() {
+    return FB.get('/config').then(function (cfg) {
+      applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
+      return cfg;
+    }, function () { return null; });
+  }
+
+  function subscribePickupConfig() {
+    if (!window.EventSource || pickupSource) return;
+    try {
+      pickupSource = new EventSource(FB.BASE + '/config/pickupCardId.json');
+      var onEv = function (ev) {
+        var msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (!msg) return;
+        applyPickupConfig(typeof msg.data === 'string' ? msg.data : null);
+      };
+      pickupSource.addEventListener('put', onEv);
+      pickupSource.addEventListener('patch', onEv);
+    } catch (e) { pickupSource = null; }
+  }
+
+  /* ── 관리자 통합 모달 (탭: 카드 편집 · 현재 픽업 · 충전 코드) ── */
+  function openAdmin(tab) {
+    if (!auth.user) { showGate(); return; }
+    if (!isOwner()) { toast('관리자 편집은 Singmingee 계정 전용이에요.', 'warn'); return; }
+    adminTab = tab || 'cards';
+    if (adminTab === 'codes') codesCache = null;
+    openModal('admin', '👑 관리자 편집', renderAdmin);
+  }
+
+  function renderAdmin(body) {
+    if (!auth.user || !isOwner()) {
+      body.innerHTML = '<p class="empty-note">권한이 없어요. Singmingee 계정 전용 기능이에요.</p>';
+      return;
+    }
+    body.innerHTML =
+      '<div class="admin-tabs" role="tablist" aria-label="관리자 편집 메뉴">' +
+        '<button type="button" role="tab" class="admin-tab' + (adminTab === 'cards' ? ' is-on' : '') + '" data-atab="cards"><span>👑</span> 카드 편집</button>' +
+        '<button type="button" role="tab" class="admin-tab' + (adminTab === 'pickup' ? ' is-on' : '') + '" data-atab="pickup"><span>⭐</span> 현재 픽업</button>' +
+        '<button type="button" role="tab" class="admin-tab' + (adminTab === 'codes' ? ' is-on' : '') + '" data-atab="codes"><span>🎟️</span> 충전 코드</button>' +
+      '</div>' +
+      '<div id="adminTabBody" class="admin-tab-body"></div>';
+    $$('[data-atab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        adminTab = b.dataset.atab;
+        if (adminTab === 'codes') codesCache = null;
+        refreshModal();
+        var mb = $('#modalBody'); if (mb) mb.scrollTop = 0;
+      });
+    });
+    var box = $('#adminTabBody', body);
+    if (adminTab === 'codes') renderCodes(box);
+    else if (adminTab === 'pickup') renderPickupTab(box);
+    else renderCardEdit(box);
+  }
+
+  /* ── 탭 2: 현재 픽업 캐릭터 ── */
+  function renderPickupTab(box) {
+    var cur = E.pickupCard ? E.pickupCard() : null;
+    var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
+    box.innerHTML =
+      '<div class="codes-note">메인 배너에 크게 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>160뽑 확천</b>의 대상이 되며, Firebase <code>/gacha/config/pickupCardId</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="pickup-current">' +
+        '<div class="pickup-now" id="pickupNowCard"></div>' +
+        '<div class="pickup-now-info">' +
+          '<p class="p-eyebrow">CURRENT PICK-UP · 현재 픽업</p>' +
+          '<h3 class="p-nick">' + (cur ? esc(cur.name) + ' <i>' + esc(cur.grade) + '</i>' : '픽업 없음') + '</h3>' +
+          '<p class="p-rep-name">' + (cur ? esc(cur.title) : '') + '</p>' +
+          '<p class="pickup-hint">SSS+ 등급 카드만 픽업으로 설정할 수 있어요. 다른 카드를 픽업으로 쓰려면 먼저 [👑 카드 편집]에서 그 카드의 등급을 SSS+로 바꿔 주세요.</p>' +
+          '<div class="p-actions"><button class="ghost-btn sm" id="btnPickupDefault" type="button">기본값(SSS+ 픽업 카드)으로 되돌리기</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<h3 class="sub-h">SSS+ 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span></h3>' +
+      '<div class="pickup-grid" id="pickupGrid"></div>' +
+      '<p class="social-msg" id="pickupMsg"></p>';
+    if (cur) $('#pickupNowCard', box).appendChild(buildCard(cur, {}));
+    var grid = $('#pickupGrid', box);
+    ss.forEach(function (c) {
+      var on = !!(cur && cur.id === c.id);
+      var item = document.createElement('div');
+      item.className = 'pickup-item' + (on ? ' is-on' : '');
+      item.appendChild(buildCard(c, {}));
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = (on ? 'ghost-btn sm' : 'solid-btn sm') + ' pickup-btn';
+      b.textContent = on ? '✓ 현재 픽업 중' : '⭐ 현재 픽업으로 설정';
+      b.disabled = on;
+      b.addEventListener('click', function () { changePickup(c.id, $('#pickupMsg', box)); });
+      item.appendChild(b);
+      grid.appendChild(item);
+    });
+    $('#btnPickupDefault', box).addEventListener('click', function () {
+      var def = defaultPickupId();
+      var msgEl = $('#pickupMsg', box);
+      FB.del('/config/pickupCardId').then(function () {
+        pickupId = null;
+        applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides || {})));
+        var defCard = E.BY_ID[def];
+        toast('⭐ 픽업을 기본값' + (defCard ? ' "' + defCard.name + '"' : '') + '(으)로 되돌렸어요.', 'gold');
+        if (currentModal && currentModal.id === 'admin') refreshModal();
+      }, function () { msgEl.textContent = '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'; });
+    });
+  }
+
+  function changePickup(id, msgEl) {
+    var card = E.BY_ID[id];
+    if (!card) return;
+    if (card.grade !== 'SSS+') {
+      if (msgEl) msgEl.textContent = '픽업은 SSS+ 등급 카드만 설정할 수 있어요. 먼저 [👑 카드 편집]에서 등급을 SSS+로 바꿔 주세요.';
+      return;
+    }
+    if (msgEl) msgEl.textContent = '';
+    FB.put('/config/pickupCardId', id).then(function () {
+      pickupId = id;
+      var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+      applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides || {})));
+      toast('⭐ 현재 픽업을 "' + card.name + '"(으)로 변경했어요. 모든 사용자에게 적용됩니다.', 'gold');
+      if (currentModal && currentModal.id === 'admin') {
+        refreshModal();
+        var mb = $('#modalBody'); if (mb) mb.scrollTop = top;
+      }
+    }, function () {
+      if (msgEl) msgEl.textContent = '변경하지 못했어요. 서버 연결을 확인해 주세요.';
+    });
+  }
+
+  /* ── 탭 1: 카드 편집 (등급 · 이름 · 부제 · 이미지 · 픽업) ── */
   function renderCardEdit(body) {
     if (!auth.user || !isOwner()) { body.innerHTML = '<p class="empty-note">권한이 없어요. Singmingee 계정 전용 기능이에요.</p>'; return; }
     var changed = Object.keys(cardOverrides || {}).filter(function (id) { return CARD_DEFAULTS[id]; }).length;
+    var curPickup = E.pickupCard ? E.pickupCard() : null;
     var order = E.POOL.slice().sort(function (a, b) {
       return (ORDER.indexOf(b.grade) - ORDER.indexOf(a.grade)) || a.id.localeCompare(b.id);
     });
     var rows = order.map(function (c) {
       var meta = META[c.grade];
       var isChanged = !!cardOverrides[c.id];
+      var ov = cardOverrides[c.id] || {};
+      var imgOver = !!(ov && typeof ov.img === 'string' && ov.img);
+      var isPick = !!(curPickup && curPickup.id === c.id);
       var opts = ORDER.slice().reverse().map(function (g) {
         return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>';
       }).join('');
@@ -1873,9 +2032,17 @@
           '<div class="ce-top">' +
             '<label class="ce-f ce-f-grade">등급<select data-ce-grade="' + esc(c.id) + '">' + opts + '</select></label>' +
             '<label class="ce-f ce-f-name">이름<input data-ce-name="' + esc(c.id) + '" maxlength="24" value="' + esc(c.name) + '" /></label>' +
-            '<label class="ce-f ce-f-feat"><input type="checkbox" data-ce-feat="' + esc(c.id) + '"' + (c.featured ? ' checked' : '') + ' /> 픽업</label>' +
+            (isPick
+              ? '<span class="ce-pick is-on">⭐ 현재 픽업</span>'
+              : '<button class="ghost-btn sm ce-pick" data-ce-pick="' + esc(c.id) + '" type="button">⭐ 현재 픽업으로 설정</button>') +
           '</div>' +
           '<label class="ce-f ce-f-title">부제 · 설명<input data-ce-title="' + esc(c.id) + '" maxlength="48" value="' + esc(c.title) + '" /></label>' +
+          '<div class="ce-img-row">' +
+            '<button class="ghost-btn sm" data-ce-img="' + esc(c.id) + '" type="button">🖼️ 이미지 변경</button>' +
+            '<button class="ghost-btn sm" data-ce-imgreset="' + esc(c.id) + '" type="button"' + (imgOver ? '' : ' disabled') + '>이미지 기본값</button>' +
+            '<span class="ce-flag">' + (imgOver ? '관리자 이미지 적용 중' : '기본 이미지') + '</span>' +
+            '<input type="file" accept="image/*" hidden data-ce-file="' + esc(c.id) + '" />' +
+          '</div>' +
           '<div class="ce-actions">' +
             '<button class="solid-btn sm" data-ce-save="' + esc(c.id) + '" type="button">저장</button>' +
             '<button class="ghost-btn sm" data-ce-reset="' + esc(c.id) + '" type="button"' + (isChanged ? '' : ' disabled') + '>기본값</button>' +
@@ -1886,7 +2053,7 @@
     }).join('');
 
     body.innerHTML =
-      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 픽업 여부</b>를 편집하는 관리자 화면이에요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>에 즉시 같은 내용이 적용돼요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 이미지</b>를 편집하는 관리자 화면이에요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>에 즉시 같은 내용이 적용돼요. 현재 픽업 변경은 <b>⭐ 현재 픽업</b> 탭에서도 할 수 있어요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
       '<div class="ce-toolbar">' +
         '<span class="ce-status">현재 편집된 카드 <b>' + changed + '</b>장 / 전체 ' + E.POOL.length + '장</span>' +
         '<button class="ghost-btn sm" id="ceResetAll" type="button"' + (changed ? '' : ' disabled') + '>전체 기본값 복원</button>' +
@@ -1901,76 +2068,118 @@
 
     var msg = $('#ceMsg', body);
 
-    function saveCard(id) {
-      var c = E.BY_ID[id];
+    function refreshKeepScroll() {
+      var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+      refreshModal();
+      if ($('#modalBody')) $('#modalBody').scrollTop = top;
+    }
+
+    function buildRecord(id, opts) {
+      var cur = (cardOverrides[id] && typeof cardOverrides[id] === 'object') ? cardOverrides[id] : {};
+      var grade = opts && opts.grade !== undefined ? opts.grade : $('[data-ce-grade="' + id + '"]', body).value;
+      var name = opts && opts.name !== undefined ? opts.name : $('[data-ce-name="' + id + '"]', body).value.trim().slice(0, 24);
+      var title = opts && opts.title !== undefined ? opts.title : $('[data-ce-title="' + id + '"]', body).value.trim().slice(0, 48);
+      var img = opts && opts.img !== undefined ? opts.img : ((typeof cur.img === 'string' && cur.img) ? cur.img : null);
+      var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
+      if (img) rec.img = img;
+      return rec;
+    }
+
+    function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
-      if (!c || !d) return;
-      var grade = $('[data-ce-grade="' + id + '"]', body).value;
-      var name = $('[data-ce-name="' + id + '"]', body).value.trim().slice(0, 24);
-      var title = $('[data-ce-title="' + id + '"]', body).value.trim().slice(0, 48);
-      var featured = $('[data-ce-feat="' + id + '"]', body).checked;
-      msg.textContent = '';
-      if (ORDER.indexOf(grade) < 0) { msg.textContent = '등급을 선택해 주세요.'; return; }
-      if (!name) { msg.textContent = '캐릭터 이름을 입력해 주세요.'; return; }
-      if (grade !== c.grade) {
-        var remain = E.POOL.filter(function (x) { return x.id !== id && x.grade === c.grade; }).length;
-        if (remain === 0) {
-          msg.textContent = '[' + c.grade + '] 등급에 다른 카드가 없어 옮길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
-          return;
-        }
-      }
-      var same = (grade === d.grade && name === d.name && title === d.title && featured === d.featured);
-      var btn = $('[data-ce-save="' + id + '"]', body);
-      btn.disabled = true;
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img);
       var op;
-      if (same) {
+      if (isDefault) {
         delete cardOverrides[id];
         op = FB.del('/cardOverrides/' + encodeURIComponent(id));
       } else {
-        var rec = { grade: grade, name: name, title: title, featured: featured, updatedBy: auth.user.id, updatedAt: Date.now() };
         cardOverrides[id] = rec;
         op = FB.put('/cardOverrides/' + encodeURIComponent(id), rec);
       }
-      op.then(function () {
-        var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+      return op.then(function () {
         applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides)));
-        toast('👑 "' + name + '" 카드를 저장했어요. 모든 사용자에게 적용됩니다.', 'gold');
-        refreshModal();
-        if ($('#modalBody')) $('#modalBody').scrollTop = top;
+        toast(okMsg, 'gold');
+        refreshKeepScroll();
       }, function () {
         cardOverrides = prev;
-        btn.disabled = false;
         msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+        refreshKeepScroll();
       });
     }
 
     $$('[data-ce-save]', body).forEach(function (b) {
-      b.addEventListener('click', function () { saveCard(b.dataset.ceSave); });
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceSave;
+        var c = E.BY_ID[id];
+        var rec = buildRecord(id);
+        msg.textContent = '';
+        if (ORDER.indexOf(rec.grade) < 0) { msg.textContent = '등급을 선택해 주세요.'; return; }
+        if (!rec.name) { msg.textContent = '캐릭터 이름을 입력해 주세요.'; return; }
+        if (rec.grade !== c.grade) {
+          var remain = E.POOL.filter(function (x) { return x.id !== id && x.grade === c.grade; }).length;
+          if (remain === 0) {
+            msg.textContent = '[' + c.grade + '] 등급에 다른 카드가 없어 옮길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
+            return;
+          }
+        }
+        b.disabled = true;
+        commitOverride(id, rec, '👑 "' + rec.name + '" 카드를 저장했어요. 모든 사용자에게 적용됩니다.');
+      });
     });
     $$('[data-ce-reset]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.dataset.ceReset;
         b.disabled = true;
+        var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
+        delete cardOverrides[id];
         FB.del('/cardOverrides/' + encodeURIComponent(id)).then(function () {
-          delete cardOverrides[id];
-          var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
           applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides)));
           toast('기본값으로 되돌렸어요.');
-          refreshModal();
-          if ($('#modalBody')) $('#modalBody').scrollTop = top;
-        }, function () { b.disabled = false; msg.textContent = '초기화하지 못했어요.'; });
+          refreshKeepScroll();
+        }, function () {
+          cardOverrides = prev; b.disabled = false; msg.textContent = '초기화하지 못했어요.';
+        });
+      });
+    });
+    $$('[data-ce-pick]', body).forEach(function (b) {
+      b.addEventListener('click', function () { changePickup(b.dataset.cePick, msg); });
+    });
+    $$('[data-ce-img]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var inp = $('[data-ce-file="' + b.dataset.ceImg + '"]', body);
+        if (inp) inp.click();
+      });
+    });
+    $$('[data-ce-file]', body).forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var file = inp.files && inp.files[0];
+        if (!file) return;
+        var id = inp.dataset.ceFile;
+        if (!/^image\//.test(file.type)) { msg.textContent = '이미지 파일만 올릴 수 있어요.'; return; }
+        msg.textContent = '';
+        readImage(file, function (dataUrl) {
+          var rec = buildRecord(id, { img: dataUrl });
+          if (!rec.name) { msg.textContent = '캐릭터 이름을 입력해 주세요.'; return; }
+          commitOverride(id, rec, '🖼️ "' + rec.name + '" 이미지를 저장했어요. 모든 사용자에게 적용됩니다.');
+        });
+        inp.value = '';
+      });
+    });
+    $$('[data-ce-imgreset]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceImgreset;
+        b.disabled = true;
+        commitOverride(id, buildRecord(id, { img: null }), '🖼️ 이미지를 기본값으로 되돌렸어요.');
       });
     });
     $('#ceResetAll', body).addEventListener('click', function () {
       if (!window.confirm('편집한 모든 카드를 기본값으로 되돌릴까요? (모든 사용자에게 적용됩니다)')) return;
       FB.del('/cardOverrides').then(function () {
         cardOverrides = {};
-        var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
         applyCardOverrides({});
         toast('모든 카드를 기본값으로 복원했어요.');
-        refreshModal();
-        if ($('#modalBody')) $('#modalBody').scrollTop = top;
+        refreshKeepScroll();
       }, function () { msg.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.'; });
     });
   }
@@ -1990,17 +2199,9 @@
       if (!auth.user) { showGate(); return; }
       openModal('redeem', '🎟️ 충전 코드 입력', renderRedeem);
     });
-    $('#btnCodes').addEventListener('click', function () {
-      if (!auth.user) { showGate(); return; }
-      if (!isOwner()) { toast('충전 코드 관리는 Singmingee 계정 전용이에요.', 'warn'); return; }
-      codesCache = null;
-      openModal('codes', '🎟️ 충전 코드 관리', renderCodes);
-    });
-    $('#btnCardEdit').addEventListener('click', function () {
-      if (!auth.user) { showGate(); return; }
-      if (!isOwner()) { toast('카드 편집은 Singmingee 계정 전용이에요.', 'warn'); return; }
-      openModal('cardEdit', '👑 카드 편집 (관리자)', renderCardEdit);
-    });
+    $('#btnCodes').addEventListener('click', function () { openAdmin('codes'); });
+    $('#btnCardEdit').addEventListener('click', function () { openAdmin('cards'); });
+    $('#btnAdmin').addEventListener('click', function () { openAdmin('cards'); });
     $('#btnExchange').addEventListener('click', function () {
       var r = E.exchange(state, 1);
       if (r.error) { toast('보석이 부족합니다. (티켓 1장 = 💎 ' + CFG.gemPerTicket + ')', 'warn'); return; }
@@ -2320,5 +2521,7 @@
   bindAuth();
   loadCardOverrides();
   subscribeCardOverrides();
+  loadCardConfig();
+  subscribePickupConfig();
   autoLogin();
 })();

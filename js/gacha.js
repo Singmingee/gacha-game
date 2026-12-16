@@ -16,18 +16,38 @@
 
   var BY_ID = {};
   var BY_GRADE = {};
+  var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
 
-  /* 카드 풀 인덱스 재구축 (관리자 카드 편집으로 등급/이름이 바뀌면 호출) */
+  /* 현재 픽업 카드: 설정값이 SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
+  function pickupCard() {
+    var ss = BY_GRADE['SSS+'] || [];
+    if (PICKUP_ID && BY_ID[PICKUP_ID] && BY_ID[PICKUP_ID].grade === 'SSS+') return BY_ID[PICKUP_ID];
+    var f = ss.filter(function (c) { return c.featured; });
+    return f.length ? f[0] : (ss[0] || null);
+  }
+
+  /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 시 호출) */
   function rebuild() {
     BY_ID = {};
     POOL.forEach(function (c) { BY_ID[c.id] = c; });
     BY_GRADE = {};
     ORDER.forEach(function (g) { BY_GRADE[g] = POOL.filter(function (c) { return c.grade === g; }); });
+    var pc = pickupCard();
+    PICKUP_ID = pc ? pc.id : null;
+    POOL.forEach(function (c) { c.featured = !!(pc && c.id === pc.id); });
     if (global.GachaEngine) {
       global.GachaEngine.BY_ID = BY_ID;
       global.GachaEngine.BY_GRADE = BY_GRADE;
+      global.GachaEngine.PICKUP_ID = PICKUP_ID;
     }
     return true;
+  }
+
+  /** 현재 픽업 변경 (null 이면 풀의 featured 기본값으로) */
+  function setPickup(id) {
+    PICKUP_ID = id || null;
+    rebuild();
+    return pickupCard();
   }
   rebuild();
 
@@ -350,6 +370,8 @@
     createState: createState,
     normalize: normalize,
     rebuild: rebuild,
+    setPickup: setPickup,
+    pickupCard: pickupCard,
     sssPlusRate: sssPlusRate,
     rateTable: rateTable,
     rollGrade: rollGrade,

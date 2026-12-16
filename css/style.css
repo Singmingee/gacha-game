@@ -1174,3 +1174,35 @@ button[hidden] { display: none !important; }
   .redeem-head { flex-direction: column; gap: 10px; }
   .code-gen input { width: 96px; }
 }
+
+/* =============================================================================
+   v2.2 — 👑 관리자 통합 편집(탭) · 현재 픽업 선택 · 카드 이미지 편집
+   ========================================================================== */
+.nav-btn.owner { border-color: rgba(255,209,102,.5); color: #ffeab0; background: linear-gradient(135deg, rgba(255,209,102,.16), rgba(255,111,181,.1)); }
+.nav-btn.owner:hover { border-color: #ffd166; background: rgba(255,209,102,.24); }
+.admin-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; padding: 4px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.035); }
+.admin-tab { flex: 1 1 0; min-width: 110px; padding: 10px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; font-size: 13px; font-weight: 700; color: var(--muted); transition: .15s; white-space: nowrap; }
+.admin-tab span { margin-right: 4px; }
+.admin-tab:hover { color: #fff; background: rgba(255,255,255,.05); }
+.admin-tab.is-on { color: #1a1206; background: linear-gradient(135deg, #ffe9a8, #ffd166 55%, #ff9ecd); box-shadow: 0 0 18px -6px rgba(255,209,102,.8); }
+
+.ce-pick { white-space: nowrap; }
+.ce-pick.is-on { display: inline-flex; align-items: center; padding: 8px 11px; border-radius: 9px; border: 1px solid #ffd166; background: rgba(255,209,102,.16); color: #ffeab0; font-size: 12px; font-weight: 700; }
+.ce-img-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+.pickup-current { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 14px; }
+.pickup-now { width: 100%; }
+.pickup-now-info { min-width: 0; }
+.pickup-hint { margin-top: 10px; font-size: 12px; color: var(--dim); line-height: 1.6; }
+.pickup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.pickup-item { display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.025); }
+.pickup-item.is-on { border-color: #ffd166; box-shadow: 0 0 0 1px rgba(255,209,102,.35) inset, 0 0 26px -12px rgba(255,209,102,.8); background: linear-gradient(160deg, rgba(255,209,102,.12), rgba(255,111,181,.05)); }
+.pickup-btn { width: 100%; text-align: center; }
+
+@media (max-width: 640px) {
+  .pickup-current { grid-template-columns: 1fr; gap: 14px; }
+  .pickup-now { max-width: 190px; margin: 0 auto; }
+  .admin-tab { min-width: 0; padding: 9px 8px; font-size: 12px; }
+  .nav-btn { width: 33px; height: 33px; }
+  .nav { gap: 4px; }
+}
