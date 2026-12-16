@@ -1924,6 +1924,7 @@
       };
     });
     var T = prev && prev.online ? prev : {};
+    M.T = T;
     T.cfg = ONLINE_CFG;
     T.online = true;
     T.myIdx = myIdx;
