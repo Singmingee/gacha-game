@@ -151,15 +151,6 @@ if (firstPlusAt !== HARD) failures.push('forced hard pity failed: first SSS+ at 
 const sum = E.rateTable().reduce((a, b) => a + b.rate, 0);
 console.log('  기본 확률 합계          ' + sum.toFixed(2) + '% ' + (Math.abs(sum - 100) < 0.001 ? 'OK' : 'FAIL'));
 
-/* 몬테카를로: 10연차 1만 회 중 SSS+ 포함 비율 */
-const st2 = E.createState();
-st2.tickets = 1e9;
-let withPlus = 0, tens = 10000;
-for (let i = 0; i < tens; i++) {
-  const res = E.pullMany(st2, 10, rng);
-  if (res.results.some((r) => r.grade === 'SSS+')) withPlus++;
-}
-console.log('  10연차 SSS+ 포함률      ' + ((withPlus / tens) * 100).toFixed(2) + '%');
 
 /* ── 상시 배너: 초보 50뽑 확정 → 이후 160뽑 확정 ───────── */
 console.log('\n[상시 배너 천장]');
@@ -181,6 +172,32 @@ for (let i = 1; i <= 170; i++) {
 }
 console.log('  이후 두 번째 SSS+       ' + secondStd + '뽑 (160 ' + (secondStd === 160 ? 'OK' : 'FAIL') + ')');
 if (secondStd !== 160) failures.push('standard hard pity failed: ' + secondStd);
+
+/* ── 🔥 비틱 확률 — 첫 10연차에서 SSS+ / 10연차 다중 SSS+ ─────────────── */
+console.log('\n[비틱 확률 — 계정마다 새 상태에서 10연차 1회]');
+const BATCH = 200000;
+let oneRun = mulberry32(424242);
+let any = 0, two = 0, three = 0, maxInBatch = 0, earlyFirst = 0;
+for (let i = 0; i < BATCH; i++) {
+  const stB = E.createState();
+  stB.tickets = 10; stB.stdTickets = 10;
+  const out = E.pullMany(stB, 10, oneRun, 'pickup');
+  if (out.error) { failures.push('batch error: ' + out.error); break; }
+  const k = out.results.filter((r) => r.grade === 'SSS+').length;
+  if (k >= 1) any++;
+  if (k >= 2) two++;
+  if (k >= 3) three++;
+  if (k > maxInBatch) maxInBatch = k;
+  const first = out.results.find((r) => r.grade === 'SSS+');
+  if (first && first.cycle <= 15) earlyFirst++;
+}
+const pctOf = (a) => ((a / BATCH) * 100).toFixed(4) + '%';
+console.log('  10연차 SSS+ 1장 이상     ' + any + ' / ' + BATCH + '  (' + pctOf(any) + ')');
+console.log('  10연차 SSS+ 2장 이상     ' + two + '  (' + pctOf(two) + ')');
+console.log('  10연차 SSS+ 3장 이상     ' + three + '  (' + pctOf(three) + ')');
+console.log('  한 10연차 최대 SSS+      ' + maxInBatch + '장');
+console.log('  15뽑 이내 SSS+ (비틱)     ' + earlyFirst + '  (' + pctOf(earlyFirst) + ')');
+if (maxInBatch < 2) failures.push('multi-SSS+ in one 10-pull never happened');
 
 /* ── 뽑기 기록(state.history / pullByBanner) 검증 ───────── */
 console.log('\n[기록 저장 검증]');

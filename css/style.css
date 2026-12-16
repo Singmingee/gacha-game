@@ -2971,3 +2971,18 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   .ach-row { padding: 7px 8px; }
   .ach-tx b { font-size: 11.5px; }
 }
+
+/* 🔥 비틱 배지 — 10연차 다중 SSS+ / 15뽑 이내 SSS+ (극악 확률) */
+.bityk-badge {
+  display: inline-block; margin: 2px 0 6px; padding: 6px 13px; border-radius: 999px;
+  font-size: 12px; font-weight: 900; letter-spacing: .02em; color: #2a1000;
+  background: linear-gradient(135deg, #ffe9a8, #ffb36b 45%, #ff6fb5);
+  border: 1px solid rgba(255,209,102,.9);
+  box-shadow: 0 0 18px rgba(255,150,120,.55), inset 0 0 10px rgba(255,255,255,.35);
+  animation: bitykPulse 1.15s ease-in-out infinite;
+}
+.bityk-badge[hidden] { display: none; }
+@keyframes bitykPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(255,150,120,.45), inset 0 0 10px rgba(255,255,255,.3); }
+  50% { transform: scale(1.045); box-shadow: 0 0 26px rgba(255,170,120,.75), inset 0 0 14px rgba(255,255,255,.45); }
+}

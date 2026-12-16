@@ -649,6 +649,98 @@
   };
 
   /* ── 재생 헬퍼 ─────────────────────────────────────────────────────── */
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🎧 앰비언트 — 1장씩 카드를 감상하는 동안 깔리는 은은한 몽환 패드/아르페지오
+   *  · 소환 클라이맥스의 화성(CHORDS)을 그대로 이어받아, 팡파르 여운이 사라지는
+   *    4.6초 사이에 크로스페이드로 겹쳐 올라옵니다(뚝 끊기지 않음).
+   *  · 결과 모달을 닫거나 새 뽑기를 시작하면 부드럽게 페이드아웃 · 🔇 즉시 반영
+   * ===================================================================== */
+  var amb = null;
+
+  function Ambience(opts) {
+    opts = opts || {};
+    var self = this;
+    this.theme = opts.theme === 'standard' ? 'standard' : 'pickup';
+    this.sss = !!opts.sssPlus;
+    this.chords = CHORDS[this.theme];
+    this.arp = ARP[this.theme];
+    this.ended = false;
+    this.ci = 0;
+    this.nextAt = 900;                 // 첫 화음은 0.9초 뒤 (팡파르 여운과 겹치게)
+    this.t0 = ctx.currentTime;
+    this.gainNode = gainNode(0);
+    this.gainNode.connect(musicBus);
+    this.timer = setInterval(function () { self.tick(); }, 140);
+    this.tick();
+  }
+
+  Ambience.prototype.tick = function () {
+    if (!ctx || this.ended) return;
+    var nowMs = (ctx.currentTime - this.t0) * 1000;
+    var horizon = nowMs + 500;
+    while (!this.ended && this.nextAt < horizon) {
+      var at = this.nextAt;
+      try { this.schedule(at); } catch (e) {}
+      this.nextAt += 3200;            // 3.2초마다 화성 이동
+    }
+  };
+
+  Ambience.prototype.schedule = function (ms) {
+    var bus = this.gainNode;
+    var t = this.t0 + Math.max(0, ms) / 1000;
+    var ch = this.chords[this.ci % this.chords.length];
+    var arp = this.arp;
+    this.ci++;
+
+    /* ① 따뜻한 패드 — 아주 여리게 깔리는 화성 */
+    pad(t, [ch[0], ch[1], ch[2]], 4.4, this.sss ? 0.105 : 0.085,
+      { attack: 1.5, hold: 1.8, release: 2.0, lp: 780, lp2: 1300, wet: 0.62, bus: bus });
+    /* ② 낮은 숨결 (서브 톤) */
+    tone({ t: t, f: ch[0] / 2, dur: 3.6, gain: 0.045, type: 'sine', attack: 1.1, hold: 1.4, release: 1.8, wet: 0.3, bus: bus });
+    /* ③ 은은한 아르페지오 — 패드 사이를 흐르는 5음 */
+    [0, 2, 4, 5, 7].forEach(function (k, i) {
+      var f = arp[k % arp.length];
+      bell(t + 0.35 + i * 0.52, f, i === 0 ? 0.026 : 0.019, 2.2, { ratio: 2.01, index: 1.1, bus: bus });
+    });
+    /* ④ 반짝임 — 두 화성마다 한 번, 아주 멀리 */
+    if (this.ci % 2 === 0) {
+      noise({ t: t + 1.2, dur: 2.4, gain: 0.013, filter: 'highpass', f: 5200, attack: 0.9, hold: 0.4, release: 1.8, wet: 0.7, bus: bus });
+    }
+    /* ⑤ SSS+ 결과라면 합창을 한 겹 더 */
+    if (this.sss) choir(t + 0.2, [ch[1] * 2, ch[2] * 2], 3.0, 0.026, { attack: 0.9, bus: bus });
+  };
+
+  function ambienceStart(opts) {
+    if (muted) return null;
+    if (!ensure()) return null;
+    if (amb) { ambienceStop(0.5); amb = null; }
+    try {
+      amb = new Ambience(opts);
+      var fade = (opts && opts.fade != null) ? opts.fade : 2.6;
+      var g = amb.gainNode.gain;
+      g.setValueAtTime(0.0001, ctx.currentTime);
+      g.linearRampToValueAtTime(0.9, ctx.currentTime + Math.max(0.2, fade));
+    } catch (e) { amb = null; }
+    return amb;
+  }
+
+  function ambienceStop(fade) {
+    if (!amb || !ctx) return;
+    var a = amb;
+    amb = null;
+    a.ended = true;
+    if (a.timer) { clearInterval(a.timer); a.timer = null; }
+    var f = fade == null ? 1.1 : fade;
+    var t = ctx.currentTime;
+    try {
+      var g = a.gainNode.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
+    } catch (e) {}
+    setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+  }
+
   function play(fn) {
     if (muted || !unlocked) return;      // 첫 제스처 전에는 조용히 (자동재생 정책)
     if (!ensure()) return;
@@ -992,6 +1084,7 @@
       } catch (e) { master.gain.value = muted ? 0 : 0.9; }
     }
     if (muted && score) { score.stop(0.3); score = null; }
+    if (muted) ambienceStop(0.12);
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
   }
@@ -1046,6 +1139,12 @@
       flip: revealFlip,
       card: revealCard
     },
+    /* 🎧 1장씩 감상용 은은한 배경음 (소환 클라이맥스 여운 → 크로스페이드) */
+    ambience: {
+      start: function (opts) { return ambienceStart(opts); },
+      stop: function (fade) { ambienceStop(fade); },
+      isOn: function () { return !!amb; }
+    },
     battle: Battle,
     uno: Uno,
     ui: ui,
@@ -1060,6 +1159,7 @@
         ctxState: ctx ? ctx.state : 'none',
         sampleRate: ctx ? ctx.sampleRate : 0,
         summonPlaying: !!score && !score.ended,
+        ambienceOn: !!amb,
         scoreEvents: score ? score.events.length : 0
       };
     },

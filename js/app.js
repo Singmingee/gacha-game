@@ -1355,6 +1355,21 @@
   var soloFlipAt = 0;
   var SOLO_SUSPENSE_MS = 1800;    // SSS+ 뒷면 떨림 → 정점에서 3D 플립 (1.6~2.0초)
 
+  /** 🔥 비틱 — 10연차에서 SSS+ 2장 이상, 또는 15뽑 이내에 SSS+ (완전 극악의 확률) */
+  function isBityk(results) {
+    if (!results || !results.length) return false;
+    var plus = results.filter(function (r) { return r.grade === 'SSS+'; });
+    if (!plus.length) return false;
+    if (plus.length >= 2) return true;
+    return plus.some(function (r) { return (Number(r.cycle) || 0) <= 15; });
+  }
+  function bitykLabel(results) {
+    var plus = (results || []).filter(function (r) { return r.grade === 'SSS+'; });
+    if (plus.length >= 2) return '🔥 비틱! SSS+ ×' + plus.length + ' · 한 번에 ' + plus.length + '장!';
+    var cy = plus.length ? (Number(plus[0].cycle) || 0) : 0;
+    return '🔥 비틱! ' + (cy || 1) + '뽑 만에 SSS+!';
+  }
+
   function showResults(results) {
     if (!results || !results.length) return;
     clearRevealTimers();
@@ -1379,6 +1394,24 @@
     bragBtn.classList.toggle('is-high', rank(best.grade) >= rank('S'));
 
     $('#resultsEyebrow').textContent = n + '회 뽑기 결과';
+    /* 🔥 비틱 배지 — 10연차 다중 SSS+ / 15뽑 이내 SSS+ */
+    var bityk = isBityk(results);
+    var bitykEl = $('#bitykBadge');
+    if (bitykEl) {
+      bitykEl.hidden = !bityk;
+      bitykEl.textContent = bityk ? bitykLabel(results) : '';
+    }
+    if (bityk) {
+      setTimeout(function () { toast(bitykLabel(results), 'gold'); }, 260);
+    }
+    /* 🎧 1장씩 감상하는 동안 은은한 앰비언트 — 소환 팡파르 여운에서 크로스페이드 */
+    if (window.Sound && window.Sound.ambience) {
+      window.Sound.ambience.start({
+        theme: (results[0] && results[0].banner === 'standard') ? 'standard' : 'pickup',
+        sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }),
+        fade: 2.6
+      });
+    }
     var isHigh = rank(best.grade) >= rank('SSS');
     $('#resultsTitle').textContent = isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과';
     var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
@@ -1639,7 +1672,11 @@
   }
 
   function closeResults() {
-    if (window.Sound) { window.Sound.summon.stop(0.5); window.Sound.ui('close'); }
+    if (window.Sound) {
+      window.Sound.summon.stop(0.5);
+      if (window.Sound.ambience) window.Sound.ambience.stop(1.0);
+      window.Sound.ui('close');
+    }
     clearRevealTimers();
     clearTimeout(soloSuspenseTimer);
     soloSuspenseTimer = null;
@@ -1728,10 +1765,18 @@
       tutActive = false;
     }
 
+    /* 🔥 비틱 기록 — 10연차 다중 SSS+ / 15뽑 이내 SSS+ (뽑기 기록에도 표시) */
+    if (isBityk(results)) {
+      var bitykIdx = results.filter(function (r) { return r.grade === 'SSS+'; }).map(function (r) { return r.index; });
+      state.history.forEach(function (h) { if (bitykIdx.indexOf(h.i) >= 0) h.bk = 1; });
+      state.sssPlus.forEach(function (e) { if (bitykIdx.indexOf(e.index) >= 0) e.bk = 1; });
+    }
+
     saveState();
     renderStatus();
     logPullActivity(results, n, banner);
 
+    if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
     Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function () {
       showResults(results);
       pulling = false;
@@ -1883,7 +1928,7 @@
         '<span class="pl-b">' + bannerTag(h.b) + '</span>' +
         '<span class="pl-g" style="--g:' + (META[h.g] ? META[h.g].color : '#8b7dff') + '">' + h.g + '</span>' +
         '<span class="pl-n" title="' + String(name).replace(/"/g, '&quot;') + '">' + name + (h.f ? ' <em>★</em>' : '') + '</span>' +
-        '<span class="pl-c">' + (isS ? '🎉 ' + c + '뽑 만에 획득' : (hasP ? c + '뽑째' : '—')) + '</span>' +
+        '<span class="pl-c">' + (isS ? (h.bk ? '🔥 ' : '🎉 ') + c + '뽑 만에 획득' : (hasP ? c + '뽑째' : '—')) + '</span>' +
         '<span class="pl-t">' + fmtWhen(h.t) + '</span>' +
       '</div>';
     }).join('');
@@ -1896,7 +1941,7 @@
         '<span class="pl-b">' + bannerTag(e.banner) + '</span>' +
         '<span class="pl-n">' + (e.name || e.id) + '</span>' +
         '<span class="pl-c">' + (e.featured ? '픽업' : (e.banner === 'standard' ? '상시' : '픽뚫')) + (e.guaranteed ? ' · 확천' : '') + '</span>' +
-        '<span class="pl-c sss-c">🎉 ' + (e.cycle || 0) + '뽑 만에</span>' +
+        '<span class="pl-c sss-c">' + (e.bk ? '🔥 ' : '🎉 ') + (e.cycle || 0) + '뽑 만에' + (e.bk ? ' · 비틱' : '') + '</span>' +
         '<span class="pl-t">' + fmtWhen(e.t) + '</span>' +
       '</div>';
     }).join('');
@@ -2930,11 +2975,12 @@
     if (sssp.length) {
       sum = '🎉 SSS+ ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
     }
+    if (isBityk(results)) sum = '🔥 비틱! ' + bitykLabel(results) + ' · ' + sum;
     logActivity('pull', sum, {
       banner: banner === 'standard' ? 'standard' : 'pickup', count: n,
       top: top.grade + ' ' + top.name,
       pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
-      sssp: sssp.length, cards: cards
+      sssp: sssp.length, bityk: isBityk(results), cards: cards
     });
   }
 
@@ -5687,11 +5733,13 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적',
+      title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적 · 🔥 비틱 · 🎧 감상 BGM',
       items: [
         { title: '🎯 천장 규칙 개편 — 80뽑 소프트 피티 + 160뽑 확정', text: '기존 80뽑 SSS+ 확정을 삭제 · 1~73뽑은 기본 확률(0.30%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.5% · 100뽑 약 28% · 140뽑 약 69% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
         { title: '💢 메인 화면 천장 게이지 삭제', text: '메인 뽑기 화면의 천장 카운터(천장까지 N뽑 · 프로그레스 바 · 확률 표시)를 모두 제거하고 「천장 규칙」 안내 카드만 남겼어요 · 내 스택(몇 뽑째)은 📊 기록 모달의 뽑기 횟수에서 확인' },
         { title: '📊 뽑기 기록에 뽑기 횟수 표시', text: '📊 기록(내 스택) 모달에 총 누적 뽑기 횟수와 ⭐ 픽업 / 🌌 상시 배너별 누적 뽑기 횟수 · 현재 마지막 SSS+ 이후 진행 뽑기 수(픽업·상시 각각 + 다음 SSS+ 확률) · 획득한 각 SSS+가 몇 뽑 만에 나왔는지(예: 🎉 84뽑 만에 획득)를 한눈에 · 회차별 뽑기 기록은 최근 150뽑까지 확인' },
+        { title: '🔥 비틱 — 10연차 다중 SSS+ · 초반 당첨', text: '1~73뽑 구간은 매 뽑기 0.30%가 독립 적용되어 첫 10연차만에 SSS+가 나올 수도 있고(약 2.9%), 한 10연차에 SSS+가 2장 이상 나오는 비틱(약 0.04% · 1/2,700) · 3장(약 0.0005%)도 실제로 나옵니다 · 10연차 다중 SSS+ 또는 15뽑 이내 SSS+면 결과 화면에 🔥 비틱! 배지 + 활동 로그 + 📊 뽑기 기록에 🔥 표시' },
+        { title: '🎧 1장씩 감상 BGM', text: '소환 클라이맥스의 웅장한 BGM이 1장씩 카드를 넘기는 단계로 넘어갈 때 뚝 끊기지 않고, 그 화성을 이어받은 은은한 몽환 패드·아르페지오로 크로스페이드 · 결과 창을 닫거나 새 뽑기를 시작하면 부드럽게 페이드아웃(약 1초) · 상단 🔊 OFF면 즉시 무음' },
         { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음) · ✨ 모두 받기 버튼으로 수령 가능한 업적 보상을 보석 합계와 함께 한 번에 받기' }
       ],
     },
@@ -6958,7 +7006,8 @@
       html: '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
             '⭐ 픽업은 <b>80뽑부터 확률 UP(약 8%) · 50:50 픽뚫 · 최대 160뽑 확정</b>으로 한정 캐릭터를 노려요. 80뽑은 확정이 아니라 운이 나쁘면 80뽑을 넘길 수도 있어요.<br>' +
             '몇 뽑째인지는 <b>📊 기록</b>에서 확인하고, 업적은 <b>🏅 업적</b>에서 💎 보상을 받아요.<br>' +
-            'SSS+가 걸리면 <b>0초부터 황금·무지개 전조</b>가 올라오고, <b>9초 터치 오픈</b>을 눌러 카드 뒷면을 직접 까요!'
+            'SSS+가 걸리면 <b>0초부터 황금·무지개 전조</b>가 올라오고, <b>9초 터치 오픈</b>을 눌러 카드 뒷면을 직접 까요!<br>' +
+            '10연차에 <b>SSS+ 2장 이상</b>이나 <b>15뽑 이내 SSS+</b>가 나오면 <b>🔥 비틱!</b> 배지가 뜨고, 1장씩 넘겨 보는 동안엔 <b>은은한 배경음</b>이 이어져요.'
     },
     {
       sel: '#btnStatsNav',
