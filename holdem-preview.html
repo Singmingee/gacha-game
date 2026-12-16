@@ -51,6 +51,7 @@
 <div style="position:fixed;right:10px;top:10px;z-index:999;display:flex;gap:6px">
   <button id="pvWin" type="button" style="font:11px/1 sans-serif;padding:6px 10px;border-radius:8px;border:1px solid #4a7;background:#12341f;color:#bdf">🧪 우승 결과</button>
   <button id="pvLose" type="button" style="font:11px/1 sans-serif;padding:6px 10px;border-radius:8px;border:1px solid #a55;background:#341414;color:#fbb">🧪 패배 결과</button>
+  <button id="pvMobile" type="button" style="font:11px/1 sans-serif;padding:6px 10px;border-radius:8px;border:1px solid #77a;background:#141834;color:#bbf">📱 모바일 390</button>
 </div>
 <script src="https://raw.githubusercontent.com/Singmingee/gacha-game/5c00c5ec59c25adf8b4242bc22553f0e9ce8b916/js/holdem.js"></script>
 <script>
@@ -89,6 +90,15 @@
   }
   document.getElementById('pvWin').addEventListener('click', function () { fakeResult(true); });
   document.getElementById('pvLose').addEventListener('click', function () { fakeResult(false); });
+  document.getElementById('pvMobile').addEventListener('click', function () {
+    var old = document.getElementById('pvFrame');
+    if (old) { old.remove(); return; }
+    var f = document.createElement('iframe');
+    f.id = 'pvFrame';
+    f.src = location.href;
+    f.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:844px;z-index:998;border:2px solid #556;border-radius:18px;background:#070811';
+    document.body.appendChild(f);
+  });
 })();
 </script>
 </body>
