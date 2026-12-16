@@ -309,7 +309,7 @@ img { display: block; max-width: 100%; }
 .card-info i { font-style: normal; font-size: 9.5px; color: color-mix(in srgb, var(--g, #fff) 70%, #cfd5f5); opacity: .95; }
 .card-bar { height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--g, #8b7dff), transparent); opacity: .8; }
 .card-new {
-  position: absolute; left: 8px; bottom: 46px; z-index: 5;
+  position: absolute; left: 8px; bottom: 53px; z-index: 5;
   padding: 2px 6px; border-radius: 5px; font-size: 9px; font-weight: 900; letter-spacing: .06em;
   background: #5ce1b9; color: #05201a; box-shadow: 0 0 12px rgba(92,225,185,.7);
 }
@@ -457,12 +457,13 @@ img { display: block; max-width: 100%; }
 /* ── 결과 화면 ───────────────────────────────────────────────────────── */
 .results {
   position: fixed; inset: 0; z-index: 95; overflow-y: auto;
+  display: flex;
   background: radial-gradient(circle at 50% 0%, rgba(60,40,90,.55), rgba(4,5,12,.96) 55%);
   backdrop-filter: blur(6px);
   padding: clamp(16px, 3vw, 40px) clamp(12px, 3vw, 28px);
 }
 .results[hidden] { display: none; }
-.results-inner { max-width: 1080px; margin: 0 auto; }
+.results-inner { width: 100%; max-width: 1080px; margin: auto; }
 .results-head { text-align: center; margin-bottom: clamp(14px, 2.4vw, 26px); }
 .r-eyebrow { font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .3em; color: #b9a6ff; text-transform: uppercase; }
 .results-head h2 { font-size: clamp(22px, 3.2vw, 34px); font-weight: 900; margin-top: 6px; letter-spacing: -.02em; }
@@ -499,6 +500,7 @@ img { display: block; max-width: 100%; }
   content: ''; position: absolute; inset: -18%; z-index: -1; border-radius: 50%;
   background: radial-gradient(circle, var(--glow), transparent 62%);
   animation: bestGlow 1.6s ease-out both;
+  pointer-events: none;      /* 글로우가 아래 버튼 클릭을 가로채지 않도록 */
 }
 .rcard.flip.best .rcard-inner { animation: bestPop .7s cubic-bezier(.2,1.4,.4,1) .35s both; }
 .results-actions { display: flex; justify-content: center; gap: 10px; margin-top: clamp(16px, 3vw, 30px); flex-wrap: wrap; }
