@@ -103,6 +103,11 @@
     return del('/brags/' + enc(key) + '/' + enc(type) + '/' + enc(uid));
   }
 
+  /* ── customCards (관리자 새 카드 추가) ── */
+  function loadCustomCards() { return get('/customCards'); }
+  function saveCustomCard(id, rec) { return put('/customCards/' + enc(id), rec); }
+  function deleteCustomCard(id) { return del('/customCards/' + enc(id)); }
+
   /* ── codes (충전 코드) ── */
   function loadCodes() { return get('/codes'); }
   function loadCode(code) { return get('/codes/' + enc(code)); }
@@ -119,6 +124,7 @@
     loadRequests: loadRequests, sendRequest: sendRequest, removeRequest: removeRequest,
     loadBrags: loadBrags, addBrag: addBrag, removeBrag: removeBrag,
     setReaction: setReaction, clearReaction: clearReaction,
-    loadCodes: loadCodes, loadCode: loadCode, saveCode: saveCode, patchCode: patchCode, deleteCode: deleteCode
+    loadCodes: loadCodes, loadCode: loadCode, saveCode: saveCode, patchCode: patchCode, deleteCode: deleteCode,
+    loadCustomCards: loadCustomCards, saveCustomCard: saveCustomCard, deleteCustomCard: deleteCustomCard
   };
 })();

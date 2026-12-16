@@ -18,20 +18,21 @@
   var BY_GRADE = {};
   var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
 
-  /* 현재 픽업 카드: 설정값이 SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
+  /* 현재 픽업 카드: 설정값이 (숨김 아닌) SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
   function pickupCard() {
     var ss = BY_GRADE['SSS+'] || [];
-    if (PICKUP_ID && BY_ID[PICKUP_ID] && BY_ID[PICKUP_ID].grade === 'SSS+') return BY_ID[PICKUP_ID];
+    if (PICKUP_ID && BY_ID[PICKUP_ID] && !BY_ID[PICKUP_ID].deleted && BY_ID[PICKUP_ID].grade === 'SSS+') return BY_ID[PICKUP_ID];
     var f = ss.filter(function (c) { return c.featured; });
     return f.length ? f[0] : (ss[0] || null);
   }
 
-  /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 시 호출) */
+  /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 · 카드 추가/숨김 시 호출) */
   function rebuild() {
     BY_ID = {};
     POOL.forEach(function (c) { BY_ID[c.id] = c; });
     BY_GRADE = {};
-    ORDER.forEach(function (g) { BY_GRADE[g] = POOL.filter(function (c) { return c.grade === g; }); });
+    var act = POOL.filter(function (c) { return !c.deleted; });
+    ORDER.forEach(function (g) { BY_GRADE[g] = act.filter(function (c) { return c.grade === g; }); });
     var pc = pickupCard();
     PICKUP_ID = pc ? pc.id : null;
     POOL.forEach(function (c) { c.featured = !!(pc && c.id === pc.id); });
@@ -141,10 +142,12 @@
     if (!list || !list.length) return null;
     return list[Math.floor(rng() * list.length) % list.length];
   }
-  /* 등급에 카드가 없으면(관리자 편집 등) 전체 풀에서 안전하게 선택 */
+  /* 등급에 카드가 없으면(관리자 편집 등) 활동 중인 전체 풀에서 안전하게 선택 */
   function gradeList(grade) {
     var list = BY_GRADE[grade];
-    return (list && list.length) ? list : POOL;
+    if (list && list.length) return list;
+    var act = POOL.filter(function (c) { return !c.deleted; });
+    return act.length ? act : POOL;
   }
 
   function rollGrade(pity, rng) {
@@ -308,12 +311,15 @@
     var offrateCount = hasAgg ? agg.offrate : list.filter(function (e) { return !e.featured; }).length;
     var pityCount = hasAgg ? agg.pity : list.filter(function (e) { return e.fromPity; }).length;
 
-    var ownedCount = Object.keys(state.owned || {}).length;
+    var ownedCount = 0;
     var perGrade = {};
+    var totalCards = 0;
     ORDER.forEach(function (g) {
       var total = BY_GRADE[g].length;
       var own = BY_GRADE[g].filter(function (c) { return (state.owned || {})[c.id]; }).length;
       perGrade[g] = { owned: own, total: total };
+      ownedCount += own;
+      totalCards += total;
     });
 
     return {
@@ -330,7 +336,7 @@
       fiftyFiftyWins: fiftyWins,
       fiftyFiftyRate: fiftyAttempts ? fiftyWins / fiftyAttempts : 0,
       ownedCount: ownedCount,
-      totalCards: POOL.length,
+      totalCards: totalCards,
       perGrade: perGrade,
       currentPity: state.pity,
       guaranteed: !!state.guaranteed
@@ -344,7 +350,7 @@
     var owned = (state && state.owned) || {};
     var best = null;
     POOL.forEach(function (c) {
-      if (!owned[c.id]) return;
+      if (!owned[c.id] || c.deleted) return;
       if (!best) { best = c; return; }
       var d = ORDER.indexOf(c.grade) - ORDER.indexOf(best.grade);
       if (d > 0 || (d === 0 && c.featured && !best.featured)) best = c;
@@ -355,7 +361,7 @@
   /** 대표 아이템 카드: 사용자가 지정한 카드(보유 중일 때) 또는 자동 최고 등급 카드 */
   function representativeCard(state) {
     var owned = (state && state.owned) || {};
-    if (state && state.representative && owned[state.representative] && BY_ID[state.representative]) {
+    if (state && state.representative && owned[state.representative] && BY_ID[state.representative] && !BY_ID[state.representative].deleted) {
       return BY_ID[state.representative];
     }
     return autoBestCard(state);

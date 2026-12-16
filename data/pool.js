@@ -81,47 +81,119 @@
     note: 'SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.'
   };
 
-  /* ── 카드 풀 (19장) ──────────────────────────────────────────────────────
-   *  실제 사진 카드 15장이 주인공:
-   *    E·D·C 각 2장 · A 5장 · S 1장 · SSS 1장 · SSS+ 2장(픽업 1 + 상시 1)
-   *  B · SS 는 사진이 아직 없는 자리(플레이스홀더) 카드 2장씩.
+  /* ── 카드 풀 (91장 — 전부 실제 사진/영상 카드, 플레이스홀더 없음) ─────────────
+   *  기존 지정 15장 + 추가 76장 = 91장
+   *    SSS+ 2 (픽업 1 + 상시 1) · SSS 5 · SS 6 · S 9 · A 15 · B 12 · C 14 · D 14 · E 14
+   *  관리자(👑 Singmingee)는 /gacha/cardOverrides · /gacha/customCards 로 언제든 수정 가능
    * -------------------------------------------------------------------- */
   global.CARD_POOL = [
-    /* SSS+ · 2장 (픽업 1 + 상시 1) */
-    { id: 'sssp_01', name: '안경 쓴 천재 마법사', title: '황태자가 되기 싫습니다', grade: 'SSS+', featured: true,  img: 'assets/cards/sssp_01.jpg' },
-    { id: 'sssp_02', name: '북부대공의 반려용',   title: '되기로 했습니다',         grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
+    /* SSS+ · 2장 */
+    { id: 'sssp_01', name: '안경 쓴 천재 마법사', title: '황태자가 되기 싫습니다', grade: 'SSS+', featured: true , img: 'assets/cards/sssp_01.jpg' },
+    { id: 'sssp_02', name: '북부대공의 반려용', title: '되기로 했습니다', grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
 
-    /* SSS · 1장 */
-    { id: 'sss_01',  name: '황태자 전하',         title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },
+    /* SSS · 5장 */
+    { id: 'sss_01', name: '황태자 전하', title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },
+    { id: 'sss_02', name: '천둥 드러머', title: '드럼스틱이 번개를 부른다', grade: 'SSS', featured: false, img: 'assets/cards/sss_02.jpg', fit: 'contain' },
+    { id: 'sss_03', name: '광대 승천 각도', title: '자신감 하늘 높이', grade: 'SSS', featured: false, img: 'assets/cards/sss_03.jpg', fit: 'contain' },
+    { id: 'sss_04', name: '캠퍼스의 시선', title: '모두를 내려다보는 눈빛', grade: 'SSS', featured: false, img: 'assets/cards/sss_04.jpg', fit: 'contain' },
+    { id: 'sss_05', name: '쌍둥이의 유혹', title: '두 배로 다가온다', grade: 'SSS', featured: false, img: 'assets/cards/sss_05.jpg', fit: 'contain' },
 
-    /* SS · 2장 (사진 대기) */
-    { id: 'ss_01',   name: '시엘',                title: '창공의 사수',            grade: 'SS', featured: false, img: null },
-    { id: 'ss_02',   name: '라피스',              title: '청염의 검객',            grade: 'SS', featured: false, img: null },
+    /* SS · 6장 */
+    { id: 'ss_01', name: '레드 카펫 놀람', title: '조명 아래 주인공', grade: 'SS', featured: false, img: 'assets/cards/ss_01.jpg' },
+    { id: 'ss_02', name: '사복의 완성', title: '교복 벗고 갈아입는 순간', grade: 'SS', featured: false, img: 'assets/cards/ss_02.jpg' },
+    { id: 'ss_03', name: '물음표의 사복', title: '오늘 내 옷 어때?', grade: 'SS', featured: false, img: 'assets/cards/ss_03.jpg', fit: 'contain' },
+    { id: 'ss_04', name: '버스 위의 변신', title: '가발 하나로 두 사람', grade: 'SS', featured: false, img: 'assets/cards/ss_04.jpg' },
+    { id: 'ss_05', name: '셀카 장인', title: '각도는 내가 정한다', grade: 'SS', featured: false, img: 'assets/cards/ss_05.jpg' },
+    { id: 'ss_06', name: '교실의 드라마틱', title: '의자에 기대서 인생 한숨', grade: 'SS', featured: false, img: 'assets/cards/ss_06.jpg', fit: 'contain' },
 
-    /* S · 1장 */
-    { id: 's_01',    name: '쓰레기라도 괜찮아 · 스페셜', title: '스페셜 에디션으로 다시 태어나다', grade: 'S', featured: false, img: 'assets/cards/s_01.jpg' },
+    /* S · 9장 */
+    { id: 's_01', name: '쓰레기라도 괜찮아 · 스페셜', title: '스페셜 에디션으로 다시 태어나다', grade: 'S', featured: false, img: 'assets/cards/s_01.jpg' },
+    { id: 's_02', name: '교실의 변신왕', title: '오늘의 컨셉은 긴 머리', grade: 'S', featured: false, img: 'assets/cards/s_02.jpg', fit: 'contain' },
+    { id: 's_03', name: '하늘 아래 모자 소년', title: '오늘의 날씨는 최고', grade: 'S', featured: false, img: 'assets/cards/s_03.jpg' },
+    { id: 's_04', name: '창가의 수업 시간', title: '조용히 흐르는 오후', grade: 'S', featured: false, img: 'assets/cards/s_04.jpg', fit: 'contain' },
+    { id: 's_05', name: '오후의 교실', title: '잠시 멍 때려도 괜찮아', grade: 'S', featured: false, img: 'assets/cards/s_05.jpg', fit: 'contain' },
+    { id: 's_06', name: '만화 속 주인공', title: '현실에 그린 이펙트', grade: 'S', featured: false, img: 'assets/cards/s_06.jpg' },
+    { id: 's_07', name: '운동장의 청춘', title: '하늘 높이 웃어 보자', grade: 'S', featured: false, img: 'assets/cards/s_07.jpg' },
+    { id: 's_08', name: '벚꽃 브이', title: '봄바람과 함께 브이', grade: 'S', featured: false, img: 'assets/cards/s_08.jpg' },
+    { id: 's_09', name: '파란 불빛 감탄', title: '와아— 빛나는 밤', grade: 'S', featured: false, img: 'assets/cards/s_09.jpg' },
 
-    /* A · 5장 */
-    { id: 'a_01',    name: '신데렐라 피규어',     title: '유리 구두는 내 차지',      grade: 'A', featured: false, img: 'assets/cards/a_01.jpg', fit: 'contain' },
-    { id: 'a_02',    name: '쓰레기라도 괜찮아',   title: '그래도 너는 괜찮아',      grade: 'A', featured: false, img: 'assets/cards/a_02.jpg' },
-    { id: 'a_03',    name: '교실의 따봉',         title: '오늘도 최고로 인정!',      grade: 'A', featured: false, img: 'assets/cards/a_03.jpg', fit: 'contain' },
-    { id: 'a_04',    name: '화남의 턱',           title: '각도가 곧 분노다',        grade: 'A', featured: false, img: 'assets/cards/a_04.jpg', fit: 'contain' },
-    { id: 'a_05',    name: '만화경 헤드셋',       title: '세상이 예술로 보이는 이유', grade: 'A', featured: false, img: 'assets/cards/a_05.jpg', fit: 'contain' },
+    /* A · 15장 */
+    { id: 'a_01', name: '신데렐라 피규어', title: '유리 구두는 내 차지', grade: 'A', featured: false, img: 'assets/cards/a_01.jpg', fit: 'contain' },
+    { id: 'a_02', name: '쓰레기라도 괜찮아', title: '그래도 너는 괜찮아', grade: 'A', featured: false, img: 'assets/cards/a_02.jpg' },
+    { id: 'a_03', name: '교실의 따봉', title: '오늘도 최고로 인정!', grade: 'A', featured: false, img: 'assets/cards/a_03.jpg', fit: 'contain' },
+    { id: 'a_04', name: '화남의 턱', title: '각도가 곧 분노다', grade: 'A', featured: false, img: 'assets/cards/a_04.jpg', fit: 'contain' },
+    { id: 'a_05', name: '만화경 헤드셋', title: '세상이 예술로 보이는 이유', grade: 'A', featured: false, img: 'assets/cards/a_05.jpg', fit: 'contain' },
+    { id: 'a_06', name: '드럼스틱 준비 운동', title: '체육 시간의 시작', grade: 'A', featured: false, img: 'assets/cards/a_06.jpg', fit: 'contain' },
+    { id: 'a_07', name: '활짝 웃음 보너스', title: '오늘의 행복 두 배', grade: 'A', featured: false, img: 'assets/cards/a_07.jpg', fit: 'contain' },
+    { id: 'a_08', name: '드럼스틱 인중 3호', title: '3대 밸런스 대회 우승', grade: 'A', featured: false, img: 'assets/cards/a_08.jpg', fit: 'contain' },
+    { id: 'a_09', name: '말간 안경 후드', title: '교실 최강 집중력', grade: 'A', featured: false, img: 'assets/cards/a_09.jpg' },
+    { id: 'a_10', name: '교실의 모험가', title: '무슨 일이든 일단 재밌게', grade: 'A', featured: false, img: 'assets/cards/a_10.jpg', fit: 'contain' },
+    { id: 'a_11', name: '교실 동아리', title: '함께라서 더 즐거워', grade: 'A', featured: false, img: 'assets/cards/a_11.jpg' },
+    { id: 'a_12', name: '신문 홍보 대사', title: '이 기사 한 번 읽어 보세요', grade: 'A', featured: false, img: 'assets/cards/a_12.jpg', fit: 'contain' },
+    { id: 'a_13', name: '후드 속의 꿈', title: '수업 중 우주 여행', grade: 'A', featured: false, img: 'assets/cards/a_13.jpg' },
+    { id: 'a_14', name: '흔들린 웃음', title: '초점보다 웃음이 먼저', grade: 'A', featured: false, img: 'assets/cards/a_14.jpg', fit: 'contain' },
+    { id: 'a_15', name: '흔들린 웃음 · 리프라이즈', title: '다시 찍어도 웃음은 그대로', grade: 'A', featured: false, img: 'assets/cards/a_15.jpg', fit: 'contain' },
 
-    /* B · 2장 (사진 대기) */
-    { id: 'b_01',    name: '도윤',                title: '신참 기사',              grade: 'B', featured: false, img: null },
-    { id: 'b_02',    name: '세라',                title: '마을의 성직자',          grade: 'B', featured: false, img: null },
+    /* B · 12장 */
+    { id: 'b_01', name: '눈맞춤 직캠', title: '화질이 아쉬운 순간', grade: 'B', featured: false, img: 'assets/cards/b_01.jpg', fit: 'contain' },
+    { id: 'b_02', name: '정면 무표정', title: '무보정 일반인 각도', grade: 'B', featured: false, img: 'assets/cards/b_02.jpg', fit: 'contain' },
+    { id: 'b_03', name: '천장 보고 놀란 사람', title: '위에서 뭐가 보여?', grade: 'B', featured: false, img: 'assets/cards/b_03.jpg', fit: 'contain' },
+    { id: 'b_04', name: '오리 입술 각도', title: '위에서 찍으면 다 이렇다', grade: 'B', featured: false, img: 'assets/cards/b_04.jpg', fit: 'contain' },
+    { id: 'b_05', name: '트레이닝복 함박웃음', title: '웃음만큼은 진심', grade: 'B', featured: false, img: 'assets/cards/b_05.jpg', fit: 'contain' },
+    { id: 'b_06', name: '드럼스틱 인중 2호', title: '교복 입고도 밸런스 장인', grade: 'B', featured: false, img: 'assets/cards/b_06.jpg', fit: 'contain' },
+    { id: 'b_07', name: '의자에 털썩', title: '편한 게 최고의 자세', grade: 'B', featured: false, img: 'assets/cards/b_07.jpg', fit: 'contain' },
+    { id: 'b_08', name: '헉! 사이드', title: '뒤에서 누가 부를 때', grade: 'B', featured: false, img: 'assets/cards/b_08.jpg' },
+    { id: 'b_09', name: '하기 싫은 사람', title: '나 잘했지? 칠판 앞에서', grade: 'B', featured: false, img: 'assets/cards/b_09.jpg', fit: 'contain' },
+    { id: 'b_10', name: '헤드폰 게이머', title: '한 판만 더 하면 돼', grade: 'B', featured: false, img: 'assets/cards/b_10.jpg', fit: 'contain' },
+    { id: 'b_11', name: '보드에 기대 하', title: '무념무상 한 글자', grade: 'B', featured: false, img: 'assets/cards/b_11.jpg', fit: 'contain' },
+    { id: 'b_12', name: '교실 옆태', title: '친구들 사이에서 피식', grade: 'B', featured: false, img: 'assets/cards/b_12.jpg' },
 
-    /* C · 2장 */
-    { id: 'c_01',    name: '안경 왜곡 렌즈',      title: '세상이 두 배로 웃겨 보여', grade: 'C', featured: false, img: 'assets/cards/c_01.jpg', fit: 'contain' },
-    { id: 'c_02',    name: '거울 대칭 모은 눈',   title: '왼쪽도 오른쪽도 나',      grade: 'C', featured: false, img: 'assets/cards/c_02.jpg', fit: 'contain' },
+    /* C · 14장 */
+    { id: 'c_01', name: '안경 왜곡 렌즈', title: '세상이 두 배로 웃겨 보여', grade: 'C', featured: false, img: 'assets/cards/c_01.jpg', fit: 'contain' },
+    { id: 'c_02', name: '거울 대칭 모은 눈', title: '왼쪽도 오른쪽도 나', grade: 'C', featured: false, img: 'assets/cards/c_02.jpg', fit: 'contain' },
+    { id: 'c_03', name: '버스 위의 여신', title: '머리 만지는 시크 포즈', grade: 'C', featured: false, img: 'assets/cards/c_03.jpg' },
+    { id: 'c_04', name: '버스 위의 시선', title: '창밖을 바라보는 듯', grade: 'C', featured: false, img: 'assets/cards/c_04.jpg' },
+    { id: 'c_05', name: '달러 선글라스', title: '돈을 보는 안목', grade: 'C', featured: false, img: 'assets/cards/c_05.jpg' },
+    { id: 'c_06', name: '볼따구 잡기', title: '탱글함은 인정', grade: 'C', featured: false, img: 'assets/cards/c_06.jpg', fit: 'contain' },
+    { id: 'c_07', name: '위에서 내려다봄', title: '도도함 200% 업그레이드', grade: 'C', featured: false, img: 'assets/cards/c_07.jpg', fit: 'contain' },
+    { id: 'c_08', name: '트레이닝복 미소', title: '오늘도 무난하게 멋짐', grade: 'C', featured: false, img: 'assets/cards/c_08.jpg', fit: 'contain' },
+    { id: 'c_09', name: '옅은 미소', title: '기분 좋은 날의 표정', grade: 'C', featured: false, img: 'assets/cards/c_09.jpg', fit: 'contain' },
+    { id: 'c_10', name: '내려다보는 새침', title: '천장을 등지고 서 있다', grade: 'C', featured: false, img: 'assets/cards/c_10.jpg', fit: 'contain' },
+    { id: 'c_11', name: '진지한 옆태', title: '노트북에 집중한 순간', grade: 'C', featured: false, img: 'assets/cards/c_11.jpg', fit: 'contain' },
+    { id: 'c_12', name: '턱 괴고 생각 중', title: '오늘 점심 뭐 먹지', grade: 'C', featured: false, img: 'assets/cards/c_12.jpg' },
+    { id: 'c_13', name: '회색 후드의 숙연함', title: '아무 생각 안 하고 싶은 날', grade: 'C', featured: false, img: 'assets/cards/c_13.jpg', fit: 'contain' },
+    { id: 'c_14', name: '폰 보는 옆모습', title: '화면 속 세상이 더 좋아', grade: 'C', featured: false, img: 'assets/cards/c_14.jpg' },
 
-    /* D · 2장 */
-    { id: 'd_01',    name: '안경 활짝 미소',      title: '오늘의 행복 게이지 풀충전', grade: 'D', featured: false, img: 'assets/cards/d_01.jpg' },
-    { id: 'd_02',    name: '드럼스틱 인중 밸런서', title: '인중 위 1g의 집중력',      grade: 'D', featured: false, img: 'assets/cards/d_02.jpg', fit: 'contain' },
+    /* D · 14장 */
+    { id: 'd_01', name: '안경 활짝 미소', title: '오늘의 행복 게이지 풀충전', grade: 'D', featured: false, img: 'assets/cards/d_01.jpg' },
+    { id: 'd_02', name: '드럼스틱 인중 밸런서', title: '인중 위 1g의 집중력', grade: 'D', featured: false, img: 'assets/cards/d_02.jpg', fit: 'contain' },
+    { id: 'd_03', name: '보라빛 놀람', title: '어? 진짜?', grade: 'D', featured: false, img: 'assets/cards/d_03.jpg' },
+    { id: 'd_04', name: '보라빛 눈치', title: '옆에서 슬쩍 관찰 중', grade: 'D', featured: false, img: 'assets/cards/d_04.jpg' },
+    { id: 'd_05', name: '손가락 틈 관찰자', title: '숨바꼭질은 아직 안 끝났어', grade: 'D', featured: false, img: 'assets/cards/d_05.jpg' },
+    { id: 'd_06', name: '버스 등원 꿀잠', title: '깨우지 마세요', grade: 'D', featured: false, img: 'assets/cards/d_06.jpg' },
+    { id: 'd_07', name: '물음표 사복', title: '뭐지? 이게 맞나?', grade: 'D', featured: false, img: 'assets/cards/d_07.jpg', fit: 'contain' },
+    { id: 'd_08', name: '책상에 기대서 우?', title: '수업 끝나면 저도 꿀잠', grade: 'D', featured: false, img: 'assets/cards/d_08.jpg', fit: 'contain' },
+    { id: 'd_09', name: '헛웃음 그린 보드', title: "그냥 '하' 하고 웃었다", grade: 'D', featured: false, img: 'assets/cards/d_09.jpg', fit: 'contain' },
+    { id: 'd_10', name: '왜? 대형 문진표', title: '얼굴에 크게 적힌 의문', grade: 'D', featured: false, img: 'assets/cards/d_10.jpg', fit: 'contain' },
+    { id: 'd_11', name: '눈물 젖은 책상', title: 'ㅠㅠㅠㅠㅠ...', grade: 'D', featured: false, img: 'assets/cards/d_11.jpg', fit: 'contain' },
+    { id: 'd_12', name: '배에서 크르릉', title: '출출함은 숨길 수 없다', grade: 'D', featured: false, img: 'assets/cards/d_12.jpg' },
+    { id: 'd_13', name: '픽셀 선글라스', title: '해상도가 낮아진 안경', grade: 'D', featured: false, img: 'assets/cards/d_13.jpg' },
+    { id: 'd_14', name: '새침한 둥근 안경', title: '삐진 듯 아닌 듯', grade: 'D', featured: false, img: 'assets/cards/d_14.jpg', fit: 'contain' },
 
-    /* E · 2장 */
-    { id: 'e_01',    name: '책상 수면 마스터',    title: '꿈속에서도 숙제 중',      grade: 'E', featured: false, img: 'assets/cards/e_01.jpg', fit: 'contain' },
-    { id: 'e_02',    name: '외계인 대두',         title: '지구 정복은 내일부터',    grade: 'E', featured: false, img: 'assets/cards/e_02.jpg', fit: 'contain' }
+    /* E · 14장 */
+    { id: 'e_01', name: '책상 수면 마스터', title: '꿈속에서도 숙제 중', grade: 'E', featured: false, img: 'assets/cards/e_01.jpg', fit: 'contain' },
+    { id: 'e_02', name: '외계인 대두', title: '지구 정복은 내일부터', grade: 'E', featured: false, img: 'assets/cards/e_02.jpg', fit: 'contain' },
+    { id: 'e_03', name: '눈알 클로즈업', title: '코앞에서 지켜보는 중', grade: 'E', featured: false, img: 'assets/cards/e_03.jpg', fit: 'contain' },
+    { id: 'e_04', name: '흔들린 트레이닝복', title: '빛의 속도로 지나감', grade: 'E', featured: false, img: 'assets/cards/e_04.jpg', fit: 'contain' },
+    { id: 'e_05', name: '이빨 활짝', title: '치과 가기 직전 표정', grade: 'E', featured: false, img: 'assets/cards/e_05.jpg', fit: 'contain' },
+    { id: 'e_06', name: '입에 손가락', title: '뭐라도 물고 있어야', grade: 'E', featured: false, img: 'assets/cards/e_06.jpg', fit: 'contain' },
+    { id: 'e_07', name: '너 지목됐어', title: '손가락 하나로 충분해', grade: 'E', featured: false, img: 'assets/cards/e_07.jpg', fit: 'contain' },
+    { id: 'e_08', name: '옆모습 반쪽', title: '화면 밖은 상상에 맡겨', grade: 'E', featured: false, img: 'assets/cards/e_08.jpg', fit: 'contain' },
+    { id: 'e_09', name: '뭔가 가린 눈', title: '초점은 어디로 갔나', grade: 'E', featured: false, img: 'assets/cards/e_09.jpg', fit: 'contain' },
+    { id: 'e_10', name: '초근접 안구', title: '눈동자 속 우주 관측', grade: 'E', featured: false, img: 'assets/cards/e_10.jpg', fit: 'contain' },
+    { id: 'e_11', name: '천장 명상 중', title: '잠시 명상 후 돌아옵니다', grade: 'E', featured: false, img: 'assets/cards/e_11.jpg', fit: 'contain' },
+    { id: 'e_12', name: '혀 내밀기 대장', title: '카메라와의 거리 0cm', grade: 'E', featured: false, img: 'assets/cards/e_12.jpg' },
+    { id: 'e_13', name: '메롱 안경', title: '장난기 한 스푼', grade: 'E', featured: false, img: 'assets/cards/e_13.jpg', fit: 'contain' },
+    { id: 'e_14', name: '삐죽 입술', title: '볼매력 폭발 직전', grade: 'E', featured: false, img: 'assets/cards/e_14.jpg', fit: 'contain' }
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
