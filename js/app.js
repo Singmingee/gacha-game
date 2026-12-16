@@ -1924,7 +1924,7 @@
 
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
-    box.classList.remove('is-crack', 'is-flash', 'is-card', 'is-ready', 'is-out');
+    box.classList.remove('is-crack', 'is-suspense', 'is-flash', 'is-card', 'is-ready', 'is-out');
     void box.offsetWidth;
     box.classList.add('is-crack');
     wrap.classList.add('is-locked');
@@ -1935,21 +1935,30 @@
     }
     startSsspFx();
 
+    /* ⏱ 연출 타임라인 (약 3.3초)
+       0.0 ~ 1.3s  암전 + 차원 균열 · 빛줄기 쇄도        → "SSS+ 떴다!!"
+       1.3 ~ 3.1s  정체 숨긴 프리즘 실루엣 맥동+격렬한 떨림 → "제발 픽뚫이 아니길…"
+       3.1 ~ 3.4s  화이트·골드 폭발 + 카드 정체 공개      → "떴다!!" */
     var reduce = reducedMotion();
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow) return;
+      box.classList.add('is-suspense');
+    }, reduce ? 150 : 1300));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow) return;
       box.classList.add('is-flash');
-    }, reduce ? 220 : 1120));
+      startSsspFx();                 // 폭발 순간 파티클 재발사
+    }, reduce ? 260 : 3120));
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow) return;
       box.classList.add('is-card');
-    }, reduce ? 380 : 1400));
+    }, reduce ? 400 : 3320));
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow) return;
       box.classList.add('is-ready');
       var go = $('#scGo');
       if (go) { try { go.focus({ preventScroll: true }); } catch (e) {} }
-    }, reduce ? 700 : 2500));
+    }, reduce ? 760 : 4150));
   }
 
   /**
@@ -1969,7 +1978,7 @@
       stopSsspFx();
       box.hidden = true;
       box.setAttribute('aria-hidden', 'true');
-      box.classList.remove('is-out', 'is-crack', 'is-flash', 'is-card', 'is-ready');
+      box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-flash', 'is-card', 'is-ready');
       $('#results').classList.remove('is-cinema');
       c.wrap.classList.remove('is-locked');
       if (opts.hard || !revealState) return;
