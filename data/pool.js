@@ -38,17 +38,16 @@
 
   /* ── 등급별 기본 확률 (%) — 합계 100 ─────────────────────────────────── */
   global.RATES = [
-    { grade: 'SSS+', rate: 0.3, desc: '최고 등급 · 픽업/픽뚫 50:50 대상' },
-    { grade: 'SSS',  rate: 1.0, desc: '전설' },
-    { grade: 'SS',   rate: 3.2, desc: '각성' },
-    { grade: 'S',    rate: 6.5, desc: '초월' },
-    { grade: 'A',    rate: 15.0, desc: '특급' },
-    { grade: 'B',    rate: 22.0, desc: '상급' },
-    { grade: 'C',    rate: 26.0, desc: '중급' },
-    { grade: 'D',    rate: 18.0, desc: '하급' },
-    { grade: 'E',    rate: 8.0, desc: '이물' }
+    { grade: 'SSS+', rate: 0.3,  desc: '최고 등급 · 픽업/픽뚫 50:50 대상' },
+    { grade: 'SSS',  rate: 0.4,  desc: '전설' },
+    { grade: 'SS',   rate: 0.9,  desc: '각성' },
+    { grade: 'S',    rate: 2.0,  desc: '초월' },
+    { grade: 'A',    rate: 10.4, desc: '특급' },
+    { grade: 'B',    rate: 0.0,  desc: '상급 · 카드 0장(현재 0% — 비활성)' },
+    { grade: 'C',    rate: 24.0, desc: '중급' },
+    { grade: 'D',    rate: 30.0, desc: '하급' },
+    { grade: 'E',    rate: 32.0, desc: '이물' }
   ];
-
   /* ── 게임 규칙 · 재화 설정 ───────────────────────────────────────────── */
   global.GAME_CONFIG = {
     hardPity: 80,          // 80뽑 천장(반천장) : 80회째 SSS+ 확정

@@ -854,7 +854,7 @@
     var rows = E.rateTable().map(function (r) {
       var meta = r.meta;
       var cardCount = (E.BY_GRADE[r.grade] || []).length;
-      var desc = r.desc + (cardCount ? '' : ' · 현재 카드 0장 → 당첨 시 다른 활성 등급으로 대체');
+      var desc = r.desc + (cardCount ? '' : (r.rate > 0 ? ' · 현재 카드 0장 → 당첨 시 다른 활성 등급으로 대체' : ''));
       return '<div class="rate-row ' + gradeClass(r.grade) + '" style="--g:' + meta.color + '">' +
         '<span class="gchip">' + r.grade + '</span>' +
         '<span class="rdesc">' + desc + '</span>' +
