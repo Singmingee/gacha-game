@@ -4477,9 +4477,15 @@
       '</div>' +
       '<h3 class="sub-h">받은 친구 요청 <span class="cnt-pill">' + inc.length + '</span></h3>' +
       '<div class="req-list">' + incHtml + '</div>' +
+      '<div id="friendInvites"></div>' +
       (outg.length ? '<h3 class="sub-h">보낸 친구 요청 <span class="cnt-pill">' + outg.length + '</span></h3><div class="req-list">' + outgHtml + '</div>' : '') +
       '<h3 class="sub-h">내 친구 <span class="cnt-pill">' + friends.length + '명</span></h3>' +
       '<div class="friend-list">' + friendsHtml + '</div>';
+
+    /* ⚔️ 받은 대결 초대 — 창을 닫았어도 여기서 다시 수락할 수 있어요 */
+    if (window.GachaPvp && GachaPvp.renderInvitesInto) {
+      GachaPvp.renderInvitesInto($('#friendInvites', body), function () { refreshModal(); });
+    }
 
     var form = $('#addFriendForm', body);
     form.addEventListener('submit', function (ev) {

@@ -1064,8 +1064,67 @@
   }
   function teardown() {
     stopDuelPoll();
+    /* ⏳ 수락 대기를 기다리지 않고 창을 닫으면 신청을 자동 취소 (유령 초대 방지) */
+    if (P.duel && P.duel.status === 'pending' && P.side === 'host') {
+      var d = P.duel;
+      P.duel = null;
+      patch(ROOT + '/' + d.id, { status: 'canceled', updated: Date.now() }).catch(function () {});
+      del(INBOX + '/' + d.guestId + '/' + d.id).catch(function () {});
+    }
     P.mounted = false;
     body = null;
+  }
+
+  /* ── 친구 창의 「받은 대결 초대」 목록 ──────────────────────────────── */
+  function pendingInvites() {
+    if (!B || !B.me()) return Promise.resolve([]);
+    var me = B.me().id;
+    return get(INBOX + '/' + me).then(function (map) {
+      var arr = Object.keys(map || {}).map(function (k) { return map[k] || {}; })
+        .filter(function (x) { return x && x.duelId && Date.now() - (x.t || 0) < INVITE_TTL; })
+        .sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+      return Promise.all(arr.map(function (ptr) {
+        return get(ROOT + '/' + ptr.duelId).then(function (d) {
+          return (d && d.status === 'pending') ? d : null;
+        }, function () { return null; });
+      })).then(function (list) {
+        return list.filter(function (x) { return !!x; });
+      });
+    }, function () { return []; });
+  }
+  /** 친구 모달 안의 초대 목록을 그리고, 수락하면 초대 창을 띄웁니다 */
+  function renderInvitesInto(host, onChanged) {
+    if (!host) return;
+    pendingInvites().then(function (list) {
+      if (!list.length) { host.innerHTML = ''; return; }
+      host.innerHTML = '<h3 class="sub-h">⚔️ 받은 대결 초대 <span class="cnt-pill">' + list.length + '</span></h3>' +
+        '<div class="pv-invite-list">' + list.map(function (d) {
+          var h = d.host || {};
+          return '<div class="pv-invite-item">' +
+            '<span class="avatar">' + esc((d.hostNick || '?').slice(0, 1)) + '</span>' +
+            '<div class="pv-invite-body"><b>@' + esc(d.hostId) + '</b>' +
+              '<i>' + esc(h.grade || '') + ' ' + esc(h.name || '') + (h.enhance ? ' · ⚡+' + h.enhance : '') + '</i></div>' +
+            '<button class="solid-btn sm" data-pv-accept="' + esc(d.id) + '" type="button">수락</button>' +
+            '<button class="ghost-btn sm" data-pv-decline="' + esc(d.id) + '" type="button">거절</button>' +
+          '</div>';
+        }).join('') + '</div>';
+      host.querySelectorAll('[data-pv-accept]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-pv-accept');
+          var d = list.filter(function (x) { return x.id === id; })[0];
+          if (d) showInvite(d);
+        });
+      });
+      host.querySelectorAll('[data-pv-decline]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-pv-decline');
+          var d = list.filter(function (x) { return x.id === id; })[0];
+          if (!d) return;
+          decline(d);
+          if (onChanged) setTimeout(onChanged, 600);
+        });
+      });
+    });
   }
 
   window.GachaPvp = {
@@ -1073,6 +1132,8 @@
     onLogin: onLogin, onLogout: onLogout, teardown: teardown,
     isMounted: function () { return P.mounted; },
     pollInbox: pollInbox,
+    pendingInvites: pendingInvites,
+    renderInvitesInto: renderInvitesInto,
     state: function () { return P; },
     bridge: function (b) { B = b; }
   };
