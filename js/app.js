@@ -723,7 +723,8 @@
         if (!pick) { pick = rerunList[0]; if (E.setSupporterRerunPick) E.setSupporterRerunPick(state, pick.id); }
       }
     } else {
-      pick = (E.supporterPickup && E.supporterPickup()) || list[0] || null;
+      var byCfg = supporterPickupId ? (E.supporterById ? E.supporterById(supporterPickupId) : null) : null;
+      pick = byCfg || (E.supporterPickup && E.supporterPickup()) || list[0] || null;
     }
     if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isRerun ? 'SUPPORTER RERUN · 광추 복각' : 'DESTINY SUPPORTER · 광추 픽업');
     if (!list.length || !pick) {
@@ -742,22 +743,36 @@
     titleEl.textContent = pick.name;
     titleEl.classList.toggle('long', pick.name.length > 8);
     $('#bannerSub').textContent = (pick.sub || supTargetLabel(pick)) + ' — ' + pick.grade + (isRerun ? ' RERUN' : ' PICK UP');
-    niText($('#bannerNote'), isRerun
-      ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 파트너를 눌러 대상을 바꿀 수 있어요 · 그 아래 등급은 일반 카드'
-      : 'SSS+ 등장 시에만 파트너 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드');
+    var bch = pick.bonus || {};
+    var statLine = [];
+    if (bch.hp) statLine.push('HP +' + fmt(bch.hp));
+    if (bch.atk) statLine.push('공격 +' + fmt(bch.atk));
+    if (bch.def) statLine.push('방어 +' + fmt(bch.def));
+    niText($('#bannerNote'), (statLine.length ? '장착 보너스 ' + statLine.join(' · ') + ' — ' : '') +
+      (pick.effect ? pick.effect + ' — ' : '') +
+      (isRerun
+        ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 파트너를 눌러 대상을 바꿀 수 있어요'
+        : 'SSS+ 등장 시에만 파트너 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드'));
     var hasOffSup = list.some(function (x) { return x.offBanner !== false; });
     if (factsEl) factsEl.innerHTML =
       '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '파트너 픽업') + '</span></li>' +
       '<li><b>' + (hasOffSup ? '25' : '0') + '<span>%</span></b><span>픽뚫(상시)</span></li>' +
       '<li><b>' + fmt(CFG.hardPity) + '</b><span>뽑 확정</span></li>';
     if (hero) {
-      hero.innerHTML = '<div class="sup-hero">' + supArtHtml(pick, 'sup-hero-art') +
-        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</b>' +
-        supBonusChips(pick.bonus, 'hero') +
-        (pick.effect ? '<p class="sup-hero-effect">' + ico('warp') + ' ' + esc(pick.effect) + '</p>' : '') +
-      '</div>';
+      /* 메인 픽업과 똑같이 — 같은 카드 컴포넌트(buildCard 계열)를 오른쪽 아트 자리에 그립니다 */
+      hero.innerHTML = '';
+      var sc = {};
+      Object.keys(pick).forEach(function (k) { sc[k] = pick[k]; });
+      sc.__supporter = true;
+      sc.title = sc.sub || '';
+      hero.appendChild(buildCard(sc, {}));
+      var rib = document.createElement('b');
+      rib.className = 'rr-ribbon';
+      rib.innerHTML = isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너';
+      hero.appendChild(rib);
     }
     renderSupporterPickRow(isRerun ? rerunList : [], pick);
+    if (!isRerun) { var rpX = $('#rerunPickRow'); if (rpX) { rpX.hidden = true; rpX.innerHTML = ''; } }
     renderBannerTimer();
   }
 
@@ -9129,6 +9144,11 @@
   }
 
   function renderSupporterStage() {
+    /* 🗑️ 폐지된 별도 무대 — 이제 파트너 픽업/복각도 일반 배너와 같은 #heroStage 를 씁니다 */
+    var host0 = $('#supporterStage');
+    if (host0) { host0.hidden = true; host0.innerHTML = ''; }
+    return;
+    /* eslint-disable no-unreachable */
     var host = $('#supporterStage');
     if (!host) return;
     var list = E.supporters ? E.supporters() : [];
@@ -10245,13 +10265,12 @@
       else if (srrRaw && typeof srrRaw === 'object') srrArr = Object.keys(srrRaw).filter(function (k) { return !!srrRaw[k]; });
       supporterRerunIds = srrArr.filter(function (id) { return typeof id === 'string'; }).slice(0, 3);
       if (E.setSupporterRerun) E.setSupporterRerun(supporterRerunIds);
-      if (curBanner === 'supporter') renderSupporterStage();
       pickupSchedule = (cfg && cfg.pickupSchedule && typeof cfg.pickupSchedule === 'object') ? cfg.pickupSchedule : null;
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
       applyBattlePassConfig(cfg ? cfg.battlePass : null);   // 🎖️ 배틀패스 시즌 (이름 · 종료 일시 · 시즌 ID)
       checkPickupSchedule();
-      if (curBanner === 'rerun') renderBanner();
+      if (curBanner === 'rerun' || curBanner === 'supporter' || curBanner === 'supprerun') { renderBanner(); renderStatus(); }
       return cfg;
     }, function () { return null; });
   }
