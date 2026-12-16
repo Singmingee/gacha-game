@@ -4251,7 +4251,7 @@ body.title-on { overflow: hidden; }
   width: clamp(150px, min(64vw, 45vh), 296px); aspect-ratio: 3 / 4;
   opacity: 0; pointer-events: none; z-index: 3;
 }
-.sssp-cinema.is-suspense .sc-sil { animation: scSilIn .46s ease-out both; }
+.sssp-cinema.is-suspense .sc-sil { opacity: 1; animation: scSilIn .46s ease-out both; }
 .sssp-cinema.is-flash .sc-sil { opacity: 0 !important; animation: none; transition: opacity .16s ease; }
 @keyframes scSilIn {
   from { opacity: 0; transform: translate(-50%, -50%) scale(.9); filter: brightness(.7); }
