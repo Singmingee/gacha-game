@@ -1525,8 +1525,12 @@
     players: [], geo: null, near: true, publish: true,
     poll: null, beat: null, miss: 0, lastSig: '', handSig: {},
     nearby: [], nearbyState: 'idle', nearbyMsg: '',
-    err: '', joinCode: '', sending: false, finished: false, busy: ''
+    err: '', joinCode: '', sending: false, finished: false, busy: '', playersSig: ''
   };
+
+  function playersSigOf(list) {
+    return list.map(function (p) { return p.pid + ':' + p.name + ':' + (p.skin || ''); }).join('|');
+  }
 
   function genPid() { return 'h' + Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6); }
   function genCode() {
@@ -1748,6 +1752,9 @@
       });
       list.sort(function (a, b) { return (a.joinedAt - b.joinedAt) || a.pid.localeCompare(b.pid); });
       N.players = list;
+      var psig = playersSigOf(list);
+      var changedList = (psig !== N.playersSig);
+      N.playersSig = psig;
       Object.keys(inbox).forEach(function (k) {
         var msg = inbox[k];
         if (msg && msg.t === 'act') hostApplyAct(msg);
@@ -1773,7 +1780,7 @@
           else onlineSync();
         }
       }
-      if (M.view === 'room' && M.root) render();
+      if (M.view === 'room' && M.root && changedList) render();
     });
   }
 
@@ -1795,6 +1802,9 @@
         });
         list.sort(function (a, b) { return (a.joinedAt - b.joinedAt) || a.pid.localeCompare(b.pid); });
         N.players = list;
+        var psig = playersSigOf(list);
+        var changedList = (psig !== N.playersSig);
+        N.playersSig = psig;
         if (meta.status === 'playing' || M.view === 'table') {
           return Promise.all([
             orGet(roomPath(code) + '/state'),
@@ -1804,7 +1814,7 @@
             return null;
           });
         }
-        if (M.view === 'room' && M.root) render();
+        if (M.view === 'room' && M.root && changedList) render();
         return null;
       });
     });
