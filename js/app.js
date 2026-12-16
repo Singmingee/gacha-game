@@ -11,7 +11,6 @@
   var ORDER = E.ORDER;
   var BANNER = window.BANNER;
 
-  var STORE_KEY = 'nebulaGacha.state.v1';
   var IMG_KEY = 'nebulaGacha.images.v1';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -29,27 +28,88 @@
     var d = new Date(t);
     return d.getMonth() + 1 + '/' + d.getDate() + ' ' + d.toTimeString().slice(0, 5);
   }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmtAgo(t) {
+    if (!t) return '';
+    var d = Date.now() - t;
+    if (d < 60000) return '방금 전';
+    if (d < 3600000) return Math.floor(d / 60000) + '분 전';
+    if (d < 86400000) return Math.floor(d / 3600000) + '시간 전';
+    if (d < 86400000 * 7) return Math.floor(d / 86400000) + '일 전';
+    return nowDate(t);
+  }
 
-  /* ── 저장소 ──────────────────────────────────────────────────────────── */
+  /* ── 저장소 · 계정 세션 ──────────────────────────────────────────────── */
+  var FB = window.GachaFB;
+  var SESS_KEY = 'nebulaGacha.session.v2';
+  var IMG_KEY = 'nebulaGacha.images.v1';
+
   var storageOK = true;
   try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); }
   catch (e) { storageOK = false; }
 
-  function loadState() {
-    if (!storageOK) return E.createState();
-    try {
-      var raw = localStorage.getItem(STORE_KEY);
-      if (raw) return E.normalize(JSON.parse(raw));
-    } catch (e) { console.warn('저장된 기록을 읽지 못했습니다.', e); }
-    return E.createState();
-  }
-  var state = loadState();
+  var auth = { user: null };      // 로그인한 사용자 { id, nick }
+  var state = E.createState();    // 현재 뽑기 진행도 (로그인 후 서버 값으로 채워짐)
 
-  function saveState() {
-    if (!storageOK) return;
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
-    catch (e) { toast('저장 공간이 부족해 기록을 저장하지 못했습니다.', 'warn'); }
+  function readSession() {
+    if (!storageOK) return null;
+    try { return JSON.parse(localStorage.getItem(SESS_KEY) || 'null'); } catch (e) { return null; }
   }
+  function writeSession() {
+    if (!storageOK) return;
+    try {
+      if (auth.user) {
+        localStorage.setItem(SESS_KEY, JSON.stringify({ id: auth.user.id, nick: auth.user.nick, state: state, t: Date.now() }));
+      } else {
+        localStorage.removeItem(SESS_KEY);
+      }
+    } catch (e) {}
+  }
+
+  var pushTimer = null, pushing = false, pushAgain = false, offlineWarned = false;
+
+  function saveLocal() { writeSession(); }
+
+  /** 진행도를 서버(/gacha/users/{id}/state)에 자동 저장 (디바운스) */
+  function saveState(opts) {
+    if (!auth.user) return;
+    state.updatedAt = Date.now();
+    saveLocal();
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushRemote, (opts && opts.immediate) ? 0 : 450);
+  }
+
+  function pushRemote() {
+    if (!auth.user) return;
+    if (pushing) { pushAgain = true; return; }
+    pushing = true;
+    var uid = auth.user.id;
+    var payload;
+    try { payload = JSON.parse(JSON.stringify(state)); } catch (e) { payload = state; }
+    FB.putState(uid, payload).then(function () {
+      pushing = false; offlineWarned = false;
+      if (pushAgain) { pushAgain = false; pushRemote(); }
+    }, function (err) {
+      pushing = false;
+      console.warn('서버 저장 실패 — 잠시 후 다시 시도합니다.', err);
+      if (!offlineWarned) { offlineWarned = true; toast('서버에 저장하지 못했어요. 연결되면 다시 저장할게요.', 'warn'); }
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(pushRemote, 4000);
+    });
+  }
+
+  /** 탭을 닫거나 백그라운드로 갈 때 밀린 저장을 바로 전송 */
+  function flushState() {
+    if (!auth.user) return;
+    clearTimeout(pushTimer);
+    try { FB.putStateKeepalive(auth.user.id, JSON.parse(JSON.stringify(state))); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushState(); });
+  window.addEventListener('pagehide', flushState);
 
   function loadImages() {
     if (!storageOK) return {};
@@ -184,6 +244,13 @@
       container.innerHTML = placeholderSVG(card, meta);
       return;
     }
+    if (card.fit === 'contain') {
+      container.classList.add('contain-art');
+      var bg = document.createElement('div');
+      bg.className = 'art-bg';
+      bg.style.backgroundImage = 'url("' + srcs[0].replace(/"/g, '%22') + '")';
+      container.appendChild(bg);
+    }
     var i = 0;
     var img = new Image();
     img.alt = card.name + ' 일러스트';
@@ -192,6 +259,7 @@
       i += 1;
       if (i < srcs.length) { img.src = srcs[i]; return; }
       img.remove();
+      container.classList.remove('contain-art');
       container.innerHTML = placeholderSVG(card, meta);
     });
     img.addEventListener('load', function () { container.classList.add('has-img'); });
@@ -283,7 +351,9 @@
 
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
   function renderBanner() {
-    $('#bannerTitle').textContent = BANNER.title;
+    var titleEl = $('#bannerTitle');
+    titleEl.textContent = BANNER.title;
+    titleEl.classList.toggle('long', BANNER.title.length > 8);
     $('#bannerSub').textContent = BANNER.subtitle;
     $('#bannerNote').textContent = BANNER.note;
     var hero = $('#heroArt');
@@ -536,6 +606,8 @@
   /* ── 결과 화면 ───────────────────────────────────────────────────────── */
   var revealTimers = [];
   var lastPullCount = 10;
+  var lastResults = null;
+  var bragDone = false;
 
   function clearRevealTimers() {
     revealTimers.forEach(clearTimeout);
@@ -556,6 +628,14 @@
       if (r.isNew) newCount++;
       if (rank(r.grade) > rank(best.grade)) best = r;
     });
+
+    // 자랑 버튼 준비 (이번 결과의 최고 카드로 자랑)
+    lastResults = results;
+    bragDone = false;
+    var bragBtn = $('#btnBrag');
+    bragBtn.disabled = false;
+    bragBtn.textContent = '📢 친구에게 자랑하기';
+    bragBtn.classList.toggle('is-high', rank(best.grade) >= rank('S'));
 
     $('#resultsEyebrow').textContent = n + '회 뽑기 결과';
     var isHigh = rank(best.grade) >= rank('SSS');
@@ -632,6 +712,7 @@
 
   function closeResults() {
     clearRevealTimers();
+    lastResults = null;
     var box = $('#results');
     box.hidden = true;
     box.setAttribute('aria-hidden', 'true');
@@ -666,6 +747,38 @@
     Summon.start(best.grade, { count: n }).then(function () {
       showResults(results);
       pulling = false;
+    });
+  }
+
+  /* ── 뽑기 결과 자랑하기 → /gacha/brags ───────────────────────────────── */
+  function doBrag() {
+    if (!auth.user) { toast('로그인 후 자랑할 수 있어요.', 'warn'); return; }
+    if (!lastResults || !lastResults.length || bragDone) return;
+    var best = lastResults.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, lastResults[0]);
+    var rep = E.representativeCard(state);
+    var btn = $('#btnBrag');
+    btn.disabled = true;
+    var rec = {
+      uid: auth.user.id,
+      nick: auth.user.nick,
+      cardId: best.cardId,
+      cardName: best.card.name,
+      grade: best.grade,
+      featured: !!best.featured,
+      fresh: !!best.isNew,
+      bestCardId: rep ? rep.id : null,
+      bestGrade: rep ? rep.grade : null,
+      t: Date.now()
+    };
+    FB.addBrag(rec).then(function () {
+      bragDone = true;
+      btn.textContent = '자랑 완료 ✓';
+      brags = null;                 // 피드 캐시 무효화
+      toast('🏆 친구 자랑 피드에 자랑을 올렸어요!', 'gold');
+    }, function (err) {
+      console.warn('자랑 올리기 실패', err);
+      btn.disabled = false;
+      toast('자랑을 올리지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
     });
   }
 
@@ -728,7 +841,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 재화는 [무료 충전]으로만 얻을 수 있고, 모든 기록은 이 브라우저(localStorage)에만 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 재화는 [무료 충전]과 [🎮 돈 벌기 (미니게임, 준비 중)]으로 얻게 되며, 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장되어 다른 기기에서도 이어서 플레이할 수 있습니다.</p>';
   }
 
   /* 도감 */
@@ -743,6 +856,8 @@
     });
 
     var grades = colFilter === 'all' ? ORDER.slice().reverse() : [colFilter];
+    var rep = E.representativeCard(state);
+    var repId = rep ? rep.id : null;
     var grid = '';
     grades.forEach(function (g) {
       var cards = E.BY_GRADE[g] || [];
@@ -751,7 +866,22 @@
       cards.forEach(function (c) {
         var cnt = state.owned[c.id] || 0;
         var el = buildCard(c, { locked: !cnt, count: cnt });
-        grid += el.outerHTML;
+        var item = document.createElement('div');
+        item.className = 'col-item' + (cnt && repId === c.id ? ' is-rep' : '');
+        item.appendChild(el);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rep-btn' + (cnt && repId === c.id ? ' is-on' : '');
+        if (!cnt) { btn.disabled = true; btn.textContent = '미보유'; }
+        else if (repId === c.id) {
+          btn.textContent = '★ 대표 아이템' + (state.representative === c.id ? '' : ' (자동)');
+          btn.dataset.rep = c.id;
+        } else {
+          btn.textContent = '대표로 지정';
+          btn.dataset.rep = c.id;
+        }
+        item.appendChild(btn);
+        grid += item.outerHTML;
       });
     });
 
@@ -759,11 +889,28 @@
       '<div class="col-progress"><span>도감 완성도 <b style="color:#fff">' + Math.round(s.ownedCount / s.totalCards * 100) + '%</b></span>' +
       '<span class="bar"><i style="width:' + (s.ownedCount / s.totalCards * 100) + '%"></i></span>' +
       '<span>' + s.ownedCount + ' / ' + s.totalCards + '</span></div>' +
+      '<p class="col-hint">보유 카드의 <b>대표로 지정</b>을 누르면 내 프로필에 크게 표시되는 대표 자랑 아이템이 됩니다. 지정하지 않으면 자동으로 최고 등급 카드가 대표가 돼요.</p>' +
       '<div class="col-filters">' + chips + '</div>' +
       '<div class="col-grid">' + grid + '</div>';
 
     $$('.col-filters .chip', body).forEach(function (b) {
       b.addEventListener('click', function () { colFilter = b.dataset.f; refreshModal(); });
+    });
+    $$('.rep-btn[data-rep]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.rep;
+        if (!id || !state.owned[id]) return;
+        if (state.representative === id) {
+          state.representative = null;
+          toast('대표 아이템을 자동 선택(최고 등급)으로 되돌렸어요.');
+        } else {
+          state.representative = id;
+          toast('★ ' + E.BY_ID[id].name + ' — 대표 아이템으로 설정했어요!', 'gold');
+        }
+        saveState();
+        refreshModal();
+        renderStatus();
+      });
     });
   }
 
@@ -927,6 +1074,473 @@
     reader.readAsDataURL(file);
   }
 
+  /* ════════════════════════════════════════════════════════════════════════
+   *  내 프로필 · 대표 아이템 · 친구 · 자랑 피드 · 돈 벌기 (미니게임)
+   * ══════════════════════════════════════════════════════════════════════ */
+
+  function gradeSummaryHTML(st) {
+    var s = E.computeStats(st);
+    return ORDER.slice().reverse().map(function (g) {
+      var pg = s.perGrade[g];
+      if (!pg || !pg.total) return '';
+      return '<span class="gs-chip ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' +
+        '<b>' + g + '</b> ' + pg.owned + '/' + pg.total + '</span>';
+    }).join('');
+  }
+
+  /* ── 내 프로필 ── */
+  function renderProfile(body) {
+    if (!auth.user) return;
+    var me = auth.user;
+    var s = E.computeStats(state);
+    var rep = E.representativeCard(state);
+    var repAuto = !state.representative;
+    body.innerHTML =
+      '<div class="profile-hero">' +
+        '<div class="profile-rep' + (rep ? '' : ' is-empty') + '" id="profileRep">' +
+          (rep ? '' : '<div class="rep-empty"><span>✦</span><b>아직 대표 아이템이 없어요</b><i>뽑기를 해서 첫 카드를 얻어 보세요!</i></div>') +
+        '</div>' +
+        '<div class="profile-info">' +
+          '<p class="p-eyebrow">MY PROFILE · 내 프로필</p>' +
+          '<h3 class="p-nick">' + esc(me.nick) + ' <i>@' + esc(me.id) + '</i></h3>' +
+          (rep ? '<p class="p-rep-name">' + (repAuto ? '✨ 자동 선택' : '★ 내가 지정한') + ' 대표 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
+          '<div class="p-stats">' +
+            '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
+            '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
+            '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
+            '<div class="ps"><i>천장</i><b>' + fmt(state.pity) + '/80</b></div>' +
+            '<div class="ps"><i>🎫 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
+            '<div class="ps"><i>💎 보석</i><b>' + fmt(state.gems) + '</b></div>' +
+          '</div>' +
+          '<div class="p-grades">' + gradeSummaryHTML(state) + '</div>' +
+          '<div class="p-actions">' +
+            '<button class="solid-btn sm" id="btnProfileRep" type="button">📖 도감에서 대표 아이템 바꾸기</button>' +
+            '<button class="ghost-btn sm" id="btnProfileFriends" type="button">👥 친구 관리</button>' +
+            '<button class="ghost-btn sm" id="btnProfileBrags" type="button">🏆 자랑 피드</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    if (rep) $('#profileRep', body).appendChild(buildCard(rep, {}));
+    $('#btnProfileRep', body).addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
+    $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
+    $('#btnProfileBrags', body).addEventListener('click', function () { openModal('brags', '🏆 친구 자랑 피드', renderBrags); });
+  }
+
+  /* ── 친구 (목록 · 추가 · 받은/보낸 요청) ── */
+  var social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
+  var friendMsg = '';
+  var friendView = null;
+  var brags = null;
+  var bragScope = 'friends';
+
+  function errText(err) {
+    if (!err) return '알 수 없는 오류가 발생했어요.';
+    if (typeof err === 'string') return err;
+    return err.message || String(err);
+  }
+
+  function incomingList() {
+    var out = [];
+    Object.keys(social.incoming || {}).forEach(function (fromId) {
+      var r = social.incoming[fromId];
+      if (!r || (r.from && r.from !== fromId)) return;
+      if (social.friends && social.friends[fromId]) return;
+      out.push({ id: fromId, nick: r.fromNick || fromId, t: r.t || 0 });
+    });
+    out.sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+    return out;
+  }
+
+  function updateFriendDot() {
+    var dot = $('#friendDot');
+    if (!dot) return;
+    var n = incomingList().length;
+    dot.hidden = n === 0;
+    dot.textContent = n > 9 ? '9+' : String(n);
+  }
+
+  function refreshSocial() {
+    if (!auth.user) return Promise.resolve();
+    if (social.loading) return social.loading;
+    var me = auth.user.id;
+    social.loading = Promise.all([
+      FB.loadFriends(me).catch(function () { return null; }),
+      FB.loadRequests().catch(function () { return null; })
+    ]).then(function (res) {
+      var friends = res[0] && typeof res[0] === 'object' ? res[0] : {};
+      var allReq = res[1] && typeof res[1] === 'object' ? res[1] : {};
+      var incoming = allReq[me] && typeof allReq[me] === 'object' ? allReq[me] : {};
+      var outgoing = {};
+      Object.keys(allReq).forEach(function (to) {
+        var box = allReq[to];
+        if (!box || typeof box !== 'object' || to === me) return;
+        Object.keys(box).forEach(function (from) {
+          var r = box[from];
+          if (r && r.from === me) outgoing[to] = { to: to, toNick: r.toNick || to, t: r.t || 0 };
+        });
+      });
+      social.friends = friends;
+      social.incoming = incoming;
+      social.outgoing = outgoing;
+      social.loaded = true;
+      social.loading = null;
+      updateFriendDot();
+      return social;
+    });
+    return social.loading;
+  }
+
+  function sendFriendRequest(raw) {
+    if (!auth.user) return Promise.reject('로그인이 필요해요.');
+    var id = normId(raw);
+    if (!id) return Promise.reject('친구 아이디를 입력해 주세요.');
+    if (id === auth.user.id) return Promise.reject('내 아이디는 친구로 추가할 수 없어요.');
+    if (!validId(id)) return Promise.reject('아이디는 영문 소문자·숫자·밑줄 3~16자예요.');
+    if (social.friends && social.friends[id]) return Promise.reject('이미 친구예요.');
+    if (social.outgoing && social.outgoing[id]) return Promise.reject('이미 친구 요청을 보냈어요.');
+    return FB.loadUser(id).then(function (u) {
+      if (!u || !u.hash) throw 'NOT_FOUND';
+      return FB.sendRequest(id, auth.user.id, {
+        from: auth.user.id, fromNick: auth.user.nick,
+        to: id, toNick: u.nick || id, t: Date.now()
+      });
+    }, function () { throw '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'; })
+      .catch(function (err) {
+        if (err === 'NOT_FOUND') throw '그 아이디를 찾을 수 없어요. 아이디를 확인해 주세요.';
+        throw err;
+      })
+      .then(function () { social.loaded = false; return refreshSocial(); });
+  }
+
+  function acceptRequest(fromId) {
+    if (!auth.user) return Promise.reject('로그인이 필요해요.');
+    var req = (social.incoming && social.incoming[fromId]) || {};
+    var fromNick = req.fromNick || fromId;
+    var now = Date.now();
+    return Promise.all([
+      FB.addFriend(auth.user.id, fromId, { id: fromId, nick: fromNick, since: now }),
+      FB.addFriend(fromId, auth.user.id, { id: auth.user.id, nick: auth.user.nick, since: now })
+    ]).then(function () {
+      return FB.removeRequest(auth.user.id, fromId).catch(function () {});
+    }).then(function () {
+      social.loaded = false;
+      return refreshSocial();
+    });
+  }
+
+  function rejectRequest(fromId) {
+    return FB.removeRequest(auth.user.id, fromId).then(function () {
+      social.loaded = false;
+      return refreshSocial();
+    });
+  }
+
+  function cancelOutgoing(toId) {
+    return FB.removeRequest(toId, auth.user.id).then(function () {
+      social.loaded = false;
+      return refreshSocial();
+    });
+  }
+
+  function renderFriends(body) {
+    if (!auth.user) return;
+    if (!social.loaded) {
+      body.innerHTML = '<p class="empty-note">친구 목록을 불러오는 중…</p>';
+      refreshSocial().then(function () {
+        if (currentModal && currentModal.id === 'friends') refreshModal();
+      }, function () {
+        if (currentModal && currentModal.id === 'friends') body.innerHTML = '<p class="empty-note">친구 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>';
+      });
+      return;
+    }
+    var inc = incomingList();
+    var friends = Object.keys(social.friends || {}).map(function (fid) {
+      var f = social.friends[fid] || {};
+      return { id: fid, nick: f.nick || fid, since: f.since || 0 };
+    }).sort(function (a, b) { return (b.since || 0) - (a.since || 0); });
+    var outg = Object.keys(social.outgoing || {}).map(function (tid) {
+      var o = social.outgoing[tid] || {};
+      return { id: tid, nick: o.toNick || tid, t: o.t || 0 };
+    }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
+
+    var incHtml = inc.length ? inc.map(function (r) {
+      return '<div class="req-item">' +
+        '<span class="avatar">' + esc((r.nick || '?').slice(0, 1)) + '</span>' +
+        '<div class="req-body"><b>' + esc(r.nick) + '</b><i>@' + esc(r.id) + '</i></div>' +
+        '<button class="solid-btn sm" data-accept="' + esc(r.id) + '" type="button">수락</button>' +
+        '<button class="ghost-btn sm" data-reject="' + esc(r.id) + '" type="button">거절</button>' +
+        '</div>';
+    }).join('') : '<p class="empty-note">받은 친구 요청이 없어요.</p>';
+
+    var outgHtml = outg.length ? outg.map(function (r) {
+      return '<div class="req-item">' +
+        '<span class="avatar">' + esc((r.nick || '?').slice(0, 1)) + '</span>' +
+        '<div class="req-body"><b>' + esc(r.nick) + '</b><i>@' + esc(r.id) + ' · 요청 보냄</i></div>' +
+        '<button class="ghost-btn sm" data-cancel="' + esc(r.id) + '" type="button">요청 취소</button>' +
+        '</div>';
+    }).join('') : '';
+
+    var friendsHtml = friends.length ? friends.map(function (f) {
+      return '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
+        '<span class="avatar">' + esc((f.nick || '?').slice(0, 1)) + '</span>' +
+        '<span class="friend-body"><b>' + esc(f.nick) + '</b><i>@' + esc(f.id) + '</i></span>' +
+        '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
+        '</button>';
+    }).join('') : '<p class="empty-note">아직 친구가 없어요. 위에서 @아이디로 친구 요청을 보내 보세요!</p>';
+
+    body.innerHTML =
+      '<div class="social-add">' +
+        '<label class="sub-h" for="addFriendId">친구 추가</label>' +
+        '<form class="af-row" id="addFriendForm" novalidate>' +
+          '<span class="af-at">@</span>' +
+          '<input id="addFriendId" maxlength="16" placeholder="친구 아이디 입력" autocomplete="off" />' +
+          '<button class="solid-btn sm" id="addFriendBtn" type="submit">요청 보내기</button>' +
+        '</form>' +
+        '<p class="social-msg" id="socialMsg">' + esc(friendMsg) + '</p>' +
+      '</div>' +
+      '<h3 class="sub-h">받은 친구 요청 <span class="cnt-pill">' + inc.length + '</span></h3>' +
+      '<div class="req-list">' + incHtml + '</div>' +
+      (outg.length ? '<h3 class="sub-h">보낸 친구 요청 <span class="cnt-pill">' + outg.length + '</span></h3><div class="req-list">' + outgHtml + '</div>' : '') +
+      '<h3 class="sub-h">내 친구 <span class="cnt-pill">' + friends.length + '명</span></h3>' +
+      '<div class="friend-list">' + friendsHtml + '</div>';
+
+    var form = $('#addFriendForm', body);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var inp = $('#addFriendId', body);
+      var btn = $('#addFriendBtn', body);
+      btn.disabled = true;
+      friendMsg = '';
+      sendFriendRequest(inp.value).then(function () {
+        friendMsg = '@' + normId(inp.value) + ' 님에게 친구 요청을 보냈어요.';
+        toast('친구 요청을 보냈어요!', 'gold');
+        refreshModal();
+      }, function (err) {
+        btn.disabled = false;
+        friendMsg = errText(err);
+        $('#socialMsg', body).textContent = friendMsg;
+      });
+    });
+    $$('[data-accept]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        acceptRequest(b.dataset.accept).then(function () {
+          friendMsg = ''; toast('친구가 되었어요! 🎉', 'gold'); refreshModal();
+        }, function (err) { b.disabled = false; friendMsg = errText(err); refreshModal(); });
+      });
+    });
+    $$('[data-reject]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        rejectRequest(b.dataset.reject).then(function () {
+          friendMsg = ''; toast('친구 요청을 거절했어요.'); refreshModal();
+        }, function () { b.disabled = false; toast('처리하지 못했어요.', 'warn'); });
+      });
+    });
+    $$('[data-cancel]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        cancelOutgoing(b.dataset.cancel).then(function () {
+          friendMsg = ''; toast('친구 요청을 취소했어요.'); refreshModal();
+        }, function () { b.disabled = false; toast('처리하지 못했어요.', 'warn'); });
+      });
+    });
+    $$('[data-friend]', body).forEach(function (b) {
+      b.addEventListener('click', function () { openFriendProfile(b.dataset.friend); });
+    });
+  }
+
+  /* ── 친구 프로필 (친구의 최고 아이템 · 도감 요약) ── */
+  function openFriendProfile(fid) {
+    openModal('friendProfile', '👤 친구 프로필', function (inner) { inner.innerHTML = '<p class="empty-note">친구 정보를 불러오는 중…</p>'; });
+    FB.loadUser(fid).then(function (rec) {
+      if (!rec || !rec.id) {
+        openModal('friendProfile', '👤 친구 프로필', function (inner) { inner.innerHTML = '<p class="empty-note">친구 정보를 찾을 수 없어요.</p>'; });
+        return;
+      }
+      friendView = { id: fid, rec: rec };
+      openModal('friendProfile', '👤 친구 프로필', renderFriendProfile);
+    }, function () {
+      openModal('friendProfile', '👤 친구 프로필', function (inner) { inner.innerHTML = '<p class="empty-note">친구 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>'; });
+    });
+  }
+
+  function renderFriendProfile(body) {
+    if (!friendView) return;
+    var rec = friendView.rec;
+    var fst = E.normalize(JSON.parse(JSON.stringify(rec.state || {})));
+    var s = E.computeStats(fst);
+    var rep = E.representativeCard(fst);
+    var top = E.POOL.filter(function (c) { return fst.owned && fst.owned[c.id]; })
+      .sort(function (a, b) {
+        return rank(b.grade) - rank(a.grade)
+          || (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
+          || (fst.owned[b.id] || 0) - (fst.owned[a.id] || 0);
+      })
+      .slice(0, 4);
+    body.innerHTML =
+      '<div class="profile-hero friend">' +
+        '<div class="profile-rep' + (rep ? '' : ' is-empty') + '" id="friendRep">' +
+          (rep ? '' : '<div class="rep-empty"><span>✦</span><b>아직 대표 아이템이 없어요</b><i>친구가 아직 뽑기를 하지 않았어요.</i></div>') +
+        '</div>' +
+        '<div class="profile-info">' +
+          '<p class="p-eyebrow">FRIEND PROFILE · 친구 프로필</p>' +
+          '<h3 class="p-nick">' + esc(rec.nick || friendView.id) + ' <i>@' + esc(rec.id || friendView.id) + '</i></h3>' +
+          (rep ? '<p class="p-rep-name">🏅 친구의 최고 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
+          '<div class="p-stats">' +
+            '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
+            '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
+            '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
+            '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/80</b></div>' +
+          '</div>' +
+          '<div class="p-grades">' + gradeSummaryHTML(fst) + '</div>' +
+        '</div>' +
+      '</div>' +
+      (top.length ? '<h3 class="sub-h" style="margin-top:18px">친구가 보유한 최고 카드</h3><div class="friend-top-cards" id="friendTopCards"></div>' : '<p class="empty-note" style="margin-top:16px">친구의 도감이 아직 비어 있어요.</p>') +
+      '<div class="actions-row"><button class="ghost-btn sm" id="btnBackFriends" type="button">← 친구 목록으로</button></div>';
+
+    if (rep) $('#friendRep', body).appendChild(buildCard(rep, {}));
+    var topBox = $('#friendTopCards', body);
+    if (topBox) top.forEach(function (c) { topBox.appendChild(buildCard(c, {})); });
+    $('#btnBackFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
+  }
+
+  /* ── 친구 자랑 피드 (/gacha/brags) ── */
+  function refreshBrags() {
+    return FB.loadBrags().then(function (data) {
+      brags = (data && typeof data === 'object') ? data : {};
+      return brags;
+    });
+  }
+
+  function bragList() {
+    if (!brags) return [];
+    var me = auth.user ? auth.user.id : null;
+    var list = [];
+    Object.keys(brags).forEach(function (key) {
+      var b = brags[key];
+      if (!b || typeof b !== 'object' || !b.cardId) return;
+      if (bragScope === 'friends') {
+        var isFriend = me && (b.uid === me || (social.friends && social.friends[b.uid]));
+        if (!isFriend) return;
+      }
+      list.push({ key: key, b: b });
+    });
+    list.sort(function (a, b) { return (b.b.t || 0) - (a.b.t || 0); });
+    return list;
+  }
+
+  function renderBrags(body) {
+    if (!auth.user) return;
+    if (brags === null) {
+      body.innerHTML = '<p class="empty-note">자랑 피드를 불러오는 중…</p>';
+      Promise.all([refreshBrags().catch(function () { return undefined; }), refreshSocial()]).then(function () {
+        if (brags === null) brags = {};
+        if (currentModal && currentModal.id === 'brags') refreshModal();
+      });
+      return;
+    }
+    var list = bragList();
+    var me = auth.user.id;
+    var chips =
+      '<div class="brag-scope">' +
+        '<button class="chip' + (bragScope === 'friends' ? ' is-on' : '') + '" data-scope="friends" type="button">👥 친구 + 나</button>' +
+        '<button class="chip' + (bragScope === 'all' ? ' is-on' : '') + '" data-scope="all" type="button">🌐 전체 유저</button>' +
+        '<button class="chip" id="btnBragRefresh" type="button">↻ 새로고침</button>' +
+      '</div>';
+
+    var items = list.map(function (item) {
+      var b = item.b;
+      var card = E.BY_ID[b.cardId];
+      var meta = META[b.grade] || (card && META[card.grade]);
+      if (!meta) return '';
+      var likes = (b.likes && typeof b.likes === 'object') ? b.likes : {};
+      var envys = (b.envys && typeof b.envys === 'object') ? b.envys : {};
+      var liked = !!likes[me], envied = !!envys[me];
+      var bestCard = b.bestCardId ? E.BY_ID[b.bestCardId] : null;
+      return '<div class="brag-item ' + gradeClass(b.grade) + '" style="--g:' + meta.color + '">' +
+        '<div class="brag-card" data-brag-card="' + esc(item.key) + '"></div>' +
+        '<div class="brag-main">' +
+          '<div class="brag-head">' +
+            '<span class="avatar">' + esc((b.nick || '?').slice(0, 1)) + '</span>' +
+            '<div class="brag-who"><b>' + esc(b.nick || b.uid) + '</b> <i>@' + esc(b.uid) + '</i></div>' +
+            '<time>' + esc(fmtAgo(b.t)) + '</time>' +
+          '</div>' +
+          '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(b.grade) + '</span> ' +
+            '<b>' + esc(b.cardName || (card && card.name) || b.cardId) + '</b> 획득!' +
+            (b.featured ? ' <span class="brag-pick">★ 픽업</span>' : '') + (b.fresh ? ' <span class="brag-new">NEW</span>' : '') + '</p>' +
+          (bestCard ? '<p class="brag-best">🏅 최고 아이템 · <b>' + esc(bestCard.name) + '</b> <span>(' + esc(b.bestGrade || bestCard.grade) + ')</span></p>' : '') +
+          '<div class="brag-actions">' +
+            '<button class="react-btn' + (liked ? ' is-on' : '') + '" data-react="likes" data-key="' + esc(item.key) + '" type="button">👍 좋아요 <b>' + Object.keys(likes).length + '</b></button>' +
+            '<button class="react-btn' + (envied ? ' is-on' : '') + '" data-react="envys" data-key="' + esc(item.key) + '" type="button">🤤 부러워요 <b>' + Object.keys(envys).length + '</b></button>' +
+            (b.uid === me ? '<button class="react-btn del" data-delbrag="' + esc(item.key) + '" type="button">삭제</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML = chips +
+      (list.length ? '<div class="brag-list">' + items + '</div>' :
+        '<div class="brag-empty"><span>🏆</span><b>아직 자랑이 없어요</b><i>' +
+        (bragScope === 'friends' ? '뽑기 결과에서 [📢 친구에게 자랑하기]를 누르거나, 친구를 추가해 보세요!' : '첫 자랑을 올려 보세요!') +
+        '</i></div>');
+
+    $$('[data-brag-card]', body).forEach(function (box) {
+      var key = box.dataset.bragCard;
+      var b = brags[key];
+      var card = b && E.BY_ID[b.cardId];
+      if (card) box.appendChild(buildCard(card, {}));
+    });
+    $$('[data-scope]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () { bragScope = btn.dataset.scope; refreshModal(); });
+    });
+    $('#btnBragRefresh', body).addEventListener('click', function () {
+      brags = null;
+      Promise.all([refreshBrags().catch(function () { brags = brags || {}; }), refreshSocial()]).then(function () { refreshModal(); });
+    });
+    $$('[data-react]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.dataset.key, type = btn.dataset.react;
+        var b = brags && brags[key];
+        if (!b) return;
+        var map = (b[type] && typeof b[type] === 'object') ? b[type] : {};
+        b[type] = map;
+        if (map[me]) {
+          delete map[me];
+          FB.clearReaction(key, type, me).catch(function () { brags = null; });
+        } else {
+          map[me] = auth.user.nick;
+          FB.setReaction(key, type, me, auth.user.nick).catch(function () { brags = null; });
+        }
+        refreshModal();
+      });
+    });
+    $$('[data-delbrag]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.dataset.delbrag;
+        if (!window.confirm('이 자랑을 삭제할까요?')) return;
+        FB.removeBrag(key).then(function () {
+          if (brags) delete brags[key];
+          toast('자랑을 삭제했어요.');
+          refreshModal();
+        }, function () { toast('삭제하지 못했어요.', 'warn'); });
+      });
+    });
+  }
+
+  /* ── 돈 벌기 (미니게임 준비 중) ── */
+  function renderEarn(body) {
+    body.innerHTML =
+      '<div class="earn-box">' +
+        '<div class="earn-icon">🎮</div>' +
+        '<h3>돈 벌기 미니게임</h3>' +
+        '<p class="earn-msg">미니게임 준비 중! 추후 재미있는 돈 벌기 미니게임이 추가될 예정입니다.</p>' +
+        '<p class="earn-sub">지금은 테스트를 위해 <b>무료 충전</b>으로 티켓과 보석을 채울 수 있어요.</p>' +
+        '<button class="solid-btn" id="btnEarnClose" type="button">알겠어요</button>' +
+      '</div>';
+    $('#btnEarnClose', body).addEventListener('click', closeModal);
+  }
+
   /* ── 이벤트 연결 ─────────────────────────────────────────────────────── */
   function bind() {
     $('#btnPull1').addEventListener('click', function () { doPull(1); });
@@ -948,6 +1562,9 @@
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
     $('#btnRevealAll').addEventListener('click', revealAll);
     $('#btnCloseResults').addEventListener('click', closeResults);
+    $('#btnBrag').addEventListener('click', doBrag);
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (미니게임)', renderEarn); });
+    $('#btnLogout').addEventListener('click', logout);
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
       closeResults();
@@ -956,11 +1573,15 @@
 
     $$('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () {
+        if (!auth.user) { showGate(); return; }
         var id = b.dataset.open;
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
         else if (id === 'collection') openModal('collection', '📖 도감 · 보유 현황', renderCollection);
         else if (id === 'stats') openModal('stats', '📊 뽑기 기록 · 통계', renderStats);
         else if (id === 'images') openModal('images', '🖼️ 카드 이미지 관리', renderImages);
+        else if (id === 'profile') openModal('profile', '👤 내 프로필', renderProfile);
+        else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
+        else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
       });
     });
 
@@ -980,6 +1601,7 @@
   window.GachaDebug = {
     get state() { return state; },
     engine: E,
+    me: function () { return auth.user; },
     pull: function (n) { doPull(n || 1); },
     setTickets: function (n) { state.tickets = n; saveState(); renderStatus(); },
     setPity: function (n, guaranteed) {
@@ -1040,13 +1662,207 @@
     };
   }
 
+  /* ════════════════════════════════════════════════════════════════════════
+   *  계정 — 아이디·비밀번호(SHA-256 + 솔트) / 세션 자동 로그인 / 서버 저장
+   * ══════════════════════════════════════════════════════════════════════ */
+
+  function normId(v) { return String(v == null ? '' : v).trim().replace(/^@+/, '').toLowerCase(); }
+  function validId(id) { return /^[a-z0-9_]{3,16}$/.test(id); }
+
+  function hashPw(pw, salt) {
+    var str = salt + '|' + pw;
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      var data = new TextEncoder().encode(str);
+      return window.crypto.subtle.digest('SHA-256', data).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+          return ('0' + b.toString(16)).slice(-2);
+        }).join('');
+      });
+    }
+    // 보안 컨텍스트(https/localhost)가 아닐 때의 대체 해시
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Promise.resolve('fnv1a-' + (h >>> 0).toString(16));
+  }
+  function newSalt() {
+    var a = new Uint8Array(12);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function renderAccount() {
+    if (!auth.user) return;
+    $('#ucAvatar').textContent = (auth.user.nick || '?').slice(0, 1);
+    $('#ucNick').textContent = auth.user.nick;
+    $('#ucId').textContent = '@' + auth.user.id;
+  }
+
+  function showAuthTab(tab) {
+    $$('.auth-tab').forEach(function (t) { t.classList.toggle('is-on', t.dataset.auth === tab); });
+    $('#loginForm').hidden = tab !== 'login';
+    $('#signupForm').hidden = tab !== 'signup';
+    $('#loginErr').textContent = '';
+    $('#signupErr').textContent = '';
+  }
+  function showGate() {
+    $('#authGate').hidden = false;
+    document.body.classList.add('auth-locked');
+    showAuthTab('login');
+    setTimeout(function () { var f = $('#loginId'); if (f) f.focus(); }, 60);
+  }
+  function hideGate() {
+    $('#authGate').hidden = true;
+    document.body.classList.remove('auth-locked');
+  }
+  function setBoot(on) { $('#boot').hidden = !on; }
+
+  function applyUser(rec) {
+    auth.user = { id: rec.id, nick: rec.nick || rec.id };
+    var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
+    state = E.normalize(st);
+    social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
+    brags = null;
+    friendMsg = '';
+    writeSession();
+    renderAccount();
+    hideGate();
+    renderBanner();
+    renderStatus();
+    refreshSocial();
+    updateFriendDot();
+    if (!state.totalPulls && !state.charges) {
+      setTimeout(function () { toast('무료 티켓 ' + CFG.startTickets + '장이 지급되었습니다. 10회 뽑기를 눌러보세요!'); }, 700);
+    } else {
+      toast(auth.user.nick + ' 님, 다시 오신 걸 환영해요! (' + fmt(state.tickets) + '🎫 · ' + fmt(state.gems) + '💎)', 'gold');
+    }
+  }
+
+  function signup(idRaw, pw, nick) {
+    var id = normId(idRaw);
+    return FB.loadUser(id).catch(function () { return null; }).then(function (existing) {
+      if (existing && existing.hash) throw '이미 사용 중인 아이디예요. 다른 아이디를 쓰거나 로그인해 주세요.';
+      var salt = newSalt();
+      return hashPw(pw, salt).then(function (hash) {
+        var now = Date.now();
+        var fresh = E.createState();
+        var rec = { id: id, nick: nick, salt: salt, hash: hash, created: now, updatedAt: now, state: fresh };
+        return FB.saveUser(id, rec).then(function () {
+          applyUser(rec);
+          toast('@' + id + ' 계정으로 시작합니다! 🎉', 'gold');
+        }, function () {
+          throw '서버에 가입 정보를 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
+        });
+      });
+    });
+  }
+
+  function login(idRaw, pw) {
+    var id = normId(idRaw);
+    if (!validId(id)) throw '아이디는 영문 소문자·숫자·밑줄 3~16자예요.';
+    return FB.loadUser(id).then(function (rec) {
+      if (!rec || !rec.hash) throw '그 아이디를 찾을 수 없어요. 아이디를 확인하거나 회원가입해 주세요.';
+      return hashPw(pw, rec.salt || '').then(function (hash) {
+        if (hash !== rec.hash) throw '비밀번호가 맞지 않아요.';
+        applyUser(rec);
+        toast('@' + id + ' 로그인 완료 · 서버에서 기록을 불러왔어요.', 'gold');
+      });
+    }, function () {
+      throw '서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.';
+    });
+  }
+
+  function logout() {
+    if (auth.user) flushState();
+    clearTimeout(pushTimer);
+    auth.user = null;
+    state = E.createState();
+    social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
+    brags = null;
+    try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
+    closeModal();
+    var res = $('#results');
+    if (res) { res.hidden = true; res.setAttribute('aria-hidden', 'true'); }
+    var sm = $('#summon');
+    if (sm) { sm.hidden = true; sm.setAttribute('aria-hidden', 'true'); }
+    document.body.style.overflow = '';
+    renderBanner();
+    renderStatus();
+    showGate();
+    toast('로그아웃했어요.');
+  }
+
+  function autoLogin() {
+    var sess = readSession();
+    if (!sess || !sess.id) { showGate(); return; }
+    setBoot(true);
+    FB.loadUser(sess.id).then(function (rec) {
+      setBoot(false);
+      if (!rec || !rec.hash) {
+        try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
+        showGate();
+        return;
+      }
+      applyUser(rec);
+      toast('자동 로그인 · @' + rec.id + '님의 기록을 서버에서 불러왔어요.', 'gold');
+    }, function (err) {
+      setBoot(false);
+      console.warn('자동 로그인 서버 연결 실패', err);
+      if (sess.state) {
+        applyUser({ id: sess.id, nick: sess.nick || sess.id, state: sess.state });
+        toast('서버에 연결되지 않아 마지막 저장본으로 시작했어요.', 'warn');
+      } else {
+        showGate();
+        toast('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.', 'warn');
+      }
+    });
+  }
+
+  function bindAuth() {
+    $$('.auth-tab, .auth-link').forEach(function (b) {
+      b.addEventListener('click', function () { showAuthTab(b.dataset.auth); });
+    });
+    $('#loginForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var errEl = $('#loginErr'), btn = $('#loginSubmit');
+      var id = $('#loginId').value, pw = $('#loginPw').value;
+      errEl.textContent = '';
+      if (!id.trim() || !pw) { errEl.textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
+      btn.disabled = true; btn.textContent = '로그인 중…';
+      login(id, pw).then(function () {
+        btn.disabled = false; btn.textContent = '로그인';
+        $('#loginPw').value = '';
+      }, function (err) {
+        btn.disabled = false; btn.textContent = '로그인';
+        errEl.textContent = errText(err);
+      });
+    });
+    $('#signupForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var errEl = $('#signupErr'), btn = $('#signupSubmit');
+      errEl.textContent = '';
+      var id = $('#signupId').value, nick = $('#signupNick').value.trim();
+      var pw = $('#signupPw').value, pw2 = $('#signupPw2').value;
+      if (!validId(normId(id))) { errEl.textContent = '아이디는 영문 소문자·숫자·밑줄 3~16자로 만들어 주세요.'; return; }
+      if (!nick) { errEl.textContent = '닉네임을 입력해 주세요.'; return; }
+      if (nick.length > 12) { errEl.textContent = '닉네임은 12자 이하로 해 주세요.'; return; }
+      if (pw.length < 4) { errEl.textContent = '비밀번호는 4자 이상으로 해 주세요.'; return; }
+      if (pw !== pw2) { errEl.textContent = '비밀번호가 서로 달라요.'; return; }
+      btn.disabled = true; btn.textContent = '가입 중…';
+      signup(id, pw, nick).then(function () {
+        btn.disabled = false; btn.textContent = '회원가입하고 시작하기';
+        $('#signupPw').value = ''; $('#signupPw2').value = '';
+      }, function (err) {
+        btn.disabled = false; btn.textContent = '회원가입하고 시작하기';
+        errEl.textContent = errText(err);
+      });
+    });
+  }
+
   /* ── 시작 ────────────────────────────────────────────────────────────── */
   renderBanner();
   renderStatus();
   bind();
-
-  // 첫 방문 안내
-  if (!state.totalPulls && !state.charges) {
-    setTimeout(function () { toast('무료 티켓 ' + CFG.startTickets + '장이 지급되었습니다. 10회 뽑기를 눌러보세요!'); }, 700);
-  }
+  bindAuth();
+  autoLogin();
 })();

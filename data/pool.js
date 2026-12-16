@@ -12,7 +12,7 @@
  *       grade    : 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS' | 'SSS+'
  *       featured : true = 픽업(한정) / false = 상시(픽뚫)  ※ SSS+ 에서 50:50 판정에 사용
  *       img      : null 이면 id 기반 자동 탐색. 직접 경로를 넣어도 됩니다.
- *                  예) 'assets/cards/sssp_01.png'
+ *                  예) 'assets/cards/sssp_01.jpg'
  *
  *  2) 확률 조정  →  RATES 배열 (합계 100)
  *  3) 천장/비용  →  GAME_CONFIG
@@ -72,78 +72,56 @@
 
   /* ── 픽업 배너 ───────────────────────────────────────────────────────── */
   global.BANNER = {
-    id: 'banner-lumina',
-    name: '한정 픽업 · 성운의 계승자',
-    title: '루미나',
-    subtitle: 'Stellar Inheritance — LU M I N A',
+    id: 'banner-wizard',
+    name: '한정 픽업 · 천재 마법사',
+    title: '안경 쓴 천재 마법사',
+    subtitle: '황태자가 되기 싫습니다 — SSS+ PICK UP',
     featuredId: 'sssp_01',
     period: '상시 진행 중 · 실제 결제 없음(시뮬레이션)',
-    note: 'SSS+ 등장 시 50% 확률로 픽업 캐릭터. 픽뚫 시 다음 SSS+는 확천.'
+    note: 'SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.'
   };
 
-  /* ── 카드 풀 (45장) ──────────────────────────────────────────────────── */
+  /* ── 카드 풀 (19장) ──────────────────────────────────────────────────────
+   *  실제 사진 카드 15장이 주인공:
+   *    E·D·C 각 2장 · A 5장 · S 1장 · SSS 1장 · SSS+ 2장(픽업 1 + 상시 1)
+   *  B · SS 는 사진이 아직 없는 자리(플레이스홀더) 카드 2장씩.
+   * -------------------------------------------------------------------- */
   global.CARD_POOL = [
-    /* SSS+ · 4장 (픽업 1 + 상시 3) */
-    { id: 'sssp_01', name: '루미나',   title: '성운의 계승자',     grade: 'SSS+', featured: true,  img: null },
-    { id: 'sssp_02', name: '아르카나', title: '무한의 서약',       grade: 'SSS+', featured: false, img: null },
-    { id: 'sssp_03', name: '이클립스', title: '월식의 지배자',     grade: 'SSS+', featured: false, img: null },
-    { id: 'sssp_04', name: '세라프',   title: '백야의 수호자',     grade: 'SSS+', featured: false, img: null },
+    /* SSS+ · 2장 (픽업 1 + 상시 1) */
+    { id: 'sssp_01', name: '안경 쓴 천재 마법사', title: '황태자가 되기 싫습니다', grade: 'SSS+', featured: true,  img: 'assets/cards/sssp_01.jpg' },
+    { id: 'sssp_02', name: '북부대공의 반려용',   title: '되기로 했습니다',         grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
 
-    /* SSS · 5장 */
-    { id: 'sss_01',  name: '리제',     title: '잿빛 서약',         grade: 'SSS', featured: false, img: null },
-    { id: 'sss_02',  name: '아스텔',   title: '성좌의 항해자',     grade: 'SSS', featured: false, img: null },
-    { id: 'sss_03',  name: '카르마',   title: '업화의 집행자',     grade: 'SSS', featured: false, img: null },
-    { id: 'sss_04',  name: '유니스',   title: '빙결의 아리아',     grade: 'SSS', featured: false, img: null },
-    { id: 'sss_05',  name: '베르제',   title: '심연의 기록관',     grade: 'SSS', featured: false, img: null },
+    /* SSS · 1장 */
+    { id: 'sss_01',  name: '황태자 전하',         title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },
 
-    /* SS · 6장 */
-    { id: 'ss_01',   name: '시엘',     title: '창공의 사수',       grade: 'SS', featured: false, img: null },
-    { id: 'ss_02',   name: '라피스',   title: '청염의 검객',       grade: 'SS', featured: false, img: null },
-    { id: 'ss_03',   name: '오르카',   title: '파도소환사',        grade: 'SS', featured: false, img: null },
-    { id: 'ss_04',   name: '미라주',   title: '환영의 무희',       grade: 'SS', featured: false, img: null },
-    { id: 'ss_05',   name: '테오',     title: '성화의 기사',       grade: 'SS', featured: false, img: null },
-    { id: 'ss_06',   name: '린제',     title: '황혼의 추적자',     grade: 'SS', featured: false, img: null },
+    /* SS · 2장 (사진 대기) */
+    { id: 'ss_01',   name: '시엘',                title: '창공의 사수',            grade: 'SS', featured: false, img: null },
+    { id: 'ss_02',   name: '라피스',              title: '청염의 검객',            grade: 'SS', featured: false, img: null },
 
-    /* S · 6장 */
-    { id: 's_01',    name: '하루',     title: '벚꽃 검무',         grade: 'S', featured: false, img: null },
-    { id: 's_02',    name: '세인',     title: '은빛 방패',         grade: 'S', featured: false, img: null },
-    { id: 's_03',    name: '카이',     title: '질풍의 창',         grade: 'S', featured: false, img: null },
-    { id: 's_04',    name: '유리',     title: '성광의 성가',       grade: 'S', featured: false, img: null },
-    { id: 's_05',    name: '노아',     title: '심해의 인도자',     grade: 'S', featured: false, img: null },
-    { id: 's_06',    name: '이브',     title: '금기의 마도서',     grade: 'S', featured: false, img: null },
+    /* S · 1장 */
+    { id: 's_01',    name: '쓰레기라도 괜찮아 · 스페셜', title: '스페셜 에디션으로 다시 태어나다', grade: 'S', featured: false, img: 'assets/cards/s_01.jpg' },
 
-    /* A · 6장 */
-    { id: 'a_01',    name: '켄',       title: '불꽃 주먹',         grade: 'A', featured: false, img: null },
-    { id: 'a_02',    name: '루카',     title: '전격 공학자',       grade: 'A', featured: false, img: null },
-    { id: 'a_03',    name: '미오',     title: '달빛 궁수',         grade: 'A', featured: false, img: null },
-    { id: 'a_04',    name: '소라',     title: '바람의 노래',       grade: 'A', featured: false, img: null },
-    { id: 'a_05',    name: '진',       title: '강철의 방벽',       grade: 'A', featured: false, img: null },
-    { id: 'a_06',    name: '아린',     title: '정원의 마법사',     grade: 'A', featured: false, img: null },
+    /* A · 5장 */
+    { id: 'a_01',    name: '신데렐라 피규어',     title: '유리 구두는 내 차지',      grade: 'A', featured: false, img: 'assets/cards/a_01.jpg', fit: 'contain' },
+    { id: 'a_02',    name: '쓰레기라도 괜찮아',   title: '그래도 너는 괜찮아',      grade: 'A', featured: false, img: 'assets/cards/a_02.jpg' },
+    { id: 'a_03',    name: '교실의 따봉',         title: '오늘도 최고로 인정!',      grade: 'A', featured: false, img: 'assets/cards/a_03.jpg', fit: 'contain' },
+    { id: 'a_04',    name: '화남의 턱',           title: '각도가 곧 분노다',        grade: 'A', featured: false, img: 'assets/cards/a_04.jpg', fit: 'contain' },
+    { id: 'a_05',    name: '만화경 헤드셋',       title: '세상이 예술로 보이는 이유', grade: 'A', featured: false, img: 'assets/cards/a_05.jpg', fit: 'contain' },
 
-    /* B · 5장 */
-    { id: 'b_01',    name: '도윤',     title: '신참 기사',         grade: 'B', featured: false, img: null },
-    { id: 'b_02',    name: '세라',     title: '마을의 성직자',     grade: 'B', featured: false, img: null },
-    { id: 'b_03',    name: '한별',     title: '별지기 견습',       grade: 'B', featured: false, img: null },
-    { id: 'b_04',    name: '레오',     title: '용병 궁수',         grade: 'B', featured: false, img: null },
-    { id: 'b_05',    name: '미카',     title: '정찰병',            grade: 'B', featured: false, img: null },
+    /* B · 2장 (사진 대기) */
+    { id: 'b_01',    name: '도윤',                title: '신참 기사',              grade: 'B', featured: false, img: null },
+    { id: 'b_02',    name: '세라',                title: '마을의 성직자',          grade: 'B', featured: false, img: null },
 
-    /* C · 5장 */
-    { id: 'c_01',    name: '준',       title: '훈련병',            grade: 'C', featured: false, img: null },
-    { id: 'c_02',    name: '나래',     title: '삐걱이는 정비공',   grade: 'C', featured: false, img: null },
-    { id: 'c_03',    name: '시온',     title: '방랑 치료사',       grade: 'C', featured: false, img: null },
-    { id: 'c_04',    name: '알렌',     title: '하급 마법사',       grade: 'C', featured: false, img: null },
-    { id: 'c_05',    name: '에코',     title: '정보상',            grade: 'C', featured: false, img: null },
+    /* C · 2장 */
+    { id: 'c_01',    name: '안경 왜곡 렌즈',      title: '세상이 두 배로 웃겨 보여', grade: 'C', featured: false, img: 'assets/cards/c_01.jpg', fit: 'contain' },
+    { id: 'c_02',    name: '거울 대칭 모은 눈',   title: '왼쪽도 오른쪽도 나',      grade: 'C', featured: false, img: 'assets/cards/c_02.jpg', fit: 'contain' },
 
-    /* D · 4장 */
-    { id: 'd_01',    name: '보라',     title: '약초 채집꾼',       grade: 'D', featured: false, img: null },
-    { id: 'd_02',    name: '태오',     title: '순찰병',            grade: 'D', featured: false, img: null },
-    { id: 'd_03',    name: '리사',     title: '상단 점원',         grade: 'D', featured: false, img: null },
-    { id: 'd_04',    name: '규',       title: '낚시꾼',            grade: 'D', featured: false, img: null },
+    /* D · 2장 */
+    { id: 'd_01',    name: '안경 활짝 미소',      title: '오늘의 행복 게이지 풀충전', grade: 'D', featured: false, img: 'assets/cards/d_01.jpg' },
+    { id: 'd_02',    name: '드럼스틱 인중 밸런서', title: '인중 위 1g의 집중력',      grade: 'D', featured: false, img: 'assets/cards/d_02.jpg', fit: 'contain' },
 
-    /* E · 4장 */
-    { id: 'e_01',    name: '민',       title: '견습 잡역부',       grade: 'E', featured: false, img: null },
-    { id: 'e_02',    name: '소이',     title: '빵집 아르바이트',   grade: 'E', featured: false, img: null },
-    { id: 'e_03',    name: '찬',       title: '문지기',            grade: 'E', featured: false, img: null },
-    { id: 'e_04',    name: '유키',     title: '행상인',            grade: 'E', featured: false, img: null }
+    /* E · 2장 */
+    { id: 'e_01',    name: '책상 수면 마스터',    title: '꿈속에서도 숙제 중',      grade: 'E', featured: false, img: 'assets/cards/e_01.jpg', fit: 'contain' },
+    { id: 'e_02',    name: '외계인 대두',         title: '지구 정복은 내일부터',    grade: 'E', featured: false, img: 'assets/cards/e_02.jpg', fit: 'contain' }
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

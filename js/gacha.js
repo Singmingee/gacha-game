@@ -61,6 +61,7 @@
       owned: {},               // { cardId: 획득 수 }
       sssPlus: [],             // SSS+ 획득 기록
       history: [],             // 최근 뽑기 기록 (최대 400)
+      representative: null,    // 대표(최고) 자랑 아이템 카드 id — null 이면 자동으로 최고 등급 보유 카드
       charges: 0,              // 무료 충전 횟수
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
         sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
@@ -84,6 +85,7 @@
     if (!Array.isArray(state.sssPlus)) state.sssPlus = [];
     if (!Array.isArray(state.history)) state.history = [];
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
+    if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
     if (!state.agg || typeof state.agg !== 'object') {
       var a = { sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0, offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0 };
       (state.sssPlus || []).forEach(function (e) {
@@ -295,6 +297,30 @@
     };
   }
 
+  /* ── 대표(최고) 아이템 ──────────────────────────────────────────────── */
+
+  /** 보유 카드 중 자동으로 최고 등급 카드 선택 (동급이면 픽업 우선) */
+  function autoBestCard(state) {
+    var owned = (state && state.owned) || {};
+    var best = null;
+    POOL.forEach(function (c) {
+      if (!owned[c.id]) return;
+      if (!best) { best = c; return; }
+      var d = ORDER.indexOf(c.grade) - ORDER.indexOf(best.grade);
+      if (d > 0 || (d === 0 && c.featured && !best.featured)) best = c;
+    });
+    return best;
+  }
+
+  /** 대표 아이템 카드: 사용자가 지정한 카드(보유 중일 때) 또는 자동 최고 등급 카드 */
+  function representativeCard(state) {
+    var owned = (state && state.owned) || {};
+    if (state && state.representative && owned[state.representative] && BY_ID[state.representative]) {
+      return BY_ID[state.representative];
+    }
+    return autoBestCard(state);
+  }
+
   global.GachaEngine = {
     CONFIG: CFG,
     POOL: POOL,
@@ -311,6 +337,8 @@
     freeCharge: freeCharge,
     exchange: exchange,
     computeStats: computeStats,
+    autoBestCard: autoBestCard,
+    representativeCard: representativeCard,
     cardsByGrade: function (g) { return BY_GRADE[g] || []; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,116 @@
+/* =============================================================================
+ *  js/fb.js  ·  Firebase Realtime Database (REST) — /gacha/ 네임스페이스 전용
+ * -----------------------------------------------------------------------------
+ *  card-game 데이터와 섞이지 않도록 모든 경로가 /gacha/ 아래에 있습니다.
+ *
+ *    /gacha/users/{id}                회원 계정 + 진행도(state) + friends
+ *    /gacha/friendRequests/{to}/{from} 친구 요청 (보낸 사람 → 받는 사람)
+ *    /gacha/brags/{key}               뽑기 자랑 피드 (좋아요/부러워요 포함)
+ *
+ *  REST API 만 사용하므로 SDK 없이 정적 페이지에서 바로 동작합니다.
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var BASE = 'https://card-game-e5dc6-default-rtdb.firebaseio.com/gacha';
+  function enc(s) { return encodeURIComponent(s); }
+  function url(path) { return BASE + path + '.json'; }
+
+  function request(path, opts) {
+    opts = opts || {};
+    opts.cache = 'no-store';
+    return fetch(url(path), opts).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          throw new Error('firebase ' + r.status + (t ? ' ' + t.slice(0, 120) : ''));
+        });
+      }
+      return r.text().then(function (t) {
+        if (!t) return null;
+        try { return JSON.parse(t); } catch (e) { return null; }
+      });
+    });
+  }
+
+  function get(path) { return request(path, { method: 'GET' }); }
+  function put(path, val) {
+    return request(path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(val)
+    });
+  }
+  function patch(path, val) {
+    return request(path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(val)
+    });
+  }
+  function post(path, val) {
+    return request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(val)
+    });
+  }
+  function del(path) { return request(path, { method: 'DELETE' }); }
+
+  /* ── users ── */
+  function loadUser(id) { return get('/users/' + enc(id)); }
+  function saveUser(id, obj) { return put('/users/' + enc(id), obj); }
+  function patchUser(id, obj) { return patch('/users/' + enc(id), obj); }
+  function loadUsers() { return get('/users'); }
+  function loadFriends(id) { return get('/users/' + enc(id) + '/friends'); }
+
+  /** 진행도(state) 전체 교체 — 배열이 줄어들 때도 안전하도록 PUT 사용 */
+  function putState(id, state) { return put('/users/' + enc(id) + '/state', state); }
+  /** 탭을 닫는 순간에도 저장이 빠지지 않도록 keepalive 로 전송 */
+  function putStateKeepalive(id, state) {
+    try {
+      return fetch(url('/users/' + enc(id) + '/state'), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) { return Promise.resolve(); }
+  }
+  function addFriend(meId, friendId, info) {
+    return put('/users/' + enc(meId) + '/friends/' + enc(friendId), info);
+  }
+  function removeFriend(meId, friendId) {
+    return del('/users/' + enc(meId) + '/friends/' + enc(friendId));
+  }
+
+  /* ── friendRequests ── */
+  function loadRequests() { return get('/friendRequests'); }
+  function sendRequest(toId, fromId, req) {
+    return put('/friendRequests/' + enc(toId) + '/' + enc(fromId), req);
+  }
+  function removeRequest(toId, fromId) {
+    return del('/friendRequests/' + enc(toId) + '/' + enc(fromId));
+  }
+
+  /* ── brags ── */
+  function loadBrags() { return get('/brags'); }
+  function addBrag(brag) { return post('/brags', brag); }
+  function removeBrag(key) { return del('/brags/' + enc(key)); }
+  function setReaction(key, type, uid, val) {
+    return put('/brags/' + enc(key) + '/' + enc(type) + '/' + enc(uid), val);
+  }
+  function clearReaction(key, type, uid) {
+    return del('/brags/' + enc(key) + '/' + enc(type) + '/' + enc(uid));
+  }
+
+  window.GachaFB = {
+    BASE: BASE,
+    get: get, put: put, patch: patch, post: post, del: del,
+    loadUser: loadUser, saveUser: saveUser, patchUser: patchUser, loadUsers: loadUsers,
+    loadFriends: loadFriends, putState: putState, putStateKeepalive: putStateKeepalive,
+    addFriend: addFriend, removeFriend: removeFriend,
+    loadRequests: loadRequests, sendRequest: sendRequest, removeRequest: removeRequest,
+    loadBrags: loadBrags, addBrag: addBrag, removeBrag: removeBrag,
+    setReaction: setReaction, clearReaction: clearReaction
+  };
+})();
