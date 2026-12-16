@@ -95,6 +95,18 @@
     return gradeCard(f.g || 'E', f.i || 0);
   }
   /** 스테이지 정의 → 전투용 적 목록 */
+  /** 적 수 채우기 — 4인 파티가 점사만으로 끝나지 않도록 3~4명 협공 */
+  function padFoes(foes, want, scale) {
+    var list = (foes || []).slice();
+    var grades = ['SS', 'S', 'A', 'SSS'];
+    var gi = 0;
+    while (list.length < want) {
+      list.push({ g: grades[gi % grades.length], i: gi + 3, hp: 0.9, atk: 0.9 });
+      gi++;
+    }
+    return list;
+  }
+
   function resolveFoes(foes, scale) {
     var sc = scale == null ? 1 : scale;
     return (foes || []).map(function (f) {
@@ -345,6 +357,8 @@
   function raidFoes(r, level) {
     var lv = Math.max(1, Math.min(RAID_MAX_LEVEL, level)) - 1;
     var boss = raidBossCard(r);
+    var idx = RAIDS.map(function (x) { return x.id; }).indexOf(r.id) + 1;   // 1 ~ 10
+    var phases = idx >= 8 ? 3 : 2;                                          // 8~10번 보스는 3페이즈
     var minion = function (i, mul) {
       return {
         card: gradeCard('SS', i),
@@ -353,25 +367,36 @@
         boss: false
       };
     };
-    return {
-      phases: [
-        { foes: [minion(0, 1), minion(1, 1)] },
-        {
-          foes: [
-            {
-              card: boss,
-              name: r.name,
-              hpMul: 2.4 * Math.pow(1.32, lv) * (r.power || 1),
-              atkMul: 1.05 * Math.pow(1.18, lv) * (0.9 + 0.1 * (r.power || 1)),
-              defMul: (1 + 0.10 * lv) * (0.95 + 0.05 * (r.power || 1)),
-              boss: true
-            },
-            { card: gradeCard('SS', 2), hpMul: 0.95 + 0.18 * lv, atkMul: 0.9 + 0.15 * lv, boss: false }
-          ]
-        }
-      ],
-      skillMul: 1 + 0.12 * lv
+    var guard = function (i, m) {
+      return { card: gradeCard('SS', i), hpMul: 0.95 + 0.18 * lv, atkMul: (0.9 + 0.15 * lv) * (m || 1), boss: false };
     };
+    var escorts = function () {
+      var list = [guard(2, 1)];
+      if (lv >= 3) list.push(guard(5, 1));
+      if (lv >= 7) list.push(guard(8, 1));
+      return list;
+    };
+    var bossFoe = function (mul) {
+      return {
+        card: boss,
+        name: r.name + (mul > 1 ? ' · 각성' : ''),
+        hpMul: 2.4 * Math.pow(1.32, lv) * (r.power || 1) * (mul || 1),
+        atkMul: 1.05 * Math.pow(1.18, lv) * (0.9 + 0.1 * (r.power || 1)) * (mul > 1 ? 1.15 : 1),
+        defMul: (1 + 0.10 * lv) * (0.95 + 0.05 * (r.power || 1)),
+        boss: true
+      };
+    };
+    var list = [
+      /* 1페이즈 — 정예 호위 */
+      { foes: [minion(0, 1), minion(1, 1)].concat(lv >= 4 ? [minion(2, 0.9)] : []), label: '정예 호위' },
+      /* 2페이즈 — 보스 본체 + 호위 */
+      { foes: [bossFoe(1)].concat(escorts()), label: '보스' }
+    ];
+    if (phases === 3) {
+      /* 3페이즈 — 각성 보스 + 재소환된 호위 */
+      list.push({ foes: [bossFoe(1.35), guard(3, 1.1), guard(6, 1.1)].concat(lv >= 6 ? [guard(9, 1.1)] : []), label: '각성' });
+    }
+    return { phases: list, skillMul: 1 + 0.12 * lv };
   }
 
   /* ── 전투 시작 ───────────────────────────────────────────────────────── */
@@ -459,6 +484,7 @@
         }
         a.storyCleared[stage.id] = Date.now();
         a.stats.storyWins = (a.stats.storyWins || 0) + 1;
+        if (BR.mission) { BR.mission('adv', 1); }
         var lines = grantReward(stage.reward, '📖 스토리 ' + stage.id);
         BR.logActivity('adventure', '📖 스토리 ' + ch.no + '-' + (ch.stages.indexOf(stage) + 1) + ' 「' + stage.name + '」 첫 클리어 · ' + rewardTextShort(stage.reward),
           { kind: 'story', stage: stage.id, name: stage.name, gems: stage.reward.gems || 0, embers: stage.reward.embers || 0 });
@@ -479,17 +505,20 @@
     var a = adv();
     a.dungeonDaily.day = kstDayKey();
     a.dungeonDaily.used = Math.max(0, Math.floor(a.dungeonDaily.used || 0)) + 1;
+    if (BR.mission) { BR.mission('dun', 1); }
     BR.saveState({ immediate: true });
     var cfg = {
       label: '🗼 ' + dun.name + ' · ' + tier.label,
       icon: '🗼',
-      phases: [{ foes: resolveFoes(tier.foes, tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.3 : 1.15)) }],
+      phases: [{ foes: resolveFoes(padFoes(tier.foes, tier.key === 'hard' ? 4 : (tier.key === 'normal' ? 3 : 2),
+        tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.3 : 1.15))) }],
       foeMul: tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.28 : 1.12),
       rewardText: '승리 보상 ' + rewardTextShort(tier.reward),
       tip: '던전 도전 횟수는 입장할 때 차감돼요 (남은 ' + dungeonLeft() + '회)',
       onWin: function () {
         var lines = grantReward(tier.reward, '🗼 ' + dun.name);
         adv().stats.dungeonWins = (adv().stats.dungeonWins || 0) + 1;
+        if (BR.mission) { BR.mission('wdun', 1); }
         BR.saveState({ immediate: true });
         BR.logActivity('adventure', '🗼 ' + dun.name + ' (' + tier.label + ') 클리어 · ' + rewardTextShort(tier.reward),
           { kind: 'dungeon', dungeon: dun.id, tier: tier.key, gems: tier.reward.gems || 0, embers: tier.reward.embers || 0 });
@@ -530,6 +559,7 @@
         if (maxed) live.conquered = true;
         var a = adv();
         a.stats.raidWins = (a.stats.raidWins || 0) + 1;
+        if (BR.mission) { BR.mission('wraid', 1); }
         a.stats.raidMaxLevel = Math.max(a.stats.raidMaxLevel || 0, lv);
         var lines = grantReward(rw, '🐉 ' + r.name);
         BR.logActivity('adventure', '🐉 ' + r.name + ' Lv.' + lv + ' 격파' + (maxed ? ' · 🏆 정복' : ' · 다음 Lv.' + (lv + 1) + ' (7일 후)') + ' · ' + rewardTextShort(rw),

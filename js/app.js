@@ -2411,6 +2411,7 @@
     renderStatus();
     logPullActivity(results, n, banner);
     bpBump('pull', n);      // 🎖️ 배틀패스 — 일일 '뽑기 5회'
+    bpBump('pull10', n);    // 🎖️ 배틀패스 — 일일 '카드 10회 뽑기'
     bpBump('wpull', n);     // 🎖️ 배틀패스 — 주간 '뽑기 30회'
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
@@ -3254,6 +3255,7 @@
     var st = Battle.stats(card.grade, state.owned[id], 1, lv + 1, card);
     toast('⚡ ' + card.name + ' +' + (lv + 1) + ' 강화! · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def), 'gold');
     bpBump('grow', 1);   // 🎖️ 배틀패스 일일 미션 — 카드 강화·레벨업 1회
+    bpBump('wgrow', 1);  // 🎖️ 배틀패스 주간 미션 — 강화·레벨업 5회
     return true;
   }
 
@@ -3636,6 +3638,8 @@
       logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + r.lv + ' 달성 (물약 사용 · 경험치 +' + fmt(def.exp) + ')',
         { card: card.name, grade: card.grade, cardLv: r.lv, item: def.name, exp: def.exp });
       bpBump('grow', 1);   // 🎖️ 배틀패스 일일 미션 — 카드 강화·레벨업 1회
+      bpBump('wgrow', 1);  // 🎖️ 배틀패스 주간 미션
+    bpBump('wgrow', 1);  // 🎖️ 배틀패스 주간 미션 — 강화·레벨업 5회
     }
     return true;
   }
@@ -5545,12 +5549,18 @@
     { id: 'att',   ico: '📅', name: '출석 체크',              goal: 1,  xp: 25 },
     { id: 'pull',  ico: '🎫', name: '뽑기 5회',                goal: 5,  xp: 35 },
     { id: 'play',  ico: '🎮', name: '미니게임·카드배틀 1회',   goal: 1,  xp: 25 },
-    { id: 'grow',  ico: '⚡', name: '카드 강화·레벨업 1회',    goal: 1,  xp: 15 }
+    { id: 'grow',  ico: '⚡', name: '카드 강화·레벨업 1회',    goal: 1,  xp: 15 },
+    { id: 'dun',   ico: '🗼', name: '던전 1회 도전',           goal: 1,  xp: 25 },
+    { id: 'adv',   ico: '📖', name: '모험 1회 승리',           goal: 1,  xp: 25 },
+    { id: 'pull10',ico: '🎫', name: '카드 10회 뽑기',          goal: 10, xp: 30 }
   ];
   var BP_WEEKLY = [
     { id: 'wpull', ico: '🎫', name: '뽑기 30회',              goal: 30, xp: 180 },
     { id: 'wwin',  ico: '🏆', name: '돈 벌기 5회 승리',       goal: 5,  xp: 160 },
-    { id: 'wshop', ico: '🛍️', name: '상점 교환 2회',          goal: 2,  xp: 60 }
+    { id: 'wshop', ico: '🛍️', name: '상점 교환 2회',          goal: 2,  xp: 60 },
+    { id: 'wraid', ico: '🐉', name: '주간 보스 1회 처치',       goal: 1,  xp: 160 },
+    { id: 'wdun',  ico: '💎', name: '던전 5회 클리어',          goal: 5,  xp: 120 },
+    { id: 'wgrow', ico: '⚡', name: '카드 강화·레벨업 5회',     goal: 5,  xp: 80 }
   ];
   function bpFindMission(scope, id) {
     var list = scope === 'weekly' ? BP_WEEKLY : BP_DAILY;
@@ -12333,6 +12343,7 @@
     bpOpen: function () { openBattlePass(); },
     bpTab: function (t) { bpTab = t === 'track' ? 'track' : 'missions'; if (currentModal && currentModal.id === 'battlepass') refreshModal(); return bpTab; },
     bpBump: function (id, n) { bpBump(id, n || 1); return bpState().daily; },
+    mission: function (id, n) { bpBump(id, n || 1); return true; },
     bpClaimMission: function (scope, id) { return bpClaimMission(scope || 'daily', id); },
     bpClaim: function (lv, track) { return bpClaim(lv, track || 'free'); },
     bpClaimAll: function () { return bpClaimAll(); },

@@ -29,9 +29,16 @@
     },
     hard: {
       key: 'hard', label: '⚡ 어려움', icon: '⚡', reward: 300,
-      phases: [{ n: 3, grades: ['S', 'SS'] }, { n: 3, grades: ['SS', 'SSS'] }, { n: 4, grades: ['SSS', 'SSS+'] }],
-      hpMul: 3.2, atkMul: 2.25, bossHp: 2.7, bossAtk: 2.05, skillMul: 1.85,
-      tip: '초극악 3페이즈 · 서포터 보호막+힐러 케어 없이는 버틸 수 없어요'
+      /* 초극악 5페이즈 · 웨이브마다 3~4명 · 총 17명 — 한 판 약 5분 장기전 */
+      phases: [
+        { n: 3, grades: ['S', 'SS'] },
+        { n: 3, grades: ['SS', 'SSS'] },
+        { n: 4, grades: ['SSS', 'SSS+'] },
+        { n: 3, grades: ['SS', 'SSS'] },
+        { n: 4, grades: ['SSS', 'SSS+'], boss: true }
+      ],
+      hpMul: 4.2, atkMul: 2.15, bossHp: 3.0, bossAtk: 2.05, skillMul: 1.9,
+      tip: '초극악 5페이즈 · 총 17명 · 서포터 보호막+힐러 케어 없이는 버틸 수 없어요'
     }
   };
 
