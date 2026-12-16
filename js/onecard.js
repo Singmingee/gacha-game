@@ -943,11 +943,12 @@
       '<p class="ocg-over-reward">' + (win ? '💎 +' + fmt(reward) + ' 보석 획득!' : '이번엔 보상이 없어요') + '</p>' +
       '<p class="ocg-over-sub">' + (win ? '계정에 바로 저장됐어요 · 보유 💎 ' + fmt(gems()) : '한 판 더 도전해 보세요!') + '</p>' +
       '<div class="ocg-rank">' + rows + '</div>' +
+      (v.online && !v.isHost ? '<p class="ocg-over-sub">방장이 다음 판을 준비하고 있어요 · 대기실로 돌아갑니다</p>' : '') +
       '<div class="ocg-over-actions">' +
         (v.online
-          ? '<button class="ocg-btn gold" id="ocgBackRoom" type="button">대기실로</button>'
+          ? (v.isHost ? '<button class="ocg-btn gold" id="ocgBackRoom" type="button">대기실로</button>' : '')
           : '<button class="ocg-btn gold" id="ocgAgain" type="button">한 판 더</button>') +
-        '<button class="ocg-btn" id="ocgToHome" type="button">처음으로</button>' +
+        '<button class="ocg-btn" id="ocgToHome" type="button">' + (v.online && !v.isHost ? '방 나가기' : '처음으로') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -1405,8 +1406,8 @@
     var gid = Date.now();
     n.gid = gid;
     n.status = 'playing';
-    var names = n.players.map(function (p, i) {
-      return { name: p.name, human: i === 0, id: p.id };
+    var names = n.players.map(function (p) {
+      return { name: p.name, human: true, id: p.id };
     });
     M.G = newGame(names, { online: true, gid: gid, code: n.code });
     M.G.players.forEach(function (p, i) { p.id = n.players[i].id; });
@@ -1673,6 +1674,7 @@
           if (!r || !r.meta) return;
           var m = r.meta;
           if (m.status !== 'room') return;
+          if (n.mode === 'host' && (m.code === n.code || r.code === n.code)) return;
           if (!m.updatedAt || now - m.updatedAt > 90000) return;
           var d = (geo && m.lat != null && m.lng != null) ? distanceM(geo.lat, geo.lng, m.lat, m.lng) : null;
           if (d != null && d > 5000) return;
