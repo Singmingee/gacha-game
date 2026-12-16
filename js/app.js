@@ -4489,7 +4489,8 @@
           '<span class="mf-msg ' + (mailCompose.msgKind || '') + '" id="mfMsg">' + esc(mailCompose.msg) + '</span>' +
         '</div>' +
       '</div>' +
-      '<p class="sub-h">최근 발송 우편 <span class="cnt-pill">' + all.length + '</span></p>' +
+      '<p class="sub-h">최근 발송 우편 <span class="cnt-pill">' + all.length + '</span>' +
+        ' <button type="button" class="ghost-btn sm" id="mfReload" title="목록 새로고침">🔄</button></p>' +
       (all.length
         ? '<div class="mail-sentlist">' + recent.map(function (m) {
             return '<div class="ms-row">' +
@@ -4509,6 +4510,8 @@
     });
     var send = $('#mfSend', box);
     if (send) send.addEventListener('click', function () { doSendMail(box); });
+    var reload = $('#mfReload', box);
+    if (reload) reload.addEventListener('click', function () { loadMails(true).then(function () { refreshModal(); }); });
     $$('[data-mdel]', box).forEach(function (b) {
       b.addEventListener('click', function () { deleteMailRecord(b.dataset.mdel); });
     });
@@ -4960,9 +4963,9 @@
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
     else if (adminTab === 'mail') {
-      /* 목록 로드는 실패해도 반복 요청하지 않도록 5초 이상 지난 경우에만 다시 시도 */
-      if (!mailState.list && Date.now() - (mailState.loadAt || 0) > 5000) {
-        loadMails(true).then(function () { refreshAdminKeepScroll(); }, function () {});
+      /* 목록은 탭을 처음 열 때 한 번만 자동 로드 — 실패 시 반복 요청·재렌더로 입력을 지우지 않도록 */
+      if (!mailState.list && !mailState.loadAt) {
+        loadMails(true).then(function () { if (mailState.list) refreshAdminKeepScroll(); }, function () {});
       }
       renderMailSend(box);
     }
