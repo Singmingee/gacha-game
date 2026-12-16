@@ -2004,15 +2004,26 @@
       claimed: !!state.claimedAchievements[def.id]
     };
   }
-  function achClaimable() {
-    if (!auth.user || !state) return 0;
-    var st = achievementStats();
-    var n = 0;
+  /** 지금 바로 받을 수 있는 업적 id 목록 */
+  function achClaimableIds() {
+    if (!auth.user || !state) return [];
+    var st = achievementStats(), out = [];
     ACH_DEFS.forEach(function (d) {
       var r = achState(d, st);
-      if (r.done && !r.claimed) n += 1;
+      if (r.done && !r.claimed) out.push(d.id);
     });
-    return n;
+    return out;
+  }
+  function achById(id) {
+    var def = null;
+    ACH_DEFS.forEach(function (d) { if (d.id === id) def = d; });
+    return def;
+  }
+  function achClaimable() { return achClaimableIds().length; }
+  function achClaimableGems(ids) {
+    var list = ids || achClaimableIds(), total = 0;
+    list.forEach(function (id) { var d = achById(id); if (d) total += d.gems; });
+    return total;
   }
   function updateAchDot() {
     var el = $('#achDot');
@@ -2022,28 +2033,52 @@
     el.textContent = n > 9 ? '9+' : String(n);
     el.title = n ? n + '개 업적 보상을 받을 수 있어요' : '';
   }
+  /** 업적 보상 지급 (1개 · 모두 받기 공통) — 저장 + 활동 로그 + 효과음 */
+  function grantAchievements(ids) {
+    ensureAchState();
+    var total = 0, names = [], now = Date.now();
+    (ids || []).forEach(function (id) {
+      var def = achById(id);
+      if (!def) return;
+      var r = achState(def);
+      if (!r.done || r.claimed) return;
+      state.claimedAchievements[id] = now;
+      total += def.gems;
+      names.push(def.name);
+    });
+    if (!total) return 0;
+    state.gems = Math.max(0, (Number(state.gems) || 0) + total);
+    state.updatedAt = now;
+    saveState({ immediate: true });
+    if (window.Sound) window.Sound.ui('on');
+    var label = (names.length === 1) ? names[0] : names.length + '개 업적 한 번에';
+    logActivity('ach', '🏅 업적 보상 — ' + label + ' · 💎 +' + fmt(total),
+      { ach: (ids || []).slice(0, 20), gems: total, count: names.length });
+    toast('🏅 업적 보상 💎 +' + fmt(total) + ' 지급!' + (names.length > 1 ? ' (' + names.length + '개)' : ''), 'gold');
+    renderStatus();
+    if (currentModal && currentModal.id === 'ach') refreshModal();
+    return total;
+  }
   function claimAchievement(id) {
-    var def = null;
-    ACH_DEFS.forEach(function (d) { if (d.id === id) def = d; });
+    var def = achById(id);
     if (!def) return;
     var r = achState(def);
     if (!r.done) { toast('아직 달성하지 못한 업적이에요', 'warn'); return; }
     if (r.claimed) { toast('이미 보상을 받았어요', 'info'); return; }
-    ensureAchState();
-    state.claimedAchievements[id] = Date.now();
-    state.gems = Math.max(0, (Number(state.gems) || 0) + def.gems);
-    state.updatedAt = Date.now();
-    saveState({ immediate: true });
-    if (window.Sound) window.Sound.ui('on');
-    logActivity('ach', '🏅 업적 달성 — ' + def.name + ' · 💎 +' + fmt(def.gems), { ach: def.id, gems: def.gems });
-    toast('🏅 업적 보상 💎 +' + fmt(def.gems) + ' 지급!', 'gold');
-    renderStatus();
-    if (currentModal && currentModal.id === 'ach') refreshModal();
+    grantAchievements([id]);
+  }
+  /** ✨ 모두 받기 — 수령 가능한 업적을 한 번에 */
+  function claimAllAchievements() {
+    var ids = achClaimableIds();
+    if (!ids.length) { toast('받을 수 있는 업적 보상이 없어요', 'info'); return 0; }
+    return grantAchievements(ids);
   }
   function renderAchievements(body) {
     var st = achievementStats();
     var doneAll = 0, claimedAll = 0;
     ACH_DEFS.forEach(function (d) { var r = achState(d, st); if (r.done) doneAll++; if (r.claimed) claimedAll++; });
+    var claimIds = achClaimableIds();
+    var claimGems = achClaimableGems(claimIds);
     var html = ACH_GROUPS.map(function (g) {
       var list = ACH_DEFS.filter(function (d) { return d.grp === g; });
       var done = list.filter(function (d) { return achState(d, st).done; }).length;
@@ -2069,12 +2104,20 @@
 
     body.innerHTML =
       '<p class="rate-note">업적을 달성하면 <b>💎 보석</b>을 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (과하지 않게 <b>+30💎 ~ +120💎</b> 선으로 책정)</p>' +
-      '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + achClaimable() + '</b>개</span></div>' +
+      '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + claimIds.length + '</b>개</span></div>' +
+      '<div class="ach-all">' +
+        '<button class="ach-claim all" id="achClaimAll" type="button"' + (claimIds.length ? '' : ' disabled') + '>' +
+          '✨ 모두 받기' + (claimIds.length ? ' · ' + claimIds.length + '개 · 💎 +' + fmt(claimGems) : ' · 받을 보상 없음') +
+        '</button>' +
+        (claimIds.length ? '<span class="ach-all-note">수령 가능한 업적 <b>' + claimIds.length + '개</b>를 한 번에 받아요</span>' : '<span class="ach-all-note">새로 달성한 업적이 생기면 여기서 한 번에 받을 수 있어요</span>') +
+      '</div>' +
       html;
 
     Array.prototype.forEach.call(body.querySelectorAll('[data-ach]'), function (b) {
       b.addEventListener('click', function () { claimAchievement(b.dataset.ach); });
     });
+    var allBtn = $('#achClaimAll', body);
+    if (allBtn) allBtn.addEventListener('click', function () { claimAllAchievements(); });
   }
 
   /* 도감 */
@@ -5648,7 +5691,7 @@
         { title: '🎯 천장 규칙 개편 — 80뽑 소프트 피티 + 160뽑 확정', text: '기존 80뽑 SSS+ 확정을 삭제 · 1~73뽑은 기본 확률(0.30%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.5% · 100뽑 약 28% · 140뽑 약 69% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
         { title: '💢 메인 화면 천장 게이지 삭제', text: '메인 뽑기 화면의 천장 카운터(천장까지 N뽑 · 프로그레스 바 · 확률 표시)를 모두 제거하고 「천장 규칙」 안내 카드만 남겼어요 · 내 스택(몇 뽑째)은 📊 기록 모달의 뽑기 횟수에서 확인' },
         { title: '📊 뽑기 기록에 뽑기 횟수 표시', text: '📊 기록(내 스택) 모달에 총 누적 뽑기 횟수와 ⭐ 픽업 / 🌌 상시 배너별 누적 뽑기 횟수 · 현재 마지막 SSS+ 이후 진행 뽑기 수(픽업·상시 각각 + 다음 SSS+ 확률) · 획득한 각 SSS+가 몇 뽑 만에 나왔는지(예: 🎉 84뽑 만에 획득)를 한눈에 · 회차별 뽑기 기록은 최근 150뽑까지 확인' },
-        { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음)' }
+        { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음) · ✨ 모두 받기 버튼으로 수령 가능한 업적 보상을 보석 합계와 함께 한 번에 받기' }
       ],
     },
     {
@@ -6776,16 +6819,17 @@
       if (r.error) break;
       sincePickup += 1;
       if (r.cycle > maxCycle) maxCycle = r.cycle;
-      if (r.cycle > (r.banner === 'standard' ? 160 : 160)) fails.push('pity>' + r.cycle);
+      if (r.cycle > CFG.hardPity) fails.push('pity>' + r.cycle);
       if (r.grade === 'SSS+') {
         if (offratePending && !r.featured) fails.push('guarantee-fail@' + r.index);
         if (r.featured) {
           if (sincePickup > maxPickup) maxPickup = sincePickup;
-          if (sincePickup > 160) fails.push('pickup>' + sincePickup);
+          if (sincePickup > CFG.hardPity) fails.push('pickup>' + sincePickup);
           sincePickup = 0;
           offratePending = false;
         } else {
           offratePending = true;
+          sincePickup = 0;   // 픽뚫도 SSS+ 획득 → 다음 SSS+ 까지 다시 센다 (최대 160뽑)
         }
       }
     }
@@ -6927,7 +6971,7 @@
       sel: '#btnAchNav',
       title: '🏅 업적 — 달성하고 💎 받기',
       html: '뽑기 · 수집·성장 · 돈 벌기 · 소셜 <b>18개 업적</b>(첫 뽑기 · 50뽑 · 160뽑 · 첫 SSS+ · 도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해 · 게임별 첫 승 · 첫 친구 등)을 달성하면 <b>💎 +30 ~ +120</b> 보석을 받아요.<br>' +
-            '받을 수 있는 업적이 있으면 메뉴 <b>🏅 업적</b>에 <b>금색 숫자 배지</b>가 떠요. <b>🎁 받기</b>를 누르면 즉시 지급 + 계정 저장 + 활동 로그 기록!'
+            '받을 수 있는 업적이 있으면 메뉴 <b>🏅 업적</b>에 <b>금색 숫자 배지</b>가 떠요. <b>🎁 받기</b>로 하나씩, <b>✨ 모두 받기</b>로 받을 수 있는 보상을 💎 합계와 함께 한 번에! (즉시 지급 + 계정 저장 + 활동 로그)'
     },
     {
       sel: '#btnEarn',
