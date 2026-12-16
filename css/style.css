@@ -2833,3 +2833,11 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .role-badge.sm { font-size: 9px; padding: 0 6px; }
 .pick-item .role-badge { position: absolute; right: 6px; top: 6px; z-index: 5; }
 .cd-chip.role-badge { font-size: 10.5px; padding: 3px 9px; }
+
+/* 📦 관리자(👑 Singmingee) — 200장 상한 면제 표시 */
+.cap-meter.is-owner { border-color: rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .08); }
+.cap-meter.is-owner .cm-track i { background: linear-gradient(90deg, #ffd166, #ff9ecd); }
+.cap-meter.is-owner .cm-state { color: #ffe0a8; font-weight: 800; }
+.cap-bar.is-owner { border-color: rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .08); }
+.cap-bar.is-owner .cbar-track i { background: linear-gradient(90deg, #ffd166, #ff9ecd); }
+.cap-bar.is-owner .cbar-state { color: #ffe0a8; font-weight: 800; }

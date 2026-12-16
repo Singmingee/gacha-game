@@ -413,16 +413,17 @@
     return n;
   }
 
-  /** n회 뽑기 (티켓 부족하면 가능한 만큼만) */
-  function pullMany(state, n, rng, banner) {
+  /** n회 뽑기 (티켓 부족하면 가능한 만큼만 · opts.ignoreCap: 👑 관리자 200장 상한 면제) */
+  function pullMany(state, n, rng, banner, opts) {
     rng = rng || Math.random;
     var results = [];
     if (banner === 'standard' && !offBannerList().length) return { error: 'STD_LOCKED', results: results };
-    // 📦 보유 카드 200장 상한 — 뽑기로 200장을 넘길 수 없습니다 (엔진에서도 차단)
+    // 📦 보유 카드 200장 상한 — 뽑기로 200장을 넘길 수 없습니다 (엔진에서도 차단 · 관리자는 면제)
+    var ignoreCap = !!(opts && opts.ignoreCap);
     var cap = CFG.cardCap || 200;
     var total = ownedTotal(state);
-    if (total >= cap || total + n > cap) return { error: 'CARD_CAP', results: results, total: total, cap: cap };
-    var safeN = Math.min(n, cap - total);
+    if (!ignoreCap && (total >= cap || total + n > cap)) return { error: 'CARD_CAP', results: results, total: total, cap: cap };
+    var safeN = ignoreCap ? n : Math.min(n, cap - total);
     var cost = pullCost(state, n, banner);
     var isStd = banner === 'standard';
     var bal = isStd ? (state.stdTickets || 0) : state.tickets;

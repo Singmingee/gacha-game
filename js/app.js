@@ -595,7 +595,7 @@
       '<div class="ms"><i>평균 천장</i><b>' + (s.avgCycle ? s.avgCycle.toFixed(1) : '—') + '</b></div>' +
       '<div class="ms"><i>반천장 승률</i><b>' + (s.fiftyFiftyAttempts ? Math.round(s.fiftyFiftyRate * 100) + '%' : '—') + '</b></div>' +
       '<div class="ms wide"><i>도감 완성도</i><b>' + s.ownedCount + ' / ' + s.totalCards + ' <small style="font-size:11px;color:#9aa3c7">(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></b></div>' +
-      '<div class="ms wide' + (ownedTotal() >= CARD_CAP ? ' cap-full' : '') + '"><i>📦 보유 카드</i><b>' + fmt(ownedTotal()) + ' / ' + CARD_CAP + ' <small style="font-size:11px;color:#9aa3c7">(중복 포함)</small></b></div>';
+      '<div class="ms wide' + (!isOwner() && ownedTotal() >= CARD_CAP ? ' cap-full' : '') + '"><i>📦 보유 카드</i><b>' + fmt(ownedTotal()) + ' / ' + CARD_CAP + ' <small style="font-size:11px;color:#9aa3c7">' + (isOwner() ? '(👑 무제한)' : '(중복 포함)') + '</small></b></div>';
   }
 
   function renderLogPreview() {
@@ -1682,9 +1682,10 @@
       toast(STD_LOCK_MSG, 'warn');
       return;
     }
-    // 📦 보유 카드 200장 상한 — 200장 이상이면 1회/10회 모두, 넘길 경우도 차단
+    // 📦 보유 카드 200장 상한 — 200장 이상이면 1회/10회 모두, 넘길 경우도 차단 (👑 관리자는 면제)
+    var ownerBypass = isOwner();
     var totalOwned = ownedTotal();
-    if (totalOwned >= CARD_CAP || totalOwned + n > CARD_CAP) {
+    if (!ownerBypass && (totalOwned >= CARD_CAP || totalOwned + n > CARD_CAP)) {
       showCardCapModal();
       return;
     }
@@ -1714,7 +1715,7 @@
       }
     }
     pulling = true;
-    var res = E.pullMany(state, n, undefined, banner);
+    var res = E.pullMany(state, n, undefined, banner, { ignoreCap: ownerBypass });
     if (res.error === 'STD_LOCKED') {
       pulling = false;
       toast(STD_LOCK_MSG, 'warn');
@@ -2012,27 +2013,29 @@
   /** 📦 보유 카드 N / 200 미터 (상단 상태 영역 · 모달 공용) */
   function capBarHtml(tot) {
     var n = (tot == null) ? ownedTotal() : tot;
-    var cls = n >= CARD_CAP ? ' is-full' : (n >= CARD_CAP * 0.9 ? ' is-warn' : '');
+    var own = isOwner();
+    var cls = own ? ' is-owner' : (n >= CARD_CAP ? ' is-full' : (n >= CARD_CAP * 0.9 ? ' is-warn' : ''));
     return '<div class="cap-bar' + cls + '">' +
       '<span class="cbar-txt">📦 보유 카드 <b>' + fmt(n) + '</b> / ' + CARD_CAP + '</span>' +
       '<span class="cbar-track"><i style="width:' + Math.min(100, n / CARD_CAP * 100).toFixed(1) + '%"></i></span>' +
-      '<span class="cbar-state">' + (n >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (n >= CARD_CAP * 0.9 ? '거의 가득!' : '')) + '</span>' +
+      '<span class="cbar-state">' + (own ? '👑 무제한' : (n >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (n >= CARD_CAP * 0.9 ? '거의 가득!' : ''))) + '</span>' +
     '</div>';
   }
 
   function renderCapMeter() {
     var tot = ownedTotal();
+    var own = isOwner();
     var host = $('#capMeter');
     if (host) {
       var n = Math.round(tot / CARD_CAP * 100);
-      host.className = 'cap-meter' + (tot >= CARD_CAP ? ' is-full' : (tot >= CARD_CAP * 0.9 ? ' is-warn' : ''));
+      host.className = 'cap-meter' + (own ? ' is-owner' : (tot >= CARD_CAP ? ' is-full' : (tot >= CARD_CAP * 0.9 ? ' is-warn' : '')));
       host.innerHTML =
         '<span class="cm-txt">📦 보유 카드 <b>' + fmt(tot) + '</b> / ' + CARD_CAP + '</span>' +
         '<span class="cm-track"><i style="width:' + Math.min(100, n) + '%"></i></span>' +
-        '<span class="cm-state">' + (tot >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (tot >= CARD_CAP * 0.9 ? '거의 가득!' : '')) + '</span>';
+        '<span class="cm-state">' + (own ? '👑 무제한' : (tot >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (tot >= CARD_CAP * 0.9 ? '거의 가득!' : ''))) + '</span>';
     }
     var pr = document.querySelector('.pull-row');
-    if (pr) pr.classList.toggle('is-cap', tot >= CARD_CAP);
+    if (pr) pr.classList.toggle('is-cap', !own && tot >= CARD_CAP);
     updateEnhBadge();
   }
 
@@ -5317,7 +5320,7 @@
       tag: '최신 패치',
       title: '📦 200장 제한 · ⚡ 동일 카드 강화 · ♻️ 카드 분해',
       items: [
-        { title: '📦 보유 카드 200장 상한', text: '보유 카드 총 장수(중복 포함) 📦 N / 200 카운터 추가 · 180장부터 주황색 경고, 200장이면 빨간색 · 200장 이상이면 1회/10회 뽑기를 막고 「📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.」 안내 + [⚡ 카드 강화·♻️ 분해] / [📖 도감 열기] 바로가기' },
+        { title: '📦 보유 카드 200장 상한', text: '보유 카드 총 장수(중복 포함) 📦 N / 200 카운터 추가 · 180장부터 주황색 경고, 200장이면 빨간색 · 200장 이상이면 1회/10회 뽑기를 막고 「📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.」 안내 + [⚡ 카드 강화·♻️ 분해] / [📖 도감 열기] 바로가기 (👑 Singmingee 관리자 계정은 200장을 넘어도 👑 무제한으로 뽑기 가능)' },
         { title: '⚡ 카드 강화 (+10 최대) — 똑같은 카드로만!', text: '같은 카드가 2장 이상이면 중복 1장을 소모해 +1 강화(원본 1장 유지 · 최대 +10, +10은 ✨ MAX 배지로 더 이상 강화 불가) · 상단 [⚡ 강화] 전용 버튼(강화 가능한 카드 수 배지)+도감 카드 상세에서 한 번에 강화 · HP/공격/방어 변화 미리보기 · 카드 배지 ⚡+N 표시' },
         { title: '⚔️ 강화 → 카드 배틀 연동', text: '강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4) · 중복 보유 Lv 보너스와 합산돼서 같은 카드를 모아 강화할수록 ⚡ 어려움 보스를 깰 수 있어요' },
         { title: '⚖️ SSS+ 성능 차등', text: '한정 픽업 SSS+ 와 상시 SSS+ 「북부대공의 반려늑대」 = 100% 동급 최강 · 픽뚫 SSS+ (「유리구두의 공주」 · sssp_off_01~06) = HP·공격·방어 75% (확실히 약함) — 카드 상세·강화·배틀 카드 선택에 「상시」 / 「픽뚫 · 스탯 -25%」 배지 표시' },
