@@ -2081,3 +2081,10 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .bt-guide li { font-size: 11px; line-height: 1.5; color: #cdd6f2; }
 .bt-guide li b { color: #ffd166; }
 @media (max-width: 560px) { .bt-guide li { font-size: 10.5px; } }
+
+/* SSS+ 공개 섬광 — 사각 테두리가 보이지 않게 방사형으로 부드럽게 (v2 연출 보정) */
+.solo-stage.sssp-reveal .solo-burst {
+  filter: blur(12px) saturate(1.15);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
+}

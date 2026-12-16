@@ -2665,7 +2665,7 @@
         busy: false,
         round: 1,
         me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, rental: mine.rental },
-        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, frenzyUsed: false }
+        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, wallCd: 1, frenzyUsed: false }
       };
       renderArena();
       banner('배틀 시작!');
@@ -2897,13 +2897,17 @@
         T(endRound, 700);
         return;
       }
-      if (d.patterns && S.round > 1 && S.round % 3 === 1 && Math.random() < 0.55) {
-        S.foe.wall = true;
-        banner('🛡️ 적이 방어 태세를 취했다!', 'guard');
-        log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 / 🛡️ 막기로 기 충전)');
-        refreshBars();
-        T(function () { if (S && !S.over) basicAttack(guarded, '🛡️ 철벽을 세우고 공격!'); }, 420);
-        return;
+      if (d.patterns) {
+        if (S.foe.wallCd > 0) S.foe.wallCd -= 1;
+        if (S.foe.wallCd === 0 && Math.random() < 0.45) {
+          S.foe.wall = true;
+          S.foe.wallCd = 2;
+          banner('🛡️ 적이 방어 태세를 취했다!', 'guard');
+          log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 / 🛡️ 막기로 기 충전)');
+          refreshBars();
+          T(function () { if (S && !S.over) basicAttack(guarded, '🛡️ 철벽을 세우고 공격!'); }, 420);
+          return;
+        }
       }
 
       basicAttack(guarded);
