@@ -85,7 +85,8 @@ python3 -m http.server 8000    # → http://localhost:8000
 node tools/simulate.js
 ```
 
-GitHub Pages: `Settings → Pages → Build and deployment → Deploy from a branch → main / (root)`.
+GitHub Pages: `Settings → Pages → Build and deployment → Deploy from a branch → main / (root)`
+(저장소 Settings에서 한 번만 켜면 됩니다. `.nojekyll` 포함되어 있어 별도 설정이 필요 없습니다.)
 
 ---
 
@@ -98,3 +99,28 @@ GitHub Pages: `Settings → Pages → Build and deployment → Deploy from a bra
 - **기록·통계** — 총 뽑기, SSS+ 내역(몇 뽑 만에 · 픽업/픽뚫/확천 · 천장 여부), 평균 천장, 반천장 승률, 등급 분포
 - **확률표** — 9등급 기본 확률 + 소프트 천장 구간표 + 80/50/160 규칙
 - **반응형** — 데스크톱 / iPad 가로(1024×768) / 모바일(390×844)
+
+---
+
+## 5. 검증 결과 (2026-12-16)
+
+- **엔진 시뮬레이션 200,000회** (브라우저 내 `GachaDebug.simulate(200000)`)
+  - SSS+ 사이 최대 뽑기 수 **80** (≤80 OK) · 픽업까지 최대 **160** 뽑 (≤160 OK) · 규칙 위반 **0건**
+  - SSS+ 2,879회 (1.44%) · 평균 천장 **69.4뽑** · 80천장 발동 **22.9%**
+  - 반천장(50:50) 승률 **49.69%** (1,915픽업 / 964픽뚫) · 확천 픽업 963회
+- **브라우저(Chrome) 실제 조작**: 1회/10회 뽑기, 80천장(79→80 강제), 픽뚫→확천 배지 전환, 확천 픽업, 무료 충전, 보석→티켓 교환, 카드 이미지 업로드/초기화, 도감·통계·확률표 모달
+- **콘솔/리소스 오류 0건** (`window.__errors` 수집기)
+- **반응형 확인**: 1920 데스크톱 · 1024×768(iPad 가로) · 390×844(모바일), 결과 화면 2열/5열 전환 확인
+
+## 6. 개발용 훅
+
+브라우저 콘솔에서 `GachaDebug`로 상태를 점검·재현할 수 있습니다.
+
+```js
+GachaDebug.state                      // 현재 상태(천장·확천·재화·기록)
+GachaDebug.simulate(200000)           // 엔진 불변식 + 분포 검증
+GachaDebug.setPity(79, true)          // 79뽑 + 확천 상태로 맞추기 (연출 테스트)
+GachaDebug.setTickets(1000)
+GachaDebug.reset()                    // 초기화
+window.__errors                       // 런타임 오류 수집 배열
+```

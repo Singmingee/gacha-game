@@ -62,9 +62,7 @@ for (let i = 0; i < N; i++) {
       sincePickup = 0;
       lastOffrate = null;
     } else {
-      lastOffrate = r;
-      /* 픽뚫 직후 픽업까지의 상한은 80 (확천) */
-      sincePickup = 0; // 픽뚫 다음 SSS+까지의 거리는 확천 상한으로 검사
+      /* 픽뚫 → 다음 SSS+는 확천(100% 픽업)이어야 한다 */
       lastOffrate = r;
       sincePickup = 0;
     }
