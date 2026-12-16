@@ -62,6 +62,10 @@
       sssPlus: [],             // SSS+ 획득 기록
       history: [],             // 최근 뽑기 기록 (최대 400)
       charges: 0,              // 무료 충전 횟수
+      agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
+        sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
+        offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0
+      },
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -80,6 +84,19 @@
     if (!Array.isArray(state.sssPlus)) state.sssPlus = [];
     if (!Array.isArray(state.history)) state.history = [];
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
+    if (!state.agg || typeof state.agg !== 'object') {
+      var a = { sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0, offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0 };
+      (state.sssPlus || []).forEach(function (e) {
+        a.sssPlus += 1; a.cycleSum += e.cycle || 0;
+        if (e.guaranteed) a.guaranteed += 1;
+        else { a.fiftyAttempts += 1; if (e.featured) a.fiftyWins += 1; }
+        if (!e.featured) a.offrate += 1;
+        if (e.fromPity) a.pity += 1;
+        a.best = a.best ? Math.min(a.best, e.cycle) : e.cycle;
+        a.worst = Math.max(a.worst, e.cycle || 0);
+      });
+      state.agg = a;
+    }
     return state;
   }
 
@@ -167,6 +184,18 @@
     };
 
     if (grade === 'SSS+') {
+      var agg = state.agg;
+      agg.sssPlus += 1;
+      agg.cycleSum += result.cycle;
+      if (result.guaranteed) agg.guaranteed += 1;
+      else {
+        agg.fiftyAttempts += 1;
+        if (result.featured) agg.fiftyWins += 1;
+      }
+      if (!result.featured) agg.offrate += 1;
+      if (result.fromPity) agg.pity += 1;
+      agg.best = agg.best ? Math.min(agg.best, result.cycle) : result.cycle;
+      agg.worst = Math.max(agg.worst, result.cycle);
       state.sssPlus.push({
         id: card.id,
         name: card.name,
@@ -225,13 +254,17 @@
 
   function computeStats(state) {
     var list = state.sssPlus || [];
-    var cycles = list.map(function (e) { return e.cycle; });
-    var sum = cycles.reduce(function (a, b) { return a + b; }, 0);
-    var avg = cycles.length ? sum / cycles.length : 0;
-
-    var fifty = list.filter(function (e) { return !e.guaranteed; });
-    var wins = fifty.filter(function (e) { return e.featured; });
-    var off = fifty.filter(function (e) { return !e.featured; });
+    var agg = state.agg || null;
+    var hasAgg = !!(agg && agg.sssPlus > 0);
+    var count = hasAgg ? agg.sssPlus : list.length;
+    var avg = count ? (hasAgg ? agg.cycleSum / agg.sssPlus : list.reduce(function (a, b) { return a + (b.cycle || 0); }, 0) / list.length) : 0;
+    var best = hasAgg ? agg.best : (list.length ? Math.min.apply(null, list.map(function (e) { return e.cycle; })) : 0);
+    var worst = hasAgg ? agg.worst : (list.length ? Math.max.apply(null, list.map(function (e) { return e.cycle; })) : 0);
+    var fiftyAttempts = hasAgg ? agg.fiftyAttempts : list.filter(function (e) { return !e.guaranteed; }).length;
+    var fiftyWins = hasAgg ? agg.fiftyWins : list.filter(function (e) { return !e.guaranteed && e.featured; }).length;
+    var guaranteedCount = hasAgg ? agg.guaranteed : list.filter(function (e) { return e.guaranteed; }).length;
+    var offrateCount = hasAgg ? agg.offrate : list.filter(function (e) { return !e.featured; }).length;
+    var pityCount = hasAgg ? agg.pity : list.filter(function (e) { return e.fromPity; }).length;
 
     var ownedCount = Object.keys(state.owned || {}).length;
     var perGrade = {};
@@ -243,17 +276,17 @@
 
     return {
       totalPulls: state.totalPulls || 0,
-      sssPlusCount: list.length,
+      sssPlusCount: count,
       avgCycle: avg,
-      bestCycle: cycles.length ? Math.min.apply(null, cycles) : 0,
-      worstCycle: cycles.length ? Math.max.apply(null, cycles) : 0,
-      pickupCount: list.filter(function (e) { return e.featured; }).length,
-      offrateCount: list.filter(function (e) { return !e.featured; }).length,
-      guaranteedCount: list.filter(function (e) { return e.guaranteed; }).length,
-      pityCount: list.filter(function (e) { return e.fromPity; }).length,
-      fiftyFiftyAttempts: fifty.length,
-      fiftyFiftyWins: wins.length,
-      fiftyFiftyRate: fifty.length ? wins.length / fifty.length : 0,
+      bestCycle: best,
+      worstCycle: worst,
+      pickupCount: fiftyWins + guaranteedCount,
+      offrateCount: offrateCount,
+      guaranteedCount: guaranteedCount,
+      pityCount: pityCount,
+      fiftyFiftyAttempts: fiftyAttempts,
+      fiftyFiftyWins: fiftyWins,
+      fiftyFiftyRate: fiftyAttempts ? fiftyWins / fiftyAttempts : 0,
       ownedCount: ownedCount,
       totalCards: POOL.length,
       perGrade: perGrade,

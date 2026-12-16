@@ -67,86 +67,109 @@
     var uid = 'p' + card.id.replace(/[^a-zA-Z0-9]/g, '');
     var g = meta.color, g2 = meta.color2;
     var rays = '';
-    for (var i = 0; i < 14; i++) {
-      var a = (i * 360 / 14) * Math.PI / 180;
-      var x2 = (150 + Math.cos(a) * 200).toFixed(1);
-      var y2 = (178 + Math.sin(a) * 240).toFixed(1);
-      rays += '<line x1="150" y1="178" x2="' + x2 + '" y2="' + y2 + '"/>';
+    for (var i = 0; i < 16; i++) {
+      var ang = (i * 360 / 16) * Math.PI / 180;
+      rays += '<line x1="150" y1="170" x2="' + (150 + Math.cos(ang) * 210).toFixed(1) +
+        '" y2="' + (170 + Math.sin(ang) * 250).toFixed(1) + '"/>';
     }
-    var spark = function (x, y, s, o) {
-      return '<path d="M' + x + ' ' + (y - s) +
-        ' L' + (x + s * .26) + ' ' + (y - s * .26) +
-        ' L' + (x + s) + ' ' + y +
-        ' L' + (x + s * .26) + ' ' + (y + s * .26) +
-        ' L' + x + ' ' + (y + s) +
-        ' L' + (x - s * .26) + ' ' + (y + s * .26) +
-        ' L' + (x - s) + ' ' + y +
-        ' L' + (x - s * .26) + ' ' + (y - s * .26) + ' Z" fill="#fff" opacity="' + o + '"/>';
-    };
     var dots = '';
-    for (var d = 0; d < 16; d++) {
-      var dx = 18 + ((d * 61) % 264), dy = 20 + ((d * 97) % 250);
-      dots += '<circle cx="' + dx + '" cy="' + dy + '" r="' + (d % 3 === 0 ? 1.4 : .8) + '" fill="#fff" opacity="' + (0.06 + (d % 4) * .05).toFixed(2) + '"/>';
+    for (var d = 0; d < 18; d++) {
+      var dx = 16 + ((d * 61) % 268), dy = 16 + ((d * 97) % 300);
+      dots += '<circle cx="' + dx + '" cy="' + dy + '" r="' + (d % 3 === 0 ? 1.5 : .8) +
+        '" fill="#fff" opacity="' + (0.06 + (d % 4) * .05).toFixed(2) + '"/>';
+    }
+    function spark(x, y, sz, o) {
+      return '<path d="M' + x + ' ' + (y - sz) +
+        ' L' + (x + sz * .26) + ' ' + (y - sz * .26) +
+        ' L' + (x + sz) + ' ' + y +
+        ' L' + (x + sz * .26) + ' ' + (y + sz * .26) +
+        ' L' + x + ' ' + (y + sz) +
+        ' L' + (x - sz * .26) + ' ' + (y + sz * .26) +
+        ' L' + (x - sz) + ' ' + y +
+        ' L' + (x - sz * .26) + ' ' + (y - sz * .26) + ' Z" fill="#fff" opacity="' + o + '"/>';
     }
 
     return '' +
       '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" class="ph-svg" role="img" aria-label="' + card.name + ' 이미지 대기 중 플레이스홀더">' +
       '<defs>' +
-        '<linearGradient id="bg' + uid + '" x1="0" y1="0" x2="1" y2="1">' +
-          '<stop offset="0" stop-color="#0d1022"/><stop offset="52%" stop-color="' + g2 + '" stop-opacity=".42"/><stop offset="100%" stop-color="#06070f"/>' +
+        '<linearGradient id="bg' + uid + '" x1="0.1" y1="0" x2="0.7" y2="1">' +
+          '<stop offset="0" stop-color="' + g2 + '" stop-opacity=".62"/>' +
+          '<stop offset="45%" stop-color="#151b38"/>' +
+          '<stop offset="100%" stop-color="#05060d"/>' +
         '</linearGradient>' +
-        '<radialGradient id="halo' + uid + '" cx="50%" cy="40%" r="55%">' +
-          '<stop offset="0" stop-color="' + g + '" stop-opacity=".65"/><stop offset="55%" stop-color="' + g + '" stop-opacity=".16"/><stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
+        '<radialGradient id="halo' + uid + '" cx="50%" cy="37%" r="54%">' +
+          '<stop offset="0" stop-color="' + g + '" stop-opacity=".78"/>' +
+          '<stop offset="42%" stop-color="' + g + '" stop-opacity=".2"/>' +
+          '<stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
         '</radialGradient>' +
-        '<linearGradient id="sil' + uid + '" x1="0" y1="0" x2="0.4" y2="1">' +
-          '<stop offset="0" stop-color="#2b3160"/><stop offset="60%" stop-color="#11142b"/><stop offset="100%" stop-color="#07080f"/>' +
+        '<linearGradient id="body' + uid + '" x1="0.1" y1="0" x2="0.4" y2="1">' +
+          '<stop offset="0" stop-color="#646ead"/>' +
+          '<stop offset="36%" stop-color="#2a3160"/>' +
+          '<stop offset="100%" stop-color="#0a0d20"/>' +
         '</linearGradient>' +
-        '<linearGradient id="rim' + uid + '" x1="0" y1="0" x2="1" y2="0">' +
-          '<stop offset="0" stop-color="' + g + '" stop-opacity="0"/><stop offset="45%" stop-color="' + g + '" stop-opacity=".95"/><stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
+        '<linearGradient id="rim' + uid + '" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="' + g + '" stop-opacity="0"/>' +
+          '<stop offset="52%" stop-color="' + g + '" stop-opacity="1"/>' +
+          '<stop offset="100%" stop-color="#ffffff" stop-opacity=".8"/>' +
         '</linearGradient>' +
-        '<linearGradient id="warm' + uid + '" x1="0" y1="0" x2="1" y2="1">' +
-          '<stop offset="0" stop-color="' + g + '" stop-opacity=".22"/><stop offset="100%" stop-color="' + g2 + '" stop-opacity=".05"/>' +
+        '<radialGradient id="face' + uid + '" cx="50%" cy="50%" r="50%">' +
+          '<stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>' +
+          '<stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="holo' + uid + '" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
+          '<stop offset="50%" stop-color="#fff" stop-opacity=".22"/>' +
+          '<stop offset="100%" stop-color="' + g + '" stop-opacity=".1"/>' +
         '</linearGradient>' +
       '</defs>' +
+
       '<rect width="300" height="400" fill="url(#bg' + uid + ')"/>' +
-      '<circle cx="150" cy="168" r="150" fill="url(#halo' + uid + ')"/>' +
-      '<g stroke="' + g + '" stroke-width="1" opacity=".22">' + rays + '</g>' +
-      '<g opacity=".5">' + dots + '</g>' +
-      /* 회전 프레임 */
-      '<g opacity=".55">' +
-        '<rect x="18" y="18" width="264" height="364" rx="12" fill="none" stroke="' + g + '" stroke-opacity=".35" stroke-width="1"/>' +
-        '<path d="M18 58 V30 a12 12 0 0 1 12-12 h28" fill="none" stroke="' + g + '" stroke-opacity=".85" stroke-width="2"/>' +
-        '<path d="M282 342 v28 a12 12 0 0 1 -12 12 h-28" fill="none" stroke="' + g + '" stroke-opacity=".85" stroke-width="2"/>' +
-      '</g>' +
-      /* 캐릭터 실루엣 */
+      '<circle cx="150" cy="152" r="132" fill="url(#halo' + uid + ')"/>' +
+      '<g stroke="' + g + '" stroke-width="1" opacity=".17">' + rays + '</g>' +
+      '<circle cx="150" cy="152" r="96" fill="none" stroke="' + g + '" stroke-opacity=".32" stroke-dasharray="2 9"/>' +
+      '<circle cx="150" cy="152" r="86" fill="none" stroke="' + g + '" stroke-opacity=".12"/>' +
+      '<g opacity=".6">' + dots + '</g>' +
+
+      /* ── 실루엣 ── */
       '<g>' +
-        /* 뒤로 흐르는 머리 */
-        '<path d="M118 150 C104 205 110 250 98 292 L128 292 C138 246 132 200 136 158 Z" fill="url(#sil' + uid + ')" opacity=".95"/>' +
-        '<path d="M182 150 C196 205 190 250 202 292 L172 292 C162 246 168 200 164 158 Z" fill="url(#sil' + uid + ')" opacity=".95"/>' +
-        /* 몸통 */
-        '<path d="M150 188 C126 192 110 206 103 236 L93 314 L207 314 L197 236 C190 206 174 192 150 188 Z" fill="url(#sil' + uid + ')"/>' +
+        /* 뒤로 흐르는 장발 */
+        '<path d="M150 96 C123 96 109 117 109 148 C109 183 105 215 97 241 C93 256 102 266 115 261 C121 231 125 199 125 173 L125 148 C125 121 135 104 150 104 C165 104 175 121 175 148 L175 173 C175 199 179 231 185 261 C198 266 207 256 203 241 C195 215 191 183 191 148 C191 117 177 96 150 96 Z" fill="#0b0f22"/>' +
+        /* 코트 */
+        '<path d="M150 188 C128 190 113 203 107 227 L97 340 L203 340 L193 227 C187 203 172 190 150 188 Z" fill="url(#body' + uid + ')"/>' +
+        /* 어깨 장식 */
+        '<path d="M111 205 C99 213 93 226 92 241 L113 248 L121 222 Z" fill="' + g + '" opacity=".3"/>' +
+        '<path d="M189 205 C201 213 207 226 208 241 L187 248 L179 222 Z" fill="' + g + '" opacity=".3"/>' +
         /* 목 */
-        '<rect x="140" y="172" width="20" height="24" rx="9" fill="#0d1022"/>' +
+        '<path d="M140 170 h20 v21 l-10 7 -10 -7 Z" fill="#090c1a"/>' +
         /* 머리 */
-        '<ellipse cx="150" cy="146" rx="35" ry="42" fill="url(#sil' + uid + ')"/>' +
+        '<ellipse cx="150" cy="143" rx="31" ry="37" fill="url(#body' + uid + ')"/>' +
+        '<ellipse cx="141" cy="149" rx="15" ry="20" fill="url(#face' + uid + ')" opacity=".5"/>' +
         /* 앞머리 */
-        '<path d="M115 140 C113 104 130 88 150 88 C171 88 188 105 186 141 C178 122 170 114 160 108 C152 120 134 126 124 118 C118 125 117 133 115 140 Z" fill="#0a0c19"/>' +
-        /* 칼라 */
-        '<path d="M150 190 L134 210 L150 226 L166 210 Z" fill="' + g + '" opacity=".35"/>' +
+        '<path d="M119 139 C119 109 132 95 150 95 C168 95 181 109 181 139 C174 121 165 113 155 109 C147 120 134 124 126 118 C122 124 120 131 119 139 Z" fill="#161c3a"/>' +
+        /* 가슴 엠블럼 */
+        '<path d="M150 240 l10 15 -10 15 -10 -15 Z" fill="' + g + '" opacity=".5"/>' +
         /* 림 라이트 */
-        '<path d="M116 132 C112 160 118 178 128 190" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.4"/>' +
-        '<path d="M104 230 C100 258 97 286 95 308" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2"/>' +
-        '<path d="M185 130 C189 154 185 172 176 186" fill="none" stroke="' + g + '" stroke-opacity=".45" stroke-width="1.6"/>' +
+        '<path d="M120 127 C116 153 120 172 132 186" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M107 226 C101 258 98 296 97 330" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>' +
+        '<path d="M181 129 C185 151 182 167 174 179" fill="none" stroke="' + g + '" stroke-opacity=".38" stroke-width="1.6" stroke-linecap="round"/>' +
       '</g>' +
-      /* 홀로그램 대각선 */
-      '<g opacity=".1" stroke="#fff" stroke-width="10">' +
-        '<line x1="-40" y1="330" x2="120" y2="90"/><line x1="40" y1="400" x2="220" y2="120"/><line x1="160" y1="400" x2="330" y2="150"/>' +
+
+      /* 부유 파편 */
+      '<g fill="' + g + '" opacity=".55">' +
+        '<rect x="52" y="112" width="9" height="9" rx="2" transform="rotate(24 56 116)"/>' +
+        '<rect x="234" y="192" width="12" height="12" rx="3" transform="rotate(-18 240 198)"/>' +
+        '<rect x="196" y="300" width="7" height="7" rx="2" transform="rotate(40 199 303)"/>' +
       '</g>' +
-      /* 스파클 */
-      spark(56, 96, 9, .85) + spark(244, 128, 7, .7) + spark(72, 268, 6, .55) + spark(232, 296, 5, .5) +
+
+      /* 홀로그램 사선 */
+      '<g opacity=".12"><rect x="-40" y="250" width="380" height="26" fill="url(#holo' + uid + ')" transform="rotate(-24 150 220)"/></g>' +
+
+      spark(58, 100, 9, .85) + spark(242, 126, 7, .7) + spark(72, 258, 6, .5) + spark(230, 292, 5, .45) +
+
       /* 등급 워터마크 */
-      '<text x="150" y="272" text-anchor="middle" font-family="Orbitron, Noto Sans KR, sans-serif" font-size="' + (card.grade.length > 3 ? 46 : 62) + '" font-weight="900" fill="' + g + '" fill-opacity=".18" letter-spacing="2">' + card.grade + '</text>' +
-      '<text x="150" y="290" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.5" fill="#cfd5f5" fill-opacity=".55" letter-spacing="1.6">이미지 대기 중 · 등급 ' + card.grade + '</text>' +
+      '<text x="150" y="268" text-anchor="middle" font-family="Orbitron, Noto Sans KR, sans-serif" font-size="' +
+        (card.grade.length > 3 ? 44 : 58) + '" font-weight="900" fill="' + g + '" fill-opacity=".2" letter-spacing="2">' + card.grade + '</text>' +
+      '<text x="150" y="288" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.5" fill="#e8ecff" fill-opacity=".6" letter-spacing="1.6">이미지 대기 중 · 등급 ' + card.grade + '</text>' +
       '</svg>';
   }
 
@@ -343,6 +366,14 @@
     var box = $('#logPreview');
     var list = state.history.slice(-5).reverse();
     box.innerHTML = '';
+    if (!list.length) {
+      box.innerHTML = '<div class="tips">' +
+        '<div class="tip"><b>80뽑 천장</b><span>80회 안에 SSS+가 없으면 80회째 반드시 등장</span></div>' +
+        '<div class="tip"><b>50% 픽뚫</b><span>SSS+ 등장 시 픽업 50% · 상시(픽뚫) 50%</span></div>' +
+        '<div class="tip"><b>160뽑 확천</b><span>픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
+        '</div>';
+      return;
+    }
     list.forEach(function (h) {
       var card = E.BY_ID[h.id];
       if (!card) return;

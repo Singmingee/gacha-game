@@ -339,7 +339,7 @@ img { display: block; max-width: 100%; }
 .g-SSSplus { --g: #ff9ecd; --g2: #ffd166; --glow: rgba(255,143,199,.85); }
 
 /* ── 하단 영역 ───────────────────────────────────────────────────────── */
-.lower { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin-top: 22px; }
+.lower { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin-top: 22px; align-items: start; }
 .lower-main, .lower-side {
   padding: 18px; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--panel);
@@ -351,6 +351,11 @@ img { display: block; max-width: 100%; }
 .text-btn:hover { color: #fff; }
 .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
 .recent .empty { font-size: 12.5px; color: var(--dim); grid-column: 1/-1; padding: 10px 2px; }
+.tips { display: none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 14px; }
+.log-table .tips { display: grid; }
+.tip { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(139,125,255,.1), rgba(255,255,255,.02)); }
+.tip b { display: block; font-size: 12.5px; color: #e8ecff; }
+.tip span { display: block; margin-top: 4px; font-size: 11.5px; color: var(--dim); }
 .rchip {
   position: relative; border-radius: 10px; padding: 7px 8px; overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--g, #8b7dff) 40%, transparent);
