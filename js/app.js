@@ -1942,6 +1942,7 @@
     var reduce = reducedMotion();
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow) return;
+      scFx.silStart = 0;
       box.classList.add('is-suspense');
     }, reduce ? 150 : 1300));
     revealTimers.push(setTimeout(function () {
@@ -2002,7 +2003,7 @@
   }
 
   /* ── SSS+ 60fps 파티클 (금빛 스타더스트 · 프리즘 파편 · 유성 궤적) ──── */
-  var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0 };
+  var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0, sil: null, silStart: 0 };
 
   function scGlowSprite() {
     var s = document.createElement('canvas');
@@ -2061,6 +2062,16 @@
     var dt = Math.min(0.048, Math.max(0.008, (now - S.last) / 1000));
     S.last = now;
     var t = (now - S.t0) / 1000;
+    var cinEl = $('#ssspCinema');
+    /* 정체 숨긴 실루엣 — 시간이 갈수록 격렬해지는 떨림 (픽뚫 걱정 타임) */
+    if (S.sil && cinEl && cinEl.classList.contains('is-suspense') && !cinEl.classList.contains('is-flash')) {
+      if (!S.silStart) S.silStart = now;
+      var st = (now - S.silStart) / 1000;
+      var amp = Math.min(6.5, 0.7 + st * 2.9);
+      S.sil.style.transform = 'translate3d(' + ((Math.random() - 0.5) * 2 * amp).toFixed(2) + 'px,' +
+        ((Math.random() - 0.5) * 2 * amp).toFixed(2) + 'px,0) rotate(' +
+        ((Math.random() - 0.5) * 2 * amp * 0.32).toFixed(2) + 'deg) scale(' + (1 + Math.min(0.05, st * 0.024)).toFixed(3) + ')';
+    }
     var ctx = S.ctx;
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     ctx.clearRect(0, 0, S.w, S.h);
@@ -2163,6 +2174,9 @@
     var ctx = cv.getContext('2d');
     if (!ctx) return;
     scFx.cv = cv; scFx.ctx = ctx; scFx.w = w; scFx.h = h; scFx.dpr = dpr;
+    scFx.sil = $('#ssspCinema .sc-sil-card');
+    scFx.silStart = 0;
+    if (scFx.sil) scFx.sil.style.transform = '';
     scFx.sprite = scFx.sprite || scGlowSprite();
     scFx.parts = reducedMotion() ? [] : scSpawnBurst(w, h);
     scFx.gather = 0; scFx.last = 0; scFx.t0 = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -2182,6 +2196,8 @@
     }
     scFx.parts = [];
     scFx.ctx = null;
+    if (scFx.sil) { scFx.sil.style.transform = ''; scFx.sil = null; }
+    scFx.silStart = 0;
   }
 
   function closeResults() {
