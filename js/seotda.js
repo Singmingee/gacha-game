@@ -299,7 +299,7 @@
   var MAX_RAISE = 3;        // 한 판에서 한 사람이 올릴 수 있는 횟수
   var REWARD = { 2: 40, 3: 70, 4: 120 };
   function rewardFor(n) { return REWARD[n] || REWARD[2]; }
-  var AI_NAMES = ['만복', '덕배', '칠복', '금순', '상길', '봉구', '막동', '순임'];
+  var AI_NAMES = ['영준', '준영', '보준', '게이시온', '명시후(씹덕)', '승민'];
 
   function newGame(names, opts) {
     opts = opts || {};
@@ -1673,7 +1673,10 @@
     n = Math.max(2, Math.min(4, num(n) || 2));
     if (!uid()) toast('로그인하면 승리 보상이 계정에 저장돼요', 'warn');
     var names = [{ name: nick(), human: true }];
-    var pool = shuffle(AI_NAMES);
+    /* 🤖 AI 이름 — 내 닉네임과 겹치면 그 이름은 뒤로 미룹니다 */
+    var myNick = String(nick() || '').trim();
+    var pool = shuffle(AI_NAMES).filter(function (nm) { return nm !== myNick; });
+    if (!pool.length) pool = shuffle(AI_NAMES);
     for (var i = 1; i < n; i++) names.push({ name: pool[i - 1] || ('상대' + i), human: false });
     M.lastAi = n;
     var sl = skinList(), used = {}, mySd = mySkinId();

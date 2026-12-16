@@ -273,15 +273,14 @@
     return TABLES[0];
   }
 
+  /* 🤖 AI 플레이어 — 이름 · 성향 (내 닉네임과 같으면 다른 이름을 먼저 배정) */
   var AI_POOL = [
-    { name: '레오', aggr: 0.72, bluff: 0.16, note: '공격형' },
-    { name: '미나', aggr: 0.36, bluff: 0.05, note: '타이트' },
-    { name: '하진', aggr: 0.55, bluff: 0.10, note: '균형' },
-    { name: '도윤', aggr: 0.86, bluff: 0.22, note: '루즈' },
-    { name: '유리', aggr: 0.46, bluff: 0.12, note: '계산형' },
-    { name: '태오', aggr: 0.64, bluff: 0.18, note: '세미 블러프' },
-    { name: '서연', aggr: 0.40, bluff: 0.07, note: '신중' },
-    { name: '지우', aggr: 0.60, bluff: 0.13, note: '밸런스' }
+    { name: '영준', aggr: 0.72, bluff: 0.16, note: '공격형' },
+    { name: '준영', aggr: 0.36, bluff: 0.05, note: '타이트' },
+    { name: '보준', aggr: 0.55, bluff: 0.10, note: '균형' },
+    { name: '게이시온', aggr: 0.86, bluff: 0.22, note: '루즈' },
+    { name: '명시후(씹덕)', aggr: 0.46, bluff: 0.12, note: '계산형' },
+    { name: '승민', aggr: 0.64, bluff: 0.18, note: '세미 블러프' }
   ];
 
   /* ══════════════════ 엔진 ══════════════════ */
@@ -330,9 +329,16 @@
         });
       } else {
         var a = null;
+        var myNick = String(nick() || '').trim();
         for (var k = 0; k < 30; k++) {
           var cand = AI_POOL[rand(AI_POOL.length)];
-          if (!used[cand.name]) { a = cand; break; }
+          if (!used[cand.name] && cand.name !== myNick) { a = cand; break; }
+        }
+        if (!a) {
+          for (var q = 0; q < AI_POOL.length; q++) {
+            var alt = AI_POOL[(i + q) % AI_POOL.length];
+            if (!used[alt.name] && alt.name !== myNick) { a = alt; break; }
+          }
         }
         if (!a) a = AI_POOL[i % AI_POOL.length];
         used[a.name] = 1;

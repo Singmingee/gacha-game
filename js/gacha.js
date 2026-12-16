@@ -107,6 +107,12 @@
   var BASE = {};
   RATES.forEach(function (r) { BASE[r.grade] = r.rate; });
 
+  /* 🔥 1~73뽑 기본 SSS+ 확률 — GAME_CONFIG.baseSssPlusRate(0.01% = 0.0001)가 있으면 그 값을 씁니다.
+   *    (표시용 RATES['SSS+'] 도 0.01로 동기화되어 있음 · 소프트 천장 상승 곡선은 그대로 유지) */
+  var BASE_SSSP = (CFG.baseSssPlusRate != null && isFinite(CFG.baseSssPlusRate))
+    ? CFG.baseSssPlusRate
+    : BASE['SSS+'];
+
   var OTHER_GRADES = ORDER.filter(function (g) { return g !== 'SSS+'; });
   var OTHER_TOTAL = OTHER_GRADES.reduce(function (s, g) { return s + BASE[g]; }, 0);
 
@@ -119,7 +125,7 @@
   function sssPlusRate(pity, hard) {
     hard = hard || CFG.hardPity;
     if (pity + 1 >= hard) return 100;                     // 하드 천장 도달 = 확정
-    var base = BASE['SSS+'];
+    var base = BASE_SSSP;                                 // 기본 0.01% (1~73뽑 · 사실상 0%에 수렴)
     if (hard < CFG.hardPity) {                            // 🌱 상시 초보 50뽑 천장 (기존 규칙 유지)
       var s0 = Math.max(1, hard - 8);                     // 50 → 42
       if (pity >= s0) return Math.min(99, base + (CFG.softPityStep || 4) * (pity - s0 + 1));

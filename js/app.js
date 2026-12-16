@@ -10,6 +10,7 @@
   var META = window.GRADE_META;
   var ORDER = E.ORDER;
   var BANNER = window.BANNER;
+  var SK = window.GachaSkills;   // 🌀 카드 고유 스킬 (data/skills.js)
 
   var IMG_KEY = 'nebulaGacha.images.v1';
 
@@ -390,12 +391,36 @@
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
   /* 배너 2종: 'pickup' ⭐ 픽업 뽑기(80천장/50:50/160확천) · 'standard' 🌌 상시 뽑기(픽뚫 풀 전용, stdPity 별도) */
   var curBanner = 'pickup';
+  var BANNER_KEYS = ['pickup', 'rerun', 'standard', 'supporter'];
   try {
     var sbv = localStorage.getItem('ng_banner');
-    if (sbv === 'standard' || sbv === 'rerun') curBanner = sbv;
+    if (sbv === 'standard' || sbv === 'rerun' || sbv === 'supporter') curBanner = sbv;
   } catch (e) {}
   function stdOpen() { return !!(E.offBannerList && E.offBannerList().length > 0); }
   function rerunOpen() { return !!(E.rerunCard && E.rerunCard()); }
+
+  /* ── 🌀 고유 스킬 도우미 (data/skills.js · 등급/픽뚫 배수를 반영한 현재 수치) ── */
+  function skillOf(card, enh) {
+    if (!SK || !card) return null;
+    return SK.info(card, enh == null ? 0 : enh, ssspStatMul(card));
+  }
+  /** 🌀 스킬 이름 뱃지 (목록 · 카드 상세 · 강화 창에서 공용) */
+  function skillChipHtml(card, enh) {
+    var s = skillOf(card, enh);
+    if (!s) return '';
+    return '<span class="sk-chip" title="' + esc(s.brief) + '">' + s.icon + ' ' + esc(s.name) +
+      ' <span class="sk-t">' + esc(s.label) + '</span></span>';
+  }
+  /** 🌠 전용 서포터 장착 슬롯 (광추 슬롯 느낌 · 추후 추가 예정) */
+  function supporterSlotHtml(opts) {
+    opts = opts || {};
+    return '<div class="supporter-slot' + (opts.cls ? ' ' + opts.cls : '') + '">' +
+      '<span class="ss-ico" aria-hidden="true">🌠</span>' +
+      '<span class="ss-tx"><b>' + (opts.title || '전용 서포터 장착 슬롯') + '</b>' +
+      '<span>' + (opts.sub || '전용 서포터 (추후 추가 예정)') + '</span></span>' +
+      '<i class="ss-tag">준비 중</i>' +
+    '</div>';
+  }
   var STD_LOCK_MSG = '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.';
   var RERUN_LOCK_MSG = '복각 캐릭터가 아직 지정되지 않았어요. 관리자가 🔁 복각 캐릭터를 지정하면 열립니다.';
 
@@ -428,14 +453,18 @@
 
   function setBanner(b) {
     if (window.Sound) window.Sound.ui('banner');
-    curBanner = (b === 'standard' || b === 'rerun') ? b : 'pickup';
+    curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
-    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard']].forEach(function (t) {
+    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
       el.classList.toggle('is-on', curBanner === t[1]);
       el.setAttribute('aria-selected', curBanner === t[1] ? 'true' : 'false');
     });
+    var stage = $('#heroStage');
+    if (stage) stage.classList.toggle('is-supporter', curBanner === 'supporter');
+    var sup = $('#supporterStage');
+    if (sup) sup.hidden = curBanner !== 'supporter';
     renderBanner();
     renderStatus();
     renderBannerTimer();
@@ -462,6 +491,8 @@
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
     var titleEl = $('#bannerTitle');
+    /* 🌠 전용 서포터 탭 — 무대는 supporterStage 가 담당 (배너 렌더 x) */
+    if (curBanner === 'supporter') return;
     var ts = $('#tabStandard');
     if (ts) {
       var lockTab = !stdOpen();
@@ -1513,6 +1544,15 @@
       front.style.setProperty('--g', META[r.grade].color);
       front.style.setProperty('--glow', META[r.grade].glow);
       front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+      /* 🌀 고유 스킬 이름 — 뽑기 결과 상세에서 바로 확인 */
+      var skR = skillOf(r.card, enhLevel(r.cardId));
+      if (skR) {
+        var skTag = document.createElement('span');
+        skTag.className = 'rcard-skill';
+        skTag.textContent = skR.icon + ' ' + skR.name;
+        skTag.title = skR.name + ' — ' + skR.detail;
+        front.appendChild(skTag);
+      }
 
       inner.appendChild(back);
       inner.appendChild(front);
@@ -1604,6 +1644,13 @@
     if (banner && r) {
       banner.className = 'solo-banner is-sssp';
       banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+      var skF = skillOf(r.card, enhLevel(r.cardId));
+      if (skF) {
+        var li = document.createElement('i');
+        li.className = 'solo-skill';
+        li.textContent = '🌀 ' + skF.name + ' · ' + skF.lines[0];
+        banner.appendChild(li);
+      }
     }
     spawnSoloSparks(34);
     if (window.Sound) window.Sound.reveal.flip('SSS+');   // 무지개 팡파르 + 반짝이는 차임 코드
@@ -1686,6 +1733,14 @@
       banner.classList.add('is-ss');
     } else {
       banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+    }
+    /* 🌀 고유 스킬 — 한 장씩 감상 화면에도 표시 */
+    var skSolo = skillOf(r.card, enhLevel(r.cardId));
+    if (skSolo) {
+      var skLine = document.createElement('i');
+      skLine.className = 'solo-skill';
+      skLine.textContent = '🌀 ' + skSolo.name + ' · ' + skSolo.lines[0];
+      banner.appendChild(skLine);
     }
     $('#soloHint').textContent = soloHintText();
     $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
@@ -1964,16 +2019,16 @@
     body.innerHTML =
       '<p class="sub-h">등급별 기본 확률</p>' +
       '<div class="rate-table">' + rows + '</div>' +
-      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. SSS+ 기본 확률은 <b>0.15%</b>(10연차 약 1.5%)로 극악이며, 소프트 천장 구간(74뽑~)에서는 SSS+ 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
+      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. SSS+ 기본 확률은 <b>0.01%</b>(10연차 약 0.1% — 사실상 0%에 수렴)로 극악이며, 소프트 천장 구간(74뽑~)에서는 SSS+ 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
 
       '<div class="rules">' +
-        '<div class="rule"><h3>80뽑부터 확률 UP <em>소프트 천장</em></h3><p><b>74뽑째부터</b> SSS+ 확률이 올라가 <b>80뽑째 약 7.3%</b>, 100뽑째 약 28%, 140뽑째 약 69%가 됩니다. 소프트 천장에 들어간 경우 <b>평균 84뽑 · 대부분 80~95뽑 사이</b>에 SSS+가 나오지만 <b>100%는 아니에요.</b> 운이 정말 나쁘면 80·100·140뽑을 넘어 <b>159뽑까지도</b> SSS+ 없이 갈 수 있습니다.</p></div>' +
+        '<div class="rule"><h3>80뽑부터 확률 UP <em>소프트 천장</em></h3><p><b>74뽑째부터</b> SSS+ 확률이 올라가 <b>80뽑째 약 7.2%</b>, 100뽑째 약 27.6%, 140뽑째 약 68.5%가 됩니다. 소프트 천장에 들어간 경우 <b>평균 84뽑 · 대부분 80~95뽑 사이</b>에 SSS+가 나오지만 <b>100%는 아니에요.</b> 운이 정말 나쁘면 80·100·140뽑을 넘어 <b>159뽑까지도</b> SSS+ 없이 갈 수 있습니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. 🌌 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>160뽑 확정 <em>100%</em></h3><p><b>160뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 그래서 확천 상태까지 합치면 최악의 경우에도 <b>최대 160뽑 안에 픽업 SSS+</b>를 획득합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
-        '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 상승 — 80뽑 약 7.3% · 100뽑 약 28% · 120뽑 약 48% · 140뽑 약 69% · 159뽑 약 88% · <b>160뽑 100%</b>' +
+        '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 상승 — 80뽑 약 7.2% · 100뽑 약 27.6% · 120뽑 약 48% · 140뽑 약 68.5% · 159뽑 약 88% · <b>160뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
       '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎 · 🎴 섯다 — 한 판 승리 +40/+70/+120💎 (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📊 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
@@ -2065,25 +2120,69 @@
   }
 
   /* ── 🏅 업적 (밸런스 보상 · state.claimedAchievements 에 수령 기록) ───── */
+  /* 🏅 업적 정의 — 총 51개 (그룹: 뽑기 / 수집·성장 / 돈 벌기 / 소셜)
+   *  · 보상은 개별 +20 ~ +80💎 (고난도만 +100💎) — 너무 퍼주지 않게 조정
+   *  · key 는 achievementStats() 가 계산하는 지표 이름 */
   var ACH_DEFS = [
-    { id: 'pull1', grp: '뽑기', ic: '🎫', name: '첫 뽑기', desc: '뽑기를 1번 진행', goal: 1, gems: 30, key: 'pulls' },
-    { id: 'pull50', grp: '뽑기', ic: '📜', name: '50뽑 돌파', desc: '누적 50뽑 진행', goal: 50, gems: 60, key: 'pulls' },
-    { id: 'pull160', grp: '뽑기', ic: '📚', name: '160뽑 돌파', desc: '누적 160뽑 진행 (천장 한 번분)', goal: 160, gems: 100, key: 'pulls' },
-    { id: 'sssp1', grp: '뽑기', ic: '✨', name: '첫 SSS+', desc: 'SSS+ 카드 1장 획득', goal: 1, gems: 80, key: 'sssPlus' },
-    { id: 'col15', grp: '수집·성장', ic: '📖', name: '도감 15종', desc: '서로 다른 카드 15종 모으기', goal: 15, gems: 40, key: 'collection' },
-    { id: 'col35', grp: '수집·성장', ic: '🗂️', name: '도감 35종', desc: '서로 다른 카드 35종 모으기', goal: 35, gems: 70, key: 'collection' },
-    { id: 'col60', grp: '수집·성장', ic: '🏛️', name: '도감 60종', desc: '서로 다른 카드 60종 모으기', goal: 60, gems: 120, key: 'collection' },
-    { id: 'enh1', grp: '수집·성장', ic: '⚡', name: '첫 카드 강화', desc: '카드 강화 +1 달성', goal: 1, gems: 30, key: 'enhMax' },
-    { id: 'enh5', grp: '수집·성장', ic: '🔧', name: '강화 +5', desc: '카드 1장을 +5강으로', goal: 5, gems: 50, key: 'enhMax' },
-    { id: 'enh10', grp: '수집·성장', ic: '🌟', name: '+10 풀강', desc: '카드 1장을 최대 +10강으로', goal: 10, gems: 90, key: 'enhMax' },
-    { id: 'dis1', grp: '수집·성장', ic: '♻️', name: '첫 카드 분해', desc: '카드를 1장 분해하기', goal: 1, gems: 30, key: 'dismantled' },
-    { id: 'battle1', grp: '돈 벌기', ic: '⚔️', name: '카드 배틀 첫 승', desc: '⚔️ 카드 배틀에서 1승', goal: 1, gems: 40, key: 'battleWins' },
-    { id: 'onecard1', grp: '돈 벌기', ic: '🃏', name: '원카드 첫 승', desc: '🃏 원카드에서 1승', goal: 1, gems: 40, key: 'onecardWins' },
-    { id: 'holdem1', grp: '돈 벌기', ic: '♠️', name: '텍사스 홀덤 첫 승', desc: '♠️ 텍사스 홀덤에서 1승', goal: 1, gems: 40, key: 'holdemWins' },
-    { id: 'seotda1', grp: '돈 벌기', ic: '🎴', name: '섯다 첫 승', desc: '🎴 섯다에서 1승', goal: 1, gems: 40, key: 'seotdaWins' },
-    { id: 'all4', grp: '돈 벌기', ic: '👑', name: '4종 게임 마스터', desc: '배틀 · 원카드 · 홀덤 · 섯다 모두 1승 이상', goal: 4, gems: 120, key: 'gamesWon' },
-    { id: 'friend1', grp: '소셜', ic: '👥', name: '첫 친구', desc: '친구를 1명 등록', goal: 1, gems: 30, key: 'friends' },
-    { id: 'rep1', grp: '소셜', ic: '🏅', name: '대표 자랑 카드', desc: '대표 자랑 카드를 직접 설정', goal: 1, gems: 30, key: 'repSet' }
+    /* ── 뽑기 (11) ───────────────────────────────────────────── */
+    { id: 'pull1',    grp: '뽑기', ic: '🎫', name: '첫 뽑기',        desc: '뽑기를 1번 진행', goal: 1, gems: 30, key: 'pulls' },
+    { id: 'pull10',   grp: '뽑기', ic: '🎟️', name: '10뽑 달성',      desc: '누적 10뽑 진행', goal: 10, gems: 20, key: 'pulls' },
+    { id: 'pull30',   grp: '뽑기', ic: '📄', name: '30뽑 달성',      desc: '누적 30뽑 진행', goal: 30, gems: 25, key: 'pulls' },
+    { id: 'pull50',   grp: '뽑기', ic: '📜', name: '50뽑 돌파',      desc: '누적 50뽑 진행', goal: 50, gems: 40, key: 'pulls' },
+    { id: 'pull100',  grp: '뽑기', ic: '📗', name: '100뽑 돌파',     desc: '누적 100뽑 진행', goal: 100, gems: 50, key: 'pulls' },
+    { id: 'pull160',  grp: '뽑기', ic: '📚', name: '160뽑 돌파',     desc: '누적 160뽑 진행 (천장 한 번분)', goal: 160, gems: 60, key: 'pulls' },
+    { id: 'pull300',  grp: '뽑기', ic: '📙', name: '300뽑 돌파',     desc: '누적 300뽑 진행', goal: 300, gems: 70, key: 'pulls' },
+    { id: 'pull500',  grp: '뽑기', ic: '📕', name: '500뽑 돌파',     desc: '누적 500뽑 진행', goal: 500, gems: 80, key: 'pulls' },
+    { id: 'sssp1',    grp: '뽑기', ic: '✨', name: '첫 SSS+',        desc: 'SSS+ 카드 1장 획득', goal: 1, gems: 60, key: 'sssPlus' },
+    { id: 'sssp3',    grp: '뽑기', ic: '🌟', name: 'SSS+ 3장',       desc: 'SSS+ 카드를 누적 3장 획득', goal: 3, gems: 80, key: 'sssPlus' },
+    { id: 'bityk1',   grp: '뽑기', ic: '🔥', name: '비틱 달성',      desc: '비틱(15뽑 이내 SSS+ · 10연차 SSS+ 2장) 기록 세우기', goal: 1, gems: 80, key: 'bityk' },
+
+    /* ── 수집 · 성장 (20) ─────────────────────────────────────── */
+    { id: 'col10',    grp: '수집·성장', ic: '📖', name: '도감 10종',   desc: '서로 다른 카드 10종 모으기', goal: 10, gems: 20, key: 'collection' },
+    { id: 'col15',    grp: '수집·성장', ic: '📖', name: '도감 15종',   desc: '서로 다른 카드 15종 모으기', goal: 15, gems: 30, key: 'collection' },
+    { id: 'col25',    grp: '수집·성장', ic: '🗂️', name: '도감 25종',   desc: '서로 다른 카드 25종 모으기', goal: 25, gems: 30, key: 'collection' },
+    { id: 'col35',    grp: '수집·성장', ic: '🗂️', name: '도감 35종',   desc: '서로 다른 카드 35종 모으기', goal: 35, gems: 40, key: 'collection' },
+    { id: 'col50',    grp: '수집·성장', ic: '🏛️', name: '도감 50종',   desc: '서로 다른 카드 50종 모으기', goal: 50, gems: 50, key: 'collection' },
+    { id: 'col70',    grp: '수집·성장', ic: '🏛️', name: '도감 70종',   desc: '서로 다른 카드 70종 모으기', goal: 70, gems: 60, key: 'collection' },
+    { id: 'col90',    grp: '수집·성장', ic: '👑', name: '도감 90종',   desc: '서로 다른 카드 90종 모으기', goal: 90, gems: 80, key: 'collection' },
+    { id: 'gSSS3',    grp: '수집·성장', ic: '💛', name: 'SSS 3종',     desc: 'SSS 등급 카드 3종 보유', goal: 3, gems: 60, key: 'sssOwned' },
+    { id: 'gSSSP1',   grp: '수집·성장', ic: '💗', name: 'SSS+ 1종',    desc: 'SSS+ 등급 카드 1종 보유', goal: 1, gems: 40, key: 'ssspOwned' },
+    { id: 'gSSSP3',   grp: '수집·성장', ic: '💞', name: 'SSS+ 3종',    desc: 'SSS+ 등급 카드 3종 보유', goal: 3, gems: 60, key: 'ssspOwned' },
+    { id: 'gSSSP5',   grp: '수집·성장', ic: '💖', name: 'SSS+ 5종',    desc: 'SSS+ 등급 카드 5종 보유', goal: 5, gems: 80, key: 'ssspOwned' },
+    { id: 'enh1',     grp: '수집·성장', ic: '⚡', name: '첫 카드 강화', desc: '카드 강화 +1 달성', goal: 1, gems: 20, key: 'enhMax' },
+    { id: 'enh3',     grp: '수집·성장', ic: '⚡', name: '강화 +3',      desc: '카드 1장을 +3강으로', goal: 3, gems: 30, key: 'enhMax' },
+    { id: 'enh5',     grp: '수집·성장', ic: '🔧', name: '강화 +5',      desc: '카드 1장을 +5강으로', goal: 5, gems: 40, key: 'enhMax' },
+    { id: 'enh7',     grp: '수집·성장', ic: '🔩', name: '강화 +7',      desc: '카드 1장을 +7강으로', goal: 7, gems: 50, key: 'enhMax' },
+    { id: 'enh10',    grp: '수집·성장', ic: '🌟', name: '+10 풀강',     desc: '카드 1장을 최대 +10강으로', goal: 10, gems: 80, key: 'enhMax' },
+    { id: 'dis1',     grp: '수집·성장', ic: '♻️', name: '첫 카드 분해', desc: '카드를 1장 분해하기', goal: 1, gems: 20, key: 'dismantled' },
+    { id: 'dis30',    grp: '수집·성장', ic: '🗑️', name: '분해 30장',    desc: '카드를 누적 30장 분해', goal: 30, gems: 40, key: 'dismantled' },
+    { id: 'dis100',   grp: '수집·성장', ic: '🗑️', name: '분해 100장',   desc: '카드를 누적 100장 분해', goal: 100, gems: 60, key: 'dismantled' },
+    { id: 'dis300',   grp: '수집·성장', ic: '🏗️', name: '분해 300장',   desc: '카드를 누적 300장 분해', goal: 300, gems: 80, key: 'dismantled' },
+
+    /* ── 돈 벌기 (15) ─────────────────────────────────────────── */
+    { id: 'battleEasy',   grp: '돈 벌기', ic: '⚔️', name: '배틀 · 쉬움 승리', desc: '⚔️ 카드 배틀 🌱 쉬움에서 1승', goal: 1, gems: 30, key: 'battleEasyWins' },
+    { id: 'battleNormal', grp: '돈 벌기', ic: '⚔️', name: '배틀 · 보통 승리', desc: '⚔️ 카드 배틀 🔥 보통에서 1승', goal: 1, gems: 40, key: 'battleNormalWins' },
+    { id: 'battleHard',   grp: '돈 벌기', ic: '🏆', name: '배틀 · 어려움 승리', desc: '⚔️ 카드 배틀 ⚡ 어려움에서 1승', goal: 1, gems: 100, key: 'battleHardWins' },
+    { id: 'battle1',      grp: '돈 벌기', ic: '⚔️', name: '카드 배틀 첫 승', desc: '⚔️ 카드 배틀에서 1승', goal: 1, gems: 30, key: 'battleWins' },
+    { id: 'battle5',      grp: '돈 벌기', ic: '🎖️', name: '배틀 5승',        desc: '⚔️ 카드 배틀 누적 5승', goal: 5, gems: 50, key: 'battleWins' },
+    { id: 'skillWin1',    grp: '돈 벌기', ic: '🌀', name: '고유 스킬로 승리', desc: '🌀 카드 고유 스킬을 쓰고 배틀 승리', goal: 1, gems: 40, key: 'skillWins' },
+    { id: 'onecard1',     grp: '돈 벌기', ic: '🃏', name: '원카드 첫 승',    desc: '🃏 원카드에서 1승', goal: 1, gems: 30, key: 'onecardWins' },
+    { id: 'onecard3',     grp: '돈 벌기', ic: '🃏', name: '원카드 3승',      desc: '🃏 원카드 누적 3승', goal: 3, gems: 40, key: 'onecardWins' },
+    { id: 'onecard5',     grp: '돈 벌기', ic: '🃏', name: '원카드 5승',      desc: '🃏 원카드 누적 5승', goal: 5, gems: 60, key: 'onecardWins' },
+    { id: 'holdem1',      grp: '돈 벌기', ic: '♠️', name: '홀덤 첫 우승',    desc: '♠️ 텍사스 홀덤에서 1승', goal: 1, gems: 30, key: 'holdemWins' },
+    { id: 'holdem3',      grp: '돈 벌기', ic: '♠️', name: '홀덤 3승',        desc: '♠️ 텍사스 홀덤 누적 3승', goal: 3, gems: 40, key: 'holdemWins' },
+    { id: 'holdem5',      grp: '돈 벌기', ic: '♠️', name: '홀덤 5승',        desc: '♠️ 텍사스 홀덤 누적 5승', goal: 5, gems: 60, key: 'holdemWins' },
+    { id: 'seotda1',      grp: '돈 벌기', ic: '🎴', name: '섯다 첫 승',      desc: '🎴 섯다에서 1승', goal: 1, gems: 30, key: 'seotdaWins' },
+    { id: 'seotda3',      grp: '돈 벌기', ic: '🎴', name: '섯다 3승',        desc: '🎴 섯다 누적 3승', goal: 3, gems: 40, key: 'seotdaWins' },
+    { id: 'seotda5',      grp: '돈 벌기', ic: '🎴', name: '섯다 5승',        desc: '🎴 섯다 누적 5승', goal: 5, gems: 60, key: 'seotdaWins' },
+    { id: 'all4',         grp: '돈 벌기', ic: '👑', name: '4종 게임 마스터', desc: '배틀 · 원카드 · 홀덤 · 섯다 모두 1승 이상', goal: 4, gems: 100, key: 'gamesWon' },
+
+    /* ── 소셜 · 꾸미기 (5) ────────────────────────────────────── */
+    { id: 'friend1',  grp: '소셜', ic: '👥', name: '첫 친구',        desc: '친구를 1명 등록', goal: 1, gems: 20, key: 'friends' },
+    { id: 'friend3',  grp: '소셜', ic: '👥', name: '친구 3명',       desc: '친구를 3명 등록', goal: 3, gems: 40, key: 'friends' },
+    { id: 'rep1',     grp: '소셜', ic: '🏅', name: '대표 자랑 카드',  desc: '대표 자랑 카드를 직접 설정', goal: 1, gems: 20, key: 'repSet' },
+    { id: 'mail1',    grp: '소셜', ic: '📬', name: '우편 확인',        desc: '우편함의 우편 1통 읽기', goal: 1, gems: 20, key: 'mailRead' },
+    { id: 'mailgift1', grp: '소셜', ic: '🎁', name: '우편 선물 수령',  desc: '우편함의 선물 1개 받기', goal: 1, gems: 30, key: 'mailGift' }
   ];
   var ACH_GROUPS = ['뽑기', '수집·성장', '돈 벌기', '소셜'];
 
@@ -2114,19 +2213,33 @@
     var A = state.achievementStats || {};
     var battleWins = Number(bs.wins) || 0, ocW = Number(os.wins) || 0, hmW = Number(hs.wins) || 0, sdW = Number(sd.wins) || 0;
     var friends = (typeof social !== 'undefined' && social && social.friends) ? Object.keys(social.friends).length : 0;
+    var bm = bs.byMode || {};
+    var per = s.perGrade || {};
+    var ownOf = function (g) { return (per[g] && per[g].owned) || 0; };
+    var bityk = 0;
+    (state.history || []).forEach(function (h) { if (h && h.bk) bityk += 1; });
     return {
       pulls: Number(state.totalPulls) || 0,
       sssPlus: s.sssPlusCount,
+      bityk: bityk,
       collection: s.ownedCount,
+      sssOwned: ownOf('SSS'),
+      ssspOwned: ownOf('SSS+'),
       enhMax: enhMax,
       dismantled: Number(A.dismantled) || 0,
       battleWins: battleWins,
+      battleEasyWins: Number(bm['쉬움'] || bm.easy) || 0,
+      battleNormalWins: Number(bm['보통'] || bm.normal) || 0,
+      battleHardWins: Number(bm['어려움'] || bm.hard) || 0,
+      skillWins: Number(bs.skillWins) || 0,
       onecardWins: ocW,
       holdemWins: hmW,
       seotdaWins: sdW,
       gamesWon: (battleWins > 0 ? 1 : 0) + (ocW > 0 ? 1 : 0) + (hmW > 0 ? 1 : 0) + (sdW > 0 ? 1 : 0),
       friends: friends,
-      repSet: state.representative ? 1 : (Number(A.representativeSet) || 0)
+      repSet: state.representative ? 1 : (Number(A.representativeSet) || 0),
+      mailRead: Object.keys(state.readMails || {}).length,
+      mailGift: Object.keys(state.claimedMails || {}).length
     };
   }
   function achState(def, stats) {
@@ -2238,7 +2351,7 @@
     }).join('');
 
     body.innerHTML =
-      '<p class="rate-note">업적을 달성하면 <b>💎 보석</b>을 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (과하지 않게 <b>+30💎 ~ +120💎</b> 선으로 책정)</p>' +
+      '<p class="rate-note">업적을 달성하면 <b>💎 보석</b>을 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (개별 <b>+20💎 ~ +80💎</b> · 고난도만 <b>+100💎</b> — 너무 퍼주지 않게 책정)</p>' +
       '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + claimIds.length + '</b>개</span></div>' +
       '<div class="ach-all">' +
         '<button class="ach-claim all" id="achClaimAll" type="button"' + (claimIds.length ? '' : ' disabled') + '>' +
@@ -2286,6 +2399,16 @@
         if (cnt) {
           el.classList.add('is-openable');
           el.addEventListener('click', function () { openCardDetail(c.id); });
+        }
+        /* 🌀 고유 스킬 — 보유 카드는 이름 공개, 미보유는 비공개 */
+        var skC = skillOf(c, cnt ? enhLevel(c.id) : 0);
+        if (skC) {
+          var sks = document.createElement('span');
+          sks.className = 'col-skill' + (cnt ? '' : ' is-locked');
+          sks.innerHTML = cnt
+            ? '<b title="' + esc(skC.detail) + '">' + skC.icon + ' ' + esc(skC.name) + '</b>'
+            : '<b>🌀 ???</b>';
+          item.appendChild(sks);
         }
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -2584,6 +2707,7 @@
     var own = ownedCount(card.id), lv = enhLevel(card.id);
     var pv = enhancePreview(card, lv);
     var a = pv.before, b = pv.after;
+    var sk = skillOf(card, lv), skAfter = skillOf(card, Math.min(ENH_MAX, lv + 1));
     return '<div class="enh-row ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '" data-row="' + esc(card.id) + '">' +
       thumbHtml(card) +
       '<div class="enh-main">' +
@@ -2594,6 +2718,9 @@
           '<span>⚔️ ' + fmt(a.atk) + ' → <b>' + fmt(b.atk) + '</b>' + (b.atk > a.atk ? ' <em>+' + fmt(b.atk - a.atk) + '</em>' : '') + '</span>' +
           '<span>🛡️ ' + fmt(a.def) + ' → <b>' + fmt(b.def) + '</b>' + (b.def > a.def ? ' <em>+' + fmt(b.def - a.def) + '</em>' : '') + '</span>' +
         '</div>' +
+        (sk ? '<div class="enh-skill"><span class="es-nm" title="' + esc(sk.detail) + '">' + sk.icon + ' ' + esc(sk.name) + '</span>' +
+          '<span class="es-dim">' + esc(sk.lines[0]) + '</span>' +
+          (skAfter && skAfter.head > sk.head ? '<span class="es-up">→ ' + skAfter.head + '%</span>' : '') + '</div>' : '') +
       '</div>' +
       '<button class="enh-btn" type="button" data-enh="' + esc(card.id) + '">⚡ 강화<br><small>중복 1장</small></button>' +
     '</div>';
@@ -2601,12 +2728,15 @@
   function maxRowHtml(card) {
     var own = ownedCount(card.id);
     var st = Battle.stats(card.grade, own, 1, ENH_MAX, card);
+    var sk = skillOf(card, ENH_MAX);
     return '<div class="enh-row is-max ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '">' +
       thumbHtml(card) +
       '<div class="enh-main">' +
         '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
           '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv max">✨ MAX +' + ENH_MAX + '</span>' + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats"><span>❤️ ' + fmt(st.hp) + '</span><span>⚔️ ' + fmt(st.atk) + '</span><span>🛡️ ' + fmt(st.def) + '</span></div>' +
+        (sk ? '<div class="enh-skill"><span class="es-nm">' + sk.icon + ' ' + esc(sk.name) + '</span>' +
+          '<span class="es-dim">' + esc(sk.lines[0]) + '</span>' : '') +
       '</div>' +
       '<span class="enh-maxnote">남은 중복은<br>분해 추천 ♻️</span>' +
     '</div>';
@@ -2638,7 +2768,7 @@
       panel =
         '<div class="enh-guide">' +
           '<b>⚡ 카드 강화는 자기 카드랑 똑같은 카드로만 강화할 수 있어</b>' +
-          '<p>같은 카드가 <b>2장 이상</b>이면 중복 <b>1장</b>을 소모해 <b>+1</b> 강화(원본 1장은 항상 남아요). 최대 <b>+' + ENH_MAX + '</b>까지 — 강화 <b>+1당 HP +14% · 공격 +11% · 방어 +9%</b>로 배틀에서 훨씬 강해져요!</p>' +
+          '<p>같은 카드가 <b>2장 이상</b>이면 중복 <b>1장</b>을 소모해 <b>+1</b> 강화(원본 1장은 항상 남아요). 최대 <b>+' + ENH_MAX + '</b>까지 — 강화 <b>+1당 HP +14% · 공격 +11% · 방어 +9%</b> + <b>🌀 고유 스킬 위력 +8% · 3·6·9강마다 지속 턴 +1 · 3강마다 기 소모 -1</b>로 배틀에서 훨씬 강해져요!</p>' +
         '</div>' +
         (list.length
           ? '<p class="enh-sub">강화 가능 <b>' + fmt(list.length) + '</b>종 · 위에서부터 누르면 바로 +1</p>' +
@@ -2687,7 +2817,9 @@
 
     body.innerHTML =
       '<div class="enh-top">' + capBarHtml(tot) + '<span class="enh-gems">보유 💎 <b>' + fmt(state.gems || 0) + '</b></span></div>' +
-      tabs + panel;
+      tabs +
+      supporterSlotHtml({ cls: 'enh-sup', title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 카드 강화와 별도로 장착' }) +
+      panel;
 
     $$('[data-etab]', body).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2763,6 +2895,24 @@
         : '강화는 <b>같은 카드가 2장 이상</b>일 때만 할 수 있어요. (현재 ×' + own + ')')
       ;
 
+    /* 🌀 고유 스킬 — 현재 강화 레벨 기준 상세 능력 + 강화 시 상승 미리보기 */
+    var sk = skillOf(card, lv);
+    var skDelta = can ? SK.delta(card, lv, ssspStatMul(card)) : null;
+    var skillHtml = sk
+      ? '<div class="cd-skill">' +
+          '<div class="cd-skill-head">' +
+            '<span class="cds-art" aria-hidden="true">' + sk.icon + '</span>' +
+            '<b>' + esc(sk.name) + '</b>' +
+            '<span class="cd-skill-type">' + esc(sk.label) + '</span>' +
+            '<span class="cd-skill-sp">🌀 기 ' + sk.cost + ' 소모</span>' +
+          '</div>' +
+          '<ul class="cd-skill-lines">' + sk.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+          '<p class="cd-skill-next">현재 <b>⚡+' + lv + '</b> 기준' +
+            (skDelta && skDelta.diffs.length ? ' · ⚡ 강화 +1 → <b>' + esc(skDelta.diffs.join(' · ')) + '</b>' : '') + '</p>' +
+          '<p class="cd-skill-next" style="color:#8f98bd">⚡ 강화 1당 위력 +8% · 3·6·9강마다 지속 +1턴 · 3강마다 기 소모 -1</p>' +
+        '</div>'
+      : '';
+
     body.innerHTML =
       '<div class="cd ' + gradeClass(card.grade) + '" style="--g:' + meta.color + '">' +
         '<div class="cd-art" id="cdArt"></div>' +
@@ -2781,6 +2931,8 @@
             statDeltaRow('공격', '⚔️', st.atk, next ? next.atk : st.atk) +
             statDeltaRow('방어', '🛡️', st.def, next ? next.def : st.def) +
           '</div>' +
+          skillHtml +
+          supporterSlotHtml({ title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 카드마다 1칸' }) +
           '<div class="cd-actions">' +
             '<button class="solid-btn" id="cdEnh" type="button"' + (can ? '' : ' disabled') + '>⚡ 강화하기 (중복 1장 소모)</button>' +
             '<button class="ghost-btn gold" id="cdDis" type="button">♻️ 1장 분해 (+💎 ' + fmt(gemsFor(card)) + ')</button>' +
@@ -4123,6 +4275,20 @@
     }
 
     /* ── 화면 — 출전 카드 · 난이도 선택 ─────────────────────────────── */
+    function statLineHtml(st, pick) {
+      var sk = skillOf(pick.card, pick.enhance);
+      return '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
+        '<span>🎚️ Lv.<b>' + st.level + '</b></span>' +
+        (st.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st.enhance + '</b></span>' : '') +
+        (sk ? '<span class="bt-enh-line" style="color:#a8ffe6">🌀 <b>' + esc(sk.name) + '</b> · 기 ' + sk.cost + '</span>' : '');
+    }
+    function skillInfoHtml(pick) {
+      var sk = skillOf(pick.card, pick.enhance);
+      if (!sk) return '';
+      return '<span aria-hidden="true">' + sk.icon + '</span><b>' + esc(sk.name) + '</b>' +
+        '<span style="color:#8fd6c8">' + esc(sk.label) + '</span>' +
+        '<span class="bsi-line">' + esc(sk.detail) + '</span>';
+    }
     function renderPick() {
       if (!body) return;
       S = null;
@@ -4137,11 +4303,13 @@
       var gridHtml = '';
       if (list.length) {
         gridHtml = list.map(function (c) {
+          var skP = skillOf(c, enhLevel(c.id));
           return '<button class="pick-item' + (c.id === selId ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + META[c.grade].color + '">' +
             '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
             '<b class="pick-name">' + esc(c.name) + '</b>' +
             '<i class="pick-lv">' + c.grade + ' · Lv.' + Math.max(1, Math.min(10, (state.owned[c.id] || 1))) +
               (enhLevel(c.id) ? ' · ⚡+' + enhLevel(c.id) : '') + '</i>' +
+            (skP ? '<span class="pick-skill" title="' + esc(skP.detail) + '">' + skP.icon + ' ' + esc(skP.name) + '</span>' : '') +
             roleBadgeHtml(c, 'sm') +
             '</button>';
         }).join('');
@@ -4169,6 +4337,7 @@
               '<li>뽑기로 카드를 모으면 <b>등급 · 중복(Lv)</b>만큼 더 강해져요.</li>' +
               '<li>⚡ <b>강공격 예고</b> → 🛡️ 막기(강공격 피해 60% 감소) / 🛡️ <b>철벽 자세</b> → ✨ 필살기(방어 관통) 아니면 ⚔️ 공격 · 🛡️ 막기는 피해 50~60% 감소 + 기 +10 (연속 막기 불가)</li>' +
               '<li>승리 보상 <b>💎</b> → <b>160💎 = 티켓 1장</b> 교환 → 더 강한 카드!</li>' +
+              '<li>🌀 <b>고유 스킬</b> = 카드마다 다른 능력(강타 · 화상 · 회복 · 보호막 · 약화 · 반격…) — 기(SP)를 모아 발동하고, ⚡ 강화하면 스킬 위력·지속 턴도 함께 올라가요!</li>' +
             '</ol>' +
           '</div>' +
           '<div class="bt-pick-gems">보유 💎 <b>' + gems + '</b></div>' +
@@ -4182,11 +4351,9 @@
                 '<p>아직 보유한 카드가 없어요. 기본 연습용 카드(E)를 임시 대여해 드려요. 뽑기로 더 강한 카드를 모으면 배틀이 훨씬 유리해집니다!</p>' +
                 '<button class="ghost-btn" id="btnGoGacha" type="button">🎫 뽑기 하러 가기</button></div>' +
               '</div>') +
-          '<div class="bt-stat-line" id="btStatLine">' +
-            '<span>⚔️ 공격 <b>' + st0.atk + '</b></span><span>🛡️ 방어 <b>' + st0.def + '</b></span><span>❤️ HP <b>' + st0.hp + '</b></span>' +
-            '<span>🎚️ Lv.<b>' + st0.level + '</b></span>' +
-            (st0.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st0.enhance + '</b></span>' : '') +
-          '</div>' +
+          '<div class="bt-stat-line" id="btStatLine">' + statLineHtml(st0, pickedCard()) + '</div>' +
+          '<div class="bt-skillinfo" id="btSkillInfo">' + skillInfoHtml(pickedCard()) + '</div>' +
+          supporterSlotHtml({ cls: 'bt-sup', title: '🌠 전용 서포터 장착 슬롯', sub: '전용 서포터 (추후 추가 예정) · 배틀에서 스킬 강화 예정' }) +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
           '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 <b>쉬움 +40 · 보통 +60 · 어려움 +200💎</b> — <b>160💎 = 티켓 1장</b>이에요. (쉬움 4승 = 1뽑)</p>' +
@@ -4208,10 +4375,9 @@
           var pc = pickedCard();
           var st = cardStats(pc.grade, pc.owned, 1, pc.enhance, pc.card);
           var line = q('#btStatLine');
-          if (line) line.innerHTML =
-            '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
-            '<span>🎚️ Lv.<b>' + st.level + '</b></span>' +
-            (st.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st.enhance + '</b></span>' : '');
+          if (line) line.innerHTML = statLineHtml(st, pc);
+          var info = q('#btSkillInfo');
+          if (info) info.innerHTML = skillInfoHtml(pc);
         });
       });
       var goGacha = q('#btnGoGacha');
@@ -4236,13 +4402,27 @@
         over: false,
         busy: false,
         round: 1,
-        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental },
-        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, wallCd: 1, frenzyStage: 0 }
+        me: {
+          card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance,
+          hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0,
+          guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental, usedSkill: false,
+          /* 🌀 고유 스킬 + 상태이상 */
+          skill: skillOf(mine.card, ms.enhance),
+          shield: 0, shieldT: 0, atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: []
+        },
+        foe: {
+          card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def,
+          charging: false, wall: false, wallCd: 1, frenzyStage: 0,
+          /* 🌀 상대도 같은 카드의 고유 스킬을 씁니다 */
+          skill: skillOf(foeCard, 0), sp: 18, skillCd: 0, spGain: (d.key === 'hard' ? 15 : (d.key === 'normal' ? 13 : 10)),
+          shield: 0, shieldT: 0, atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: []
+        }
       };
       renderArena();
       banner('배틀 시작!');
       if (window.Sound) window.Sound.battle.start();
-      log('⚔️ ' + S.foe.name + ' 이(가) 나타났다!');
+      log('⚔️ ' + S.foe.name + ' 이(가) 나타났다!' +
+        (S.foe.skill ? ' — 상대 고유 스킬 「' + S.foe.skill.name + '」 주의!' : ''));
     }
 
     function renderArena() {
@@ -4279,14 +4459,20 @@
               '<div class="bt-hpbar"><i id="btMeHp"></i></div>' +
               '<div class="bt-hptxt" id="btMeHpTxt"></div>' +
               '<div class="bt-spbar"><i id="btMeSp"></i><span id="btMeSpTxt">기 0%</span></div>' +
+              '<div class="bt-chips" id="btMeChips"></div>' +
             '</div>' +
           '</div>' +
+          '<div class="bt-skillinfo" id="btSkillInfo"></div>' +
           '<div class="bt-actions">' +
             '<button class="bt-btn atk" id="btAtk" type="button">⚔️ 공격하기</button>' +
             '<button class="bt-btn guard" id="btGuard" type="button">🛡️ 막기</button>' +
+            '<button class="bt-btn skill" id="btSkill" type="button" disabled>🌀 스킬</button>' +
             '<button class="bt-btn sp" id="btSp" type="button" disabled>✨ 필살기</button>' +
           '</div>' +
-          '<p class="bt-tip">⚔️ 공격 = 기 +14 · 🛡️ 막기 = 피해 50~60% 감소 · 연속 막기 불가 (다음 턴 ⏳ 막기 재정비) · ✨ 필살기(공격력 ×2.25) = 기 100%에서 발동<br>⚡ 강공격 예고 → 🛡️ 막기(강공격 피해 60%↓ + 카운터) · 🛡️ 철벽 자세 → ✨ 필살기(관통) 또는 ⚔️ 공격<br>🛡️ 막기는 기 +10 · 완벽 방어 카운터 기 +8 · 필살기를 아끼려면 공격으로 기를 모으세요</p>' +
+          '<p class="bt-tip">⚔️ 공격 = 기 +14 · 🛡️ 막기 = 피해 50~60% 감소 · 연속 막기 불가 (다음 턴 ⏳ 막기 재정비) · ✨ 필살기(공격력 ×2.25) = 기 100%에서 발동<br>' +
+          '🌀 <b>고유 스킬</b> = 기 40~80% 소모 · 카드마다 다른 능력(강타 · 화상 · 회복 · 보호막 · 약화 · 반격…) · ⚡ 강화하면 위력과 지속 턴이 올라가요<br>' +
+          '⚡ 강공격 예고 → 🛡️ 막기(강공격 피해 60%↓ + 카운터) · 🛡️ 철벽 자세 → ✨ 필살기(관통) 또는 ⚔️ 공격<br>' +
+          '🛡️ 막기는 기 +10 · 완벽 방어 카운터 기 +8 · 지속 피해(화상 · 출혈 · 중독)는 턴 종료에 들어옵니다</p>' +
         '</div>' +
         '<div class="bt-over" id="btOver" hidden></div>';
 
@@ -4296,13 +4482,34 @@
 
       refreshBars();
 
+      var skInfo = q('#btSkillInfo');
+      if (skInfo) skInfo.innerHTML = skillInfoHtml({ card: S.me.card, enhance: S.me.enhance });
+
       q('#btAtk').addEventListener('click', function () { act('attack'); });
       q('#btGuard').addEventListener('click', function () { act('guard'); });
+      q('#btSkill').addEventListener('click', function () { act('skill'); });
       q('#btSp').addEventListener('click', function () { act('special'); });
       q('#btQuit').addEventListener('click', function () {
         teardown();
         renderPick();
       });
+    }
+
+    /** 🌀 상태이상 뱃지 (보호막 · 버프 · 디버프 · 지속 피해) */
+    function statusChipsHtml(u) {
+      var out = '';
+      if (u.shield > 0) out += '<span class="bt-chip shield">🛡 보호막 ' + u.shield + (u.shieldT ? ' · ' + u.shieldT + '턴' : '') + '</span>';
+      if (u.atkUp) out += '<span class="bt-chip buff">⚔️ 공격 +' + u.atkUp.p + '% · ' + u.atkUp.t + '턴</span>';
+      if (u.defUp) out += '<span class="bt-chip buff">🧱 방어 +' + u.defUp.p + '% · ' + u.defUp.t + '턴</span>';
+      if (u.weak) out += '<span class="bt-chip debuff">🔻 공격 -' + u.weak.p + '% · ' + u.weak.t + '턴</span>';
+      if (u.vuln) out += '<span class="bt-chip debuff">🎯 받피해 +' + u.vuln.p + '% · ' + u.vuln.t + '턴</span>';
+      if (u.counter) out += '<span class="bt-chip counter">↩️ 반격 ' + u.counter.p + '% · ' + u.counter.t + '턴</span>';
+      (u.dots || []).forEach(function (d) {
+        var ic = d.k === 'burn' ? '🔥' : (d.k === 'bleed' ? '💧' : '☠️');
+        var nm = d.k === 'burn' ? '화상' : (d.k === 'bleed' ? '출혈' : '중독');
+        out += '<span class="bt-chip dot">' + ic + ' ' + nm + ' ' + d.dmg + ' · ' + d.turns + '턴</span>';
+      });
+      return out;
     }
 
     function refreshBars() {
@@ -4320,9 +4527,25 @@
       if (chips) {
         chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 기 모으는 중 — 다음 턴 강공격!</span>' : '') +
           (S.foe.wall ? '<span class="bt-chip wall">🛡️ 철벽 자세 — 일반 공격 60%↓</span>' : '') +
-          (S.me.guarding ? '<span class="bt-chip guard">🛡️ 방어 태세</span>' : '') +
+          statusChipsHtml(S.foe) +
+          '<span class="bt-chip muted">공격 ' + effAtk(S.foe) + ' · 방어 ' + S.foe.def + '</span>';
+      }
+      var mchips = q('#btMeChips');
+      if (mchips) {
+        mchips.innerHTML = (S.me.guarding ? '<span class="bt-chip guard">🛡️ 방어 태세</span>' : '') +
           (S.me.guardCd > 0 && !S.me.guarding ? '<span class="bt-chip muted">⏳ 막기 재정비 ' + S.me.guardCd + '턴</span>' : '') +
-          '<span class="bt-chip muted">공격 ' + S.foe.atk + ' · 방어 ' + S.foe.def + '</span>';
+          statusChipsHtml(S.me);
+      }
+      var skillBtn = q('#btSkill');
+      if (skillBtn) {
+        var sk = S.me.skill;
+        var canSk = !!(sk && S.me.sp >= sk.cost);
+        skillBtn.innerHTML = sk
+          ? sk.icon + ' ' + esc(sk.name.length > 9 ? sk.name.slice(0, 9) + '…' : sk.name) +
+            '<small>기 ' + sk.cost + ' · ' + (canSk ? '발동 가능!' : '기 부족') + '</small>'
+          : '🌀 스킬';
+        skillBtn.disabled = S.busy || S.over || !canSk;
+        skillBtn.classList.toggle('ready', canSk && !S.busy && !S.over);
       }
       var spBtn = q('#btSp');
       if (spBtn) {
@@ -4347,28 +4570,116 @@
       return Math.max(1, Math.round(v));
     }
 
+    /* ── 🌀 고유 스킬 · 상태이상 공통 계산 ──────────────────────────── */
+    function effAtk(u) {
+      var v = u.atk;
+      if (u.atkUp) v *= (1 + u.atkUp.p / 100);
+      if (u.weak) v *= (1 - u.weak.p / 100);
+      return Math.max(1, Math.round(v));
+    }
+    function effDef(u, pierceFrac) {
+      var d = u.def;
+      if (u.defUp) d *= (1 + u.defUp.p / 100);
+      if (pierceFrac) d *= (1 - pierceFrac);
+      return Math.max(0, Math.round(d));
+    }
+    /** 보호막이 먼저 흡수 → 남은 피해 반환 */
+    function absorbDmg(u, dmg) {
+      if (u.shield > 0) {
+        var a = Math.min(u.shield, dmg);
+        u.shield -= a;
+        dmg -= a;
+        if (u.shield <= 0) { u.shield = 0; u.shieldT = 0; }
+        return { dmg: Math.max(0, dmg), absorbed: a };
+      }
+      return { dmg: Math.max(0, dmg), absorbed: 0 };
+    }
+    /** 🎯 받는 피해 증가 → 보호막 → HP */
+    function strikeFoe(raw, opts) {
+      opts = opts || {};
+      var inc = S.foe.vuln ? Math.round(raw * (1 + S.foe.vuln.p / 100)) : raw;
+      var res = absorbDmg(S.foe, inc);
+      S.foe.hp = Math.max(0, S.foe.hp - res.dmg);
+      hit('#btFoe');
+      if (res.absorbed) popup('#btFoe', '🛡 ' + res.absorbed, 'block');
+      if (res.dmg) popup('#btFoe', '-' + res.dmg, opts.kind || 'dmg');
+      refreshBars();
+      return res;
+    }
+    function strikeMe(raw, opts) {
+      opts = opts || {};
+      var inc = S.me.vuln ? Math.round(raw * (1 + S.me.vuln.p / 100)) : raw;
+      var res = absorbDmg(S.me, inc);
+      S.me.hp = Math.max(0, S.me.hp - res.dmg);
+      hit('#btMe');
+      if (res.absorbed) popup('#btMe', '🛡 ' + res.absorbed, 'block');
+      if (res.dmg) popup('#btMe', '-' + res.dmg, opts.kind || 'dmg');
+      refreshBars();
+      return res;
+    }
+    function healMe(n) {
+      var before = S.me.hp;
+      S.me.hp = Math.min(S.me.maxHp, S.me.hp + Math.max(0, Math.round(n)));
+      var got = S.me.hp - before;
+      if (got > 0) popup('#btMe', '+' + got, 'heal');
+      refreshBars();
+      return got;
+    }
+    function healFoe(n) {
+      var before = S.foe.hp;
+      S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + Math.max(0, Math.round(n)));
+      var got = S.foe.hp - before;
+      if (got > 0) popup('#btFoe', '+' + got, 'heal');
+      refreshBars();
+      return got;
+    }
+    /** 지속 피해 등록 — 공격력/최대 HP 기준으로 턴당 피해를 미리 계산 */
+    function addDot(target, dot, source) {
+      if (!target || !dot) return;
+      var per = dot.maxHp
+        ? Math.max(1, Math.round(target.maxHp * dot.p / 100))
+        : Math.max(1, Math.round(effAtk(source || S.me) * dot.p / 100));
+      target.dots = target.dots || [];
+      target.dots.push({ k: dot.k, dmg: per, turns: Math.max(1, dot.turns || 1) });
+      refreshBars();
+    }
+    function dotName(k) { return k === 'burn' ? '화상' : (k === 'bleed' ? '출혈' : '중독'); }
+    function dotIcon(k) { return k === 'burn' ? '🔥' : (k === 'bleed' ? '💧' : '☠️'); }
+    /** ↩️ 반격 태세 — 공격받으면 공격력의 p% 반격 (반격 피해는 다시 반격을 유발하지 않음) */
+    function counterFrom(who, amount) {
+      var u = who === 'me' ? S.me : S.foe;
+      if (!u.counter) return 0;
+      var dmg = Math.max(1, Math.round(amount * u.counter.p / 100));
+      if (who === 'me') { strikeFoe(dmg, { kind: 'crit' }); } else { strikeMe(dmg, { kind: 'crit' }); }
+      return dmg;
+    }
+
     function act(kind) {
       if (!S || S.over || S.busy) return;
       if (kind === 'special' && S.me.sp < 100) return;
       if (kind === 'guard' && S.me.guardCd > 0) return;
+      if (kind === 'skill' && (!S.me.skill || S.me.sp < S.me.skill.cost)) return;
       S.busy = true;
       refreshBars();
 
       if (kind === 'attack') {
         if (window.Sound) window.Sound.battle.attack();
-        var dmg = rollDmg(S.me.atk, S.foe.def);
         var walled = S.foe.wall;
+        var dmg = rollDmg(effAtk(S.me), effDef(S.foe));
         if (walled) dmg = Math.max(1, Math.round(dmg * 0.4));
         S.me.sp = Math.min(100, S.me.sp + 14);
         log('⚔️ 내 공격!');
         dash('#btMe', 'dash-up', function () {
-          S.foe.hp = Math.max(0, S.foe.hp - dmg);
-          hit('#btFoe');
+          var res = strikeFoe(dmg, { kind: walled ? 'block' : 'dmg' });
           if (window.Sound) window.Sound.battle.hit();
-          popup('#btFoe', '-' + dmg, walled ? 'block' : 'dmg');
+          var extra = res.absorbed ? ' (🛡 보호막 ' + res.absorbed + ' 흡수)' : '';
           log(walled
-            ? '🛡️ 철벽 자세에 막혔다! ' + dmg + ' 피해만 (일반 공격 60% 감소 · ✨ 필살기는 관통!)'
-            : '⚔️ ' + dmg + ' 피해를 입혔다! (기 +14)');
+            ? '🛡️ 철벽 자세에 막혔다! ' + res.dmg + ' 피해만' + extra + ' (일반 공격 60% 감소 · ✨ 필살기는 관통!)'
+            : '⚔️ ' + res.dmg + ' 피해를 입혔다!' + extra + ' (기 +14)');
+          if (S.foe.counter && S.foe.hp > 0) {
+            var ct1 = counterFrom('foe', res.dmg);
+            if (ct1) log('↩️ ' + S.foe.name + '의 반격! ' + ct1 + ' 피해');
+          }
           refreshBars();
           T(afterPlayer, 600);
         });
@@ -4389,9 +4700,74 @@
         return;
       }
 
+      /* 🌀 고유 스킬 — 카드마다 다른 능력 발동 (기 소모) */
+      if (kind === 'skill') {
+        var sk = S.me.skill;
+        var fx = sk.fx;
+        S.me.usedSkill = true;
+        S.me.sp = Math.max(0, S.me.sp - sk.cost);
+        flashArena();
+        if (window.Sound) window.Sound.battle.special();
+        banner('🌀 ' + sk.name + '!', 'skill');
+        log('🌀 고유 스킬 「' + sk.name + '」 발동! (' + sk.detail + ')');
+        dash('#btMe', 'dash-up-big', function () {
+          /* ① 피해 */
+          if (fx.dmgPct) {
+            var rawS = effAtk(S.me) * fx.dmgPct / 100;
+            var sdef = effDef(S.foe, fx.pierce || 0);
+            var sdmg = rollDmg(rawS, sdef);
+            if (S.foe.wall && !fx.pierce) sdmg = Math.max(1, Math.round(sdmg * 0.4));
+            var sres = strikeFoe(sdmg, { kind: fx.pierce ? 'crit' : 'dmg' });
+            if (window.Sound) window.Sound.battle.hit();
+            log(fx.pierce
+              ? '🗡️ 방어를 뚫고 ' + sres.dmg + ' 피해!' + (sres.absorbed ? ' (보호막 ' + sres.absorbed + ' 흡수)' : '')
+              : '💥 ' + sres.dmg + ' 피해!' + (sres.absorbed ? ' (🛡 보호막 ' + sres.absorbed + ' 흡수)' : ''));
+            if (fx.healFromDmg && sres.dmg > 0) {
+              var hl = healMe(sres.dmg * fx.healFromDmg);
+              if (hl) log('🩸 흡혈 — 가한 피해의 ' + Math.round(fx.healFromDmg * 100) + '%인 ' + hl + ' HP 회복');
+            }
+          }
+          /* ② 회복 · 보호막 · 기 충전 */
+          if (fx.healPct) {
+            var hv = healMe(S.me.maxHp * fx.healPct / 100);
+            if (hv) log('💚 최대 HP의 ' + fx.healPct + '%인 ' + hv + ' HP 회복');
+          }
+          if (fx.shieldPct) {
+            var sv = Math.max(1, Math.round(S.me.maxHp * fx.shieldPct / 100));
+            S.me.shield += sv;
+            S.me.shieldT = Math.max(S.me.shieldT || 0, fx.shieldTurns || 2);
+            popup('#btMe', '🛡 +' + sv, 'shield');
+            log('🛡️ 보호막 ' + sv + ' 생성 (' + S.me.shieldT + '턴 · 피해를 먼저 흡수)');
+          }
+          if (fx.spGain) {
+            S.me.sp = Math.min(100, S.me.sp + fx.spGain);
+            popup('#btMe', '🌀 +' + fx.spGain, 'buff');
+            log('🌀 기(SP) +' + fx.spGain + ' 충전');
+          }
+          /* ③ 버프 · 디버프 */
+          if (fx.atkUp) { S.me.atkUp = { p: Math.max(fx.atkUp.p, S.me.atkUp ? S.me.atkUp.p : 0), t: fx.atkUp.turns }; log('⚔️ 내 공격력 +' + fx.atkUp.p + '% (' + fx.atkUp.turns + '턴)'); }
+          if (fx.defUp) { S.me.defUp = { p: Math.max(fx.defUp.p, S.me.defUp ? S.me.defUp.p : 0), t: fx.defUp.turns }; log('🧱 내 방어력 +' + fx.defUp.p + '% (' + fx.defUp.turns + '턴)'); }
+          if (fx.weak) { S.foe.weak = { p: Math.max(fx.weak.p, S.foe.weak ? S.foe.weak.p : 0), t: fx.weak.turns }; popup('#btFoe', '🔻 -' + fx.weak.p + '%', 'buff'); log('🔻 적 공격력 -' + fx.weak.p + '% (' + fx.weak.turns + '턴)'); }
+          if (fx.vuln) { S.foe.vuln = { p: Math.max(fx.vuln.p, S.foe.vuln ? S.foe.vuln.p : 0), t: fx.vuln.turns }; popup('#btFoe', '🎯 +' + fx.vuln.p + '%', 'dmg'); log('🎯 적이 받는 피해 +' + fx.vuln.p + '% (' + fx.vuln.turns + '턴)'); }
+          if (fx.counter) { S.me.counter = { p: fx.counter.p, t: fx.counter.turns }; log('↩️ 반격 태세 — ' + fx.counter.turns + '턴간 피격 시 공격력의 ' + fx.counter.p + '% 반격'); }
+          if (fx.dot) {
+            addDot(S.foe, fx.dot, S.me);
+            log(dotIcon(fx.dot.k) + ' 적에게 ' + dotName(fx.dot.k) + ' ' + fx.dot.turns + '턴 부여!');
+          }
+          /* 상대 반격 태세 */
+          if (S.foe.counter && S.foe.hp > 0) {
+            var ct2 = counterFrom('foe', Math.max(1, Math.round(effAtk(S.me) * 0.3)));
+            if (ct2) log('↩️ ' + S.foe.name + '의 반격! ' + ct2 + ' 피해');
+          }
+          refreshBars();
+          T(afterPlayer, 700);
+        });
+        return;
+      }
+
       // ✨ 필살기 — 기 100% 소모, 철벽 자세를 관통하는 강력한 일격
-      var sd = rollDmg(S.me.atk * 2.25, S.foe.def);
       var pierce = S.foe.wall;
+      var sd = rollDmg(effAtk(S.me) * 2.25, effDef(S.foe));
       if (pierce) sd = Math.round(sd * 1.15);
       S.me.sp = 0;
       flashArena();
@@ -4399,11 +4775,13 @@
       banner(pierce ? '✨ 방어 관통 필살기!!' : '✨ ' + S.me.grade + ' 필살기!!', 'special');
       log('✨ 필살기 발동!');
       dash('#btMe', 'dash-up-big', function () {
-        S.foe.hp = Math.max(0, S.foe.hp - sd);
-        hit('#btFoe');
+        var pres = strikeFoe(sd, { kind: 'crit' });
         if (window.Sound) window.Sound.battle.hit();
-        popup('#btFoe', '-' + sd, 'crit');
-        log(pierce ? '✨ 철벽을 뚫고 ' + sd + ' 피해!' : '✨ 필살기 강타! ' + sd + ' 피해!');
+        log(pierce ? '✨ 철벽을 뚫고 ' + pres.dmg + ' 피해!' : '✨ 필살기 강타! ' + pres.dmg + ' 피해!');
+        if (S.foe.counter && S.foe.hp > 0) {
+          var ct3 = counterFrom('foe', pres.dmg);
+          if (ct3) log('↩️ ' + S.foe.name + '의 반격! ' + ct3 + ' 피해');
+        }
         refreshBars();
         T(afterPlayer, 680);
       });
@@ -4421,20 +4799,28 @@
       var d = S.diff;
       S.foe.wall = false;          // 철벽 자세는 플레이어의 다음 턴 한 번만 유지
 
+      /* 🌀 상대 고유 스킬 — 기가 차면 강공격 예고보다 먼저 스킬을 쓴다 */
+      if (!S.foe.charging && S.foe.skill && S.foe.skillCd <= 0 && S.foe.sp >= S.foe.skill.cost) {
+        foeSkill(guarded);
+        return;
+      }
+
       // ① 예고된 강공격 발동 (2.2~2.5배)
       if (S.foe.charging) {
         var mult = 2.2 + Math.random() * 0.3;
-        var raw = rollDmg(S.foe.atk * mult, S.me.def);
+        var raw = rollDmg(effAtk(S.foe) * mult, effDef(S.me));
         var dmg = guarded ? Math.max(1, Math.round(raw * 0.4)) : raw;
         S.foe.charging = false;
         banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 강공격!!', guarded ? 'perfect' : 'warn');
         if (window.Sound) { if (guarded) window.Sound.battle.counter(); }
         refreshBars();
         dash('#btFoe', 'dash-down-big', function () {
-          S.me.hp = Math.max(0, S.me.hp - dmg);
-          hit('#btMe');
-          popup('#btMe', '-' + dmg, guarded ? 'block' : 'dmg');
+          var cr = strikeMe(dmg, { kind: guarded ? 'block' : 'dmg' });
           refreshBars();
+          if (S.me.counter && S.me.hp > 0) {
+            var ct0 = counterFrom('me', cr.dmg);
+            if (ct0) log('↩️ 반격 태세 — ' + ct0 + ' 피해를 되돌려줬다!');
+          }
           if (guarded) {
             var cd = Math.max(1, Math.round(S.me.atk * 0.75 * 0.5));
             S.me.sp = Math.min(100, S.me.sp + 8);
@@ -4513,17 +4899,91 @@
 
     /** 일반 공격 */
     function basicAttack(guarded, note) {
-      var nd = rollDmg(S.foe.atk, S.me.def);
+      var nd = rollDmg(effAtk(S.foe), effDef(S.me));
       if (guarded) nd = Math.max(1, Math.round(nd * 0.5));
       dash('#btFoe', 'dash-down', function () {
-        S.me.hp = Math.max(0, S.me.hp - nd);
-        hit('#btMe');
+        var br = strikeMe(nd, { kind: guarded ? 'block' : 'dmg' });
         if (window.Sound) window.Sound.battle.damage();
-        popup('#btMe', '-' + nd, guarded ? 'block' : 'dmg');
-        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다 (피해 50% 감소)' : (note || '👹 적의 공격!') + ' ' + nd + ' 피해');
+        log(guarded ? '🛡️ 막기 성공! ' + br.dmg + ' 피해만 받았다 (피해 50% 감소)' : (note || '👹 적의 공격!') + ' ' + br.dmg + ' 피해');
+        if (S.me.counter && S.me.hp > 0) {
+          var ct = counterFrom('me', br.dmg);
+          if (ct) log('↩️ 반격 태세 — ' + ct + ' 피해를 되돌려줬다!');
+        }
         refreshBars();
         T(endRound, 540);
       });
+    }
+
+    /** 🌀 상대 고유 스킬 발동 — 내 카드와 같은 스킬 체계(공격 · 회복 · 보호막 · 디버프 · 지속 피해) */
+    function foeSkill(guarded) {
+      var sk = S.foe.skill, fx = sk.fx;
+      S.foe.sp = 0;
+      S.foe.skillCd = 3;
+      banner('🌀 적의 「' + sk.name + '」!', 'skill');
+      log('🌀 ' + S.foe.name + '의 고유 스킬 「' + sk.name + '」 발동! (' + sk.detail + ')');
+      if (window.Sound) window.Sound.battle.special();
+      dash('#btFoe', 'dash-down-big', function () {
+        if (fx.dmgPct) {
+          var raw = rollDmg(effAtk(S.foe) * fx.dmgPct / 100, effDef(S.me, fx.pierce || 0));
+          if (guarded && !fx.pierce) raw = Math.max(1, Math.round(raw * 0.5));
+          var res = strikeMe(raw, { kind: fx.pierce ? 'crit' : 'dmg' });
+          if (window.Sound) window.Sound.battle.damage();
+          log('💥 「' + sk.name + '」에 ' + res.dmg + ' 피해!' + (res.absorbed ? ' (🛡 보호막 ' + res.absorbed + ' 흡수)' : ''));
+          if (S.me.counter && S.me.hp > 0) {
+            var ctb = counterFrom('me', res.dmg);
+            if (ctb) log('↩️ 반격 태세 — ' + ctb + ' 피해를 되돌려줬다!');
+          }
+          if (fx.healFromDmg && res.dmg > 0) healFoe(res.dmg * fx.healFromDmg);
+        }
+        if (fx.healPct) healFoe(S.foe.maxHp * fx.healPct / 100);
+        if (fx.shieldPct) {
+          var sv = Math.max(1, Math.round(S.foe.maxHp * fx.shieldPct / 100));
+          S.foe.shield += sv;
+          S.foe.shieldT = Math.max(S.foe.shieldT || 0, fx.shieldTurns || 2);
+          popup('#btFoe', '🛡 +' + sv, 'shield');
+          log('🛡️ ' + S.foe.name + '이 보호막 ' + sv + '을 펼쳤다');
+        }
+        if (fx.atkUp) { S.foe.atkUp = { p: Math.max(fx.atkUp.p, S.foe.atkUp ? S.foe.atkUp.p : 0), t: fx.atkUp.turns }; log('⚔️ 적 공격력 +' + fx.atkUp.p + '% (' + fx.atkUp.turns + '턴)'); }
+        if (fx.defUp) { S.foe.defUp = { p: Math.max(fx.defUp.p, S.foe.defUp ? S.foe.defUp.p : 0), t: fx.defUp.turns }; log('🧱 적 방어력 +' + fx.defUp.p + '% (' + fx.defUp.turns + '턴)'); }
+        if (fx.weak) { S.me.weak = { p: Math.max(fx.weak.p, S.me.weak ? S.me.weak.p : 0), t: fx.weak.turns }; popup('#btMe', '🔻 -' + fx.weak.p + '%', 'buff'); log('🔻 내 공격력 -' + fx.weak.p + '% (' + fx.weak.turns + '턴)'); }
+        if (fx.vuln) { S.me.vuln = { p: Math.max(fx.vuln.p, S.me.vuln ? S.me.vuln.p : 0), t: fx.vuln.turns }; popup('#btMe', '🎯 +' + fx.vuln.p + '%', 'dmg'); log('🎯 내가 받는 피해 +' + fx.vuln.p + '% (' + fx.vuln.turns + '턴)'); }
+        if (fx.counter) { S.foe.counter = { p: fx.counter.p, t: fx.counter.turns }; log('↩️ 적이 반격 태세를 갖췄다'); }
+        if (fx.dot) {
+          addDot(S.me, fx.dot, S.foe);
+          log(dotIcon(fx.dot.k) + ' 내게 ' + dotName(fx.dot.k) + ' ' + fx.dot.turns + '턴!');
+        }
+        refreshBars();
+        T(endRound, 640);
+      });
+    }
+
+    /** 🌀 턴 종료 처리 — 지속 피해(도트) · 버프/디버프 · 보호막 지속 턴 감소 */
+    function tickUnit(u, isMe) {
+      var names = [];
+      if (u.shieldT > 0) { u.shieldT -= 1; if (u.shieldT <= 0) { u.shield = 0; u.shieldT = 0; } }
+      ['atkUp', 'defUp', 'weak', 'vuln', 'counter'].forEach(function (k) {
+        if (u[k]) { u[k].t -= 1; if (u[k].t <= 0) u[k] = null; }
+      });
+      if (u.dots && u.dots.length) {
+        var total = 0;
+        u.dots.forEach(function (d) {
+          var r = absorbDmg(u, d.dmg);
+          u.hp = Math.max(0, u.hp - r.dmg);
+          total += r.dmg;
+          d.turns -= 1;
+          names.push(dotIcon(d.k) + dotName(d.k));
+        });
+        u.dots = u.dots.filter(function (d) { return d.turns > 0; });
+        if (total > 0) {
+          if (isMe) { hit('#btMe'); popup('#btMe', '-' + total, 'dot'); }
+          else { hit('#btFoe'); popup('#btFoe', '-' + total, 'dot'); }
+          banner('🔥 지속 피해 ' + total + '!', 'dot');
+          log('🔥 지속 피해 — ' + (isMe ? '내' : '적') + '가 ' + total + ' 피해 (' + names.join(' · ') + ')');
+        } else if (names.length) {
+          log('🛡️ 지속 피해를 보호막이 흡수했다');
+        }
+      }
+      refreshBars();
     }
 
     function endRound() {
@@ -4533,6 +4993,11 @@
       S.me.guardedThisRound = false;
       S.round += 1;
       S.busy = false;
+      /* 🌀 턴 종료 — 도트 · 상태 지속 턴 · 상대 기 충전 */
+      tickUnit(S.foe, false);
+      tickUnit(S.me, true);
+      if (S.foe.skillCd > 0) S.foe.skillCd -= 1;
+      S.foe.sp = Math.min(100, (S.foe.sp || 0) + (S.foe.spGain || 12));
       if (S.me.hp <= 0) { lose(); return; }
       if (S.foe.hp <= 0) { win(); return; }
       refreshBars();
@@ -4552,6 +5017,10 @@
       if (window.Sound) window.Sound.battle.win();
       logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 💎 +' + fmt(reward) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
         { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, rounds: S.round, foe: S.foe.name });
+      if (S.me.usedSkill) {
+        var bst = state.battleStats || (state.battleStats = { wins: 0, losses: 0, last: null });
+        bst.skillWins = Math.max(0, Math.floor(Number(bst.skillWins) || 0)) + 1;
+      }
       recordPlayResult('battle', { win: true, mode: PLAY_MODE_LABEL[S.diff.key] || S.diff.key, reward: reward });
       refreshBars();
       T(function () { showOver(true, reward); }, 520);
@@ -4652,6 +5121,12 @@
       reward: Math.max(0, Math.floor(Number(info.reward) || 0)),
       ts: Date.now()
     };
+    /* 🏅 업적 — 모드(난이도)별 승리 수도 함께 집계 (배틀 쉬움/보통/어려움) */
+    if (info.win) {
+      st.byMode = st.byMode || {};
+      var mk = String(info.mode || '').slice(0, 24) || '기타';
+      st.byMode[mk] = Math.max(0, Math.floor(Number(st.byMode[mk]) || 0)) + 1;
+    }
     /* 🏅 업적 — 배틀·원카드·홀덤·섯다 승리는 위 전적(st.wins)으로 바로 집계 */
     saveState({ immediate: true });
     return st;
@@ -5824,15 +6299,29 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🌀 전 카드 고유 스킬 101장 · 🌠 세로 배너 도약 화면 · 🌠 전용 서포터 칸 · 🏅 업적 52개 · 🔥 비틱 확률 0.01%',
+      items: [
+        { title: '🌀 전 카드 고유 스킬 — E부터 SSS+까지 101장 전원', text: '카드마다 자기만의 고유 스킬(이름 · 능력 타입 · 수치)이 생겼어요 · 14가지 능력 타입: 강타 · 관통 · 흡혈 · 회복 · 보호막 · 화상 · 출혈 · 중독 · 공격 강화 · 방어 강화 · 적 약화 · 받는 피해 증가 · 기 충전 · 반격 · 낮은 등급(E·D·C)도 전부 고유 스킬이 있지만 계수와 부가 효과가 매우 약하고, A → S → SS → SSS → SSS+로 갈수록 위력·지속 턴·부가 효과가 강해집니다 · SSS+ 픽뚫 75% · 한정/상시 100% 차등도 스킬 위력에 그대로 적용' },
+        { title: '⚡ 강화(+0~+10) → 스킬도 함께 성장', text: '강화 +1당 스킬 위력 +8% · 3·6·9강마다 지속 턴 +1 · 3강마다 기(SP) 소모 -1 · 카드 상세/강화 창에서 “현재 ⚡+N 기준 수치”와 “강화 +1 시 → 변하는 수치”를 바로 비교할 수 있어요' },
+        { title: '📖 카드 설명에 고유 스킬 표시', text: '도감 카드 아래 · ⚡ 강화/♻️ 분해 목록 · 🃏 카드 상세(스킬명 · 타입 뱃지 · 기 소모 · 상세 능력) · 뽑기 결과(카드 위 태그 + 한 장씩 감상 화면) · 배틀 카드 선택창까지 모든 화면에서 고유 스킬명과 현재 강화 기준 상세 능력이 보입니다' },
+        { title: '⚔️ 카드 배틀 — 고유 스킬 실전 발동', text: '배틀에 🌀 스킬 버튼 추가(기 40~80% 소모) · 스킬마다 실제로 강타/관통 피해 · 흡혈 · 회복 · 보호막 · 화상/출혈/중독(턴마다 지속 피해) · 공격/방어 버프 · 적 약화 · 받는 피해 증가 · 기 충전 · 반격이 적용되고 전투 로그·이펙트로 표시 · 상대 카드도 자기 고유 스킬을 써서 버프/디버프/도트로 나를 압박 · 턴 종료마다 지속 피해와 상태 지속 턴이 실제로 계산되어 승패에 영향을 줍니다' },
+        { title: '🌠 배너 선택 — 세로 도약(WARP) 화면', text: '메인 화면 배너 선택이 가로 탭 → 왼쪽 세로 리스트로 바뀌었어요 (붕괴: 스타레일 도약 화면 스타일) · 왼쪽에서 ⭐ 메인 픽업 / 🔁 복각 / 🌌 상시 / 🌠 전용 서포터를 고르면 오른쪽에 일러스트 · ⏳ 종료 카운트다운 · 뽑기 컨트롤이 나옵니다 · 좌표 화면에서는 리스트가 가로 스크롤 스트립으로 자연스럽게 바뀌어요' },
+        { title: '🌠 전용 서포터(광추) 칸 미리 준비', text: '세로 배너 리스트에 🌠 전용 서포터(광추 도약 · 준비 중) 칸을 추가 — 누르면 “추후 업데이트 예정” 안내 화면이 나옵니다 · 카드 상세 · ⚡ 강화 창 · 배틀 카드 준비 화면에 스타레일 광추 슬롯 느낌의 🌠 전용 서포터 장착 슬롯을 미리 만들어 두었어요 (실제 장착은 다음 업데이트)' },
+        { title: '🏅 업적 52개로 대폭 확장 (+20~+80💎)', text: '기존 18개 → 52개 — 뽑기(1 · 10 · 30 · 50 · 100 · 160 · 300 · 500뽑 · SSS+ 1·3장 · 비틱) · 수집·성장(도감 10·15·25·35·50·70·90종 · SSS 3종 · SSS+ 1·3·5종 · 강화 +1·+3·+5·+7·+10 · 분해 1·30·100·300장) · 돈 벌기(배틀 쉬움·보통·어려움 승리 · 배틀 5승 · 고유 스킬로 승리 · 원카드·홀덤·섯다 1·3·5승 · 4종 마스터) · 소셜·꾸미기(친구 1·3명 · 대표 카드 · 우편 읽기 · 우편 선물 수령) · 업적별 보상은 +20~+80💎(고난도만 +100💎)로 조정해 너무 퍼주지 않게 밸런스 · ✨ 모두 받기로 한 번에 수령' },
+        { title: '🔥 1~73뽑 SSS+ 확률 대폭 하향 — 0.01%', text: '비틱(초반 SSS+) 확률을 진짜 0%에 가깝게 낮췄습니다 — 기본 SSS+ 확률 0.15% → 0.01%(0.0001) · 10연차 한 번에 SSS+ 1장은 약 0.1%(1,000연차당 1번), 한 10연차 2장(더블 비틱)은 약 0.000045%로 사실상 0% · 74뽑~80뽑 소프트 피티 상승 곡선은 그대로라 일반 플레이(80~95뽑 평균 획득 · 160뽑 확정)는 영향 없습니다 · ? 확률표도 0.01%로 갱신' }
+      ],
+    },
+    {
+      tag: '이전 업데이트',
       title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적 · 🔥 비틱 · 🌌 메인 BGM',
       items: [
-        { title: '🎯 천장 규칙 개편 — 80뽑 소프트 피티 + 160뽑 확정', text: '기존 80뽑 SSS+ 확정을 삭제 · 1~73뽑은 기본 확률(0.15%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.3% · 100뽑 약 28% · 140뽑 약 69% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
+        { title: '🎯 천장 규칙 — 80뽑 소프트 피티 + 160뽑 확정', text: '1~73뽑은 기본 확률(0.01%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.2% · 100뽑 약 27.6% · 140뽑 약 68.5% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
         { title: '💢 메인 화면 천장 게이지 삭제', text: '메인 뽑기 화면의 천장 카운터(천장까지 N뽑 · 프로그레스 바 · 확률 표시)를 모두 제거하고 「천장 규칙」 안내 카드만 남겼어요 · 내 스택(몇 뽑째)은 📊 기록 모달의 뽑기 횟수에서 확인' },
         { title: '📊 뽑기 기록에 뽑기 횟수 표시', text: '📊 기록(내 스택) 모달에 총 누적 뽑기 횟수와 ⭐ 픽업 / 🌌 상시 배너별 누적 뽑기 횟수 · 현재 마지막 SSS+ 이후 진행 뽑기 수(픽업·상시 각각 + 다음 SSS+ 확률) · 획득한 각 SSS+가 몇 뽑 만에 나왔는지(예: 🎉 84뽑 만에 획득)를 한눈에 · 회차별 뽑기 기록은 최근 150뽑까지 확인' },
-        { title: '🔥 비틱 — 10연차 다중 SSS+ · 초반 당첨', text: '1~73뽑 구간은 매 뽑기 0.15%가 독립 적용되어 첫 10연차만에 SSS+가 나올 수도 있고(약 1.5%), 한 10연차에 SSS+가 2장 이상 나오는 더블 비틱(약 0.01% · 1/11,000)은 진짜 극극극악입니다 · 10연차 다중 SSS+ 또는 15뽑 이내 SSS+면 결과 화면에 🔥 비틱! 배지 + 활동 로그 + 📊 뽑기 기록에 🔥 표시' },
+        { title: '🔥 비틱 — 10연차 다중 SSS+ · 초반 당첨', text: '1~73뽑 구간은 매 뽑기 0.01%(0.0001)가 독립 적용 — 첫 10연차에 SSS+가 나올 확률은 약 0.1%(1,000연차당 1번), 한 10연차에 SSS+가 2장 이상 나오는 더블 비틱은 약 0.000045%로 사실상 0%에 수렴합니다 · 그래도 10연차 다중 SSS+ 또는 15뽑 이내 SSS+면 결과 화면에 🔥 비틱! 배지 + 활동 로그 + 📊 뽑기 기록에 🔥 표시' },
         { title: '🌌 메인 화면 BGM', text: '로그인 후 메인 화면에서 붕괴: 스타레일 로그인(Space Walk) 무드의 잔잔한 BGM — 느린 피아노 멜로디 + 따뜻한 스트링 패드 + 여린 별빛 벨 아르페지오(4마디 루프) · 들릴 듯 말 듯한 아주 낮은 볼륨(따뜻한 로우패스 · 뾰족한 고음 없음)으로 장시간 켜 둬도 편안 · 첫 클릭/터치 뒤 자동 시작 · 소환 연출·1장씩 공개·모달(돈 벌기 등)에서는 부드럽게 덕킹되고 메인으로 돌아오면 자연스럽게 복귀 · 상단 🔊 OFF면 즉시 정지, ON이면 재개' },
         { title: '🎧 1장씩 감상 BGM', text: '소환 클라이맥스의 웅장한 BGM이 1장씩 카드를 넘기는 단계로 넘어갈 때 뚝 끊기지 않고, 그 화성을 이어받은 은은한 몽환 패드·아르페지오로 크로스페이드 · 결과 창을 닫거나 새 뽑기를 시작하면 부드럽게 페이드아웃(약 1초) · 상단 🔊 OFF면 즉시 무음' },
-        { title: '🔁 복각 픽업 배너 · ⏳ 종료 카운트다운', text: '배너 탭이 ⭐ 메인 픽업 · 🔁 복각 픽업 · 🌌 상시 뽑기 3칸으로 늘어났어요 · 🔁 복각은 관리자가 지정한 지난 SSS+ 캐릭터를 픽업 티켓으로 뽑고, ⭐ 픽업과 <b>80 소프트 피티 ~ 160 확정 · 50:50 확천</b>을 공유합니다(미지정 시 잠금 안내) · 배너 제목 위에 ⏳ <b>OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신(미설정 시 상시 진행 중 · 지나면 ⏰ 종료됨) · 👑 편집 → ⭐ 픽업·복각·종료 탭에서 복각 캐릭터 지정/해제, 배너별 종료 일시 설정(/gacha/config/rerunCardId · bannerEnds) → 모든 기기에 실시간 반영' },
+        { title: '🔁 복각 픽업 배너 · ⏳ 종료 카운트다운', text: '배너 탭이 ⭐ 메인 픽업 · 🔁 복각 픽업 · 🌌 상시 뽑기 3칸으로 늘어났어요 · 🔁 복각은 관리자가 지정한 지난 SSS+ 캐릭터를 픽업 티켓으로 뽑고, ⭐ 픽업과 80 소프트 피티 ~ 160 확정 · 50:50 확천을 공유합니다(미지정 시 잠금 안내) · 배너 제목 위에 ⏳ OO일 OO시간 OO분 OO초 후 종료가 1초마다 갱신(미설정 시 상시 진행 중 · 지나면 ⏰ 종료됨) · 👑 편집 → ⭐ 픽업·복각·종료 탭에서 복각 캐릭터 지정/해제, 배너별 종료 일시 설정(/gacha/config/rerunCardId · bannerEnds) → 모든 기기에 실시간 반영' },
         { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음) · ✨ 모두 받기 버튼으로 수령 가능한 업적 보상을 보석 합계와 함께 한 번에 받기' }
       ],
     },
@@ -6907,6 +7396,8 @@
     var tabRerun = $('#tabRerun');
     if (tabRerun) tabRerun.addEventListener('click', function () { setBanner('rerun'); });
     $('#tabStandard').addEventListener('click', function () { setBanner('standard'); });
+    var tabSup = $('#tabSupporter');
+    if (tabSup) tabSup.addEventListener('click', function () { setBanner('supporter'); });
     $('#btnCharge').addEventListener('click', function () {
       if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
       E.freeCharge(state);
@@ -7025,6 +7516,13 @@
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
     stats: function () { return E.computeStats(state); },
     battle: Battle,
+    /* 🌀 고유 스킬 검증용 */
+    skills: SK,
+    skill: function (id, enh) {
+      var c = E.BY_ID[id];
+      if (!c) return null;
+      return skillOf(c, enh == null ? enhLevel(id) : enh);
+    },
     summon: Summon,
     openUserLog: function () { openUserLog(); },
     mailbox: function (id) { openMailbox(id); },
@@ -7229,12 +7727,17 @@
   var TOUR_STEPS = [
     {
       sel: '.banner-tabs',
-      title: '🌌 상시 뽑기 · ⭐ 픽업 뽑기',
-      html: '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
-            '⭐ 픽업은 <b>80뽑부터 확률 UP(약 7%) · 50:50 픽뚫 · 최대 160뽑 확정</b>으로 한정 캐릭터를 노려요. 80뽑은 확정이 아니라 운이 나쁘면 80뽑을 넘길 수도 있어요.<br>' +
-            '탭은 <b>⭐ 메인 픽업 · 🔁 복각 픽업 · 🌌 상시</b> 3칸이고, 배너 제목 위 <b>⏳ 남은 시간</b>이 1초마다 줄어들어요. 몇 뽑째인지는 <b>📊 기록</b>, 보상은 <b>🏅 업적</b>에서!<br>' +
-            'SSS+가 걸리면 <b>0초부터 황금·무지개 전조</b>가 올라오고, <b>9초 터치 오픈</b>을 눌러 카드 뒷면을 직접 까요!<br>' +
-            '10연차에 <b>SSS+ 2장 이상</b>이나 <b>15뽑 이내 SSS+</b>가 나오면 <b>🔥 비틱!</b> 배지가 뜨고, 1장씩 넘겨 보는 동안엔 <b>은은한 배경음</b>이 이어져요.'
+      title: '🌠 왼쪽 세로 배너 — ⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터',
+      html: '배너 선택이 <b>왼쪽 세로 리스트</b>로 바뀌었어요 (붕괴: 스타레일 도약 화면 스타일)! 왼쪽에서 배너를 고르면 오른쪽에 일러스트·⏳ 카운트다운·뽑기 버튼이 나옵니다.<br>' +
+            '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
+            '⭐ 픽업은 <b>80뽑부터 확률 UP · 50:50 픽뚫 · 최대 160뽑 확정</b>이고, 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b>로 사실상 0%에 가깝습니다.<br>' +
+            '4번째 칸 <b>🌠 전용 서포터</b>는 광추처럼 카드 스킬을 강화해 줄 슬롯으로 <b>추후 업데이트 예정</b>이에요. 몇 뽑째인지는 <b>📊 기록</b>, 보상은 <b>🏅 업적</b>에서!'
+    },
+    {
+      sel: '#tabSupporter',
+      title: '🌠 전용 서포터 (광추 도약 · 준비 중)',
+      html: '세로 리스트 맨 아래 <b>🌠 전용 서포터</b> 칸을 누르면 <b>추후 업데이트 예정</b> 안내 화면이 나와요.<br>' +
+            '카드마다 <b>광추 슬롯</b>이 하나씩 생길 예정이고, 지금도 <b>카드 상세 · ⚡ 강화 창 · ⚔️ 배틀 카드 준비 화면</b>에서 <b>🌠 전용 서포터 장착 슬롯</b>을 미리 볼 수 있습니다.'
     },
     {
       sel: '#btnStatsNav',
@@ -7247,21 +7750,22 @@
     {
       sel: '#btnAchNav',
       title: '🏅 업적 — 달성하고 💎 받기',
-      html: '뽑기 · 수집·성장 · 돈 벌기 · 소셜 <b>18개 업적</b>(첫 뽑기 · 50뽑 · 160뽑 · 첫 SSS+ · 도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해 · 게임별 첫 승 · 첫 친구 등)을 달성하면 <b>💎 +30 ~ +120</b> 보석을 받아요.<br>' +
+      html: '뽑기 · 수집·성장 · 돈 벌기 · 소셜 <b>52개 업적</b>(뽑기 1~500뽑 · 비틱 · SSS+ 1·3장 · 도감 10~90종 · SSS/SSS+ 수집 · 강화 +1/+3/+5/+7/+10 · 분해 1~300장 · 배틀 난이도별·누적 승 · 고유 스킬 승리 · 원카드/홀덤/섯다 1·3·5승 · 4종 마스터 · 친구 · 대표 카드 · 우편)을 달성하면 <b>💎 +20 ~ +80</b>(고난도 +100) 보석을 받아요.<br>' +
             '받을 수 있는 업적이 있으면 메뉴 <b>🏅 업적</b>에 <b>금색 숫자 배지</b>가 떠요. <b>🎁 받기</b>로 하나씩, <b>✨ 모두 받기</b>로 받을 수 있는 보상을 💎 합계와 함께 한 번에! (즉시 지급 + 계정 저장 + 활동 로그)'
     },
     {
       sel: '#btnEarn',
       title: '💰 돈 벌기 — 4가지 게임으로 💎 보석 벌기',
-      html: '<b>⚔️ 카드 배틀</b> — 내 카드로 턴제 배틀! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기. 이기면 <b>💎 +40 / +60 / +200</b>.<br>' +
+      html: '<b>⚔️ 카드 배틀</b> — 내 카드로 턴제 배틀! <b>🌀 고유 스킬</b> 버튼으로 강타·화상·회복·보호막·약화·반격을 쓰고, 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기. 이기면 <b>💎 +40 / +60 / +200</b>.<br>' +
             '<b>🃏 원카드</b> · <b>♠️ 텍사스 홀덤</b> · <b>🎴 섯다</b> — AI 대결은 물론 <b>🌐 온라인 방 코드 + 📍 5km 주변 대결</b>까지! 섯다는 화투 20장 <b>족보(광땡·땡·알리…)</b>로 한 판 승부.<br>' +
             '원카드·홀덤에서는 <b>🎨 내가 뽑은 카드로 카드 스킨</b>도 바꿀 수 있어요.<br>' +
             '모은 보석은 <b>160💎 = 티켓 1장</b>으로 교환! 입장료·상점 없이 게임만 즐기는 모드예요.'
     },
     {
       sel: '#btnEnhance',
-      title: '⚡ 카드 강화 (+' + ENH_MAX + '강) · ♻️ 분해 · 📦 200장 제한',
-      html: '<b>같은 카드가 2장 이상</b>이면 중복 1장을 써서 <b>+1 강화</b> — 강화 +1당 <b>HP +14% · 공격 +11% · 방어 +9%</b>로 최대 <b>+' + ENH_MAX + '강</b>(HP ×2.4)까지 강해져요.<br>' +
+      title: '🌀 고유 스킬 · ⚡ 카드 강화 (+' + ENH_MAX + '강) · ♻️ 분해',
+      html: '<b>카드마다 고유 스킬</b>이 하나씩 있어요 — E부터 SSS+까지 <b>101장 전원</b>, 강타 · 관통 · 흡혈 · 회복 · 보호막 · 화상 · 출혈 · 중독 · 공격/방어 강화 · 적 약화 · 기 충전 · 반격 <b>14가지 타입</b>.<br>' +
+            '같은 카드가 <b>2장 이상</b>이면 <b>+1 강화</b> — <b>HP +14% · 공격 +11% · 방어 +9%</b>에 더해 <b>스킬 위력 +8% · 3·6·9강마다 지속 턴 +1</b>까지 올라요 (최대 <b>+' + ENH_MAX + '강</b>).<br>' +
             '남는 중복은 <b>♻️ 분해</b>해서 등급별 <b>💎 보석</b>으로! 보유 카드가 <b>📦 200장</b>을 넘으면 뽑기가 잠기니, 강화·분해로 자리를 비워 주세요.'
     },
     {

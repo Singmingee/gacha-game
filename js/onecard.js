@@ -224,7 +224,7 @@
   /* ══════════════════ AI 캐릭터 ══════════════════ */
   var CHARS = [
     {
-      id: 'minsu', name: '민수', initial: '민', tag: '공격형', style: 'aggressive', hue: 340,
+      id: 'youngjun', name: '영준', initial: '영', tag: '공격형', style: 'aggressive', hue: 340,
       lines: {
         play: ['간다!', '이걸로 가자', '한 장 갈게'],
         attack: ['{n}장 받아가!', '공격이다!', '이건 좀 아플걸?'],
@@ -239,7 +239,7 @@
       }
     },
     {
-      id: 'jieun', name: '지은', initial: '지', tag: '신중형', style: 'cautious', hue: 158,
+      id: 'junyoung', name: '준영', initial: '준', tag: '신중형', style: 'cautious', hue: 158,
       lines: {
         play: ['음… 이걸로', '차분히 갈게요', '이 카드요'],
         attack: ['죄송해요, {n}장이요', '{n}장 드릴게요'],
@@ -254,7 +254,7 @@
       }
     },
     {
-      id: 'doyun', name: '도윤', initial: '도', tag: '눈치형', style: 'sharp', hue: 210,
+      id: 'bojun', name: '보준', initial: '보', tag: '눈치형', style: 'sharp', hue: 210,
       lines: {
         play: ['읽혔네요', '이쪽이겠죠', '한 수'],
         attack: ['{n}장 드릴게요', '계산된 공격이에요'],
@@ -269,6 +269,15 @@
       }
     }
   ];
+  /** 🤖 AI 캐릭터 순서 — 내 닉네임과 같은 이름은 맨 뒤로 (본인과 겹치지 않게) */
+  function aiCharIds() {
+    var my = String(nick() || '').trim();
+    var list = M.aiChars.slice();
+    if (!my) return list;
+    var other = list.filter(function (id) { return charById(id).name !== my; });
+    var same = list.filter(function (id) { return charById(id).name === my; });
+    return other.concat(same);
+  }
   function charById(id) {
     for (var i = 0; i < CHARS.length; i++) if (CHARS[i].id === id) return CHARS[i];
     return CHARS[0];
@@ -277,7 +286,7 @@
   /* ══════════════════ 모듈 상태 ══════════════════ */
   var M = {
     root: null, bridge: null, view: 'home',
-    aiCount: 2, aiChars: ['minsu', 'jieun', 'doyun'],
+    aiCount: 2, aiChars: ['youngjun', 'junyoung', 'bojun'],
     G: null,                 // 로컬 세션(AI) · 방장 세션(온라인)
     net: null,
     timer: null, sayTimers: [],
@@ -790,7 +799,7 @@
       return '<button class="ocg-chip' + (M.aiCount === n ? ' is-on' : '') + '" data-count="' + n + '" type="button">' +
         n + '인전<em>+' + AI_REWARD[n] + '💎</em></button>';
     }).join('');
-    var roster = M.aiChars.slice(0, M.aiCount - 1).map(function (id) {
+    var roster = aiCharIds().slice(0, M.aiCount - 1).map(function (id) {
       var c = charById(id);
       return '<span class="ocg-foe" style="--h:' + c.hue + '"><i>' + c.initial + '</i>' + c.name +
         '<small>' + c.tag + '</small></span>';
@@ -811,7 +820,7 @@
         '<div class="ocg-chips">' + counts + '</div>' +
         '<div class="ocg-roster">' + roster + '<span class="ocg-foe me"><i>나</i>플레이어<small>도전자</small></span></div>' +
         '<button class="ocg-btn gold" id="ocgAiStart" type="button">🤖 AI와 대결 시작</button>' +
-        '<p class="ocg-note">AI는 <b>민수(공격형) · 지은(신중형) · 도윤(눈치형)</b>. 인원이 많을수록 보상이 커요.</p>' +
+        '<p class="ocg-note">AI는 <b>영준(공격형) · 준영(신중형) · 보준(눈치형)</b>. 인원이 많을수록 보상이 커요.</p>' +
       '</div>' +
 
       '<button class="ocg-mode online" id="ocgGoOnline" type="button">' +
@@ -1597,7 +1606,7 @@
     clearTimeout(M.timer);
     if (net().mode !== 'idle') leaveRoom(false);
     var need = M.aiCount - 1;
-    var ids = M.aiChars.slice(0, need);
+    var ids = aiCharIds().slice(0, need);
     var names = ids.map(function (id) {
       var c = charById(id);
       return { name: c.name, char: c, style: c.style, human: false };
