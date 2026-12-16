@@ -959,9 +959,15 @@
         } else if (rng() < (CFG.suppFiftyFifty == null ? 0.75 : CFG.suppFiftyFifty)) {
           sup = pickup; featured = true; state.supGuaranteed = false;
         } else {
+          /* 픽뚫 — 픽뚫 풀에 포함된(offBanner ON) 서포터 중에서만 */
           var others = tops.filter(function (s) { return s.id !== pickup.id && s.offBanner !== false; });
-          sup = pickFrom(others.length ? others : tops.filter(function (s) { return s.id !== pickup.id; }), rng) || pickFrom(tops, rng);
-          featured = false; state.supGuaranteed = true;
+          if (!others.length) {
+            /* 픽뚫 풀에 다른 서포터가 없으면 픽업을 그대로 (제외 설정을 우회하지 않음) */
+            sup = pickup; featured = true; state.supGuaranteed = false;
+          } else {
+            sup = pickFrom(others, rng) || pickup;
+            featured = false; state.supGuaranteed = true;
+          }
         }
       } else if (pickup && pickup.grade === top) {
         sup = pickup; featured = true; state.supGuaranteed = false;
