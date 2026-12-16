@@ -559,7 +559,7 @@
 
     $('#resultsEyebrow').textContent = n + '회 뽑기 결과';
     var isHigh = rank(best.grade) >= rank('SSS');
-    $('#resultsTitle').textContent = isHigh ? '✦ ' + best.grade + ' 획득!' : n + '회 뽑기 결과';
+    $('#resultsTitle').textContent = isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과';
     var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
       .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
     $('#resultsSummary').innerHTML = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '');
@@ -802,7 +802,7 @@
         '<div class="stat"><i>픽뚫</i><b>' + s.offrateCount + '</b><small>회</small></div>' +
         '<div class="stat"><i>최단 / 최장</i><b>' + (s.sssPlusCount ? s.bestCycle + ' / ' + s.worstCycle : '—') + '</b><small>뽑</small></div>' +
         '<div class="stat"><i>80천장 발동</i><b>' + s.pityCount + '</b><small>회</small></div>' +
-        '<div class="stat wide"><i>도감</i><b>' + s.ownedCount + ' / ' + s.totalCards + '</b><small>(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></div>' +
+        '<div class="stat"><i>도감</i><b>' + s.ownedCount + ' / ' + s.totalCards + '</b><small>(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></div>' +
       '</div>' +
       '<div class="grade-bars">' + bars + '</div>' +
       '<div class="hist"><h3>SSS+ 획득 내역</h3><div class="hist-list">' + histRows + '</div></div>' +
