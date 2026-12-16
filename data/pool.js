@@ -13,6 +13,12 @@
  *       featured : true = 픽업(한정) / false = 상시(픽뚫)  ※ SSS+ 에서 50:50 판정에 사용
  *       img      : null 이면 id 기반 자동 탐색. 직접 경로를 넣어도 됩니다.
  *                  예) 'assets/cards/sssp_01.jpg'
+ *       mediaType: 'video' 를 넣으면 img 경로의 mp4/webm 을 카드에서
+ *                  <video autoplay loop muted playsinline> 로 재생합니다.
+ *                  예) { id:'sssp_vid_01', grade:'SSS+', mediaType:'video',
+ *                        img:'assets/cards/sssp_vid_01.mp4', fit:'contain' }
+ *       fit      : 'contain' 이면 카드 영역 안에 원본 비율 그대로(레터박스),
+ *                  없으면 카드 영역을 꽉 채웁니다(cover).
  *
  *  2) 확률 조정  →  RATES 배열 (합계 100)
  *  3) 천장/비용  →  GAME_CONFIG
@@ -84,17 +90,19 @@
     note: 'SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.'
   };
 
-  /* ── 카드 풀 (91장 — 전부 실제 사진 카드, 플레이스홀더 없음) ─────────────────
+  /* ── 카드 풀 (98장 — 사진 97장 + 동영상 1장, 플레이스홀더 없음) ───────────────
    *  기존 지정 15장: E 2 · D 2 · C 2 · A 5 · S 1 · SSS 1 · SSS+ 2  (등급 유지)
    *  추가 76장: 임시로 전부 SS 등급 배정 (B 등급은 현재 0장 → 뽑기 엔진이 활성 등급으로 안전 대체)
    *  관리자(👑 Singmingee)는 /gacha/cardOverrides · /gacha/customCards 로 언제든 수정 가능
    * -------------------------------------------------------------------- */
   global.CARD_POOL = [
-    /* SSS+ · 8장 (픽업 2 + 픽뚫/상시 6)
+    /* SSS+ · 9장 (픽업 2 + 픽뚫/상시 6 + 영상 1)
      *  · offBanner: true  → 🌌 상시(픽뚫) 풀에 기본 포함 (관리자 👑 편집에서 언제든 ON/OFF)
-     *  · 🌌 상시 배너 프리뷰에서는 사진을 노출하지 않고 글씨만 보여 줍니다. */
+     *  · 🌌 상시 배너 프리뷰에서는 사진을 노출하지 않고 글씨만 보여 줍니다.
+     *  · sssp_vid_01 = 동영상 카드(mp4 · 1280×720 · 2초 · 0.35MB) — 픽뚫 풀이 아닌 일반 SSS+ */
     { id: 'sssp_01', name: '안경 쓴 천재 마법사', title: '황태자가 되기 싫습니다', grade: 'SSS+', featured: true, img: 'assets/cards/sssp_01.jpg' },
     { id: 'sssp_02', name: '북부대공의 반려용', title: '되기로 했습니다', grade: 'SSS+', featured: false, img: 'assets/cards/sssp_02.jpg' },
+    { id: 'sssp_vid_01', name: '스위스 후드 댄스 듀오', title: '하얀 스튜디오 위 2초의 합', grade: 'SSS+', featured: false, offBanner: false, mediaType: 'video', img: 'assets/cards/sssp_vid_01.mp4', fit: 'contain' },
 
     /* SSS+ · 픽뚫(상시) 한정 6장 */
     { id: 'sssp_off_01', name: '워터밤 하트 장인', title: '무대 위 땀과 손가락 하트', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_01.jpg', fit: 'contain' },

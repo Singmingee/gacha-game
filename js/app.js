@@ -3466,7 +3466,7 @@
   var BASE_POOL = E.POOL.slice();
   var CARD_DEFAULTS = {};
   BASE_POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner };
   });
   var cardOverrides = {};
   var customCards = {};
@@ -3507,7 +3507,7 @@
     };
   }
 
-  /* 카드 풀 = 기본 91장 + 커스텀 카드 → 오버라이드 적용 → 엔진 재구축 → 화면 갱신 */
+  /* 카드 풀 = 기본 98장(pool.js) + 커스텀 카드 → 오버라이드 적용 → 엔진 재구축 → 화면 갱신 */
   function refreshPool() {
     // 1) 풀 구성
     var list = BASE_POOL.slice();
