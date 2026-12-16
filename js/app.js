@@ -2464,6 +2464,8 @@
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
     if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
     if (window.GachaSeotda && GachaSeotda.isActive()) GachaSeotda.teardown();
+    if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
+    if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
@@ -2511,6 +2513,7 @@
         '<div class="rule"><h3>80뽑부터 확률 UP <em>소프트 천장</em></h3><p><b>74뽑째부터</b> SSS+ 확률이 올라가 <b>80뽑째 약 7.2%</b>, 100뽑째 약 27.6%, 140뽑째 약 68.5%가 됩니다. 소프트 천장에 들어간 경우 <b>평균 84뽑 · 대부분 80~95뽑 사이</b>에 SSS+가 나오지만 <b>100%는 아니에요.</b> 운이 정말 나쁘면 80·100·140뽑을 넘어 <b>159뽑까지도</b> SSS+ 없이 갈 수 있습니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. 🌌 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>160뽑 확정 <em>100%</em></h3><p><b>160뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 그래서 확천 상태까지 합치면 최악의 경우에도 <b>최대 160뽑 안에 픽업 SSS+</b>를 획득합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
+        '<div class="rule"><h3>🌠 전용 서포터 픽뚫 <em>75 : 25</em></h3><p>🌠 전용 서포터 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 서포터</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 서포터가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 서포터 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ⭐ 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
@@ -2896,6 +2899,11 @@
             : '<b>🌀 ???</b>';
           item.appendChild(sks);
         }
+        /* 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) */
+        var posC = document.createElement('span');
+        posC.className = 'col-pos';
+        posC.innerHTML = posBadgeHtml(c, 'sm');
+        if (posC.innerHTML) item.appendChild(posC);
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'rep-btn' + (cnt && repId === c.id ? ' is-on' : '');
@@ -2994,6 +3002,11 @@
     var cls = 'role-badge ' + r + (extraCls ? ' ' + extraCls : '');
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
     return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
+  }
+  /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
+  function posBadgeHtml(card, extraCls) {
+    if (!card || !window.GachaParty) return '';
+    return GachaParty.badge(card, extraCls);
   }
   /* ══════════════════════════════════════════════════════════════════════
    *  ⭐ 한정/복각 SSS+ 특급 스킬 · ✨ 중첩(강화) 해금 능력 (v3.29)
@@ -3292,7 +3305,7 @@
       thumbHtml(card) +
       '<div class="enh-main">' +
         '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
-          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv">⚡+' + lv + '</span>' + roleBadgeHtml(card, 'sm') + '</div>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv">⚡+' + lv + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats">' +
           '<span>❤️ ' + fmt(a.hp) + ' → <b>' + fmt(b.hp) + '</b>' + (b.hp > a.hp ? ' <em>+' + fmt(b.hp - a.hp) + '</em>' : '') + '</span>' +
           '<span>⚔️ ' + fmt(a.atk) + ' → <b>' + fmt(b.atk) + '</b>' + (b.atk > a.atk ? ' <em>+' + fmt(b.atk - a.atk) + '</em>' : '') + '</span>' +
@@ -3321,7 +3334,7 @@
       thumbHtml(card) +
       '<div class="enh-main">' +
         '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
-          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv max">✨ MAX +' + ENH_MAX + '</span>' + roleBadgeHtml(card, 'sm') + '</div>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv max">✨ MAX +' + ENH_MAX + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats"><span>❤️ ' + fmt(st.hp) + '</span><span>⚔️ ' + fmt(st.atk) + '</span><span>🛡️ ' + fmt(st.def) + '</span></div>' +
         (sk ? '<div class="enh-skill"><span class="es-nm">' + sk.icon + ' ' + esc(sk.name) + '</span>' +
           '<span class="es-dim">' + esc(sk.lines[0]) + '</span>' : '') +
@@ -3520,6 +3533,7 @@
             '<span class="cd-chip">보유 <b>×' + fmt(own) + '</b></span>' +
             '<span class="cd-chip enh' + (lv >= ENH_MAX ? ' max' : '') + '">' + (lv >= ENH_MAX ? '✨ MAX' : '⚡ 강화') + ' <b>+' + lv + '</b></span>' +
             '<span class="cd-chip gem">분해 시 <b><i class="jade" aria-hidden="true"></i> ' + fmt(gemsFor(card)) + '</b>/장</span>' +
+            posBadgeHtml(card) +
             roleBadgeHtml(card) +
           '</div>' +
           '<div class="cd-stats">' +
@@ -3810,6 +3824,7 @@
       return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew };
     });
     var head = (banner === 'standard' ? '🌌 상시' : (banner === 'rerun' ? '🔁 복각' : '⭐ 픽업')) + ' ' + n + '회 뽑기';
+    bragPulls = null;   // 🏆 자랑 피드 캐시 무효화 — 방금 뽑은 기록이 바로 보이게
     var sum = head + ' · 최고 ' + top.grade + ' ' + top.name;
     if (sssp.length) {
       sum = '🎉 SSS+ ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
@@ -4260,6 +4275,7 @@
           '<div class="p-grades">' + gradeSummaryHTML(state) + '</div>' +
           '<div class="p-actions">' +
             '<button class="solid-btn sm" id="btnProfileRep" type="button">📖 도감에서 대표 아이템 바꾸기</button>' +
+            '<button class="ghost-btn sm" id="btnProfileParty" type="button">🛡️ 4인 파티 편성</button>' +
             '<button class="ghost-btn sm" id="btnProfileFriends" type="button">👥 친구 관리</button>' +
             '<button class="ghost-btn sm" id="btnProfileBrags" type="button">🏆 자랑 피드</button>' +
             (isOwner() ? '<button class="ghost-btn sm" id="btnProfileCodes" type="button">🎟️ 충전 코드 관리</button>' : '') +
@@ -4270,6 +4286,8 @@
     if (rep) $('#profileRep', body).appendChild(buildCard(rep, {}));
     $('#btnProfileRep', body).addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
     $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
+    var ppBtn = $('#btnProfileParty', body);
+    if (ppBtn) ppBtn.addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
     $('#btnProfileBrags', body).addEventListener('click', function () { openModal('brags', '🏆 친구 자랑 피드', renderBrags); });
     var pc = $('#btnProfileCodes', body);
     if (pc) pc.addEventListener('click', function () { openAdmin('codes'); });
@@ -4282,7 +4300,7 @@
   var friendMsg = '';
   var friendView = null;
   var brags = null;
-  var bragScope = 'friends';
+  var bragScope = 'all';
 
   function errText(err) {
     if (!err) return '알 수 없는 오류가 발생했어요.';
@@ -4437,11 +4455,14 @@
     }).join('') : '';
 
     var friendsHtml = friends.length ? friends.map(function (f) {
-      return '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
-        '<span class="avatar">' + esc((f.nick || '?').slice(0, 1)) + '</span>' +
-        '<span class="friend-body"><b>' + esc(f.nick) + '</b><i>@' + esc(f.id) + '</i></span>' +
-        '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
-        '</button>';
+      return '<div class="friend-row">' +
+        '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
+          '<span class="avatar">' + esc((f.nick || '?').slice(0, 1)) + '</span>' +
+          '<span class="friend-body"><b>' + esc(f.nick) + '</b><i>@' + esc(f.id) + '</i></span>' +
+          '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
+        '</button>' +
+        '<button class="friend-duel" data-duel="' + esc(f.id) + '" data-duel-nick="' + esc(f.nick || f.id) + '" type="button" title="@' + esc(f.id) + ' 님과 1:1 실시간 카드 대결">⚔️ 대결</button>' +
+        '</div>';
     }).join('') : '<p class="empty-note">아직 친구가 없어요. 위에서 @아이디로 친구 요청을 보내 보세요!</p>';
 
     body.innerHTML =
@@ -4504,6 +4525,15 @@
     $$('[data-friend]', body).forEach(function (b) {
       b.addEventListener('click', function () { openFriendProfile(b.dataset.friend); });
     });
+    /* ⚔️ 친구 1:1 실시간 대결 신청 (js/pvp.js) */
+    $$('[data-duel]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.duel;
+        if (!id) return;
+        if (!window.GachaPvp) { toast('대결 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.', 'warn'); return; }
+        GachaPvp.start({ id: id, nick: b.dataset.duelNick || id });
+      });
+    });
   }
 
   /* ── 친구 프로필 (친구의 최고 아이템 · 도감 요약) ── */
@@ -4563,27 +4593,78 @@
 
   /* ── 친구 자랑 피드 (/gacha/brags) ── */
   function refreshBrags() {
-    return FB.loadBrags().then(function (data) {
-      brags = (data && typeof data === 'object') ? data : {};
+    return Promise.all([
+      FB.loadBrags().catch(function () { return {}; }),
+      loadBragPulls()
+    ]).then(function (res) {
+      brags = (res[0] && typeof res[0] === 'object') ? res[0] : {};
       return brags;
     });
   }
 
+  /* 🏆 자랑 피드 — 전체 유저의 뽑기 기록(/gacha/activityLogs)에서 S급 이상을 뽑아 자동으로 채웁니다
+   *   · 수동 자랑(/gacha/brags)과 합쳐서 보여 주어 "뽑았는데 피드에 안 뜨는" 문제를 없앴어요 */
+  var bragPulls = null;
+  var BRAG_MIN_GRADE = 'S';
+  function cardIdByName(name) {
+    if (!name) return '';
+    var hit = '';
+    E.POOL.forEach(function (c) { if (!hit && c && c.name === name) hit = c.id; });
+    return hit;
+  }
+  function loadBragPulls() {
+    return FB.getQuery('/activityLogs', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=600')
+      .then(function (obj) {
+        var out = [];
+        Object.keys(obj || {}).forEach(function (k) {
+          var r = obj[k];
+          if (!r || typeof r !== 'object') return;
+          if (r.type !== 'pull' && r.kind !== 'pull') return;
+          var cards = (r.detail && r.detail.cards) || [];
+          if (!cards.length) return;
+          cards.forEach(function (c, i) {
+            if (!c || !c.g) return;
+            if (rank(String(c.g)) < rank(BRAG_MIN_GRADE)) return;
+            out.push({
+              key: 'log_' + k + '_' + i,
+              b: {
+                uid: r.uid || '', nick: r.name || r.uid || '(알 수 없음)',
+                cardId: cardIdByName(c.n) || '', cardName: c.n || '', grade: String(c.g),
+                featured: !!c.f, fresh: !!c.nw, t: Number(r.ts) || 0, fromLog: true
+              }
+            });
+          });
+        });
+        bragPulls = out;
+        return out;
+      }, function () { bragPulls = []; return []; });
+  }
+
   function bragList() {
-    if (!brags) return [];
+    if (!brags && !bragPulls) return [];
     var me = auth.user ? auth.user.id : null;
     var list = [];
-    Object.keys(brags).forEach(function (key) {
+    Object.keys(brags || {}).forEach(function (key) {
       var b = brags[key];
-      if (!b || typeof b !== 'object' || !b.cardId) return;
+      if (!b || typeof b !== 'object') return;
+      if (!b.cardId && !b.cardName) return;
       if (bragScope === 'friends') {
         var isFriend = me && (b.uid === me || (social.friends && social.friends[b.uid]));
         if (!isFriend) return;
       }
       list.push({ key: key, b: b });
     });
+    (bragPulls || []).forEach(function (item) {
+      var b = item.b;
+      if (!b) return;
+      if (bragScope === 'friends') {
+        var isF = me && (b.uid === me || (social.friends && social.friends[b.uid]));
+        if (!isF) return;
+      }
+      list.push({ key: item.key, b: b });
+    });
     list.sort(function (a, b) { return (b.b.t || 0) - (a.b.t || 0); });
-    return list;
+    return list.slice(0, 120);
   }
 
   function renderBrags(body) {
@@ -4603,19 +4684,21 @@
         '<button class="chip' + (bragScope === 'friends' ? ' is-on' : '') + '" data-scope="friends" type="button">👥 친구 + 나</button>' +
         '<button class="chip' + (bragScope === 'all' ? ' is-on' : '') + '" data-scope="all" type="button">🌐 전체 유저</button>' +
         '<button class="chip" id="btnBragRefresh" type="button">↻ 새로고침</button>' +
-      '</div>';
+      '</div>' +
+      '<p class="brag-scope-note">S · SS · SSS · SSS+ 뽑기는 <b>모든 유저의 피드에 자동으로</b> 기록돼요. 👍 좋아요는 직접 올린 자랑에 달 수 있어요.</p>';
 
     var items = list.map(function (item) {
       var b = item.b;
       var card = E.BY_ID[b.cardId];
       var meta = META[b.grade] || (card && META[card.grade]);
       if (!meta) return '';
+      var manual = !!(brags && brags[item.key]);
       var likes = (b.likes && typeof b.likes === 'object') ? b.likes : {};
       var envys = (b.envys && typeof b.envys === 'object') ? b.envys : {};
       var liked = !!likes[me], envied = !!envys[me];
       var bestCard = b.bestCardId ? E.BY_ID[b.bestCardId] : null;
       return '<div class="brag-item ' + gradeClass(b.grade) + '" style="--g:' + meta.color + '">' +
-        '<div class="brag-card" data-brag-card="' + esc(item.key) + '"></div>' +
+        '<div class="brag-card" data-brag-card-id="' + esc(b.cardId || '') + '" data-brag-name="' + esc(b.cardName || (card && card.name) || '') + '" data-brag-grade="' + esc(b.grade) + '"></div>' +
         '<div class="brag-main">' +
           '<div class="brag-head">' +
             '<span class="avatar">' + esc((b.nick || '?').slice(0, 1)) + '</span>' +
@@ -4624,12 +4707,15 @@
           '</div>' +
           '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(b.grade) + '</span> ' +
             '<b>' + esc(b.cardName || (card && card.name) || b.cardId) + '</b> 획득!' +
-            (b.featured ? ' <span class="brag-pick">★ 픽업</span>' : '') + (b.fresh ? ' <span class="brag-new">NEW</span>' : '') + '</p>' +
+            (b.featured ? ' <span class="brag-pick">★ 픽업</span>' : '') + (b.fresh ? ' <span class="brag-new">NEW</span>' : '') +
+            (manual ? '' : ' <span class="brag-auto">뽑기 기록</span>') + '</p>' +
           (bestCard ? '<p class="brag-best">🏅 최고 아이템 · <b>' + esc(bestCard.name) + '</b> <span>(' + esc(b.bestGrade || bestCard.grade) + ')</span></p>' : '') +
           '<div class="brag-actions">' +
-            '<button class="react-btn' + (liked ? ' is-on' : '') + '" data-react="likes" data-key="' + esc(item.key) + '" type="button">👍 좋아요 <b>' + Object.keys(likes).length + '</b></button>' +
-            '<button class="react-btn' + (envied ? ' is-on' : '') + '" data-react="envys" data-key="' + esc(item.key) + '" type="button">🤤 부러워요 <b>' + Object.keys(envys).length + '</b></button>' +
-            (b.uid === me ? '<button class="react-btn del" data-delbrag="' + esc(item.key) + '" type="button">삭제</button>' : '') +
+            (manual
+              ? '<button class="react-btn' + (liked ? ' is-on' : '') + '" data-react="likes" data-key="' + esc(item.key) + '" type="button">👍 좋아요 <b>' + Object.keys(likes).length + '</b></button>' +
+                '<button class="react-btn' + (envied ? ' is-on' : '') + '" data-react="envys" data-key="' + esc(item.key) + '" type="button">🤤 부러워요 <b>' + Object.keys(envys).length + '</b></button>' +
+                (b.uid === me ? '<button class="react-btn del" data-delbrag="' + esc(item.key) + '" type="button">삭제</button>' : '')
+              : '<span class="brag-auto-note">자동 기록 — 전체 유저의 S급 이상 뽑기</span>') +
           '</div>' +
         '</div>' +
       '</div>';
@@ -4638,14 +4724,18 @@
     body.innerHTML = chips +
       (list.length ? '<div class="brag-list">' + items + '</div>' :
         '<div class="brag-empty"><span>🏆</span><b>아직 자랑이 없어요</b><i>' +
-        (bragScope === 'friends' ? '뽑기 결과에서 [📢 친구에게 자랑하기]를 누르거나, 친구를 추가해 보세요!' : '첫 자랑을 올려 보세요!') +
+        (bragScope === 'friends' ? '뽑기 결과에서 [📢 친구에게 자랑하기]를 누르거나, 친구를 추가해 보세요!' : 'S급 이상을 뽑으면 여기에 자동으로 기록됩니다. 첫 뽑기를 해 보세요!') +
         '</i></div>');
 
-    $$('[data-brag-card]', body).forEach(function (box) {
-      var key = box.dataset.bragCard;
-      var b = brags[key];
-      var card = b && E.BY_ID[b.cardId];
-      if (card) box.appendChild(buildCard(card, {}));
+    $$('[data-brag-card-id]', body).forEach(function (box) {
+      var cid = box.dataset.bragCardId;
+      var card = cid ? E.BY_ID[cid] : null;
+      if (card) { box.appendChild(buildCard(card, {})); return; }
+      /* 카드 정보가 없는 옛 기록은 이름 · 등급 텍스트 카드로 표시 */
+      var ph = document.createElement('span');
+      ph.className = 'brag-ph ' + gradeClass(box.dataset.bragGrade || 'S');
+      ph.innerHTML = '<b>' + esc(box.dataset.bragName || '???') + '</b><i>' + esc(box.dataset.bragGrade || '') + '</i>';
+      box.appendChild(ph);
     });
     $$('[data-scope]', body).forEach(function (btn) {
       btn.addEventListener('click', function () { bragScope = btn.dataset.scope; refreshModal(); });
@@ -6294,9 +6384,46 @@
   };
   window.GachaEarnBridge = EarnBridge;
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🧩 배틀 브리지 — js/party.js · js/btteam.js · js/pvp.js 가 쓰는 앱 내부 접근 창구
+   *  (모듈은 app.js 뒤에 로드되고, 값은 실행 시점에 읽습니다 — state 는 getter)
+   * ================================================================== */
+  var BattleBridge = {
+    get state() { return state; },
+    me: function () { return auth.user; },
+    nick: function () { return auth.user ? auth.user.nick : ''; },
+    esc: esc, fmt: fmt, gradeClass: gradeClass, rank: rank,
+    E: E, META: META, ORDER: ORDER,
+    pool: function () { return E.POOL; },
+    byGrade: function (g) { return E.BY_GRADE[g] || []; },
+    card: function (id) { return E.BY_ID[id] || null; },
+    enhLevel: enhLevel,
+    owned: function (id) { return (state.owned || {})[id] || 0; },
+    stats: function (card, owned, mult, enh) { return Battle.stats(card.grade, owned == null ? 1 : owned, mult == null ? 1 : mult, enh || 0, card); },
+    skillOf: skillOf,
+    perkOf: limitPerkOf,
+    perkData: function (id) { var c = E.BY_ID[id]; var p = c ? limitPerkOf(c) : null; return p && p.perk ? p.perk : null; },
+    supporterOf: function (cardId) { return E.equippedSupporter(state, cardId); },
+    buildCard: buildCard,
+    openModal: openModal, closeModal: closeModal, refreshModal: refreshModal,
+    toast: toast, saveState: saveState, renderStatus: renderStatus,
+    addGems: function (n) {
+      state.gems = Math.max(0, (state.gems || 0) + (n || 0));
+      saveState({ immediate: true });
+      renderStatus();
+      return state.gems;
+    },
+    logActivity: logActivity,
+    recordResult: recordPlayResult,
+    playStatHtml: playStatHtml,
+    modeLabel: function (k) { return PLAY_MODE_LABEL[k] || k; }
+  };
+  window.GachaBattleBridge = BattleBridge;
+
   var earnMode = 'battle';      // 'battle' | 'onecard' | 'holdem' | 'seotda'
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
+    if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
     if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
     if (window.GachaSeotda && GachaSeotda.isActive()) GachaSeotda.teardown();
@@ -6304,7 +6431,7 @@
     body.innerHTML =
       '<div class="earn-switch earn-4" role="tablist" aria-label="돈 벌기 모드 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
-          '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>내 카드로 턴제 배틀</i></span></button>' +
+          '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'onecard' ? ' is-on' : '') + '" data-emode="onecard" type="button" role="tab" aria-selected="' + (earnMode === 'onecard') + '">' +
           '<span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'holdem' ? ' is-on' : '') + '" data-emode="holdem" type="button" role="tab" aria-selected="' + (earnMode === 'holdem') + '">' +
@@ -6332,7 +6459,8 @@
       if (window.GachaSeotda) window.GachaSeotda.mount(panel, EarnBridge);
       else panel.innerHTML = '<p class="rate-note">섯다 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
     } else {
-      Battle.open(panel);
+      if (window.GachaTeamBattle && window.GachaBattleBridge) window.GachaTeamBattle.mount(panel, BattleBridge);
+      else Battle.open(panel);
     }
   }
 
@@ -7261,6 +7389,7 @@
             (pick.targetCardId ? ' (일치 시 보너스 ×' + E.SUPPORTER_MATCH_MUL + ')' : '') + '</p>' +
           '<ul class="sup-facts">' +
             '<li><b>' + fmt(list.length) + '</b><span>등록 서포터</span></li>' +
+            '<li><b>75%</b><span>최고등급 픽업</span></li>' +
             '<li><b>' + hard + '</b><span>뽑 확정 천장</span></li>' +
             '<li><b>' + fmt(owned) + '</b><span>내 보유 종</span></li>' +
           '</ul>' +
@@ -7652,9 +7781,13 @@
       fit: fit === 'cover' ? null : fit,
       custom: true,
       offBanner: !!rec.offBanner,
+      position: POS_KEYS[rec.position] ? rec.position : null,
       stats: normStats(rec.stats)
     };
   }
+
+  /* 🛡️ 4대 포지션 (js/party.js 와 동일한 키) — 관리자 지정값 검증용 */
+  var POS_KEYS = { dealer: 1, sub: 1, support: 1, healer: 1 };
 
   /* 카드 풀 = 기본 98장(pool.js) + 커스텀 카드 → 오버라이드 적용 → 엔진 재구축 → 화면 갱신 */
   function refreshPool() {
@@ -7665,7 +7798,7 @@
       if (!rec || typeof rec !== 'object' || !rec.media) return;
       var card = customToCard(id, rec);
       list.push(card);
-      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, stats: normStats(card.stats) };
+      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, position: card.position || null, stats: normStats(card.stats) };
     });
     Object.keys(CARD_DEFAULTS).forEach(function (id) { if (CARD_DEFAULTS[id].custom && !customCards[id]) delete CARD_DEFAULTS[id]; });
     var pool = E.POOL;
@@ -7691,10 +7824,13 @@
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
         c.stats = normStats(o.stats) || d.stats || null;
+        /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·서포터·힐러)이 있으면 자동 배정을 덮어씁니다 */
+        c.position = POS_KEYS[o.position] ? o.position : null;
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         c.stats = d.stats || null;
+        c.position = POS_KEYS[d.position] ? d.position : null;
       }
     });
 
@@ -7841,6 +7977,24 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '⚔️ 친구 1:1 실시간 대결 · 🛡️ 4인 파티(딜러·섭딜·서포터·힐러) · 👹 다수 적 & 멀티 페이즈 배틀',
+      items: [
+        { title: '⚔️ 친구끼리 1:1 실시간 카드 대결 (PvP)', text: '👥 친구 목록의 각 행에 「⚔️ 대결」 버튼이 생겼어요 · 출전 카드를 1장 고르면(강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 전용 서포터까지 그대로 반영) 상대 화면에 바로 초대 배지와 알림 창이 뜨고, 수락하면 상대도 카드를 골라 곧바로 턴제 배틀이 시작됩니다 · 거절 · 신청 취소 · 15분 자동 만료 지원' },
+        { title: '🔄 진짜 실시간 턴제 — 공격 · 막기 · 고유 스킬 · 필살기', text: '⚔️공격 · 🛡️막기 · 🌀고유 스킬 · ✨필살기와 화상 · 출혈 · 중독 · 보호막 · 반격 · 기(SP) · SSS+ 무적/반사/부활까지 기존 배틀 규칙 그대로! 내 턴이 끝나면 Firebase에 올리고 상대 화면에는 자동으로 반영돼요 · 깔끔한 전투 로그와 가벼운 애니메이션' },
+        { title: '🏆 대결 보상 — 승리 +60 · 참가 +15 은하옥', text: '승리하면 60 은하옥, 패배해도 참가 보상 15 은하옥을 받아요 · 결과 창에서 「한 판 더」로 같은 친구와 연속 대결, 「나가기」로 종료 · 모든 대결은 activityLogs와 전적에 기록됩니다 · 중간에 나가면 기권(상대 승리) 처리' },
+        { title: '🛡️ 4인 파티 편성 — 스타레일처럼', text: '상단 메뉴의 「🛡️ 파티 편성」 버튼에서 언제든 4인 파티를 꾸밀 수 있어요(state.party, 서버 저장) · 슬롯을 고르고 카드를 누르면 배치, ✕로 빼기 · ✨자동 편성으로 포지션을 골고루 채우고, 1번 슬롯 카드가 리더(출전)예요 · 내 프로필에도 「🛡️ 4인 파티 편성」 버튼 추가' },
+        { title: '⚔️🎯✨💚 4대 포지션 자동 배정 + 역할 시너지', text: '전 카드에 포지션이 붙었어요 — 고유 스킬 타입에 맞춰 자동 배정(E~SS)되고, 도감 · 카드 상세 · 강화 창 · 파티 편성에 배지로 표시됩니다 · ⚔️딜러 = 파티 피해 +15% · 🎯섭딜 = 추격타 +12% & 적 방어 -8% · ✨서포터 = 아군 기 충전 + 보호막 · 💚힐러 = 턴마다 아군 회복 — 실제 카드 배틀·친구 대결에 적용!' },
+        { title: '👑 SSS · SSS+ 포지션은 관리자가 직접 지정', text: '👑 편집 → 카드 편집의 각 카드에 「포지션」 드롭다운을 추가했어요 · SSS · SSS+ 는 임시 기본 포지션이 있고, 관리자가 딜러 · 섭딜 · 서포터 · 힐러 중 하나로 지정하면 /gacha/cardOverrides(·customCards).position 에 저장되어 모든 사용자에게 실시간(SSE) 반영됩니다 · 「자동」으로 되돌리기도 가능' },
+        { title: '👹 다수 적 + 난이도별 멀티 페이즈', text: '🌱쉬움 = 1페이즈(적 2명, 잡으면 바로 승리) · 🔥보통 = 2페이즈(2명 → 보스+부하 3명) · ⚡어려움 = 3페이즈(정예 3명 → 정예 3명 → 최종 보스+호위 4명) · 상단에 ⚡ Phase X / Y 표시와 「Phase 2 돌입!」 전환 배너가 뜨고, 아군 4인 파티가 함께 싸웁니다' },
+        { title: '🎯 적을 눌러 타겟 지정 · 광역 스킬', text: '적 카드를 누르면 그 적을 집중 공격해요 · 🔥화상 💧출혈 ☠️중독 계열 고유 스킬은 적 전체에게 광역 피해 + 지속 피해! · 아군 4명의 체력·기·상태이상을 한 줄씩 보여 주고, 행동 중인 파티원이 강조됩니다' },
+        { title: '💰 배틀 보상 상향 · 쾌적한 UI', text: '페이즈가 늘어난 만큼 보상을 올렸어요 — 🌱쉬움 +50 · 🔥보통 +110 · ⚡어려움 +300 은하옥 · 무거운 blur/그림자 없이 transform·opacity 연출만 사용해 휴대폰에서도 가볍게 동작합니다' },
+        { title: '🎓 가이드 · 자산 v86', text: '돈 벌기 가이드에 친구 대결 · 4인 파티 · 멀티 페이즈 안내를 반영했어요 · 모든 스크립트/스타일 자산 버전을 v86으로 올려 새로고침만으로 바로 적용됩니다' },
+        { title: '🏆 자랑 피드 — 전체 유저의 뽑기가 다 보이게 수정', text: '「뽑았는데 자랑 피드에 안 뜨는」 문제를 고쳤어요 · 이제 /gacha/activityLogs의 모든 유저 뽑기 기록에서 <b>S · SS · SSS · SSS+</b>를 자동으로 모아 보여 주고, 기본 탭도 <b>🌐 전체 유저</b>로 열립니다 · 직접 올린 자랑(/gacha/brags)은 👍 좋아요 · 🤤 부러워요 · 삭제가 그대로 되고, 자동 기록은 「뽑기 기록」 배지로 구분됩니다' },
+        { title: '🌠 전용 서포터 픽뚫 확률 25%로 하향', text: '전용 서포터 뽑기에서 최고 등급 등장 시 <b>픽업 75% · 픽뚫 25%</b>로 조정했어요 (이전 50:50) · 픽뚫이 나오면 다음 최고 등급은 <b>100% 픽업 확정</b>, 최고 등급 획득 시 스택 리셋은 그대로 · 서포터 배너 · ? 확률표 · 튜토리얼 문구도 75:25로 갱신' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🌠 전용 서포터(광추) 개방 · 🃏 카드 뒤집기 공개 · 🌟 찬란한 별빛 · 🔁 복각 자물쇠 제거 · 🎓 가이드 개편',
       items: [
         { title: '🌠 전용 서포터(광추) 시스템 — 드디어 열렸어요!', text: '👑 편집 → 🌠 전용 서포터에서 이름 · 부제/설명 · 이미지(파일 업로드/URL) · 등급(A/S/SS/SSS/SSS+) · 보너스 스탯(HP · 공격력 · 방어력) · 전용 효과 설명 · 전용 대상 카드(특정 캐릭터 전용 또는 전체 공용)를 등록할 수 있어요 (/gacha/supporters) · 서포터 픽업 지정(/gacha/config/supporterPickupId)과 ⏳ 서포터 배너 종료 타이머도 지원합니다' },
@@ -8623,12 +8777,22 @@
       var opts = ORDER.slice().reverse().map(function (g) {
         return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>';
       }).join('');
+      var autoPos = window.GachaParty ? GachaParty.autoPosition(c) : 'dealer';
+      var posNow = c.position || autoPos;
+      var posOpts = '<option value="auto"' + (c.position ? '' : ' selected') + '>자동 (' + (window.GachaParty ? GachaParty.meta(autoPos).name : '딜러') + ')</option>' +
+        (window.GachaParty ? GachaParty.KEYS.map(function (k) {
+          var m = GachaParty.POS[k];
+          return '<option value="' + k + '"' + (c.position === k ? ' selected' : '') + '>' + m.icon + ' ' + m.name + '</option>';
+        }).join('') : '');
+      var posTag = (c.grade === 'SSS' || c.grade === 'SSS+') ? '<span class="ce-owner">🛡️ ' + (c.position ? '지정됨' : '임시 기본') + '</span>' : '';
       return '<div class="ce-item' + (isChanged ? ' is-changed' : '') + '" data-ce-item="' + esc(c.id) + '" style="--g:' + meta.color + '">' +
         '<div class="ce-thumb" data-ce-thumb="' + esc(c.id) + '"></div>' +
         '<div class="ce-fields">' +
           '<div class="ce-top">' +
             '<label class="ce-f ce-f-grade">등급<select data-ce-grade="' + esc(c.id) + '">' + opts + '</select></label>' +
             '<label class="ce-f ce-f-name">이름<input data-ce-name="' + esc(c.id) + '" maxlength="24" value="' + esc(c.name) + '" /></label>' +
+            '<label class="ce-f ce-f-pos" title="파티 포지션 — SSS·SSS+ 카드는 여기서 직접 지정할 수 있어요">포지션<select data-ce-pos="' + esc(c.id) + '">' + posOpts + '</select></label>' +
+            posTag +
             (c.custom ? '<span class="ce-owner">➕ 새 카드' + (c.mediaType === 'video' ? ' · 동영상' : '') + '</span>' : '') +
             (isPick
               ? '<span class="ce-pick is-on">⭐ 현재 픽업</span>'
@@ -8712,6 +8876,11 @@
       var statsHost = $('[data-stats="ce_' + id + '"]', body);
       var customStats = (opts && opts.stats !== undefined) ? opts.stats : readStatsInputs(statsHost);
       var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
+      /* 🛡️ 포지션 — 자동이면 기록하지 않고, 지정하면 자동/기본값과 다를 때만 저장 */
+      var posSel = $('[data-ce-pos="' + id + '"]', body);
+      var posVal = posSel ? posSel.value : 'auto';
+      var defPos = (CARD_DEFAULTS[id] && CARD_DEFAULTS[id].position) || null;
+      if (posVal !== 'auto' && posVal !== defPos) rec.position = posVal;
       if (customStats) rec.stats = customStats;
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
       // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
@@ -8722,7 +8891,7 @@
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && !rec.stats);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && !rec.stats && !rec.position);
       var op;
       if (isDefault) {
         delete cardOverrides[id];
@@ -9404,7 +9573,7 @@
       closeSsspCinema();
     });
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -9433,6 +9602,7 @@
         else if (id === 'profile') openModal('profile', '👤 내 프로필', renderProfile);
         else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
+        else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
       });
     });
 
@@ -9936,6 +10106,7 @@
     updateFriendDot();
     ensureMailState();
     startMailsForUser();
+    if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
     if (!state.totalPulls && !state.charges && !Object.keys(state.owned || {}).length) {
       // 신규 시작: 안내는 상시 뽑기 튜토리얼 오버레이에서 보여 줍니다
     } else {
@@ -9995,7 +10166,8 @@
     {
       sel: '#btnEarn',
       title: '💰 돈 벌기 4종 — ⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다',
-      html: '<b>⚔️ 카드 배틀</b> — 내 카드로 턴제 배틀! <b>🌀 고유 스킬</b>(강타·화상·회복·보호막·약화·반격)을 쓰고, ⚡ <b>강공격 예고</b>엔 🛡️ 막기 · 🛡️ 철벽 자세엔 ✨ 필살기. <b>강화할수록·서포터를 장착할수록</b> 더 강해져요. 승리 <b>💠 +40 / +60 / +200</b>.<br>' +
+      html: '<b>⚔️ 카드 배틀</b> — 🛡️ <b>4인 파티</b>(딜러·섭딜·서포터·힐러)로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>1~3페이즈</b>가 이어지고, 적을 눌러 <b>타겟</b>을 바꾸거나 화상·중독 계열 <b>광역 스킬</b>을 써 보세요. 승리 <b>💠 +50 / +110 / +300</b>.<br>' +
+            '<b>⚔️ 친구 대결</b> — 👥 친구 목록의 <b>⚔️ 대결</b> 버튼으로 <b>1:1 실시간 턴제 배틀</b>! 승리 <b>+60</b> · 참가 <b>+15</b>.<br>' +
             '<b>🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다</b> — AI 대결 + <b>🌐 온라인 방 코드 · 📍 5km 주변 대결</b>, 내가 뽑은 카드로 <b>🎨 카드 스킨</b>까지!<br>' +
             '모은 은하옥으로 티켓을 사고 다시 뽑기 — <b>160💠 = 티켓 1장</b>.'
     },
@@ -10011,7 +10183,7 @@
       title: '🌠 전용 서포터 (광추 도약)',
       html: '세로 리스트의 <b>🌠 전용 서포터</b> 칸 — 관리자가 서포터를 <b>1개 이상 등록하면 자물쇠가 풀리고</b> 바로 뽑을 수 있어요.<br>' +
             '무대에는 <b>픽업 서포터 일러스트 · 등급(A~SSS+) · 보너스 능력 · 전용 효과 · ⏳ 종료 카운트다운</b>, 아래에는 <b>1회 / 10회 뽑기</b> 버튼이 나옵니다.<br>' +
-            '뽑은 서포터는 <b>🌠 내 전용 서포터</b>에 쌓이고, <b>160뽑 확정</b> · 최고 등급 50:50 확천도 카드와 같은 규칙이에요. (등록 전에는 🔒 준비 중 화면)'
+            '뽑은 서포터는 <b>🌠 내 전용 서포터</b>에 쌓이고, <b>160뽑 확정</b> · 최고 등급 <b>75:25(픽뚫 25%)</b> 픽업/확천 규칙이 적용돼요. (등록 전에는 🔒 준비 중 화면)'
     },
     {
       sel: '#btnAchNav',
@@ -10205,6 +10377,7 @@
     codesCache = null;
     try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
     stopMailsForUser();
+    if (window.GachaPvp) GachaPvp.onLogout();   // ⚔️ 친구 대결 초대 폴링 중지
     applyRoleUI();
     closeModal();
     var res = $('#results');

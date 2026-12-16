@@ -755,7 +755,7 @@
       if (pickup && pickup.grade === top && tops.length > 1) {
         if (state.supGuaranteed) {
           sup = pickup; featured = true; guaranteedUsed = true; state.supGuaranteed = false;
-        } else if (rng() < CFG.fiftyFifty) {
+        } else if (rng() < (CFG.suppFiftyFifty == null ? 0.75 : CFG.suppFiftyFifty)) {
           sup = pickup; featured = true; state.supGuaranteed = false;
         } else {
           sup = pickFrom(tops.filter(function (s) { return s.id !== pickup.id; }), rng) || pickFrom(tops, rng);
