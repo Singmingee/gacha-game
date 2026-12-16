@@ -8688,7 +8688,7 @@
         ? '<div class="mail-sentlist">' + recent.map(function (m) {
             return '<div class="ms-row">' +
               '<span class="ms-ico" aria-hidden="true">' + (mailHasGift(m) ? ico('gift') : ico('mail-heart')) + '</span>' +
-              '<span class="ms-main"><b>' + esc(m.title) + '</b><i>' + esc(m.target === 'all' ? ico('megaphone') + ' 전체' : m.target) + ' · ' + mailWhen(m.ts) + (mailHasGift(m) ? ' · ' + mailGiftText(m.rewards) : '') + '</i></span>' +
+              '<span class="ms-main"><b>' + esc(m.title) + '</b><i>' + (m.target === 'all' ? ico('megaphone') + ' 전체' : esc(m.target)) + ' · ' + mailWhen(m.ts) + (mailHasGift(m) ? ' · ' + mailGiftText(m.rewards) : '') + '</i></span>' +
               '<button type="button" class="ghost-btn sm danger" data-mdel="' + esc(m.key) + '" title="이 우편 삭제">' + ico('trash') + '</button>' +
             '</div>';
           }).join('') + '</div>'
@@ -9801,6 +9801,14 @@
   function getPatchNotes() {
     return normalizePatchNotes(patchNotesData) || DEFAULT_PATCH_NOTES;
   }
+  /** 패치노트 서식 — <b>·<br> 만 실제 태그로 허용하고 나머지는 이스케이프 + 이모지→아이콘 */
+  function pnFmt(str) {
+    return String(str == null ? '' : str).split(/(<\/?b>|<br\s*\/?>)/gi).map(function (seg) {
+      if (/^<\/?b>$/i.test(seg)) return seg.toLowerCase();
+      if (/^<br\s*\/?>$/i.test(seg)) return '<br>';
+      return niRich(seg);
+    }).join('');
+  }
 
   function pnClone(list) { return JSON.parse(JSON.stringify(list || [])); }
 
@@ -9814,12 +9822,12 @@
       var open = i <= 1;           // 최신 + 바로 이전 업데이트만 펼침 · 그 이전은 접힌 제목(제목을 누르면 펼침)
       var tag = String(v.tag || '').trim();
       var items = (v.items || []).map(function (it) {
-        return '<li><b>' + niRich(it.title || '') + '</b>' + (it.text ? '<span>' + niRich(it.text) + '</span>' : '') + '</li>';
+        return '<li><b>' + pnFmt(it.title || '') + '</b>' + (it.text ? '<span>' + pnFmt(it.text) + '</span>' : '') + '</li>';
       }).join('');
       return '<details class="pn-card' + (latest ? ' pn-latest' : (i === 1 ? ' pn-prev' : '')) + '"' + (open ? ' open' : '') + '>' +
         '<summary>' +
-          (tag ? '<span class="pn-tag' + (latest ? ' latest' : '') + '">' + esc(tag) + '</span>' : '') +
-          '<b>' + niRich(v.title || '') + '</b>' +
+          (tag ? '<span class="pn-tag' + (latest ? ' latest' : '') + '">' + pnFmt(tag) + '</span>' : '') +
+          '<b>' + pnFmt(v.title || '') + '</b>' +
           '<i class="pn-chev" aria-hidden="true">▾</i>' +
         '</summary>' +
         (items ? '<ul class="pn-list">' + items + '</ul>' : '') +
@@ -12640,7 +12648,7 @@
       var left = Number(bannerEnds[curBanner]) - Date.now();
       leftTxt = left > 0 ? (ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료') : ico('alarm') + ' 종료됨';
     }
-    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 80뽑 확률 UP · 160뽑 확정</em><span class="ts-left">' + esc(leftTxt) + '</span>';
+    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 80뽑 확률 UP · 160뽑 확정</em><span class="ts-left">' + leftTxt + '</span>';
     host.appendChild(art);
     host.appendChild(meta);
   }

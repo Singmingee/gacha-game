@@ -149,6 +149,7 @@
     if (r.cardBox) out.push('<span class="adv-rw box">' + ico('dice') + ' 카드 상자 ×' + fmt(r.cardBox) + '</span>');
     return out.join('');
   }
+  function plainHtmlText(s) { return String(s == null ? '' : s).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').replace(/\s{2,}/g, ' ').trim(); }
   function rewardTextPlain(r) {
     if (!r) return '';
     var out = [];
@@ -531,11 +532,11 @@
         BR.saveState({ immediate: true });
         BR.logActivity('adventure', '🗼 ' + dun.name + ' (' + tier.label + ') 클리어 · ' + rewardTextPlain(tier.reward),
           { kind: 'dungeon', dungeon: dun.id, tier: tier.key, gems: tier.reward.gems || 0, embers: tier.reward.embers || 0 });
-        BR.recordResult('adventure', { win: true, mode: dun.name + ' ' + tier.label, reward: tier.reward.gems || 0 });
+        BR.recordResult('adventure', { win: true, mode: dun.name + ' ' + plainHtmlText(tier.label), reward: tier.reward.gems || 0 });
         return { title: '던전 클리어!', lines: lines.length ? lines : ['보상 없음'] };
       },
       onLose: function () {
-        BR.recordResult('adventure', { win: false, mode: dun.name + ' ' + tier.label, reward: 0 });
+        BR.recordResult('adventure', { win: false, mode: dun.name + ' ' + plainHtmlText(tier.label), reward: 0 });
       }
     };
     startBattle(cfg, function () { render(); });
@@ -737,7 +738,7 @@
         var t = d.tiers.filter(function (x) { return x.key === b.getAttribute('data-tier'); })[0];
         if (!t) return;
         if (dungeonLeft() <= 0) { toast('오늘 던전 도전 횟수를 모두 썼어요. KST 00:00에 다시 채워져요!', 'warn'); return; }
-        if (!window.confirm(d.name + ' · ' + String(t.label).replace(/<[^>]+>/g, '').trim() + '\n· 입장하면 오늘 도전 횟수가 1회 차감됩니다 (남은 ' + dungeonLeft() + '회 → ' + (dungeonLeft() - 1) + '회)\n· 승리해야 보상을 받아요. 도전할까요?')) return;
+        if (!window.confirm(d.name + ' · ' + plainHtmlText(t.label) + '\n· 입장하면 오늘 도전 횟수가 1회 차감됩니다 (남은 ' + dungeonLeft() + '회 → ' + (dungeonLeft() - 1) + '회)\n· 승리해야 보상을 받아요. 도전할까요?')) return;
         playDungeon(d, t);
       });
     });

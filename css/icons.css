@@ -1,6 +1,7 @@
 /* =============================================================================
- *  css/icons.css  ·  NEBULA GACHA 전용 SVG 아이콘 스타일 (v104)
- *  · js/icons.js 의 <svg class="ni ni-…"> 크기·정렬·컨테이너별 보정
+ *  css/icons.css  ·  NEBULA GACHA 전용 SVG 아이콘 스타일 (v105)
+ *  · js/icons.js 의 <svg class="ni ni-…"> 크기·정렬·컨테이너별 색·보정
+ *  · 밝은 은백/골드/시안/라벤더 포인트 컬러로 다크 배경 시인성 확보
  *  · 무거운 필터/blur 없이 가볍게 (아이패드·태블릿 최적화)
  * ========================================================================== */
 .ni {
@@ -12,53 +13,86 @@
   margin: 0 .03em;
   overflow: visible;
   pointer-events: none;
+  color: inherit;
 }
 .ni-online { color: #4ade80; }
 .ni-away { color: #fbbf24; }
 .ni-jade { filter: drop-shadow(0 1px 4px rgba(90, 220, 255, .4)); }
 
-/* 상단 내비게이션 */
-.topbar .nav-btn .ni { width: 1.25em; height: 1.25em; vertical-align: -.26em; }
-.topbar .nav-btn.home .ni { color: #ffb3c0; }
-.topbar .nav-btn.owner .ni { color: #ffd166; }
-.topbar .nav-btn.adminlog .ni { color: #cfd8ff; }
-.topbar .nav-btn.sound-toggle .ni { color: #9fdcff; }
+/* 기본 인라인 아이콘 — 밝은 은빛 (다크 글래스 버튼 위 시인성) */
+.hc-tx small .ni, .hc-tx .ni, .comm-sub .ni, .home-foot .ni { color: #cfd9ff; }
 
-/* 홈 로비 큰 카드 */
-.hc-ic .ni { width: 1.32em; height: 1.32em; vertical-align: 0; }
-.hc-head .hc-ic .ni { width: 1.42em; height: 1.42em; }
-.hc-chip .ni, .comm-chip .ni { width: 1.3em; height: 1.3em; vertical-align: -.28em; }
-.hc-menu .ni { width: 1.2em; height: 1.2em; vertical-align: -.22em; }
+/* 상단 내비게이션 */
+.topbar .nav-btn .ni { width: 1.28em; height: 1.28em; vertical-align: -.27em; color: #dfe9ff; }
+.topbar .nav-btn.home .ni { color: #ffa8cb; }
+.topbar .nav-btn.owner .ni { color: #ffd166; }
+.topbar .nav-btn.adminlog .ni { color: #b9c8ff; }
+.topbar .nav-btn.sound-toggle .ni { color: #8fd8ff; }
+
+/* 홈 로비 큰 카드 — 카테고리별 성운 포인트 컬러 */
+.hc-ic .ni { width: 1.5em; height: 1.5em; vertical-align: 0; }
+.hc-head .hc-ic .ni { width: 1.5em; height: 1.5em; }
+.home-card.warp .hc-ic .ni { color: #ff9ed2; }
+.home-card.adventure .hc-ic .ni { color: #ffb0e0; }
+.home-card.earn .hc-ic .ni { color: #ffd166; }
+.home-card.party .hc-ic .ni { color: #7cf5c4; }
+.home-card.coll .hc-ic .ni { color: #aebcff; }
+.home-card.shop .hc-ic .ni { color: #c3a8ff; }
+.home-card.attend .hc-ic .ni { color: #5ce1b9; }
+.home-card.bpass .hc-ic .ni { color: #ffd166; }
+.home-card.guide .hc-ic .ni { color: #ffc2e8; }
+.home-card.share .hc-ic .ni { color: #8fd4ff; }
+.home-card.comm .hc-ic .ni { color: #ffd166; }
+.hc-chip .ni, .comm-chip .ni { width: 1.32em; height: 1.32em; vertical-align: -.28em; color: #ffd9a8; }
+.hc-chip:hover .ni, .comm-chip:hover .ni { color: #fff0c9; }
+.hc-menu .ni { width: 1.2em; height: 1.2em; vertical-align: -.22em; color: #ffd166; }
 .hh-title .ni { width: 1.05em; height: 1.05em; vertical-align: -.14em; color: #ffd166; }
 .hd-top .ni { color: #ffb14e; }
+.hh-cap .ni { color: #ffd9a8; }
 
 /* 도약(뽑기) 화면 */
-.banner-rail .banner-tab .bt-ic .ni { width: 1.3em; height: 1.3em; }
-.earn-bar .eb-ic .ni { width: 1.18em; height: 1.18em; vertical-align: 0; color: #ffd166; }
-.hero-top .mini-btn .ni, .hero-actions .mini-btn .ni { width: 1.18em; height: 1.18em; vertical-align: -.24em; }
-.shop-btn .sb-ic .ni { width: 1.3em; height: 1.3em; vertical-align: 0; color: #ffd166; }
-.banner-timer .ni { width: 1.15em; height: 1.15em; }
+.banner-rail .banner-tab .bt-ic .ni { width: 1.36em; height: 1.36em; }
+.banner-tab#tabPickup .bt-ic .ni { color: #ffe08a; }
+.banner-tab#tabRerun .bt-ic .ni { color: #9fe6ff; }
+.banner-tab#tabStandard .bt-ic .ni { color: #b8c6ff; }
+.banner-tab#tabSupporter .bt-ic .ni { color: #ffc777; }
+.earn-bar .eb-ic .ni { width: 1.2em; height: 1.2em; vertical-align: 0; color: #ffd166; }
+.hero-top .mini-btn .ni, .hero-actions .mini-btn .ni { width: 1.2em; height: 1.2em; vertical-align: -.24em; color: #cfe0ff; }
+.shop-btn .sb-ic .ni { width: 1.32em; height: 1.32em; vertical-align: 0; color: #ffd166; }
+.banner-timer .ni { width: 1.16em; height: 1.16em; color: #ffd9a8; }
 .badge .ni { width: 1.1em; height: 1.1em; }
 
 /* 토스트·배너·모달 */
-.toast .ni { width: 1.25em; height: 1.25em; vertical-align: -.26em; }
+.toast .ni { width: 1.25em; height: 1.25em; vertical-align: -.26em; color: #ffe8b0; }
 .tb-banner .ni { width: 1.2em; height: 1.2em; vertical-align: -.24em; }
-.modal-head h2 .ni { width: 1.15em; height: 1.15em; }
+.modal-head h2 .ni { width: 1.16em; height: 1.16em; color: #ffd9a8; }
 .la-spark .ni { width: 1.15em; height: 1.15em; color: #ffd166; }
-.mail-empty .ni { width: 40px; height: 40px; margin-bottom: 6px; color: #8fa4ff; }
-.ts-start .ni { width: 1.12em; height: 1.12em; vertical-align: -.2em; color: #6b46c1; }
+.mail-empty .ni { width: 40px; height: 40px; margin-bottom: 6px; color: #9fb2ff; }
+.ts-start .ni { width: 1.12em; height: 1.12em; vertical-align: -.2em; color: #4c2a85; }
+.ts-meta .ts-left .ni { width: 1.15em; height: 1.15em; color: #ffd166; }
 .st-hand .ni { width: 1.1em; height: 1.1em; vertical-align: -.18em; color: #ffd9ee; }
+.auth-box .ni { color: #ffd166; }
 
 /* 배틀·모험 */
-.adv-dun-ic .ni { width: 1.5em; height: 1.5em; vertical-align: 0; }
-.adv-who .ni { width: 1.12em; height: 1.12em; vertical-align: -.2em; }
-.tb-over-emoji .ni { width: 1em; height: 1em; vertical-align: -.12em; }
-.bt-over-emoji .ni { width: 1em; height: 1em; vertical-align: -.12em; }
+.adv-dun-ic .ni { width: 1.5em; height: 1.5em; vertical-align: 0; color: #ffd166; }
+.adv-who .ni { width: 1.15em; height: 1.15em; vertical-align: -.2em; color: #ffd9a8; }
+.adv-line.is-sys .adv-who .ni { color: #9fb2ff; }
+.adv-rw .ni { width: 1.14em; height: 1.14em; vertical-align: -.2em; }
+.bt-over-emoji .ni { width: 1em; height: 1em; vertical-align: -.12em; color: #ffd166; }
 .pick-pos .ni, .tb-pick-pos .ni, .tb-ally-pos .ni, .tb-now-pos .ni { vertical-align: -.2em; }
-.du-ic .ni { width: 1em; height: 1em; vertical-align: -.14em; }
-.cds-art .ni { width: 1.1em; height: 1.1em; vertical-align: -.16em; }
+.du-ic .ni { width: 1em; height: 1em; vertical-align: -.14em; color: #ffd166; }
+.cds-art .ni { width: 1.2em; height: 1.2em; vertical-align: -.18em; color: #ffd166; }
+.tb-chip .ni { width: 1.14em; height: 1.14em; vertical-align: -.22em; }
+
+/* 업적·상점·우편·패치노트 */
+.ach-ic .ni { width: 1.4em; height: 1.4em; vertical-align: 0; color: #ffd166; }
+.mg-chip .ni { width: 1.14em; height: 1.14em; vertical-align: -.22em; }
+.pn-card summary .ni, .pn-list .ni { width: 1.14em; height: 1.14em; vertical-align: -.2em; color: #ffd58a; }
+.pn-list li b .ni, .pn-card summary b .ni { color: #ffd58a; }
+.pn-tag .ni { width: 1.1em; height: 1.1em; }
 
 /* 작은 화면에서 아이콘이 글자를 밀어내지 않도록 */
 @media (max-width: 560px) {
   .nav-btn .ni { width: 1.18em; height: 1.18em; }
+  .hc-ic .ni { width: 1.4em; height: 1.4em; }
 }

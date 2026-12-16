@@ -1,5 +1,5 @@
 /* =============================================================================
- *  js/icons.js  ·  NEBULA GACHA 전용 SVG 아이콘 세트 (v104)
+ *  js/icons.js  ·  NEBULA GACHA 전용 SVG 아이콘 세트 (v105)
  * -----------------------------------------------------------------------------
  *  · 모든 UI 이모지 아이콘을 대체하는 성운 뽑기 전용 SVG 아이콘 모음입니다.
  *  · 24x24 그리드 · currentColor 선화 + 얇은 듀오톤 채움 (붕괴: 스타레일 감성)
@@ -28,7 +28,7 @@
   function ico(name, cls) {
     var body = SVG[name] || SVG.sparkle;
     if (!SVG[name]) name = 'sparkle';
-    return '<svg class="ni ni-' + name + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + body + '</svg>';
+    return '<svg class="ni ni-' + name + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
   }
 
   function escapeHtml(s) {
