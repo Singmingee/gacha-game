@@ -1810,6 +1810,7 @@
     if (actState && actState.timer) { clearInterval(actState.timer); actState.timer = null; }
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
+    if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
@@ -1854,7 +1855,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -2599,16 +2600,16 @@
    *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
    *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
    * ================================================================== */
-  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜', mail: '우편', card: '카드' };
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', holdem: '홀덤', money: '재화', social: '소셜', mail: '우편', card: '카드' };
   var ACT_KIND_OF = {
-    login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard',
+    login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard', holdem: 'holdem',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
     brag: 'social', reaction: 'social', skin: 'social',
     mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail',
     enhance: 'card', dismantle: 'card'
   };
   var ACT_TYPE_LABEL = {
-    login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드',
+    login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드', holdem: '텍사스 홀덤',
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
     brag: '자랑', reaction: '리액션', skin: '스킨 변경',
     mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음',
@@ -2741,6 +2742,11 @@
       if (d.code) bits.push('방 ' + d.code);
       if (d.gems) bits.push('💎 +' + d.gems);
       if (d.skin) bits.push('스킨 ' + d.skin);
+    } else if (r.type === 'holdem') {
+      if (d.table) bits.push('🃏 ' + d.table);
+      if (d.hands) bits.push(d.hands + '핸드');
+      if (d.place) bits.push(d.place + '위');
+      if (d.gems) bits.push('💎 +' + d.gems);
     } else if (r.type === 'exchange' || r.type === 'redeem' || r.type === 'freeCharge') {
       if (d.tickets) bits.push('🎫 +' + d.tickets);
       if (d.stdTickets) bits.push('🌌 +' + d.stdTickets);
@@ -2771,7 +2777,7 @@
       '<div class="alog-filters">' +
         '<label class="alog-f"><span>유저</span><select id="alogUser"><option value="">전체 유저</option></select></label>' +
         '<label class="alog-f"><span>행동</span><select id="alogKind">' +
-          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['card', '카드 강화/분해'], ['money', '재화'], ['social', '소셜']].map(function (k) {
+          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['holdem', '홀덤'], ['card', '카드 강화/분해'], ['money', '재화'], ['social', '소셜']].map(function (k) {
             return '<option value="' + k[0] + '"' + (actState.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
           }).join('') +
         '</select></label>' +
@@ -4210,7 +4216,11 @@
   /* 원카드 모듈(js/onecard.js)에 보석·토스트·저장을 넘겨 주는 다리 */
   /** 전적 기록 — 배틀·원카드 승패를 state 에 누적 + last(직전 판) 저장 → saveState */
   var PLAY_MODE_LABEL = { easy: '쉬움', normal: '보통', hard: '어려움' };
-  function playStatsKey(kind) { return kind === 'battle' ? 'battleStats' : 'onecardStats'; }
+  function playStatsKey(kind) {
+    if (kind === 'battle') return 'battleStats';
+    if (kind === 'holdem') return 'holdemStats';
+    return 'onecardStats';
+  }
   function recordPlayResult(kind, info) {
     if (!auth.user) return null;
     info = info || {};
@@ -4296,17 +4306,20 @@
   };
   window.GachaEarnBridge = EarnBridge;
 
-  var earnMode = 'battle';      // 'battle' | 'onecard'
+  var earnMode = 'battle';      // 'battle' | 'onecard' | 'holdem'
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
+    if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
 
     body.innerHTML =
-      '<div class="earn-switch" role="tablist" aria-label="돈 벌기 모드 선택">' +
+      '<div class="earn-switch earn-3" role="tablist" aria-label="돈 벌기 모드 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
           '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>내 카드로 턴제 배틀</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'onecard' ? ' is-on' : '') + '" data-emode="onecard" type="button" role="tab" aria-selected="' + (earnMode === 'onecard') + '">' +
           '<span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>' +
+        '<button class="earn-tab' + (earnMode === 'holdem' ? ' is-on' : '') + '" data-emode="holdem" type="button" role="tab" aria-selected="' + (earnMode === 'holdem') + '">' +
+          '<span class="et-emoji">♠️</span><span class="et-txt"><b>텍사스 홀덤</b><i>AI와 토너먼트 테이블</i></span></button>' +
       '</div>' +
       '<div id="earnPanel"></div>';
 
@@ -4321,6 +4334,9 @@
     if (earnMode === 'onecard') {
       if (window.GachaOneCard) window.GachaOneCard.mount(panel, EarnBridge);
       else panel.innerHTML = '<p class="rate-note">원카드 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
+    } else if (earnMode === 'holdem') {
+      if (window.GachaHoldem) window.GachaHoldem.mount(panel, EarnBridge);
+      else panel.innerHTML = '<p class="rate-note">텍사스 홀덤 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
     } else {
       Battle.open(panel);
     }
@@ -5318,14 +5334,18 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '📦 200장 제한 · ⚡ 동일 카드 강화 · ♻️ 카드 분해',
+      title: '♠️ 텍사스 홀덤 · 📦 200장 제한 · ⚡ 카드 강화 · ♻️ 카드 분해',
       items: [
-        { title: '📦 보유 카드 200장 상한', text: '보유 카드 총 장수(중복 포함) 📦 N / 200 카운터 추가 · 180장부터 주황색 경고, 200장이면 빨간색 · 200장 이상이면 1회/10회 뽑기를 막고 「📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.」 안내 + [⚡ 카드 강화·♻️ 분해] / [📖 도감 열기] 바로가기 (👑 Singmingee 관리자 계정은 200장을 넘어도 👑 무제한으로 뽑기 가능)' },
-        { title: '⚡ 카드 강화 (+10 최대) — 똑같은 카드로만!', text: '같은 카드가 2장 이상이면 중복 1장을 소모해 +1 강화(원본 1장 유지 · 최대 +10, +10은 ✨ MAX 배지로 더 이상 강화 불가) · 상단 [⚡ 강화] 전용 버튼(강화 가능한 카드 수 배지)+도감 카드 상세에서 한 번에 강화 · HP/공격/방어 변화 미리보기 · 카드 배지 ⚡+N 표시' },
-        { title: '⚔️ 강화 → 카드 배틀 연동', text: '강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4) · 중복 보유 Lv 보너스와 합산돼서 같은 카드를 모아 강화할수록 ⚡ 어려움 보스를 깰 수 있어요' },
-        { title: '⚖️ SSS+ 성능 차등', text: '한정 픽업 SSS+ 와 상시 SSS+ 「북부대공의 반려늑대」 = 100% 동급 최강 · 픽뚫 SSS+ (「유리구두의 공주」 · sssp_off_01~06) = HP·공격·방어 75% (확실히 약함) — 카드 상세·강화·배틀 카드 선택에 「상시」 / 「픽뚫 · 스탯 -25%」 배지 표시' },
-        { title: '♻️ 카드 분해 → 💎 보석', text: '도감/카드 상세에서 1장 분해(1장뿐인 카드도 경고 후 가능) · ♻️ 중복 일괄 분해(모든 카드를 1장씩만 남기고 중복만 · 예상 💎 미리보기 + 확인) · 등급별 E 2 / D 4 / C 7 / B 10 / A 15 / S 25 / SS 45 / SSS 80 / SSS+ 150💎' }
-      ]
+{ title: '♠️ 텍사스 홀덤 (돈 벌기 3번째 탭)', text: '💰 돈 벌기 모달 상단에 ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤 3탭 · 딜그린 펠트 카지노 테이블(딜러 버튼 · SB/BB · 커뮤니티 카드 5장 · 팟) · 찐 홀덤 규칙(프리플랍→플랍→턴→리버→쇼다운) · 체크/콜/레이즈/폴드/올인 · 사이드 팟 · 스플릿 팟 · 순차 쇼다운 공개' },
+{ title: '🤖 AI 상대 & 무료 입장 토너먼트', text: 'AI는 몬테카를로 승률 + 팟 오즈로 판단(타이트·루즈·공격형 성향) · 🎲 클래식(6인·1,000칩·10/20·10핸드) · 🔥 하이 스테이크(6인·3,000칩·50/100·12핸드) · ⚡ 헤즈업 1:1(500칩·5/10) · 입장료 없이 무제한 재도전' },
+{ title: '💎 우승 보상', text: '테이블 우승(최종 칩 1위) 시 💎 보석 지급 — 클래식 +50💎 · 하이 스테이크 +100💎 · 헤즈업 +30💎 · saveState 즉시 저장 + 활동 로그 기록 + 승리 효과음' },
+{ title: '🃏 내 패 분석 · 족보표', text: '내 패 vs 족보(현재 최고 조합 · 승률 추정 바) · ♠ 족보표 10단계 · 칩 순위 · 핸드별 진행 로그 · 베팅 금액 슬라이더(최소/2배/3배/½팟/팟/올인)' },
+{ title: '📦 보유 카드 200장 상한', text: '보유 카드 총 장수(중복 포함) 📦 N / 200 카운터 추가 · 180장부터 주황색 경고, 200장이면 빨간색 · 200장 이상이면 1회/10회 뽑기를 막고 「📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.」 안내 + [⚡ 카드 강화·♻️ 분해] / [📖 도감 열기] 바로가기 (👑 Singmingee 관리자 계정은 200장을 넘어도 👑 무제한으로 뽑기 가능)' },
+{ title: '⚡ 카드 강화 (+10 최대) — 똑같은 카드로만!', text: '같은 카드가 2장 이상이면 중복 1장을 소모해 +1 강화(원본 1장 유지 · 최대 +10, +10은 ✨ MAX 배지로 더 이상 강화 불가) · 상단 [⚡ 강화] 전용 버튼(강화 가능한 카드 수 배지)+도감 카드 상세에서 한 번에 강화 · HP/공격/방어 변화 미리보기 · 카드 배지 ⚡+N 표시' },
+{ title: '⚔️ 강화 → 카드 배틀 연동', text: '강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4) · 중복 보유 Lv 보너스와 합산돼서 같은 카드를 모아 강화할수록 ⚡ 어려움 보스를 깰 수 있어요' },
+{ title: '⚖️ SSS+ 성능 차등', text: '한정 픽업 SSS+ 와 상시 SSS+ 「북부대공의 반려늑대」 = 100% 동급 최강 · 픽뚫 SSS+ (「유리구두의 공주」 · sssp_off_01~06) = HP·공격·방어 75% (확실히 약함) — 카드 상세·강화·배틀 카드 선택에 「상시」 / 「픽뚫 · 스탯 -25%」 배지 표시' },
+{ title: '♻️ 카드 분해 → 💎 보석', text: '도감/카드 상세에서 1장 분해(1장뿐인 카드도 경고 후 가능) · ♻️ 중복 일괄 분해(모든 카드를 1장씩만 남기고 중복만 · 예상 💎 미리보기 + 확인) · 등급별 E 2 / D 4 / C 7 / B 10 / A 15 / S 25 / SS 45 / SSS 80 / SSS+ 150💎' }
+      ],
     },
     {
       tag: '이전 업데이트',
@@ -6235,7 +6255,7 @@
     });
     $('#btnCloseResults').addEventListener('click', closeResults);
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -6497,10 +6517,11 @@
     },
     {
       sel: '#btnEarn',
-      title: '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드',
+      title: '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드 · ♠️ 텍사스 홀덤',
       html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가), <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
             '이기면 <b>💎 +40 / +60 / +200</b> · <b>160💎 = 티켓 1장</b>으로 교환!<br>' +
-            '🃏 <b>원카드</b> 탭에서는 <b>AI 2·3·4인 대결</b>(승리 +50/+100/+200💎)과 <b>🌐 온라인 친구 대결</b>(1등 +50~200💎 · 5km 주변 방)도 즐길 수 있어요.'
+            '🃏 <b>원카드</b> 탭에서는 <b>AI 2·3·4인 대결</b>(승리 +50/+100/+200💎)과 <b>🌐 온라인 친구 대결</b>(1등 +50~200💎 · 5km 주변 방)도 즐길 수 있어요.<br>' +
+            '♠️ <b>텍사스 홀덤</b> 탭은 <b>무료 입장 토너먼트</b> — AI와 블라인드·체크/콜/레이즈/올인으로 겨루고, 테이블 <b>우승 시 💎 +30 / +50 / +100</b>을 받아요.'
     },
     {
       sel: '[data-open="friends"]',
