@@ -2338,7 +2338,7 @@
     hist.forEach(function (h) { if (h && h.g === 'SSS+') sssp++; });
     var owned = st.owned && typeof st.owned === 'object' ? st.owned : {};
     var ownCount = 0;
-    Object.keys(owned).forEach(function (k) { if (owned[k] > 0) ownCount++; });
+    E.POOL.forEach(function (c) { if (!c.deleted && owned[c.id] > 0) ownCount++; });
     var repId = st.representative || null;
     var rep = repId && E.BY_ID[repId] ? E.BY_ID[repId] : null;
     if (!rep && window.GachaEngine) {
@@ -2416,8 +2416,8 @@
         '<div class="alog-detail-card"><i>SSS+</i><b>' + fmt(s.sssp) + '</b></div>' +
         '<div class="alog-detail-card"><i>보유 카드</i><b>' + fmt(s.owned) + '종</b></div>' +
       '</div>' +
-      '<p class="alog-sub">🗓️ 가입 ' + actStamp(rec.created) + ' · 최근 접속 ' + actStamp(rec.updatedAt) + '</p>' +
-      '<h4 class="alog-h4">🃏 전체 뽑기 기록 <span>' + fmt(hist.length) + '건</span></h4>' +
+      '<p class="alog-sub">🗓️ 가입 ' + actStamp(rec.created) + ' · 최근 저장 ' + actStamp((s.st && s.st.updatedAt) || rec.updatedAt) + '</p>' +
+      '<h4 class="alog-h4">🃏 뽑기 기록 <span>최근 ' + fmt(hist.length) + '건 · 총 ' + fmt(s.total) + '뽑</span></h4>' +
       '<div class="alog-hist">' +
         (hist.length ? hist.map(function (h) {
           var card = E.BY_ID[h.id] || {};
