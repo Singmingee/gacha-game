@@ -2904,7 +2904,7 @@
       grid += '<div class="col-group-title ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' + g + ' · ' + own + '/' + cards.length + '</div>';
       cards.forEach(function (c) {
         var cnt = state.owned[c.id] || 0;
-        var el = buildCard(c, { locked: !cnt, count: cnt, enhance: cnt ? enhLevel(c.id) : 0 });
+        var el = buildCard(c, { locked: !cnt, count: cnt, enhance: cnt ? enhLevel(c.id) : 0, cardLv: cnt ? cardLv(c.id) : 0 });
         var item = document.createElement('div');
         item.className = 'col-item' + (cnt && repId === c.id ? ' is-rep' : '');
         item.appendChild(el);
@@ -6207,7 +6207,7 @@
         '<div class="bt-over" id="btOver" hidden></div>';
 
       var meHost = q('#btMeCard'), foeHost = q('#btFoeCard');
-      meHost.appendChild(buildCard(S.me.card, {}));
+      meHost.appendChild(buildCard(S.me.card, { cardLv: S.me.level }));
       foeHost.appendChild(buildCard(S.foe.card, {}));
 
       refreshBars();

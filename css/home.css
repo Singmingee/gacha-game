@@ -14,8 +14,10 @@
 .topbar .brand { flex: 0 0 auto; min-width: 0; }
 .topbar .brand-text i { display: block; }
 .topbar .nav {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  margin-left: auto;          /* 홈·타이틀·사운드 버튼을 오른쪽(프로필 옆)으로 모읍니다 */
   justify-content: flex-end;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
@@ -91,6 +93,7 @@
 .hh-cap b { color: #cfd7ff; }
 
 .hh-feature {
+  position: relative;
   display: flex; flex-direction: column; gap: 8px;
   padding: 14px;
   border-radius: 18px;
@@ -187,7 +190,7 @@
   0%, 100% { box-shadow: 0 0 0 1px rgba(255, 209, 102, .24), 0 16px 40px -26px rgba(255, 209, 102, .35); }
   50% { box-shadow: 0 0 0 2px rgba(255, 209, 102, .5), 0 18px 44px -22px rgba(255, 209, 102, .6); }
 }
-.home-card.comm { grid-column: span 2; }
+.home-card.comm { grid-column: span 1; }
 .att-dot { position: static; }
 
 .home-foot {
@@ -199,6 +202,7 @@
 
 @media (max-width: 760px) {
   .home-hero { grid-template-columns: minmax(0, 1fr); }
+  .home-card.comm { grid-column: span 2; }
   .hh-feature { flex-direction: row; align-items: center; }
   .hf-art .card { width: 88px; }
   .hf-tx { flex: 1 1 auto; }
