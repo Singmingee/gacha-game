@@ -338,6 +338,16 @@
   }
 
   /* ── 칩 지불 ───────────────────────────────────────── */
+  /* 선(판돈) — 베팅 누적액에는 넣지 않고 판돈만 키웁니다 */
+  function payAnte(p, amt) {
+    var G = M.G;
+    var a = Math.max(0, Math.min(Math.round(num(amt)), p.chips));
+    p.chips -= a;
+    p.total += a;
+    G.pot += a;
+    if (p.chips <= 0) { p.chips = 0; p.allIn = true; }
+    return a;
+  }
   function pay(p, amt) {
     var G = M.G;
     var a = Math.max(0, Math.min(Math.round(num(amt)), p.chips));
@@ -375,7 +385,7 @@
     });
 
     gLog(G, '🀄 ' + G.handNo + '번째 판 · 선 ' + fmt(ANTE) + '칩');
-    G.players.forEach(function (p) { if (!p.out) pay(p, ANTE); });
+    G.players.forEach(function (p) { if (!p.out) payAnte(p, ANTE); });
 
     var order = [];
     for (var i = 0; i < G.players.length; i++) order.push((G.startIdx + i) % G.players.length);
@@ -1438,7 +1448,7 @@
           backCount: mine ? 0 : (q.cs ? 0 : 2), revealed: q.rc || null,
           handName: mine ? (myHand ? myHand.name : '') : (q.h || ''),
           note: q.note || '', win: q.w || 0, mine: mine,
-          pick: mine ? (sent ? 0 : -1) : -1, done: mine && sent,
+          pick: -1, done: mine && sent, mineSent: sent,
           raises: q.rs || 0
         };
       })

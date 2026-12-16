@@ -71,9 +71,10 @@
   text-shadow: 0 2px 5px rgba(0, 0, 0, .5);
 }
 .sd-card.face .sd-mname {
-  position: absolute; right: 3px; bottom: 3px;
-  font-size: 7.5px; font-weight: 700; opacity: .92;
+  position: absolute; left: 4px; bottom: 2px;
+  font-size: 8px; font-weight: 800; opacity: .95;
   letter-spacing: -.02em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .75);
 }
 .sd-card.face .sd-g {
   position: absolute; right: 3px; top: 2px;
@@ -189,7 +190,7 @@
 .sd-hero-cards .sd-hc.b { transform: rotate(-2deg) translateY(-6px); z-index: 2; }
 .sd-hero-cards .sd-hc.c { transform: rotate(12deg) translateX(-8px); }
 
-.sd-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+.sd-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .sd-mode {
   display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
   padding: 12px 13px; border-radius: 14px; text-align: left;
@@ -207,7 +208,7 @@
   background: linear-gradient(140deg, #ffe29a, #f0b93c);
   padding: 2px 8px; border-radius: 999px;
 }
-.sd-mode.online { grid-column: span 2; flex-direction: row; align-items: center; flex-wrap: wrap; }
+.sd-mode.online { grid-column: span 3; flex-direction: row; align-items: center; flex-wrap: wrap; }
 .sd-mode.online b { font-size: 14px; }
 .sd-mode.online .sd-mode-em { font-size: 22px; }
 .sd-mode.online i { flex-basis: 100%; }
@@ -480,16 +481,18 @@
 .sd-mytag i { display: block; font-size: 8.5px; font-weight: 700; }
 .sd-mycards { display: flex; gap: 8px; justify-content: center; }
 .sd-pickbtn {
-  position: relative; padding: 0; border: none; background: none;
-  border-radius: 10px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 0; border: none; background: none;
+  border-radius: 10px;
   transition: transform .16s, filter .2s;
 }
 .sd-pickbtn:hover { transform: translateY(-5px); }
 .sd-pickbtn:hover .sd-card { border-color: #ffe29a; box-shadow: 0 8px 22px rgba(255, 209, 102, .45); }
 .sd-pickcover {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 3px 0; font-size: 9px; font-weight: 800; color: #241a00;
-  background: linear-gradient(180deg, rgba(255, 226, 154, .9), #f0b93c);
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; color: #241a00;
+  background: linear-gradient(180deg, #ffe29a, #f0b93c);
+  white-space: nowrap;
 }
 
 /* 베팅 버튼 */
