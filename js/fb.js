@@ -17,10 +17,17 @@
   function enc(s) { return encodeURIComponent(s); }
   function url(path) { return BASE + path + '.json'; }
 
+  /** 공통 요청 — 응답이 오지 않아도 영원히 기다리지 않도록 12초 타임아웃(AbortController)을 둡니다 */
   function request(path, opts) {
     opts = opts || {};
     opts.cache = 'no-store';
+    var ctl = null;
+    try { if (typeof AbortController !== 'undefined') ctl = new AbortController(); } catch (e) { ctl = null; }
+    if (ctl) opts.signal = ctl.signal;
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, 12000);
+    var done = function () { clearTimeout(timer); };
     return fetch(url(path), opts).then(function (r) {
+      done();
       if (!r.ok) {
         return r.text().then(function (t) {
           throw new Error('firebase ' + r.status + (t ? ' ' + t.slice(0, 120) : ''));
@@ -30,6 +37,9 @@
         if (!t) return null;
         try { return JSON.parse(t); } catch (e) { return null; }
       });
+    }, function (err) {
+      done();
+      throw err || new Error('network');
     });
   }
 

@@ -4023,6 +4023,7 @@
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
     loading: false,
+    loadAt: 0,           // 마지막 로드 시작 시각 (멈춘 로드 감지용)
     err: '',
     view: null,          // 펼쳐 둔 우편 id
     src: null,           // SSE EventSource
@@ -4135,6 +4136,7 @@
     if (!auth.user || !window.GachaFB) return Promise.resolve(mailState.list || []);
     if (!force && mailState.list) return Promise.resolve(mailState.list);
     mailState.loading = true;
+    mailState.loadAt = Date.now();
     return FB.loadMails().then(function (obj) {
       mailState.loading = false;
       mailState.err = '';
@@ -4321,8 +4323,11 @@
     ensureMailState();
     if (!mailState.list) {
       body.innerHTML = '<p class="empty-note">' + (mailState.err || '우편함을 불러오는 중…') + '</p>';
-      if (!mailState.loading) {
+      var stale = !mailState.loading || (Date.now() - (mailState.loadAt || 0) > 12000);
+      if (stale) {
         loadMails(true).then(function () { refreshMailbox(); scanMailNotifications(); updateMailBadge(); });
+      } else {
+        setTimeout(refreshMailbox, 12000);
       }
       return;
     }
