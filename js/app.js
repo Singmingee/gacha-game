@@ -3603,7 +3603,10 @@
     var charge = $('#btnCharge'), codesBtn = $('#btnCodes'), redeem = $('#btnRedeem');
     if (charge) charge.hidden = !owner;
     if (codesBtn) codesBtn.hidden = !owner;
-    if (redeem) redeem.hidden = owner;
+    /* 🎫 교환 · 🎟️ 충전 코드 입력은 재화 알약 클릭으로 통합 — 화면 버튼은 항상 숨김 */
+    if (redeem) redeem.hidden = true;
+    var exchangeBtn = $('#btnExchange');
+    if (exchangeBtn) exchangeBtn.hidden = true;
     var cardEditBtn = $('#btnCardEdit');
     if (cardEditBtn) cardEditBtn.hidden = !owner;
     var adminBtn = $('#btnAdmin');
@@ -4084,6 +4087,46 @@
 
   /* ── 보석 → 티켓 교환 모달 (1장 / 10장 / 최대 교환) ── */
   var exKind = 'pickup';
+  /* ── 💰 지갑 모달 — 보석→티켓 교환 + 충전 코드 입력 (재화 알약 클릭) ──── */
+  var walletTab = 'exchange';
+  function openWallet(tab, kind) {
+    if (!auth.user) { showGate(); return; }
+    walletTab = (tab === 'code') ? 'code' : 'exchange';
+    if (kind === 'standard' || kind === 'pickup') exKind = kind;
+    openModal('wallet', '🎫 티켓 · 💎 보석 — 교환 & 충전 코드', renderWallet);
+  }
+  function renderWallet(body) {
+    if (!auth.user) return;
+    var isEx = walletTab !== 'code';
+    body.innerHTML =
+      '<div class="wal-box">' +
+        '<div class="wal-sum">' +
+          '<span class="ws-i">🎫 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">🌌 상시 <b>' + fmt(state.stdTickets || 0) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">💎 보석 <b>' + fmt(state.gems) + '</b></span>' +
+        '</div>' +
+        '<div class="wal-tabs" role="tablist" aria-label="티켓 · 보석 관리">' +
+          '<button class="wal-tab' + (isEx ? ' is-on' : '') + '" role="tab" aria-selected="' + (isEx ? 'true' : 'false') + '" data-waltab="exchange" type="button">🎫 보석 → 티켓 교환</button>' +
+          '<button class="wal-tab' + (!isEx ? ' is-on' : '') + '" role="tab" aria-selected="' + (!isEx ? 'true' : 'false') + '" data-waltab="code" type="button">🎟️ 충전 코드 입력</button>' +
+        '</div>' +
+        '<div class="wal-pane" id="walPane"></div>' +
+      '</div>';
+    $$('[data-waltab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.dataset.waltab === 'code' ? 'code' : 'exchange';
+        if (t === walletTab) return;
+        walletTab = t;
+        refreshModal();
+      });
+    });
+    var pane = $('#walPane', body);
+    if (!pane) return;
+    if (isEx) renderExchange(pane);
+    else renderRedeem(pane);
+  }
+
   function renderExchange(body) {
     var per = CFG.gemPerTicket;
     var gems = state.gems || 0;
@@ -6299,6 +6342,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🌠 도약 화면 레이아웃 개편 — 실제 붕괴: 스타레일처럼 · 상단 재화 알약 · 🎮 돈 벌기 바 · 하단 1·10회',
+      items: [
+        { title: '🌠 오른쪽 컨트롤 박스 제거 — 실제 도약 화면 배치', text: '메인 뽑기(도약) 화면을 붕괴: 스타레일처럼 다시 짰어요 · 오른쪽에 길게 서 있던 컨트롤 박스를 없애고, 배너 주인공 카드 일러스트가 무대 전체를 크게 채웁니다(아우라·스포트라이트 연출) · 왼쪽 세로 WARP 레일은 그대로' },
+        { title: '🎫 상단 재화 알약 + 🎮 돈 벌기 바', text: '맨 위에 🎫 픽업 티켓 · 🌌 상시 티켓 · 💎 보석 보유수를 알약으로 모으고, 그 아래에 🎮 돈 벌기(배틀 · 원카드 · 홀덤 · 섯다) 버튼을 넓고 크게 배치했어요 · 📦 보유 카드 200장 게이지 · 👑 관리자 무료 충전/코드 관리는 상단 오른쪽 칩으로 컴팩트하게' },
+        { title: '🎯 하단은 1회 · 10회 뽑기만 (왼쪽 하단 📊 기록 · ? 확률표)', text: '무대 하단 오른쪽에 [1회 뽑기] [10회 뽑기] 두 개만 크게, 하단 왼쪽에는 📊 기록 · ? 확률표 버튼을 깔끔하게 뒀어요 · 초보 할인 말풍선 · 반천장 50:50 배지 · ⏳ 종료 카운트다운 · 🌠 전용 서포터 탭은 그대로 동작합니다 · 모바일(390px)에서는 세로로 자연스럽게 쌓여요' },
+        { title: '💰 재화 알약을 누르면 교환 · 충전 코드가 한 번에', text: '교환 · 충전 코드 입력 버튼을 화면에서 없애고, 상단 🎫 픽업·🌌 상시·💎 보석 알약(+ 뱃지)을 누르면 「보석 → 티켓 교환」과 「🎟️ 충전 코드 입력」이 한 창(탭)으로 열립니다 · 관리자도 같은 방식이고, 무료 충전 · 충전 코드 관리는 관리자 전용으로 유지' }
+      ],
+    },
+    {
+      tag: '이전 업데이트',
       title: '🌀 전 카드 고유 스킬 101장 · 🌠 세로 배너 도약 화면 · 🌠 전용 서포터 칸 · 🏅 업적 52개 · 🔥 비틱 확률 0.01%',
       items: [
         { title: '🌀 전 카드 고유 스킬 — E부터 SSS+까지 101장 전원', text: '카드마다 자기만의 고유 스킬(이름 · 능력 타입 · 수치)이 생겼어요 · 14가지 능력 타입: 강타 · 관통 · 흡혈 · 회복 · 보호막 · 화상 · 출혈 · 중독 · 공격 강화 · 방어 강화 · 적 약화 · 받는 피해 증가 · 기 충전 · 반격 · 낮은 등급(E·D·C)도 전부 고유 스킬이 있지만 계수와 부가 효과가 매우 약하고, A → S → SS → SSS → SSS+로 갈수록 위력·지속 턴·부가 효과가 강해집니다 · SSS+ 픽뚫 75% · 한정/상시 100% 차등도 스킬 위력에 그대로 적용' },
@@ -7428,8 +7481,15 @@
     if (patchEditBtn) patchEditBtn.addEventListener('click', function () { openAdmin('patchnotes'); });
     $('#btnExchange').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
-      openModal('exchange', '🎫 보석 → 티켓 교환', renderExchange);
+      openWallet('exchange', exKind);
     });
+    /* 💰 재화 알약 클릭 — 보석→티켓 교환 + 충전 코드 입력 모달 */
+    var pillT = $('#pillTickets');
+    if (pillT) pillT.addEventListener('click', function () { openWallet('exchange', 'pickup'); });
+    var pillS = $('#pillStdTickets');
+    if (pillS) pillS.addEventListener('click', function () { openWallet('exchange', 'standard'); });
+    var pillG = $('#pillGems');
+    if (pillG) pillG.addEventListener('click', function () { openWallet('exchange', exKind); });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
     $('#summon').addEventListener('click', function (ev) {
@@ -7728,7 +7788,8 @@
     {
       sel: '.banner-tabs',
       title: '🌠 왼쪽 세로 배너 — ⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터',
-      html: '배너 선택이 <b>왼쪽 세로 리스트</b>로 바뀌었어요 (붕괴: 스타레일 도약 화면 스타일)! 왼쪽에서 배너를 고르면 오른쪽에 일러스트·⏳ 카운트다운·뽑기 버튼이 나옵니다.<br>' +
+      html: '배너 선택이 <b>왼쪽 세로 리스트</b>로 바뀌었어요 (붕괴: 스타레일 도약 화면)! 왼쪽에서 배너를 고르면 무대에 일러스트·⏳ 카운트다운·이름/설명이 크게 나옵니다.<br>' +
+            '🎫 픽업 · 🌌 상시 · 💎 보석 보유수는 <b>맨 위 오른쪽 알약</b>에, 그 아래 <b>🎮 돈 벌기</b>, 무대 <b>왼쪽 아래 📊 기록 · 오른쪽 아래 1회/10회 뽑기</b> 순서예요.<br>' +
             '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
             '⭐ 픽업은 <b>80뽑부터 확률 UP · 50:50 픽뚫 · 최대 160뽑 확정</b>이고, 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b>로 사실상 0%에 가깝습니다.<br>' +
             '4번째 칸 <b>🌠 전용 서포터</b>는 광추처럼 카드 스킬을 강화해 줄 슬롯으로 <b>추후 업데이트 예정</b>이에요. 몇 뽑째인지는 <b>📊 기록</b>, 보상은 <b>🏅 업적</b>에서!'
@@ -7781,11 +7842,12 @@
             '상단 <b>📬 우편함</b>에서 <b>🎁 선물 받기 · 📥 전체 받기</b>로 한 번에 받고, 옆의 <b>🔊 사운드</b> 버튼으로 브금·효과음을 끄고 켤 수 있어요.'
     },
     {
-      sel: '#btnRedeem',
-      title: '📖 도감 · 📊 기록 · ? 확률표 · 🎟️ 충전 코드',
-      html: '<b>📖 도감</b>에서 수집 현황(수백 장의 카드!)을, <b>📊 기록·통계</b>에서 뽑기·미니게임 전적과 천장·픽뚫 기록을 확인해요.<br>' +
-            '<b>? 확률표</b>에서 등급 확률·천장 규칙을 보고, <b>🎟️ 충전 코드</b>를 입력하면 보너스 티켓·보석이 바로 들어와요!' +
-            (E.POOL ? ' (현재 등록된 카드 <b>' + E.POOL.length + '장</b>)' : '')
+      sel: '#pillGems',
+      title: '📖 도감 · 📊 기록 · ? 확률표 · 🎫 티켓 교환/충전 코드',
+      html: '상단의 <b>🎫 픽업 티켓 · 🌌 상시 티켓 · 💎 보석</b> 알약(<b>+</b> 뱃지)을 누르면 <b>보석 → 티켓 교환</b>과 <b>🎟️ 충전 코드 입력</b>이 한 창에 열려요! (따로 버튼을 찾을 필요 없음)<br>' +
+            '뽑기 무대 <b>왼쪽 하단</b>의 <b>📊 기록</b>에서 누적 뽑기·현재 스택·미니게임 전적을, <b>? 확률표</b>에서 등급 확률·천장 규칙을 바로 확인해요.<br>' +
+            '<b>📖 도감</b>에서 수집 현황(수백 장의 카드!)을 보고, 친구에게 받은 <b>🎟️ 충전 코드</b>는 위 알약을 눌러 입력하면 보너스 티켓·보석이 바로 들어와요!' +
+      (E.POOL ? ' (현재 등록된 카드 <b>' + E.POOL.length + '장</b>)' : '')
     },
     {
       sel: '#btnPull10',
