@@ -1691,6 +1691,7 @@
     document.body.style.overflow = '';
     renderStatus();
     saveState();
+    bgmDuck.pull = false; syncMainBgm();   // 결과 창 닫힘 → 메인 BGM 복귀
   }
 
   /* ── 뽑기 실행 ───────────────────────────────────────────────────────── */
@@ -1777,6 +1778,7 @@
     logPullActivity(results, n, banner);
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
+    bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
     Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function () {
       showResults(results);
       pulling = false;
@@ -1830,6 +1832,7 @@
     modalRoot.hidden = false;
     document.body.style.overflow = 'hidden';
     render(modalBody);
+    bgmDuck.modal = true; syncMainBgm();   // 모달 동안 메인 BGM 덕킹
   }
   function refreshModal() {
     if (currentModal) currentModal.render(modalBody);
@@ -1845,6 +1848,7 @@
     modalBody.innerHTML = '';
     currentModal = null;
     document.body.style.overflow = '';
+    bgmDuck.modal = false; syncMainBgm();   // 메인으로 복귀 → BGM 복귀
   };
 
   modalRoot.addEventListener('click', function (ev) {
@@ -5733,12 +5737,13 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적 · 🔥 비틱 · 🎧 감상 BGM',
+      title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적 · 🔥 비틱 · 🌌 메인 BGM',
       items: [
         { title: '🎯 천장 규칙 개편 — 80뽑 소프트 피티 + 160뽑 확정', text: '기존 80뽑 SSS+ 확정을 삭제 · 1~73뽑은 기본 확률(0.15%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.3% · 100뽑 약 28% · 140뽑 약 69% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
         { title: '💢 메인 화면 천장 게이지 삭제', text: '메인 뽑기 화면의 천장 카운터(천장까지 N뽑 · 프로그레스 바 · 확률 표시)를 모두 제거하고 「천장 규칙」 안내 카드만 남겼어요 · 내 스택(몇 뽑째)은 📊 기록 모달의 뽑기 횟수에서 확인' },
         { title: '📊 뽑기 기록에 뽑기 횟수 표시', text: '📊 기록(내 스택) 모달에 총 누적 뽑기 횟수와 ⭐ 픽업 / 🌌 상시 배너별 누적 뽑기 횟수 · 현재 마지막 SSS+ 이후 진행 뽑기 수(픽업·상시 각각 + 다음 SSS+ 확률) · 획득한 각 SSS+가 몇 뽑 만에 나왔는지(예: 🎉 84뽑 만에 획득)를 한눈에 · 회차별 뽑기 기록은 최근 150뽑까지 확인' },
         { title: '🔥 비틱 — 10연차 다중 SSS+ · 초반 당첨', text: '1~73뽑 구간은 매 뽑기 0.15%가 독립 적용되어 첫 10연차만에 SSS+가 나올 수도 있고(약 1.5%), 한 10연차에 SSS+가 2장 이상 나오는 더블 비틱(약 0.01% · 1/11,000)은 진짜 극극극악입니다 · 10연차 다중 SSS+ 또는 15뽑 이내 SSS+면 결과 화면에 🔥 비틱! 배지 + 활동 로그 + 📊 뽑기 기록에 🔥 표시' },
+        { title: '🌌 메인 화면 BGM', text: '로그인 후 메인 화면에서 붕괴: 스타레일 로그인(Space Walk) 무드의 잔잔한 BGM — 느린 피아노 멜로디 + 따뜻한 스트링 패드 + 여린 별빛 벨 아르페지오(4마디 루프) · 아주 낮은 볼륨으로 장시간 켜 둬도 편안 · 첫 클릭/터치 뒤 자동 시작 · 소환 연출·1장씩 공개·모달(돈 벌기 등)에서는 부드럽게 덕킹되고 메인으로 돌아오면 자연스럽게 복귀 · 상단 🔊 OFF면 즉시 정지, ON이면 재개' },
         { title: '🎧 1장씩 감상 BGM', text: '소환 클라이맥스의 웅장한 BGM이 1장씩 카드를 넘기는 단계로 넘어갈 때 뚝 끊기지 않고, 그 화성을 이어받은 은은한 몽환 패드·아르페지오로 크로스페이드 · 결과 창을 닫거나 새 뽑기를 시작하면 부드럽게 페이드아웃(약 1초) · 상단 🔊 OFF면 즉시 무음' },
         { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음) · ✨ 모두 받기 버튼으로 수령 가능한 업적 보상을 보석 합계와 함께 한 번에 받기' }
       ],
@@ -6954,6 +6959,17 @@
   }
   function setBoot(on) { $('#boot').hidden = !on; }
 
+  /* ── 🌌 메인 화면 BGM — 로그인 후 메인에서만 잔잔히 재생 (소환·공개·모달에서는 덕킹) ── */
+  var bgmDuck = { modal: false, pull: false };
+  function syncMainBgm() {
+    if (!window.Sound || !window.Sound.mainBgm) return;
+    try {
+      if (!auth.user) { window.Sound.mainBgm.stop(1.2); return; }
+      if (bgmDuck.modal || bgmDuck.pull) window.Sound.mainBgm.duck(true);
+      else window.Sound.mainBgm.start();
+    } catch (e) {}
+  }
+
   function applyUser(rec) {
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
@@ -6982,6 +6998,7 @@
     if (state.totalPulls === 0 && !state.tutorialDone) {
       setTimeout(function () { startTutorial(); }, 700);
     }
+    syncMainBgm();   // 🌌 메인 화면 잔잔한 BGM 시작
   }
 
   /* ── 신규 유저 상시 뽑기 튜토리얼 ─────────────────────────────────────── */
@@ -7246,6 +7263,8 @@
     var sm = $('#summon');
     if (sm) { sm.hidden = true; sm.setAttribute('aria-hidden', 'true'); }
     document.body.style.overflow = '';
+    bgmDuck.modal = false; bgmDuck.pull = false;
+    if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.4);
     renderBanner();
     renderStatus();
     showGate();

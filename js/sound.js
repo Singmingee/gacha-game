@@ -142,6 +142,7 @@
       s.connect(c.destination);
       s.start(0);
     } catch (e) {}
+    if (wantMain && !mainBgm) mainBgmStart();
   }
   ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
@@ -741,6 +742,137 @@
     setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
   }
 
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🌌 메인 화면 BGM — 붕괴: 스타레일 로그인(Space Walk) 무드
+   *  · 느리고 몽환적인 피아노 멜로디 + 따뜻한 스트링 패드 + 아주 여린 별빛 벨
+   *  · 4마디(4.8초/마디) 무한 루프 · 볼륨은 아주 낮게(장시간 청취 기준)
+   *  · 소환·1장 공개·모달에서는 부드럽게 덕킹, 메인으로 돌아오면 복귀
+   * ===================================================================== */
+  var mainBgm = null, wantMain = false, mainDuck = false;
+  var MAIN_BAR = 4.8;                       // 한 마디 길이(초)
+  var MAIN_CHORDS = [
+    [220.00, 261.63, 329.63, 493.88],       // Am9   (A3 C4 E4 B4)
+    [174.61, 220.00, 261.63, 392.00],       // Fmaj7 (F3 A3 C4 G4)
+    [196.00, 246.94, 329.63, 392.00],       // C/E   (G3 B3 E4 G4)
+    [196.00, 293.66, 392.00, 440.00]        // Gadd9 (G3 D4 G4 A4)
+  ];
+  var MAIN_MELODY = [
+    [[659.25, 0.05, 2.6], [587.33, 1.25, 2.4], [523.25, 2.45, 2.6], [493.88, 3.45, 1.6]],
+    [[440.00, 0.25, 2.8], [523.25, 1.45, 2.2], [587.33, 2.65, 2.0], [659.25, 3.65, 1.4]],
+    [[783.99, 0.10, 2.7], [659.25, 1.35, 2.2], [587.33, 2.55, 2.4], [523.25, 3.60, 1.5]],
+    [[493.88, 0.25, 2.6], [587.33, 1.45, 2.2], [659.25, 2.55, 2.2], [783.99, 3.55, 1.8]]
+  ];
+
+  /* 피아노 한 음 — 삼각파 본체 + 살짝 높은 사인 배음, 긴 감쇠 */
+  function pianoNote(bus, t, f, v, dur) {
+    tone({ t: t, f: f, dur: dur, gain: v, type: 'triangle', attack: 0.004, hold: 0.06, release: dur * 0.92, lp: 3400, wet: 0.55, bus: bus });
+    tone({ t: t, f: f * 2.01, dur: dur * 0.7, gain: v * 0.22, type: 'sine', attack: 0.003, hold: 0.02, release: dur * 0.6, wet: 0.45, bus: bus });
+  }
+
+  function MainBgm() {
+    var self = this;
+    this.ended = false;
+    this.t0 = ctx.currentTime;
+    this.bar = 0;
+    this.nextAt = 600;                      // 0.6초 뒤 첫 마디
+    this.level = 1;                         // 덕킹 레벨 (1 = 정상)
+    this.gainNode = gainNode(0);
+    this.gainNode.connect(musicBus);
+    this.timer = setInterval(function () { self.tick(); }, 200);
+    this.tick();
+  }
+
+  MainBgm.prototype.tick = function () {
+    if (!ctx || this.ended) return;
+    var nowMs = (ctx.currentTime - this.t0) * 1000;
+    var horizon = nowMs + 1800;
+    while (!this.ended && this.nextAt < horizon) {
+      try { this.schedule(this.nextAt); } catch (e) {}
+      this.nextAt += MAIN_BAR * 1000;
+    }
+  };
+
+  MainBgm.prototype.schedule = function (ms) {
+    var bus = this.gainNode;
+    var t = this.t0 + ms / 1000;
+    var ci = this.bar % MAIN_CHORDS.length;
+    var ch = MAIN_CHORDS[ci];
+    var self = this;
+
+    /* ① 따뜻한 스트링 패드 */
+    pad(t, [ch[1], ch[2], ch[3]], MAIN_BAR + 1.0, 0.075,
+      { attack: 2.1, hold: 2.0, release: 2.4, lp: 860, lp2: 1500, wet: 0.7, bus: bus });
+    /* ② 낮은 피아노 베이스 — 마디의 바닥 */
+    pianoNote(bus, t + 0.04, ch[0] / 2, 0.05, 3.6);
+    /* ③ 몽환적인 피아노 멜로디 */
+    MAIN_MELODY[ci].forEach(function (n) { pianoNote(bus, t + n[1], n[0], 0.042, n[2]); });
+    /* ④ 별빛 벨 아르페지오 — 마디 후반에 아주 여리게 */
+    [1479.98, 1760.00, 1975.53].forEach(function (f, i) {
+      bell(t + 2.1 + i * 0.42, f, 0.011, 2.4, { ratio: 2.01, index: 0.9, bus: bus });
+    });
+    /* ⑤ 가끔 멀리 스치는 바람 */
+    if (self.bar % 2 === 1) {
+      noise({ t: t + 1.4, dur: 3.0, gain: 0.008, filter: 'highpass', f: 4800, attack: 1.2, hold: 0.5, release: 2.2, wet: 0.75, bus: bus });
+    }
+    this.bar++;
+  };
+
+  function mainBgmStart() {
+    wantMain = true;
+    if (muted) return null;
+    if (!ensure()) return null;
+    if (!unlocked) return null;             // 첫 제스처 전 — unlock()에서 시작
+    if (mainBgm) {                       // 이미 재생 중이면 덕킹만 해제
+      mainBgmRamp(1, 0.9);
+      return mainBgm;
+    }
+    try {
+      mainBgm = new MainBgm();
+      var g = mainBgm.gainNode.gain;
+      g.setValueAtTime(0.0001, ctx.currentTime);
+      g.linearRampToValueAtTime(mainDuck ? 0.06 : 1, ctx.currentTime + 3.2);   // 천천히 올라옴 (덕킹 상태면 낮게)
+    } catch (e) { mainBgm = null; }
+    return mainBgm;
+  }
+
+  function mainBgmRamp(level, fade) {
+    if (!mainBgm || !ctx) return;
+    var t = ctx.currentTime;
+    var g = mainBgm.gainNode.gain;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.linearRampToValueAtTime(Math.max(0.0001, level), t + Math.max(0.12, fade == null ? 0.8 : fade));
+    } catch (e) {}
+    mainBgm.level = level;
+  }
+
+  /** 덕킹 — 소환/1장 공개/모달에서 부드럽게 줄이고, 메인으로 돌아오면 복귀 */
+  function mainBgmDuck(on) {
+    mainDuck = !!on;
+    if (!mainBgm) { if (!on) mainBgmStart(); else wantMain = true; return; }
+    mainBgmRamp(on ? 0.06 : 1, on ? 0.7 : 1.2);
+  }
+
+  function mainBgmStop(fade) {
+    wantMain = false;
+    mainDuck = false;
+    if (!mainBgm || !ctx) { mainBgm = null; return; }
+    var a = mainBgm;
+    mainBgm = null;
+    a.ended = true;
+    if (a.timer) { clearInterval(a.timer); a.timer = null; }
+    var f = fade == null ? 1.4 : fade;
+    var t = ctx.currentTime;
+    try {
+      var g = a.gainNode.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
+    } catch (e) {}
+    setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+  }
+
   function play(fn) {
     if (muted || !unlocked) return;      // 첫 제스처 전에는 조용히 (자동재생 정책)
     if (!ensure()) return;
@@ -1085,6 +1217,8 @@
     }
     if (muted && score) { score.stop(0.3); score = null; }
     if (muted) ambienceStop(0.12);
+    if (muted) mainBgmStop(0.25);
+    else if (wantMain) { mainBgmStart(); mainBgmRamp(mainDuck ? 0.06 : 1, 1.0); }
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
   }
@@ -1139,6 +1273,14 @@
       flip: revealFlip,
       card: revealCard
     },
+    /* 🌌 메인 화면 잔잔한 BGM (스타레일 로그인 무드) */
+    mainBgm: {
+      start: function () { return mainBgmStart(); },
+      duck: function (on) { mainBgmDuck(!!on); },
+      stop: function (fade) { mainBgmStop(fade); },
+      isOn: function () { return !!mainBgm; },
+      level: function () { return mainBgm ? mainBgm.level : 0; }
+    },
     /* 🎧 1장씩 감상용 은은한 배경음 (소환 클라이맥스 여운 → 크로스페이드) */
     ambience: {
       start: function (opts) { return ambienceStart(opts); },
@@ -1160,6 +1302,8 @@
         sampleRate: ctx ? ctx.sampleRate : 0,
         summonPlaying: !!score && !score.ended,
         ambienceOn: !!amb,
+        mainBgmOn: !!mainBgm,
+        mainBgmLevel: mainBgm ? mainBgm.level : 0,
         scoreEvents: score ? score.events.length : 0
       };
     },
