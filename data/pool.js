@@ -27,7 +27,7 @@
     'C':    { grade: 'C',    color: '#4b9cff', color2: '#2350b8', glow: 'rgba(75,156,255,.5)',   holo: false, label: '중급' },
     'B':    { grade: 'B',    color: '#7b6cff', color2: '#3f2fa8', glow: 'rgba(123,108,255,.5)',  holo: false, label: '상급' },
     'A':    { grade: 'A',    color: '#c061ff', color2: '#6d21b0', glow: 'rgba(192,97,255,.55)',  holo: false, label: '특급' },
-    'S':    { grade: 'S',    color: '#ff77c8', color2: '#b02a7c', glow: 'rgba(255,119,200,.6)',  holo: true,  label: '초월' },
+    'S':    { grade: 'S',    color: '#ff5f6d', color2: '#8f1f2c', glow: 'rgba(255,95,109,.6)',   holo: true,  label: '초월' },
     'SS':   { grade: 'SS',   color: '#ffa93d', color2: '#b5600a', glow: 'rgba(255,169,61,.65)',  holo: true,  label: '각성' },
     'SSS':  { grade: 'SSS',  color: '#ffe37a', color2: '#c79a17', glow: 'rgba(255,227,122,.75)', holo: true,  label: '전설' },
     'SSS+': { grade: 'SSS+', color: '#ff6fb5', color2: '#ffd166', glow: 'rgba(255,143,199,.9)',  holo: true,  label: '신화' }

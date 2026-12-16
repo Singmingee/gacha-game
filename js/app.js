@@ -700,6 +700,7 @@
   }
   function closeModal() {
     modalRoot.hidden = true;
+    modalBody.innerHTML = '';
     currentModal = null;
     document.body.style.overflow = '';
   }
