@@ -3960,7 +3960,19 @@
     },
     reset: function () { state = E.createState(); saveState(); renderStatus(); },
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
-    stats: function () { return E.computeStats(state); }
+    stats: function () { return E.computeStats(state); },
+    battle: Battle,
+    summon: Summon,
+    showResults: function (list) { if (list && list.length) showResults(list); },
+    fakeResults: function (grades) {
+      var out = [];
+      (grades || []).forEach(function (g, i) {
+        var pool = E.BY_GRADE[g] || [];
+        var c = pool[i % Math.max(1, pool.length)] || E.POOL[0];
+        out.push({ card: c, cardId: c.id, name: c.name, title: c.title, grade: g, featured: false, guaranteed: false, banner: 'pickup', fromPity: false, cycle: 1, isNew: false, index: (state.totalPulls || 0) + i + 1, t: Date.now() });
+      });
+      showResults(out);
+    }
   };
 
   /** 화면 안에서 엔진 불변식 검증 (도구: tools/simulate.js 와 같은 검사) */
