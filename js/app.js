@@ -4304,6 +4304,7 @@
     hmBgId: function () {
       var id = state.holdemBgCardId;
       if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
+      if (E.BY_ID[id].mediaType === 'video') return '';      // 영상 카드는 홀덤 카드 배경에 쓸 수 없어요
       return id;
     },
     hmBgCard: function (id) {
@@ -4312,7 +4313,7 @@
     },
     hmBgCards: function () {
       var owned = state.owned || {};
-      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id]; })
+      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id] && c.mediaType !== 'video'; })
         .sort(function (a, b) {
           var d = rank(b.grade) - rank(a.grade);
           return d || String(a.name).localeCompare(String(b.name), 'ko');
