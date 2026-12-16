@@ -2225,3 +2225,35 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   .pn-card > summary { flex-wrap: wrap; row-gap: 4px; }
   .pn-list li span { font-size: 11px; }
 }
+
+/* ── 📋 패치노트 — 관리자 편집 UI ─────────────────────────────────────── */
+.pn-head-right { display: inline-flex; align-items: center; gap: 8px; }
+.pn-head span.pn-sub { font-size: 11.5px; color: var(--dim); }
+.pn-edit-btn { padding: 5px 10px; border-radius: 999px; font-size: 11px; }
+.pn-edit-card {
+  padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(139,125,255,.1), rgba(255,255,255,.02));
+  margin-bottom: 10px;
+}
+.pn-edit-row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 6px; }
+.pn-edit-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--dim); }
+.pn-edit-row label.grow { flex: 1 1 220px; }
+.pn-in {
+  width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+  background: rgba(8,10,22,.72); color: var(--text); font-family: inherit; font-size: 12px; line-height: 1.5;
+}
+.pn-in:focus { outline: none; border-color: var(--line-2); box-shadow: 0 0 0 2px rgba(139,125,255,.18); }
+.pn-in-tag { width: 108px; }
+.pn-edit-item { padding: 8px; border-radius: 10px; border: 1px dashed rgba(150,170,255,.2); margin-bottom: 6px; }
+.pn-edit-item .pn-in { flex: 1 1 180px; width: auto; }
+.pn-edit-item .pn-textarea { flex: 1 1 100%; width: 100%; resize: vertical; min-height: 46px; }
+.pn-edit-row .pn-edit-item { flex: 1 1 100%; }
+.pn-ico { padding: 6px 9px; min-width: 30px; }
+.pn-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.pn-help { margin: 8px 0 10px; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.pn-help code, .codes-note code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; padding: 1px 5px; border-radius: 5px; background: rgba(139,125,255,.16); color: #e4dcff; }
+.pn-text-edit {
+  width: 100%; min-height: 320px; resize: vertical; margin-bottom: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.65;
+}
+.privacy-pn-tip { font-size: 11px; color: var(--dim); margin-top: 8px; }

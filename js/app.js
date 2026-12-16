@@ -2078,6 +2078,8 @@
     if (cardEditBtn) cardEditBtn.hidden = !owner;
     var adminBtn = $('#btnAdmin');
     if (adminBtn) adminBtn.hidden = !owner;
+    var patchEditBtn = $('#btnPatchEdit');
+    if (patchEditBtn) patchEditBtn.hidden = !owner;
   }
 
   function gradeSummaryHTML(st) {
@@ -3492,6 +3494,9 @@
   var pickupSource = null;
   var customSource = null;
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
+  var patchNotesData = null;    // /gacha/config/patchNotes (null 이면 코드 기본값)
+  var pnDraft = null;           // 관리자 편집 중인 패치노트 사본
+  var pnMode = 'form';          // 관리자 편집 모드: 'form' | 'text'
   var adminTab = 'cards';
   var VIDEO_MAX_BYTES = 3 * 1024 * 1024;   // 동영상 DataURL 직접 저장은 3MB 이하만
 
@@ -3657,31 +3662,113 @@
     } catch (e) { customSource = null; }
   }
 
-  /* ── 현재 픽업 설정 (/gacha/config/pickupCardId) ── */
+  /* ── 현재 픽업 설정 (/gacha/config/pickupCardId) + 📋 패치노트 (/gacha/config/patchNotes) ── */
   function applyPickupConfig(id) {
     pickupId = (typeof id === 'string' && CARD_DEFAULTS[id]) ? id : null;
     refreshPool();
   }
 
+  /* ── 📋 패치노트 — 저장된 커스텀(/gacha/config/patchNotes)이 없으면 코드 기본값 표시 ── */
+  var DEFAULT_PATCH_NOTES = [
+    {
+      tag: '최신 패치',
+      title: '⚖️ 카드 배틀 밸런스 · 🃏 원카드 · 🎨 스킨 · 🌟 SSS+ 영상',
+      items: [
+        { title: '⚖️ 카드 배틀 밸런스 패치', text: '🛡️ 막기 피해 경감 하향(일반 50% · 강공격 60% 감소) + 연속 막기 불가(1턴 쿨다운) · ⚡ 기(SP) 충전 속도 축소(공격 +14 · 막기 +10 · 완벽 방어 카운터 +8) & 필살기 배율 조정(×2.25) · 난이도 대폭 상향(⚡ 어려움 = 엔드게임 보스)' },
+        { title: '🃏 원카드 미니게임 추가', text: '🤖 AI · 🌐 반경 5km 온라인 대결(2인 +50💎 / 3인 +100💎 / 4인 +200💎) · 카드 내기/가져오기 애니메이션 · 내 뽑기 카드 배경 커스텀 스킨' },
+        { title: '🎨 원카드 상대방 스킨 표시', text: '상대가 장착한 카드 스킨을 상대 손패 뒷면·상대가 낸 중앙 카드·좌석 썸네일·버림 더미·비행 카드까지 그대로 표시 · 온라인 스킨 동기화 · AI도 랜덤 스킨 장착' },
+        { title: '🌟 SSS+ 시작 전조 & 영상 카드', text: 'SSS+ 당첨 시 0초부터 황금·무지개 균열 전조 · SSS+ 영상 카드 추가' },
+        { title: '📋 패치노트 & ✏️ 관리자 직접 편집', text: '뽑기 배너와 최근 획득 사이에 패치노트 패널 추가 · Singmingee 계정 전용 ✏️ 편집(버전·항목 추가/수정/삭제 · 텍스트 일괄 편집) · 저장 즉시 모든 사용자 화면에 반영' }
+      ]
+    },
+    {
+      tag: '이전 업데이트',
+      title: '🌠 소환 & 공개 개편 · 🌌 상시(픽뚫) & 초보 혜택',
+      items: [
+        { title: '🌠 소환 & 공개 개편', text: '9초 속도감 연출 + 막바지 터치 오픈 · 상시 오로라 연출 차별화 · SSS+ 뒷면 떨림 → 3D 반전 공개' },
+        { title: '🌌 상시(픽뚫) & 초보 혜택', text: '픽뚫 SSS+ 6종 추가(상시 미스터리 글씨 프리뷰) · 신규 상시 티켓 30장(초보 7장 할인 · 50뽑 천장) · 6단계 전체 기능 가이드 투어' }
+      ]
+    }
+  ];
+
+  /** 어떤 형태(배열/객체)로 저장돼 있어도 안전하게 정리 — 비었거나 잘못됐으면 null */
+  function normalizePatchNotes(raw) {
+    var arr = [];
+    if (Array.isArray(raw)) arr = raw;
+    else if (raw && typeof raw === 'object') {
+      arr = Object.keys(raw).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); }).map(function (k) { return raw[k]; });
+    }
+    var out = [];
+    arr.forEach(function (v) {
+      if (!v || typeof v !== 'object' || out.length >= 6) return;
+      var list = Array.isArray(v.items) ? v.items : (v.items && typeof v.items === 'object' ? Object.keys(v.items).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); }).map(function (k) { return v.items[k]; }) : []);
+      var items = [];
+      list.forEach(function (it) {
+        if (!it || typeof it !== 'object' || items.length >= 12) return;
+        var t = String(it.title == null ? '' : it.title).trim().slice(0, 80);
+        var x = String(it.text == null ? '' : it.text).trim().slice(0, 400);
+        if (!t && !x) return;
+        items.push({ title: t, text: x });
+      });
+      var title = String(v.title == null ? '' : v.title).trim().slice(0, 140);
+      var tag = String(v.tag == null ? '' : v.tag).trim().slice(0, 24);
+      if (!title && !items.length) return;
+      out.push({ tag: tag, title: title, items: items });
+    });
+    return out.length ? out : null;
+  }
+
+  function getPatchNotes() {
+    return normalizePatchNotes(patchNotesData) || DEFAULT_PATCH_NOTES;
+  }
+
+  function pnClone(list) { return JSON.parse(JSON.stringify(list || [])); }
+
+  /** 패치노트 패널 다시 그리기 (기본값 또는 관리자 저장본) */
+  function renderPatchNotes() {
+    var host = $('#pnList');
+    if (!host) return;
+    var list = getPatchNotes();
+    host.innerHTML = list.map(function (v, i) {
+      var latest = i === 0;
+      var tag = String(v.tag || '').trim();
+      var items = (v.items || []).map(function (it) {
+        return '<li><b>' + esc(it.title || '') + '</b>' + (it.text ? '<span>' + esc(it.text) + '</span>' : '') + '</li>';
+      }).join('');
+      return '<details class="pn-card' + (latest ? ' pn-latest' : '') + '" open>' +
+        '<summary>' +
+          (tag ? '<span class="pn-tag' + (latest ? ' latest' : '') + '">' + esc(tag) + '</span>' : '') +
+          '<b>' + esc(v.title || '') + '</b>' +
+          '<i class="pn-chev" aria-hidden="true">▾</i>' +
+        '</summary>' +
+        (items ? '<ul class="pn-list">' + items + '</ul>' : '') +
+      '</details>';
+    }).join('');
+    var eb = $('#btnPatchEdit');
+    if (eb) eb.hidden = !isOwner();
+  }
+
+  function applyPatchNotes(raw) {
+    patchNotesData = raw || null;
+    renderPatchNotes();
+  }
+
   function loadCardConfig() {
     return FB.get('/config').then(function (cfg) {
       applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
+      applyPatchNotes(cfg ? cfg.patchNotes : null);
       return cfg;
     }, function () { return null; });
   }
 
+  /* /gacha/config 전체를 SSE 구독 — pickupCardId·patchNotes 가 바뀌면 모든 화면에 즉시 반영 */
   function subscribePickupConfig() {
     if (!window.EventSource || pickupSource) return;
     try {
-      pickupSource = new EventSource(FB.BASE + '/config/pickupCardId.json');
-      var onEv = function (ev) {
-        var msg;
-        try { msg = JSON.parse(ev.data); } catch (e) { return; }
-        if (!msg) return;
-        applyPickupConfig(typeof msg.data === 'string' ? msg.data : null);
-      };
-      pickupSource.addEventListener('put', onEv);
-      pickupSource.addEventListener('patch', onEv);
+      pickupSource = new EventSource(FB.BASE + '/config.json');
+      var reload = function () { loadCardConfig(); };
+      pickupSource.addEventListener('put', reload);
+      pickupSource.addEventListener('patch', reload);
     } catch (e) { pickupSource = null; }
   }
 
@@ -3698,6 +3785,7 @@
     if (!isOwner()) { toast('관리자 편집은 Singmingee 계정 전용이에요.', 'warn'); return; }
     adminTab = tab || 'cards';
     if (adminTab === 'codes') codesCache = null;
+    if (adminTab === 'patchnotes') { pnDraft = null; pnMode = 'form'; }
     openModal('admin', '👑 관리자 편집', renderAdmin);
   }
 
@@ -3710,6 +3798,7 @@
       ['cards', '👑', '카드 편집'],
       ['pickup', '⭐', '현재 픽업'],
       ['add', '➕', '새 카드 추가'],
+      ['patchnotes', '📋', '패치노트'],
       ['codes', '🎟️', '충전 코드']
     ];
     body.innerHTML =
@@ -3731,6 +3820,7 @@
     if (adminTab === 'codes') renderCodes(box);
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
+    else if (adminTab === 'patchnotes') renderPatchNotesTab(box);
     else renderCardEdit(box);
   }
 
@@ -4232,6 +4322,184 @@
     });
   }
 
+  /* ── 탭 4: 📋 패치노트 편집 (/gacha/config/patchNotes) ── */
+  function notesToText(list) {
+    return (list || []).map(function (v) {
+      var head = '### [' + (v.tag || '') + '] ' + (v.title || '');
+      var lines = (v.items || []).map(function (it) { return '- ' + (it.title || '') + ' :: ' + (it.text || ''); });
+      return [head].concat(lines).join('\n');
+    }).join('\n\n');
+  }
+
+  function textToNotes(txt) {
+    var out = [];
+    String(txt || '').split(/\r?\n/).forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      if (line.charAt(0) === '#') {
+        var m = /^#+\s*(?:\[([^\]]*)\])?\s*(.*)$/.exec(line) || [];
+        out.push({ tag: String(m[1] || '').trim(), title: String(m[2] || '').trim(), items: [] });
+        return;
+      }
+      if (!out.length) out.push({ tag: '', title: '', items: [] });
+      var cur = out[out.length - 1];
+      if (line.charAt(0) === '-' || line.charAt(0) === '*') {
+        var body = line.replace(/^[-*]\s*/, '');
+        var k = body.indexOf('::');
+        if (k >= 0) cur.items.push({ title: body.slice(0, k).trim(), text: body.slice(k + 2).trim() });
+        else cur.items.push({ title: body.trim(), text: '' });
+        return;
+      }
+      if (cur.items.length) {
+        var last = cur.items[cur.items.length - 1];
+        last.text = (last.text ? last.text + ' ' : '') + line;
+      }
+    });
+    return out;
+  }
+
+  function pnSyncFromDom(box) {
+    if (!box || !pnDraft || pnMode !== 'form') return;
+    $$('.pn-in', box).forEach(function (el) {
+      var vi = +el.dataset.vi, f = el.dataset.f;
+      if (!pnDraft[vi]) return;
+      if (f === 'tag' || f === 'title') { pnDraft[vi][f] = el.value; return; }
+      var ii = +el.dataset.ii;
+      if (pnDraft[vi].items && pnDraft[vi].items[ii]) {
+        if (f === 'ititle') pnDraft[vi].items[ii].title = el.value;
+        else if (f === 'itext') pnDraft[vi].items[ii].text = el.value;
+      }
+    });
+  }
+
+  function renderPatchNotesTab(box) {
+    if (!pnDraft) { pnDraft = pnClone(getPatchNotes()); pnMode = 'form'; }
+    var hasCustom = !!normalizePatchNotes(patchNotesData);
+    var forms = '';
+    if (pnMode === 'text') {
+      forms =
+        '<p class="pn-help">텍스트로 한 번에 편집할 수 있어요. <code>### [태그] 버전 제목</code> 줄로 버전을 시작하고, <code>- 항목 제목 :: 설명</code> 줄로 항목을 추가하세요. 빈 줄은 무시돼요.</p>' +
+        '<textarea class="pn-in pn-text-edit" id="pnTextArea" spellcheck="false" aria-label="패치노트 텍스트 편집">' + esc(notesToText(pnDraft)) + '</textarea>';
+    } else {
+      forms = '<div id="pnForms">' + pnDraft.map(function (v, vi) {
+        return '<div class="pn-edit-card" data-vi="' + vi + '">' +
+          '<div class="pn-edit-row">' +
+            '<label>태그<input class="pn-in pn-in-tag" data-f="tag" data-vi="' + vi + '" maxlength="24" value="' + esc(v.tag || '') + '" placeholder="최신 패치" /></label>' +
+            '<label class="grow">버전 제목<input class="pn-in" data-f="title" data-vi="' + vi + '" maxlength="140" value="' + esc(v.title || '') + '" placeholder="이번 업데이트 한 줄 요약" /></label>' +
+            '<button class="ghost-btn sm" type="button" data-pn="delver" data-vi="' + vi + '" title="이 버전 삭제">🗑 버전 삭제</button>' +
+          '</div>' +
+          (v.items || []).map(function (it, ii) {
+            return '<div class="pn-edit-item">' +
+              '<div class="pn-edit-row">' +
+                '<input class="pn-in" data-f="ititle" data-vi="' + vi + '" data-ii="' + ii + '" maxlength="80" value="' + esc(it.title || '') + '" placeholder="항목 제목 (예: ⚖️ 카드 배틀 밸런스 패치)" />' +
+                '<button class="ghost-btn sm pn-ico" type="button" data-pn="up" data-vi="' + vi + '" data-ii="' + ii + '" title="위로"' + (ii === 0 ? ' disabled' : '') + '>↑</button>' +
+                '<button class="ghost-btn sm pn-ico" type="button" data-pn="down" data-vi="' + vi + '" data-ii="' + ii + '" title="아래로"' + (ii === (v.items || []).length - 1 ? ' disabled' : '') + '>↓</button>' +
+                '<button class="ghost-btn sm pn-ico" type="button" data-pn="delitem" data-vi="' + vi + '" data-ii="' + ii + '" title="항목 삭제">✕</button>' +
+              '</div>' +
+              '<textarea class="pn-in pn-textarea" rows="2" maxlength="400" data-f="itext" data-vi="' + vi + '" data-ii="' + ii + '" placeholder="설명">' + esc(it.text || '') + '</textarea>' +
+            '</div>';
+          }).join('') +
+          '<button class="ghost-btn sm" type="button" data-pn="additem" data-vi="' + vi + '">+ 항목 추가</button>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<button class="solid-btn sm" type="button" id="btnPnAddVer">+ 새 버전 추가</button>';
+    }
+    box.innerHTML =
+      '<div class="codes-note">홈 화면 <b>📋 패치노트</b>에 보이는 내용을 편집합니다. 저장하면 Firebase <code>/gacha/config/patchNotes</code>에 저장되어 <b>모든 사용자 화면</b>의 패치노트가 즉시 바뀌어요. 저장된 내용이 없으면 코드 기본 패치노트가 보여요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      forms +
+      '<p class="social-msg" id="pnMsg"></p>' +
+      '<div class="pn-edit-actions">' +
+        '<button class="solid-btn" type="button" id="btnPnSave">💾 패치노트 저장</button>' +
+        '<button class="ghost-btn" type="button" id="btnPnMode">' + (pnMode === 'text' ? '📋 표 편집으로 돌아가기' : '📝 텍스트로 한 번에 편집') + '</button>' +
+        '<button class="ghost-btn" type="button" id="btnPnReset"' + (hasCustom ? '' : ' disabled') + '>↩️ 기본값으로 초기화</button>' +
+      '</div>';
+    var msgEl = $('#pnMsg', box);
+
+    if (pnMode === 'form') {
+      $$('.pn-in', box).forEach(function (el) {
+        el.addEventListener('input', function () {
+          var vi = +el.dataset.vi, f = el.dataset.f;
+          if (!pnDraft[vi]) return;
+          if (f === 'tag' || f === 'title') pnDraft[vi][f] = el.value;
+          else {
+            var ii = +el.dataset.ii;
+            if (pnDraft[vi].items[ii]) {
+              if (f === 'ititle') pnDraft[vi].items[ii].title = el.value;
+              else if (f === 'itext') pnDraft[vi].items[ii].text = el.value;
+            }
+          }
+        });
+      });
+      $$('[data-pn]', box).forEach(function (b) {
+        b.addEventListener('click', function () {
+          pnSyncFromDom(box);
+          var vi = +b.dataset.vi, ii = +b.dataset.ii, kind = b.dataset.pn, v = pnDraft[vi];
+          if (kind === 'delver') pnDraft.splice(vi, 1);
+          else if (!v) return;
+          else if (kind === 'additem') v.items.push({ title: '', text: '' });
+          else if (kind === 'delitem') v.items.splice(ii, 1);
+          else if (kind === 'up' && ii > 0) { var a = v.items[ii - 1]; v.items[ii - 1] = v.items[ii]; v.items[ii] = a; }
+          else if (kind === 'down' && ii < v.items.length - 1) { var c = v.items[ii + 1]; v.items[ii + 1] = v.items[ii]; v.items[ii] = c; }
+          refreshAdminKeepScroll();
+        });
+      });
+      var addVer = $('#btnPnAddVer', box);
+      if (addVer) addVer.addEventListener('click', function () {
+        pnSyncFromDom(box);
+        pnDraft.push({ tag: pnDraft.length ? '업데이트' : '최신 패치', title: '', items: [{ title: '', text: '' }] });
+        refreshAdminKeepScroll();
+      });
+    } else {
+      var ta = $('#pnTextArea', box);
+      if (ta) ta.addEventListener('input', function () { pnDraft = textToNotes(ta.value); });
+    }
+
+    $('#btnPnMode', box).addEventListener('click', function () {
+      if (pnMode === 'text') {
+        pnDraft = textToNotes($('#pnTextArea', box).value);
+        pnMode = 'form';
+      } else {
+        pnSyncFromDom(box);
+        pnMode = 'text';
+      }
+      refreshAdminKeepScroll();
+    });
+
+    $('#btnPnSave', box).addEventListener('click', function () {
+      if (pnMode === 'text') pnDraft = textToNotes($('#pnTextArea', box).value);
+      else pnSyncFromDom(box);
+      var clean = normalizePatchNotes(pnDraft);
+      if (!clean) { msgEl.textContent = '저장할 내용이 없어요. 버전을 1개 이상, 항목 제목이나 설명을 입력해 주세요.'; return; }
+      msgEl.textContent = '저장 중…';
+      FB.put('/config/patchNotes', clean).then(function () {
+        patchNotesData = clean;
+        pnDraft = pnClone(clean);
+        renderPatchNotes();
+        refreshAdminKeepScroll();
+        var m2 = $('#pnMsg'); if (m2) m2.textContent = '✅ 저장 완료 · 모든 사용자 화면에 즉시 반영됐어요.';
+        toast('📋 패치노트를 저장했어요. 모든 사용자 화면에 즉시 반영됩니다.', 'gold');
+      }, function () {
+        var m2 = $('#pnMsg'); if (m2) m2.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    });
+
+    $('#btnPnReset', box).addEventListener('click', function () {
+      if (!window.confirm('저장된 패치노트를 지우고 코드 기본값으로 되돌릴까요?')) return;
+      msgEl.textContent = '초기화 중…';
+      FB.del('/config/patchNotes').then(function () {
+        patchNotesData = null;
+        pnDraft = pnClone(DEFAULT_PATCH_NOTES);
+        pnMode = 'form';
+        renderPatchNotes();
+        refreshAdminKeepScroll();
+        var m2 = $('#pnMsg'); if (m2) m2.textContent = '↩️ 기본값으로 초기화됐어요.';
+        toast('↩️ 패치노트를 기본값으로 되돌렸어요.', 'gold');
+      }, function () {
+        var m2 = $('#pnMsg'); if (m2) m2.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    });
+  }
+
   /* ── 이벤트 연결 ─────────────────────────────────────────────────────── */
   function bind() {
     $('#btnPull1').addEventListener('click', function () { doPull(1); });
@@ -4252,6 +4520,8 @@
     $('#btnCodes').addEventListener('click', function () { openAdmin('codes'); });
     $('#btnCardEdit').addEventListener('click', function () { openAdmin('cards'); });
     $('#btnAdmin').addEventListener('click', function () { openAdmin('cards'); });
+    var patchEditBtn = $('#btnPatchEdit');
+    if (patchEditBtn) patchEditBtn.addEventListener('click', function () { openAdmin('patchnotes'); });
     $('#btnExchange').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       openModal('exchange', '🎫 보석 → 티켓 교환', renderExchange);
@@ -4789,6 +5059,7 @@
   /* ── 시작 ────────────────────────────────────────────────────────────── */
   renderBanner();
   renderStatus();
+  renderPatchNotes();
   bind();
   setBanner(curBanner);
   bindAuth();
