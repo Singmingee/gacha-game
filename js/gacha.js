@@ -15,10 +15,21 @@
   var ORDER = global.GRADE_ORDER;
 
   var BY_ID = {};
-  POOL.forEach(function (c) { BY_ID[c.id] = c; });
-
   var BY_GRADE = {};
-  ORDER.forEach(function (g) { BY_GRADE[g] = POOL.filter(function (c) { return c.grade === g; }); });
+
+  /* 카드 풀 인덱스 재구축 (관리자 카드 편집으로 등급/이름이 바뀌면 호출) */
+  function rebuild() {
+    BY_ID = {};
+    POOL.forEach(function (c) { BY_ID[c.id] = c; });
+    BY_GRADE = {};
+    ORDER.forEach(function (g) { BY_GRADE[g] = POOL.filter(function (c) { return c.grade === g; }); });
+    if (global.GachaEngine) {
+      global.GachaEngine.BY_ID = BY_ID;
+      global.GachaEngine.BY_GRADE = BY_GRADE;
+    }
+    return true;
+  }
+  rebuild();
 
   var BASE = {};
   RATES.forEach(function (r) { BASE[r.grade] = r.rate; });
@@ -62,6 +73,7 @@
       sssPlus: [],             // SSS+ 획득 기록
       history: [],             // 최근 뽑기 기록 (최대 400)
       representative: null,    // 대표(최고) 자랑 아이템 카드 id — null 이면 자동으로 최고 등급 보유 카드
+      redeemedCodes: {},       // 사용한 충전 코드 { CODE: { t, tickets, gems } }
       charges: 0,              // 무료 충전 횟수
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
         sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
@@ -86,6 +98,7 @@
     if (!Array.isArray(state.history)) state.history = [];
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
+    if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     if (!state.agg || typeof state.agg !== 'object') {
       var a = { sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0, offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0 };
       (state.sssPlus || []).forEach(function (e) {
@@ -105,7 +118,13 @@
   /* ── 뽑기 ────────────────────────────────────────────────────────────── */
 
   function pickFrom(list, rng) {
+    if (!list || !list.length) return null;
     return list[Math.floor(rng() * list.length) % list.length];
+  }
+  /* 등급에 카드가 없으면(관리자 편집 등) 전체 풀에서 안전하게 선택 */
+  function gradeList(grade) {
+    var list = BY_GRADE[grade];
+    return (list && list.length) ? list : POOL;
   }
 
   function rollGrade(pity, rng) {
@@ -143,26 +162,27 @@
     var card, featured = false, guaranteedUsed = false;
 
     if (grade === 'SSS+') {
+      var spList = gradeList('SSS+');
       if (state.guaranteed) {
         // 확천 : 무조건 픽업
         guaranteedUsed = true;
         featured = true;
-        var pick = BY_GRADE['SSS+'].filter(function (c) { return c.featured; });
-        card = pickFrom(pick.length ? pick : BY_GRADE['SSS+'], rng);
+        var pick = spList.filter(function (c) { return c.featured; });
+        card = pickFrom(pick.length ? pick : spList, rng);
       } else if (rng() < CFG.fiftyFifty) {
         // 반천장 승리 : 픽업
         featured = true;
-        var win = BY_GRADE['SSS+'].filter(function (c) { return c.featured; });
-        card = pickFrom(win.length ? win : BY_GRADE['SSS+'], rng);
+        var win = spList.filter(function (c) { return c.featured; });
+        card = pickFrom(win.length ? win : spList, rng);
       } else {
         // 픽뚫 : 상시 SSS+ → 다음은 확천
-        var off = BY_GRADE['SSS+'].filter(function (c) { return !c.featured; });
-        card = pickFrom(off.length ? off : BY_GRADE['SSS+'], rng);
+        var off = spList.filter(function (c) { return !c.featured; });
+        card = pickFrom(off.length ? off : spList, rng);
         state.guaranteed = true;
       }
       if (featured) state.guaranteed = false;      // 픽업 획득 → 확천 해제
     } else {
-      card = pickFrom(BY_GRADE[grade], rng);
+      card = pickFrom(gradeList(grade), rng);
     }
 
     // 보유/도감
@@ -329,6 +349,7 @@
     ORDER: ORDER,
     createState: createState,
     normalize: normalize,
+    rebuild: rebuild,
     sssPlusRate: sssPlusRate,
     rateTable: rateTable,
     rollGrade: rollGrade,

@@ -103,6 +103,13 @@
     return del('/brags/' + enc(key) + '/' + enc(type) + '/' + enc(uid));
   }
 
+  /* ── codes (충전 코드) ── */
+  function loadCodes() { return get('/codes'); }
+  function loadCode(code) { return get('/codes/' + enc(code)); }
+  function saveCode(code, rec) { return put('/codes/' + enc(code), rec); }
+  function patchCode(code, obj) { return patch('/codes/' + enc(code), obj); }
+  function deleteCode(code) { return del('/codes/' + enc(code)); }
+
   window.GachaFB = {
     BASE: BASE,
     get: get, put: put, patch: patch, post: post, del: del,
@@ -111,6 +118,7 @@
     addFriend: addFriend, removeFriend: removeFriend,
     loadRequests: loadRequests, sendRequest: sendRequest, removeRequest: removeRequest,
     loadBrags: loadBrags, addBrag: addBrag, removeBrag: removeBrag,
-    setReaction: setReaction, clearReaction: clearReaction
+    setReaction: setReaction, clearReaction: clearReaction,
+    loadCodes: loadCodes, loadCode: loadCode, saveCode: saveCode, patchCode: patchCode, deleteCode: deleteCode
   };
 })();

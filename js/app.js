@@ -351,15 +351,16 @@
 
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
   function renderBanner() {
+    var featured = E.BY_ID[BANNER.featuredId] || E.BY_GRADE['SSS+'][0];
+    var title = featured ? featured.name : BANNER.title;
     var titleEl = $('#bannerTitle');
-    titleEl.textContent = BANNER.title;
-    titleEl.classList.toggle('long', BANNER.title.length > 8);
-    $('#bannerSub').textContent = BANNER.subtitle;
+    titleEl.textContent = title;
+    titleEl.classList.toggle('long', title.length > 8);
+    $('#bannerSub').textContent = featured ? (featured.title + ' — ' + featured.grade + ' PICK UP') : BANNER.subtitle;
     $('#bannerNote').textContent = BANNER.note;
     var hero = $('#heroArt');
     hero.innerHTML = '';
-    var featured = E.BY_ID[BANNER.featuredId] || E.BY_GRADE['SSS+'][0];
-    hero.appendChild(buildCard(featured, {}));
+    if (featured) hero.appendChild(buildCard(featured, {}));
   }
 
   function renderStatus() {
@@ -1078,6 +1079,30 @@
    *  내 프로필 · 대표 아이템 · 친구 · 자랑 피드 · 돈 벌기 (미니게임)
    * ══════════════════════════════════════════════════════════════════════ */
 
+  /* ── 충전 코드 ──
+   *  · Singmingee(대소문자 무시) 전용: 무료 충전 + 충전 코드 생성/관리
+   *  · 그 외 사용자: 무료 충전 대신 [🎟️ 충전 코드 입력] 버튼
+   *  · 코드는 /gacha/codes/{code} 에 저장, 사용 기록은 내 state.redeemedCodes 에 남음
+   */
+  var DEFAULT_CODES = {
+    'NEBULA-GIFT-2026': { tickets: 20, gems: 1600, label: '기본 충전 코드' }
+  };
+  var codesCache = null;
+
+  function isOwnerId(id) { return String(id || '').toLowerCase() === 'singmingee'; }
+  function isOwner() { return !!(auth.user && isOwnerId(auth.user.id)); }
+  function normCode(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
+
+  function applyRoleUI() {
+    var owner = isOwner();
+    var charge = $('#btnCharge'), codesBtn = $('#btnCodes'), redeem = $('#btnRedeem');
+    if (charge) charge.hidden = !owner;
+    if (codesBtn) codesBtn.hidden = !owner;
+    if (redeem) redeem.hidden = owner;
+    var cardEditBtn = $('#btnCardEdit');
+    if (cardEditBtn) cardEditBtn.hidden = !owner;
+  }
+
   function gradeSummaryHTML(st) {
     var s = E.computeStats(st);
     return ORDER.slice().reverse().map(function (g) {
@@ -1117,6 +1142,8 @@
             '<button class="solid-btn sm" id="btnProfileRep" type="button">📖 도감에서 대표 아이템 바꾸기</button>' +
             '<button class="ghost-btn sm" id="btnProfileFriends" type="button">👥 친구 관리</button>' +
             '<button class="ghost-btn sm" id="btnProfileBrags" type="button">🏆 자랑 피드</button>' +
+            (isOwner() ? '<button class="ghost-btn sm" id="btnProfileCodes" type="button">🎟️ 충전 코드 관리</button>' : '') +
+            (isOwner() ? '<button class="ghost-btn sm" id="btnProfileCards" type="button">👑 카드 편집</button>' : '') +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1124,6 +1151,10 @@
     $('#btnProfileRep', body).addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
     $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', '👥 친구', renderFriends); });
     $('#btnProfileBrags', body).addEventListener('click', function () { openModal('brags', '🏆 친구 자랑 피드', renderBrags); });
+    var pc = $('#btnProfileCodes', body);
+    if (pc) pc.addEventListener('click', function () { codesCache = null; openModal('codes', '🎟️ 충전 코드 관리', renderCodes); });
+    var pce = $('#btnProfileCards', body);
+    if (pce) pce.addEventListener('click', function () { openModal('cardEdit', '👑 카드 편집 (관리자)', renderCardEdit); });
   }
 
   /* ── 친구 (목록 · 추가 · 받은/보낸 요청) ── */
@@ -1535,10 +1566,413 @@
         '<div class="earn-icon">🎮</div>' +
         '<h3>돈 벌기 미니게임</h3>' +
         '<p class="earn-msg">미니게임 준비 중! 추후 재미있는 돈 벌기 미니게임이 추가될 예정입니다.</p>' +
-        '<p class="earn-sub">지금은 테스트를 위해 <b>무료 충전</b>으로 티켓과 보석을 채울 수 있어요.</p>' +
+        '<p class="earn-sub">' + (isOwner()
+          ? '지금은 테스트를 위해 <b>무료 충전</b>과 <b>충전 코드</b>로 티켓·보석을 채울 수 있어요.'
+          : '지금은 친구에게 받은 <b>충전 코드</b>로 티켓·보석을 채울 수 있어요.') + '</p>' +
         '<button class="solid-btn" id="btnEarnClose" type="button">알겠어요</button>' +
       '</div>';
     $('#btnEarnClose', body).addEventListener('click', closeModal);
+  }
+
+  /* ── 충전 코드 입력 (Singmingee 외 모든 사용자) ── */
+  function redeemCode(raw) {
+    if (!auth.user) return Promise.reject('로그인이 필요해요.');
+    var code = normCode(raw);
+    if (!code) return Promise.reject('충전 코드를 입력해 주세요.');
+    if (code.length < 4 || code.length > 32) return Promise.reject('코드 형식이 올바르지 않아요.');
+    if (state.redeemedCodes && state.redeemedCodes[code]) {
+      return Promise.reject('이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.');
+    }
+    return FB.loadCode(code).then(function (rec) {
+      return rec;
+    }, function () {
+      return { __err: true };
+    }).then(function (rec) {
+      if (rec && rec.__err) throw '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
+      var fromDb = !!rec;
+      if (!rec) {
+        if (DEFAULT_CODES[code]) rec = DEFAULT_CODES[code];
+        else throw '코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.';
+      }
+      if (rec.active === false) throw '사용이 종료된 코드예요.';
+      if (rec.usedBy && rec.usedBy[auth.user.id]) throw '이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.';
+      if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw '사용 기한이 지난 코드예요.';
+      var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
+      var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
+      if (!tickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
+      var now = Date.now();
+      state.tickets = (state.tickets || 0) + tickets;
+      state.gems = (state.gems || 0) + gems;
+      if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object') state.redeemedCodes = {};
+      state.redeemedCodes[code] = { t: now, tickets: tickets, gems: gems };
+      saveState({ immediate: true });
+      renderStatus();
+      if (fromDb) {
+        var ub = {};
+        ub[auth.user.id] = now;
+        FB.patchCode(code, { usedBy: ub }).catch(function () {});
+      }
+      return { code: code, tickets: tickets, gems: gems, label: rec.label || '' };
+    });
+  }
+
+  function renderRedeem(body) {
+    if (!auth.user) return;
+    var used = state.redeemedCodes || {};
+    var usedKeys = Object.keys(used).sort(function (a, b) { return (used[b].t || 0) - (used[a].t || 0); });
+    body.innerHTML =
+      '<div class="redeem-box">' +
+        '<div class="redeem-head">' +
+          '<span class="redeem-icon">🎟️</span>' +
+          '<div><h3>충전 코드를 입력해 주세요</h3>' +
+          '<p>친구에게 받은 충전 코드를 넣으면 <b>티켓과 보석</b>이 즉시 충전되고 계정에 저장돼요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</p></div>' +
+        '</div>' +
+        '<form class="redeem-form" id="redeemForm" novalidate>' +
+          '<input id="redeemCode" class="redeem-input" maxlength="32" placeholder="예: NEB-ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
+          '<button class="solid-btn" id="redeemBtn" type="submit">충전하기</button>' +
+        '</form>' +
+        '<p class="redeem-msg" id="redeemMsg" role="status"></p>' +
+        (usedKeys.length ? '<h3 class="sub-h">내가 사용한 코드 <span class="cnt-pill">' + usedKeys.length + '</span></h3><div class="used-list">' +
+          usedKeys.map(function (k) {
+            var u = used[k] || {};
+            return '<div class="used-item"><b>' + esc(k) + '</b><span>🎫 +' + fmt(u.tickets) + ' · 💎 +' + fmt(u.gems) + '</span><i>' + esc(fmtAgo(u.t)) + '</i></div>';
+          }).join('') + '</div>' : '') +
+      '</div>';
+    var form = $('#redeemForm', body);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var inp = $('#redeemCode', body), btn = $('#redeemBtn', body), msg = $('#redeemMsg', body);
+      msg.className = 'redeem-msg';
+      msg.textContent = '';
+      btn.disabled = true;
+      redeemCode(inp.value).then(function (r) {
+        btn.disabled = false;
+        toast('🎟️ 충전 완료! 🎫 +' + fmt(r.tickets) + ' · 💎 +' + fmt(r.gems), 'gold');
+        refreshModal();
+      }, function (err) {
+        btn.disabled = false;
+        msg.className = 'redeem-msg err';
+        msg.textContent = errText(err);
+        inp.focus();
+      });
+    });
+  }
+
+  /* ── 충전 코드 관리 (Singmingee 전용) ── */
+  function loadCodes(force) {
+    if (codesCache && !force) return Promise.resolve(codesCache);
+    return FB.loadCodes().then(function (d) {
+      codesCache = (d && typeof d === 'object') ? d : {};
+      return codesCache;
+    });
+  }
+
+  function genCodeStr() {
+    var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var buf = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+    else for (var i = 0; i < 8; i++) buf[i] = Math.floor(Math.random() * 256);
+    var s = '';
+    for (var j = 0; j < 8; j++) s += abc[buf[j] % abc.length];
+    return 'NEB-' + s.slice(0, 4) + '-' + s.slice(4);
+  }
+
+  function renderCodes(body) {
+    if (!auth.user || !isOwner()) { body.innerHTML = '<p class="empty-note">권한이 없어요.</p>'; return; }
+    if (codesCache === null) {
+      body.innerHTML = '<p class="empty-note">충전 코드 목록을 불러오는 중…</p>';
+      loadCodes(true).catch(function () { codesCache = {}; }).then(function () {
+        if (currentModal && currentModal.id === 'codes') refreshModal();
+      });
+      return;
+    }
+    var codes = codesCache;
+    var keys = Object.keys(codes).filter(function (k) { return codes[k] && typeof codes[k] === 'object'; })
+      .sort(function (a, b) { return (codes[b].created || 0) - (codes[a].created || 0); });
+    var listHtml = keys.length ? keys.map(function (k) {
+      var c = codes[k];
+      var usedN = c.usedBy && typeof c.usedBy === 'object' ? Object.keys(c.usedBy).length : 0;
+      return '<div class="code-item' + (c.active === false ? ' is-off' : '') + '">' +
+        '<div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
+          '<span class="code-reward">🎫 ' + fmt(c.tickets) + ' · 💎 ' + fmt(c.gems) + '</span>' +
+          '<i class="code-meta">' + usedN + '명 사용' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i></div>' +
+        '<div class="code-btns">' +
+          '<button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button>' +
+          '<button class="ghost-btn sm" data-delcode="' + esc(k) + '" type="button">삭제</button>' +
+        '</div></div>';
+    }).join('') : '<p class="empty-note">아직 만든 코드가 없어요. 위에서 새 코드를 만들어 친구에게 알려 주세요!</p>';
+
+    var defKeys = Object.keys(DEFAULT_CODES);
+    var defHtml = defKeys.map(function (k) {
+      var d = DEFAULT_CODES[k];
+      return '<div class="code-item default"><div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
+        '<span class="code-reward">🎫 ' + fmt(d.tickets) + ' · 💎 ' + fmt(d.gems) + '</span>' +
+        '<i class="code-meta">' + esc(d.label || '기본 코드') + ' · 1인 1회</i></div>' +
+        '<div class="code-btns"><button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button></div></div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="codes-note">친구에게 나눠줄 <b>충전 코드</b>를 만들어요. 받은 사람은 <b>🎟️ 충전 코드 입력</b>에서 코드를 넣으면 티켓·보석을 즉시 받아요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</div>' +
+      '<form class="code-gen" id="codeGenForm" novalidate>' +
+        '<label>🎫 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
+        '<label>💎 보석 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
+        '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
+      '</form>' +
+      '<p class="social-msg" id="codeMsg"></p>' +
+      '<h3 class="sub-h">내가 만든 코드 <span class="cnt-pill">' + keys.length + '</span></h3>' +
+      '<div class="code-list">' + listHtml + '</div>' +
+      '<h3 class="sub-h">기본 코드 <span class="cnt-pill">' + defKeys.length + '</span></h3>' +
+      '<div class="code-list">' + defHtml + '</div>';
+
+    $('#codeGenForm', body).addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var tickets = Math.floor(Number($('#genTickets', body).value));
+      var gems = Math.floor(Number($('#genGems', body).value));
+      var msg = $('#codeMsg', body), btn = $('#genBtn', body);
+      msg.textContent = '';
+      if (!(tickets >= 0) || !(gems >= 0) || (tickets + gems <= 0)) { msg.textContent = '티켓과 보석을 0 이상으로 입력해 주세요. (둘 다 0은 안 돼요)'; return; }
+      if (tickets > 100000 || gems > 1000000) { msg.textContent = '한 번에 너무 큰 값이에요. (티켓 100,000 / 보석 1,000,000 이하)'; return; }
+      btn.disabled = true;
+      var code = genCodeStr();
+      var tries = 0;
+      (function create() {
+        FB.loadCode(code).then(function (existing) {
+          if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
+          var rec = { code: code, tickets: tickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+          return FB.saveCode(code, rec).then(function () {
+            codesCache = null;
+            return loadCodes(true).then(function () {
+              toast('충전 코드를 만들었어요: ' + code, 'gold');
+              refreshModal();
+            });
+          });
+        }, function () { btn.disabled = false; msg.textContent = '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'; });
+      })();
+    });
+    $$('[data-copycode]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var code = b.dataset.copycode;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(function () { toast('코드를 복사했어요: ' + code); }, function () { toast('코드: ' + code); });
+        } else toast('코드: ' + code);
+      });
+    });
+    $$('[data-delcode]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var code = b.dataset.delcode;
+        if (!window.confirm('코드 ' + code + ' 를 삭제할까요? (이미 사용한 사람의 기록은 남아요)')) return;
+        FB.deleteCode(code).then(function () {
+          if (codesCache) delete codesCache[code];
+          toast('코드를 삭제했어요.');
+          refreshModal();
+        }, function () { toast('삭제하지 못했어요.', 'warn'); });
+      });
+    });
+  }
+
+  /* ── 카드 편집 (Singmingee 전용) → /gacha/cardOverrides ── */
+  var CARD_DEFAULTS = {};
+  E.POOL.forEach(function (c) {
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured };
+  });
+  var cardOverrides = {};
+  var overridesSource = null;
+
+  function applyCardOverrides(map) {
+    cardOverrides = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    E.POOL.forEach(function (c) {
+      var d = CARD_DEFAULTS[c.id];
+      if (!d) return;
+      var o = cardOverrides[c.id];
+      if (o && typeof o === 'object' && !Array.isArray(o)) {
+        c.grade = ORDER.indexOf(o.grade) >= 0 ? o.grade : d.grade;
+        c.name = (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 30) : d.name;
+        c.title = (typeof o.title === 'string') ? o.title.trim().slice(0, 60) : d.title;
+        c.featured = (o.featured === true);
+      } else {
+        c.grade = d.grade; c.name = d.name; c.title = d.title; c.featured = d.featured;
+      }
+    });
+    if (E.rebuild) E.rebuild();
+    renderBanner();
+    renderStatus();
+    if (currentModal && ['collection', 'profile', 'stats', 'friends', 'friendProfile', 'brags'].indexOf(currentModal.id) >= 0) {
+      refreshModal();
+    }
+  }
+
+  function loadCardOverrides() {
+    return FB.get('/cardOverrides').then(function (data) {
+      applyCardOverrides(data || {});
+      return cardOverrides;
+    }, function () { return cardOverrides; });
+  }
+
+  function objSetPath(obj, path, value) {
+    var segs = String(path || '/').split('/').filter(Boolean);
+    if (!segs.length) return value;
+    var cur = obj;
+    for (var i = 0; i < segs.length - 1; i++) {
+      if (!cur[segs[i]] || typeof cur[segs[i]] !== 'object') cur[segs[i]] = {};
+      cur = cur[segs[i]];
+    }
+    if (value === null) delete cur[segs[segs.length - 1]];
+    else cur[segs[segs.length - 1]] = value;
+    return obj;
+  }
+
+  /** Firebase RTDB REST 스트리밍(SSE) — 다른 기기/사용자가 편집하면 열린 화면에도 즉시 반영 */
+  function subscribeCardOverrides() {
+    if (!window.EventSource || overridesSource) return;
+    try {
+      overridesSource = new EventSource(FB.BASE + '/cardOverrides.json');
+      var onEvent = function (ev) {
+        var msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (!msg) return;
+        var path = msg.path || '/';
+        var data = msg.data;
+        if (ev.type === 'put') {
+          if (path === '/' || path === '') {
+            applyCardOverrides(data || {});
+          } else {
+            var copyPut = JSON.parse(JSON.stringify(cardOverrides || {}));
+            objSetPath(copyPut, path, data);
+            applyCardOverrides(copyPut);
+          }
+        } else if (ev.type === 'patch') {
+          var copy = JSON.parse(JSON.stringify(cardOverrides || {}));
+          if (path === '/' || path === '') {
+            if (data && typeof data === 'object') Object.keys(data).forEach(function (k) { copy[k] = data[k]; });
+          } else {
+            Object.keys(data || {}).forEach(function (k) { objSetPath(copy, path + '/' + k, data[k]); });
+          }
+          applyCardOverrides(copy);
+        }
+      };
+      overridesSource.addEventListener('put', onEvent);
+      overridesSource.addEventListener('patch', onEvent);
+    } catch (e) { overridesSource = null; }
+  }
+
+  function renderCardEdit(body) {
+    if (!auth.user || !isOwner()) { body.innerHTML = '<p class="empty-note">권한이 없어요. Singmingee 계정 전용 기능이에요.</p>'; return; }
+    var changed = Object.keys(cardOverrides || {}).filter(function (id) { return CARD_DEFAULTS[id]; }).length;
+    var order = E.POOL.slice().sort(function (a, b) {
+      return (ORDER.indexOf(b.grade) - ORDER.indexOf(a.grade)) || a.id.localeCompare(b.id);
+    });
+    var rows = order.map(function (c) {
+      var meta = META[c.grade];
+      var isChanged = !!cardOverrides[c.id];
+      var opts = ORDER.slice().reverse().map(function (g) {
+        return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>';
+      }).join('');
+      return '<div class="ce-item' + (isChanged ? ' is-changed' : '') + '" data-ce-item="' + esc(c.id) + '" style="--g:' + meta.color + '">' +
+        '<div class="ce-thumb" data-ce-thumb="' + esc(c.id) + '"></div>' +
+        '<div class="ce-fields">' +
+          '<div class="ce-top">' +
+            '<label class="ce-f ce-f-grade">등급<select data-ce-grade="' + esc(c.id) + '">' + opts + '</select></label>' +
+            '<label class="ce-f ce-f-name">이름<input data-ce-name="' + esc(c.id) + '" maxlength="24" value="' + esc(c.name) + '" /></label>' +
+            '<label class="ce-f ce-f-feat"><input type="checkbox" data-ce-feat="' + esc(c.id) + '"' + (c.featured ? ' checked' : '') + ' /> 픽업</label>' +
+          '</div>' +
+          '<label class="ce-f ce-f-title">부제 · 설명<input data-ce-title="' + esc(c.id) + '" maxlength="48" value="' + esc(c.title) + '" /></label>' +
+          '<div class="ce-actions">' +
+            '<button class="solid-btn sm" data-ce-save="' + esc(c.id) + '" type="button">저장</button>' +
+            '<button class="ghost-btn sm" data-ce-reset="' + esc(c.id) + '" type="button"' + (isChanged ? '' : ' disabled') + '>기본값</button>' +
+            '<span class="ce-flag">' + (isChanged ? '● 변경됨 · 모든 사용자에게 적용 중' : '기본값') + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 픽업 여부</b>를 편집하는 관리자 화면이에요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>에 즉시 같은 내용이 적용돼요. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="ce-toolbar">' +
+        '<span class="ce-status">현재 편집된 카드 <b>' + changed + '</b>장 / 전체 ' + E.POOL.length + '장</span>' +
+        '<button class="ghost-btn sm" id="ceResetAll" type="button"' + (changed ? '' : ' disabled') + '>전체 기본값 복원</button>' +
+      '</div>' +
+      '<p class="social-msg" id="ceMsg"></p>' +
+      '<div class="ce-list">' + rows + '</div>';
+
+    $$('[data-ce-thumb]', body).forEach(function (box) {
+      var c = E.BY_ID[box.dataset.ceThumb];
+      if (c) box.appendChild(buildCard(c, {}));
+    });
+
+    var msg = $('#ceMsg', body);
+
+    function saveCard(id) {
+      var c = E.BY_ID[id];
+      var d = CARD_DEFAULTS[id];
+      if (!c || !d) return;
+      var grade = $('[data-ce-grade="' + id + '"]', body).value;
+      var name = $('[data-ce-name="' + id + '"]', body).value.trim().slice(0, 24);
+      var title = $('[data-ce-title="' + id + '"]', body).value.trim().slice(0, 48);
+      var featured = $('[data-ce-feat="' + id + '"]', body).checked;
+      msg.textContent = '';
+      if (ORDER.indexOf(grade) < 0) { msg.textContent = '등급을 선택해 주세요.'; return; }
+      if (!name) { msg.textContent = '캐릭터 이름을 입력해 주세요.'; return; }
+      if (grade !== c.grade) {
+        var remain = E.POOL.filter(function (x) { return x.id !== id && x.grade === c.grade; }).length;
+        if (remain === 0) {
+          msg.textContent = '[' + c.grade + '] 등급에 다른 카드가 없어 옮길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
+          return;
+        }
+      }
+      var same = (grade === d.grade && name === d.name && title === d.title && featured === d.featured);
+      var btn = $('[data-ce-save="' + id + '"]', body);
+      btn.disabled = true;
+      var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
+      var op;
+      if (same) {
+        delete cardOverrides[id];
+        op = FB.del('/cardOverrides/' + encodeURIComponent(id));
+      } else {
+        var rec = { grade: grade, name: name, title: title, featured: featured, updatedBy: auth.user.id, updatedAt: Date.now() };
+        cardOverrides[id] = rec;
+        op = FB.put('/cardOverrides/' + encodeURIComponent(id), rec);
+      }
+      op.then(function () {
+        var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+        applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides)));
+        toast('👑 "' + name + '" 카드를 저장했어요. 모든 사용자에게 적용됩니다.', 'gold');
+        refreshModal();
+        if ($('#modalBody')) $('#modalBody').scrollTop = top;
+      }, function () {
+        cardOverrides = prev;
+        btn.disabled = false;
+        msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    }
+
+    $$('[data-ce-save]', body).forEach(function (b) {
+      b.addEventListener('click', function () { saveCard(b.dataset.ceSave); });
+    });
+    $$('[data-ce-reset]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceReset;
+        b.disabled = true;
+        FB.del('/cardOverrides/' + encodeURIComponent(id)).then(function () {
+          delete cardOverrides[id];
+          var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+          applyCardOverrides(JSON.parse(JSON.stringify(cardOverrides)));
+          toast('기본값으로 되돌렸어요.');
+          refreshModal();
+          if ($('#modalBody')) $('#modalBody').scrollTop = top;
+        }, function () { b.disabled = false; msg.textContent = '초기화하지 못했어요.'; });
+      });
+    });
+    $('#ceResetAll', body).addEventListener('click', function () {
+      if (!window.confirm('편집한 모든 카드를 기본값으로 되돌릴까요? (모든 사용자에게 적용됩니다)')) return;
+      FB.del('/cardOverrides').then(function () {
+        cardOverrides = {};
+        var top = $('#modalBody') ? $('#modalBody').scrollTop : 0;
+        applyCardOverrides({});
+        toast('모든 카드를 기본값으로 복원했어요.');
+        refreshModal();
+        if ($('#modalBody')) $('#modalBody').scrollTop = top;
+      }, function () { msg.textContent = '초기화하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
   }
 
   /* ── 이벤트 연결 ─────────────────────────────────────────────────────── */
@@ -1546,10 +1980,26 @@
     $('#btnPull1').addEventListener('click', function () { doPull(1); });
     $('#btnPull10').addEventListener('click', function () { doPull(10); });
     $('#btnCharge').addEventListener('click', function () {
+      if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
       E.freeCharge(state);
       saveState();
       renderStatus();
       toast('무료 충전 완료 · 🎫 ' + CFG.freeChargeTickets + ' · 💎 ' + fmt(CFG.freeChargeGems));
+    });
+    $('#btnRedeem').addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      openModal('redeem', '🎟️ 충전 코드 입력', renderRedeem);
+    });
+    $('#btnCodes').addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (!isOwner()) { toast('충전 코드 관리는 Singmingee 계정 전용이에요.', 'warn'); return; }
+      codesCache = null;
+      openModal('codes', '🎟️ 충전 코드 관리', renderCodes);
+    });
+    $('#btnCardEdit').addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (!isOwner()) { toast('카드 편집은 Singmingee 계정 전용이에요.', 'warn'); return; }
+      openModal('cardEdit', '👑 카드 편집 (관리자)', renderCardEdit);
     });
     $('#btnExchange').addEventListener('click', function () {
       var r = E.exchange(state, 1);
@@ -1723,9 +2173,11 @@
     state = E.normalize(st);
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
+    codesCache = null;
     friendMsg = '';
     writeSession();
     renderAccount();
+    applyRoleUI();
     hideGate();
     renderBanner();
     renderStatus();
@@ -1779,7 +2231,9 @@
     state = E.createState();
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
+    codesCache = null;
     try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
+    applyRoleUI();
     closeModal();
     var res = $('#results');
     if (res) { res.hidden = true; res.setAttribute('aria-hidden', 'true'); }
@@ -1864,5 +2318,7 @@
   renderStatus();
   bind();
   bindAuth();
+  loadCardOverrides();
+  subscribeCardOverrides();
   autoLogin();
 })();

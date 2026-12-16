@@ -1047,3 +1047,130 @@ body.auth-locked { overflow: hidden; }
   .friend-go { display: none; }
   .earn-msg { font-size: 13px; }
 }
+
+/* =============================================================================
+   v2.1 — 충전 코드(입력·관리) · 관리자 카드 편집
+   ========================================================================== */
+button[hidden] { display: none !important; }
+.mini-btn.codes {
+  flex: 1 0 100%; border-color: rgba(255,209,102,.5);
+  background: rgba(255,209,102,.12); color: #ffeab0;
+}
+.mini-btn.codes:hover { background: rgba(255,209,102,.2); }
+.wide-btn.owner {
+  border-color: rgba(255,209,102,.45); color: #ffeab0;
+  background: linear-gradient(135deg, rgba(255,209,102,.12), rgba(255,111,181,.08));
+}
+
+/* ── 충전 코드 입력 ── */
+.redeem-box { display: flex; flex-direction: column; gap: 12px; }
+.redeem-head {
+  display: flex; gap: 14px; align-items: flex-start; padding: 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: linear-gradient(160deg, rgba(255,209,102,.1), rgba(255,255,255,.02));
+}
+.redeem-icon {
+  width: 52px; height: 52px; flex: 0 0 auto; border-radius: 14px; display: grid; place-items: center;
+  font-size: 26px; border: 1px solid rgba(255,209,102,.45); background: rgba(255,209,102,.12);
+}
+.redeem-head h3 { font-size: 15px; font-weight: 800; }
+.redeem-head p { margin-top: 5px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.redeem-head b { color: #ffd166; }
+.redeem-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.redeem-input {
+  flex: 1; min-width: 180px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-2);
+  background: rgba(5,7,16,.7); color: #fff; font-family: var(--font-disp);
+  font-size: 16px; letter-spacing: .08em; text-transform: uppercase; outline: 0;
+}
+.redeem-input:focus { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255,209,102,.15); }
+.redeem-input::placeholder { color: var(--dim); letter-spacing: .04em; }
+.redeem-msg { min-height: 18px; font-size: 12.5px; color: #5ce1b9; }
+.redeem-msg.err { color: #ff9fb0; }
+.used-list { display: flex; flex-direction: column; gap: 6px; }
+.used-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--line); font-size: 12px;
+}
+.used-item b { font-family: var(--font-disp); letter-spacing: .05em; color: #ffeab0; }
+.used-item span { flex: 1; color: #cfd5f5; }
+.used-item i { font-style: normal; font-size: 10.5px; color: var(--dim); }
+
+/* ── 충전 코드 관리 (Singmingee) ── */
+.codes-note {
+  font-size: 12px; color: var(--muted); padding: 12px 14px; border-radius: 12px;
+  border: 1px dashed var(--line-2); line-height: 1.65;
+}
+.codes-note b { color: #ffd166; }
+.codes-note code {
+  font-family: var(--font-disp); font-size: 11px; background: rgba(255,255,255,.08);
+  padding: 1px 5px; border-radius: 4px; color: #ffd0e8;
+}
+.code-gen { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 14px; }
+.code-gen label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.code-gen input {
+  width: 120px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(5,7,16,.7); color: #fff; font-family: var(--font-disp); font-size: 14px; outline: 0;
+}
+.code-gen input:focus { border-color: #b3a7ff; }
+.code-list { display: flex; flex-direction: column; gap: 7px; }
+.code-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(255,255,255,.03);
+}
+.code-item.default { border-style: dashed; }
+.code-item.is-off { opacity: .55; }
+.code-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.code-val { font-family: var(--font-disp); font-size: 15px; letter-spacing: .06em; color: #ffeab0; }
+.code-reward { font-size: 12px; color: #dfe4ff; }
+.code-meta { font-style: normal; font-size: 10.5px; color: var(--dim); }
+.code-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+
+/* ── 카드 편집 (Singmingee 관리자) ── */
+.ce-owner {
+  display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255,209,102,.18); border: 1px solid rgba(255,209,102,.5);
+  color: #ffeab0; font-size: 10.5px; font-weight: 700;
+}
+.ce-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.ce-status { font-size: 12px; color: var(--muted); }
+.ce-status b { color: #ffd166; font-family: var(--font-disp); }
+.ce-list { display: flex; flex-direction: column; gap: 10px; }
+.ce-item {
+  display: flex; gap: 12px; padding: 10px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--g) 32%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--g) 8%, transparent), rgba(255,255,255,.02));
+}
+.ce-item.is-changed { border-color: #ffd166; box-shadow: 0 0 0 1px rgba(255,209,102,.25) inset; }
+.ce-thumb { flex: 0 0 82px; width: 82px; }
+.ce-thumb .card-info { padding: 5px 6px 6px; }
+.ce-thumb .card-info b { font-size: 9.5px; }
+.ce-thumb .card-info i { display: none; }
+.ce-thumb .card-grade { font-size: 8.5px; padding: 2px 5px; top: 5px; left: 5px; }
+.ce-thumb .card-pickup { font-size: 8px; padding: 2px 4px; top: 5px; right: 5px; }
+.ce-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.ce-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.ce-f { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--dim); font-weight: 600; }
+.ce-f input:not([type="checkbox"]), .ce-f select {
+  padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+  background: rgba(5,7,16,.7); color: #fff; font-family: inherit; font-size: 12.5px; outline: 0;
+}
+.ce-f input:focus, .ce-f select:focus { border-color: #b3a7ff; }
+.ce-f-grade select { width: 92px; font-family: var(--font-disp); font-weight: 700; }
+.ce-f-name { flex: 1; min-width: 140px; }
+.ce-f-name input { width: 100%; }
+.ce-f-title input { width: 100%; }
+.ce-f-feat {
+  flex-direction: row; align-items: center; gap: 5px; padding: 8px 10px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(5,7,16,.5); cursor: pointer; white-space: nowrap; color: #cfd5f5;
+}
+.ce-f-feat input { accent-color: #ffd166; }
+.ce-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ce-flag { font-size: 10.5px; color: var(--dim); }
+.ce-item.is-changed .ce-flag { color: #ffd166; }
+.ghost-btn[disabled], .solid-btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .ce-item { flex-direction: column; }
+  .ce-thumb { width: 64px; flex-basis: 64px; }
+  .redeem-head { flex-direction: column; gap: 10px; }
+  .code-gen input { width: 96px; }
+}
