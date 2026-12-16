@@ -352,12 +352,25 @@
     return n;
   }
   function gMajority(g, pi) {
+    /* 7·조커는 무늬를 바꾸는 카드라 세지 않고, 실제로 들고 있는 일반 카드가 많은 무늬로 */
+    var cnt = { S: 0, H: 0, D: 0, C: 0 }, total = 0;
+    g.players[pi].hand.forEach(function (c) {
+      if (!cnt.hasOwnProperty(c.suit) || c.rank === '7') return;
+      cnt[c.suit]++;
+      total++;
+    });
     var best = 'S', max = -1;
     ['S', 'H', 'D', 'C'].forEach(function (s) {
-      var n = gSuitCount(g, pi, s);
-      if (n > max) { max = n; best = s; }
+      if (cnt[s] > max) { max = cnt[s]; best = s; }
     });
-    return best;
+    if (max > 0 || total > 0) return best;
+    /* 남은 카드가 7·조커뿐이면 전체 기준 */
+    var best2 = 'S', max2 = -1;
+    ['S', 'H', 'D', 'C'].forEach(function (s) {
+      var n = gSuitCount(g, pi, s);
+      if (n > max2) { max2 = n; best2 = s; }
+    });
+    return best2;
   }
   function gReshuffle(g) {
     if (g.discard.length <= 1) return false;
