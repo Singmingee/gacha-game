@@ -1509,8 +1509,10 @@
       Object.keys(inbox).forEach(function (pid) {
         var msgs = inbox[pid] || {};
         var keys = Object.keys(msgs).sort();
-        fbDel(roomPath(n.code) + '/inbox/' + pid).catch(function () {});
-        keys.forEach(function (k) { if (msgs[k]) hostOnMsg(pid, msgs[k]); });
+        keys.forEach(function (k) {
+          fbDel(roomPath(n.code) + '/inbox/' + pid + '/' + k).catch(function () {});
+          if (msgs[k]) hostOnMsg(pid, msgs[k]);
+        });
       });
     }).catch(function () {}).then(function () { n.pollBusy = false; });
     n.tick++;
