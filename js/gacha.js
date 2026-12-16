@@ -150,6 +150,20 @@
     return act.length ? act : POOL;
   }
 
+  /* 카드가 0장인 등급(예: B)이 당첨됐을 때 활성 등급으로 안전 대체 (기본 확률 비율 유지) */
+  function fallbackGrade(rng) {
+    var avail = OTHER_GRADES.filter(function (g) { return BY_GRADE[g] && BY_GRADE[g].length; });
+    if (!avail.length) return null;
+    var total = 0;
+    avail.forEach(function (g) { total += BASE[g]; });
+    var r = rng() * total, acc = 0;
+    for (var i = 0; i < avail.length; i++) {
+      acc += BASE[avail[i]];
+      if (r < acc) return avail[i];
+    }
+    return avail[avail.length - 1];
+  }
+
   function rollGrade(pity, rng) {
     var pPlus = sssPlusRate(pity);
     var r = rng() * 100;
@@ -181,6 +195,11 @@
     var before = state.pity - 1;                   // 이번 뽑기 전 누적 천장
     var forcedByPity = before + 1 >= CFG.hardPity; // 80회째 강제
     var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng);
+    // 그 등급에 카드가 0장이면(관리자 편집 등) 활성 등급으로 안전하게 대체
+    if (!BY_GRADE[grade] || !BY_GRADE[grade].length) {
+      var alt = fallbackGrade(rng);
+      if (alt) grade = alt;
+    }
 
     var card, featured = false, guaranteedUsed = false;
 
@@ -381,6 +400,7 @@
     sssPlusRate: sssPlusRate,
     rateTable: rateTable,
     rollGrade: rollGrade,
+    fallbackGrade: fallbackGrade,
     pullOnce: pullOnce,
     pullMany: pullMany,
     freeCharge: freeCharge,

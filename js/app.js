@@ -853,9 +853,11 @@
   function renderRates(body) {
     var rows = E.rateTable().map(function (r) {
       var meta = r.meta;
+      var cardCount = (E.BY_GRADE[r.grade] || []).length;
+      var desc = r.desc + (cardCount ? '' : ' · 현재 카드 0장 → 당첨 시 다른 활성 등급으로 대체');
       return '<div class="rate-row ' + gradeClass(r.grade) + '" style="--g:' + meta.color + '">' +
         '<span class="gchip">' + r.grade + '</span>' +
-        '<span class="rdesc">' + r.desc + '</span>' +
+        '<span class="rdesc">' + desc + '</span>' +
         '<span class="rval">' + r.rate.toFixed(r.rate < 1 ? 2 : 1) + '%</span>' +
         '</div>';
     }).join('');
@@ -888,9 +890,11 @@
   var colFilter = 'all';
   function renderCollection(body) {
     var s = E.computeStats(state);
+    if (colFilter !== 'all' && (!s.perGrade[colFilter] || !s.perGrade[colFilter].total)) colFilter = 'all';
     var chips = '<button class="chip ' + (colFilter === 'all' ? 'is-on' : '') + '" data-f="all">전체 <span class="cnt">' + s.ownedCount + '/' + s.totalCards + '</span></button>';
     ORDER.slice().reverse().forEach(function (g) {
       var pg = s.perGrade[g];
+      if (!pg || !pg.total) return;   // 카드가 0장인 등급은 필터에서 제외
       chips += '<button class="chip ' + gradeClass(g) + ' ' + (colFilter === g ? 'is-on' : '') + '" data-f="' + g + '" style="--g:' + META[g].color + '">' +
         '<span style="color:' + META[g].color + ';font-family:var(--font-disp);font-weight:900">' + g + '</span> <span class="cnt">' + pg.owned + '/' + pg.total + '</span></button>';
     });
@@ -901,6 +905,7 @@
     var grid = '';
     grades.forEach(function (g) {
       var cards = E.BY_GRADE[g] || [];
+      if (!cards.length) return;   // 카드가 0장인 등급은 그룹 자체를 표시하지 않음
       var own = cards.filter(function (c) { return state.owned[c.id]; }).length;
       grid += '<div class="col-group-title ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' + g + ' · ' + own + '/' + cards.length + '</div>';
       cards.forEach(function (c) {
