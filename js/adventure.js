@@ -324,15 +324,20 @@
     }
     return BR.card(r.cardId) || gradeCard('SSS+', 0);
   }
-  /** 단계(Lv)별 보상 — 단계마다 크게, 7~10단계는 은하옥을 시원하게 (7일 쿨타임) */
-  var RAID_GEMS = [150, 240, 380, 550, 750, 900, 1050, 1200, 1400, 1650];   // Lv.1 ~ Lv.10
-  function raidReward(level) {
+  /** 단계(Lv) · 보스별 보상 — 단계가 오를수록, 그리고 강한 보스일수록 확실히 커집니다 (7일 쿨타임) */
+  var RAID_GEMS = [150, 240, 380, 550, 750, 900, 1050, 1200, 1400, 1650];   // Lv.1 ~ Lv.10 기본값
+  function raidReward(level, power) {
     var lv = Math.max(1, Math.min(RAID_MAX_LEVEL, level));
-    var gems = RAID_GEMS[lv - 1] + (level > RAID_MAX_LEVEL ? 200 * (level - RAID_MAX_LEVEL) : 0);
+    var bossBonus = 1 + 0.10 * Math.max(0, (power || 1) - 1) * 10;  // power 1.0 → 1.0, 1.56 → 1.56
+    var gems = Math.round(RAID_GEMS[lv - 1] * bossBonus);
+    if (level > RAID_MAX_LEVEL) gems += 200 * (level - RAID_MAX_LEVEL);
+    var items = { lvup_l: 1 + Math.floor((lv - 1) / 2) };
+    if (lv >= 5) items.lvup_m = 1;                 // 중급 물약도 함께
+    if (lv >= 7) items.lvup_x = 1 + Math.floor((lv - 7) / 2);   // 7단계부터 특급 물약
     return {
       gems: gems,
-      embers: 150 + 60 * (lv - 1),
-      items: { lvup_l: 1 + Math.floor((lv - 1) / 2) }
+      embers: Math.round((150 + 60 * (lv - 1)) * bossBonus),
+      items: items
     };
   }
   /** 단계별 적 구성 — 단계가 오를수록 HP·공격력·스킬이 확실히(기하급수적으로) 강해집니다 */
@@ -502,7 +507,7 @@
     var raid = raidOf(r.id);
     var level = Math.max(1, raid.level || 1);
     var spec = raidFoes(r, level);
-    var reward = raidReward(level);
+    var reward = raidReward(level, r.power);
     var cfg = {
       label: '🐉 ' + r.name + ' Lv.' + level,
       icon: r.icon,
@@ -514,7 +519,7 @@
       onWin: function () {
         var live = raidOf(r.id);
         var lv = Math.max(level, live.level || 1);
-        var rw = raidReward(lv);
+        var rw = raidReward(lv, r.power);
         live.clearedAt = Date.now();
         var maxed = lv >= RAID_MAX_LEVEL;
         live.level = maxed ? RAID_MAX_LEVEL : (lv + 1);
@@ -618,7 +623,7 @@
       var live = raidOf(r.id);
       var left = raidLeft(r.id);
       var lv = Math.max(1, Math.min(RAID_MAX_LEVEL, live.level || 1));
-      var rw = raidReward(lv);
+      var rw = raidReward(lv, r.power);
       var conquered = !!live.conquered && lv >= RAID_MAX_LEVEL;
       return '<section class="adv-raid' + (left > 0 ? ' is-locked' : '') + (conquered ? ' is-conquered' : '') + '">' +
         '<span class="adv-raid-art">' + (r.img
