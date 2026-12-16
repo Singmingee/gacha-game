@@ -7142,8 +7142,9 @@
     var code = normCode(raw);
     if (!code) return Promise.reject('충전 코드를 입력해 주세요.');
     if (code.length < 4 || code.length > 32) return Promise.reject('코드 형식이 올바르지 않아요.');
+    /* 🎟️ 쿠폰은 예외 없이 1인 1회 — 내 계정 기록(state.redeemedCodes)에서 먼저 차단 */
     if (state.redeemedCodes && state.redeemedCodes[code]) {
-      return Promise.reject('이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.');
+      return Promise.reject('⚠️ 이미 사용한 쿠폰입니다. 쿠폰은 계정당 1회만 사용할 수 있어요.');
     }
     return FB.loadCode(code).then(function (rec) {
       return rec;
@@ -7157,13 +7158,21 @@
         else throw '코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.';
       }
       if (rec.active === false) throw '사용이 종료된 코드예요.';
-      if (rec.usedBy && rec.usedBy[auth.user.id]) throw '이미 사용한 코드예요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.';
+      /* 서버 사용 기록(/gacha/codes/{code}/usedBy/{uid}) 이중 체크 — 다른 기기에서 이미 받았어도 차단 */
+      if (rec.usedBy && rec.usedBy[auth.user.id]) throw '⚠️ 이미 사용한 쿠폰입니다. 쿠폰은 계정당 1회만 사용할 수 있어요.';
       if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw '⏰ 유효기간이 만료된 쿠폰입니다.';
       var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
       var stdTickets = Math.max(0, Math.floor(Number(rec.stdTickets) || 0));
       var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
       if (!tickets && !stdTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
       var now = Date.now();
+      /* 서버에 '내가 받았다'를 먼저 남겨 두 기기 동시 사용을 막습니다 (실패해도 오프라인 관용) */
+      var markUsed = fromDb ? (function () {
+        var ub = {};
+        ub[auth.user.id] = now;
+        return FB.patchCode(code, { usedBy: ub }).catch(function () {});
+      })() : Promise.resolve();
+      return markUsed.then(function () {
       state.tickets = (state.tickets || 0) + tickets;
       state.stdTickets = (state.stdTickets || 0) + stdTickets;
       state.gems = (state.gems || 0) + gems;
@@ -7171,14 +7180,10 @@
       state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
-      if (fromDb) {
-        var ub = {};
-        ub[auth.user.id] = now;
-        FB.patchCode(code, { usedBy: ub }).catch(function () {});
-      }
       logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + ' · 은하옥 +' + gems,
         { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' });
       return { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' };
+      });
     });
   }
 
@@ -7191,7 +7196,7 @@
         '<div class="redeem-head">' +
           '<span class="redeem-icon">🎟️</span>' +
           '<div><h3>충전 코드를 입력해 주세요</h3>' +
-          '<p>친구에게 받은 충전 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 은하옥</b>이 즉시 충전되고 계정에 저장돼요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</p></div>' +
+          '<p>친구에게 받은 충전 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 은하옥</b>이 즉시 충전되고 계정에 저장돼요. <b>모든 쿠폰은 1인 1회</b>만 사용할 수 있어요.</p></div>' +
         '</div>' +
         '<form class="redeem-form" id="redeemForm" novalidate>' +
           '<input id="redeemCode" class="redeem-input" maxlength="32" placeholder="예: NEB-ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
@@ -7263,7 +7268,7 @@
       return '<div class="code-item' + (c.active === false ? ' is-off' : '') + '">' +
         '<div class="code-main"><b class="code-val">' + esc(k) + '</b>' +
           '<span class="code-reward">🎫 ' + fmt(c.tickets) + (c.stdTickets ? ' · 🌌 ' + fmt(c.stdTickets) : '') + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(c.gems) + '</span>' +
-          '<i class="code-meta">' + usedN + '명 사용' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i>' +
+          '<i class="code-meta">' + usedN + '명 사용 · 1인 1회' + (c.created ? ' · ' + esc(nowDate(c.created)) : '') + (c.active === false ? ' · 사용 중지' : '') + '</i>' +
           '<i class="code-exp' + (exp && Date.now() > exp ? ' is-expired' : '') + '">⏳ ' + expTxt + '</i></div>' +
         '<div class="code-btns">' +
           '<button class="ghost-btn sm" data-copycode="' + esc(k) + '" type="button">복사</button>' +
@@ -7282,7 +7287,7 @@
     }).join('');
 
     body.innerHTML =
-      '<div class="codes-note">친구에게 나눠줄 <b>충전 코드</b>를 만들어요. 받은 사람은 <b>🎟️ 충전 코드 입력</b>에서 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 은하옥</b>을 즉시 받아요. 같은 코드는 한 계정에서 한 번만 사용할 수 있어요.</div>' +
+      '<div class="codes-note">친구에게 나눠줄 <b>충전 코드</b>를 만들어요. 받은 사람은 <b>🎟️ 충전 코드 입력</b>에서 코드를 넣으면 <b>픽업 티켓 · 상시 티켓 · 은하옥</b>을 즉시 받아요. <b>모든 쿠폰은 1인 1회</b> — 같은 사람이 다시 입력하면 차단됩니다.</div>' +
       '<form class="code-gen" id="codeGenForm" novalidate>' +
         '<label>🎫 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>🌌 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
