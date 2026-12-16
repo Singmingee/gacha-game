@@ -67,16 +67,16 @@
     var uid = 'p' + card.id.replace(/[^a-zA-Z0-9]/g, '');
     var g = meta.color, g2 = meta.color2;
     var rays = '';
-    for (var i = 0; i < 16; i++) {
-      var ang = (i * 360 / 16) * Math.PI / 180;
-      rays += '<line x1="150" y1="170" x2="' + (150 + Math.cos(ang) * 210).toFixed(1) +
-        '" y2="' + (170 + Math.sin(ang) * 250).toFixed(1) + '"/>';
+    for (var i = 0; i < 18; i++) {
+      var ang = (i * 360 / 18) * Math.PI / 180;
+      rays += '<line x1="150" y1="168" x2="' + (150 + Math.cos(ang) * 215).toFixed(1) +
+        '" y2="' + (168 + Math.sin(ang) * 255).toFixed(1) + '"/>';
     }
     var dots = '';
-    for (var d = 0; d < 18; d++) {
-      var dx = 16 + ((d * 61) % 268), dy = 16 + ((d * 97) % 300);
+    for (var d = 0; d < 20; d++) {
+      var dx = 14 + ((d * 61) % 272), dy = 14 + ((d * 97) % 300);
       dots += '<circle cx="' + dx + '" cy="' + dy + '" r="' + (d % 3 === 0 ? 1.5 : .8) +
-        '" fill="#fff" opacity="' + (0.06 + (d % 4) * .05).toFixed(2) + '"/>';
+        '" fill="#fff" opacity="' + (0.07 + (d % 4) * .05).toFixed(2) + '"/>';
     }
     function spark(x, y, sz, o) {
       return '<path d="M' + x + ' ' + (y - sz) +
@@ -93,83 +93,93 @@
       '<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" class="ph-svg" role="img" aria-label="' + card.name + ' 이미지 대기 중 플레이스홀더">' +
       '<defs>' +
         '<linearGradient id="bg' + uid + '" x1="0.1" y1="0" x2="0.7" y2="1">' +
-          '<stop offset="0" stop-color="' + g2 + '" stop-opacity=".62"/>' +
-          '<stop offset="45%" stop-color="#151b38"/>' +
+          '<stop offset="0" stop-color="' + g2 + '" stop-opacity=".7"/>' +
+          '<stop offset="42%" stop-color="#1a2144"/>' +
           '<stop offset="100%" stop-color="#05060d"/>' +
         '</linearGradient>' +
-        '<radialGradient id="halo' + uid + '" cx="50%" cy="37%" r="54%">' +
-          '<stop offset="0" stop-color="' + g + '" stop-opacity=".78"/>' +
-          '<stop offset="42%" stop-color="' + g + '" stop-opacity=".2"/>' +
+        '<radialGradient id="halo' + uid + '" cx="50%" cy="36%" r="52%">' +
+          '<stop offset="0" stop-color="' + g + '" stop-opacity=".95"/>' +
+          '<stop offset="38%" stop-color="' + g + '" stop-opacity=".45"/>' +
+          '<stop offset="72%" stop-color="' + g + '" stop-opacity=".12"/>' +
           '<stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
         '</radialGradient>' +
-        '<linearGradient id="body' + uid + '" x1="0.1" y1="0" x2="0.4" y2="1">' +
-          '<stop offset="0" stop-color="#646ead"/>' +
-          '<stop offset="36%" stop-color="#2a3160"/>' +
-          '<stop offset="100%" stop-color="#0a0d20"/>' +
+        '<linearGradient id="body' + uid + '" x1="0.15" y1="0" x2="0.5" y2="1">' +
+          '<stop offset="0" stop-color="#9aa4e0"/>' +
+          '<stop offset="34%" stop-color="#4b559a"/>' +
+          '<stop offset="100%" stop-color="#1a2044"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="hair' + uid + '" x1="0.2" y1="0" x2="0.8" y2="1">' +
+          '<stop offset="0" stop-color="#3b4478"/>' +
+          '<stop offset="55%" stop-color="#1b2141"/>' +
+          '<stop offset="100%" stop-color="#0b0f22"/>' +
         '</linearGradient>' +
         '<linearGradient id="rim' + uid + '" x1="0" y1="0" x2="1" y2="1">' +
           '<stop offset="0" stop-color="' + g + '" stop-opacity="0"/>' +
-          '<stop offset="52%" stop-color="' + g + '" stop-opacity="1"/>' +
-          '<stop offset="100%" stop-color="#ffffff" stop-opacity=".8"/>' +
+          '<stop offset="50%" stop-color="' + g + '" stop-opacity="1"/>' +
+          '<stop offset="100%" stop-color="#ffffff" stop-opacity=".85"/>' +
         '</linearGradient>' +
-        '<radialGradient id="face' + uid + '" cx="50%" cy="50%" r="50%">' +
-          '<stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>' +
+        '<radialGradient id="face' + uid + '" cx="50%" cy="45%" r="52%">' +
+          '<stop offset="0" stop-color="#ffffff" stop-opacity=".45"/>' +
           '<stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
         '</radialGradient>' +
-        '<linearGradient id="holo' + uid + '" x1="0" y1="0" x2="1" y2="0">' +
-          '<stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
-          '<stop offset="50%" stop-color="#fff" stop-opacity=".22"/>' +
-          '<stop offset="100%" stop-color="' + g + '" stop-opacity=".1"/>' +
+        '<linearGradient id="beam' + uid + '" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="' + g + '" stop-opacity="0"/>' +
+          '<stop offset="45%" stop-color="#ffffff" stop-opacity=".16"/>' +
+          '<stop offset="100%" stop-color="' + g + '" stop-opacity="0"/>' +
         '</linearGradient>' +
       '</defs>' +
 
       '<rect width="300" height="400" fill="url(#bg' + uid + ')"/>' +
-      '<circle cx="150" cy="152" r="132" fill="url(#halo' + uid + ')"/>' +
-      '<g stroke="' + g + '" stroke-width="1" opacity=".17">' + rays + '</g>' +
-      '<circle cx="150" cy="152" r="96" fill="none" stroke="' + g + '" stroke-opacity=".32" stroke-dasharray="2 9"/>' +
-      '<circle cx="150" cy="152" r="86" fill="none" stroke="' + g + '" stroke-opacity=".12"/>' +
-      '<g opacity=".6">' + dots + '</g>' +
+      '<rect x="96" y="40" width="108" height="290" fill="url(#beam' + uid + ')"/>' +
+      '<circle cx="150" cy="150" r="140" fill="url(#halo' + uid + ')"/>' +
+      '<g stroke="' + g + '" stroke-width="1" opacity=".16">' + rays + '</g>' +
+      '<circle cx="150" cy="150" r="98" fill="none" stroke="' + g + '" stroke-opacity=".38" stroke-dasharray="2 9"/>' +
+      '<circle cx="150" cy="150" r="86" fill="none" stroke="' + g + '" stroke-opacity=".14"/>' +
+      '<g opacity=".7">' + dots + '</g>' +
 
       /* ── 실루엣 ── */
       '<g>' +
         /* 뒤로 흐르는 장발 */
-        '<path d="M150 96 C123 96 109 117 109 148 C109 183 105 215 97 241 C93 256 102 266 115 261 C121 231 125 199 125 173 L125 148 C125 121 135 104 150 104 C165 104 175 121 175 148 L175 173 C175 199 179 231 185 261 C198 266 207 256 203 241 C195 215 191 183 191 148 C191 117 177 96 150 96 Z" fill="#0b0f22"/>' +
+        '<path d="M150 94 C121 94 106 116 106 149 C106 185 102 217 94 243 C90 259 100 270 114 264 C120 232 124 199 124 172 L124 148 C124 120 135 103 150 103 C165 103 176 120 176 148 L176 172 C176 199 180 232 186 264 C200 270 210 259 206 243 C198 217 194 185 194 149 C194 116 179 94 150 94 Z" fill="url(#hair' + uid + ')"/>' +
         /* 코트 */
-        '<path d="M150 188 C128 190 113 203 107 227 L97 340 L203 340 L193 227 C187 203 172 190 150 188 Z" fill="url(#body' + uid + ')"/>' +
-        /* 어깨 장식 */
-        '<path d="M111 205 C99 213 93 226 92 241 L113 248 L121 222 Z" fill="' + g + '" opacity=".3"/>' +
-        '<path d="M189 205 C201 213 207 226 208 241 L187 248 L179 222 Z" fill="' + g + '" opacity=".3"/>' +
+        '<path d="M150 186 C127 188 112 202 106 227 L96 344 L204 344 L194 227 C188 202 173 188 150 186 Z" fill="url(#body' + uid + ')"/>' +
+        /* 어깨 갑주 */
+        '<path d="M110 203 C97 212 91 226 90 243 L112 250 L121 221 Z" fill="' + g + '" opacity=".55"/>' +
+        '<path d="M190 203 C203 212 209 226 210 243 L188 250 L179 221 Z" fill="' + g + '" opacity=".55"/>' +
+        '<path d="M110 203 C97 212 91 226 90 243" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/>' +
+        '<path d="M190 203 C203 212 209 226 210 243" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1.2"/>' +
+        /* 코트 깃 */
+        '<path d="M150 186 L131 208 L150 232 L169 208 Z" fill="#0d1126" opacity=".85"/>' +
+        '<path d="M150 186 L131 208 L150 232 L169 208 Z" fill="none" stroke="' + g + '" stroke-opacity=".5" stroke-width="1.2"/>' +
         /* 목 */
-        '<path d="M140 170 h20 v21 l-10 7 -10 -7 Z" fill="#090c1a"/>' +
+        '<path d="M139 168 h22 v22 l-11 8 -11 -8 Z" fill="#0a0e1e"/>' +
         /* 머리 */
-        '<ellipse cx="150" cy="143" rx="31" ry="37" fill="url(#body' + uid + ')"/>' +
-        '<ellipse cx="141" cy="149" rx="15" ry="20" fill="url(#face' + uid + ')" opacity=".5"/>' +
+        '<ellipse cx="150" cy="141" rx="31" ry="37" fill="url(#hair' + uid + ')"/>' +
+        '<ellipse cx="140" cy="147" rx="14" ry="19" fill="url(#face' + uid + ')"/>' +
         /* 앞머리 */
-        '<path d="M119 139 C119 109 132 95 150 95 C168 95 181 109 181 139 C174 121 165 113 155 109 C147 120 134 124 126 118 C122 124 120 131 119 139 Z" fill="#161c3a"/>' +
-        /* 가슴 엠블럼 */
-        '<path d="M150 240 l10 15 -10 15 -10 -15 Z" fill="' + g + '" opacity=".5"/>' +
+        '<path d="M119 138 C119 107 132 93 150 93 C168 93 181 107 181 138 C174 119 165 111 155 107 C147 118 134 122 126 116 C122 122 120 130 119 138 Z" fill="#10152c"/>' +
+        /* 머리 하이라이트 */
+        '<path d="M126 120 C131 104 140 96 152 95" fill="none" stroke="' + g + '" stroke-opacity=".85" stroke-width="2" stroke-linecap="round"/>' +
         /* 림 라이트 */
-        '<path d="M120 127 C116 153 120 172 132 186" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.6" stroke-linecap="round"/>' +
-        '<path d="M107 226 C101 258 98 296 97 330" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>' +
-        '<path d="M181 129 C185 151 182 167 174 179" fill="none" stroke="' + g + '" stroke-opacity=".38" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M120 124 C115 152 120 172 133 187" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.8" stroke-linecap="round"/>' +
+        '<path d="M106 226 C100 260 97 300 96 334" fill="none" stroke="url(#rim' + uid + ')" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M182 128 C186 150 183 166 175 179" fill="none" stroke="' + g + '" stroke-opacity=".32" stroke-width="1.6" stroke-linecap="round"/>' +
       '</g>' +
 
       /* 부유 파편 */
-      '<g fill="' + g + '" opacity=".55">' +
-        '<rect x="52" y="112" width="9" height="9" rx="2" transform="rotate(24 56 116)"/>' +
-        '<rect x="234" y="192" width="12" height="12" rx="3" transform="rotate(-18 240 198)"/>' +
-        '<rect x="196" y="300" width="7" height="7" rx="2" transform="rotate(40 199 303)"/>' +
+      '<g fill="' + g + '" opacity=".6">' +
+        '<rect x="52" y="110" width="9" height="9" rx="2" transform="rotate(24 56 114)"/>' +
+        '<rect x="236" y="188" width="12" height="12" rx="3" transform="rotate(-18 242 194)"/>' +
+        '<rect x="202" y="292" width="7" height="7" rx="2" transform="rotate(40 205 295)"/>' +
       '</g>' +
 
-      /* 홀로그램 사선 */
-      '<g opacity=".12"><rect x="-40" y="250" width="380" height="26" fill="url(#holo' + uid + ')" transform="rotate(-24 150 220)"/></g>' +
+      spark(58, 98, 9, .85) + spark(244, 124, 7, .7) + spark(74, 254, 6, .5) + spark(232, 288, 5, .45) +
 
-      spark(58, 100, 9, .85) + spark(242, 126, 7, .7) + spark(72, 258, 6, .5) + spark(230, 292, 5, .45) +
-
-      /* 등급 워터마크 */
-      '<text x="150" y="268" text-anchor="middle" font-family="Orbitron, Noto Sans KR, sans-serif" font-size="' +
-        (card.grade.length > 3 ? 44 : 58) + '" font-weight="900" fill="' + g + '" fill-opacity=".2" letter-spacing="2">' + card.grade + '</text>' +
-      '<text x="150" y="288" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.5" fill="#e8ecff" fill-opacity=".6" letter-spacing="1.6">이미지 대기 중 · 등급 ' + card.grade + '</text>' +
+      /* 이미지 대기 라벨 */
+      '<g>' +
+        '<rect x="99" y="288" width="102" height="19" rx="9.5" fill="#05060d" fill-opacity=".62" stroke="' + g + '" stroke-opacity=".45"/>' +
+        '<text x="150" y="301" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="9" fill="#e8ecff" fill-opacity=".82" letter-spacing=".4">이미지 대기 중 · ' + card.grade + '</text>' +
+      '</g>' +
       '</svg>';
   }
 
