@@ -34,17 +34,32 @@
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  /* Firebase REST (query string 이 필요한 shallow 조회용) */
+  /* Firebase REST — 폴링이 밀리지 않도록 모든 요청에 타임아웃(AbortController)을 둡니다 */
   function fbUrl(path, query) { return FB.BASE + path + '.json' + (query || ''); }
-  function fbGetRaw(path, query) {
-    return fetch(fbUrl(path, query), { cache: 'no-store' }).then(function (r) {
+  function reqT(method, path, val, ms, query) {
+    var ctl = null;
+    try { ctl = new AbortController(); } catch (e) { ctl = null; }
+    var opt = { method: method, cache: 'no-store' };
+    if (ctl) opt.signal = ctl.signal;
+    if (val !== undefined) {
+      opt.headers = { 'Content-Type': 'application/json' };
+      opt.body = JSON.stringify(val);
+    }
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, ms || 9000);
+    return fetch(fbUrl(path, query), opt).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('firebase ' + r.status);
       return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+    }, function (err) {
+      clearTimeout(timer);
+      throw err || new Error('network');
     });
   }
-  function fbGet(path) { return FB.get(path); }
-  function fbPut(path, val) { return FB.put(path, val); }
-  function fbPatch(path, val) { return FB.patch(path, val); }
-  function fbDel(path) { return FB.del(path); }
+  function fbGetRaw(path, query) { return reqT('GET', path, undefined, 9000, query); }
+  function fbGet(path) { return reqT('GET', path); }
+  function fbPut(path, val) { return reqT('PUT', path, val); }
+  function fbPatch(path, val) { return reqT('PATCH', path, val); }
+  function fbDel(path) { return reqT('DELETE', path); }
   function fbDelBeacon(path) {
     try { fetch(fbUrl(path), { method: 'DELETE', keepalive: true }).catch(function () {}); } catch (e) {}
   }
@@ -1487,7 +1502,8 @@
   }
   function hostPoll() {
     var n = net();
-    if (n.mode !== 'host' || !n.code) return;
+    if (n.mode !== 'host' || !n.code || n.pollBusy) return;
+    n.pollBusy = true;
     fbGet(roomPath(n.code) + '/inbox').then(function (inbox) {
       if (!inbox) return;
       Object.keys(inbox).forEach(function (pid) {
@@ -1496,9 +1512,10 @@
         fbDel(roomPath(n.code) + '/inbox/' + pid).catch(function () {});
         keys.forEach(function (k) { if (msgs[k]) hostOnMsg(pid, msgs[k]); });
       });
-    }).catch(function () {});
+    }).catch(function () {}).then(function () { n.pollBusy = false; });
     n.tick++;
-    if (n.tick % 5 === 0) {
+    if (n.tick % 5 === 0 && !n.seenBusy) {
+      n.seenBusy = true;
       fbGet(roomPath(n.code) + '/seen').then(function (seen) {
         if (!seen) return;
         var now = Date.now();
@@ -1507,7 +1524,7 @@
           var t = seen[p.id];
           if (t != null && now - Number(t) > 60000) hostDrop(p.id, '연결이 끊겨 방에서 나갔어요');
         });
-      }).catch(function () {});
+      }).catch(function () {}).then(function () { n.seenBusy = false; });
     }
   }
   function hostOnMsg(pid, msg) {
@@ -1728,6 +1745,8 @@
     var n = net();
     if (n.mode !== 'guest' || !n.code) return;
     n.tick++;
+    if (n.pollBusy) return;
+    n.pollBusy = true;
     fbGet(roomPath(n.code) + '/state').then(function (st) {
       if (st && st.seq !== n.seq) {
         n.seq = st.seq;
@@ -1774,6 +1793,9 @@
           renderRoom();
         }
       }).catch(function () {});
+      setTimeout(function () { n.pollBusy = false; }, 400);
+    } else {
+      setTimeout(function () { n.pollBusy = false; }, 400);
     }
   }
   function onGuestState(st) {
