@@ -623,6 +623,31 @@
     var phase = 'build';                                         // 'build' → 'ready' → 'opening'
     var openT0 = 0;
     var lastCaption = '', lastShake = false;
+    var constel = [];
+    var theme = 'pickup';                                        // 'pickup' ⭐ 성은 코어 / 'standard' 🌌 오로라·별자리 워프
+
+    /* 배너별 연출 컬러 · 문구 */
+    var THEMES = {
+      pickup: {
+        sc: '#93a7ff', particleHues: [218, 272], nebula: [226, 262],
+        ring1: '186,204,255', ring2: '150,175,255', orbit: '165,190,255',
+        core2: '165,190,255', core3: '90,110,255',
+        invite: '198,216,255', openA: '175,200,255', openB: '90,110,255',
+        cap: ['1 / 4 · 차원문이 열린다', '2 / 4 · 성운과 별빛이 모인다', '3 / 4 · 코어 회전 가속', '4 / 4 · 차원문이 열렸다'],
+        readyCap: '✦ 차원문이 활짝 열렸다 ✦',
+        readyTitle: '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦'
+      },
+      standard: {
+        sc: '#3fe0c8', particleHues: [168, 205], nebula: [172, 208],
+        ring1: '150,255,232', ring2: '120,205,255', orbit: '130,235,215',
+        core2: '140,255,225', core3: '40,150,210',
+        invite: '150,255,235', openA: '140,255,225', openB: '40,160,210',
+        cap: ['1 / 4 · 별자리가 깨어난다', '2 / 4 · 오로라가 소용돌이친다', '3 / 4 · 상시 별빛이 가속한다', '4 / 4 · 별자리 문이 열렸다'],
+        readyCap: '✦ 별자리 문이 활짝 열렸다 ✦',
+        readyTitle: '✦ 별자리 임계점 · 오로라 균열이 열렸다 ✦'
+      }
+    };
+    function th() { return THEMES[theme] || THEMES.pickup; }
 
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -634,19 +659,28 @@
 
     function setupParticles() {
       var i;
+      var hu = th().particleHues;
       particles = [];
       for (i = 0; i < 280; i++) {
         particles.push({
           a: Math.random() * Math.PI * 2,
           r: 0.06 + Math.random() * 1.05,
           speed: 0.05 + Math.random() * 0.16,
-          hue: Math.random() < 0.55 ? 218 + Math.random() * 20 : 250 + Math.random() * 22,
+          hue: Math.random() < 0.55 ? (hu[0] + Math.random() * 20) : (hu[1] + Math.random() * 22),
           alpha: 0.35 + Math.random() * 0.55,
           w: 0.6 + Math.random() * 1.7
         });
       }
       stars = [];
       for (i = 0; i < 180; i++) stars.push({ x: Math.random(), y: Math.random(), sz: 0.4 + Math.random() * 1.5, tw: Math.random() * 6.28, sp: 0.5 + Math.random() * 1.4 });
+      // 🌌 상시 전용: 별자리 연결선 (가까운 별끼리 이어 별자리처럼)
+      constel = [];
+      for (i = 0; i < 26; i++) {
+        var ai = Math.floor(Math.random() * stars.length), bi = Math.floor(Math.random() * stars.length);
+        if (ai === bi) continue;
+        var ddx = (stars[ai].x - stars[bi].x) * (W || 1), ddy = (stars[ai].y - stars[bi].y) * (H || 1);
+        if (Math.hypot(ddx, ddy) < Math.min(W || 800, H || 800) * 0.34) constel.push([ai, bi]);
+      }
       orbiters = [];
       for (i = 0; i < 3; i++) orbiters.push({ tilt: (i - 1) * 0.48 + (Math.random() - 0.5) * 0.15, speed: 0.6 + i * 0.5, phase: Math.random() * 6.28, rad: 0.46 + i * 0.14 });
       meteors = [];
@@ -680,12 +714,13 @@
     function easeOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
 
     function stageCaption(t) {
+      var c = th().cap;
       if (reduceMotion) return '소환 준비 완료';
-      if (t < STAGE2_AT) return '1 / 4 · 차원문이 열린다';
-      if (t < STAGE3_AT) return '2 / 4 · 성운과 별빛이 모인다';
-      if (t < CLIMAX_AT) return '3 / 4 · 코어 회전 가속';
-      if (sssPlus) return '4 / 4 · 임계점 돌파 — 차원 균열 개방!';
-      return '4 / 4 · 차원문이 열렸다';
+      if (t < STAGE2_AT) return c[0];
+      if (t < STAGE3_AT) return c[1];
+      if (t < CLIMAX_AT) return c[2];
+      if (sssPlus) return theme === 'standard' ? '4 / 4 · 오로라 임계점 돌파 — 별자리 균열 개방!' : '4 / 4 · 임계점 돌파 — 차원 균열 개방!';
+      return c[3];
     }
 
     /* 클라이맥스 도달 — 자동 진행하지 않고 사용자의 터치를 기다립니다 */
@@ -697,7 +732,7 @@
       var touch = $('#summonTouch');
       if (touch) touch.hidden = false;
       var cap = $('#summonCaption');
-      if (cap) cap.textContent = sssPlus ? '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦' : '✦ 차원문이 활짝 열렸다 ✦';
+      if (cap) cap.textContent = sssPlus ? th().readyTitle : th().readyCap;
     }
 
     /* 터치/클릭/Space/Enter — 820ms 열림 연출 후 결과로 */
@@ -735,7 +770,7 @@
       var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
 
       // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만 · 대기 중엔 잦아든다)
-      var cap = opening ? '' : (phase === 'ready' ? (sssPlus ? '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦' : '✦ 차원문이 활짝 열렸다 ✦') : stageCaption(t));
+      var cap = opening ? '' : (phase === 'ready' ? (sssPlus ? th().readyTitle : th().readyCap) : stageCaption(t));
       if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
       var shakeOn = inClimax && flashT < 4300;
       if (shakeOn !== lastShake) {
@@ -764,6 +799,31 @@
         ctx.fill();
       }
 
+      // 1-b) 🌌 상시 전용: 별자리 연결선 + 별자리 워프 잔상 (픽업과 다른 톤)
+      if (theme === 'standard' && !reduceMotion) {
+        var cAlpha = 0.1 + 0.14 * Math.min(1, t / 4000);
+        ctx.lineWidth = 0.8;
+        for (var cIdx = 0; cIdx < constel.length; cIdx++) {
+          var sA = stars[constel[cIdx][0]], sB = stars[constel[cIdx][1]];
+          if (!sA || !sB) continue;
+          var tw2 = 0.6 + 0.4 * Math.sin(t * 0.0016 + cIdx * 1.7);
+          ctx.strokeStyle = 'rgba(120,255,225,' + (cAlpha * tw2).toFixed(3) + ')';
+          ctx.beginPath(); ctx.moveTo(sA.x * W, sA.y * H); ctx.lineTo(sB.x * W, sB.y * H); ctx.stroke();
+        }
+        for (var wsi = 0; wsi < 34; wsi++) {
+          var wa = wsi * 0.1848 + Math.sin(wsi) * 0.3;
+          var wr = ((wsi * 41) % 100) / 100;
+          var r0 = maxR * (0.2 + 0.7 * wr) * (0.92 + 0.08 * Math.sin(t * 0.001 + wsi));
+          var r1 = r0 + maxR * (0.05 + 0.1 * wr) * (0.6 + 0.6 * Math.min(1, t / 6000));
+          ctx.strokeStyle = 'rgba(' + (wsi % 3 === 0 ? '190,255,240' : '120,210,255') + ',' + (0.07 + 0.2 * wr).toFixed(3) + ')';
+          ctx.lineWidth = 0.7 + wr;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(wa) * r0, cy + Math.sin(wa) * r0);
+          ctx.lineTo(cx + Math.cos(wa) * r1, cy + Math.sin(wa) * r1);
+          ctx.stroke();
+        }
+      }
+
       // 2) 성운 구름 (2단계부터 점점 짙어짐)
       if (st >= 1 || reduceMotion) {
         var nebAmt = st === 1 ? 0.35 + 0.65 * stProgress : 1;
@@ -773,7 +833,7 @@
           var ny = cy + Math.sin(na) * minD * 0.16;
           var nr = minD * (0.3 + 0.06 * (n % 3));
           var ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
-          var nh = n % 2 ? 226 : 262;
+          var nh = n % 2 ? th().nebula[0] : th().nebula[1];
           ng.addColorStop(0, 'hsla(' + nh + ',85%,70%,' + (0.13 * nebAmt).toFixed(3) + ')');
           ng.addColorStop(0.55, 'hsla(' + (nh + 14) + ',80%,58%,' + (0.05 * nebAmt).toFixed(3) + ')');
           ng.addColorStop(1, 'hsla(' + nh + ',80%,50%,0)');
@@ -792,12 +852,12 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(spin);
-      ctx.strokeStyle = 'rgba(186,204,255,' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(' + th().ring1 + ',' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([Math.max(6, ringR * 0.08), Math.max(8, ringR * 0.1)]);
       ctx.lineDashOffset = -t * (0.02 + stProgress * 0.06);
       ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR), 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,175,255,' + Math.min(0.8, ringAlpha * 0.8).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(' + th().ring2 + ',' + Math.min(0.8, ringAlpha * 0.8).toFixed(3) + ')';
       ctx.lineWidth = 1.1;
       ctx.setLineDash([3, Math.max(6, ringR * 0.045)]);
       ctx.lineDashOffset = t * 0.035;
@@ -814,7 +874,7 @@
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(ob.tilt);
-          ctx.strokeStyle = 'rgba(165,190,255,' + (0.28 * orbAmt).toFixed(3) + ')';
+          ctx.strokeStyle = 'rgba(' + th().orbit + ',' + (0.28 * orbAmt).toFixed(3) + ')';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.ellipse(0, 0, minD * ob.rad * 0.62, minD * ob.rad * 0.22, 0, ob.phase, ob.phase + Math.PI * 1.35);
@@ -838,8 +898,8 @@
         cg.addColorStop(1, 'rgba(255,180,60,0)');
       } else {
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
-        cg.addColorStop(0.4, 'rgba(165,190,255,' + (coreA * 0.6).toFixed(3) + ')');
-        cg.addColorStop(1, 'rgba(90,110,255,0)');
+        cg.addColorStop(0.4, 'rgba(' + th().core2 + ',' + (coreA * 0.6).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(' + th().core3 + ',0)');
       }
       ctx.fillStyle = cg;
       ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, coreR), 0, Math.PI * 2); ctx.fill();
@@ -1003,8 +1063,8 @@
         ctx.lineWidth = 2 + 2 * rp;
         ctx.strokeStyle = sssPlus
           ? 'hsla(' + ((t * 0.18) % 360) + ',100%,70%,' + (0.35 + 0.4 * rp).toFixed(3) + ')'
-          : 'rgba(198,216,255,' + (0.30 + 0.38 * rp).toFixed(3) + ')';
-        ctx.shadowColor = sssPlus ? 'rgba(255,220,130,.95)' : 'rgba(150,180,255,.9)';
+          : 'rgba(' + th().invite + ',' + (0.30 + 0.38 * rp).toFixed(3) + ')';
+        ctx.shadowColor = sssPlus ? 'rgba(255,220,130,.95)' : (theme === 'standard' ? 'rgba(120,255,225,.9)' : 'rgba(150,180,255,.9)');
         ctx.shadowBlur = 26 + 20 * rp;
         ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, inviteR), 0, Math.PI * 2); ctx.stroke();
         ctx.shadowBlur = 0;
@@ -1034,8 +1094,8 @@
           og.addColorStop(1, 'rgba(255,180,60,0)');
         } else {
           og.addColorStop(0, 'rgba(255,255,255,' + (oa * 0.9).toFixed(3) + ')');
-          og.addColorStop(0.45, 'rgba(175,200,255,' + (oa * 0.5).toFixed(3) + ')');
-          og.addColorStop(1, 'rgba(90,110,255,0)');
+          og.addColorStop(0.45, 'rgba(' + th().openA + ',' + (oa * 0.5).toFixed(3) + ')');
+          og.addColorStop(1, 'rgba(' + th().openB + ',0)');
         }
         ctx.fillStyle = og;
         ctx.beginPath(); ctx.arc(cx, cy, minD * (0.16 + 0.62 * easeOutCubic(endP)), 0, Math.PI * 2); ctx.fill();
@@ -1044,7 +1104,7 @@
           if (op <= 0) continue;
           ctx.strokeStyle = sssPlus
             ? 'hsla(' + ((oI * 110 + t * 0.3) % 360) + ',100%,72%,' + (0.8 * (1 - op)).toFixed(3) + ')'
-            : 'rgba(200,218,255,' + (0.8 * (1 - op)).toFixed(3) + ')';
+            : 'rgba(' + th().openA + ',' + (0.8 * (1 - op)).toFixed(3) + ')';
           ctx.lineWidth = 3.5 * (1 - op) + 1;
           ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, minD * (0.12 + 0.75 * easeOutCubic(op))), 0, Math.PI * 2); ctx.stroke();
         }
@@ -1057,14 +1117,16 @@
     function start(opts) {
       opts = opts || {};
       sssPlus = !!opts.sssPlus;
+      theme = (opts.theme === 'standard') ? 'standard' : 'pickup';
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
       fx.innerHTML = '<div class="fx-vignette"></div>';
       wrap.hidden = false;
       wrap.setAttribute('aria-hidden', 'false');
       wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening');
-      wrap.style.setProperty('--sc', '#93a7ff');
-      $('#summonCaption').textContent = '차원문을 여는 중…';
+      wrap.classList.toggle('is-standard', theme === 'standard');
+      wrap.style.setProperty('--sc', th().sc);
+      $('#summonCaption').textContent = theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…';
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
@@ -1487,7 +1549,7 @@
     saveState();
     renderStatus();
 
-    Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }) }).then(function () {
+    Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function () {
       showResults(results);
       pulling = false;
     });
@@ -2372,9 +2434,9 @@
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, foe: 0.84, grades: ['E', 'D', 'C'],           tip: '약한 상대 · 8승이면 1뽑' },
-      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, foe: 1.06, grades: ['C', 'A', 'S'],           tip: '비슷한 등급 · 막기 타이밍이 관건' },
-      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, foe: 1.34, grades: ['S', 'SS', 'SSS', 'SSS+'], tip: '강적 · 완벽 방어 없이는 힘들어요' }
+      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, hpMul: 0.92, atkMul: 0.90, grades: ['E', 'D', 'C'],           patterns: false, tip: '약한 상대지만 방심은 금지 · 8승이면 1뽑' },
+      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, hpMul: 1.25, atkMul: 1.15, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  tip: '패턴 대응 필수 · 막기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, hpMul: 1.50, atkMul: 1.30, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, tip: '고등급 카드 + 완벽 방어 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -2397,7 +2459,7 @@
       return {
         level: lv,
         hp: Math.round((92 + gi * 30) * (1 + 0.07 * (lv - 1)) * mult),
-        atk: Math.round((15 + gi * 5.4) * (1 + 0.05 * (lv - 1)) * mult),
+        atk: Math.round((15 + gi * 6) * (1 + 0.05 * (lv - 1)) * mult),
         def: Math.round((5 + gi * 2.6) * (1 + 0.04 * (lv - 1)) * mult)
       };
     }
@@ -2532,6 +2594,14 @@
             '<div><h3>카드 배틀로 보석 벌기</h3>' +
             '<p>도감에 보유한 카드를 골라 출전하세요. <b>등급이 높고 중복 보유가 많을수록</b> HP·공격력·방어력이 강해집니다.</p></div>' +
           '</div>' +
+          '<div class="bt-guide">' +
+            '<b>💡 이렇게 해요</b>' +
+            '<ol>' +
+              '<li>뽑기로 카드를 모으면 <b>등급 · 중복(Lv)</b>만큼 더 강해져요.</li>' +
+              '<li>⚡ <b>강공격 예고</b> → 🛡️ 막기 / 🛡️ <b>철벽 자세</b> → ✨ 필살기(방어 관통) 또는 🛡️ 막기로 기 충전</li>' +
+              '<li>승리 보상 <b>💎</b> → <b>160💎 = 티켓 1장</b> 교환 → 더 강한 카드!</li>' +
+            '</ol>' +
+          '</div>' +
           '<div class="bt-pick-gems">보유 💎 <b>' + gems + '</b></div>' +
           (list.length
             ? '<p class="bt-pick-sub">내 카드 선택 <span>(' + list.length + '종 보유)</span></p>' +
@@ -2548,7 +2618,7 @@
           '</div>' +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
-          '<p class="bt-tip">⚡ 적이 필살기를 모으는 예고가 뜨면, 다음 턴에 🛡️ 막기를 눌러 완벽 방어 + 카운터!<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
+          '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 80%↓ + 카운터), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 🛡️ 막기로 기 충전!<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
         '</div>';
 
       // 카드 아트 채우기 (DOM 으로 만들어야 이미지가 붙습니다)
@@ -2585,7 +2655,9 @@
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, d.foe);
+      var fs = cardStats(foeCard.grade, 1, 1);
+      var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
+      var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
       S = {
         diff: d,
@@ -2593,7 +2665,7 @@
         busy: false,
         round: 1,
         me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, rental: mine.rental },
-        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: fs.hp, maxHp: fs.hp, atk: fs.atk, def: fs.def, charging: false }
+        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, frenzyUsed: false }
       };
       renderArena();
       banner('배틀 시작!');
@@ -2641,7 +2713,7 @@
             '<button class="bt-btn guard" id="btGuard" type="button">🛡️ 막기</button>' +
             '<button class="bt-btn sp" id="btSp" type="button" disabled>✨ 필살기</button>' +
           '</div>' +
-          '<p class="bt-tip">⚔️ 공격 = 기 충전 · 🛡️ 막기 = 피해 78% 감소 + 기 대충전 · ✨ 필살기 = 기 100%에서 발동</p>' +
+          '<p class="bt-tip">⚔️ 공격 = 기 충전 · 🛡️ 막기 = 피해 80% 감소 + 기 대충전 · ✨ 필살기 = 기 100%에서 발동<br>⚡ 강공격 예고 → 🛡️ 막기 · 🛡️ 철벽 자세 → ✨ 필살기(관통) 또는 🛡️ 막기로 기 충전</p>' +
         '</div>' +
         '<div class="bt-over" id="btOver" hidden></div>';
 
@@ -2673,7 +2745,8 @@
       var spTxt = q('#btMeSpTxt'); if (spTxt) spTxt.textContent = '기 ' + S.me.sp + '%';
       var chips = q('#btFoeChips');
       if (chips) {
-        chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 필살기 모으는 중!</span>' : '') +
+        chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 기 모으는 중 — 다음 턴 강공격!</span>' : '') +
+          (S.foe.wall ? '<span class="bt-chip wall">🛡️ 철벽 자세 — 일반 공격 60%↓</span>' : '') +
           (S.me.guarding ? '<span class="bt-chip guard">🛡️ 방어 태세</span>' : '') +
           '<span class="bt-chip muted">공격 ' + S.foe.atk + ' · 방어 ' + S.foe.def + '</span>';
       }
@@ -2690,9 +2763,10 @@
       if (arena) arena.classList.toggle('guarding', !!S.me.guarding);
     }
 
+    /** 피해량 — 방어력은 비율 경감 (100/(100+def)) */
     function rollDmg(atk, def) {
-      var base = atk * (0.9 + Math.random() * 0.2) - def * 0.45;
-      return Math.max(1, Math.round(base));
+      var v = atk * (0.9 + Math.random() * 0.2) * (100 / (100 + Math.max(0, def)));
+      return Math.max(1, Math.round(v));
     }
 
     function act(kind) {
@@ -2703,13 +2777,17 @@
 
       if (kind === 'attack') {
         var dmg = rollDmg(S.me.atk, S.foe.def);
+        var walled = S.foe.wall;
+        if (walled) dmg = Math.max(1, Math.round(dmg * 0.4));
         S.me.sp = Math.min(100, S.me.sp + 25);
         log('⚔️ 내 공격!');
         dash('#btMe', 'dash-up', function () {
           S.foe.hp = Math.max(0, S.foe.hp - dmg);
           hit('#btFoe');
-          popup('#btFoe', '-' + dmg, 'dmg');
-          log('⚔️ ' + dmg + ' 피해를 입혔다! (기 +25)');
+          popup('#btFoe', '-' + dmg, walled ? 'block' : 'dmg');
+          log(walled
+            ? '🛡️ 철벽 자세에 막혔다! ' + dmg + ' 피해만 (일반 공격 60% 감소 · ✨ 필살기는 관통!)'
+            : '⚔️ ' + dmg + ' 피해를 입혔다! (기 +25)');
           refreshBars();
           T(afterPlayer, 600);
         });
@@ -2721,23 +2799,25 @@
         S.me.sp = Math.min(100, S.me.sp + 35);
         banner('🛡️ 막기 태세!', 'guard');
         popup('#btMe', '🛡️ 방어', 'block');
-        log('🛡️ 방어 태세 · 이번 턴 받는 피해 78% 감소 (기 +35)');
+        log('🛡️ 방어 태세 · 이번 턴 받는 피해 80% 감소 (기 +35)');
         refreshBars();
         T(afterPlayer, 520);
         return;
       }
 
-      // ✨ 필살기 — 기 100% 소모, 등급에 어울리는 강력한 일격
+      // ✨ 필살기 — 기 100% 소모, 철벽 자세를 관통하는 강력한 일격
       var sd = rollDmg(S.me.atk * 2.75, S.foe.def);
+      var pierce = S.foe.wall;
+      if (pierce) sd = Math.round(sd * 1.15);
       S.me.sp = 0;
       flashArena();
-      banner('✨ ' + S.me.grade + ' 필살기!!', 'special');
+      banner(pierce ? '✨ 방어 관통 필살기!!' : '✨ ' + S.me.grade + ' 필살기!!', 'special');
       log('✨ 필살기 발동!');
       dash('#btMe', 'dash-up-big', function () {
         S.foe.hp = Math.max(0, S.foe.hp - sd);
         hit('#btFoe');
         popup('#btFoe', '-' + sd, 'crit');
-        log('✨ 필살기 강타! ' + sd + ' 피해!');
+        log(pierce ? '✨ 철벽을 뚫고 ' + sd + ' 피해!' : '✨ 필살기 강타! ' + sd + ' 피해!');
         refreshBars();
         T(afterPlayer, 680);
       });
@@ -2752,13 +2832,16 @@
     function enemyTurn() {
       if (!S || S.over) return;
       var guarded = S.me.guarding;
+      var d = S.diff;
+      S.foe.wall = false;          // 철벽 자세는 플레이어의 다음 턴 한 번만 유지
 
-      // ⚡ 예고된 필살기 발동
+      // ① 예고된 강공격 발동 (2.2~2.5배)
       if (S.foe.charging) {
-        var raw = rollDmg(S.foe.atk * 2.3, S.me.def);
+        var mult = 2.2 + Math.random() * 0.3;
+        var raw = rollDmg(S.foe.atk * mult, S.me.def);
         var dmg = guarded ? Math.max(1, Math.round(raw * 0.2)) : raw;
         S.foe.charging = false;
-        banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 필살기!!', guarded ? 'perfect' : 'warn');
+        banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 강공격!!', guarded ? 'perfect' : 'warn');
         refreshBars();
         dash('#btFoe', 'dash-down-big', function () {
           S.me.hp = Math.max(0, S.me.hp - dmg);
@@ -2780,29 +2863,61 @@
             }, 400);
             return;
           }
-          log('💥 적의 필살기 적중! ' + dmg + ' 피해');
+          log('💥 적의 강공격 적중! ' + dmg + ' 피해 — 다음엔 🛡️ 막기!');
           T(endRound, 560);
         });
         return;
       }
 
-      // 3라운드마다 필살기를 모은다 (예고)
-      if (S.round % 3 === 0) {
-        S.foe.charging = true;
-        banner('⚡ 적이 필살기를 모으고 있다!', 'warn');
-        log('⚡ 적이 필살기를 모으고 있다! 다음 턴 🛡️ 막기로 받아치세요');
+      // ② 광폭화 / 흡수 (보통·어려움 · HP 50% 이하 · 1회)
+      if (d.patterns && !S.foe.frenzyUsed && S.foe.hp <= S.foe.maxHp * 0.5) {
+        S.foe.frenzyUsed = true;
+        if (Math.random() < 0.5) {
+          S.foe.atk = Math.round(S.foe.atk * 1.35);
+          banner('💢 적이 광폭화했다!', 'warn');
+          log('💢 적이 광폭화! 공격력이 크게 올라간다 (공격 ' + S.foe.atk + ')');
+        } else {
+          var heal = Math.max(1, Math.round(S.foe.maxHp * 0.1));
+          S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal);
+          popup('#btFoe', '+' + heal, 'heal');
+          banner('🩸 적이 체력을 흡수했다!', 'warn');
+          log('🩸 적이 체력을 흡수했다! +' + heal);
+        }
         refreshBars();
-        T(endRound, 680);
+        T(endRound, 720);
         return;
       }
 
+      // ③ 다음 턴 예고 — 강공격(3라운드마다) / 철벽 자세
+      if (S.round % 3 === 0) {
+        S.foe.charging = true;
+        banner('⚡ 적이 기를 모으고 있다!', 'warn');
+        log('⚡ 다음 턴 강공격! 🛡️ 막기로 받아치면 큰 피해를 줄이고 카운터!');
+        refreshBars();
+        T(endRound, 700);
+        return;
+      }
+      if (d.patterns && S.round > 1 && S.round % 3 === 1 && Math.random() < 0.55) {
+        S.foe.wall = true;
+        banner('🛡️ 적이 방어 태세를 취했다!', 'guard');
+        log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 / 🛡️ 막기로 기 충전)');
+        refreshBars();
+        T(function () { if (S && !S.over) basicAttack(guarded, '🛡️ 철벽을 세우고 공격!'); }, 420);
+        return;
+      }
+
+      basicAttack(guarded);
+    }
+
+    /** 일반 공격 */
+    function basicAttack(guarded, note) {
       var nd = rollDmg(S.foe.atk, S.me.def);
-      if (guarded) nd = Math.max(1, Math.round(nd * 0.22));
+      if (guarded) nd = Math.max(1, Math.round(nd * 0.2));
       dash('#btFoe', 'dash-down', function () {
         S.me.hp = Math.max(0, S.me.hp - nd);
         hit('#btMe');
         popup('#btMe', '-' + nd, guarded ? 'block' : 'dmg');
-        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다' : '👹 적의 공격! ' + nd + ' 피해');
+        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다' : (note || '👹 적의 공격!') + ' ' + nd + ' 피해');
         refreshBars();
         T(endRound, 540);
       });
