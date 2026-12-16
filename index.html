@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=7" />
+<link rel="stylesheet" href="css/style.css?v=8" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -222,6 +222,17 @@
 <!-- ============================ 결과 ============================ -->
 <div class="results" id="results" hidden aria-hidden="true">
   <div class="results-inner">
+    <div class="solo-stage" id="soloStage" hidden>
+      <div class="solo-burst" aria-hidden="true"></div>
+      <div class="solo-sparks" id="soloSparks" aria-hidden="true"></div>
+      <p class="solo-count" id="soloCount">1 / 10</p>
+      <p class="solo-banner" id="soloBanner"></p>
+      <div class="solo-card-wrap" id="soloCardWrap" role="button" tabindex="0" aria-label="다음 카드 보기"></div>
+      <p class="solo-hint" id="soloHint">화면을 클릭/탭하면 다음 카드</p>
+      <div class="solo-actions">
+        <button class="ghost-btn" id="btnSoloSkip" type="button">전체 결과 바로 보기 (SKIP)</button>
+      </div>
+    </div>
     <header class="results-head">
       <p class="r-eyebrow" id="resultsEyebrow">10회 뽑기 결과</p>
       <h2 id="resultsTitle">결과</h2>
@@ -251,9 +262,9 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=7"></script>
-<script src="js/gacha.js?v=7"></script>
-<script src="js/fb.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="data/pool.js?v=8"></script>
+<script src="js/gacha.js?v=8"></script>
+<script src="js/fb.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

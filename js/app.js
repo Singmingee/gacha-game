@@ -958,6 +958,9 @@
     revealTimers = [];
   }
 
+  var soloResults = null;
+  var soloIndex = 0;
+
   function showResults(results) {
     if (!results || !results.length) return;
     clearRevealTimers();
@@ -994,7 +997,7 @@
 
     results.forEach(function (r, i) {
       var wrap = document.createElement('div');
-      wrap.className = 'rcard' + (r === best && rank(best.grade) >= rank('SS') ? ' best' : '');
+      wrap.className = 'rcard' + (r === best && rank(best.grade) >= rank('SS') ? ' best' : '') + (r.grade === 'SSS+' ? ' sssp-special' : '');
       wrap.dataset.i = i;
       var inner = document.createElement('div');
       inner.className = 'rcard-inner';
@@ -1004,7 +1007,7 @@
       back.innerHTML = '<span>✦</span>';
 
       var front = document.createElement('div');
-      front.className = 'rcard-face rcard-front ' + gradeClass(r.grade);
+      front.className = 'rcard-face rcard-front ' + gradeClass(r.grade) + (r.grade === 'SSS+' ? ' sssp-front' : '');
       front.style.setProperty('--g', META[r.grade].color);
       front.style.setProperty('--glow', META[r.grade].glow);
       front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
@@ -1012,6 +1015,19 @@
       inner.appendChild(back);
       inner.appendChild(front);
       wrap.appendChild(inner);
+
+      // ✦ SSS+ 전용 지속 이펙트 (회전 프리즘 광선 · 무지개/황금 아우라 · 스파클 파티클)
+      if (r.grade === 'SSS+') {
+        var fx = document.createElement('div');
+        fx.className = 'sssp-fx';
+        fx.setAttribute('aria-hidden', 'true');
+        var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i><b class="sp-tag">✦ SSS+ ✦</b>';
+        for (var k = 0; k < 14; k++) {
+          fxHtml += '<span class="sp-spark" style="--x:' + Math.round(6 + Math.random() * 88) + '%;--y:' + Math.round(6 + Math.random() * 88) + '%;--d:' + (Math.random() * 1.8).toFixed(2) + 's;--s:' + (0.65 + Math.random() * 0.8).toFixed(2) + '">✦</span>';
+        }
+        fx.innerHTML = fxHtml;
+        wrap.appendChild(fx);
+      }
       grid.appendChild(wrap);
     });
 
@@ -1020,23 +1036,104 @@
     box.setAttribute('aria-hidden', 'false');
     box.scrollTop = 0;
     document.body.style.overflow = 'hidden';
-    $('#btnRevealAll').style.display = '';
+    $('#btnRevealAll').style.display = 'none';
 
-    // 공개 순서: 낮은 등급 먼저, 최고 등급은 마지막
-    var order = results.map(function (r, i) { return i; })
-      .sort(function (a, b) { return rank(results[a].grade) - rank(results[b].grade); });
-    var step = n === 1 ? 0 : Math.max(70, Math.min(130, 1400 / n));
-    order.forEach(function (idx, k) {
-      revealTimers.push(setTimeout(function () {
-        flipCard(grid.querySelector('.rcard[data-i="' + idx + '"]'), results[idx]);
-      }, 180 + k * step));
+    // 1장씩 순서대로 단독 공개 (1회 뽑기 포함) → 마지막 카드 후 전체 결과 그리드
+    soloResults = results;
+    soloIndex = 0;
+    startSolo();
+  }
+
+  /* ── 한 장씩 단독 공개 (solo stage) ── */
+  function startSolo() {
+    var box = $('#results');
+    box.classList.add('is-solo');
+    var st = $('#soloStage');
+    st.hidden = false;
+    renderSoloCard();
+  }
+
+  function spawnSoloSparks() {
+    var host = $('#soloSparks');
+    host.innerHTML = '';
+    var hues = ['#ffd166', '#ff8ad8', '#8be9ff', '#b6ff8a', '#c9a2ff', '#ffb36b'];
+    for (var i = 0; i < 26; i++) {
+      var sp = document.createElement('span');
+      sp.className = 'solo-spark';
+      var ang = Math.random() * Math.PI * 2;
+      var dist = 120 + Math.random() * 260;
+      sp.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
+      sp.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(0) + 'px');
+      sp.style.setProperty('--c', hues[i % hues.length]);
+      sp.style.setProperty('--d', (Math.random() * 0.5).toFixed(2) + 's');
+      sp.textContent = i % 3 === 0 ? '✦' : (i % 3 === 1 ? '★' : '✧');
+      host.appendChild(sp);
+    }
+  }
+
+  function renderSoloCard() {
+    if (!soloResults) return;
+    var r = soloResults[soloIndex];
+    var n = soloResults.length;
+    var st = $('#soloStage');
+    var wrap = $('#soloCardWrap');
+    st.classList.remove('sssp-reveal');
+    void st.offsetWidth;   // 애니메이션 재시작
+    wrap.innerHTML = '';
+    wrap.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+    wrap.classList.remove('pop');
+    void wrap.offsetWidth;
+    wrap.classList.add('pop');
+    $('#soloCount').textContent = (soloIndex + 1) + ' / ' + n;
+    var banner = $('#soloBanner');
+    banner.className = 'solo-banner';
+    if (r.grade === 'SSS+') {
+      st.classList.add('sssp-reveal');
+      banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+      banner.classList.add('is-sssp');
+      spawnSoloSparks();
+    } else if (r.grade === 'SSS') {
+      banner.textContent = 'SSS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+      banner.classList.add('is-sss');
+    } else if (r.grade === 'SS') {
+      banner.textContent = 'SS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+      banner.classList.add('is-ss');
+    } else {
+      banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+    }
+    var isLast = soloIndex >= n - 1;
+    if (n === 1) $('#soloHint').textContent = '탭하거나 [결과 확인]을 눌러 주세요';
+    else if (isLast) $('#soloHint').textContent = '마지막 카드! 탭하면 전체 결과로 넘어가요';
+    else $('#soloHint').textContent = '화면을 클릭/탭하면 다음 카드 (' + (soloIndex + 1) + ' / ' + n + ')';
+    $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
+  }
+
+  function soloNext() {
+    if (!soloResults) return;
+    if (soloIndex >= soloResults.length - 1) { finishSolo(); return; }
+    soloIndex++;
+    renderSoloCard();
+  }
+
+  function finishSolo() {
+    if (!soloResults) return;
+    var box = $('#results');
+    soloResults = null;
+    box.classList.remove('is-solo');
+    $('#soloStage').hidden = true;
+    if (!lastResults) return;
+    var grid = $('#resultsGrid');
+    var cards = $$('.rcard', grid);
+    cards.forEach(function (w) { w.classList.remove('flip'); });
+    var order = cards.slice().sort(function (a, b) {
+      return rank(lastResults[+a.dataset.i].grade) - rank(lastResults[+b.dataset.i].grade);
     });
-
-    var total = 180 + order.length * step;
-    revealTimers.push(setTimeout(function () { $('#btnRevealAll').style.display = 'none'; }, total + 700));
-
+    order.forEach(function (w, k) {
+      revealTimers.push(setTimeout(function () { w.classList.add('flip'); }, 30 + k * 70));
+    });
+    var best = lastResults.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, lastResults[0]);
     if (rank(best.grade) >= rank('SSS')) {
-      setTimeout(function () { toast('✦ ' + best.grade + ' · ' + best.name + ' 획득!', 'gold'); }, total + 200);
+      revealTimers.push(setTimeout(function () { toast('✦ ' + best.grade + ' · ' + best.name + ' 획득!', 'gold'); }, 30 + order.length * 70 + 200));
     }
   }
 
@@ -1056,10 +1153,13 @@
 
   function closeResults() {
     clearRevealTimers();
+    soloResults = null;
     lastResults = null;
     var box = $('#results');
     box.hidden = true;
     box.setAttribute('aria-hidden', 'true');
+    box.classList.remove('is-solo');
+    var st = $('#soloStage'); if (st) st.hidden = true;
     document.body.style.overflow = '';
     renderStatus();
     saveState();
@@ -2962,6 +3062,12 @@
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
     $('#btnRevealAll').addEventListener('click', revealAll);
+    $('#btnSoloSkip').addEventListener('click', function (ev) { ev.stopPropagation(); finishSolo(); });
+    $('#soloCardWrap').addEventListener('click', function (ev) { ev.stopPropagation(); soloNext(); });
+    $('#soloStage').addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#btnSoloSkip')) return;
+      soloNext();
+    });
     $('#btnCloseResults').addEventListener('click', closeResults);
     $('#btnBrag').addEventListener('click', doBrag);
     $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (미니게임)', renderEarn); });
@@ -2988,11 +3094,12 @@
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') {
         if (!$('#summon').hidden) { Summon.skip(); return; }
-        if (!$('#results').hidden) { closeResults(); return; }
+        if (!$('#results').hidden) { if (soloResults) { finishSolo(); return; } closeResults(); return; }
         if (!modalRoot.hidden) { closeModal(); return; }
       }
-      if (ev.key === ' ' && !$('#results').hidden && ev.target === document.body) {
-        ev.preventDefault(); revealAll();
+      if (!$('#results').hidden && soloResults) {
+        if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloNext(); return; }
+        if (ev.key === 'Escape') { ev.preventDefault(); finishSolo(); return; }
       }
     });
   }

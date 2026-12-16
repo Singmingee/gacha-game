@@ -1358,3 +1358,140 @@ button[hidden] { display: none !important; }
   border-color: rgba(255, 190, 110, .7); color: #ffe1b0;
   background: rgba(255, 170, 80, .18);
 }
+
+/* =============================================================================
+   v2.7 — 결과 공개 플로우: 1장씩 단독 공개(solo stage) + SSS+ 특별 연출 + 전체 결과 SSS+ 지속 이펙트
+   ========================================================================== */
+.results.is-solo .results-head,
+.results.is-solo .results-grid,
+.results.is-solo .results-actions { display: none; }
+
+.solo-stage {
+  position: relative; min-height: 72vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; text-align: center;
+  padding: 14px 10px 30px; cursor: pointer; user-select: none;
+}
+.solo-count {
+  font-family: var(--font-disp); font-size: 13px; letter-spacing: .28em;
+  color: #cbd4ff; padding: 5px 16px; border-radius: 999px;
+  border: 1px solid rgba(160, 175, 255, .28); background: rgba(8, 10, 22, .6);
+}
+.solo-banner { min-height: 26px; font-weight: 900; font-size: clamp(15px, 2vw, 21px); letter-spacing: .01em; color: #e7ebff; }
+.solo-banner.is-ss { color: #ffd27a; text-shadow: 0 0 18px rgba(255, 180, 70, .55); }
+.solo-banner.is-sss { color: #ffe27a; text-shadow: 0 0 22px rgba(255, 210, 90, .75); }
+.solo-banner.is-sssp {
+  color: #fff; background: linear-gradient(90deg, #ff6b6b, #ffb347, #ffe66d, #6bffb8, #6bd5ff, #b28dff, #ff8ad8);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255, 220, 130, .8)); font-size: clamp(18px, 2.5vw, 27px);
+}
+.solo-card-wrap {
+  width: clamp(210px, 26vw, 300px); aspect-ratio: 3 / 4; position: relative; z-index: 2;
+  cursor: pointer; border-radius: 18px;
+}
+.solo-card-wrap.pop { animation: soloPop .42s cubic-bezier(.2, 1.35, .4, 1) both; }
+.solo-card-wrap .card { height: 100%; border-radius: 18px; }
+@keyframes soloPop {
+  0% { transform: scale(.72) translateY(18px); opacity: 0; filter: brightness(1.6); }
+  60% { transform: scale(1.04) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) translateY(0); filter: brightness(1); }
+}
+.solo-hint { font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+.solo-actions { margin-top: 6px; }
+#btnSoloSkip { position: relative; z-index: 3; }
+
+/* SSS+ 단독 공개: 황금/무지개 섬광 + 회전 프리즘 광선 + 스파클 */
+.solo-burst { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0; }
+.solo-stage.sssp-reveal .solo-burst {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .95), rgba(255, 225, 130, .65) 22%, rgba(255, 140, 200, .35) 40%, transparent 62%),
+    conic-gradient(from 0deg at 50% 50%, rgba(255, 80, 80, .5), rgba(255, 180, 60, .5), rgba(255, 240, 90, .5), rgba(90, 255, 170, .5), rgba(90, 190, 255, .5), rgba(170, 120, 255, .5), rgba(255, 110, 210, .5), rgba(255, 80, 80, .5));
+  animation: soloBurst 1.5s ease-out both, prismSpin 6s linear infinite;
+  mix-blend-mode: screen;
+  filter: blur(2px);
+}
+@keyframes soloBurst {
+  0% { opacity: 0; transform: scale(.4); }
+  12% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: .55; transform: scale(1); }
+}
+.solo-stage.sssp-reveal .solo-card-wrap { animation: soloPop .42s cubic-bezier(.2, 1.35, .4, 1) both, ssspPulse 1.7s ease-in-out .5s infinite; }
+.solo-stage.sssp-reveal .solo-card-wrap::before {
+  content: ''; position: absolute; inset: -16%; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(255, 90, 90, .9), rgba(255, 190, 70, .9), rgba(255, 245, 110, .9), rgba(110, 255, 180, .9), rgba(110, 200, 255, .9), rgba(180, 130, 255, .9), rgba(255, 120, 216, .9), rgba(255, 90, 90, .9));
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%, #000 72%, transparent 74%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%, #000 72%, transparent 74%);
+  animation: prismSpin 4.5s linear infinite;
+  filter: blur(1px) drop-shadow(0 0 22px rgba(255, 220, 120, .85));
+}
+@keyframes ssspPulse {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(255, 225, 130, .75)) drop-shadow(0 0 44px rgba(255, 150, 210, .45)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 30px rgba(255, 240, 170, 1)) drop-shadow(0 0 70px rgba(150, 190, 255, .7)); transform: scale(1.035); }
+}
+@keyframes prismSpin { to { transform: rotate(360deg); } }
+.solo-sparks { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
+.solo-spark {
+  position: absolute; left: 50%; top: 50%; color: var(--c, #ffd166);
+  font-size: 20px; text-shadow: 0 0 14px var(--c, #ffd166);
+  animation: soloSpark 1.1s ease-out var(--d, 0s) both;
+}
+@keyframes soloSpark {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.5) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.25) rotate(160deg); }
+}
+
+/* 전체 결과 그리드 — SSS+ 지속 이펙트 */
+.rcard { position: relative; }
+.rcard-inner { z-index: 1; }
+.rcard.sssp-special { z-index: 3; }
+.rcard.sssp-special .card { box-shadow: 0 0 0 2px rgba(255, 226, 140, .85), 0 0 34px -2px rgba(255, 205, 100, .85), 0 0 80px -8px rgba(190, 150, 255, .75); }
+.rcard.sssp-front { border-radius: 14px; }
+.sssp-fx { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.sssp-fx .sp-rays {
+  position: absolute; inset: -26%; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 86, 86, .6), rgba(255, 190, 70, .6), rgba(255, 246, 110, .6), rgba(110, 255, 180, .6), rgba(110, 200, 255, .6), rgba(180, 130, 255, .6), rgba(255, 120, 216, .6), rgba(255, 86, 86, .6));
+  -webkit-mask: repeating-conic-gradient(#000 0deg 9deg, transparent 9deg 22deg);
+  mask: repeating-conic-gradient(#000 0deg 9deg, transparent 9deg 22deg);
+  animation: prismSpin 7s linear infinite;
+  filter: blur(.6px) drop-shadow(0 0 14px rgba(255, 215, 110, .8));
+  opacity: .85;
+}
+.sssp-fx .sp-rays.r2 { inset: -34%; animation-direction: reverse; animation-duration: 11s; opacity: .45; }
+.sssp-fx .sp-aura {
+  position: absolute; inset: -18%; border-radius: 22px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 230, 150, .38), rgba(255, 150, 210, .22) 42%, transparent 68%);
+  animation: spAura 1.8s ease-in-out infinite;
+}
+@keyframes spAura { 0%, 100% { opacity: .65; transform: scale(.98); } 50% { opacity: 1; transform: scale(1.06); } }
+.sssp-fx .sp-ring {
+  position: absolute; inset: -9%; border-radius: 20px; border: 2px solid rgba(255, 224, 140, .75);
+  box-shadow: 0 0 18px rgba(255, 210, 100, .8), inset 0 0 16px rgba(255, 190, 220, .55);
+  animation: spRing 2.2s linear infinite;
+}
+@keyframes spRing {
+  0% { filter: hue-rotate(0deg); box-shadow: 0 0 16px rgba(255, 210, 100, .85), inset 0 0 14px rgba(255, 190, 220, .55); }
+  100% { filter: hue-rotate(360deg); box-shadow: 0 0 16px rgba(255, 210, 100, .85), inset 0 0 14px rgba(255, 190, 220, .55); }
+}
+.sssp-fx .sp-tag {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 4;
+  font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .14em; white-space: nowrap;
+  padding: 3px 9px; border-radius: 999px; color: #2a1700;
+  background: linear-gradient(90deg, #ffd166, #fff3b0, #ff9ad5, #9ad5ff, #ffd166);
+  background-size: 220% 100%; animation: spTag 2.4s linear infinite;
+  box-shadow: 0 4px 14px -4px rgba(255, 210, 110, .9);
+}
+@keyframes spTag { to { background-position: 220% 0; } }
+.sssp-fx .sp-spark {
+  position: absolute; left: var(--x); top: var(--y); font-size: 11px; color: #fff3c4;
+  text-shadow: 0 0 8px #ffd166, 0 0 16px rgba(255, 150, 210, .9);
+  animation: spTwinkle var(--s, 1s) ease-in-out var(--d, 0s) infinite alternate;
+}
+@keyframes spTwinkle {
+  0% { opacity: 0; transform: scale(.4) rotate(0deg); }
+  100% { opacity: 1; transform: scale(1.25) rotate(90deg); }
+}
+@media (max-width: 640px) {
+  .solo-card-wrap { width: min(62vw, 260px); }
+  .sssp-fx .sp-tag { font-size: 9px; }
+  .sssp-fx .sp-rays { inset: -18%; }
+}
