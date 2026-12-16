@@ -162,8 +162,8 @@
 
       /* 이미지 대기 라벨 */
       '<g>' +
-        '<rect x="100" y="312" width="100" height="18" rx="9" fill="#05060d" fill-opacity=".55" stroke="' + g + '" stroke-opacity=".4"/>' +
-        '<text x="150" y="324.5" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.6" fill="#e8ecff" fill-opacity=".78" letter-spacing=".3">이미지 대기 중 · ' + card.grade + '</text>' +
+        '<rect x="100" y="336" width="100" height="17" rx="8.5" fill="#05060d" fill-opacity=".62" stroke="' + g + '" stroke-opacity=".4"/>' +
+        '<text x="150" y="348" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.4" fill="#e8ecff" fill-opacity=".8" letter-spacing=".3">이미지 대기 중 · ' + card.grade + '</text>' +
       '</g>' +
       '</svg>';
   }
