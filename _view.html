@@ -5,7 +5,9 @@
 <iframe id="f" src="index.html"></iframe>
 <script>
 var q = new URLSearchParams(location.search);
-document.getElementById('f').style.width = (q.get('w') || 390) + 'px';
-document.getElementById('f').style.height = (q.get('h') || 844) + 'px';
+var w = q.get('w') || 390, h = q.get('h') || 844, y = Number(q.get('y') || 0);
+var f = document.getElementById('f');
+f.style.width = w + 'px'; f.style.height = h + 'px';
+f.addEventListener('load', function () { try { f.contentWindow.scrollTo(0, y); } catch (e) {} });
 </script>
 </body></html>
