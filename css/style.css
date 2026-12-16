@@ -3469,6 +3469,7 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   grid-column: 2; grid-row: 3;
   position: relative; z-index: 1; min-width: 0;
   display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 16px);
+  align-items: stretch;
   padding: clamp(12px, 1.5vw, 20px);
   border-radius: calc(var(--radius) + 2px);
   border: 1px solid rgba(160, 175, 255, .1);
@@ -3632,4 +3633,12 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   .hero-actions .pull-btn .pb-top { font-size: 15px; }
   .hero-actions .pull-btn.primary .pb-top { font-size: 16px; }
   .wal-tabs { grid-template-columns: 1fr; }
+}
+
+/* v3.28b — 세로 레일 빈 공간 장식 · 무대 하단 바 폭 정리 */
+.banner-rail::after {
+  content: '✦';
+  position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%);
+  font-size: 58px; line-height: 1; color: rgba(160, 175, 255, .06);
+  pointer-events: none;
 }
