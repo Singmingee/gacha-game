@@ -5181,8 +5181,8 @@
           '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 전용 서포터 뽑기 모두 해당)</p>' +
         '<div class="bp-prem-shop">' +
           '<div class="bps-head"><span class="bps-ic" aria-hidden="true">👑</span>' +
-            '<span class="bps-tx"><b>배틀패스 프리미엄 해금권</b>' +
-              '<i>🎖️ ' + esc(bpSeasonName()) + ' · Lv.1~' + BP_MAX_LEVEL + ' 프리미엄 보상 트랙 잠금 해제 · <b>시즌당 1회</b></i></span>' +
+            '<span class="bps-tx"><b>성운 프리미엄 패스 해금권</b>' +
+              '<i>🎖️ ' + esc(bpSeasonName()) + ' · Lv.1~' + BP_MAX_LEVEL + ' 성운 프리미엄 보상 잠금 해제 · <b>시즌당 1회</b></i></span>' +
             '<span class="bps-price">' + STAR_ICON + ' <b>' + fmt(BP_PREMIUM_PRICE) + '</b></span>' +
           '</div>' +
           '<div class="bps-foot">' +
@@ -5190,7 +5190,7 @@
               ? '<span class="bps-owned">✅ 이번 시즌 프리미엄 해금 완료</span><button class="ghost-btn sm" type="button" data-bpprem-go="1">🎖️ 패스 열기</button>'
               : (premEnded
                 ? '<span class="bps-owned warn">⏰ 종료된 시즌 — 새 시즌에 해금할 수 있어요</span>'
-                : '<button class="solid-btn sm gold" type="button" data-bpprem="1"' + (stars >= BP_PREMIUM_PRICE ? '' : ' disabled') + '>👑 프리미엄 해금 · ' + STAR_ICON + ' ' + fmt(BP_PREMIUM_PRICE) + '</button>' +
+                : '<button class="solid-btn sm gold" type="button" data-bpprem="1"' + (stars >= BP_PREMIUM_PRICE ? '' : ' disabled') + '>👑 성운 프리미엄 해금 · ' + STAR_ICON + ' ' + fmt(BP_PREMIUM_PRICE) + '</button>' +
                   '<span class="bps-need">' + (stars >= BP_PREMIUM_PRICE ? '보유 ' + fmt(stars) + ' → ' + fmt(stars - BP_PREMIUM_PRICE) : STAR_ICON + ' ' + fmt(BP_PREMIUM_PRICE - stars) + '개 더 필요') + '</span>')) +
           '</div>' +
         '</div>' +
@@ -5437,7 +5437,7 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
-   *  🎖️ 배틀패스(시즌 패스) — 「무명의 공훈」 스타일
+   *  🎖️ 배틀패스(시즌 패스) — 「성운 패스」
    *   · 🎯 미션(일일 = KST 자정 리셋 · 주간 = 월요일 KST 00:00 리셋)
    *     → 미션 수령으로 패스 EXP → 레벨업 (Lv.1 ~ Lv.30, 레벨당 120 EXP)
    *   · 🎁 무료 트랙 + 👑 프리미엄 트랙 (상점 🌟 찬란한 별빛 100개 · 시즌당 1회)
@@ -5446,7 +5446,7 @@
   var BP_MAX_LEVEL = 30;
   var BP_XP_PER_LEVEL = 120;
   var BP_PREMIUM_PRICE = 100;                 // 🌟 찬란한 별빛 100개 (시즌당 1회)
-  var BP_DEFAULT_NAME = '무명의 공훈 · 시즌 1';
+  var BP_DEFAULT_NAME = '성운 패스 · 시즌 1';
   var bpConfig = { name: BP_DEFAULT_NAME, endsAt: 0, seasonId: 'bp-default' };
   var bpTab = 'missions';
   var bpTick = null;
@@ -5608,6 +5608,7 @@
     box.done[m.id] = next;
     saveState();
     updateBpDot();
+    renderHomeBadges();
   }
   /** 수령 가능한 보상 목록 [{ lv, track:'free'|'prem', rewards:[…] }] */
   function bpClaimable() {
@@ -5722,6 +5723,7 @@
     toast('🎖️ 미션 완료! 패스 EXP +' + m.xp + (after > before ? (' · 🎉 Lv.' + after + ' 달성!') : ''), 'gold');
     refreshModal();
     updateBpDot();
+    renderHomeBadges();
     return true;
   }
 
@@ -5749,6 +5751,7 @@
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('🎁 Lv.' + n + ' ' + (isPrem ? '👑 프리미엄' : '무료') + ' 보상 — ' + labels.join(' · '), 'gold');
     updateBpDot();
+    renderHomeBadges();
     if (boxes.length) bpOpenBoxes(boxes);
     else refreshModal();
     return true;
@@ -5779,6 +5782,7 @@
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('✨ 수령 가능한 보상 ' + labels.length + '종을 모두 받았어요!' + (boxes.length ? ' (🎲 카드 상자 ' + boxes.reduce(function (a, q) { return a + q.n; }, 0) + '개 공개)' : ''), 'gold');
     updateBpDot();
+    renderHomeBadges();
     if (boxes.length) bpOpenBoxes(boxes);
     else refreshModal();
     return true;
@@ -5809,6 +5813,7 @@
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('👑 배틀패스 프리미엄 해금 완료! Lv.' + bpLevel() + '까지 프리미엄 보상을 바로 받을 수 있어요.', 'gold');
     updateBpDot();
+    renderHomeBadges();
     if (currentModal && currentModal.id === 'shop') refreshModal();
     else if (currentModal && currentModal.id === 'battlepass') refreshModal();
     return true;
@@ -5820,10 +5825,10 @@
     bpState();
     openModal('battlepass', '🎖️ 배틀패스 — ' + bpSeasonName(), renderBattlePass);
   }
-  function bpRewardChip(r, compact) {
+  function bpRewardChip(r) {
     var n = Math.max(1, Math.floor(Number(r.n) || 1));
     var label = r.name + (r.type === 'gems' || r.type === 'embers' || r.type === 'starlight' ? ' +' + fmt(n) : ' ×' + fmt(n));
-    return '<span class="bp-rw' + (compact ? ' sm' : '') + '">' + r.ico + ' ' + esc(label) + '</span>';
+    return '<span class="bp-rw">' + r.ico + ' ' + esc(label) + '</span>';
   }
   function bpMissionHtml(scope, m) {
     var prog = bpMissionProg(scope, m);
@@ -5834,13 +5839,15 @@
     return '<div class="bp-ms' + (claimed ? ' is-claimed' : (done ? ' is-done' : '')) + '">' +
       '<span class="bp-ms-ic" aria-hidden="true">' + m.ico + '</span>' +
       '<span class="bp-ms-tx">' +
-        '<b>' + esc(m.name) + '</b>' +
+        '<span class="bp-ms-title"><b>' + esc(m.name) + '</b><em class="bp-ms-xp">+' + m.xp + ' XP</em></span>' +
         '<span class="bp-ms-bar"><i style="width:' + pct + '%"></i></span>' +
-        '<small>' + (claimed ? '✅ 수령 완료' : (prog + ' / ' + m.goal)) + ' · XP +' + m.xp + '</small>' +
+        '<small class="bp-ms-sub">' + (claimed ? '✅ 수령 완료' : ('<b>' + prog + '</b> / ' + m.goal + ' 진행')) + '</small>' +
       '</span>' +
       (claimed
-        ? '<span class="bp-ms-got">완료</span>'
-        : '<button class="' + (done ? 'solid-btn sm' : 'ghost-btn sm') + '" type="button" data-bpms="' + scope + ':' + m.id + '"' + (done ? '' : ' disabled') + '>' + (done ? '받기' : '진행 중') + '</button>') +
+        ? '<span class="bp-ms-state got">✅<i>완료</i></span>'
+        : (done
+          ? '<button class="bp-act-btn is-ready" type="button" data-bpms="' + scope + ':' + m.id + '">받기</button>'
+          : '<span class="bp-ms-state">🔒<i>진행 중</i></span>')) +
     '</div>';
   }
   function renderBattlePass(body) {
@@ -5848,6 +5855,7 @@
     var b = bpState();
     var lv = bpLevel(), curXp = bpLevelXp(), ended = bpEnded(), prem = bpPremiumOwned();
     var claimables = bpClaimable(), readyMissions = bpReadyMissionCount();
+    var maxed = lv >= BP_MAX_LEVEL;
     var tabs = [['missions', '🎯 미션'], ['track', '🎁 보상 트랙']].map(function (t) {
       return '<button class="bp-tab' + (bpTab === t[0] ? ' is-on' : '') + '" type="button" data-bptab="' + t[0] + '" role="tab" aria-selected="' + (bpTab === t[0] ? 'true' : 'false') + '">' + t[1] + '</button>';
     }).join('');
@@ -5855,31 +5863,38 @@
     var head =
       '<div class="bp-hero' + (prem ? ' is-prem' : '') + '">' +
         '<div class="bp-hero-top">' +
-          '<span class="bp-season"><i>🎖️ 시즌</i><b>' + esc(bpSeasonName()) + '</b></span>' +
+          '<span class="bp-season"><i>🎖️ 배틀패스 시즌</i><b>' + esc(bpSeasonName()) + '</b></span>' +
           '<span class="bp-end' + (ended ? ' is-over' : '') + '" id="bpEndsTx">' + (ended ? '⏰ 시즌 종료' : '⏳ ' + bpLeftText()) + '</span>' +
         '</div>' +
         '<div class="bp-lv-row">' +
-          '<span class="bp-lv"><i>Lv.</i><b>' + lv + '</b><small> / ' + BP_MAX_LEVEL + '</small></span>' +
-          '<span class="bp-xp"><span class="bp-xp-bar"><i style="width:' + (lv >= BP_MAX_LEVEL ? 100 : Math.round(curXp / BP_XP_PER_LEVEL * 100)) + '%"></i></span>' +
-            '<small>' + (lv >= BP_MAX_LEVEL ? 'MAX 레벨 달성 🎉' : ('XP ' + fmt(curXp) + ' / ' + fmt(BP_XP_PER_LEVEL) + ' · 다음 레벨까지 ' + fmt(BP_XP_PER_LEVEL - curXp))) + '</small></span>' +
-          (prem
-            ? '<span class="bp-prem-chip on">👑 프리미엄 해금 완료</span>'
-            : '<button class="bp-prem-chip" id="bpUnlock" type="button">👑 프리미엄 해금 (🌟 ' + fmt(BP_PREMIUM_PRICE) + ')</button>') +
+          '<div class="bp-lv"><i>Lv</i><b>' + lv + '</b><small>/ ' + BP_MAX_LEVEL + '</small></div>' +
+          '<div class="bp-xp">' +
+            '<div class="bp-xp-top"><b>' + (maxed ? 'MAX 레벨 달성 🎉' : 'XP ' + fmt(curXp) + ' / ' + fmt(BP_XP_PER_LEVEL)) + '</b>' +
+              '<span>' + (maxed ? '모든 보상 해금' : '다음 레벨까지 ' + fmt(BP_XP_PER_LEVEL - curXp) + ' XP') + '</span></div>' +
+            '<div class="bp-xp-bar"><i style="width:' + (maxed ? 100 : Math.round(curXp / BP_XP_PER_LEVEL * 100)) + '%"></i></div>' +
+          '</div>' +
+          '<div class="bp-hero-side">' +
+            '<span class="bp-stat-pill">받을 보상 <b>' + fmt(claimables.length) + '</b></span>' +
+            (prem
+              ? '<span class="bp-prem-chip on">👑 성운 프리미엄</span>'
+              : '<button class="bp-prem-chip" id="bpUnlock" type="button">👑 성운 프리미엄 해금 · 🌟 ' + fmt(BP_PREMIUM_PRICE) + '</button>') +
+          '</div>' +
         '</div>' +
-        '<p class="bp-hero-note">미션을 완료하고 <b>받기</b>를 누르면 패스 EXP가 쌓여요 · 레벨당 <b>' + fmt(BP_XP_PER_LEVEL) + ' EXP</b> · 무료 트랙은 누구나, 👑 프리미엄 트랙은 <b>상점 🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개</b>로 해금(시즌당 1회)' + (ended ? ' · <b class="bp-warn">⏰ 종료된 시즌 — 보상 수령만 가능해요</b>' : '') + '</p>' +
         '<div class="bp-hero-btns">' +
-          '<button class="solid-btn sm" id="bpClaimAll" type="button"' + (claimables.length ? '' : ' disabled') + '>✨ 수령 가능한 보상 모두 받기' + (claimables.length ? ' (' + claimables.length + ')' : '') + '</button>' +
-          '<button class="ghost-btn sm" id="bpClaimMissions" type="button"' + (readyMissions ? '' : ' disabled') + '>🎯 완료 미션 모두 받기' + (readyMissions ? ' (' + readyMissions + ')' : '') + '</button>' +
+          '<button class="bp-act-btn lg is-ready" id="bpClaimAll" type="button"' + (claimables.length ? '' : ' disabled') + '>✨ 받을 보상 모두 받기' + (claimables.length ? ' · ' + claimables.length + '개' : '') + '</button>' +
+          '<button class="bp-act-btn lg" id="bpClaimMissions" type="button"' + (readyMissions ? '' : ' disabled') + '>🎯 완료 미션 모두 받기' + (readyMissions ? ' · ' + readyMissions + '개' : '') + '</button>' +
         '</div>' +
+        '<p class="bp-hero-note">미션을 완료하고 <b>받기</b>를 누르면 <b>+' + 'XP</b>가 쌓여 레벨이 올라요 · 레벨당 <b>' + fmt(BP_XP_PER_LEVEL) + ' XP</b> · 무료 트랙은 누구나, <b>👑 성운 프리미엄</b>은 상점 <b>🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개</b>(시즌당 1회)' +
+          (ended ? ' · <b class="bp-warn">⏰ 종료된 시즌 — 도달한 보상만 받을 수 있어요</b>' : '') + '</p>' +
       '</div>';
 
     var missionsHtml =
       '<div class="bp-mission-box">' +
-        '<div class="bp-ms-head"><b>🎯 일일 미션</b><span>매일 <b>KST 00:00</b> 리셋 · 다음 리셋 ' + fmtHms(kstMidnightLeft()) + ' 후</span></div>' +
+        '<div class="bp-ms-head"><b>🎯 일일 미션</b><span>매일 <b>KST 00:00</b> 리셋 · <i>' + fmtHms(kstMidnightLeft()) + '</i> 후</span></div>' +
         BP_DAILY.map(function (m) { return bpMissionHtml('daily', m); }).join('') +
         '<div class="bp-ms-head"><b>🗓️ 주간 미션</b><span>매주 <b>월요일 KST 00:00</b> 리셋</span></div>' +
         BP_WEEKLY.map(function (m) { return bpMissionHtml('weekly', m); }).join('') +
-        '<p class="bp-note">💡 뽑기 · 배틀 · 미니게임 · 강화 · 상점 교환은 실제 플레이와 자동으로 연동돼요. 완료한 미션은 <b>받기</b>를 눌러야 EXP가 들어갑니다.</p>' +
+        '<p class="bp-note">💡 뽑기 · 카드 배틀 · 미니게임 · 강화/레벨업 · 상점 교환은 실제 플레이와 자동으로 연동돼요. 완료한 미션은 <b>받기</b>를 눌러야 XP가 들어갑니다.</p>' +
       '</div>';
 
     var rows = '';
@@ -5890,31 +5905,40 @@
       var premGot = !!b.claimedPrem[i];
       var freeReady = reached && !freeGot;
       var premReady = reached && prem && !premGot;
+      var cls = 'bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + (i === BP_MAX_LEVEL ? ' is-final' : '');
       rows +=
-        '<div class="bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + ' bp-row-' + i + '">' +
-          '<span class="bp-row-lv"><i>Lv.</i><b>' + i + '</b></span>' +
-          '<span class="bp-row-side free">' +
-            '<span class="bp-row-tag">무료</span>' +
-            '<span class="bp-row-rw">' + row.free.map(function (r) { return bpRewardChip(r, true); }).join('') + '</span>' +
-            (freeGot ? '<span class="bp-row-got">✅</span>'
-              : freeReady ? '<button class="solid-btn sm" type="button" data-bpclaim="' + i + ':free">받기</button>'
-              : '<span class="bp-row-lock">🔒</span>') +
-          '</span>' +
-          '<span class="bp-row-side prem' + (prem ? ' is-open' : '') + '">' +
-            '<span class="bp-row-tag">👑 프리미엄</span>' +
-            '<span class="bp-row-rw">' + row.prem.map(function (r) { return bpRewardChip(r, true); }).join('') + '</span>' +
-            (premGot ? '<span class="bp-row-got">✅</span>'
-              : premReady ? '<button class="solid-btn sm gold" type="button" data-bpclaim="' + i + ':prem">받기</button>'
-              : '<span class="bp-row-lock">' + (prem ? '🔒' : '👑') + '</span>') +
-          '</span>' +
+        '<div class="' + cls + '">' +
+          '<div class="bp-row-lv"><i>Lv</i><b>' + i + '</b>' + (i === BP_MAX_LEVEL ? '<em>MAX</em>' : '') + '</div>' +
+          '<div class="bp-row-lines">' +
+            '<div class="bp-line free' + (freeGot ? ' is-got' : (freeReady ? ' is-ready' : ' is-locked')) + '">' +
+              '<span class="bp-line-name">무료</span>' +
+              '<span class="bp-line-rw">' + row.free.map(bpRewardChip).join('') + '</span>' +
+              (freeGot ? '<span class="bp-line-act got">✅<i>수령 완료</i></span>'
+                : freeReady ? '<span class="bp-line-act"><button class="bp-act-btn is-ready" type="button" data-bpclaim="' + i + ':free">받기</button></span>'
+                : '<span class="bp-line-act lock">🔒<i>Lv.' + i + '</i></span>') +
+            '</div>' +
+            '<div class="bp-line prem' + (premGot ? ' is-got' : (premReady ? ' is-ready' : ' is-locked')) + (prem ? ' is-open' : '') + '">' +
+              '<span class="bp-line-name">👑 성운 프리미엄</span>' +
+              '<span class="bp-line-rw">' + row.prem.map(bpRewardChip).join('') + '</span>' +
+              (premGot ? '<span class="bp-line-act got">✅<i>수령 완료</i></span>'
+                : premReady ? '<span class="bp-line-act"><button class="bp-act-btn is-ready gold" type="button" data-bpclaim="' + i + ':prem">받기</button></span>'
+                : '<span class="bp-line-act lock">' + (prem ? '🔒' : '👑') + '<i>' + (prem ? 'Lv.' + i : '미해금') + '</i></span>') +
+            '</div>' +
+          '</div>' +
         '</div>';
     }
     var trackHtml =
       '<div class="bp-track-box">' +
-        '<div class="bp-ms-head"><b>🎁 보상 트랙</b><span>현재 <b>Lv.' + lv + '</b> · ' + (prem ? '👑 프리미엄 해금 완료' : '무료 트랙 수령 중') + '</span></div>' +
-        '<div class="bp-track-legend"><span>무료 — 누구나</span><span>👑 프리미엄 — 상점 🌟 ' + fmt(BP_PREMIUM_PRICE) + '개</span></div>' +
+        '<div class="bp-ms-head"><b>🎁 보상 트랙</b><span>현재 <b>Lv.' + lv + '</b> / ' + BP_MAX_LEVEL + ' · ' + (prem ? '👑 성운 프리미엄 해금 완료' : '무료 트랙 수령 중') + '</span></div>' +
+        '<div class="bp-track-legend">' +
+          '<span class="lg-free">무료 — 누구나</span>' +
+          '<span class="lg-prem">👑 성운 프리미엄 — 상점 🌟 ' + fmt(BP_PREMIUM_PRICE) + '개</span>' +
+          '<span class="lg-ready">✨ 받기 가능</span>' +
+          '<span class="lg-got">✅ 수령 완료</span>' +
+          '<span class="lg-lock">🔒 미도달 · 미해금</span>' +
+        '</div>' +
         '<div class="bp-rows">' + rows + '</div>' +
-        '<p class="bp-note">Lv.' + BP_MAX_LEVEL + '까지 <b>총 ' + fmt(BP_MAX_LEVEL * BP_XP_PER_LEVEL) + ' EXP</b> · 일일 미션 100 XP + 주간 미션 400 XP = 하루 100 · 일주일 1,100 XP</p>' +
+        '<p class="bp-note">Lv.' + BP_MAX_LEVEL + '까지 총 <b>' + fmt(BP_MAX_LEVEL * BP_XP_PER_LEVEL) + ' XP</b> · 일일 미션 최대 <b>100 XP</b> + 주간 미션 <b>400 XP</b> = 일주일 약 <b>1,100 XP</b></p>' +
       '</div>';
 
     body.innerHTML =
@@ -5951,7 +5975,6 @@
         if ((state.starlight || 0) < BP_PREMIUM_PRICE) { openShop('star'); }
       }
     });
-    /* ⏳ 남은 시간 — 1초마다 갱신 */
     if (bpTick) { clearInterval(bpTick); bpTick = null; }
     bpTick = setInterval(function () {
       var el = $('#bpEndsTx');
@@ -5959,6 +5982,7 @@
       el.textContent = bpEnded() ? '⏰ 시즌 종료' : '⏳ ' + bpLeftText();
     }, 1000);
   }
+
   /** 🎯 완료한 미션 모두 받기 */
   function bpClaimAllMissions() {
     if (!auth.user) return 0;
@@ -5984,6 +6008,7 @@
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('🎯 완료 미션 ' + got + '개 수령! XP +' + xpGain + ' → Lv.' + bpLevel(), 'gold');
     updateBpDot();
+    renderHomeBadges();
     refreshModal();
     return got;
   }
@@ -9418,10 +9443,10 @@
       tag: '최신 패치',
       title: '🎖️ 배틀패스(시즌 패스) · 🎯 일일/주간 미션 · 🎁 Lv.1~30 무료/👑 프리미엄 보상 · 🔥 오늘의 특가 인라인 배너 · 🟢 중복 접속자 배지 정리',
       items: [
-        { title: '🎖️ 배틀패스(시즌 패스) 오픈 — 「무명의 공훈」 스타일', text: '홈 로비에 <b>🎖️ 배틀패스</b> 카드가 생겼어요 · 카드에 <b>현재 Lv.N</b>과 <b>받을 보상 NEW 배지</b>가 표시됩니다 · 패스는 <b>Lv.1 ~ Lv.30</b>, 레벨당 <b>120 EXP</b> · 시즌 이름과 남은 시간이 헤더에 나오고 진행도는 계정(<code>state.battlePass</code>)에 바로 저장돼요' },
+        { title: '🎖️ 배틀패스(시즌 패스) 「성운 패스」 오픈', text: '홈 로비에 <b>🎖️ 배틀패스</b> 카드가 생겼어요 · 카드에 <b>현재 Lv.N</b>과 <b>받을 보상 NEW 배지</b>가 표시됩니다 · 패스는 <b>Lv.1 ~ Lv.30</b>, 레벨당 <b>120 EXP</b> · 시즌 이름은 <b>성운 패스</b>, 프리미엄은 <b>성운 프리미엄</b> · 시즌 이름과 남은 시간이 헤더에 나오고 진행도는 계정(<code>state.battlePass</code>)에 바로 저장돼요' },
         { title: '🎯 일일 · 주간 미션 — 실제 플레이와 자동 연동', text: '<b>일일 미션</b>(KST 자정 리셋): 📅 출석 체크 1회 · 🎫 뽑기 5회 · 🎮 미니게임·카드배틀 1회 · ⚡ 카드 강화·레벨업 1회 — 하루 최대 <b>100 XP</b> · <b>주간 미션</b>(월요일 KST 00:00 리셋): 🎫 뽑기 30회 · 🏆 돈 벌기 5회 승리 · 🛍️ 상점 교환 2회 — 주 최대 <b>400 XP</b> · 뽑기 · 배틀 · 원카드 · 홀덤 · 섯다 · 강화 · 물약 레벨업 · 상점 교환을 하면 진행도가 자동으로 차고, <b>받기</b>(또는 <b>🎯 완료 미션 모두 받기</b>)를 누르면 EXP가 들어갑니다' },
         { title: '🎁 보상 트랙 — 무료 + 👑 프리미엄 (Lv.1~30)', text: '무료 트랙: 🧪 하급/중급/상급 물약 · 💎 은하옥 · 🎲 랜덤 카드 상자 · 🎫 픽업/🌌 상시 티켓 · Lv.30 <b>🎲 랜덤 S급 카드 상자</b> · 프리미엄 트랙: 🎫 픽업 티켓 · ✨ 별빛 잔광 · 💎 은하옥 · 🧪 특급 물약 · 🌟 찬란한 별빛 · 🎲 A/S급 카드 상자 · <b>✨ 수령 가능한 보상 모두 받기</b> 버튼으로 한 번에 수령 · 도달한 레벨까지 소급 수령되고 상자는 모아서 한 번에 공개됩니다' },
-        { title: '👑 프리미엄 해금 — 🛍️ 상점 🌟 찬란한 별빛 100개 (시즌당 1회)', text: '패스의 <b>👑 프리미엄 해금</b>은 <b>🛍️ 상점 교환 → 🌟 찬란한 별빛 탭</b>의 <b>👑 배틀패스 프리미엄 해금권</b>으로 구매해요 · 가격 <b>🌟 찬란한 별빛 100개</b> · <b>시즌당 1회</b>만 구매 가능하고 이미 해금했으면 상점·패스 모두 <b>해금 완료</b>로 잠집니다 · 패스 안의 <b>👑 프리미엄 해금 (🌟 100)</b> 버튼을 누르면 확인 후 바로 차감·해금되고, 별빛이 부족하면 상점의 🌟 탭으로 안내합니다' },
+        { title: '👑 성운 프리미엄 — 🛍️ 상점 🌟 찬란한 별빛 100개 (시즌당 1회)', text: '패스의 <b>👑 프리미엄 해금</b>은 <b>🛍️ 상점 교환 → 🌟 찬란한 별빛 탭</b>의 <b>👑 성운 프리미엄 패스 해금권</b>으로 구매해요 · 가격 <b>🌟 찬란한 별빛 100개</b> · <b>시즌당 1회</b>만 구매 가능하고 이미 해금했으면 상점·패스 모두 <b>해금 완료</b>로 잠집니다 · 패스 안의 <b>👑 프리미엄 해금 (🌟 100)</b> 버튼을 누르면 확인 후 바로 차감·해금되고, 별빛이 부족하면 상점의 🌟 탭으로 안내합니다' },
         { title: '👑 관리자 — 시즌 이름 · 종료 일시 설정', text: '<b>👑 편집 → 🎖️ 배틀패스</b>에서 시즌 <b>이름</b>과 <b>종료 일시</b>를 설정할 수 있어요(<code>/gacha/config/battlePass</code>) · 저장하면 모든 유저의 패스 헤더와 남은 시간이 즉시 바뀌고, <b>🆕 새 시즌 시작</b>을 누르면 시즌 ID가 새로 발급되어 <b>전원의 XP·레벨·수령 기록·프리미엄 해금</b>이 초기화됩니다(카드·재화는 그대로) · 종료 뒤에는 미션 적립·프리미엄 해금이 멈추고 도달한 보상만 받을 수 있어요' },
         { title: '🔥 오늘의 특가 — 히어로 카드 안 인라인 로테이션', text: '우측 하단에 떠 있던 <b>🔥 오늘의 특가</b> 플로팅 카드를 없애고, <b>홈 히어로 카드의 빈 공간</b>(환영 인사 · 재화 · 보유 카드 바로 아래)으로 옮겼어요 · <b>4.5초마다</b> 다음 특가로 부드럽게 넘어가고 <b>할인율 · 상품명 · 가격(원가 취소선) · 오늘 남은 수량 · 자정까지 남은 시간</b>이 한눈에 보입니다 · 카드를 누르면 <b>상점의 오늘의 특가</b>로 바로 이동하고 <b>✕</b>로 오늘 하루 숨길 수 있어요' },
         { title: '🟢 접속자 배지 중복 정리', text: '홈 로비 히어로 안에 이미 <b>🟢 N명 접속 중</b>이 있어서, 좌하단에 겹쳐 보이던 <b>실시간 접속자 플로팅 배지</b>를 홈 로비에서는 숨겼어요 · 도약(뽑기) 화면 등 히어로 밖에서만 보이고, 히어로의 표시를 누르면 그대로 접속자 목록이 열립니다' },
