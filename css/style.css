@@ -2088,3 +2088,50 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
   mask-image: radial-gradient(circle at 50% 50%, #000 0%, #000 24%, rgba(0, 0, 0, .5) 42%, transparent 66%);
 }
+
+/* =============================================================================
+   🎓 가이드 투어 — 단계별 하이라이트 + 말풍선 카드 (모든 기능 한 번씩)
+   ========================================================================== */
+.tour { position: fixed; inset: 0; z-index: 130; }
+.tour[hidden] { display: none !important; }
+.tour-spot {
+  position: fixed; z-index: 1; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(3, 5, 12, .82),
+              0 0 0 2px rgba(255, 226, 140, .95),
+              0 0 36px 4px rgba(255, 200, 90, .55);
+  transition: left .22s ease, top .22s ease, width .22s ease, height .22s ease;
+  animation: tourSpotPulse 1.8s ease-in-out infinite;
+}
+@keyframes tourSpotPulse {
+  0%, 100% { box-shadow: 0 0 0 9999px rgba(3, 5, 12, .82), 0 0 0 2px rgba(255, 226, 140, .95), 0 0 30px 2px rgba(255, 200, 90, .45); }
+  50% { box-shadow: 0 0 0 9999px rgba(3, 5, 12, .82), 0 0 0 3px rgba(255, 240, 180, 1), 0 0 46px 8px rgba(255, 200, 90, .7); }
+}
+.tour-card {
+  position: fixed; z-index: 2; width: 340px; max-width: calc(100vw - 24px);
+  padding: 15px 17px 13px; border-radius: 18px;
+  border: 1px solid rgba(255, 210, 130, .45);
+  background: linear-gradient(160deg, rgba(30, 26, 52, .98), rgba(9, 11, 22, .995));
+  box-shadow: 0 30px 80px -26px #000, inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 44px -14px rgba(255, 190, 90, .75);
+  animation: tourIn .28s cubic-bezier(.2, 1.2, .4, 1) both;
+}
+@keyframes tourIn {
+  0% { opacity: 0; transform: translateY(10px) scale(.96); }
+  100% { opacity: 1; transform: none; }
+}
+.tour-step {
+  font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .22em; color: #ffcf8a;
+}
+.tour-card h3 { margin-top: 5px; font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -.01em; }
+.tour-body { margin-top: 7px; font-size: 12.5px; line-height: 1.62; color: #d3daf5; }
+.tour-body b { color: #ffd166; font-weight: 900; }
+.tour-actions { display: flex; gap: 6px; align-items: center; margin-top: 12px; }
+.tour-actions .ghost-btn { padding: 8px 12px; font-size: 12px; }
+.tour-actions .ghost-btn[disabled] { opacity: .35; cursor: default; }
+.tour-actions .solid-btn { margin-left: auto; padding: 9px 15px; font-size: 12.5px; }
+.tour-actions .solid-btn.is-go { animation: tourGo 1.25s ease-in-out infinite; }
+@keyframes tourGo {
+  0%, 100% { box-shadow: 0 10px 26px -12px rgba(255, 111, 181, .9), 0 0 0 2px rgba(255, 225, 130, .5); }
+  50% { box-shadow: 0 12px 30px -10px rgba(255, 150, 200, 1), 0 0 0 3px rgba(255, 240, 170, .95); }
+}
+.nav-btn.guide { border-color: rgba(255, 210, 130, .4); color: #ffe0a8; }
+.nav-btn.guide:hover { background: rgba(255, 190, 90, .14); border-color: rgba(255, 210, 130, .7); }

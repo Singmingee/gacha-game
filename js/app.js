@@ -4024,6 +4024,8 @@
     $('#btnCloseResults').addEventListener('click', closeResults);
     $('#btnBrag').addEventListener('click', doBrag);
     $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (카드 배틀)', renderEarn); });
+    var guideBtn = $('#btnGuide');
+    if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
@@ -4045,6 +4047,12 @@
     });
 
     document.addEventListener('keydown', function (ev) {
+      var tourEl = $('#tutOverlay');
+      if (tourEl && !tourEl.hidden) {
+        if (ev.key === 'Escape') { ev.preventDefault(); endTour(true, false); return; }
+        if (ev.key === 'ArrowRight') { ev.preventDefault(); if (tourIdx < TOUR_STEPS.length - 1) { tourIdx += 1; renderTour(); } return; }
+        if (ev.key === 'ArrowLeft') { ev.preventDefault(); if (tourIdx > 0) { tourIdx -= 1; renderTour(); } return; }
+      }
       if (ev.key === 'Escape') {
         if (!$('#summon').hidden) { Summon.skip(); return; }
         if (!$('#results').hidden) { if (soloResults) { finishSolo(); return; } closeResults(); return; }
@@ -4238,15 +4246,45 @@
     bub.style.left = left + 'px';
     bub.style.top = Math.max(8, r.top - (bub.offsetHeight || 84) - 12 + (window.scrollY || 0)) + 'px';
   }
-  function startTutorial() {
-    if (!auth.user) return;
-    if (state.totalPulls !== 0 || state.tutorialDone) return;
-    var ov = $('#tutOverlay');
-    if (!ov) return;
-    setBanner('standard');                       // 자동으로 🌌 상시 뽑기 배너로 안내
-    ov.hidden = false;
-    tutActive = true;
-    document.body.classList.add('tut-on');
+  /* ── 🎓 가이드 투어 (모든 핵심 기능을 한 번씩) ─────────────────────────── */
+  var TOUR_STEPS = [
+    {
+      sel: '.banner-tabs',
+      title: '🌌 상시 뽑기 · ⭐ 픽업 뽑기',
+      html: '새 계정에 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>.<br>' +
+            '⭐ 픽업은 <b>80뽑 천장 · 50:50 픽뚫 · 160뽑 확천</b>으로 한정 캐릭터를 노려요.'
+    },
+    {
+      sel: '#btnEarn',
+      title: '🎮 돈 벌기 — 카드 배틀',
+      html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
+            '이기면 <b>💎 +20 / +45 / +90</b> · <b>160💎 = 티켓 1장</b>으로 교환!'
+    },
+    {
+      sel: '[data-open="friends"]',
+      title: '👥 친구 추가 · 친구 구경',
+      html: '<b>@아이디</b>로 친구 요청을 보내고 수락하면, 친구가 뽑은 <b>도감 · 대표 아이템</b>을 구경할 수 있어요.'
+    },
+    {
+      sel: '[data-open="profile"]',
+      title: '👤 내 프로필 · 🏆 자랑 피드',
+      html: '가장 아끼는 카드를 <b>대표 아이템</b>으로 걸어 두고, 뽑기 직후 <b>📢 친구에게 자랑하기</b>를 누르면 피드에 올라가요. 친구 자랑엔 <b>👍 좋아요 · 🤤 부러워요</b>!'
+    },
+    {
+      sel: '#btnRedeem',
+      title: '📖 도감 · 📊 기록 · ? 확률표 · 🎟️ 충전 코드',
+      html: '<b>도감</b>에서 수집 현황, <b>📊 기록·통계</b>에서 천장·픽뚫 승률, <b>? 확률표</b>에서 등급 확률을 확인해요.<br><b>🎟️ 충전 코드</b>를 입력하면 보너스 티켓·보석이 바로 들어와요!'
+    },
+    {
+      sel: '#btnPull10',
+      title: '🎁 준비 완료!',
+      html: '지금 <b>7장 초보 할인</b>으로 <b>상시 10연차</b>를 뽑아 보세요. <b>50뽑 안에 SSS+ 확정!</b>'
+    }
+  ];
+  var tourIdx = 0;
+  var tourFirstRun = false;
+
+  function tourBubbleOn() {
     var bub = $('#tutBubble');
     if (!bub) {
       bub = document.createElement('div');
@@ -4259,28 +4297,118 @@
     bub.hidden = false;
     positionTutBubble();
     setTimeout(positionTutBubble, 120);
-    $('#btnTutSkip').onclick = function () {
-      finishTutorial(true);
-      toast('튜토리얼을 건너뛰었어요. 🌌 상시 뽑기는 상단 [🌌 상시 뽑기] 탭에서 언제든 이용할 수 있어요.');
+    setTimeout(positionTutBubble, 400);
+  }
+
+  function placeTour() {
+    var step = TOUR_STEPS[tourIdx];
+    var spot = $('#tourSpot'), card = $('#tutCard');
+    if (!step || !spot || !card || !$('#tutOverlay') || $('#tutOverlay').hidden) return;
+    var vw = window.innerWidth || 360, vh = window.innerHeight || 640;
+    var el = step.sel ? document.querySelector(step.sel) : null;
+    var r = null;
+    if (el && el.getBoundingClientRect) {
+      var rr = el.getBoundingClientRect();
+      if (rr.width > 0 || rr.height > 0) r = rr; else el = null;
+    }
+    if (!r) {                       // 대상이 없으면 화면 중앙 카드
+      spot.style.display = 'none';
+      card.classList.add('is-center');
+      card.style.left = '50%';
+      card.style.top = '50%';
+      card.style.marginLeft = '-' + Math.round((card.offsetWidth || 320) / 2) + 'px';
+      card.style.marginTop = '-' + Math.round((card.offsetHeight || 200) / 2) + 'px';
+      return;
+    }
+    card.classList.remove('is-center');
+    card.style.marginLeft = ''; card.style.marginTop = '';
+    var pad = 7;
+    spot.style.display = 'block';
+    spot.style.left = Math.round(r.left - pad) + 'px';
+    spot.style.top = Math.round(r.top - pad) + 'px';
+    spot.style.width = Math.round(r.width + pad * 2) + 'px';
+    spot.style.height = Math.round(r.height + pad * 2) + 'px';
+
+    var cw = Math.min(360, vw - 24);
+    card.style.width = cw + 'px';
+    var ch = card.offsetHeight || 190;
+    var left = Math.max(12, Math.min(vw - cw - 12, r.left + r.width / 2 - cw / 2));
+    var top;
+    if (vh - r.bottom > ch + 20) top = r.bottom + 14;
+    else if (r.top > ch + 20) top = r.top - ch - 14;
+    else top = Math.max(12, (vh - ch) / 2);
+    card.style.left = Math.round(left) + 'px';
+    card.style.top = Math.round(top) + 'px';
+  }
+
+  function renderTour() {
+    var step = TOUR_STEPS[tourIdx];
+    var ov = $('#tutOverlay');
+    if (!step || !ov) { endTour(true, false); return; }
+    ov.hidden = false;
+    tutActive = true;
+    document.body.classList.add('tut-on');
+    $('#tourStep').textContent = (tourIdx + 1) + ' / ' + TOUR_STEPS.length;
+    $('#tourTitle').innerHTML = step.title;
+    $('#tourBody').innerHTML = step.html;
+    $('#tourPrev').disabled = (tourIdx === 0);
+    var isLast = (tourIdx === TOUR_STEPS.length - 1);
+    var next = $('#tourNext');
+    next.textContent = isLast ? '🌌 상시 10회 뽑기 시작!' : '다음 →';
+    next.classList.toggle('is-go', isLast);
+    var target = step.sel ? document.querySelector(step.sel) : null;
+    if (target && target.scrollIntoView) {
+      try { target.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) {}
+    }
+    placeTour();
+    setTimeout(placeTour, 50);
+    setTimeout(placeTour, 240);
+  }
+
+  function startTour(opts) {
+    opts = opts || {};
+    if (!auth.user) { toast('로그인하면 가이드를 볼 수 있어요.', 'warn'); return; }
+    if (!opts.force && state.totalPulls === 0 && state.tutorialDone) return;
+    tourFirstRun = !!opts.first;
+    tourIdx = 0;
+    setBanner('standard');
+    closeModal();
+    window.addEventListener('resize', placeTour);
+    window.addEventListener('scroll', placeTour, true);
+    renderTour();
+    $('#tourNext').onclick = function () {
+      if (tourIdx >= TOUR_STEPS.length - 1) { endTour(true, true); return; }
+      tourIdx += 1;
+      renderTour();
     };
-    $('#btnTutGo').onclick = function () {
-      ov.hidden = true;             // 오버레이만 닫고, 10회 뽑기 버튼 하이라이트·말풍선은 첫 뽑기까지 유지
+    $('#tourPrev').onclick = function () {
+      if (tourIdx > 0) { tourIdx -= 1; renderTour(); }
+    };
+    $('#tourSkip').onclick = function () {
+      endTour(true, false);
+      toast('가이드를 닫았어요. 상단 [🎓 가이드]로 언제든 다시 볼 수 있어요.');
+    };
+  }
+
+  function endTour(done, showBubble) {
+    var ov = $('#tutOverlay'); if (ov) ov.hidden = true;
+    window.removeEventListener('resize', placeTour);
+    window.removeEventListener('scroll', placeTour, true);
+    document.body.classList.remove('tut-on');
+    if (state && !state.tutorialDone && done) { state.tutorialDone = true; saveState(); }
+    if (showBubble) {
+      setBanner('standard');
       var pr = document.querySelector('.pull-row');
       if (pr && pr.scrollIntoView) { try { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { pr.scrollIntoView(); } }
-      setTimeout(positionTutBubble, 350);
-      setTimeout(positionTutBubble, 800);
-    };
-    window.addEventListener('resize', positionTutBubble);
-    window.addEventListener('scroll', positionTutBubble, true);
+      tourBubbleOn();
+    } else {
+      tutActive = false;
+      var bub = $('#tutBubble'); if (bub) bub.hidden = true;
+    }
   }
-  function finishTutorial(saveDone) {
-    tutActive = false;
-    var ov = $('#tutOverlay'); if (ov) ov.hidden = true;
-    var bub = $('#tutBubble'); if (bub) bub.hidden = true;
-    document.body.classList.remove('tut-on');
-    if (saveDone && state && !state.tutorialDone) { state.tutorialDone = true; saveState(); }
-    else if (state && !state.tutorialDone) { state.tutorialDone = true; saveState(); }
-  }
+
+  function startTutorial() { startTour({ first: true, force: true }); }
+  function finishTutorial(saveDone) { endTour(!!saveDone, false); }
 
   function signup(idRaw, pw, nick) {
     var id = normId(idRaw);
