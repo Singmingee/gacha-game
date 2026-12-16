@@ -264,3 +264,8 @@
   .results.is-warping .results-inner, .results.is-warping .rs-bg { animation: none !important; }
   .summon.opening #summonCanvas { transition: none; transform: none; }
 }
+
+/* ── 서포터 아트 컨테이너 — 절대 위치 이미지(.sa-img)가 밖으로 새지 않게 ── */
+.srr-art, .sp-art, .sr-art, .sr-artwrap, .sup-art, .sa-wrap, .sp-sup { position: relative; }
+.srr-art { display: inline-flex; overflow: hidden; }
+.srr-art .sa-img { width: 100%; height: 100%; object-fit: cover; }
