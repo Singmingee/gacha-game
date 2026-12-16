@@ -24,13 +24,13 @@
     normal: {
       key: 'normal', label: '🔥 보통', icon: '🔥', reward: 110,
       phases: [{ n: 2, grades: ['C', 'A', 'S'] }, { n: 3, grades: ['S', 'SS', 'SSS'] }],
-      hpMul: 1.38, atkMul: 1.15, bossHp: 1.6, bossAtk: 1.25, skillMul: 1.2,
+      hpMul: 1.5, atkMul: 1.3, bossHp: 1.7, bossAtk: 1.4, skillMul: 1.3,
       tip: 'Phase 2/2 에서 보스 + 부하가 등장해요'
     },
     hard: {
       key: 'hard', label: '⚡ 어려움', icon: '⚡', reward: 300,
       phases: [{ n: 3, grades: ['S', 'SS'] }, { n: 3, grades: ['SS', 'SSS'] }, { n: 4, grades: ['SSS', 'SSS+'] }],
-      hpMul: 1.75, atkMul: 1.35, bossHp: 2.0, bossAtk: 1.45, skillMul: 1.4,
+      hpMul: 1.95, atkMul: 1.6, bossHp: 2.2, bossAtk: 1.6, skillMul: 1.55,
       tip: '3페이즈 · 최종 Phase 에서 보스 + 호위 3명과 싸워요'
     }
   };
@@ -49,6 +49,132 @@
     var k = posOf(a);
     return { dealer: '딜러', sub: '섭딜', support: '서포터', healer: '힐러' }[k];
   }
+  /** 🛡️ 서포터 전용 키트 — 공격/막기 대신 지원 행동 */
+  function actSupport(a, kind) {
+    var lowest = S.allies.filter(function (x) { return x.alive; }).sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0] || a;
+    if (kind === 'guard') {
+      /* 🎯 전술 수비 — 최저 체력 아군 + 본인 피해 감소 · 보호막 */
+      a.guarding = true; a.guardedThisAction = true; a.guardCd = 1; a.guardCd = 1;
+      [lowest, a].filter(function (v, i, arr) { return arr.indexOf(v) === i && v.alive; }).forEach(function (x) {
+        x.defUp = { p: Math.max(30, x.defUp ? x.defUp.p : 0), t: 2 };
+        x.shield += Math.max(1, Math.round(x.maxHp * 0.10)); x.shieldT = Math.max(x.shieldT || 0, 2);
+      });
+      spAll(1);
+      banner('🎯 전술 수비!', 'guard');
+      log('🎯 <b>' + esc(a.name) + '</b> 전술 수비 — <b>' + esc(lowest.name) + '</b>·본인 피해 30% 감소 · 보호막 10% (2턴)', 'guard');
+      sfx('buff');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 700);
+      return;
+    }
+    if (kind === 'skill') {
+      var sk = a.skill;
+      a.sp = Math.max(0, a.sp - (sk ? sk.cost : 40));
+      var sh = 0;
+      S.allies.forEach(function (x) {
+        if (!x.alive) return;
+        x.atkUp = { p: Math.max(25, x.atkUp ? x.atkUp.p : 0), t: 2 };
+        var v = Math.max(1, Math.round(x.maxHp * 0.18));
+        x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 2); sh += v;
+      });
+      spAll(6);
+      banner('✨ ' + esc(sk ? sk.name : '광휘의 축복'), 'skill');
+      log('✨ <b>' + esc(a.name) + '</b> 「' + esc(sk ? sk.name : '광휘의 축복') + '」 — 아군 공격력 +25% · 보호막 <b>' + fmt(sh) + '</b> (2턴) · 기 +6', 'buff');
+      sfx('buff');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 780);
+      return;
+    }
+    if (kind === 'special') {
+      a.sp = 0;
+      var sh2 = 0;
+      S.allies.forEach(function (x) {
+        if (!x.alive) return;
+        x.atkUp = { p: Math.max(40, x.atkUp ? x.atkUp.p : 0), t: 3 };
+        x.defUp = { p: Math.max(20, x.defUp ? x.defUp.p : 0), t: 3 };
+        var v = Math.max(1, Math.round(x.maxHp * 0.30));
+        x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 3); sh2 += v;
+      });
+      spAll(25);
+      banner('🌟 성운 축복!!', 'special');
+      log('🌟 <b>' + esc(a.name) + '</b> 성운 축복 — 공격력 +40% · 방어 +20% · 보호막 <b>' + fmt(sh2) + '</b> · 기 +25 (3턴)', 'buff');
+      sfx('special');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 860);
+      return;
+    }
+    /* 기본 — 성운 수호 */
+    var sh3 = 0;
+    S.allies.forEach(function (x) {
+      if (!x.alive) return;
+      x.atkUp = { p: Math.max(8, x.atkUp ? x.atkUp.p : 0), t: 1 };
+      var v = Math.max(1, Math.round(x.maxHp * 0.06));
+      x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 2); sh3 += v;
+    });
+    spAll(1);
+    banner('🛡️ 성운 수호');
+    log('🛡️ <b>' + esc(a.name) + '</b> 성운 수호 — 아군 보호막 <b>' + fmt(sh3) + '</b> · 다음 공격 +8% · 기 +1', 'shield');
+    sfx('buff');
+    refresh();
+    T(function () { a.acted = true; finishAlly(); }, 700);
+  }
+
+  /** 💚 힐러 전용 키트 — 공격/막기 대신 치료 행동 */
+  function actHealer(a, kind) {
+    var lowest = S.allies.filter(function (x) { return x.alive; }).sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0] || a;
+    if (kind === 'guard') {
+      a.guarding = true; a.guardedThisAction = true; a.guardCd = 1;
+      S.allies.forEach(function (x) { if (x.alive) { x.defUp = { p: Math.max(25, x.defUp ? x.defUp.p : 0), t: 1 }; } });
+      var hg = healAll(8, { cleanse: false });
+      banner('🕊️ 수호 기도', 'guard');
+      log('🕊️ <b>' + esc(a.name) + '</b> 수호 기도 — 아군 전체 피해 25% 감소(1턴) · 회복 <b>' + fmt(hg) + '</b>', 'heal');
+      sfx('heal');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 720);
+      return;
+    }
+    if (kind === 'skill') {
+      var sk = a.skill;
+      a.sp = Math.max(0, a.sp - (sk ? sk.cost : 40));
+      var h1 = healUnit(lowest, lowest.maxHp * 0.30);
+      var h2 = healAll(16, { cleanse: true });
+      banner('🌿 ' + esc(sk ? sk.name : '집중 회복'), 'skill');
+      log('🌿 <b>' + esc(a.name) + '</b> 집중 회복 — <b>' + esc(lowest.name) + '</b> +' + fmt(h1) + ' · 아군 전체 +' + fmt(h2) + ' · 약화 해제', 'heal');
+      sfx('heal');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 780);
+      return;
+    }
+    if (kind === 'special') {
+      a.sp = 0;
+      var dead = S.allies.filter(function (x) { return !x.alive; })[0];
+      if (dead) {
+        dead.alive = true; dead.hp = Math.max(1, Math.round(dead.maxHp * 0.35)); dead.shield = 0; dead.dots = [];
+        dead.revived = true;
+        log('✨ <b>' + esc(a.name) + '</b> 생명의 기적 — <b>' + esc(dead.name) + '</b> 부활! (HP 35%)', 'heal');
+      }
+      var hv = healAll(30, { cleanse: true, shieldPct: 12, shieldTurns: 2 });
+      banner('✨ 생명의 기적!!', 'special');
+      log('✨ 생명의 기적 — 아군 전체 <b>' + fmt(hv) + '</b> 회복 · 약화 해제 · 보호막 12%', 'heal');
+      sfx('special');
+      refresh();
+      T(function () { a.acted = true; finishAlly(); }, 860);
+      return;
+    }
+    /* 기본 — 응급 치료 */
+    var h0 = healUnit(lowest, lowest.maxHp * (lowest === a ? 0.14 : 0.18));
+    spAll(1);
+    banner('💚 응급 치료');
+    log('💚 <b>' + esc(a.name) + '</b> 응급 치료 — <b>' + esc(lowest.name) + '</b> +' + fmt(h0) + ' · 기 +1', 'heal');
+    sfx('heal');
+    refresh();
+    T(function () { a.acted = true; finishAlly(); }, 700);
+  }
+
+  function sfx(name) {
+    try { if (window.Sound && window.Sound.battle && window.Sound.battle[name]) window.Sound.battle[name](); } catch (e) {}
+  }
+
   function healAll(pct, opt) {
     var healed = 0;
     S.allies.forEach(function (x) {
@@ -294,6 +420,7 @@
     if (res.absorbed) popup(el, '🛡 ' + res.absorbed, 'block');
     if (res.dmg) popup(el, '-' + res.dmg, opts.kind || 'dmg');
     shake(el);
+    if (target.side === 'ally' && res.dmg > 0 && window.Sound && window.Sound.battle) { try { window.Sound.battle.hit(); } catch (e) {} }
     if (target.hp <= 0) { target.alive = false; }
     /* 반격 태세 */
     if (target.counter && target.alive && res.dmg > 0 && opts.by && opts.by.alive) {
@@ -522,25 +649,36 @@
     var a = S.allies[S.active];
     var atk = q('#tbAtk'), guard = q('#tbGuard'), skill = q('#tbSkill'), sp = q('#tbSp');
     var lock = S.busy || S.over || !a || !a.alive;
+    var posB = a ? posOf(a) : 'dealer';
+    var KIT = {
+      support: { atk: '🛡️ 성운 수호', sub: '아군 보호막 · 공격 +8% · 기 +1', guard: '🎯 전술 수비', guardSub: '최저 HP 아군 피해 감소 · 보호막' },
+      healer:  { atk: '💚 응급 치료', sub: '최저 HP 아군 회복 · 기 +1', guard: '🕊️ 수호 기도', guardSub: '전체 지속 회복 · 피해 감소' }
+    };
     if (atk) {
       atk.disabled = lock;
-      var pa = a ? POS_ACTION[posOf(a)] : POS_ACTION.dealer;
-      atk.innerHTML = pa.atk + '<small>' + esc(pa.sub) + '</small>';
+      if (KIT[posB]) atk.innerHTML = KIT[posB].atk + '<small>' + esc(KIT[posB].sub) + '</small>';
+      else {
+        var pa = POS_ACTION[posB];
+        atk.innerHTML = pa.atk + '<small>' + esc(pa.sub) + '</small>';
+      }
     }
     if (guard) {
       var cd = a ? a.guardCd : 0;
-      guard.textContent = cd > 0 ? '⏳ 재정비 ' + cd : '🛡️ 막기';
+      var gLabel = KIT[posB] ? KIT[posB].guard : '🛡️ 막기';
+      guard.innerHTML = cd > 0 ? ('⏳ 재정비 ' + cd) : (gLabel + (KIT[posB] ? '<small>' + esc(KIT[posB].guardSub) + '</small>' : ''));
       guard.disabled = lock || cd > 0;
     }
     if (skill) {
       var sk = a ? a.skill : null;
       var can = !!(sk && a.sp >= sk.cost);
-      skill.innerHTML = sk ? (sk.icon + ' ' + esc(sk.name.length > 7 ? sk.name.slice(0, 7) + '…' : sk.name) + '<small>기 ' + sk.cost + '</small>') : '🌀 스킬';
+      var skName = sk ? sk.name : (posB === 'support' ? '광휘의 축복' : (posB === 'healer' ? '집중 회복' : '스킬'));
+      skill.innerHTML = (sk ? sk.icon : (posB === 'support' ? '✨' : '🌿')) + ' ' + esc(skName.length > 7 ? skName.slice(0, 7) + '…' : skName) +
+        '<small>기 ' + (sk ? sk.cost : 40) + (posB === 'support' ? ' · 전체 버프' : (posB === 'healer' ? ' · 전체 회복' : '')) + '</small>';
       skill.disabled = lock || !can;
       skill.classList.toggle('ready', can && !lock);
     }
     if (sp) {
-      sp.textContent = '✨ 필살기 ' + Math.min(100, Math.floor(a ? a.sp : 0)) + '%';
+      sp.innerHTML = '✨ ' + (posB === 'support' ? '성운 축복' : (posB === 'healer' ? '생명의 기적' : '필살기')) + ' ' + Math.min(100, Math.floor(a ? a.sp : 0)) + '%';
       sp.disabled = lock || !a || a.sp < 100;
       sp.classList.toggle('ready', !!a && a.sp >= 100 && !lock);
     }
@@ -587,6 +725,13 @@
     S.busy = true;
     bindButtons();
 
+    var posA = posOf(a);
+    if (posA === 'support' || posA === 'healer') {
+      if (posA === 'support') actSupport(a, kind);
+      else actHealer(a, kind);
+      return;
+    }
+
     if (kind === 'attack') { allyAttack(a); return; }
     if (kind === 'guard') {
       a.guarding = true; a.guardedThisAction = true; a.guardCd = 1;
@@ -625,6 +770,7 @@
     var act = POS_ACTION[pos];
     var guarded = target.guarding;
     banner(act.atk + ' ' + esc(a.name) + '!');
+    sfx('attack');
     var el = allyEl(a);
     if (el) { el.classList.remove('tb-dash'); void el.offsetWidth; el.classList.add('tb-dash'); }
     log(act.atk + ' <b>' + esc(a.name) + '</b>(' + posLabel(a) + ') → ' + esc(target.name));
@@ -762,6 +908,7 @@
     a.sp = 0;
     var pos = posOf(a);
     banner('✨ ' + esc(a.name) + ' 필살기!!', 'special');
+    sfx('special');
     log('✨ <b>' + esc(a.name) + '</b>(' + posLabel(a) + ') 필살기 발동!', 'special');
     var el = allyEl(a);
     if (el) { el.classList.remove('tb-dash-big'); void el.offsetWidth; el.classList.add('tb-dash-big'); }
@@ -994,6 +1141,7 @@
       banner('🏆 승리!', 'win');
       log('🏆 승리! ' + ((out && out.log) || ''), 'win');
       refresh();
+      sfx('win');
       T(function () { showOver(true, 0, out); }, 950);
       return;
     }
@@ -1008,6 +1156,7 @@
         level: S.allies[0] ? S.allies[0].level : 1, won: true, gems: reward, rounds: S.round, phases: S.diff.phases.length });
     B().recordResult('battle', { win: true, mode: B().modeLabel(S.diff.key), reward: reward });
     refresh();
+    sfx('win');
     T(function () { showOver(true, reward); }, 950);
   }
 
@@ -1020,6 +1169,7 @@
     if (S.custom) {
       if (S.custom.onLose) { try { S.custom.onLose(S); } catch (e) {} }
       refresh();
+      sfx('lose');
       T(function () { showOver(false, 0, null); }, 850);
       return;
     }
@@ -1028,6 +1178,7 @@
       { diff: S.diff.label, won: false, gems: 0, rounds: S.round, phases: S.diff.phases.length });
     B().recordResult('battle', { win: false, mode: B().modeLabel(S.diff.key), reward: 0 });
     refresh();
+    sfx('lose');
     T(function () { showOver(false, 0); }, 850);
   }
 
@@ -1143,7 +1294,7 @@
     var bonus = partyBonus();
     S = {
       diff: diff, phase: 0, round: 1, active: 0, target: 0,
-      over: false, busy: false, log: [], bonus: bonus, custom: null, foeMul: 1.15,
+      over: false, busy: false, log: [], bonus: bonus, custom: null, foeMul: 1.25,
       allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
       enemies: []
     };
@@ -1178,7 +1329,7 @@
     };
     S = {
       diff: diff, phase: 0, round: 1, active: 0, target: 0,
-      over: false, busy: false, log: [], bonus: bonus, custom: cfg, foeMul: (cfg.foeMul || 1.15),
+      over: false, busy: false, log: [], bonus: bonus, custom: cfg, foeMul: (cfg.foeMul || 1.25),
       allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
       enemies: []
     };

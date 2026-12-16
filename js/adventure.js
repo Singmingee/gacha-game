@@ -447,7 +447,7 @@
       label: '📖 ' + ch.no + '-' + (ch.stages.indexOf(stage) + 1) + ' ' + stage.name,
       icon: '📖',
       phases: [{ foes: resolveFoes(stage.foes, stage.boss ? 1.35 : 1.18) }],
-      foeMul: stage.boss ? 1.22 : 1.06,
+      foeMul: stage.boss ? 1.34 : 1.12,
       rewardText: cleared ? ('🔁 재도전 +' + fmt(REPLAY_REWARD.gems) + '<i class="jade" aria-hidden="true"></i>') : ('첫 클리어 <i class="jade" aria-hidden="true"></i>+' + fmt(stage.reward.gems || 0)),
       tip: stage.tip || '',
       onWin: function () {
@@ -484,7 +484,7 @@
       label: '🗼 ' + dun.name + ' · ' + tier.label,
       icon: '🗼',
       phases: [{ foes: resolveFoes(tier.foes, tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.3 : 1.15)) }],
-      foeMul: tier.key === 'hard' ? 1.30 : (tier.key === 'normal' ? 1.17 : 1.06),
+      foeMul: tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.28 : 1.12),
       rewardText: '승리 보상 ' + rewardTextShort(tier.reward),
       tip: '던전 도전 횟수는 입장할 때 차감돼요 (남은 ' + dungeonLeft() + '회)',
       onWin: function () {
@@ -516,7 +516,7 @@
       icon: r.icon,
       phases: spec.phases,
       skillMul: spec.skillMul,
-      foeMul: 1.42,
+      foeMul: 1.55,
       rewardText: 'Lv.' + level + ' 격파 보상 ' + rewardTextShort(reward),
       tip: 'Lv.' + level + ' / ' + RAID_MAX_LEVEL + ' · ' + (r.pattern || '') +
         (level >= RAID_MAX_LEVEL ? ' — 최종 단계! 격파하면 🏆 정복' : ' — 격파하면 Lv.' + (level + 1) + ' 로 강화된 보스가 7일 뒤에 기다립니다'),
@@ -591,7 +591,12 @@
         '<p class="adv-chap-sub">' + esc(ch.sub) + '</p>' +
         rows +
       '</section>';
-    }).join('');
+    }).join('') +
+      '<div class="adv-next">' +
+        '<b>🌌 TO BE CONTINUED</b>' +
+        '<p>추후 업데이트를 통해 <b>더 많은 스토리와 새로운 장</b>이 계속 추가됩니다!</p>' +
+        '<i>다음 이야기에서 만나요 ✦</i>' +
+      '</div>';
   }
 
   function dungeonHtml() {

@@ -1196,6 +1196,23 @@
         tone({ t: t, f: 220, f2: 110, dur: 0.16, gain: 0.05, type: 'triangle', release: 0.14 });
       });
     },
+    /* 💚 힐 · ✨ 버프 — 모험/카드 배틀 공용 */
+    heal: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        [880, 1174.7, 1568].forEach(function (f, i) {
+          tone({ t: t + i * 0.055, f: f, dur: 0.5, gain: 0.055, type: 'sine', attack: 0.01, hold: 0.06, release: 0.42 });
+        });
+        metalPing(t + 0.02, 2093, 0.06, 0.14);
+      });
+    },
+    buff: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        riser(t, 0.42, 0.05, 620, 2500);
+        brass(t + 0.34, [392, 523.25], 0.5, 0.06, { attack: 0.02, hold: 0.1, release: 0.4, lp: 3200 });
+      });
+    },
     win: function () {
       play(function () {
         var t = ctx.currentTime + 0.01;
