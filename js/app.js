@@ -609,7 +609,8 @@
    *        ① 차원문 개방(0~1.4s) → ② 성운·별빛 응집(~4.0s) → ③ 코어 회전 가속(~9.0s) → ④ 임계점(9.0s)
    *  · 임계점에서 자동으로 넘기지 않고, 빛나는 차원문 위에 "👆 화면을 터치해서 소환 열기!" 안내를 띄우고
    *    사용자가 직접 클릭/터치/Space/Enter 를 해야 결과 화면으로 넘어갑니다.
-   *  · SSS+ 가 포함됐을 때만 임계점부터 화면 진동 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
+   *  · SSS+ 가 포함됐을 때만 — 0초 시작 순간부터 황금/무지개 프리즘 전조(섬광 · 광선 · 유성 · 금빛 코어 · 균열 · 진동)로
+   *    일반 뽑기와 확연히 다르게 시작하고, 임계점에서는 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍으로 폭발
    *  · SKIP 버튼은 언제든 즉시 결과 화면으로
    * ===================================================================== */
   var Summon = (function () {
@@ -634,6 +635,7 @@
         core2: '165,190,255', core3: '90,110,255',
         invite: '198,216,255', openA: '175,200,255', openB: '90,110,255',
         cap: ['1 / 4 · 차원문이 열린다', '2 / 4 · 성운과 별빛이 모인다', '3 / 4 · 코어 회전 가속', '4 / 4 · 차원문이 열렸다'],
+        ssspCap: ['✦ 범상치 않은 황금빛 균열이 열린다… ✦', '2 / 4 · 황금빛 성운이 무지개로 타오른다', '3 / 4 · 금빛 코어가 미친 듯이 회전한다'],
         readyCap: '✦ 차원문이 활짝 열렸다 ✦',
         readyTitle: '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦'
       },
@@ -643,6 +645,7 @@
         core2: '140,255,225', core3: '40,150,210',
         invite: '150,255,235', openA: '140,255,225', openB: '40,160,210',
         cap: ['1 / 4 · 별자리가 깨어난다', '2 / 4 · 오로라가 소용돌이친다', '3 / 4 · 상시 별빛이 가속한다', '4 / 4 · 별자리 문이 열렸다'],
+        ssspCap: ['✦ 범상치 않은 황금빛 별자리가 뒤틀린다… ✦', '2 / 4 · 무지개 오로라가 타오른다', '3 / 4 · 금빛 별빛이 폭주한다'],
         readyCap: '✦ 별자리 문이 활짝 열렸다 ✦',
         readyTitle: '✦ 별자리 임계점 · 오로라 균열이 열렸다 ✦'
       }
@@ -713,12 +716,46 @@
 
     function easeOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
 
+    /* SSS+ 전조 진동 — 0초 강한 파열로 시작해 잦아들었다가 임계점을 향해 다시 커집니다 */
+    function preShakeMag(t) {
+      if (t < 720) return 9.5 * Math.pow(1 - t / 720, 1.5) + 1.8;
+      var grow = Math.min(1, (t - 720) / (CLIMAX_AT - 720));
+      return (1.4 + 2.6 * grow) * (0.6 + 0.4 * Math.abs(Math.sin(t * 0.0042)));
+    }
+
+    /* 유성 필드 — SSS+ 전조(느린 금빛/무지개 빛줄기) · 임계점(유성 폭풍) 공용 */
+    function drawMeteorField(t, dt, cx, cy, maxR, speedK, alpha) {
+      if (alpha <= 0.01) return;
+      for (var mI = 0; mI < meteors.length; mI++) {
+        var mt = meteors[mI];
+        mt.r -= mt.speed * dt * speedK;
+        if (mt.r < 0.14) { meteors[mI] = newMeteor(false); continue; }
+        var mAng = mt.ang + Math.sin(t * 0.001 + mt.tw) * 0.05;
+        var mr1 = mt.r * maxR, mr2 = (mt.r + mt.len) * maxR;
+        var mx1 = cx + Math.cos(mAng) * mr1, my1 = cy + Math.sin(mAng) * mr1;
+        var mx2 = cx + Math.cos(mAng) * mr2, my2 = cy + Math.sin(mAng) * mr2;
+        var mh = mt.gold ? 46 : ((mt.hue + Math.floor(t * 0.35)) % 360);
+        var mg = ctx.createLinearGradient(mx2, my2, mx1, my1);
+        mg.addColorStop(0, 'hsla(' + mh + ',100%,68%,0)');
+        mg.addColorStop(1, 'hsla(' + mh + ',100%,' + (mt.gold ? 66 : 70) + '%,' + (0.95 * alpha).toFixed(3) + ')');
+        ctx.strokeStyle = mg;
+        ctx.lineWidth = mt.w;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = mt.gold ? 'rgba(255,205,80,.9)' : 'hsla(' + mh + ',100%,65%,.8)';
+        ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(mx2, my2); ctx.lineTo(mx1, my1); ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    }
+
     function stageCaption(t) {
       var c = th().cap;
-      if (reduceMotion) return '소환 준비 완료';
-      if (t < STAGE2_AT) return c[0];
-      if (t < STAGE3_AT) return c[1];
-      if (t < CLIMAX_AT) return c[2];
+      var p = th().ssspCap;
+      if (reduceMotion) return sssPlus ? '✦ 범상치 않은 황금빛 기운… ✦' : '소환 준비 완료';
+      // SSS+ 는 1단계(0초)부터 일반 뽑기와 다른 문구로 알려 줍니다
+      if (t < STAGE2_AT) return sssPlus ? p[0] : c[0];
+      if (t < STAGE3_AT) return sssPlus ? p[1] : c[1];
+      if (t < CLIMAX_AT) return sssPlus ? p[2] : c[2];
       if (sssPlus) return theme === 'standard' ? '4 / 4 · 오로라 임계점 돌파 — 별자리 균열 개방!' : '4 / 4 · 임계점 돌파 — 차원 균열 개방!';
       return c[3];
     }
@@ -765,6 +802,9 @@
       var dt = 1 / 60;
       var inClimax = sssPlus && t >= CLIMAX_AT && !reduceMotion;
       var flashT = t - CLIMAX_AT;
+      var pre = sssPlus && !reduceMotion && t < CLIMAX_AT;      // SSS+ 0초부터의 전조 구간
+      var preIn = easeOutCubic(Math.min(1, t / 420));           // 전조 강도 램프 (0 → 1)
+      var preProg = Math.min(1, t / CLIMAX_AT);                 // 임계점을 향해 점점 강해짐
       var neutralEnd = !sssPlus && opening && !reduceMotion;
       var st = t < STAGE2_AT ? 0 : (t < STAGE3_AT ? 1 : (t < CLIMAX_AT ? 2 : 3));
       var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
@@ -772,16 +812,19 @@
       // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만 · 대기 중엔 잦아든다)
       var cap = opening ? '' : (phase === 'ready' ? (sssPlus ? th().readyTitle : th().readyCap) : stageCaption(t));
       if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
-      var shakeOn = inClimax && flashT < 4300;
+      var shakeMag = 0;
+      if (inClimax && flashT < 4300) shakeMag = Math.max(0, 1 - flashT / 4300) * 8 + 2.5;
+      else if (pre) shakeMag = preShakeMag(t) * preIn;
+      // 화면 전체를 흔드는 진동은 시작 파열(0~1.5s)과 임계점에서만 — 그 사이엔 캔버스만 미세하게 떨립니다
+      var shakeOn = shakeMag > 0.35 && (inClimax || t < 1500);
       if (shakeOn !== lastShake) {
         lastShake = shakeOn;
         var sw = $('#summon'); if (sw) sw.classList.toggle('shake', shakeOn);
       }
       var shx = 0, shy = 0;
-      if (shakeOn) {
-        var mag = Math.max(0, 1 - flashT / 4300) * 8 + 2.5;
-        shx = (Math.random() - 0.5) * mag * 2;
-        shy = (Math.random() - 0.5) * mag * 2;
+      if (shakeMag > 0.35) {
+        shx = (Math.random() - 0.5) * shakeMag * 2;
+        shy = (Math.random() - 0.5) * shakeMag * 2;
       }
 
       ctx.clearRect(0, 0, W, H);
@@ -797,6 +840,37 @@
         ctx.beginPath();
         ctx.arc(star.x * W, star.y * H, star.sz, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // 1-a) ✦ SSS+ 전조 — 0초 프리즘 섬광 + 회전하는 황금/무지개 광선 (일반 뽑기에는 없음)
+      if (pre) {
+        if (t < 820) {
+          var pf = t < 90 ? t / 90 : Math.pow(1 - (t - 90) / 730, 1.7);
+          var pa = Math.max(0, Math.min(1, pf));
+          var pfg = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 1.05);
+          pfg.addColorStop(0, 'rgba(255,255,255,' + (pa * 0.95).toFixed(3) + ')');
+          pfg.addColorStop(0.2, 'rgba(255,238,168,' + (pa * 0.85).toFixed(3) + ')');
+          pfg.addColorStop(0.48, 'hsla(' + ((t * 1.4) % 360).toFixed(0) + ',100%,70%,' + (pa * 0.55).toFixed(3) + ')');
+          pfg.addColorStop(1, 'rgba(255,170,40,0)');
+          ctx.fillStyle = pfg;
+          ctx.fillRect(-40, -40, W + 80, H + 80);
+        }
+        var rayA = (0.1 + 0.24 * Math.min(1, t / 3200)) * (0.7 + 0.3 * Math.sin(t * 0.006)) * preIn;
+        for (var ry = 0; ry < 14; ry++) {
+          var ra = ry * (Math.PI * 2 / 14) + t * 0.00042 + Math.sin(ry * 2.3) * 0.06;
+          var rIn = minD * 0.07;
+          var rOut = maxR * (0.5 + 0.45 * Math.abs(Math.sin(ry * 1.7 + t * 0.0012)));
+          var rgd = ctx.createLinearGradient(cx + Math.cos(ra) * rIn, cy + Math.sin(ra) * rIn, cx + Math.cos(ra) * rOut, cy + Math.sin(ra) * rOut);
+          var ryHue = ry % 2 ? 46 : ((ry * 47 + Math.floor(t * 0.25)) % 360);
+          rgd.addColorStop(0, 'hsla(' + ryHue + ',100%,' + (ry % 2 ? 68 : 72) + '%,' + rayA.toFixed(3) + ')');
+          rgd.addColorStop(1, 'hsla(' + ryHue + ',100%,60%,0)');
+          ctx.strokeStyle = rgd;
+          ctx.lineWidth = 6 + 10 * Math.abs(Math.sin(ry * 1.3 + t * 0.002));
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ra) * rIn, cy + Math.sin(ra) * rIn);
+          ctx.lineTo(cx + Math.cos(ra) * rOut, cy + Math.sin(ra) * rOut);
+          ctx.stroke();
+        }
       }
 
       // 1-b) 🌌 상시 전용: 별자리 연결선 + 별자리 워프 잔상 (픽업과 다른 톤)
@@ -847,21 +921,35 @@
       var ringR = minD * (0.05 + 0.25 * openP);
       if (neutralEnd) ringR = minD * (0.30 + 0.34 * easeOutCubic(endP));
       if (inClimax) ringR = minD * (0.30 + 0.26 * easeOutCubic(Math.min(1, flashT / 2200)));
+      if (pre) ringR *= 1.14 + 0.06 * Math.sin(t * 0.005);
       var spin = t * (0.00003 + stProgress * 0.00005) * (st === 2 ? 2.4 : 1);
       var ringAlpha = 0.25 + 0.5 * Math.min(1, t / 5000) + (st === 2 ? 0.2 * stProgress : 0);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(spin);
-      ctx.strokeStyle = 'rgba(' + th().ring1 + ',' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
-      ctx.lineWidth = 1.6;
+      // SSS+ 전조에서는 고리가 황금빛 · 무지개빛으로 물듭니다
+      ctx.strokeStyle = pre
+        ? 'rgba(255,206,96,' + Math.min(0.95, ringAlpha + 0.2).toFixed(3) + ')'
+        : 'rgba(' + th().ring1 + ',' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
+      ctx.lineWidth = pre ? 2.4 : 1.6;
       ctx.setLineDash([Math.max(6, ringR * 0.08), Math.max(8, ringR * 0.1)]);
       ctx.lineDashOffset = -t * (0.02 + stProgress * 0.06);
       ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR), 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(' + th().ring2 + ',' + Math.min(0.8, ringAlpha * 0.8).toFixed(3) + ')';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = pre
+        ? 'hsla(' + ((t * 0.28) % 360).toFixed(0) + ',100%,72%,' + Math.min(0.9, ringAlpha * 0.95).toFixed(3) + ')'
+        : 'rgba(' + th().ring2 + ',' + Math.min(0.8, ringAlpha * 0.8).toFixed(3) + ')';
+      ctx.lineWidth = pre ? 1.8 : 1.1;
       ctx.setLineDash([3, Math.max(6, ringR * 0.045)]);
       ctx.lineDashOffset = t * 0.035;
       ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR * 0.84), 0, Math.PI * 2); ctx.stroke();
+      if (pre) {
+        ctx.setLineDash([]);
+        ctx.shadowColor = 'rgba(255,200,80,.95)'; ctx.shadowBlur = 24;
+        ctx.strokeStyle = 'rgba(255,224,150,' + (0.32 + 0.3 * Math.abs(Math.sin(t * 0.006))).toFixed(3) + ')';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(2, ringR * 1.07), 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
       ctx.setLineDash([]);
       ctx.restore();
 
@@ -887,8 +975,10 @@
       var corePulse = 0.5 + 0.5 * Math.sin(t * 0.004 * (st === 2 ? 1 + stProgress * 2.2 : 1));
       var coreR = minD * (0.055 + 0.035 * stProgress + (st === 2 ? 0.03 * corePulse * stProgress : 0));
       if (inClimax) coreR = minD * (0.15 + 0.025 * Math.sin(t * 0.02));
+      else if (pre) coreR = minD * (0.105 + 0.03 * preProg + 0.014 * Math.sin(t * 0.009));
       else if (neutralEnd) coreR = minD * (0.10 + 0.32 * easeOutCubic(endP));
       var coreA = Math.min(0.95, 0.25 + 0.55 * Math.min(1, t / 4000) + (st === 2 ? 0.25 * stProgress : 0));
+      if (pre) coreA = 0.8 + 0.2 * preIn;
       if (neutralEnd) coreA *= (1 - 0.5 * endP);
       var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, coreR));
       if (inClimax) {
@@ -896,6 +986,12 @@
         cg.addColorStop(0.35, 'rgba(255,225,140,' + (coreA * 0.9).toFixed(3) + ')');
         cg.addColorStop(0.7, 'hsla(' + ((t * 0.25) % 360).toFixed(0) + ',100%,68%,' + (coreA * 0.55).toFixed(3) + ')');
         cg.addColorStop(1, 'rgba(255,180,60,0)');
+      } else if (pre) {
+        // 코어가 처음부터 찬란한 골드/무지개 오라로 변색
+        cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
+        cg.addColorStop(0.26, 'rgba(255,236,164,' + (coreA * 0.95).toFixed(3) + ')');
+        cg.addColorStop(0.58, 'hsla(' + ((t * 0.45) % 360).toFixed(0) + ',100%,70%,' + (coreA * 0.62).toFixed(3) + ')');
+        cg.addColorStop(1, 'rgba(255,170,50,0)');
       } else {
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
         cg.addColorStop(0.4, 'rgba(' + th().core2 + ',' + (coreA * 0.6).toFixed(3) + ')');
@@ -904,8 +1000,19 @@
       ctx.fillStyle = cg;
       ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, coreR), 0, Math.PI * 2); ctx.fill();
 
+      // 5-b) SSS+ 전조 — 코어를 감싸는 금빛/무지개 오라 헤일로
+      if (pre) {
+        var haloR = coreR * (2.5 + 0.25 * Math.sin(t * 0.005));
+        var hg = ctx.createRadialGradient(cx, cy, coreR * 0.7, cx, cy, Math.max(coreR + 1, haloR));
+        hg.addColorStop(0, 'rgba(255,214,120,' + (0.30 * preIn).toFixed(3) + ')');
+        hg.addColorStop(0.45, 'hsla(' + ((t * 0.3) % 360).toFixed(0) + ',100%,66%,' + (0.16 * preIn).toFixed(3) + ')');
+        hg.addColorStop(1, 'rgba(255,170,40,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(coreR + 1, haloR), 0, Math.PI * 2); ctx.fill();
+      }
+
       // 6) 성운 별가루 소용돌이 (안쪽으로 응집)
-      var convSpeed = reduceMotion ? 0.4 : (st === 0 ? 0.5 : st === 1 ? 1.15 : st === 2 ? 1.8 + stProgress * 1.6 : (inClimax ? 2.2 : 2.6));
+      var convSpeed = reduceMotion ? 0.4 : (pre ? 1.1 + 1.2 * preProg : st === 0 ? 0.5 : st === 1 ? 1.15 : st === 2 ? 1.8 + stProgress * 1.6 : (inClimax ? 2.2 : 2.6));
       for (var i = 0; i < particles.length; i++) {
         var p = particles[i];
         p.a -= p.speed * dt * convSpeed * (0.5 + p.r);
@@ -916,8 +1023,10 @@
         var x1 = cx + Math.cos(pA) * pR, y1 = cy + Math.sin(pA) * pR;
         var tail = 0.05 + 0.05 * Math.min(1, p.r);
         var x2 = cx + Math.cos(pA + tail * (1 + p.r)) * (pR + p.r * maxR * 0.05), y2 = cy + Math.sin(pA + tail * (1 + p.r)) * (pR + p.r * maxR * 0.05);
-        var hue = inClimax ? ((p.hue % 360) + Math.floor(t * 0.22)) % 360 : p.hue;
-        var pAlpha = p.alpha * (inClimax ? 0.95 : 0.35 + 0.5 * stProgress);
+        var hue = inClimax ? ((p.hue % 360) + Math.floor(t * 0.22)) % 360
+          : pre ? (i % 3 === 0 ? 46 : ((p.hue + Math.floor(t * 0.28)) % 360))
+          : p.hue;
+        var pAlpha = p.alpha * (inClimax ? 0.95 : pre ? 0.55 + 0.4 * preProg : 0.35 + 0.5 * stProgress);
         var pg = ctx.createLinearGradient(x2, y2, x1, y1);
         pg.addColorStop(0, 'hsla(' + hue.toFixed(0) + ',90%,72%,0)');
         pg.addColorStop(1, 'hsla(' + hue.toFixed(0) + ',90%,72%,' + pAlpha.toFixed(3) + ')');
@@ -935,6 +1044,62 @@
           ctx.strokeStyle = 'rgba(200,215,255,' + (0.5 * (1 - hp)).toFixed(3) + ')';
           ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, hR), 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // 7-b) SSS+ 전조 (0초 ~ 임계점) — 금빛 균열 · 무지개 쇼크웨이브 · 금빛/무지개 유성 · 금빛 스파크
+      if (pre) {
+        // 금빛 균열 — 작게 시작해 임계점을 향해 점점 벌어집니다
+        for (var prI = 0; prI < rifts.length; prI++) {
+          var prf = rifts[prI];
+          var plt = t - 160 - prf.delay * 0.4;
+          if (plt < 0) continue;
+          var pgrow = easeOutCubic(Math.min(1, plt / 3600)) * (0.24 + 0.22 * preProg);
+          if (pgrow <= 0.005) continue;
+          var pwob = Math.sin(t * 0.0018 + prI) * 0.012;
+          var prpts = prf.pts;
+          var pca = Math.cos(prf.ang + pwob), psa = Math.sin(prf.ang + pwob);
+          ctx.beginPath();
+          for (var pk = 0; pk < prpts.length; pk++) {
+            var prr = prpts[pk].r * minD * 1.15 * pgrow;
+            var pox = -psa * prpts[pk].off * minD * 0.7, poy = pca * prpts[pk].off * minD * 0.7;
+            var ppx = cx + pca * prr + pox, ppy = cy + psa * prr + poy;
+            if (pk === 0) ctx.moveTo(ppx, ppy); else ctx.lineTo(ppx, ppy);
+          }
+          ctx.lineWidth = prf.w + 2.5;
+          ctx.strokeStyle = 'rgba(255,206,96,' + (0.7 * pgrow).toFixed(3) + ')';
+          ctx.shadowColor = 'rgba(255,205,90,.95)';
+          ctx.shadowBlur = 16;
+          ctx.stroke();
+          ctx.lineWidth = prf.w * 0.55;
+          ctx.strokeStyle = 'hsla(' + ((prf.hue + Math.floor(t * 0.2)) % 360) + ',100%,74%,' + (0.8 * pgrow).toFixed(3) + ')';
+          ctx.shadowBlur = 8;
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        // 무지개 · 황금 쇼크웨이브 (전조 리듬)
+        var preSw = ((t + 300) % 2100) / 2100;
+        var preSwR = minD * (0.05 + 0.46 * easeOutCubic(preSw));
+        var preSwA = (1 - preSw) * 0.5 * preIn;
+        ctx.lineWidth = 2 + 3 * (1 - preSw);
+        ctx.strokeStyle = 'hsla(' + ((t * 0.35) % 360).toFixed(0) + ',100%,70%,' + preSwA.toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, preSwR), 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(255,214,120,' + (preSwA * 0.9).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, preSwR + 6), 0, Math.PI * 2); ctx.stroke();
+        // 금빛 · 무지개 빛줄기 유성 (처음엔 느리게, 임계점을 향해 빨라짐)
+        drawMeteorField(t, dt, cx, cy, maxR, 45 + 190 * preProg * preProg, (0.35 + 0.6 * preProg) * preIn);
+        // 금빛 스파크 링
+        for (var psI = 0; psI < 30; psI++) {
+          var psa2 = psI * 0.2094 + t * 0.0012;
+          var psr1 = minD * (0.13 + 0.09 * Math.sin(t * 0.0035 + psI * 0.7));
+          var psr2 = psr1 + minD * (0.012 + 0.03 * Math.abs(Math.sin(t * 0.005 + psI)));
+          ctx.strokeStyle = 'rgba(255,226,150,' + ((0.2 + 0.32 * Math.abs(Math.sin(t * 0.004 + psI))) * preIn).toFixed(3) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(psa2) * psr1, cy + Math.sin(psa2) * psr1);
+          ctx.lineTo(cx + Math.cos(psa2) * psr2, cy + Math.sin(psa2) * psr2);
+          ctx.stroke();
         }
       }
 
@@ -1003,26 +1168,7 @@
           }
         }
         // 8-4) 레인보우 유성 폭풍 (안쪽으로 쏟아지는 무지개 · 황금 유성)
-        for (var mI = 0; mI < meteors.length; mI++) {
-          var mt = meteors[mI];
-          mt.r -= mt.speed * dt * 380;
-          if (mt.r < 0.14) { meteors[mI] = newMeteor(false); continue; }
-          var mAng = mt.ang + Math.sin(t * 0.001 + mt.tw) * 0.05;
-          var r1 = mt.r * maxR, r2 = (mt.r + mt.len) * maxR;
-          var mx1 = cx + Math.cos(mAng) * r1, my1 = cy + Math.sin(mAng) * r1;
-          var mx2 = cx + Math.cos(mAng) * r2, my2 = cy + Math.sin(mAng) * r2;
-          var mh = mt.gold ? 46 : ((mt.hue + Math.floor(t * 0.35)) % 360);
-          var mg = ctx.createLinearGradient(mx2, my2, mx1, my1);
-          mg.addColorStop(0, 'hsla(' + mh + ',100%,68%,0)');
-          mg.addColorStop(1, 'hsla(' + mh + ',100%,' + (mt.gold ? 66 : 70) + '%,0.95)');
-          ctx.strokeStyle = mg;
-          ctx.lineWidth = mt.w;
-          ctx.lineCap = 'round';
-          ctx.shadowColor = mt.gold ? 'rgba(255,205,80,.9)' : 'hsla(' + mh + ',100%,65%,.8)';
-          ctx.shadowBlur = 12;
-          ctx.beginPath(); ctx.moveTo(mx2, my2); ctx.lineTo(mx1, my1); ctx.stroke();
-        }
-        ctx.shadowBlur = 0;
+        drawMeteorField(t, dt, cx, cy, maxR, 380, 1);
         // 8-5) 황금 스파크
         for (var gI = 0; gI < 46; gI++) {
           var ga = gI * 0.1366 + t * 0.0016;
@@ -1118,21 +1264,25 @@
       opts = opts || {};
       sssPlus = !!opts.sssPlus;
       theme = (opts.theme === 'standard') ? 'standard' : 'pickup';
+      var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      reduceMotion = reduce;
+      var preOn = sssPlus && !reduce;        // SSS+ 전조 연출 (0초부터)
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
-      fx.innerHTML = '<div class="fx-vignette"></div>';
+      fx.innerHTML = '<div class="fx-vignette"></div>' + (preOn ? '<div class="fx-prism"></div>' : '');
       wrap.hidden = false;
       wrap.setAttribute('aria-hidden', 'false');
-      wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening');
+      wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening', 'is-sssp');
       wrap.classList.toggle('is-standard', theme === 'standard');
-      wrap.style.setProperty('--sc', th().sc);
-      $('#summonCaption').textContent = theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…';
+      wrap.classList.toggle('is-sssp', preOn);
+      wrap.style.setProperty('--sc', preOn ? '#ffd166' : th().sc);
+      $('#summonCaption').textContent = preOn
+        ? th().ssspCap[0]
+        : (theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…');
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
 
-      var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      reduceMotion = reduce;
       READY_AT = reduce ? 700 : CLIMAX_AT;   // 동작 줄이기 설정이면 바로 터치 대기로
       phase = 'build';
       lastCaption = ''; lastShake = false;
@@ -1153,7 +1303,7 @@
           clearTimeout(openTimer);
           wrap.hidden = true;
           wrap.setAttribute('aria-hidden', 'true');
-          wrap.classList.remove('shake', 'climax', 'ready', 'opening');
+          wrap.classList.remove('shake', 'climax', 'ready', 'opening', 'is-sssp');
           var te = $('#summonTouch'); if (te) te.hidden = true;
           document.body.style.overflow = '';
           phase = 'build';

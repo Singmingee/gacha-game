@@ -2135,3 +2135,39 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 }
 .nav-btn.guide { border-color: rgba(255, 210, 130, .4); color: #ffe0a8; }
 .nav-btn.guide:hover { background: rgba(255, 190, 90, .14); border-color: rgba(255, 210, 130, .7); }
+
+/* =============================================================================
+   v14 — SSS+ 전조 연출: 소환 시작 0초부터 일반 뽑기와 확연히 다른 황금/무지개 프리즘
+   ========================================================================== */
+.summon.is-sssp {
+  background:
+    radial-gradient(circle at 50% 56%, color-mix(in srgb, #ffd166 24%, #0b0704), #06030a 62%),
+    radial-gradient(circle at 22% 16%, rgba(255, 120, 220, .16), transparent 46%),
+    radial-gradient(circle at 80% 82%, rgba(120, 220, 255, .14), transparent 48%);
+}
+.summon.is-sssp .fx-vignette {
+  background: radial-gradient(circle at 50% 50%, transparent 34%, rgba(28, 13, 4, .5) 74%, rgba(4, 2, 8, .94) 100%);
+}
+.summon.is-sssp .fx-prism {
+  position: absolute; inset: -30%; pointer-events: none;
+  background: conic-gradient(from 0deg,
+    rgba(255, 209, 102, .20), rgba(255, 120, 220, .12), rgba(120, 220, 255, .12),
+    rgba(160, 255, 180, .10), rgba(255, 209, 102, .20));
+  mix-blend-mode: screen; opacity: .55;
+  animation: ssspPrismSpin 16s linear infinite;
+}
+@keyframes ssspPrismSpin { to { transform: rotate(360deg); } }
+.summon.is-sssp .summon-caption {
+  color: #ffe9b0;
+  text-shadow: 0 0 22px rgba(255, 196, 64, .95), 0 0 46px rgba(255, 120, 220, .5), 0 2px 10px rgba(0, 0, 0, .75);
+}
+.summon.is-sssp .skip-btn { border-color: rgba(255, 215, 130, .55); color: #ffeec2; }
+.summon.is-sssp .summon-touch {
+  border-color: rgba(255, 215, 130, .5);
+  box-shadow: 0 20px 56px -20px rgba(255, 180, 60, .95), inset 0 1px 0 rgba(255, 240, 200, .2);
+}
+.summon.is-sssp .summon-touch b { text-shadow: 0 0 22px rgba(255, 205, 90, .95), 0 2px 8px rgba(0, 0, 0, .7); }
+.summon.is-sssp .summon-touch i { color: rgba(255, 236, 200, .78); }
+@media (prefers-reduced-motion: reduce) {
+  .summon.is-sssp .fx-prism { animation: none; }
+}
