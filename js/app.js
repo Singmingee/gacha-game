@@ -5198,6 +5198,7 @@
       qa('[data-diff]').forEach(function (b) {
         b.addEventListener('click', function () { startBattle(b.dataset.diff); });
       });
+      bindSupporterSlots(body);   // 🌠 전용 서포터 장착 슬롯 클릭 연결 (배틀 준비 화면)
     }
 
     /* ── 화면 — 전투 ─────────────────────────────────────────────────── */
