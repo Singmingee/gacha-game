@@ -83,7 +83,7 @@
     return {
       id: P.me.id, nick: P.me.nick,
       cardId: card.id, grade: card.grade, name: card.name,
-      level: stats.level, enhance: stats.enhance,
+      level: (stats.cardLv != null ? stats.cardLv : stats.level), enhance: stats.enhance,
       atk: Math.round(stats.atk * (1 + (pb.atkPct || 0) / 100)),
       def: stats.def, hp: stats.hp,
       sup: sup ? { name: sup.name, grade: sup.grade } : null,

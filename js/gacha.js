@@ -206,6 +206,15 @@
       supHistory: [],          // 🌠 서포터 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
       onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
+      /* 📅 은하옥 출석 보상 — KST 날짜 기준 하루 1회 · 7일 보드 순환 */
+      attendance: { last: '', streak: 0, total: 0 },   // last: 마지막 수령 KST 날짜(YYYY-MM-DD) · streak: 연속 출석 일수 · total: 누적 수령 횟수
+      /* 🧪 상점 아이템 인벤토리 — { itemId: 개수 } (레벨업 물약 · 랜덤 카드 상자 등) */
+      items: {},
+      /* 📈 카드 레벨 (Lv.1 ~ Lv.80) — { cardId: 레벨 } · { cardId: 다음 레벨까지 쌓인 경험치 } */
+      cardLevels: {},
+      cardExp: {},
+      /* 🔥 오늘의 특가 — { day: 'YYYY-MM-DD', bought: { itemId: 개수 } } */
+      deals: { day: '', bought: {} },
       charges: 0,              // 무료 충전 횟수
       pullByBanner: { pickup: 0, standard: 0, rerun: 0 },  // 배너별 누적 뽑기 횟수 (📊 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
@@ -275,6 +284,35 @@
       else state.enhances[id] = Math.min(CFG.enhanceMax || 10, lv);
     });
     if (typeof CFG.enhanceMax !== 'number') CFG.enhanceMax = 10;
+    if (typeof CFG.cardLevelMax !== 'number') CFG.cardLevelMax = 80;
+    /* 📅 출석 · 🧪 아이템 · 📈 카드 레벨 · 🔥 오늘의 특가 */
+    if (!state.attendance || typeof state.attendance !== 'object' || Array.isArray(state.attendance)) state.attendance = { last: '', streak: 0, total: 0 };
+    if (typeof state.attendance.last !== 'string') state.attendance.last = '';
+    state.attendance.streak = Math.max(0, Math.floor(Number(state.attendance.streak) || 0));
+    state.attendance.total = Math.max(0, Math.floor(Number(state.attendance.total) || 0));
+    if (!state.items || typeof state.items !== 'object' || Array.isArray(state.items)) state.items = {};
+    Object.keys(state.items).forEach(function (k) {
+      var v = Math.floor(Number(state.items[k]) || 0);
+      if (v <= 0) delete state.items[k]; else state.items[k] = Math.min(9999, v);
+    });
+    if (!state.cardLevels || typeof state.cardLevels !== 'object' || Array.isArray(state.cardLevels)) state.cardLevels = {};
+    Object.keys(state.cardLevels).forEach(function (id) {
+      var lv = Math.floor(Number(state.cardLevels[id]) || 0);
+      if (!(state.owned[id] > 0) || lv < 1) delete state.cardLevels[id];   // 미보유 카드 · 1레벨 미만 정리
+      else state.cardLevels[id] = Math.min(CFG.cardLevelMax, lv);
+    });
+    if (!state.cardExp || typeof state.cardExp !== 'object' || Array.isArray(state.cardExp)) state.cardExp = {};
+    Object.keys(state.cardExp).forEach(function (id) {
+      var v = Math.floor(Number(state.cardExp[id]) || 0);
+      if (!(state.owned[id] > 0) || v <= 0) delete state.cardExp[id]; else state.cardExp[id] = v;
+    });
+    if (!state.deals || typeof state.deals !== 'object' || Array.isArray(state.deals)) state.deals = { day: '', bought: {} };
+    if (typeof state.deals.day !== 'string') state.deals.day = '';
+    if (!state.deals.bought || typeof state.deals.bought !== 'object' || Array.isArray(state.deals.bought)) state.deals.bought = {};
+    Object.keys(state.deals.bought).forEach(function (k) {
+      var v = Math.floor(Number(state.deals.bought[k]) || 0);
+      if (v <= 0) delete state.deals.bought[k]; else state.deals.bought[k] = Math.min(99, v);
+    });
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {

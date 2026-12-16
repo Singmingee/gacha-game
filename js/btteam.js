@@ -83,7 +83,7 @@
     var maxHp = Math.max(1, st.hp);
     return {
       side: 'ally', uid: 'a' + i, idx: i, card: m.card, name: m.card.name, grade: m.card.grade,
-      level: st.level, enhance: st.enhance != null ? st.enhance : (m.enh || 0),
+      level: (st.cardLv != null ? st.cardLv : st.level), enhance: st.enhance != null ? st.enhance : (m.enh || 0),
       position: m.position || 'dealer',
       hp: maxHp, maxHp: maxHp,
       atk: Math.round(st.atk * (1 + (bonus.atkPct || 0) / 100)),
@@ -111,7 +111,7 @@
     return c;
   }
   function makeFoe(card, diff, isBoss, phaseIdx, idx) {
-    var st = B().stats(card, 1, 1, 0, card);
+    var st = B().stats(card, 1, 1, 0, card, 1);   // 적은 내 카드 레벨(📈)의 영향을 받지 않습니다
     var hp = Math.max(1, Math.round(st.hp * diff.hpMul * (isBoss ? diff.bossHp : 1) * (1 + phaseIdx * 0.12)));
     var atk = Math.max(1, Math.round(st.atk * diff.atkMul * (isBoss ? diff.bossAtk : 1) * (1 + phaseIdx * 0.08)));
     return {

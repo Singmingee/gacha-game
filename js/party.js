@@ -175,7 +175,7 @@
       '<span class="pp-slot-art" data-art="' + esc(member.id) + '"></span>' +
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
       '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' 👑' : '') + '</span>' +
-      '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + member.stats.level + (member.enh ? ' · ⚡+' + member.enh : '') + '</span>' +
+      '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ⚡+' + member.enh : '') + '</span>' +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';
   }

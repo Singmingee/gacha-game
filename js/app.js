@@ -357,6 +357,12 @@
       eh.textContent = (opts.enhance >= 10 ? '✨ MAX' : '⚡+' + opts.enhance);
       el.appendChild(eh);
     }
+    if (opts.cardLv > 1) {
+      var clv = document.createElement('span');
+      clv.className = 'card-lv';
+      clv.textContent = 'Lv.' + opts.cardLv;
+      el.appendChild(clv);
+    }
 
     var info = document.createElement('div');
     info.className = 'card-info';
@@ -688,6 +694,8 @@
     $('#curGems').textContent = fmt(state.gems);
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
     var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
+    syncHomeMoney();
+    updateAttDot();
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
     var c1 = $('#costPull1'), c10 = $('#costPull10');
@@ -1745,6 +1753,10 @@
     sum.innerHTML = rs.summaryHtml || '';
     sum.style.display = '';
     $('#results').classList.add('is-summary');
+    (function () {
+      var best = (rs.results || []).reduce(function (a, b) { return (!a || rank(b.grade) > rank(a.grade)) ? b : a; }, null);
+      setStageAccent(best ? best.grade : 'SS');
+    })();
     if (rs.bityk) {
       var bitykEl = $('#bitykBadge');
       if (bitykEl) { bitykEl.hidden = false; bitykEl.textContent = bitykLabel(rs.results); }
@@ -1826,6 +1838,16 @@
   }
 
   /* ── 🃏 한 장씩 단독 공개 (뒷면 → 클릭 플립) ─────────────────────────── */
+  /** 🎇 결과 무대 배경의 등급빛(--sg) 설정 — 1장 공개 · 요약 화면 공용 */
+  function setStageAccent(grade) {
+    var el = $('#results');
+    if (!el) return;
+    var meta = META[grade] || META.E;
+    el.style.setProperty('--sg', meta.color);
+    el.style.setProperty('--sg2', meta.color2 || meta.color);
+    if (grade) el.dataset.grade = grade; else delete el.dataset.grade;
+  }
+
   function startSolo() {
     var rs = revealState;
     if (!rs) return;
@@ -1843,6 +1865,7 @@
     var i = st.index;
     var r = rs.results[i];
     var n = rs.total;
+    setStageAccent(r.grade);
     $('#soloCount').textContent = (i + 1) + ' / ' + n;
 
     var banner = $('#soloBanner');
@@ -2984,6 +3007,24 @@
   }
   function gemsFor(card) { return (card && DISMANTLE_GEMS[card.grade]) || 0; }
 
+  /* ── 📈 카드 레벨 (Lv.1 ~ Lv.80) ────────────────────────────────────────
+   *  · 상점 ✨ 별빛 잔광에서 산 🧪 레벨업 물약으로 카드마다 경험치를 쌓아 레벨을 올립니다
+   *  · 레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0% (기존 ⚡중복 강화 +0~+10 과 따로 더해짐)
+   *  · state.cardLevels / state.cardExp 에 서버 저장 · 배틀·파티·친구 대전 스탯에 그대로 반영 */
+  var CARD_LV_MAX = CFG.cardLevelMax || 80;
+  var LV_GAIN = { hp: 0.015, atk: 0.012, def: 0.010 };   // 레벨 1당 상승률 (기본값 대비)
+  function cardLv(id) {
+    var v = Math.floor(Number((state.cardLevels || {})[id]) || 0);
+    return Math.max(1, Math.min(CARD_LV_MAX, v || 1));
+  }
+  function cardExp(id) { return Math.max(0, Math.floor(Number((state.cardExp || {})[id]) || 0)); }
+  /** 다음 레벨까지 필요한 경험치 — 앞 구간은 가볍고 뒤로 갈수록 무거워짐 (1→80 총 10,112) */
+  function lvNeed(lv) { return lv >= CARD_LV_MAX ? 0 : 50 + 2 * Math.max(0, lv - 1); }
+  function lvProgress(id) {
+    var lv = cardLv(id), need = lvNeed(lv), have = cardExp(id);
+    return { lv: lv, need: need, have: Math.min(have, need || have), pct: need ? Math.min(100, Math.round(have / need * 100)) : 100, max: lv >= CARD_LV_MAX };
+  }
+
   /* ── SSS+ 성능 차등 ─────────────────────────────────────────────────
    *  한정 픽업 SSS+ & 상시 SSS+ (bannerRole 'standard' — 북부대공의 반려늑대) = 100% 동급 최강
    *  픽뚫 SSS+ (그 외 offBanner — 공주 · sssp_off_01~06) = 88% — 한정/상시보다는 약하지만
@@ -3305,7 +3346,7 @@
       thumbHtml(card) +
       '<div class="enh-main">' +
         '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
-          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv">⚡+' + lv + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv2">📈 Lv.' + cardLv(card.id) + '</span><span class="enh-lv">⚡+' + lv + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats">' +
           '<span>❤️ ' + fmt(a.hp) + ' → <b>' + fmt(b.hp) + '</b>' + (b.hp > a.hp ? ' <em>+' + fmt(b.hp - a.hp) + '</em>' : '') + '</span>' +
           '<span>⚔️ ' + fmt(a.atk) + ' → <b>' + fmt(b.atk) + '</b>' + (b.atk > a.atk ? ' <em>+' + fmt(b.atk - a.atk) + '</em>' : '') + '</span>' +
@@ -3323,7 +3364,10 @@
             (nxt ? ' · <b>+' + nxt.lv + '강</b> ' + nxt.icon + ' ' + esc(nxt.name) + ' 해금' : ' · <b>모두 해금</b>') + '</div>';
         })() +
       '</div>' +
-      '<button class="enh-btn" type="button" data-enh="' + esc(card.id) + '">⚡ 강화<br><small>중복 1장</small></button>' +
+      '<div class="enh-act">' +
+        '<button class="lv-mini-btn" type="button" data-lvopen="' + esc(card.id) + '" title="📈 카드 레벨업">📈</button>' +
+        '<button class="enh-btn" type="button" data-enh="' + esc(card.id) + '">⚡ 강화<br><small>중복 1장</small></button>' +
+      '</div>' +
     '</div>';
   }
   function maxRowHtml(card) {
@@ -3357,13 +3401,16 @@
     });
 
     var tabs =
-      '<div class="enh-tabs" role="tablist" aria-label="카드 강화 · 분해">' +
+      '<div class="enh-tabs" role="tablist" aria-label="카드 강화 · 레벨업 · 분해">' +
         '<button class="enh-tab' + (enhTab === 'enhance' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (enhTab === 'enhance') + '" data-etab="enhance">⚡ 카드 강화 <i>' + fmt(enhN) + '</i></button>' +
+        '<button class="enh-tab' + (enhTab === 'level' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (enhTab === 'level') + '" data-etab="level">📈 레벨업 <i>' + fmt(ownedPotions()) + '</i></button>' +
         '<button class="enh-tab' + (enhTab === 'dismantle' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (enhTab === 'dismantle') + '" data-etab="dismantle">♻️ 카드 분해 <i>' + fmt(dupTotal ? dupTotal : 0) + '</i></button>' +
       '</div>';
 
     var panel = '';
-    if (enhTab === 'enhance') {
+    if (enhTab === 'level') {
+      panel = renderLevelTabHtml();
+    } else if (enhTab === 'enhance') {
       var list = enhanceableList();
       var maxList = maxEnhanceList();
       panel =
@@ -3456,6 +3503,14 @@
     if (allBtn) allBtn.addEventListener('click', doDismantleDupes);
     var colBtn = $('[data-ecol]', body);
     if (colBtn) colBtn.addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
+    bindLevelUpButtons(body);
+  }
+
+  /** 보유한 레벨업 물약 총합 */
+  function ownedPotions() {
+    var n = 0;
+    LVUP_ITEMS.forEach(function (d) { n += itemCount(d.key); });
+    return n;
   }
 
   /** 한 카드의 중복만 분해 (2장 이상일 때 n-1장) */
@@ -3475,6 +3530,219 @@
     toast('♻️ ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got), 'gold');
     if (currentModal && currentModal.id === 'enhance') refreshEnhance();
     else if (currentModal && currentModal.id === 'collection') refreshModal();
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🧪 레벨업 물약 · 📈 카드 레벨 (Lv.1 ~ Lv.80)
+   *   · 상점 ✨ 별빛 잔광에서 산 물약을 카드에 사용해 경험치를 쌓고 레벨을 올립니다
+   *   · 레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0% (⚡ 중복 강화와 별개로 더해짐)
+   * ==================================================================== */
+  var LVUP_ITEMS = [
+    { key: 'lvup_s', ico: '🧪', name: '하급 레벨업 물약', short: '하급', exp: 100,  price: 80,  tint: '#7bd88f', desc: '카드 경험치 +100' },
+    { key: 'lvup_m', ico: '🧪', name: '중급 레벨업 물약', short: '중급', exp: 400,  price: 260, tint: '#66c2ff', desc: '카드 경험치 +400' },
+    { key: 'lvup_l', ico: '🧪', name: '상급 레벨업 물약', short: '상급', exp: 1400, price: 760, tint: '#ff9ee0', desc: '카드 경험치 +1,400' }
+  ];
+  var ITEM_DEFS = {};
+  function itemCount(key) { return Math.max(0, Math.floor(Number((state.items || {})[key]) || 0)); }
+  function addItem(key, n) {
+    if (!state.items || typeof state.items !== 'object') state.items = {};
+    var v = Math.min(9999, itemCount(key) + Math.floor(Number(n) || 0));
+    if (v > 0) state.items[key] = v; else delete state.items[key];
+    return v;
+  }
+
+  /** 카드에 경험치를 더하고, 넘치는 만큼 레벨을 올립니다 (최대 80) */
+  function grantCardExp(id, amount) {
+    if (!ownedCount(id)) return null;
+    var lv = cardLv(id), exp = cardExp(id) + Math.max(0, Math.floor(amount || 0)), ups = 0;
+    while (lv < CARD_LV_MAX) {
+      var need = lvNeed(lv);
+      if (exp < need) break;
+      exp -= need; lv += 1; ups += 1;
+    }
+    if (lv >= CARD_LV_MAX) exp = 0;
+    if (!state.cardLevels || typeof state.cardLevels !== 'object') state.cardLevels = {};
+    if (!state.cardExp || typeof state.cardExp !== 'object') state.cardExp = {};
+    if (lv > 1) state.cardLevels[id] = lv; else delete state.cardLevels[id];
+    if (exp > 0) state.cardExp[id] = exp; else delete state.cardExp[id];
+    return { lv: lv, ups: ups, exp: exp };
+  }
+
+  /** 물약 1개 사용 — 인벤토리 차감 · 경험치 지급 · 저장 · 로그 */
+  function usePotion(key, cardId, quiet) {
+    var def = null;
+    for (var i = 0; i < LVUP_ITEMS.length; i++) { if (LVUP_ITEMS[i].key === key) { def = LVUP_ITEMS[i]; break; } }
+    if (!def) return false;
+    var card = E.BY_ID[cardId];
+    if (!card || !ownedCount(cardId)) { toast('보유하지 않은 카드예요.', 'warn'); return false; }
+    if (itemCount(key) <= 0) { toast(def.name + '이 없어요. 🛍️ 상점의 ✨ 별빛 잔광 탭에서 구매할 수 있어요.', 'warn'); return false; }
+    if (cardLv(cardId) >= CARD_LV_MAX) { toast('이미 Lv.' + CARD_LV_MAX + ' 최대 레벨이에요!', 'warn'); return false; }
+    addItem(key, -1);
+    var r = grantCardExp(cardId, def.exp);
+    saveState({ immediate: true });
+    renderStatus();
+    if (!quiet) {
+      if (r.ups > 0) {
+        var st = Battle.stats(card.grade, ownedCount(cardId), 1, enhLevel(cardId), card);
+        toast('📈 ' + card.name + ' Lv.' + r.lv + ' 달성! (' + (r.ups > 1 ? '+' + r.ups + '레벨 · ' : '') +
+          '❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def) + ')', 'gold');
+        if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+      } else {
+        toast('🧪 ' + def.name + ' 사용 — ' + card.name + ' 경험치 +' + fmt(def.exp) + ' (Lv.' + r.lv + ' · ' + fmt(r.exp) + '/' + fmt(lvNeed(r.lv)) + ')');
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+      }
+    }
+    if (r.ups > 0) {
+      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + r.lv + ' 달성 (물약 사용 · 경험치 +' + fmt(def.exp) + ')',
+        { card: card.name, grade: card.grade, cardLv: r.lv, item: def.name, exp: def.exp });
+    }
+    return true;
+  }
+
+  /** 물약을 최대로 사용 (레벨이 오를 때까지 한 번에) */
+  function usePotionMax(key, cardId) {
+    var n = 0;
+    while (itemCount(key) > 0 && cardLv(cardId) < CARD_LV_MAX) {
+      if (!usePotion(key, cardId, true)) break;
+      n += 1;
+    }
+    if (!n) { toast('사용할 물약이 없어요.', 'warn'); return; }
+    var card = E.BY_ID[cardId];
+    var st = card ? Battle.stats(card.grade, ownedCount(cardId), 1, enhLevel(cardId), card) : null;
+    toast('🧪 ' + fmt(n) + '개 사용 → ' + (card ? card.name : '') + ' Lv.' + cardLv(cardId) +
+      (st ? ' · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def) : ''), 'gold');
+    if (card) {
+      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(n) + '개 사용)',
+        { card: card.name, grade: card.grade, cardLv: cardLv(cardId), count: n });
+    }
+    refreshModal();
+  }
+
+  /** 카드 상세 · 레벨업 탭에 공통으로 쓰는 레벨 막대 */
+  function lvBarHtml(id) {
+    var p = lvProgress(id);
+    return '<span class="lv-bar' + (p.max ? ' max' : '') + '"><i style="width:' + p.pct + '%"></i></span>';
+  }
+  function lvPotionButtonsHtml(id, compact) {
+    var p = lvProgress(id);
+    if (p.max) return '<span class="lv-full">✨ Lv.' + CARD_LV_MAX + ' MAX</span>';
+    return LVUP_ITEMS.map(function (d) {
+      var have = itemCount(d.key);
+      return '<button class="lv-btn' + (compact ? ' sm' : '') + '" type="button" data-potion="' + d.key + '" data-card="' + esc(id) + '"' +
+        (have > 0 ? '' : ' disabled') + ' title="' + d.name + ' — ' + d.desc + '">' +
+        '<span>' + d.ico + '</span>' + (compact ? (d.short || '') : d.name.replace(' 레벨업 물약', '')) + '<b>' + fmt(have) + '</b></button>';
+    }).join('') +
+      '<button class="lv-btn bulk" type="button" data-potionmax="' + esc(id) + '" title="보유 물약을 모두 사용해 레벨을 올립니다"' +
+      (LVUP_ITEMS.some(function (d) { return itemCount(d.key) > 0; }) ? '' : ' disabled') + '>' + (compact ? '⚡' : '⚡ 전부 사용') + '</button>';
+  }
+
+  /** 카드 상세의 📈 레벨업 패널 */
+  function levelPanelHtml(card) {
+    var id = card.id, p = lvProgress(id);
+    var own = ownedCount(id), enh = enhLevel(id);
+    var now = Battle.stats(card.grade, own, 1, enh, card);
+    var nxt = p.max ? null : cardStatsLvPreview(card, p.lv + 1);
+    var noPotions = !LVUP_ITEMS.some(function (d) { return itemCount(d.key) > 0; });
+    return '<div class="cd-level">' +
+      '<div class="cl-head"><b>📈 카드 레벨</b>' +
+        '<span class="cl-lv">Lv.<b>' + p.lv + '</b> / ' + CARD_LV_MAX + '</span></div>' +
+      '<div class="cl-gauge">' + lvBarHtml(id) +
+        '<span>' + (p.max ? '✨ MAX' : 'EXP ' + fmt(p.have) + ' / ' + fmt(p.need)) + '</span></div>' +
+      '<p class="cl-note">레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b> — 지금 <b>❤️ ' + fmt(now.hp) + ' · ⚔️ ' + fmt(now.atk) + ' · 🛡️ ' + fmt(now.def) + '</b>' +
+        (nxt ? ' · 다음 레벨 <b>' + fmt(nxt.hp) + ' / ' + fmt(nxt.atk) + ' / ' + fmt(nxt.def) + '</b>' : '') + '</p>' +
+      '<div class="cl-potions">' + lvPotionButtonsHtml(id, false) + '</div>' +
+      ((p.max || !noPotions) ? '' : '<p class="cl-empty">🧪 레벨업 물약이 없어요 — <b>🛍️ 상점 교환 → ✨ 별빛 잔광</b>에서 구매할 수 있어요.<button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
+    '</div>';
+  }
+  /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·서포터 그대로) */
+  function cardStatsLvPreview(card, lv) {
+    return Battle.stats(card.grade, ownedCount(card.id), 1, enhLevel(card.id), card, false, lv);
+  }
+
+  /** ⚡ 강화·분해 창의 📈 레벨업 탭 */
+  function renderLevelTabHtml() {
+    var list = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
+      .sort(function (a, b) {
+        var d = cardLv(b.id) - cardLv(a.id);
+        if (d) return d;
+        return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name);
+      });
+    var inv = LVUP_ITEMS.map(function (d) {
+      return '<span class="li-item">' + d.ico + ' ' + esc(d.name.replace(' 레벨업 물약', '')) + ' <b>' + fmt(itemCount(d.key)) + '</b></span>';
+    }).join('');
+    var maxed = 0;
+    list.forEach(function (c) { if (cardLv(c.id) >= CARD_LV_MAX) maxed += 1; });
+    return '<div class="lv-top">' +
+        '<div class="lt-inv">' + inv + '</div>' +
+        '<button class="solid-btn sm" type="button" data-go="ember">🛍️ 물약 사러 가기</button>' +
+      '</div>' +
+      '<div class="enh-guide">' +
+        '<b>📈 레벨업은 🧪 물약으로 — 카드마다 Lv.1 ~ Lv.' + CARD_LV_MAX + '</b>' +
+        '<p>물약 1개를 쓰면 그 카드의 <b>경험치</b>가 쌓이고 가득 차면 <b>Lv +1</b> — 레벨 1당 <b>HP +' + (LV_GAIN.hp * 100).toFixed(1) + '% · 공격 +' + (LV_GAIN.atk * 100).toFixed(1) + '% · 방어 +' + (LV_GAIN.def * 100).toFixed(1) + '%</b>가 올라 배틀 · 파티 · 친구 대전에 그대로 반영됩니다. ⚡ 중복 강화(+0~+' + ENH_MAX + ')와 함께 쌓여요!</p>' +
+      '</div>' +
+      (list.length
+        ? '<p class="enh-sub">보유 카드 <b>' + fmt(list.length) + '</b>종 · 최대 레벨 <b>' + fmt(maxed) + '</b>종</p><div class="lv-list">' +
+          list.map(function (c) {
+            var p = lvProgress(c.id);
+            var st = Battle.stats(c.grade, ownedCount(c.id), 1, enhLevel(c.id), c);
+            return '<div class="lv-row ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '" data-row="' + esc(c.id) + '">' +
+              '<button class="lv-open" type="button" data-lvopen="' + esc(c.id) + '" title="카드 상세 열기">' + thumbHtml(c) + '</button>' +
+              '<div class="lv-main">' +
+                '<div class="lv-name"><b>' + esc(c.name) + '</b>' +
+                  '<span class="lv-chip' + (p.max ? ' max' : '') + '">Lv.' + p.lv + '</span>' +
+                  (enhLevel(c.id) ? '<span class="enh-lv">⚡+' + enhLevel(c.id) + '</span>' : '') +
+                  '<i class="enh-x">×' + fmt(ownedCount(c.id)) + '</i></div>' +
+                '<div class="lv-gauge">' + lvBarHtml(c.id) + '<span>' + (p.max ? 'MAX' : fmt(p.have) + ' / ' + fmt(p.need)) + '</span></div>' +
+                '<div class="enh-stats"><span>❤️ ' + fmt(st.hp) + '</span><span>⚔️ ' + fmt(st.atk) + '</span><span>🛡️ ' + fmt(st.def) + '</span></div>' +
+              '</div>' +
+              '<div class="lv-btns">' + lvPotionButtonsHtml(c.id, true) + '</div>' +
+            '</div>';
+          }).join('') + '</div>'
+        : '<div class="enh-empty"><b>보유한 카드가 없어요.</b><p>뽑기로 카드를 모으면 여기서 레벨을 올릴 수 있어요.</p></div>');
+  }
+
+  /* ─━ 📈 레벨업 전용 모달 (다른 화면에서 특정 카드로 바로 열기) ──────── */
+  var levelUpId = null;
+  function openLevelUp(id) {
+    if (!id || !E.BY_ID[id] || !ownedCount(id)) { toast('보유하지 않은 카드예요.', 'warn'); return; }
+    levelUpId = id;
+    openModal('levelup', '📈 카드 레벨업', function (body) {
+      var card = E.BY_ID[levelUpId];
+      if (!card) { body.innerHTML = '<p class="empty-note">카드를 찾을 수 없어요.</p>'; return; }
+      body.innerHTML = '<div class="lv-modal">' +
+        '<div class="lvm-head ' + gradeClass(card.grade) + '">' + thumbHtml(card) +
+          '<div><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+          '<i class="lvm-sub">' + esc(card.title || '') + '</i></div>' +
+          '<button class="ghost-btn sm" type="button" id="lvmDetail">카드 상세 →</button></div>' +
+        levelPanelHtml(card) + '</div>';
+      bindLevelUpButtons(body);
+      var det = $('#lvmDetail', body);
+      if (det) det.addEventListener('click', function () { openCardDetail(card.id); });
+    });
+  }
+
+  /** 레벨업 관련 버튼 이벤트 위임 — 모달 본문 어디서나 동작 */
+  function bindLevelUpButtons(root) {
+    $$('[data-potion]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (usePotion(b.dataset.potion, b.dataset.card)) refreshModal();
+      });
+    });
+    $$('[data-potionmax]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.potionmax;
+        var best = null;
+        LVUP_ITEMS.forEach(function (d) { if (itemCount(d.key) > 0 && !best) best = d.key; });
+        if (!best) { toast('사용할 물약이 없어요.', 'warn'); return; }
+        usePotionMax(best, id);
+      });
+    });
+    $$('[data-lvopen]', root).forEach(function (b) {
+      b.addEventListener('click', function () { openLevelUp(b.dataset.lvopen); });
+    });
+    $$('[data-go]', root).forEach(function (b) {
+      b.addEventListener('click', function () { openShop(b.dataset.go === 'ember' ? 'ember' : 'star'); });
+    });
   }
 
   /* ── 🃏 카드 상세 (도감 카드 클릭) ───────────────────────────────────── */
@@ -3531,6 +3799,7 @@
           '<p class="cd-title">' + esc(card.title || '') + '</p>' +
           '<div class="cd-chips">' +
             '<span class="cd-chip">보유 <b>×' + fmt(own) + '</b></span>' +
+            '<span class="cd-chip lv">📈 Lv.<b>' + cardLv(id) + '</b></span>' +
             '<span class="cd-chip enh' + (lv >= ENH_MAX ? ' max' : '') + '">' + (lv >= ENH_MAX ? '✨ MAX' : '⚡ 강화') + ' <b>+' + lv + '</b></span>' +
             '<span class="cd-chip gem">분해 시 <b><i class="jade" aria-hidden="true"></i> ' + fmt(gemsFor(card)) + '</b>/장</span>' +
             posBadgeHtml(card) +
@@ -3542,6 +3811,7 @@
             statDeltaRow('방어', '🛡️', st.def, next ? next.def : st.def) +
           '</div>' +
           skillHtml +
+          levelPanelHtml(card) +
           ssspPerksHtml(card, lv) +
           supporterSlotHtml({ cardId: id }) +
           '<div class="cd-actions">' +
@@ -3555,7 +3825,8 @@
       '</div>';
 
     var artHost = $('#cdArt', body);
-    if (artHost) artHost.appendChild(buildCard(card, { count: own, enhance: lv }));
+    if (artHost) artHost.appendChild(buildCard(card, { count: own, enhance: lv, cardLv: cardLv(id) }));
+    bindLevelUpButtons(body);
     var enhBtn = $('#cdEnh', body);
     if (enhBtn) enhBtn.addEventListener('click', function () {
       if (enhanceCard(id)) refreshModal();
@@ -4884,9 +5155,93 @@
           '</div>';
         }).join('') +
         '<p class="shop-foot">찬란한 별빛은 계정에 바로 저장돼요 · 별빛 잔광 상점(15일 리셋 · 각 7장)과는 별도로 무제한 교환됩니다</p>' +
+      '</div>' +
+      '<div class="shop-box star-sssp">' +
+        '<div class="ss-head"><b>🌠 상시(픽뚫) SSS+ 캐릭터 선택 교환</b>' +
+          '<span class="ss-price">' + STAR_ICON + ' <b>' + fmt(STAR_SSSP_PRICE) + '</b></span></div>' +
+        '<p class="shop-note">모은 <b>찬란한 별빛</b>으로 <b>상시(픽뚫) SSS+</b> 중 <b>원하는 캐릭터 1명을 직접 골라</b> 데려올 수 있어요 — 뽑기 확률과 별개로 <b>확정 지급</b>입니다.' +
+          ' (이미 보유한 캐릭터도 교환 가능 → 중복 1장으로 ⚡ 강화)</p>' +
+        '<div class="ss-pool">' + (function () {
+          var list = E.offBannerList();
+          if (!list.length) return '<span class="ss-empty">아직 상시(픽뚫) SSS+ 캐릭터가 등록되지 않았어요.</span>';
+          return list.slice(0, 6).map(function (c) { return '<span class="ss-mini ' + gradeClass(c.grade) + '">' + thumbHtml(c) + '<i>' + esc(c.name) + '</i></span>'; }).join('') +
+            (list.length > 6 ? '<span class="ss-more">+' + (list.length - 6) + '</span>' : '');
+        })() + '</div>' +
+        '<div class="ss-foot">' +
+          '<span>보유 ' + STAR_ICON + ' <b>' + fmt(stars) + '</b></span>' +
+          '<button class="solid-btn ss-go" id="starSssp" type="button"' + (stars >= STAR_SSSP_PRICE ? '' : ' disabled') + '>' +
+            (stars >= STAR_SSSP_PRICE ? '🎴 픽뚫 SSS+ 캐릭터 고르기' : '찬란한 별빛 ' + fmt(STAR_SSSP_PRICE - stars) + '개 더 필요') + '</button>' +
+        '</div>' +
       '</div>';
     $$('[data-star]', body).forEach(function (b) {
       b.addEventListener('click', function () { buyStarTicket(b.dataset.star, Number(b.dataset.n) || 1); });
+    });
+    var ssBtn = $('#starSssp', body);
+    if (ssBtn) ssBtn.addEventListener('click', function () { openStarSelect(); });
+  }
+
+  /* ── 🌠 상시(픽뚫) SSS+ 캐릭터 선택 구매 (🌟 찬란한 별빛 1,600) ──────── */
+  var STAR_SSSP_PRICE = 1600;
+  function openStarSelect() {
+    if (!auth.user) { showGate(); return; }
+    var list = E.offBannerList();
+    if (!list.length) { toast('아직 상시(픽뚫) SSS+ 캐릭터가 등록되지 않았어요.', 'warn'); return; }
+    openModal('starsel', '🌠 상시(픽뚫) SSS+ 캐릭터 선택', function (body) {
+      var stars = state.starlight || 0;
+      var can = stars >= STAR_SSSP_PRICE;
+      body.innerHTML =
+        '<div class="sss-box">' +
+          '<div class="sss-top"><span>보유 ' + STAR_ICON + ' <b>' + fmt(stars) + '</b></span>' +
+            '<span>가격 ' + STAR_ICON + ' <b>' + fmt(STAR_SSSP_PRICE) + '</b></span></div>' +
+          '<p class="sss-note">원하는 <b>상시(픽뚫) SSS+</b> 캐릭터를 고르면 <b>즉시 보유 카드로 지급</b>되고 계정에 저장돼요. 뽑기와 무관하게 <b>확정</b>입니다!</p>' +
+          '<div class="sss-grid">' + list.map(function (c) {
+            var own = ownedCount(c.id);
+            return '<button class="sss-item' + (can ? '' : ' is-locked') + '" type="button" data-ssspick="' + esc(c.id) + '"' + (can ? '' : ' disabled') + '>' +
+              '<span class="sss-art">' + thumbHtml(c) + '</span>' +
+              '<b>' + esc(c.name) + '</b>' +
+              '<i>' + esc(c.title || '') + '</i>' +
+              '<span class="sss-tag ' + gradeClass(c.grade) + '">SSS+' + (own ? ' · 보유 ×' + fmt(own) : ' · 미보유') + '</span>' +
+            '</button>';
+          }).join('') + '</div>' +
+          (!can ? '<p class="sss-warn">🌟 찬란한 별빛이 ' + fmt(STAR_SSSP_PRICE - stars) + '개 부족해요 — 상점의 뽑기 · 🌟 탭 교환으로 모아 보세요!</p>' : '') +
+          '<button class="ghost-btn" type="button" data-close="1">닫기</button>' +
+        '</div>';
+      $$('[data-ssspick]', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var card = E.BY_ID[b.dataset.ssspick];
+          if (!card) return;
+          if (!window.confirm('🌟 찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + '개로 「' + card.grade + ' ' + card.name + '」을(를) 교환할까요?\n(보유 ' + fmt(state.starlight || 0) + ' → ' + fmt((state.starlight || 0) - STAR_SSSP_PRICE) + ')')) return;
+          buyStarSssPlus(card.id);
+        });
+      });
+    });
+  }
+  function buyStarSssPlus(cardId) {
+    var card = E.BY_ID[cardId];
+    if (!card || card.grade !== 'SSS+') return;
+    if ((state.starlight || 0) < STAR_SSSP_PRICE) { toast('찬란한 별빛이 부족해요. (필요 ' + fmt(STAR_SSSP_PRICE) + ')', 'warn'); return; }
+    var isNew = !ownedCount(cardId);
+    state.starlight = Math.max(0, (state.starlight || 0) - STAR_SSSP_PRICE);
+    state.owned[cardId] = ownedCount(cardId) + 1;
+    saveState({ immediate: true });
+    renderStatus();
+    updateEnhBadge();
+    logActivity('exchange', '🌠 찬란한 별빛 SSS+ 교환 — ' + card.grade + ' ' + card.name + (isNew ? ' (NEW)' : ' (중복 1장)') + ' · 🌟 -' + fmt(STAR_SSSP_PRICE),
+      { card: card.name, grade: card.grade, starlight: -STAR_SSSP_PRICE, owned: state.owned[cardId] });
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    toast('🌠 ' + card.name + ' 획득! ' + (isNew ? '새로운 SSS+ 보유 카드로 지급됐어요.' : '중복 1장 — ⚡ 강화 재료로 쓸 수 있어요.'), 'gold');
+    openModal('starresult', '✨ SSS+ 교환 완료', function (body) {
+      body.innerHTML = '<div class="sres">' +
+        '<p class="sres-kicker">🌟 찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + ' 교환 완료</p>' +
+        '<div class="sres-art">' + thumbHtml(card) + '</div>' +
+        '<b class="sres-name">' + esc(card.name) + '</b>' +
+        '<i class="sres-tag">' + esc(card.grade) + (isNew ? ' · NEW' : ' · 중복 ×' + fmt(state.owned[cardId])) + '</i>' +
+        '<div class="sres-btns">' +
+          '<button class="solid-btn" type="button" id="sresCard">카드 상세 보기</button>' +
+          '<button class="ghost-btn" type="button" id="sresMore">더 고르기</button>' +
+        '</div></div>';
+      var c1 = $('#sresCard', body); if (c1) c1.addEventListener('click', function () { openCardDetail(card.id); });
+      var c2 = $('#sresMore', body); if (c2) c2.addEventListener('click', function () { openStarSelect(); });
     });
   }
   function buyStarTicket(kind, n) {
@@ -4905,38 +5260,343 @@
     if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
     refreshModal();
   }
+  /* ════════════════════════════════════════════════════════════════════
+   *  ✨ 별빛 잔광 상점 아이템 · 🔥 오늘의 특가 (매일 KST 시드 랜덤)
+   * ==================================================================== */
+  /* ════════════════════════════════════════════════════════════════════
+   *  🕛 KST 날짜 도우미 — 서버 시간대와 무관하게 한국 시간 기준으로 하루를 가릅니다
+   * ==================================================================== */
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function kstDayKey(ts) {
+    var d = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate());
+  }
+  /** 다음 KST 자정까지 남은 ms */
+  function kstMidnightLeft() {
+    var now = Date.now();
+    var d = new Date(now + 9 * 3600 * 1000);
+    var next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - 9 * 3600 * 1000;
+    return Math.max(0, next - now);
+  }
+  function fmtHms(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    return two(Math.floor(t / 3600)) + ':' + two(Math.floor((t % 3600) / 60)) + ':' + two(t % 60);
+  }
+  function fmtDealLeft() { return fmtHms(kstMidnightLeft()); }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  📅 은하옥 출석 보상 — KST 하루 1회 · 7일 보드 순환
+   *   1일 +30 · 2일 +40 · 3일 +60 · 4일 +50 · 5일 +80 · 6일 +70 · 7일 +150
+   * ==================================================================== */
+  var ATT_REWARDS = [30, 40, 60, 50, 80, 70, 150];
+  function attInfo() {
+    if (!state.attendance || typeof state.attendance !== 'object') state.attendance = { last: '', streak: 0, total: 0 };
+    var a = state.attendance;
+    var today = kstDayKey(), yest = kstDayKey(Date.now() - 86400000);
+    var claimedToday = a.last === today;
+    var alive = claimedToday || a.last === yest;
+    var streak = alive ? Math.max(0, Math.floor(a.streak || 0)) : 0;
+    var dayIdx, done;
+    if (claimedToday) { dayIdx = ((streak - 1) % 7) + 1; done = dayIdx; }
+    else { dayIdx = (streak % 7) + 1; done = streak % 7; }
+    return {
+      claimedToday: claimedToday, streak: streak, dayIdx: dayIdx, done: done,
+      reward: ATT_REWARDS[dayIdx - 1], total: Math.max(0, Math.floor(a.total || 0))
+    };
+  }
+  function claimAttendance() {
+    var info = attInfo();
+    if (info.claimedToday) { toast('오늘 출석 보상은 이미 받았어요! 내일 또 만나요 🌙', 'warn'); return false; }
+    var a = state.attendance;
+    a.streak = (info.streak || 0) + 1;
+    a.last = kstDayKey();
+    a.total = (a.total || 0) + 1;
+    state.gems = (state.gems || 0) + info.reward;
+    saveState({ immediate: true });
+    renderStatus();
+    updateAttDot();
+    renderHomeBadges();
+    logActivity('attendance', '📅 은하옥 출석 ' + info.dayIdx + '일차 보상 · 은하옥 +' + info.reward + ' (연속 ' + a.streak + '일)',
+      { day: info.dayIdx, gems: info.reward, streak: a.streak });
+    toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
+    if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    refreshModal();
+    return true;
+  }
+  /** 📅 출석 버튼 배지 — 오늘 아직 안 받았으면 점등 */
+  function updateAttDot() {
+    var info = attInfo();
+    var show = auth.user && !info.claimedToday;
+    $$('.att-dot').forEach(function (el) {
+      el.hidden = !show;
+      el.textContent = 'NEW';
+    });
+    var card = $('#homeAttend');
+    if (card) card.classList.toggle('is-ready', !!show);
+    var nav = $('#btnHomeAttend');
+    if (nav) nav.classList.toggle('is-ready', !!show);
+  }
+  function openAttendance() {
+    if (!auth.user) { showGate(); return; }
+    openModal('attendance', '📅 은하옥 출석 보상', renderAttendance);
+  }
+  function renderAttendance(body) {
+    if (!auth.user) return;
+    var info = attInfo();
+    var totalAll = ATT_REWARDS.reduce(function (a, b) { return a + b; }, 0);
+    var cells = ATT_REWARDS.map(function (g, i) {
+      var day = i + 1;
+      var isDone = day <= info.done;
+      var isToday = day === info.dayIdx;
+      return '<div class="att-cell' + (isDone ? ' is-done' : '') + (isToday && !isDone ? ' is-today' : '') + (day === 7 ? ' grand' : '') + '">' +
+        '<span class="ac-day">' + day + '일차</span>' +
+        '<span class="ac-ic" aria-hidden="true">' + (isDone ? '✅' : (day === 7 ? '🎁' : '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
+        '<span class="ac-gem">' + (isDone ? '수령 완료' : '+' + fmt(g)) + '</span>' +
+        (isToday && !isDone ? '<span class="ac-now">오늘</span>' : '') +
+      '</div>';
+    }).join('');
+    body.innerHTML =
+      '<div class="att-box">' +
+        '<div class="att-head">' +
+          '<div class="ah-tx"><b>📅 은하옥 출석 보상</b>' +
+            '<p>한국 시간(KST) 기준 <b>하루 1회</b> — 7일마다 보드가 새로 돌고, 7일차엔 <b>+150 은하옥</b>이에요!</p></div>' +
+          '<div class="ah-streak"><i>연속 출석</i><b>' + fmt(info.streak) + '일</b></div>' +
+        '</div>' +
+        '<div class="att-board">' + cells + '</div>' +
+        '<div class="att-foot">' +
+          (info.claimedToday
+            ? '<button class="solid-btn" type="button" disabled>✅ 오늘 출석 완료 · 내일 또 만나요</button>' +
+              '<span class="af-next">⏳ 다음 출석까지 <b id="attTimer">' + fmtHms(kstMidnightLeft()) + '</b></span>'
+            : '<button class="solid-btn att-claim" id="attClaim" type="button">📅 ' + info.dayIdx + '일차 출석하기 · 은하옥 +' + fmt(info.reward) + '</button>') +
+        '</div>' +
+        '<p class="att-note">출석은 <b>KST 자정</b>에 새로 열려요 · 하루를 건너뛰면 연속 출석이 <b>1일차</b>부터 다시 시작됩니다 · 현재 보유 <b><i class="jade" aria-hidden="true"></i> ' + fmt(state.gems || 0) + '</b>' +
+          ' · 일주일 모두 받으면 <b><i class="jade" aria-hidden="true"></i> ' + fmt(totalAll) + '</b></p>' +
+      '</div>';
+    var btn = $('#attClaim', body);
+    if (btn) btn.addEventListener('click', function () { claimAttendance(); });
+  }
+
+  var EMBER_ITEMS = [
+    { key: 'lvup_s', kind: 'potion', ico: '🧪', name: '하급 레벨업 물약', sub: '카드 경험치 +100', price: 80, tint: '#7bd88f' },
+    { key: 'lvup_m', kind: 'potion', ico: '🧪', name: '중급 레벨업 물약', sub: '카드 경험치 +400', price: 260, tint: '#66c2ff' },
+    { key: 'lvup_l', kind: 'potion', ico: '🧪', name: '상급 레벨업 물약', sub: '카드 경험치 +1,400', price: 760, tint: '#ff9ee0' },
+    { key: 'box_card', kind: 'box', ico: '🎲', name: '랜덤 카드 상자', sub: 'A급 이상 45% · SSS+ 0.5%', price: 180, tint: '#ffd166' },
+    { key: 'star5', kind: 'starlight', ico: '💫', name: '찬란한 별빛 5개', sub: '🌟 찬란한 별빛 +5 교환', price: 400, tint: '#ff6fb5' }
+  ];
+  var DEAL_POOL = ['pickup', 'standard', 'lvup_s', 'lvup_m', 'lvup_l', 'box_card', 'star5'];
+  var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
+
+  /** 상점 아이템(티켓 포함) 정의 조회 */
+  function emberItemDef(key) {
+    if (key === 'pickup') return { key: 'pickup', kind: 'ticket', ico: PICK_ICON, name: '픽업 티켓', sub: '⭐ 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup };
+    if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
+    for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
+    return null;
+  }
+  function hashStr(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  /** 오늘(KST)의 특가 — 같은 날짜엔 누구에게나 같은 아이템·할인율 */
+  function dailyDeals() {
+    var day = kstDayKey();
+    var rnd = mulberry32(hashStr('nebula-deal-v1-' + day));
+    var cnt = 1 + Math.floor(rnd() * 2);
+    var pool = DEAL_POOL.slice(), out = [];
+    for (var i = 0; i < cnt && pool.length; i++) {
+      var key = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+      var disc = 20 + 5 * Math.floor(rnd() * 7);   // 20 ~ 50% (5% 단위)
+      out.push({ key: key, disc: disc });
+    }
+    return { day: day, list: out };
+  }
+  function dealPrice(base, disc) { return Math.max(1, Math.round(base * (100 - disc) / 100)); }
+  function dealState() {
+    if (!state.deals || typeof state.deals !== 'object') state.deals = { day: '', bought: {} };
+    if (state.deals.day !== kstDayKey()) { state.deals = { day: kstDayKey(), bought: {} }; }
+    if (!state.deals.bought || typeof state.deals.bought !== 'object') state.deals.bought = {};
+    return state.deals;
+  }
+  function dealBought(key) { return Math.max(0, Math.floor(Number((dealState().bought || {})[key]) || 0)); }
+
+  /** 랜덤 카드 상자 — A급 이상 45% · SSS+ 0.5% */
+  var BOX_DIST = [
+    { g: 'SSS+', p: 0.5 }, { g: 'SSS', p: 2.0 }, { g: 'SS', p: 6.5 }, { g: 'S', p: 12.0 }, { g: 'A', p: 24.0 },
+    { g: 'C', p: 30.0 }, { g: 'D', p: 15.0 }, { g: 'E', p: 10.0 }
+  ];
+  function rollBoxGrade() {
+    var r = Math.random() * 100;
+    for (var i = 0; i < BOX_DIST.length; i++) { if ((r -= BOX_DIST[i].p) <= 0) return BOX_DIST[i].g; }
+    return 'E';
+  }
+  function openCardBox(n) {
+    if (ownedTotal() + n > CARD_CAP && !isOwner()) { showCardCapModal(); return; }
+    var got = [];
+    for (var i = 0; i < n; i++) {
+      var g = rollBoxGrade();
+      var pool = (E.BY_GRADE[g] || []).filter(function (c) { return !c.deleted; });
+      if (!pool.length) pool = E.POOL.filter(function (c) { return !c.deleted; });
+      var card = pool[Math.floor(Math.random() * pool.length)];
+      if (!card) continue;
+      state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+      got.push({ card: card, isNew: state.owned[card.id] === 1 });
+    }
+    saveState({ immediate: true });
+    renderStatus();
+    if (got.length) {
+      var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
+      logActivity('box', '🎲 랜덤 카드 상자 — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+        { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade }; }) });
+      openModal('box', '🎲 랜덤 카드 상자 결과', function (body) {
+        body.innerHTML = '<div class="box-result">' +
+          '<p class="br-head">🎲 카드 상자에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
+          '<div class="br-grid">' + got.map(function (x) {
+            return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
+              thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
+          }).join('') + '</div>' +
+          '<button class="solid-btn" type="button" data-close="1">✅ 확인</button></div>';
+      });
+      if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
+    }
+  }
+
+  /** ✨ 별빛 잔광 아이템 구매 (특가 할인 적용 가능) */
+  function buyEmberItem(key, opts) {
+    opts = opts || {};
+    var def = emberItemDef(key);
+    if (!def) return;
+    var isDeal = !!opts.deal;
+    var price = isDeal ? opts.price : def.price;
+    if (isDeal && dealBought(key) >= DEAL_LIMIT) { toast('오늘의 특가 구매 한도를 다 썬 아이템이에요. 내일 또 만나요!', 'warn'); return; }
+    var n = Math.max(1, Math.floor(opts.n || 1));
+    var total = price * n;
+    if ((state.embers || 0) < total) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(state.embers || 0) + ')', 'warn'); return; }
+    state.embers = Math.max(0, (state.embers || 0) - total);
+    if (isDeal) {
+      var ds = dealState();
+      ds.bought[key] = dealBought(key) + n;
+    }
+    var msg = '';
+    if (def.kind === 'ticket') {
+      if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
+      else state.tickets = (state.tickets || 0) + n;
+      msg = (key === 'standard' ? '🌌 상시' : '🎫 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
+      logActivity('shop', '🔥 오늘의 특가 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
+        { tickets: key === 'standard' ? 0 : n, stdTickets: key === 'standard' ? n : 0, kind: key, embers: -total, deal: true });
+    } else if (def.kind === 'potion') {
+      addItem(key, n);
+      msg = def.ico + ' ' + def.name + ' ' + fmt(n) + '개 구입! (보유 ' + fmt(itemCount(key)) + '개) — ⚡ 강화·분해 → 📈 레벨업에서 사용';
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { item: def.name, count: n, embers: -total, deal: isDeal });
+    } else if (def.kind === 'starlight') {
+      var gain = 5 * n;
+      state.starlight = (state.starlight || 0) + gain;
+      msg = '💫 찬란한 별빛 +' + fmt(gain) + ' 교환 완료! (보유 ' + fmt(state.starlight) + ')';
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — 찬란한 별빛 +' + fmt(gain) + ' 교환 (✨ -' + fmt(total) + ')',
+        { starlight: gain, embers: -total, deal: isDeal });
+    } else if (def.kind === 'box') {
+      saveState({ immediate: true });
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — 랜덤 카드 상자 ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { item: def.name, count: n, embers: -total, deal: isDeal });
+      renderStatus();
+      openCardBox(n);
+      return;
+    }
+    saveState({ immediate: true });
+    renderStatus();
+    if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+    toast(msg, 'gold');
+    refreshModal();
+  }
+
   function renderEmberShop(body) {
     var info = shopCycleInfo();
     var embers = state.embers || 0;
-    var rows = [
-      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: '⭐ 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup },
-      { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기', price: SHOP_PRICE.standard }
-    ];
+    var deals = dailyDeals();
+    var ds = dealState();
+    var dealHtml = deals.list.map(function (d) {
+      var def = emberItemDef(d.key);
+      if (!def) return '';
+      var price = dealPrice(def.price, d.disc);
+      var bought = dealBought(d.key);
+      var left = Math.max(0, DEAL_LIMIT - bought);
+      var can = left > 0 && embers >= price;
+      return '<div class="deal-row' + (left <= 0 ? ' is-sold' : '') + '" style="--dg:' + (def.tint || '#ffd166') + '">' +
+        '<span class="dr-badge">-' + d.disc + '%</span>' +
+        '<span class="sr-ic">' + def.ico + '</span>' +
+        '<span class="sr-tx"><b>' + esc(def.name) + '</b><i>' + esc(def.sub || '') + '</i>' +
+          '<span class="dr-left">오늘 ' + bought + ' / ' + DEAL_LIMIT + ' 구매</span></span>' +
+        '<span class="dr-price"><s>' + fmt(def.price) + '</s><b>' + EMB_ICON + ' ' + fmt(price) + '</b></span>' +
+        '<button class="solid-btn sm deal-buy" type="button" data-deal="' + esc(d.key) + '" data-price="' + price + '" data-disc="' + d.disc + '"' +(can ? '' : ' disabled') + '>' +
+          (left <= 0 ? '한도 소진' : '구입') + '</button>' +
+      '</div>';
+    }).join('');
+
+    var ticketRows = ['pickup', 'standard'].map(function (key) {
+      var r = emberItemDef(key);
+      var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
+      var left = SHOP_LIMIT - bought;
+      var can = left > 0 && embers >= r.price;
+      return '<div class="shop-row' + (left <= 0 ? ' is-sold' : '') + '">' +
+        '<span class="sr-ic">' + r.ico + '</span>' +
+        '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i>' +
+          '<span class="sr-gauge"><i style="width:' + Math.round(bought / SHOP_LIMIT * 100) + '%"></i></span></span>' +
+        '<span class="sr-cnt"><b>' + bought + '</b> / ' + SHOP_LIMIT + '</span>' +
+        '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
+        '<button class="solid-btn sm" data-ember="' + key + '" type="button"' + (can ? '' : ' disabled') + '>' +
+          (left <= 0 ? '한도 소진' : '교환') + '</button>' +
+      '</div>';
+    }).join('');
+
+    var itemRows = EMBER_ITEMS.map(function (r) {
+      var can = embers >= r.price;
+      var have = (r.kind === 'potion') ? ' <span class="sr-have">보유 ' + fmt(itemCount(r.key)) + '</span>' : '';
+      return '<div class="shop-row item' + (r.kind === 'potion' ? ' potion' : '') + '"' + (r.tint ? ' style="--ig:' + r.tint + '"' : '') + '>' +
+        '<span class="sr-ic">' + r.ico + '</span>' +
+        '<span class="sr-tx"><b>' + esc(r.name) + '</b><i>' + esc(r.sub || '') + have + '</i></span>' +
+        '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
+        '<button class="solid-btn sm" data-item="' + esc(r.key) + '" type="button"' + (can ? '' : ' disabled') + '>구매</button>' +
+      '</div>';
+    }).join('');
+
     body.innerHTML =
       '<div class="shop-box">' +
         '<div class="shop-head">' +
           '<span class="shop-embers">' + EMB_ICON + ' 보유 <b>' + fmt(embers) + '</b></span>' +
-          '<span class="shop-reset">🔄 다음 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 각 최대 ' + SHOP_LIMIT + '장</span>' +
+          '<span class="shop-reset">🔄 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 각 최대 ' + SHOP_LIMIT + '장</span>' +
         '</div>' +
-        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>✨ 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 모아서 티켓으로 교환하세요! (15일마다 교환 한도가 리셋됩니다)</p>' +
-        rows.map(function (r) {
-          var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[r.key]) || 0));
-          var left = SHOP_LIMIT - bought;
-          var can = left > 0 && embers >= r.price;
-          return '<div class="shop-row' + (left <= 0 ? ' is-sold' : '') + '">' +
-            '<span class="sr-ic">' + r.ico + '</span>' +
-            '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i>' +
-              '<span class="sr-gauge"><i style="width:' + Math.round(bought / SHOP_LIMIT * 100) + '%"></i></span></span>' +
-            '<span class="sr-cnt"><b>' + bought + '</b> / ' + SHOP_LIMIT + '</span>' +
-            '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
-            '<button class="solid-btn sm" data-ember="' + r.key + '" type="button"' + (can ? '' : ' disabled') + '>' +
-              (left <= 0 ? '한도 소진' : '교환') + '</button>' +
-          '</div>';
-        }).join('') +
-        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · 교환한 티켓은 계정에 바로 저장됩니다</p>' +
+        '<div class="deal-box">' +
+          '<div class="deal-head"><b>🔥 오늘의 특가</b>' +
+            '<span class="deal-timer">⏳ 남은 시간 <b id="dealTimer">' + esc(fmtDealLeft()) + '</b></span></div>' +
+          '<p class="deal-note">매일 KST 자정에 새로 뽑히는 <b>랜덤 할인</b>이에요 — 오늘은 <b>' + deals.list.length + '종</b>이 <b>20~50%</b> 할인! (1종당 하루 ' + DEAL_LIMIT + '개 한도)</p>' +
+          dealHtml +
+        '</div>' +
+        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>✨ 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · 🧪 레벨업 물약 · 🎲 카드 상자 · 💫 찬란한 별빛으로 교환하세요!</p>' +
+        '<p class="shop-sub-head">🎫 티켓 교환 <span>(15일마다 각 ' + SHOP_LIMIT + '장)</span></p>' +
+        ticketRows +
+        '<p class="shop-sub-head">🧪 아이템 <span>· 별빛 잔광으로 바로 구매</span></p>' +
+        itemRows +
+        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
       '</div>';
     $$('[data-ember]', body).forEach(function (b) {
       b.addEventListener('click', function () { buyEmberTicket(b.dataset.ember, body); });
+    });
+    $$('[data-item]', body).forEach(function (b) {
+      b.addEventListener('click', function () { buyEmberItem(b.dataset.item, { n: 1 }); });
+    });
+    $$('[data-deal]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        buyEmberItem(b.dataset.deal, { deal: true, price: Number(b.dataset.price) || 0, disc: Number(b.dataset.disc) || 0, n: 1 });
+      });
     });
   }
   function buyEmberTicket(kind, body) {
@@ -5187,10 +5847,14 @@
      *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
     /*  🌠 전용 서포터 보너스 — 장착한 서포터의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
      *    (전용 대상 카드가 일치하면 ×1.25) · 상대(noSup=true)에는 적용하지 않습니다 */
-    function cardStats(grade, owned, mult, enh, card, noSup) {
+    function cardStats(grade, owned, mult, enh, card, noSup, lvOverride) {
       var gi = gradeIdx(grade);
       var lv = Math.max(1, Math.min(10, Math.floor(owned || 1)));   // 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
       var e = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(enh) || 0)));
+      /* 📈 카드 레벨 — lvOverride 를 주면 그 값(적 카드는 1), 아니면 내 계정의 카드 레벨 */
+      var cl = (lvOverride == null)
+        ? ((card && card.id) ? cardLv(card.id) : 1)
+        : Math.max(1, Math.min(CARD_LV_MAX, Math.floor(Number(lvOverride) || 1)));
       var role = card ? ssspStatMul(card) : 1;
       mult = (mult == null ? 1 : mult) * role;
       /* 📊 관리자 커스텀 스탯(HP·공격·방어)이 있으면 등급 기본값 대신 그 값을 기준으로 */
@@ -5199,17 +5863,19 @@
       var hp0 = custom ? custom.hp : gb.hp;
       var atk0 = custom ? custom.atk : gb.atk;
       var def0 = custom ? custom.def : gb.def;
+      var lvm = { hp: 1 + LV_GAIN.hp * (cl - 1), atk: 1 + LV_GAIN.atk * (cl - 1), def: 1 + LV_GAIN.def * (cl - 1) };
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
         level: lv,
+        cardLv: cl,
         enhance: e,
         role: role,
         custom: !!custom,
         sup: sup ? { id: sup.id, name: sup.name, grade: sup.grade, bonus: supB } : null,
-        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult) + (supB ? supB.hp : 0),
-        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult) + (supB ? supB.atk : 0),
-        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult) + (supB ? supB.def : 0)
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult) + (supB ? supB.hp : 0),
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult) + (supB ? supB.atk : 0),
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult) + (supB ? supB.def : 0)
       };
     }
 
@@ -5308,7 +5974,7 @@
     function statLineHtml(st, pick) {
       var sk = skillOf(pick.card, pick.enhance);
       return '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
-        '<span>🎚️ Lv.<b>' + st.level + '</b></span>' +
+        '<span>🎚️ Lv.<b>' + (st.cardLv || st.level) + '</b></span>' +
         (st.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st.enhance + '</b></span>' : '') +
         (st.sup ? '<span class="bt-sup-line">🌠 <b>' + esc(st.sup.name) + '</b> +❤️' + fmt(st.sup.bonus.hp) + ' ⚔️+' + fmt(st.sup.bonus.atk) + ' 🛡️+' + fmt(st.sup.bonus.def) + (st.sup.bonus.match ? ' ✦' : '') + '</span>' : '') +
         (sk ? '<span class="bt-enh-line" style="color:#a8ffe6">🌀 <b>' + esc(sk.name) + '</b> · 기 ' + sk.cost + '</span>' : '');
@@ -5339,7 +6005,7 @@
           return '<button class="pick-item' + (c.id === selId ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + META[c.grade].color + '">' +
             '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
             '<b class="pick-name">' + esc(c.name) + '</b>' +
-            '<i class="pick-lv">' + c.grade + ' · Lv.' + Math.max(1, Math.min(10, (state.owned[c.id] || 1))) +
+            '<i class="pick-lv">' + c.grade + ' · Lv.' + cardLv(c.id) +
               (enhLevel(c.id) ? ' · ⚡+' + enhLevel(c.id) : '') + '</i>' +
             (skP ? '<span class="pick-skill" title="' + esc(skP.detail) + '">' + skP.icon + ' ' + esc(skP.name) + '</span>' : '') +
             roleBadgeHtml(c, 'sm') +
@@ -5446,7 +6112,7 @@
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true);   // 상대에게는 내 서포터 보너스를 주지 않음
+      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true, 1);   // 상대에게는 내 서포터 보너스 · 내 카드 레벨을 주지 않음
       var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
       var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
@@ -5457,7 +6123,7 @@
         round: 1,
         dodgeNext: 0,               // ⭐ 적 다음 공격 1회 완전 무시 스택
         me: {
-          card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance,
+          card: mine.card, grade: mine.grade, name: mine.card.name, level: (ms.cardLv || ms.level), enhance: ms.enhance,
           hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, sup: ms.sup || null,
           perk: limitPerkOf(mine.card), dupe: ms.enhance, revived: false, dodge: 0,
           guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental, usedSkill: false,
@@ -6405,7 +7071,7 @@
     card: function (id) { return E.BY_ID[id] || null; },
     enhLevel: enhLevel,
     owned: function (id) { return (state.owned || {})[id] || 0; },
-    stats: function (card, owned, mult, enh) { return Battle.stats(card.grade, owned == null ? 1 : owned, mult == null ? 1 : mult, enh || 0, card); },
+    stats: function (card, owned, mult, enh, lv) { return Battle.stats(card.grade, owned == null ? 1 : owned, mult == null ? 1 : mult, enh || 0, card, false, lv); },
     skillOf: skillOf,
     perkOf: limitPerkOf,
     perkData: function (id) { var c = E.BY_ID[id]; var p = c ? limitPerkOf(c) : null; return p && p.perk ? p.perk : null; },
@@ -7983,6 +8649,23 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🏠 홈 로비 · 📅 출석 보상 · 🌟 별빛 1,600 픽뚫 SSS+ · ✨ 잔광 상점 확장 + 🔥 오늘의 특가 · 🧪 카드 레벨업 · ⚔️ 배틀 터치 버그 수정',
+      items: [
+        { title: '🏠 홈 로비(허브) — 이제 게임에 들어오면 홈부터', text: '로그인 → ✨ 타이틀(클릭하여 게임 시작) → <b>🏠 홈 로비</b>로 들어옵니다 · 복잡한 작은 버튼 대신 <b>큰 카드</b>로 핵심 기능만 모았어요 — 🌠 도약(뽑기) · 🎮 돈 벌기 · 🛡️ 파티 편성 · 📖 도감·강화·레벨업 · 🛍️ 상점 교환 · 📅 출석 보상 · 🏅 커뮤니티(업적·친구·자랑·우편) · 카드를 누르면 바로 열리고, 🌠 도약을 누르면 <b>지금의 뽑기 화면 그대로</b> 들어갑니다 · 상단 🏠 홈 버튼으로 언제든 복귀' },
+        { title: '🧹 상단 헤더를 1줄로 정리', text: '여러 줄로 늘어서던 작은 메뉴(확률표 · 도감 · 강화·분해 · 기록 · 업적 · 친구 · 자랑 피드 · 우편함 · 가이드 …)를 모두 <b>홈 로비</b>로 옮겼어요 · 헤더에는 <b>로고 · 🏠 홈 · ✨ 타이틀 · 🔊 사운드 · 내 프로필/로그아웃</b>(+ 관리자 👑 편집 · 📜 유저 로그)만 남겨 모바일·태블릿·데스크톱 모두 <b>한 줄</b>로 깔끔합니다 · 도약 화면 하단의 🛍️ 상점 교환 · 📊 기록 · ? 확률표는 그대로 유지' },
+        { title: '📅 은하옥 출석 보상 — KST 하루 1회', text: '홈 로비의 <b>📅 출석 보상</b> 카드에서 7일 보드를 채워요 — 1일차 +30 · 2일 +40 · 3일 +60 · 4일 +50 · 5일 +80 · 6일 +70 · <b>7일차 +150</b> 은하옥 · <b>한국 시간(KST) 자정</b>에 새로 열리고 <b>하루 1회</b>만 수령, 계정에 즉시 저장(state.attendance) · 아직 안 받았으면 카드에 <b>NEW 배지</b>, 하루를 건너뛰면 연속 출석이 1일차부터 다시 시작됩니다' },
+        { title: '🌟 찬란한 별빛 1,600개 → 상시(픽뚫) SSS+ 직접 선택', text: '상점 교환 → 🌟 찬란한 별빛 탭에 <b>픽뚫 SSS+ 캐릭터 선택 교환</b> 코너가 추가됐어요 · 기존 <b>20개 = 티켓 1장(무제한)</b>과 함께, <b>1,600개</b>로 원하는 <b>상시(픽뚫) SSS+ 1명을 직접 골라</b> 즉시 보유 카드로 지급(서버 저장) · 이미 보유 중이면 <b>중복 1장</b>이 되어 ⚡ 강화 재료로 쓸 수 있어요' },
+        { title: '✨ 별빛 잔광 상점 확장 — 🧪 물약 · 🎲 카드 상자 · 💫 별빛', text: '티켓(15일 리셋 각 7장) 외에 잔광으로 살 수 있는 아이템이 늘었어요 · <b>🧪 하급/중급/상급 레벨업 물약</b>(카드 경험치 +100 / +400 / +1,400) · <b>🎲 랜덤 카드 상자</b>(A급 이상 45% · SSS+ 0.5%) · <b>💫 찬란한 별빛 5개</b> 교환 · 구매한 물약은 인벤토리(state.items)에 쌓이고 바로 저장됩니다' },
+        { title: '🔥 오늘의 특가 — 매일 바뀌는 랜덤 할인', text: '상점의 ✨ 별빛 잔광 탭 맨 위에 <b>오늘의 특가</b> 코너가 생겼어요 · 매일 <b>KST 날짜 시드</b>로 상점 아이템 중 <b>1~2종</b>이 <b>20~50%</b> 랜덤 할인(같은 날 모두에게 동일) · 1종당 <b>하루 2개 한도</b>, <b>남은 시간 카운트다운</b>과 원가 취소선 표시 · 자정이 지나면 새 특가로 교체됩니다' },
+        { title: '📈 카드 레벨업 — Lv.1 ~ Lv.80', text: '카드마다 <b>📈 레벨</b>이 생겼어요 · <b>⚡ 강화·분해</b> 창의 <b>📈 레벨업</b> 탭이나 <b>카드 상세</b>에서 물약을 써서 경험치를 채우면 레벨이 오르고, <b>레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 올라갑니다 · 레벨은 <b>⚡ 중복 강화(+0~+10)</b>·고유 스킬·서포터와 <b>함께 합산</b>되어 카드 배틀 · 4인 파티 · 친구 1:1 대전 스탯에 그대로 반영되고, 카드 UI에 <b>Lv.N</b> 배지로 표시됩니다 · 레벨업 탭에서 <b>⚡ 전부 사용</b>으로 한 번에 올릴 수도 있어요' },
+        { title: '🎇 뽑기 결과 전용 무대 배경', text: '1장씩 공개되는 화면에는 <b>등급빛으로 은은하게 물드는 성운·별빛 무대</b>, 10장 전체 요약 화면에는 <b>은하수 빛줄기와 별빛 프레임</b>을 넣었어요 · 무거운 blur 없이 그라데이션과 transform/opacity만 사용해 휴대폰에서도 가볍습니다' },
+        { title: '🚨 카드 배틀 화면이 흐려지며 터치가 안 되던 버그 수정', text: '전투 결과 오버레이(.tb-over)가 <b>숨김 상태에서도 화면 전체를 덮고</b> 있었어요 — 그래서 배틀 화면이 어둡게 깔리고 <b>공격 · 막기 · 스킬 버튼이 눌리지 않았습니다</b> · 숨김일 때 확실히 display:none 처리해 <b>배틀 버튼이 즉시 터치</b>되도록 고쳤고, 모바일 터치(has_touch) 환경에서 실제 클릭으로 검증했습니다' },
+        { title: '🎓 가이드도 홈 로비 → 도약 흐름으로', text: '가이드 투어가 <b>🏠 홈 로비 소개(도약·출석·도감·상점·커뮤니티)</b> → <b>🌠 도약 화면(WARP·카드 공개·재화·돈 벌기)</b> 순서로 자연스럽게 이어지도록 다시 썼어요 · 마지막에는 그대로 🌌 상시 10연차로 안내합니다' },
+        { title: '🎓 자산 v87', text: '모든 스크립트/스타일 자산 버전을 <b>v87</b>로 올렸습니다 — 새로고침만 하면 바로 적용됩니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⚔️ 친구 1:1 실시간 대결 · 🛡️ 4인 파티(딜러·섭딜·서포터·힐러) · 👹 다수 적 & 멀티 페이즈 배틀',
       items: [
         { title: '⚔️ 친구끼리 1:1 실시간 카드 대결 (PvP)', text: '👥 친구 목록의 각 행에 「⚔️ 대결」 버튼이 생겼어요 · 출전 카드를 1장 고르면(강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 전용 서포터까지 그대로 반영) 상대 화면에 바로 초대 배지와 알림 창이 뜨고, 수락하면 상대도 카드를 골라 곧바로 턴제 배틀이 시작됩니다 · 거절 · 신청 취소 · 15분 자동 만료 지원' },
@@ -9583,6 +10266,7 @@
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
+    bindHomeNav();
     bindTitleScreen();
     /* 📋 패치노트 저장/초기화 — 다시 그려져도 살아남는 위임 방식 */
     modalBody.addEventListener('click', function (ev) {
@@ -9609,6 +10293,8 @@
         else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
+        else if (id === 'earn') openModal('earn', '🎮 돈 벌기', renderEarn);
+        else if (id === 'attendance') openAttendance();
       });
     });
 
@@ -9647,6 +10333,115 @@
         var scEl = $('#ssspCinema');
         if (scEl && scEl.classList.contains('is-ready')) { ev.preventDefault(); closeSsspCinema(); return; }
       }
+    });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🏠 홈 로비 ↔ 🌠 도약(뽑기) 화면 전환
+   *   · 타이틀 → 홈 로비 → (🌠 도약 버튼) → 지금의 뽑기 화면
+   * ==================================================================== */
+  var curScreen = 'home';
+  function setScreen(name, opts) {
+    var want = (name === 'warp') ? 'warp' : 'home';
+    curScreen = want;
+    var homeEl = $('#homeScreen'), mainEl = $('#mainLayout');
+    if (homeEl) homeEl.hidden = (want !== 'home');
+    if (mainEl) mainEl.hidden = (want !== 'warp');
+    document.body.classList.toggle('home-on', want === 'home');
+    document.body.classList.toggle('warp-on', want === 'warp');
+    if (want === 'home') renderHome();
+    else { renderStatus(); renderBannerTimer(); }
+    if (!(opts && opts.keepScroll)) { try { window.scrollTo(0, 0); } catch (e) {} }
+  }
+  function showHome() { setScreen('home'); }
+  function showWarp(banner) {
+    if (banner) setBanner(banner);
+    setScreen('warp');
+    try { document.body.classList.remove('home-on'); } catch (e) {}
+  }
+
+  /** 홈 로비의 카드 문구 · 재화 갱신 */
+  function renderHome() {
+    if (!auth.user) return;
+    var nick = auth.user.nick || auth.user.id;
+    var eNick = $('#hNick'); if (eNick) eNick.textContent = nick;
+    syncHomeMoney();
+
+    /* 🌠 도약 카드 — 현재 픽업 + 티켓 */
+    var feat = null;
+    try { feat = E.pickupCard(); } catch (e) { feat = null; }
+    var fArt = $('#hFeatureArt'), fName = $('#hFeatureName'), fSub = $('#hFeatureSub');
+    if (fArt) { fArt.innerHTML = ''; if (feat) fArt.appendChild(buildCard(feat, { locked: false })); }
+    if (fName) fName.textContent = feat ? feat.name : '진행 중인 픽업이 없어요';
+    if (fSub) fSub.textContent = feat ? ((feat.title || '') + ' · 80뽑 확률 UP · 160뽑 확정') : '관리자가 픽업 캐릭터를 지정하면 여기에 보여요';
+    var wSub = $('#hWarpSub');
+    if (wSub) wSub.innerHTML = '⭐ ' + esc(feat ? feat.name : '메인 픽업') + ' · ' + PICK_ICON + ' ' + fmt(state.tickets) + ' / ' + STD_ICON + ' ' + fmt(state.stdTickets || 0);
+
+    /* 🎮 돈 벌기 */
+    var earnSub = $('#hEarnSub');
+    if (earnSub) earnSub.innerHTML = '⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다 — 은하옥 <b>' + fmt(state.gems || 0) + '</b> 보유';
+
+    /* 🛡️ 파티 */
+    var pSub = $('#hPartySub');
+    if (pSub) {
+      var ids = [];
+      try { ids = (window.GachaParty && GachaParty.ids) ? GachaParty.ids(state) : []; } catch (e) { ids = []; }
+      var lead = ids.length ? E.BY_ID[ids[0]] : null;
+      pSub.innerHTML = ids.length ? '리더 <b>' + esc(lead ? lead.name : '-') + '</b> · ' + ids.length + '/4 편성' : '아직 비어 있어요 · ✨ 자동 편성으로 시작';
+    }
+
+    /* 📖 도감 · 강화 */
+    var cSub = $('#hCollSub');
+    if (cSub) {
+      var kinds = 0, maxLv = 0;
+      E.POOL.forEach(function (c) {
+        if (c.deleted || !ownedCount(c.id)) return;
+        kinds += 1;
+        if (cardLv(c.id) > maxLv) maxLv = cardLv(c.id);
+      });
+      cSub.innerHTML = '보유 <b>' + fmt(kinds) + '종</b> · 최고 Lv.<b>' + fmt(maxLv || 1) + '</b> · ⚡ 강화 대기 <b>' + fmt(enhanceableCount()) + '</b>종';
+    }
+
+    /* 🛍️ 상점 */
+    var sSub = $('#hShopSub');
+    if (sSub) sSub.innerHTML = EMB_ICON + ' ' + fmt(state.embers || 0) + ' · ' + STAR_ICON + ' ' + fmt(state.starlight || 0) + ' · 🔥 오늘의 특가 진행 중';
+
+    /* 📅 출석 */
+    var aSub = $('#hAttSub'), aInfo = attInfo();
+    if (aSub) aSub.innerHTML = aInfo.claimedToday
+      ? '오늘 완료 · 연속 <b>' + fmt(aInfo.streak) + '일</b> · 내일 또 만나요'
+      : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> 받기';
+    updateAttDot();
+
+    /* 🏅 커뮤니티 */
+    var mSub = $('#hCommSub');
+    if (mSub) {
+      var pend = mailPendingCount();
+      mSub.innerHTML = '🏅 업적 ' + fmt(achClaimable()) + '개 수령 대기 · 👥 친구 신청 ' + fmt(incomingList().length) + ' · 📬 우편 ' + fmt(pend);
+    }
+  }
+  /** 홈 로비 재화 알약 동기화 */
+  function syncHomeMoney() {
+    var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hEmbers', state.embers || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
+    map.forEach(function (p) { var el = $(p[0]); if (el) el.textContent = fmt(p[1]); });
+    var cap = $('#hCap');
+    if (cap) cap.textContent = fmt(ownedTotal());
+  }
+  function renderHomeBadges() { if (auth.user && curScreen === 'home') renderHome(); }
+
+  /** 홈 로비 버튼 연결 (init 에서 1회) */
+  function bindHomeNav() {
+    var go = $('#homeWarp'); if (go) go.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
+    var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
+    var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
+    var att = $('#homeAttend'); if (att) att.addEventListener('click', function () { openAttendance(); });
+    var attNav = $('#btnHomeAttend'); if (attNav) attNav.addEventListener('click', function () { openAttendance(); });
+    var hb = $('#btnHome'); if (hb) hb.addEventListener('click', function () { if (!auth.user) { showGate(); return; } showHome(); });
+    var prof = $('#userChip');
+    if (prof) prof.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#btnLogout')) return;
+      if (!auth.user) { showGate(); return; }
+      openModal('profile', '👤 내 프로필', renderProfile);
     });
   }
 
@@ -10058,6 +10853,7 @@
   function hideTitle(opts) {
     var el = $('#titleScreen');
     if (el) el.hidden = true;
+    if (auth.user) showHome();   // ✨ 타이틀을 닫으면 🏠 홈 로비로 진입
     if (!titleOn && !(opts && opts.force)) { if (el && !el.hidden) el.hidden = true; return; }
     titleOn = false;
     document.body.classList.remove('title-on');
@@ -10145,61 +10941,84 @@
   /* ── 🎓 가이드 투어 — 현재 UI 전체를 순서대로 안내 (v3.29 개편) ───────── */
   var TOUR_STEPS = [
     {
+      screen: 'home',
+      sel: '.home-grid',
+      title: '🏠 홈 로비 — 하고 싶은 것만 크게, 한눈에',
+      html: '이제 게임에 들어오면 <b>🏠 홈 로비</b>가 먼저 나옵니다. 복잡한 작은 버튼 대신 <b>큰 카드</b>로 핵심 기능만 모았어요.<br>' +
+            '<b>🌠 도약(뽑기)</b> · <b>🎮 돈 벌기</b> · <b>🛡️ 파티 편성</b> · <b>📖 도감·강화·레벨업</b> · <b>🛍️ 상점</b> · <b>📅 출석</b> — 누르면 바로 열립니다.'
+    },
+    {
+      screen: 'home',
+      sel: '#homeWarp',
+      title: '🌠 도약 (뽑기) — 여기서 카드를 뽑아요',
+      html: '가장 중요한 <b>🌠 도약</b> 카드! 현재 픽업 캐릭터와 보유 티켓이 카드에 바로 보이고, 누르면 <b>지금의 뽑기 화면</b>으로 들어갑니다.<br>' +
+            '뽑기 화면 왼쪽 WARP 레일에서 <b>⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터</b>를 골라 뽑아요. 언제든 상단 <b>🏠 홈</b>으로 돌아올 수 있어요.'
+    },
+    {
+      screen: 'home',
+      sel: '#homeAttend',
+      title: '📅 출석 보상 — KST 하루 1회 은하옥',
+      html: '<b>7일 출석 보드</b>로 매일 은하옥을 받아요 — 1일차 +30 … 7일차 <b>+150</b>! 하루 1회, <b>한국 시간 자정</b>에 새로 열립니다.<br>' +
+            '아직 안 받았으면 카드에 <b>NEW</b> 배지가 뜨고, 연속 출석이 끊기면 1일차부터 다시 시작해요.'
+    },
+    {
+      screen: 'home',
+      sel: '#btnEnhance',
+      title: '📖 도감 · ⚡ 강화 · 📈 레벨업',
+      html: '카드를 모았으면 여기서 키워요 — <b>⚡ 중복 강화(+0~+10)</b>와 <b>📈 카드 레벨(Lv.1~Lv.80)</b>이 함께 쌓입니다.<br>' +
+            '<b>🧪 레벨업 물약</b>은 <b>🛍️ 상점 → ✨ 별빛 잔광</b>에서 사서 <b>📈 레벨업</b> 탭에서 사용! 레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 배틀·파티·친구 대전에 그대로 반영돼요.'
+    },
+    {
+      screen: 'home',
+      sel: '#homeShop',
+      title: '🛍️ 상점 교환 — 🔥 오늘의 특가까지',
+      html: '<b>✨ 별빛 잔광</b>으로 티켓 · 🧪 물약 · 🎲 랜덤 카드 상자 · 💫 찬란한 별빛을 사고, <b>🌟 찬란한 별빛 1,600개</b>로 <b>상시(픽뚫) SSS+ 캐릭터</b>를 직접 고를 수 있어요.<br>' +
+            '매일 KST 자정에 바뀌는 <b>🔥 오늘의 특가</b>(20~50% 랜덤 할인 · 하루 한도)도 꼭 확인!'
+    },
+    {
+      screen: 'home',
+      sel: '.comm-chips',
+      title: '🏅 업적 · 👥 친구·대결 · 🏆 자랑 · 📬 우편함',
+      html: '<b>🏅 업적</b> 보상을 받고, <b>👥 친구</b>를 추가해 <b>⚔️ 1:1 실시간 대결</b>을 즐기고, <b>🏆 자랑 피드</b>에 자랑하고 <b>📬 우편함</b> 선물을 챙기세요.<br>' +
+            '배지 숫자는 <b>받을 것 · 새 소식</b>이 있다는 뜻이에요.'
+    },
+    {
+      screen: 'warp',
       sel: '.banner-tabs',
       title: '🌠 WARP 세로 도약 — ⭐ 픽업 · 🔁 복각 · 🌌 상시 · 🌠 전용 서포터',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ⏳ 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
             '⭐ <b>메인 픽업 · 🔁 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>80뽑부터 확률 UP · 최대 160뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
             '🌌 <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
-            '🌠 <b>전용 서포터</b> — 광추 도약! 등록된 서포터가 있으면 1회/10회 뽑기로 카드에 장착할 서포터를 모읍니다.'
+            '🌠 <b>전용 서포터</b> — 광추 도약! 등록된 서포터가 있으면 카드에 장착할 서포터를 모읍니다.'
     },
     {
+      screen: 'warp',
       sel: '.pull-row',
       title: '🃏 카드를 클릭해서 뒤집어 공개 — A급 이상 빛 · SSS+ 풀스크린',
       html: '뽑으면 결과가 <b>모두 뒷면</b>으로 깔려요. <b>카드를 하나씩 클릭(터치)</b>하면 <b>3D 플립</b>으로 뒤집히며 공개!<br>' +
             '· <b>A급 이상</b>은 등급별 <b>전용 빛 오라</b>가 카드 주변에서 퍼지고 (A 청록 · S 사파이어 · SS 바이올렛 · SSS 황금 · SSS+ 프리즘)<br>' +
             '· <b>SSS+</b>는 클릭 시 <b>화면 전체 시네마틱 연출</b> 뒤에 압도적으로 등장!<br>' +
-            '· <b>SKIP</b>을 누르면 — SSS+가 없으면 바로 <b>전체 공개 요약</b>, SSS+가 있으면 <b>SSS+ 전용 연출을 먼저</b> 본 뒤 요약으로!<br>' +
             '<b>✨ 모두 한 번에 열기</b>로 일괄 공개도 가능해요.'
     },
     {
+      screen: 'warp',
       sel: '#pillGems',
-      title: '💠 은하옥 & 상단 재화 알약 · 🛍️ 상점 교환',
-      html: '맨 위 알약을 누르면 <b>🛍️ 상점 교환</b>이 열려요 — <b>🎫 픽업 · 🌌 상시 티켓 · ✨ 별빛 잔광 · 🌟 찬란한 별빛 · 💠 은하옥</b> 보유량이 한눈에!<br>' +
+      title: '💠 상단 재화 알약 — 은하옥 · 별빛 잔광 · 찬란한 별빛',
+      html: '맨 위 알약을 누르면 <b>🛍️ 상점 교환</b>이 열려요 — <b>🎫 픽업 · 🌌 상시 · ✨ 별빛 잔광 · 🌟 찬란한 별빛 · 💠 은하옥</b> 보유량이 한눈에!<br>' +
             '· <b>🎫 은하옥 교환</b> — <b>은하옥 160 = 티켓 1장</b> · 🎟️ <b>충전 코드</b> 입력도 이 창에서<br>' +
-            '· <b>✨ 별빛 잔광 상점</b> — 뽑기마다 적립(E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100) → <b>15일마다 리셋 · 각 7장 한도</b><br>' +
-            '· <b>' + STAR_ICON + ' 찬란한 별빛 상점</b> — <b>S급 이상</b>에서만 적립(<b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>) → <b>20개 = 티켓 1장 · 무제한!</b>'
+            '· <b>✨ 별빛 잔광</b> — 뽑기마다 적립(E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100)<br>' +
+            '· <b>🌟 찬란한 별빛</b> — <b>S급 이상</b>에서만 적립 → <b>20개 = 티켓 1장 · 무제한</b>'
     },
     {
+      screen: 'warp',
       sel: '#btnEarn',
       title: '💰 돈 벌기 4종 — ⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다',
-      html: '<b>⚔️ 카드 배틀</b> — 🛡️ <b>4인 파티</b>(딜러·섭딜·서포터·힐러)로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>1~3페이즈</b>가 이어지고, 적을 눌러 <b>타겟</b>을 바꾸거나 화상·중독 계열 <b>광역 스킬</b>을 써 보세요. 승리 <b>💠 +50 / +110 / +300</b>.<br>' +
+      html: '<b>⚔️ 카드 배틀</b> — 🛡️ <b>4인 파티</b>로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>1~3페이즈</b>가 이어지고, 적을 눌러 <b>타겟</b>을 바꾸거나 광역 스킬을 써 보세요. 승리 <b>💠 +50 / +110 / +300</b>.<br>' +
             '<b>⚔️ 친구 대결</b> — 👥 친구 목록의 <b>⚔️ 대결</b> 버튼으로 <b>1:1 실시간 턴제 배틀</b>! 승리 <b>+60</b> · 참가 <b>+15</b>.<br>' +
-            '<b>🃏 원카드 · ♠️ 텍사스 홀덤 · 🎴 섯다</b> — AI 대결 + <b>🌐 온라인 방 코드 · 📍 5km 주변 대결</b>, 내가 뽑은 카드로 <b>🎨 카드 스킨</b>까지!<br>' +
-            '모은 은하옥으로 티켓을 사고 다시 뽑기 — <b>160💠 = 티켓 1장</b>.'
+            '<b>🃏 원카드 · ♠️ 홀덤 · 🎴 섯다</b> — AI + <b>🌐 온라인 방 코드 · 📍 5km 주변 대결</b>!'
     },
     {
-      sel: '#btnEnhance',
-      title: '⚡ 강화(+' + ENH_MAX + '강) · ♻️ 분해 · 🌠 전용 서포터 슬롯',
-      html: '같은 카드 <b>2장 이상</b>이면 <b>+1 강화</b> — <b>HP +14% · 공격 +11% · 방어 +9%</b>, <b>스킬 위력 +8% · 3·6·9강마다 지속 턴 +1</b> (최대 <b>+' + ENH_MAX + '강</b>).<br>' +
-            '남는 중복은 <b>♻️ 분해</b>로 💠 은하옥으로! 보유 카드가 <b>📦 200장</b>을 넘으면 뽑기가 잠기니 강화·분해로 자리를 비워 주세요.<br>' +
-            '<b>🌠 전용 서포터 슬롯</b> — <b>카드 상세 · ⚡ 강화 · ⚔️ 배틀 준비</b>의 🌠 칸을 누르면 보유한 서포터를 골라 <b>그 카드에 장착/교체/해제</b>! 장착한 서포터의 <b>HP · 공격 · 방어</b>가 배틀 스탯에 그대로 더해지고, <b>전용 대상 카드</b>에 맞춰 장착하면 <b>×1.25</b> 보너스!'
-    },
-    {
-      sel: '#tabSupporter',
-      title: '🌠 전용 서포터 (광추 도약)',
-      html: '세로 리스트의 <b>🌠 전용 서포터</b> 칸 — 관리자가 서포터를 <b>1개 이상 등록하면 자물쇠가 풀리고</b> 바로 뽑을 수 있어요.<br>' +
-            '무대에는 <b>픽업 서포터 일러스트 · 등급(A~SSS+) · 보너스 능력 · 전용 효과 · ⏳ 종료 카운트다운</b>, 아래에는 <b>1회 / 10회 뽑기</b> 버튼이 나옵니다.<br>' +
-            '뽑은 서포터는 <b>🌠 내 전용 서포터</b>에 쌓이고, <b>160뽑 확정</b> · 최고 등급 <b>75:25(픽뚫 25%)</b> 픽업/확천 규칙이 적용돼요. (등록 전에는 🔒 준비 중 화면)'
-    },
-    {
-      sel: '#btnAchNav',
-      title: '🏅 업적 52개 · 📊 기록 · 👥 친구/자랑 · 📬 우편함 · 🔊 사운드',
-      html: '🏅 <b>업적 52개</b>(뽑기·수집·돈 벌기·소셜) — <b>🎁 받기 / ✨ 모두 받기</b>로 💠 은하옥 수령!<br>' +
-            '📊 <b>기록</b>(무대 왼쪽 아래) — 누적 뽑기 · 배너별 횟수 · 현재 스택 · SSS+ 몇 뽑 만에 · 미니게임 전적.<br>' +
-            '👥 <b>친구</b>는 @아이디로 추가해 <b>대표 아이템·도감</b>을 구경하고, 🏆 <b>자랑 피드</b>에 👍 좋아요 · 🤤 부러워요를 남겨요.<br>' +
-            '📬 <b>우편함</b>은 선물·메시지 실시간 알림 + 🎁 전체 받기, 옆 🔴 <b>사운드</b> 버튼으로 브금·효과음을 끄고 켤 수 있어요.'
-    },
-    {
+      screen: 'warp',
       sel: '#btnPull10',
       title: '🎁 준비 완료 — 🌌 상시 10회 뽑기 시작!',
       html: '지금 <b>7장 초보 할인</b>으로 <b>🌌 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 SSS+ 확정!</b><br>' +
@@ -10270,6 +11089,9 @@
     var step = TOUR_STEPS[tourIdx];
     var ov = $('#tutOverlay');
     if (!step || !ov) { endTour(true, false); return; }
+    /* 🏠 홈 로비 / 🌠 도약 단계에 맞춰 화면을 먼저 옮깁니다 */
+    var scr = step.screen === 'home' ? 'home' : 'warp';
+    if (scr !== curScreen) setScreen(scr, { keepScroll: true });
     ov.hidden = false;
     tutActive = true;
     document.body.classList.add('tut-on');
@@ -10298,6 +11120,7 @@
     tourIdx = 0;
     setBanner('standard');
     closeModal();
+    if (TOUR_STEPS[0] && TOUR_STEPS[0].screen === 'home') setScreen('home', { keepScroll: true });
     window.addEventListener('resize', placeTour);
     window.addEventListener('scroll', placeTour, true);
     renderTour();
@@ -10323,6 +11146,7 @@
     if (state && !state.tutorialDone && done) { state.tutorialDone = true; saveState(); }
     if (showBubble) {
       setBanner('standard');
+      if (curScreen !== 'warp') setScreen('warp', { keepScroll: true });
       var pr = document.querySelector('.pull-row');
       if (pr && pr.scrollIntoView) { try { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { pr.scrollIntoView(); } }
       tourBubbleOn();

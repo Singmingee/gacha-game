@@ -306,6 +306,9 @@
   position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
   background: rgba(6, 8, 20, .62); padding: 12px; box-sizing: border-box;
 }
+/* ⚠️ hidden 속성이 display:grid 에 밀려 무시되면 — 투명막이 화면 전체를 덮어
+   배틀 버튼(공격·막기·스킬) 터치를 모두 가로챕니다. 반드시 display:none 으로 끕니다. */
+.tb-over[hidden] { display: none !important; pointer-events: none !important; }
 .bt-over-box {
   width: min(368px, 100%); max-width: 100%; box-sizing: border-box;
   text-align: center; padding: 18px 14px; border-radius: 18px;
