@@ -186,6 +186,7 @@
 }
 .sd-hero-cards { position: absolute; right: 14px; bottom: 8px; display: flex; align-items: flex-end; gap: 0; opacity: .9; }
 .sd-hero-cards .sd-card { box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+.sd-hero-cards .sd-card .sd-mname { display: none; }
 .sd-hero-cards .sd-hc.a { transform: rotate(-14deg) translateX(10px); }
 .sd-hero-cards .sd-hc.b { transform: rotate(-2deg) translateY(-6px); z-index: 2; }
 .sd-hero-cards .sd-hc.c { transform: rotate(12deg) translateX(-8px); }

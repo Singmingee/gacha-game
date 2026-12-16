@@ -1975,23 +1975,26 @@
     });
     var rk = $('[data-act="ranks"]', root);
     if (rk) rk.addEventListener('click', function () { M.ranksOpen = !M.ranksOpen; renderTable(); });
-    var nx = $('[data-act="next"]', root);
-    if (nx) nx.addEventListener('click', function () {
-      ui('tab');
-      if (isHost()) hostNextHand(); else nextHand();
+    $$('[data-act="next"]', root).forEach(function (nx) {
+      nx.addEventListener('click', function () {
+        ui('tab');
+        if (isHost()) hostNextHand(); else nextHand();
+      });
     });
-    var rm = $('[data-act="room"]', root);
-    if (rm) rm.addEventListener('click', function () { ui('tab'); hostBackToRoom(); });
-    var lv = $('[data-act="leave"]', root);
-    if (lv) lv.addEventListener('click', function () {
-      ui('tap');
-      if (V.online) {
-        if (window.confirm('방을 나갈까요? 진행 중인 판은 사라집니다.')) leaveRoom(true);
-      } else if (M.G && M.G.phase !== 'over' && M.G.phase !== 'idle') {
-        if (window.confirm('게임을 나갈까요? 진행 중인 판은 사라집니다.')) { clearTimers(); M.G = null; M.view = 'lobby'; renderLobby(); }
-      } else {
-        clearTimers(); M.G = null; M.view = 'lobby'; renderLobby();
-      }
+    $$('[data-act="room"]', root).forEach(function (rm) {
+      rm.addEventListener('click', function () { ui('tab'); hostBackToRoom(); });
+    });
+    $$('[data-act="leave"]', root).forEach(function (lv) {
+      lv.addEventListener('click', function () {
+        ui('tap');
+        if (V.online) {
+          if (window.confirm('방을 나갈까요? 진행 중인 판은 사라집니다.')) leaveRoom(true);
+        } else if (M.G && M.G.phase !== 'over' && M.G.phase !== 'idle') {
+          if (window.confirm('게임을 나갈까요? 진행 중인 판은 사라집니다.')) { clearTimers(); M.G = null; M.view = 'lobby'; renderLobby(); }
+        } else {
+          clearTimers(); M.G = null; M.view = 'lobby'; renderLobby();
+        }
+      });
     });
   }
 
