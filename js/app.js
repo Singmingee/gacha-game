@@ -5884,7 +5884,7 @@
           '<button class="bp-act-btn lg is-ready" id="bpClaimAll" type="button"' + (claimables.length ? '' : ' disabled') + '>✨ 받을 보상 모두 받기' + (claimables.length ? ' · ' + claimables.length + '개' : '') + '</button>' +
           '<button class="bp-act-btn lg" id="bpClaimMissions" type="button"' + (readyMissions ? '' : ' disabled') + '>🎯 완료 미션 모두 받기' + (readyMissions ? ' · ' + readyMissions + '개' : '') + '</button>' +
         '</div>' +
-        '<p class="bp-hero-note">미션을 완료하고 <b>받기</b>를 누르면 <b>+' + 'XP</b>가 쌓여 레벨이 올라요 · 레벨당 <b>' + fmt(BP_XP_PER_LEVEL) + ' XP</b> · 무료 트랙은 누구나, <b>👑 성운 프리미엄</b>은 상점 <b>🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개</b>(시즌당 1회)' +
+        '<p class="bp-hero-note">미션을 완료하고 <b>받기</b>를 누르면 <b>패스 XP</b>가 쌓여 레벨이 올라요 · 레벨당 <b>' + fmt(BP_XP_PER_LEVEL) + ' XP</b> · 무료 트랙은 누구나, <b>👑 성운 프리미엄</b>은 상점 <b>🌟 찬란한 별빛 ' + fmt(BP_PREMIUM_PRICE) + '개</b>(시즌당 1회)' +
           (ended ? ' · <b class="bp-warn">⏰ 종료된 시즌 — 도달한 보상만 받을 수 있어요</b>' : '') + '</p>' +
       '</div>';
 
@@ -11342,7 +11342,7 @@
     if (bpSub) {
       var bpCur = bpLevel(), bpReady = bpClaimable().length, bpMs = bpReadyMissionCount();
       bpSub.innerHTML = 'Lv.<b>' + bpCur + '</b> / ' + BP_MAX_LEVEL +
-        (bpPremiumOwned() ? ' · 👑 프리미엄' : '') +
+        (bpPremiumOwned() ? ' · 👑 성운 프리미엄' : '') +
         (bpReady ? ' · 받을 보상 <b>' + fmt(bpReady) + '개</b>' : (bpMs ? ' · 완료 미션 <b>' + fmt(bpMs) + '개</b>' : ' · 미션으로 EXP 모으기'));
     }
     updateBpDot();
