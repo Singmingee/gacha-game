@@ -2593,15 +2593,16 @@
    * ────────────────────────────────────────────────────────────────────
    *  · 카드 등급(E~SSS+) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
    *  · 난이도 3단계(쉬움 +80💎 / 보통 +160💎 / 어려움 +320💎) · 상대는 풀 내 랜덤 카드 몬스터
-   *  · 적 AI: 일반 공격 + "⚡ 적이 필살기를 모으고 있다!" 예고 → 다음 적 턴에 필살기
-   *         예고 뒤에 🛡️ 막기로 받아치면 피해 80% 경감 + 완벽 방어 카운터
+   *  · 적 AI: 일반 공격 + "⚡ 적이 기를 모으고 있다!" 예고 → 다음 적 턴 강공격
+   *         예고 뒤에 🛡️ 막기로 받아치면 강공격 피해 60% 경감 + 완벽 방어 카운터 (일반 공격은 50% 경감)
+   *  · 막기 = 기 +10 · 연속 막기 불가(다음 턴 '⏳ 막기 재정비 1턴') · 공격 기 +14 · 필살기 ×2.25
    *  · 승리 시 💎 즉시 지급 + saveState() 서버 저장 (패배 시 보상 없음 · 재도전 가능)
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, hpMul: 0.92, atkMul: 0.90, grades: ['E', 'D', 'C'],           patterns: false, tip: '약한 상대지만 방심은 금지 · 8승이면 1뽑' },
-      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, hpMul: 1.25, atkMul: 1.15, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  tip: '패턴 대응 필수 · 막기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, hpMul: 1.50, atkMul: 1.30, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, tip: '고등급 카드 + 완벽 방어 필수' }
+      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, hpMul: 1.05, atkMul: 1.00, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   tip: '입문용이지만 방심은 금지 · 8승이면 1뽑' },
+      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, hpMul: 1.40, atkMul: 1.25, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.60, frenzy: 'both', tip: '패턴 적극 발동 · 막기·필살기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, hpMul: 1.80, atkMul: 1.48, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.60, frenzy: 'two',  tip: '엔드게임 보스 · SSS+ 고레벨 + 완벽한 타이밍 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -2763,7 +2764,7 @@
             '<b>💡 이렇게 해요</b>' +
             '<ol>' +
               '<li>뽑기로 카드를 모으면 <b>등급 · 중복(Lv)</b>만큼 더 강해져요.</li>' +
-              '<li>⚡ <b>강공격 예고</b> → 🛡️ 막기 / 🛡️ <b>철벽 자세</b> → ✨ 필살기(방어 관통) 또는 🛡️ 막기로 기 충전</li>' +
+              '<li>⚡ <b>강공격 예고</b> → 🛡️ 막기(강공격 피해 60% 감소) / 🛡️ <b>철벽 자세</b> → ✨ 필살기(방어 관통) 아니면 ⚔️ 공격 · 🛡️ 막기는 피해 50~60% 감소 + 기 +10 (연속 막기 불가)</li>' +
               '<li>승리 보상 <b>💎</b> → <b>160💎 = 티켓 1장</b> 교환 → 더 강한 카드!</li>' +
             '</ol>' +
           '</div>' +
@@ -2783,7 +2784,7 @@
           '</div>' +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
-          '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 80%↓ + 카운터), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 🛡️ 막기로 기 충전!<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
+          '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
         '</div>';
 
       // 카드 아트 채우기 (DOM 으로 만들어야 이미지가 붙습니다)
@@ -2829,8 +2830,8 @@
         over: false,
         busy: false,
         round: 1,
-        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, rental: mine.rental },
-        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, wallCd: 1, frenzyUsed: false }
+        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental },
+        foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, wallCd: 1, frenzyStage: 0 }
       };
       renderArena();
       banner('배틀 시작!');
@@ -2878,7 +2879,7 @@
             '<button class="bt-btn guard" id="btGuard" type="button">🛡️ 막기</button>' +
             '<button class="bt-btn sp" id="btSp" type="button" disabled>✨ 필살기</button>' +
           '</div>' +
-          '<p class="bt-tip">⚔️ 공격 = 기 충전 · 🛡️ 막기 = 피해 80% 감소 + 기 대충전 · ✨ 필살기 = 기 100%에서 발동<br>⚡ 강공격 예고 → 🛡️ 막기 · 🛡️ 철벽 자세 → ✨ 필살기(관통) 또는 🛡️ 막기로 기 충전</p>' +
+          '<p class="bt-tip">⚔️ 공격 = 기 +14 · 🛡️ 막기 = 피해 50~60% 감소 · 연속 막기 불가 (다음 턴 ⏳ 막기 재정비) · ✨ 필살기(공격력 ×2.25) = 기 100%에서 발동<br>⚡ 강공격 예고 → 🛡️ 막기(강공격 피해 60%↓ + 카운터) · 🛡️ 철벽 자세 → ✨ 필살기(관통) 또는 ⚔️ 공격<br>🛡️ 막기는 기 +10 · 완벽 방어 카운터 기 +8 · 필살기를 아끼려면 공격으로 기를 모으세요</p>' +
         '</div>' +
         '<div class="bt-over" id="btOver" hidden></div>';
 
@@ -2913,6 +2914,7 @@
         chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 기 모으는 중 — 다음 턴 강공격!</span>' : '') +
           (S.foe.wall ? '<span class="bt-chip wall">🛡️ 철벽 자세 — 일반 공격 60%↓</span>' : '') +
           (S.me.guarding ? '<span class="bt-chip guard">🛡️ 방어 태세</span>' : '') +
+          (S.me.guardCd > 0 && !S.me.guarding ? '<span class="bt-chip muted">⏳ 막기 재정비 ' + S.me.guardCd + '턴</span>' : '') +
           '<span class="bt-chip muted">공격 ' + S.foe.atk + ' · 방어 ' + S.foe.def + '</span>';
       }
       var spBtn = q('#btSp');
@@ -2923,7 +2925,11 @@
       }
       var atkBtn = q('#btAtk'), defBtn = q('#btGuard');
       if (atkBtn) atkBtn.disabled = S.busy || S.over;
-      if (defBtn) defBtn.disabled = S.busy || S.over;
+      if (defBtn) {
+        var guardCool = S.me.guardCd > 0;
+        defBtn.textContent = guardCool ? '⏳ 막기 재정비 ' + S.me.guardCd + '턴' : '🛡️ 막기';
+        defBtn.disabled = S.busy || S.over || guardCool;
+      }
       var arena = q('#btArena');
       if (arena) arena.classList.toggle('guarding', !!S.me.guarding);
     }
@@ -2937,6 +2943,7 @@
     function act(kind) {
       if (!S || S.over || S.busy) return;
       if (kind === 'special' && S.me.sp < 100) return;
+      if (kind === 'guard' && S.me.guardCd > 0) return;
       S.busy = true;
       refreshBars();
 
@@ -2944,7 +2951,7 @@
         var dmg = rollDmg(S.me.atk, S.foe.def);
         var walled = S.foe.wall;
         if (walled) dmg = Math.max(1, Math.round(dmg * 0.4));
-        S.me.sp = Math.min(100, S.me.sp + 25);
+        S.me.sp = Math.min(100, S.me.sp + 14);
         log('⚔️ 내 공격!');
         dash('#btMe', 'dash-up', function () {
           S.foe.hp = Math.max(0, S.foe.hp - dmg);
@@ -2952,7 +2959,7 @@
           popup('#btFoe', '-' + dmg, walled ? 'block' : 'dmg');
           log(walled
             ? '🛡️ 철벽 자세에 막혔다! ' + dmg + ' 피해만 (일반 공격 60% 감소 · ✨ 필살기는 관통!)'
-            : '⚔️ ' + dmg + ' 피해를 입혔다! (기 +25)');
+            : '⚔️ ' + dmg + ' 피해를 입혔다! (기 +14)');
           refreshBars();
           T(afterPlayer, 600);
         });
@@ -2961,17 +2968,19 @@
 
       if (kind === 'guard') {
         S.me.guarding = true;
-        S.me.sp = Math.min(100, S.me.sp + 35);
+        S.me.guardedThisRound = true;
+        S.me.guardCd = 1;
+        S.me.sp = Math.min(100, S.me.sp + 10);
         banner('🛡️ 막기 태세!', 'guard');
         popup('#btMe', '🛡️ 방어', 'block');
-        log('🛡️ 방어 태세 · 이번 턴 받는 피해 80% 감소 (기 +35)');
+        log('🛡️ 방어 태세 · 이번 턴 피해 50~60% 감소 (일반 50% · 강공격 60%) · 기 +10 · 다음 턴 막기 재정비');
         refreshBars();
         T(afterPlayer, 520);
         return;
       }
 
       // ✨ 필살기 — 기 100% 소모, 철벽 자세를 관통하는 강력한 일격
-      var sd = rollDmg(S.me.atk * 2.75, S.foe.def);
+      var sd = rollDmg(S.me.atk * 2.25, S.foe.def);
       var pierce = S.foe.wall;
       if (pierce) sd = Math.round(sd * 1.15);
       S.me.sp = 0;
@@ -3004,7 +3013,7 @@
       if (S.foe.charging) {
         var mult = 2.2 + Math.random() * 0.3;
         var raw = rollDmg(S.foe.atk * mult, S.me.def);
-        var dmg = guarded ? Math.max(1, Math.round(raw * 0.2)) : raw;
+        var dmg = guarded ? Math.max(1, Math.round(raw * 0.4)) : raw;
         S.foe.charging = false;
         banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 강공격!!', guarded ? 'perfect' : 'warn');
         refreshBars();
@@ -3014,15 +3023,15 @@
           popup('#btMe', '-' + dmg, guarded ? 'block' : 'dmg');
           refreshBars();
           if (guarded) {
-            var cd = Math.max(1, Math.round(S.me.atk * 0.75));
-            S.me.sp = Math.min(100, S.me.sp + 20);
+            var cd = Math.max(1, Math.round(S.me.atk * 0.75 * 0.5));
+            S.me.sp = Math.min(100, S.me.sp + 8);
             log('🛡️ 완벽 방어! 피해 ' + dmg + '만 받고 반격 준비');
             T(function () {
               if (!S || S.over) return;
               S.foe.hp = Math.max(0, S.foe.hp - cd);
               hit('#btFoe');
               popup('#btFoe', '-' + cd, 'crit');
-              log('🛡️ 완벽 방어 → 카운터 ' + cd + ' 피해! (기 +20)');
+              log('🛡️ 완벽 방어 → 카운터 ' + cd + ' 피해! (기 +8)');
               refreshBars();
               T(endRound, 520);
             }, 400);
@@ -3034,20 +3043,27 @@
         return;
       }
 
-      // ② 광폭화 / 흡수 (보통·어려움 · HP 50% 이하 · 1회)
-      if (d.patterns && !S.foe.frenzyUsed && S.foe.hp <= S.foe.maxHp * 0.5) {
-        S.foe.frenzyUsed = true;
-        if (Math.random() < 0.5) {
-          S.foe.atk = Math.round(S.foe.atk * 1.35);
-          banner('💢 적이 광폭화했다!', 'warn');
-          log('💢 적이 광폭화! 공격력이 크게 올라간다 (공격 ' + S.foe.atk + ')');
-        } else {
-          var heal = Math.max(1, Math.round(S.foe.maxHp * 0.1));
-          S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal);
-          popup('#btFoe', '+' + heal, 'heal');
-          banner('🩸 적이 체력을 흡수했다!', 'warn');
-          log('🩸 적이 체력을 흡수했다! +' + heal);
-        }
+      // ② 광폭화 + 흡수 (보통·어려움 · HP 50% 이하 1회 / 어려움은 HP 25% 이하에서 한 번 더)
+      if (d.patterns && d.frenzy && S.foe.frenzyStage < 1 && S.foe.hp <= S.foe.maxHp * 0.5) {
+        S.foe.frenzyStage = 1;
+        S.foe.atk = Math.round(S.foe.atk * 1.35);
+        var heal = Math.max(1, Math.round(S.foe.maxHp * 0.1));
+        S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal);
+        popup('#btFoe', '+' + heal, 'heal');
+        banner('💢 적이 광폭화 + 체력 흡수!', 'warn');
+        log('💢 적이 광폭화하고 체력을 흡수했다! (공격 ' + S.foe.atk + ' · HP +' + heal + ')');
+        refreshBars();
+        T(endRound, 720);
+        return;
+      }
+      if (d.patterns && d.frenzy === 'two' && S.foe.frenzyStage < 2 && S.foe.hp <= S.foe.maxHp * 0.25) {
+        S.foe.frenzyStage = 2;
+        S.foe.atk = Math.round(S.foe.atk * 1.25);
+        var heal2 = Math.max(1, Math.round(S.foe.maxHp * 0.08));
+        S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal2);
+        popup('#btFoe', '+' + heal2, 'heal');
+        banner('💢 적이 한 번 더 광폭화!', 'warn');
+        log('💢 적이 다시 광폭화했다! (공격 ' + S.foe.atk + ' · HP +' + heal2 + ')');
         refreshBars();
         T(endRound, 720);
         return;
@@ -3057,18 +3073,18 @@
       if (S.round % 3 === 0) {
         S.foe.charging = true;
         banner('⚡ 적이 기를 모으고 있다!', 'warn');
-        log('⚡ 다음 턴 강공격! 🛡️ 막기로 받아치면 큰 피해를 줄이고 카운터!');
+        log('⚡ 다음 턴 강공격! 🛡️ 막기로 받아치면 피해 60% 경감 + 카운터!');
         refreshBars();
         T(endRound, 700);
         return;
       }
       if (d.patterns) {
         if (S.foe.wallCd > 0) S.foe.wallCd -= 1;
-        if (S.foe.wallCd === 0 && Math.random() < 0.45) {
+        if (S.foe.wallCd === 0 && Math.random() < d.wallChance) {
           S.foe.wall = true;
           S.foe.wallCd = 2;
           banner('🛡️ 적이 방어 태세를 취했다!', 'guard');
-          log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 / 🛡️ 막기로 기 충전)');
+          log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 · ⚔️ 공격으로 기 +14)');
           refreshBars();
           T(function () { if (S && !S.over) basicAttack(guarded, '🛡️ 철벽을 세우고 공격!'); }, 420);
           return;
@@ -3081,12 +3097,12 @@
     /** 일반 공격 */
     function basicAttack(guarded, note) {
       var nd = rollDmg(S.foe.atk, S.me.def);
-      if (guarded) nd = Math.max(1, Math.round(nd * 0.2));
+      if (guarded) nd = Math.max(1, Math.round(nd * 0.5));
       dash('#btFoe', 'dash-down', function () {
         S.me.hp = Math.max(0, S.me.hp - nd);
         hit('#btMe');
         popup('#btMe', '-' + nd, guarded ? 'block' : 'dmg');
-        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다' : (note || '👹 적의 공격!') + ' ' + nd + ' 피해');
+        log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다 (피해 50% 감소)' : (note || '👹 적의 공격!') + ' ' + nd + ' 피해');
         refreshBars();
         T(endRound, 540);
       });
@@ -3095,6 +3111,8 @@
     function endRound() {
       if (!S || S.over) return;
       S.me.guarding = false;
+      if (S.me.guardCd > 0 && !S.me.guardedThisRound) S.me.guardCd -= 1;
+      S.me.guardedThisRound = false;
       S.round += 1;
       S.busy = false;
       if (S.me.hp <= 0) { lose(); return; }
@@ -4491,7 +4509,7 @@
     {
       sel: '#btnEarn',
       title: '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드',
-      html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
+      html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가), <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
             '이기면 <b>💎 +20 / +45 / +90</b> · <b>160💎 = 티켓 1장</b>으로 교환!<br>' +
             '🃏 <b>원카드</b> 탭에서는 <b>AI 2·3·4인 대결</b>(승리 +50/+100/+200💎)과 <b>🌐 온라인 친구 대결</b>(1등 +50~200💎 · 5km 주변 방)도 즐길 수 있어요.'
     },
