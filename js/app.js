@@ -4490,7 +4490,7 @@
         '</div>' +
       '</div>' +
       '<p class="sub-h">최근 발송 우편 <span class="cnt-pill">' + all.length + '</span></p>' +
-      (recent.length
+      (all.length
         ? '<div class="mail-sentlist">' + recent.map(function (m) {
             return '<div class="ms-row">' +
               '<span class="ms-ico" aria-hidden="true">' + (mailHasGift(m) ? '🎁' : '💌') + '</span>' +
@@ -4498,7 +4498,7 @@
               '<button type="button" class="ghost-btn sm danger" data-mdel="' + esc(m.key) + '" title="이 우편 삭제">🗑️</button>' +
             '</div>';
           }).join('') + '</div>'
-        : '<p class="empty-note">아직 보낸 우편이 없어요.</p>');
+        : '<p class="empty-note">' + (mailState.list ? '아직 보낸 우편이 없어요.' : (mailState.err || '발송 목록을 불러오는 중…')) + '</p>');
 
     $$('[data-mtarget]', box).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -4960,7 +4960,10 @@
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
     else if (adminTab === 'mail') {
-      if (!mailState.list) loadMails(true).then(function () { refreshAdminKeepScroll(); }, function () {});
+      /* 목록 로드는 실패해도 반복 요청하지 않도록 5초 이상 지난 경우에만 다시 시도 */
+      if (!mailState.list && Date.now() - (mailState.loadAt || 0) > 5000) {
+        loadMails(true).then(function () { refreshAdminKeepScroll(); }, function () {});
+      }
       renderMailSend(box);
     }
     else if (adminTab === 'patchnotes') renderPatchNotesTab(box);
