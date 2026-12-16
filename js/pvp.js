@@ -64,7 +64,7 @@
   function newId() { return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function otherSide(s) { return s === 'host' ? 'guest' : 'host'; }
 
-  /* ── 출전 카드 정의 (강화 · 스킬 · SSS+ 중첩 · 서포터 · 파티 시너지) ──── */
+  /* ── 출전 카드 정의 (강화 · 스킬 · SSS+ 중첩 · 파트너 · 파티 시너지) ──── */
   function fighterOf(cardId) {
     var st = B.state;
     var card = B.card(cardId);
@@ -337,8 +337,8 @@
       self.hp = Math.min(self.maxHp, self.hp + Math.round(self.maxHp * pb.healPct / 100));
       if (self.hp > bh) add(ico('heal') + ' 힐러 시너지 — HP <b>' + (self.hp - bh) + '</b> 회복', 'heal');
     }
-    /* ✨ 서포터 시너지 — 매 턴 기 충전 */
-    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add(ico('sparkle') + ' 서포터 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
+    /* ✨ 파트너 시너지 — 매 턴 기 충전 */
+    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add(ico('sparkle') + ' 파트너 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
 
     /* 턴 종료 — 도트 · 지속 효과 */
     tickUnit(foe, foeF, out);
@@ -445,7 +445,7 @@
       ? '<p class="pv-note">' + ico('users') + ' 파티 시너지 적용 — ' + [pb.atkPct ? '피해 +' + pb.atkPct + '%' : '', pb.followPct ? '추격타 +' + pb.followPct + '%' : '', pb.spStart ? '기 +' + pb.spStart : '', pb.healPct ? '회복 ' + pb.healPct + '%' : ''].filter(Boolean).join(' · ') + '</p>'
       : '';
     el.innerHTML = headHtml(ico('sword') + ' @' + esc(f.id) + ' 님에게 대결 신청',
-      '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 전용 서포터</b>까지 그대로 반영돼요.') +
+      '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 파트너</b>까지 그대로 반영돼요.') +
       (f2 ? fighterHtml(f2, { cls: 'is-me' }) : '') + note +
       '<p class="bt-pick-sub">내 출전 카드 <span>(' + list.length + '종 보유)</span></p>' +
       '<div class="pick-grid pv-pickgrid">' + pickGridHtml() + '</div>' +

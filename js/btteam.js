@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------------
  *  · 🌱 쉬움 = 1페이즈 (적 2명)   🔥 보통 = 2페이즈 (2명 → 보스+부하 3명)
  *    ⚡ 어려움 = 3페이즈 (정예 3명 → 정예 3명 → 최종 보스+호위 4명)
- *  · 아군은 👥 4인 파티(딜러 · 섭딜 · 서포터 · 힐러) — 포지션 시너지가 실제 전투에 적용
+ *  · 아군은 👥 4인 파티(딜러 · 섭딜 · 파트너 · 힐러) — 포지션 시너지가 실제 전투에 적용
  *  · 적을 눌러 타겟 지정 · 화상/중독/출혈 계열 고유 스킬은 광역 피해
  *  · 기존 배틀과 같은 규칙: ⚔️공격(+14) · 🛡️막기(+10 · 피해 50~60%↓ · 연속 불가) ·
  *    🌀고유 스킬(기 소모) · ✨필살기(기 100% · 방어 관통) · 도트 · 보호막 · 반격 · 부활
@@ -38,7 +38,7 @@
         { n: 4, grades: ['SSS', 'SSS+'], boss: true }
       ],
       hpMul: 4.2, atkMul: 2.15, bossHp: 3.0, bossAtk: 2.05, skillMul: 1.9,
-      tip: '초극악 5페이즈 · 총 17명 · 서포터 보호막+힐러 케어 없이는 버틸 수 없어요'
+      tip: '초극악 5페이즈 · 총 17명 · 파트너 보호막+힐러 케어 없이는 버틸 수 없어요'
     }
   };
 
@@ -58,9 +58,9 @@
   function posOf(a) { return (a && POS_ACTION[a.position]) ? a.position : 'dealer'; }
   function posLabel(a) {
     var k = posOf(a);
-    return { dealer: '딜러', sub: '섭딜', support: '서포터', healer: '힐러' }[k];
+    return { dealer: '딜러', sub: '섭딜', support: '파트너', healer: '힐러' }[k];
   }
-  /** 🛡️ 서포터 전용 키트 — 공격/막기 대신 지원 행동 */
+  /** 🛡️ 파트너 전용 키트 — 공격/막기 대신 지원 행동 */
   function actSupport(a, kind) {
     var lowest = S.allies.filter(function (x) { return x.alive; }).sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0] || a;
     if (kind === 'guard') {
@@ -1074,7 +1074,7 @@
     return true;
   }
 
-  /** 턴 종료 — 도트 · 버프 지속 · 시너지(힐러 회복 · 서포터 기 충전) */
+  /** 턴 종료 — 도트 · 버프 지속 · 시너지(힐러 회복 · 파트너 기 충전) */
   function tickUnit(u) {
     if (!u.alive) return;
     if (u.shieldT > 0) { u.shieldT -= 1; if (u.shieldT <= 0) { u.shield = 0; u.shieldT = 0; } }
@@ -1117,7 +1117,7 @@
         popup(foeEl(t), '-' + d, 'dmg');
       }
     });
-    /* 💚 힐러 시너지 · ✨ 서포터 시너지 */
+    /* 💚 힐러 시너지 · ✨ 파트너 시너지 */
     var b = S.bonus;
     if (b.healPct) {
       var healed = 0;
@@ -1126,7 +1126,7 @@
     }
     if (b.spPerTurn) {
       S.allies.forEach(function (a) { if (a.alive) a.sp = Math.min(100, a.sp + b.spPerTurn); });
-      log(ico('sparkle') + ' 서포터 시너지 — 아군 기 +' + b.spPerTurn, 'buff');
+      log(ico('sparkle') + ' 파트너 시너지 — 아군 기 +' + b.spPerTurn, 'buff');
     }
     refresh();
     if (checkAlliesDown()) return;
@@ -1318,7 +1318,7 @@
     if (window.Sound && window.Sound.battle) { try { window.Sound.battle.start(); } catch (e) {} }
     banner(diff.label + ' 배틀 시작!');
     log(ico('sword') + ' <b>' + diff.label + '</b> · Phase 1 / ' + diff.phases.length + ' — 적 <b>' + S.enemies.length + '</b>명 등장!', 'warn');
-    if (bonus.count) log(ico('users') + ' 파티 시너지 — ' + [bonus.atkPct ? '딜러 피해 +' + bonus.atkPct + '%' : '', bonus.followPct ? '섭딜 추격 +' + bonus.followPct + '%' : '', bonus.spStart ? '서포터 기 +' + bonus.spStart : '', bonus.healPct ? '힐러 회복 ' + bonus.healPct + '%' : ''].filter(Boolean).join(' · '), 'buff');
+    if (bonus.count) log(ico('users') + ' 파티 시너지 — ' + [bonus.atkPct ? '딜러 피해 +' + bonus.atkPct + '%' : '', bonus.followPct ? '섭딜 추격 +' + bonus.followPct + '%' : '', bonus.spStart ? '파트너 기 +' + bonus.spStart : '', bonus.healPct ? '힐러 회복 ' + bonus.healPct + '%' : ''].filter(Boolean).join(' · '), 'buff');
     beginTurn();
   }
 
@@ -1352,7 +1352,7 @@
     if (window.Sound && window.Sound.battle) { try { window.Sound.battle.start(); } catch (e) {} }
     banner(diff.label + ' 시작!');
     log(ico('sword') + ' <b>' + diff.label + '</b> · Phase 1 / ' + diff.phases.length + ' — 적 <b>' + S.enemies.length + '</b>명 등장!', 'warn');
-    if (bonus.count) log(ico('users') + ' 파티 시너지 — ' + [bonus.atkPct ? '딜러 피해 +' + bonus.atkPct + '%' : '', bonus.followPct ? '섭딜 추격 +' + bonus.followPct + '%' : '', bonus.spStart ? '서포터 기 +' + bonus.spStart : '', bonus.healPct ? '힐러 회복 ' + bonus.healPct + '%' : ''].filter(Boolean).join(' · '), 'buff');
+    if (bonus.count) log(ico('users') + ' 파티 시너지 — ' + [bonus.atkPct ? '딜러 피해 +' + bonus.atkPct + '%' : '', bonus.followPct ? '섭딜 추격 +' + bonus.followPct + '%' : '', bonus.spStart ? '파트너 기 +' + bonus.spStart : '', bonus.healPct ? '힐러 회복 ' + bonus.healPct + '%' : ''].filter(Boolean).join(' · '), 'buff');
     beginTurn();
     return true;
   }

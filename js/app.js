@@ -294,6 +294,7 @@
   /** 카드 DOM 생성 */
   function buildCard(card, opts) {
     opts = opts || {};
+    if (card && card.__supporter) return buildSupporterResultCard(card, opts);
     var meta = META[card.grade];
     var el = document.createElement('article');
     el.className = 'card ' + gradeClass(card.grade)
@@ -402,6 +403,41 @@
     if (!SK || !card) return null;
     return SK.info(card, enh == null ? 0 : enh, ssspStatMul(card));
   }
+  /** 🌠 파트너를 일반 뽑기와 같은 공개 카드로 그립니다 (buildResultCard 공용) */
+  function buildSupporterResultCard(sup, opts) {
+    opts = opts || {};
+    var meta = META[sup.grade] || META['SSS+'];
+    var el = document.createElement('article');
+    el.className = 'card supporter-card ' + gradeClass(sup.grade) + (meta.holo ? ' holo' : '') + (opts.showNew ? ' has-new' : '');
+    el.dataset.id = sup.id || '';
+    el.dataset.grade = sup.grade || 'SSS+';
+    var art = document.createElement('div');
+    art.className = 'card-art supporter-art';
+    art.innerHTML = '<img class="sa-img" src="' + esc(sup.img || '') + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />';
+    el.appendChild(art);
+    var veil = document.createElement('div');
+    veil.className = 'card-veil';
+    el.appendChild(veil);
+    if (opts.showNew) {
+      var nb = document.createElement('span');
+      nb.className = 'card-new';
+      nb.textContent = 'NEW';
+      el.appendChild(nb);
+    }
+    var tag = document.createElement('span');
+    tag.className = 'supporter-card-tag';
+    tag.innerHTML = ico('warp') + ' 파트너';
+    el.appendChild(tag);
+    var body = document.createElement('div');
+    body.className = 'card-body supporter-body';
+    body.innerHTML =
+      '<div class="card-title"><span class="card-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name || '') + '</b></div>' +
+      '<p class="card-sub">' + esc(sup.sub || '') + '</p>' +
+      supBonusChips(sup.bonus, 'sm');
+    el.appendChild(body);
+    return el;
+  }
+
   /** 🌀 스킬 이름 뱃지 (목록 · 카드 상세 · 강화 창에서 공용) */
   function skillChipHtml(card, enh) {
     var s = skillOf(card, enh);
@@ -409,7 +445,7 @@
     return '<span class="sk-chip" title="' + esc(s.brief) + '">' + s.icon + ' ' + esc(s.name) +
       ' <span class="sk-t">' + esc(s.label) + '</span></span>';
   }
-  /** 🌠 전용 서포터 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
+  /** 🌠 파트너 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
   function supporterSlotHtml(opts) {
     opts = opts || {};
     var cardId = opts.cardId || '';
@@ -422,8 +458,8 @@
     if (cardId && !gradeOK) {
       return '<button class="supporter-slot is-locked" type="button" data-sup-slot="" data-sup-locked="' + esc(cardId) + '">' +
         '<span class="ss-ico" aria-hidden="true">' + ico('lock') + '</span>' +
-        '<span class="ss-tx"><b>' + ico('warp') + ' 전용 서포터 장착 불가</b>' +
-          '<span><b>S등급 이상</b> 카드에만 전용 서포터를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
+        '<span class="ss-tx"><b>' + ico('warp') + ' 파트너 장착 불가</b>' +
+          '<span><b>S등급 이상</b> 카드에만 파트너를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
         '<i class="ss-tag">S+ 전용</i>' +
       '</button>';
     }
@@ -432,16 +468,16 @@
       sub = '장착 중' + (b ? ' · ' + ico('heart') + '+' + fmt(b.hp) + ' ' + ico('sword') + '+' + fmt(b.atk) + ' ' + ico('shield') + '+' + fmt(b.def) : '') + (b && b.match ? ' · ✦ 전용 일치' : '');
       tag = '교체';
     } else if (!cardId) {
-      title = ico('warp') + ' 내 전용 서포터';
-      sub = owned ? ('보유 ' + fmt(owned) + '종 · 눌러서 장착 현황 보기') : '아직 보유한 서포터가 없어요 · ' + ico('warp') + ' 탭에서 뽑기';
+      title = ico('warp') + ' 내 파트너';
+      sub = owned ? ('보유 ' + fmt(owned) + '종 · 눌러서 장착 현황 보기') : '아직 보유한 파트너가 없어요 · ' + ico('warp') + ' 탭에서 뽑기';
       tag = owned ? '보기' : '뽑기';
     } else if (owned) {
-      title = ico('warp') + ' 전용 서포터 장착 슬롯';
+      title = ico('warp') + ' 파트너 장착 슬롯';
       sub = '보유 ' + fmt(owned) + '종 · 눌러서 장착 (카드마다 1칸)';
       tag = '장착';
     } else {
-      title = ico('warp') + ' 전용 서포터 장착 슬롯';
-      sub = E.supportersOpen() ? '아직 뽑은 서포터가 없어요 · ' + ico('warp') + ' 탭에서 뽑기' : '관리자가 서포터를 등록하면 열립니다';
+      title = ico('warp') + ' 파트너 장착 슬롯';
+      sub = E.supportersOpen() ? '아직 뽑은 파트너가 없어요 · ' + ico('warp') + ' 탭에서 뽑기' : '관리자가 파트너를 등록하면 열립니다';
       tag = '비어 있음';
     }
     return '<button class="supporter-slot' + (sup ? ' is-on' : '') + (opts.cls ? ' ' + opts.cls : '') + '" type="button" data-sup-slot="' + esc(cardId) + '">' +
@@ -505,7 +541,7 @@
     renderBannerTimer();
   }, 1000);
 
-  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (서포터 픽업 · 복각 포함) */
+  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함) */
   function pullFromCurrent(n) {
     if (curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
     doPull(n);
@@ -525,7 +561,7 @@
     var stage = $('#heroStage');
     if (stage) stage.classList.toggle('is-supporter', isSupMode);
     var sup = $('#supporterStage');
-    if (sup) sup.hidden = true;              /* 서포터도 일반 배너와 같은 무대를 씁니다 */
+    if (sup) sup.hidden = true;              /* 파트너도 일반 배너와 같은 무대를 씁니다 */
     renderBanner();
     renderStatus();
     renderBannerTimer();
@@ -552,7 +588,7 @@
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
     var titleEl = $('#bannerTitle');
-    /* 🌠 전용 서포터 탭 — 등록된 서포터가 1개 이상이면 자물쇠가 풀립니다 */
+    /* 🌠 파트너 탭 — 등록된 파트너가 1개 이상이면 자물쇠가 풀립니다 */
     var tsup = $('#tabSupporter');
     var lockSup = !E.supportersOpen();
     var lsup = $('#tabSupLock');
@@ -568,17 +604,17 @@
         ? '광추 도약 · 준비 중'
         : ('광추 픽업 · ' + (supPick ? supPick.name : (fmt(E.supporters().length) + '종')));
     }
-    /* ♻️ 서포터 복각 탭 */
+    /* ♻️ 파트너 복각 탭 */
     var trr = $('#tabSuppRerun');
     var supRerunList = E.supporterRerun ? E.supporterRerun() : [];
     var lockSupR = lockSup || !supRerunList.length;
     var lrr = $('#tabSupRerunLock'); if (lrr) lrr.hidden = !lockSupR;
     if (trr) { trr.classList.toggle('is-locked', lockSupR); trr.classList.toggle('is-open', !lockSupR); }
     var supRrSub = $('#tabSupRerunSub');
-    if (supRrSub) supRrSub.textContent = lockSup ? '광추 도약 · 준비 중' : (supRerunList.length ? ('복각 ' + supRerunList.length + '명 · 선택해서 뽑기') : '복각 서포터 미지정');
+    if (supRrSub) supRrSub.textContent = lockSup ? '광추 도약 · 준비 중' : (supRerunList.length ? ('복각 ' + supRerunList.length + '명 · 선택해서 뽑기') : '복각 파트너 미지정');
     var railFoot = $('#railFoot');
     if (railFoot) railFoot.hidden = !lockSup;
-    /* 🌠 서포터 픽업 · 서포터 복각 — 일반 배너와 같은 무대(heroStage)를 그대로 씁니다 */
+    /* 🌠 파트너 픽업 · 파트너 복각 — 일반 배너와 같은 무대(heroStage)를 그대로 씁니다 */
     if (curBanner === 'supporter' || curBanner === 'supprerun') {
       renderSupporterBanner(curBanner === 'supprerun');
       return;
@@ -668,7 +704,7 @@
   }
 
   /* ═════════════════════════════════════════════════════════════════
-   *  🌠 서포터 픽업 / ♻️ 서포터 복각 — 일반 캐릭터 픽업과 똑같은 무대 사용
+   *  🌠 파트너 픽업 / ♻️ 파트너 복각 — 일반 캐릭터 픽업과 똑같은 무대 사용
    *  · 왼쪽 카피(타이머·제목·설명·확률) + 오른쪽 아트 + 하단 1회/10회 버튼 + 복각 선택 카드
    * ==================================================================== */
   function renderSupporterBanner(isRerun) {
@@ -691,14 +727,14 @@
     }
     if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isRerun ? 'SUPPORTER RERUN · 광추 복각' : 'DESTINY SUPPORTER · 광추 픽업');
     if (!list.length || !pick) {
-      titleEl.textContent = isRerun ? '서포터 복각' : '서포터 픽업';
+      titleEl.textContent = isRerun ? '파트너 복각' : '파트너 픽업';
       titleEl.classList.remove('long');
-      $('#bannerSub').textContent = isRerun ? '복각 서포터 지정 대기 중' : '등록된 전용 서포터 대기 중';
+      $('#bannerSub').textContent = isRerun ? '복각 파트너 지정 대기 중' : '등록된 파트너 대기 중';
       niText($('#bannerNote'), isRerun
-        ? '관리자가 복각 서포터를 지정하면 열립니다. (👑 편집 → 전용 서포터에서 복각 최대 3명 지정)'
-        : '관리자가 전용 서포터를 등록하면 열립니다.');
-      if (factsEl) factsEl.innerHTML = '<li><b>0</b><span>등록 서포터</span></li><li><b>—</b><span>픽업 미지정</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>';
-      if (hero) hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('warp') + '</span><b>' + (isRerun ? 'RERUN SOON' : 'COMING SOON') + '</b><small>👑 편집 → 전용 서포터에서 지정할 수 있어요</small></div>';
+        ? '관리자가 복각 파트너를 지정하면 열립니다. (👑 편집 → 파트너에서 복각 최대 3명 지정)'
+        : '관리자가 파트너를 등록하면 열립니다.');
+      if (factsEl) factsEl.innerHTML = '<li><b>0</b><span>등록 파트너</span></li><li><b>—</b><span>픽업 미지정</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>';
+      if (hero) hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('warp') + '</span><b>' + (isRerun ? 'RERUN SOON' : 'COMING SOON') + '</b><small>👑 편집 → 파트너에서 지정할 수 있어요</small></div>';
       var rp0 = $('#rerunPickRow'); if (rp0) { rp0.hidden = true; rp0.innerHTML = ''; }
       renderBannerTimer();
       return;
@@ -707,16 +743,16 @@
     titleEl.classList.toggle('long', pick.name.length > 8);
     $('#bannerSub').textContent = (pick.sub || supTargetLabel(pick)) + ' — ' + pick.grade + (isRerun ? ' RERUN' : ' PICK UP');
     niText($('#bannerNote'), isRerun
-      ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 서포터를 눌러 대상을 바꿀 수 있어요 · 그 아래 등급은 일반 카드'
-      : 'SSS+ 등장 시에만 전용 서포터 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드');
+      ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 파트너를 눌러 대상을 바꿀 수 있어요 · 그 아래 등급은 일반 카드'
+      : 'SSS+ 등장 시에만 파트너 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드');
     var hasOffSup = list.some(function (x) { return x.offBanner !== false; });
     if (factsEl) factsEl.innerHTML =
-      '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '서포터 픽업') + '</span></li>' +
+      '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '파트너 픽업') + '</span></li>' +
       '<li><b>' + (hasOffSup ? '25' : '0') + '<span>%</span></b><span>픽뚫(상시)</span></li>' +
       '<li><b>' + fmt(CFG.hardPity) + '</b><span>뽑 확정</span></li>';
     if (hero) {
       hero.innerHTML = '<div class="sup-hero">' + supArtHtml(pick, 'sup-hero-art') +
-        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 서포터' : ico('warp') + ' 픽업 서포터') + '</b>' +
+        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</b>' +
         supBonusChips(pick.bonus, 'hero') +
         (pick.effect ? '<p class="sup-hero-effect">' + ico('warp') + ' ' + esc(pick.effect) + '</p>' : '') +
       '</div>';
@@ -725,20 +761,20 @@
     renderBannerTimer();
   }
 
-  /** 서포터 복각 선택 카드 줄 — 캐릭터 복각(.rp-*)과 같은 모양 */
+  /** 파트너 복각 선택 카드 줄 — 캐릭터 복각(.rp-*)과 같은 모양 */
   function renderSupporterPickRow(list, cur) {
     var row = $('#rerunPickRow');
     if (!row) return;
     if (!list || !list.length) { row.hidden = true; row.innerHTML = ''; return; }
     row.hidden = false;
     row.innerHTML =
-      '<div class="rp-head"><b>' + ico('recycle') + ' 복각 서포터 선택</b>' +
-        '<span>' + list.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 그 서포터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
+      '<div class="rp-head"><b>' + ico('recycle') + ' 복각 파트너 선택</b>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 파트너</b>를 누르면 그 파트너가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
       '<div class="rp-row">' + list.map(function (x) {
         var on = !!(cur && cur.id === x.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rpick="' + esc(x.id) + '">' +
           '<span class="rp-art">' + supArtHtml(x, 'srr-art') + '</span>' +
-          '<span class="rp-tx"><b>' + esc(x.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 서포터 뽑기') + '</i></span>' +
+          '<span class="rp-tx"><b>' + esc(x.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 파트너 뽑기') + '</i></span>' +
         '</button>';
       }).join('') + '</div>';
     $$('[data-sup-rpick]', row).forEach(function (b) {
@@ -750,7 +786,7 @@
         saveState();
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var sp = E.supporterById(id);
-        toast('복각 서포터: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 서포터!', 'gold');
+        toast('복각 파트너: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 파트너!', 'gold');
         renderBanner(); renderStatus();
       });
     });
@@ -780,10 +816,10 @@
     var hintEl = $('#pityHint');
     if (hintEl) {
       niText(hintEl, isSupMode
-        ? (lock ? (isSupR ? '복각 서포터 지정 대기 중' : '전용 서포터 등록 대기 중')
+        ? (lock ? (isSupR ? '복각 파트너 지정 대기 중' : '파트너 등록 대기 중')
           : (state.supGuaranteed
-            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 서포터' : '픽업 서포터') + ' (스택은 📊 기록)'
-            : 'SSS+ 등장 시에만 전용 서포터 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
+            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 파트너' : '픽업 파트너') + ' (스택은 📊 기록)'
+            : 'SSS+ 등장 시에만 파트너 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
         : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
@@ -795,7 +831,7 @@
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) niText(plabel, isSupMode
-      ? (isSupR ? '서포터 복각 규칙 · 천장 공유' : '서포터 픽업 규칙 · SSS+ 한정')
+      ? (isSupR ? '파트너 복각 규칙 · 천장 공유' : '파트너 픽업 규칙 · SSS+ 한정')
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
         : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
     if (isSupMode) {
@@ -806,7 +842,7 @@
       if (bSup) {
         bSup.hidden = false;
         bSup.classList.toggle('is-on', !lock);
-        niText(bSup, isSupR ? '♻️ 복각 서포터 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 전용 서포터');
+        niText(bSup, isSupR ? '♻️ 복각 파트너 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 파트너');
       }
     } else if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
@@ -859,8 +895,8 @@
 
     var lm = $('#stdLockMsg'); if (lm) {
       lm.hidden = !lock;
-      if (lock) niText(lm, isSupR ? '복각 서포터가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
-        : (isSupP ? '등록된 전용 서포터가 아직 없어요. 관리자가 등록하면 열립니다.'
+      if (lock) niText(lm, isSupR ? '복각 파트너가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
+        : (isSupP ? '등록된 파트너가 아직 없어요. 관리자가 등록하면 열립니다.'
           : '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.'));
     }
     var pr = document.querySelector('.pull-row'); if (pr) pr.classList.toggle('is-locked', lock);
@@ -1788,7 +1824,7 @@
     front.style.setProperty('--glow', META[r.grade].glow);
     front.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
     /* 🌀 고유 스킬 이름 — 뽑기 결과 상세에서 바로 확인 */
-    var skR = skillOf(r.card, enhLevel(r.cardId));
+    var skR = (r.card && r.card.__supporter) ? null : skillOf(r.card, enhLevel(r.cardId));
     if (skR) {
       var skTag = document.createElement('span');
       skTag.className = 'rcard-skill';
@@ -2615,7 +2651,8 @@
     if (!tops.length) return;
     var rep = E.representativeCard(state);
     tops.slice(0, 2).forEach(function (r) {
-      var key = (opts && opts.kind === 'supporter' ? 'sup:' : 'card:') + (r.supporterId || r.cardId) + ':' + Math.floor(Date.now() / 60000);
+      var isSupR = (opts && opts.kind === 'supporter') || r.kind === 'supporter';
+      var key = (isSupR ? 'sup:' : 'card:') + (r.supporterId || r.cardId) + ':' + Math.floor(Date.now() / 60000);
       if (autoBragKeys[key]) return;
       autoBragKeys[key] = 1;
       var rec = {
@@ -2629,7 +2666,7 @@
         bestCardId: rep ? rep.id : null,
         bestGrade: rep ? rep.grade : null,
         auto: true,
-        kind: (opts && opts.kind) || 'card',
+        kind: isSupR ? 'supporter' : ((opts && opts.kind) || 'card'),
         t: Date.now()
       };
       FB.addBrag(rec).then(function () {
@@ -2761,7 +2798,7 @@
         '<div class="rule"><h3>80뽑부터 확률 UP <em>소프트 천장</em></h3><p><b>74뽑째부터</b> SSS+ 확률이 올라가 <b>80뽑째 약 7.2%</b>, 100뽑째 약 27.6%, 140뽑째 약 68.5%가 됩니다. 소프트 천장에 들어간 경우 <b>평균 84뽑 · 대부분 80~95뽑 사이</b>에 SSS+가 나오지만 <b>100%는 아니에요.</b> 운이 정말 나쁘면 80·100·140뽑을 넘어 <b>159뽑까지도</b> SSS+ 없이 갈 수 있습니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>160뽑 확정 <em>100%</em></h3><p><b>160뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 그래서 확천 상태까지 합치면 최악의 경우에도 <b>최대 160뽑 안에 픽업 SSS+</b>를 획득합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
-        '<div class="rule"><h3>' + ico('warp') + ' 전용 서포터 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 전용 서포터 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 서포터</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 서포터가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 서포터 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
+        '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
@@ -3149,7 +3186,7 @@
             : '<b>' + ico('swirl') + ' ???</b>';
           item.appendChild(sks);
         }
-        /* 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) */
+        /* 🛡️ 포지션 배지 (딜러 · 섭딜 · 파트너 · 힐러) */
         var posC = document.createElement('span');
         posC.className = 'col-pos';
         posC.innerHTML = posBadgeHtml(c, 'sm');
@@ -3271,7 +3308,7 @@
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
     return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
   }
-  /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
+  /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 파트너 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
   function posBadgeHtml(card, extraCls) {
     if (!card || !window.GachaParty) return '';
     return GachaParty.badge(card, extraCls);
@@ -3887,7 +3924,7 @@
       ((p.max || !noPotions) ? '' : '<p class="cl-empty">' + ico('potion') + ' 레벨업 물약이 없어요 — <b>' + ico('shop') + ' 상점 교환 → ' + ico('sparkle') + ' 별빛 잔광</b>에서 구매할 수 있어요.<button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
     '</div>';
   }
-  /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·서포터 그대로) */
+  /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·파트너 그대로) */
   function cardStatsLvPreview(card, lv) {
     return Battle.stats(card.grade, ownedCount(card.id), 1, enhLevel(card.id), card, false, lv);
   }
@@ -5449,9 +5486,9 @@
     var premOwned = bpPremiumOwned();
     var premEnded = bpEnded();
     var rows = [
-      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 전용 서포터 1회 뽑기' },
+      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 파트너 1회 뽑기' },
       { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' },
-      { key: 'supp_ticket', ico: SUPP_ICON, name: '서포터 티켓', sub: ico('warp') + ' 전용 서포터 배너 1회 뽑기 · SSS+ 등장 시 서포터' }
+      { key: 'supp_ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기 · SSS+ 등장 시 파트너' }
     ];
     body.innerHTML =
       '<div class="shop-box star-shop">' +
@@ -5460,7 +5497,7 @@
           '<span class="shop-reset star-reset">' + ico('infinity') + ' <b>무제한</b> 교환 · 15일 리셋 없음</span>' +
         '</div>' +
         '<p class="shop-note">뽑기에서 <b>S급 이상</b>이 나올 때만 쌓이는 <b>' + ico('brightstar') + ' 찬란한 별빛</b>이에요 — <b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>. ' +
-          '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 전용 서포터 뽑기 모두 해당)</p>' +
+          '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 파트너 뽑기 모두 해당)</p>' +
         '<div class="bp-prem-shop">' +
           '<div class="bps-head"><span class="bps-ic" aria-hidden="true">' + ico('crown') + '</span>' +
             '<span class="bps-tx"><b>성운 프리미엄 패스 해금권</b>' +
@@ -6405,14 +6442,14 @@
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
   var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
   /** 티켓 종류 한글 이름 */
-  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '서포터' : (k === 'standard' ? '상시' : '픽업'); }
+  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '파트너' : (k === 'standard' ? '상시' : '픽업'); }
   var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
 
   /** 상점 아이템(티켓 포함) 정의 조회 */
   function emberItemDef(key) {
     if (key === 'pickup') return { key: 'pickup', kind: 'ticket', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup };
     if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
-    if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '서포터 티켓', sub: ico('warp') + ' 전용 서포터 배너 1회 뽑기', price: SHOP_PRICE.supporter };
+    if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기', price: SHOP_PRICE.supporter };
     for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
     return null;
   }
@@ -6575,7 +6612,7 @@
       if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + n;
       else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
       else state.tickets = (state.tickets || 0) + n;
-      if (key === 'supp_ticket') msg = SUPP_ICON + ' 서포터 티켓 ' + fmt(n) + '장 교환 완료!';
+      if (key === 'supp_ticket') msg = SUPP_ICON + ' 파트너 티켓 ' + fmt(n) + '장 교환 완료!';
       else msg = (key === 'standard' ? ico('galaxy') + ' 상시' : ico('ticket') + ' 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
       logActivity('shop', '🔥 오늘의 특가 — ' + ticketKindName(key) + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
         { tickets: key === 'pickup' ? n : 0, stdTickets: key === 'standard' ? n : 0, suppTickets: key === 'supp_ticket' ? n : 0, kind: key, embers: -total, deal: true });
@@ -6774,13 +6811,13 @@
     var cur = isSupp ? (state.suppTickets || 0) : (isStd ? (state.stdTickets || 0) : state.tickets);
     var tenCost = per * CFG.costTen;
     var tkIco = isSupp ? SUPP_ICON : (isStd ? STD_ICON : PICK_ICON);
-    var nm = isSupp ? '서포터' : (isStd ? '상시' : '픽업');
+    var nm = isSupp ? '파트너' : (isStd ? '상시' : '픽업');
     body.innerHTML =
       '<div class="ex-box">' +
         '<div class="ex-kinds">' +
           '<button class="ex-kind' + (!isStd && !isSupp ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
           '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">' + STD_ICON + ' 상시 티켓 교환</button>' +
-          '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 서포터 티켓 교환</button>' +
+          '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 파트너 티켓 교환</button>' +
         '</div>' +
         '<div class="ex-top">' +
           '<div class="ex-cur"><i>' + tkIco + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
@@ -6795,8 +6832,8 @@
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
         '<p class="ex-note">' + (isSupp
-          ? '서포터 티켓은 <b>전용 서포터 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 전용 서포터</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
-          : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 서포터 티켓은 별도)') +
+          ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
+          : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
         '</p>' +
       '</div>';
     $$('[data-exkind]', body).forEach(function (b) {
@@ -6962,7 +6999,7 @@
      *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
      *  · ⚡ 강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4)
      *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
-    /*  🌠 전용 서포터 보너스 — 장착한 서포터의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
+    /*  🌠 파트너 보너스 — 장착한 파트너의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
      *    (전용 대상 카드가 일치하면 ×1.25) · 상대(noSup=true)에는 적용하지 않습니다 */
     function cardStats(grade, owned, mult, enh, card, noSup, lvOverride) {
       var gi = gradeIdx(grade);
@@ -7219,7 +7256,7 @@
       qa('[data-diff]').forEach(function (b) {
         b.addEventListener('click', function () { startBattle(b.dataset.diff); });
       });
-      bindSupporterSlots(body);   // 🌠 전용 서포터 장착 슬롯 클릭 연결 (배틀 준비 화면)
+      bindSupporterSlots(body);   // 🌠 파트너 장착 슬롯 클릭 연결 (배틀 준비 화면)
     }
 
     /* ── 화면 — 전투 ─────────────────────────────────────────────────── */
@@ -7229,7 +7266,7 @@
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true, 1);   // 상대에게는 내 서포터 보너스 · 내 카드 레벨을 주지 않음
+      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true, 1);   // 상대에게는 내 파트너 보너스 · 내 카드 레벨을 주지 않음
       var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
       var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
@@ -8208,7 +8245,7 @@
       state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
-      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '서포터 +' + suppTickets : '') + ' · 은하옥 +' + gems,
+      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '파트너 +' + suppTickets : '') + ' · 은하옥 +' + gems,
         { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' });
       return { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' };
       });
@@ -8339,7 +8376,7 @@
       '<form class="code-gen" id="codeGenForm" novalidate>' +
         '<label>' + ico('ticket') + ' 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>' + ico('galaxy') + ' 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
-        '<label>' + SUPP_ICON + ' 서포터 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
+        '<label>' + SUPP_ICON + ' 파트너 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
         '<label><i class="jade" aria-hidden="true"></i> 은하옥 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
         '<label class="code-exp-f">' + ico('hourglass') + ' 유효기간 <input id="genExpires" type="datetime-local" /><small>비우면 무기한</small></label>' +
         '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
@@ -8422,7 +8459,7 @@
    * ================================================================== */
   var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'gems'];
   var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, gems: '<i class="jade" aria-hidden="true"></i>' };
-  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '서포터 티켓', gems: '은하옥' };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', gems: '은하옥' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
@@ -8887,7 +8924,7 @@
         '<div class="mf-gifts">' +
           '<label>' + ico('ticket') + ' 픽업 티켓<input id="mfTickets" type="number" min="0" max="99999" value="' + (mailCompose.tickets || 0) + '" /></label>' +
           '<label>' + ico('galaxy') + ' 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
-          '<label>' + SUPP_ICON + ' 서포터 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
+          '<label>' + SUPP_ICON + ' 파트너 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
           '<label><i class="jade" aria-hidden="true"></i> 은하옥<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
         '</div>' +
         '<div class="mf-send">' +
@@ -9013,15 +9050,15 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-   *  🌠 전용 서포터(광추) — 도약 배너 · 뽑기 · 보유 · 장착 (v3.29)
+   *  🌠 파트너(광추) — 도약 배너 · 뽑기 · 보유 · 장착 (v3.29)
    * ================================================================== */
-  var supPulling = false;                    // 🌠 서포터 뽑기 진행 중
+  var supPulling = false;                    // 🌠 파트너 뽑기 진행 중
   var supReturn = null;                      // 🌠 화면에서 ← 돌아갈 모달 { id, title, render }
-  var supForm = { editId: null, img: '', gradeFilter: 'all' };   // 👑 관리자 편집 중인 서포터 (null = 새로 추가)
+  var supForm = { editId: null, img: '', gradeFilter: 'all' };   // 👑 관리자 편집 중인 파트너 (null = 새로 추가)
 
   function supOwned(id) { return Math.max(0, Math.floor(Number((state.supporterInv || {})[id]) || 0)); }
 
-  /** 보유 중인(레지스트리에 있는) 서포터 id 목록 — 높은 등급 순 */
+  /** 보유 중인(레지스트리에 있는) 파트너 id 목록 — 높은 등급 순 */
   function supOwnedIds() {
     var inv = state.supporterInv || {};
     return Object.keys(inv).filter(function (id) { return (Number(inv[id]) || 0) > 0 && E.supporterById(id); })
@@ -9030,7 +9067,7 @@
         return rank(B.grade) - rank(A.grade) || A.name.localeCompare(B.name);
       });
   }
-  /** 이 서포터가 장착된 카드 수 */
+  /** 이 파트너가 장착된 카드 수 */
   function supEquippedCount(supId) {
     var eq = state.equippedSupporters || {}, n = 0;
     Object.keys(eq).forEach(function (cid) { if (eq[cid] === supId) n += 1; });
@@ -9078,16 +9115,16 @@
       '</div>' +
       '<div class="sup-copy">' +
         '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER</p>' +
-        '<h2 class="sup-title">전용 서포터 <small>· 광추 도약</small></h2>' +
-        '<p class="sup-sub">카드 한 장에 전용 서포터 하나 — 지금은 칸만 미리 열어 두었어요.</p>' +
+        '<h2 class="sup-title">파트너 <small>· 광추 도약</small></h2>' +
+        '<p class="sup-sub">카드 한 장에 파트너 하나 — 지금은 칸만 미리 열어 두었어요.</p>' +
         '<ul class="sup-facts">' +
           '<li><b>1</b><span>카드당 장착 슬롯</span></li>' +
-          '<li><b>0</b><span>등록된 서포터</span></li>' +
+          '<li><b>0</b><span>등록된 파트너</span></li>' +
           '<li><b>준비 중</b><span>관리자 등록 대기</span></li>' +
         '</ul>' +
-        '<p class="sup-note">' + ico('warp') + ' <b>전용 서포터</b>는 카드의 전투 스탯(HP·공격력·방어력)을 끌어올리는 장비형 슬롯이에요. ' +
-          '관리자가 <b>전용 서포터를 1개 이상 등록하면 이 탭이 바로 열립니다.</b></p>' +
-        '<p class="sup-eta">' + ico('lock') + ' 아직 등록된 전용 서포터가 없어요 — 관리자 등록 후 뽑기가 열립니다.</p>' +
+        '<p class="sup-note">' + ico('warp') + ' <b>파트너</b>는 카드의 전투 스탯(HP·공격력·방어력)을 끌어올리는 장비형 슬롯이에요. ' +
+          '관리자가 <b>파트너를 1개 이상 등록하면 이 탭이 바로 열립니다.</b></p>' +
+        '<p class="sup-eta">' + ico('lock') + ' 아직 등록된 파트너가 없어요 — 관리자 등록 후 뽑기가 열립니다.</p>' +
       '</div>';
   }
 
@@ -9096,7 +9133,7 @@
     if (!host) return;
     var list = E.supporters ? E.supporters() : [];
     if (!list.length) { host.innerHTML = supLockedHtml(); return; }
-    /* ♻️ 복각 서포터 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
+    /* ♻️ 복각 파트너 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
     var rerunEndAt = Math.max(0, Number(bannerEnds.supporterRerun) || 0);
     var rerunLive = !rerunEndAt || Date.now() < rerunEndAt;
     var rerunList = rerunLive ? (E.supporterRerun ? E.supporterRerun() : []) : [];
@@ -9117,7 +9154,7 @@
       '<div class="sup-live">' +
         '<div class="sup-visual">' +
           supArtHtml(pick, 'sup-art live') +
-          '<span class="sup-ribbon">' + (rerunPick ? ico('recycle') + ' 복각 서포터' : ico('warp') + ' 픽업 서포터') + '</span>' +
+          '<span class="sup-ribbon">' + (rerunPick ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</span>' +
         '</div>' +
         '<div class="sup-copy">' +
           '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER · 광추 도약</p>' +
@@ -9129,7 +9166,7 @@
           '<p class="sup-target">' + ico('target') + ' 장착 대상 · <b>' + esc(supTargetLabel(pick)) + '</b>' +
             (pick.targetCardId ? ' (일치 시 보너스 ×' + E.SUPPORTER_MATCH_MUL + ')' : '') + '</p>' +
           '<ul class="sup-facts">' +
-            '<li><b>' + fmt(list.length) + '</b><span>등록 서포터</span></li>' +
+            '<li><b>' + fmt(list.length) + '</b><span>등록 파트너</span></li>' +
             '<li><b>75%</b><span>최고등급 픽업</span></li>' +
             '<li><b>' + hard + '</b><span>뽑 확정 천장</span></li>' +
             '<li><b>' + fmt(owned) + '</b><span>내 보유 종</span></li>' +
@@ -9140,15 +9177,15 @@
             '<button class="pull-btn primary" id="btnSupPull10" type="button"><span class="pb-shine" aria-hidden="true"></span>' +
               '<span class="pb-top">10회 뽑기</span><span class="pb-cost">' + SUPP_ICON + ' ' + CFG.costTen + '</span></button>' +
           '</div>' +
-          '<p class="sup-stack">' + ico('warp') + ' 서포터 스택 <b>' + fmt(stack) + '</b> / ' + hard +
+          '<p class="sup-stack">' + ico('warp') + ' 파트너 스택 <b>' + fmt(stack) + '</b> / ' + hard +
             (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
             ' · 보유 <b>' + fmt(state.suppTickets || 0) + '</b> ' + SUPP_ICON + '</p>' +
-          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 전용 서포터</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 서포터 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
-          '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 전용 서포터 (' + fmt(owned) + '종)</button>' +
+          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 파트너 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
+          '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 파트너 (' + fmt(owned) + '종)</button>' +
           (rerunList.length ?
             '<div class="sup-rerun" id="supRerunRow">' +
-              '<div class="sup-rerun-head"><b>' + ico('recycle') + ' 복각 서포터 선택</b>' +
-                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>' +
+              '<div class="sup-rerun-head"><b>' + ico('recycle') + ' 복각 파트너 선택</b>' +
+                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 파트너</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>' +
                   (rerunEndAt ? ' · ' + ico('hourglass') + ' <b>' + fmtRemain(Math.max(0, rerunEndAt - Date.now())) + '</b> 후 종료' : '') + '</span></div>' +
               '<div class="sup-rerun-row">' + rerunList.map(function (x) {
                 var on = rerunPick && rerunPick.id === x.id;
@@ -9173,7 +9210,7 @@
         saveState({ immediate: true });
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var s = E.supporterById(id);
-        toast('♻️ 복각 서포터: ' + (s ? s.name : id) + ' — 최고 등급 등장 시 75% 확률!', 'gold');
+        toast('♻️ 복각 파트너: ' + (s ? s.name : id) + ' — 최고 등급 등장 시 75% 확률!', 'gold');
         renderSupporterStage();
       });
     });
@@ -9187,10 +9224,10 @@
     return ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료';
   }
 
-  /* ── 🌠 서포터 뽑기 실행 ───────────────────────────────────────────── */
+  /* ── 🌠 파트너 뽑기 실행 ───────────────────────────────────────────── */
   function doSupporterPull(n) {
     if (supPulling) return;
-    if (!E.supportersOpen()) { toast('아직 등록된 전용 서포터가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
+    if (!E.supportersOpen()) { toast('아직 등록된 파트너가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
     if (!auth.user) { showGate(); return; }
     var count = (n >= 10) ? 10 : 1;
     var cost = (count >= 10) ? CFG.costTen : CFG.costSingle;
@@ -9199,7 +9236,7 @@
       var shortfall = cost - bal;
       var gemNeed = shortfall * (CFG.gemPerSuppTicket || CFG.gemPerTicket);
       if (state.gems >= gemNeed) {
-        var ok = window.confirm('서포터 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
+        var ok = window.confirm('파트너 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
           '부족한 ' + shortfall + '장을 은하옥 ' + fmt(gemNeed) + '개로 교환해서 바로 뽑기를 진행할까요?\n' +
           '(보유 은하옥 ' + fmt(state.gems) + ' → ' + fmt(state.gems - gemNeed) + ')');
         if (!ok) return;
@@ -9208,7 +9245,7 @@
         saveState();
         renderStatus();
       } else {
-        toast('서포터 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
+        toast('파트너 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
         return;
       }
     }
@@ -9216,7 +9253,7 @@
     var res = E.pullSupporters(state, count);
     if (res.error === 'SUPPORTER_LOCKED') {
       supPulling = false;
-      toast('아직 등록된 전용 서포터가 없어요.', 'warn');
+      toast('아직 등록된 파트너가 없어요.', 'warn');
       renderSupporterStage(); renderBanner();
       return;
     }
@@ -9238,27 +9275,53 @@
     saveState();
     renderStatus();
     renderSupporterStage();
-    logActivity('pull', '🌠 전용 서포터 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
+    logActivity('pull', '🌠 파트너 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 서포터 */
+    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 파트너 */
     postLiveAnnounce(res.results.map(function (r) {
       var s = r.supporter || E.supporterById(r.supporterId);
-      return { grade: r.grade, name: (s && s.name) || r.supporterId || '전용 서포터' };
+      return { grade: r.grade, name: (s && s.name) || r.supporterId || '파트너' };
     }), 'supporter');
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
-    /* 🌠 서포터 전용 소환 연출 — 성좌 · 프리즘 궤도 · 광휘의 고리 (픽업/상시와 구분) */
+    /* 🌠 소환 연출만 파트너 전용(성좌 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
+    var reveal = res.results.map(function (r) {
+      if (r.kind === 'card') return r;
+      var sup = r.supporter || E.supporterById(r.supporterId);
+      var supCard = {};
+      Object.keys(sup || {}).forEach(function (k) { supCard[k] = sup[k]; });
+      supCard.__supporter = true;
+      supCard.id = r.supporterId;
+      supCard.title = supCard.sub || '';
+      supCard.skills = [];
+      supCard.stats = supCard.stats || { hp: 0, atk: 0, def: 0 };
+      return {
+        kind: 'supporter',
+        cardId: r.supporterId,
+        supporterId: r.supporterId,
+        supporter: sup,
+        card: supCard,
+        name: r.name,
+        grade: r.grade,
+        featured: !!r.featured,
+        guaranteed: !!r.guaranteed,
+        isNew: !!r.isNew,
+        banner: 'supporter',
+        cycle: r.cycle || 0,
+        t: r.t || Date.now()
+      };
+    });
     var hasTop = res.results.some(function (r) { return r.kind !== 'card' && r.grade === 'SSS+'; });
     Summon.start({ count: count, sssPlus: hasTop, theme: 'supporter' }).then(function (skipped) {
-      showSupporterResults(res.results, count, { skip: !!skipped });
+      showResults(reveal, { skip: !!skipped });
     });
   }
 
-  /* ── 🌠 서포터 획득 결과 ───────────────────────────────────────────── */
+  /* ── 🌠 파트너 획득 결과 ───────────────────────────────────────────── */
   function showSupporterResults(results, count, opts) {
     opts = opts || {};
     supReturn = null;
-    openModal('supresult', ico('warp') + ' 전용 서포터 뽑기 결과', function (body) {
+    openModal('supresult', ico('warp') + ' 파트너 뽑기 결과', function (body) {
       var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
       var supN = results.filter(function (r) { return r.kind !== 'card'; }).length;
       var cardN = results.length - supN;
@@ -9305,11 +9368,11 @@
           (lastEmberGain ? ' <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
           (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
           ' <span class="sr-lead-note">' + (supN
-            ? '전용 서포터 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 서포터는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
-            : 'SSS+ 등장 시에만 전용 서포터가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
+            ? '파트너 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 파트너는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
+            : 'SSS+ 등장 시에만 파트너가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
         '<div class="sr-grid">' + cards + '</div>' +
         '<div class="p-actions">' +
-          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 전용 서포터</button>' +
+          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 파트너</button>' +
           '<button class="ghost-btn" id="srAgain" type="button">한 번 더</button>' +
         '</div>';
       var mine = $('#srMine', body);
@@ -9323,7 +9386,7 @@
     });
   }
 
-  /* ── 🌠 보유 서포터 · 장착 화면 ─────────────────────────────────────── */
+  /* ── 🌠 보유 파트너 · 장착 화면 ─────────────────────────────────────── */
   /** 현재 모달을 기억해 두고 다른 화면으로 이동 (← 돌아오기용) */
   function supPushReturn() {
     if (!currentModal) return;
@@ -9337,10 +9400,10 @@
     return supReturn ? '<button class="ghost-btn sm" id="supBack" type="button">← ' + esc(label || '이전 화면') + '</button>' : '';
   }
 
-  /** 🌠 내 서포터함 — 보유 목록 + 장착 현황 (카드 없이 여는 화면) */
+  /** 🌠 내 파트너함 — 보유 목록 + 장착 현황 (카드 없이 여는 화면) */
   function openSupporterBox() {
     supPushReturn();
-    openModal('supbox', ico('warp') + ' 내 전용 서포터', renderSupporterBox);
+    openModal('supbox', ico('warp') + ' 내 파트너', renderSupporterBox);
   }
   function renderSupporterBox(body) {
     var ids = supOwnedIds();
@@ -9348,15 +9411,15 @@
     var head = '<div class="sb-head">' +
         '<p class="sb-sum">보유 <b>' + fmt(ids.length) + '</b>종 · 장착 <b>' + fmt(supEquippedCardsTotal()) + '</b>장 · ' +
         '등록 <b>' + fmt(list.length) + '</b>종 <span class="sb-ticket">' + ico('ticket') + ' ' + fmt(state.tickets) + '</span></p>' +
-        '<button class="solid-btn sm" id="sbGoto" type="button">' + ico('warp') + ' 서포터 뽑기</button>' +
+        '<button class="solid-btn sm" id="sbGoto" type="button">' + ico('warp') + ' 파트너 뽑기</button>' +
       '</div>';
     if (!list.length) {
-      body.innerHTML = head + '<p class="empty-note">아직 등록된 전용 서포터가 없어요. 관리자가 등록하면 ' + ico('warp') + ' 탭에서 뽑을 수 있어요.</p>' + supBackButton();
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 파트너가 없어요. 관리자가 등록하면 ' + ico('warp') + ' 탭에서 뽑을 수 있어요.</p>' + supBackButton();
       bindSupBack(body);
       return;
     }
     if (!ids.length) {
-      body.innerHTML = head + '<p class="empty-note">아직 뽑은 전용 서포터가 없어요. ' + ico('warp') + ' 전용 서포터 뽑기에서 카드에 장착할 서포터를 모아 보세요!</p>' + supBackButton();
+      body.innerHTML = head + '<p class="empty-note">아직 뽑은 파트너가 없어요. ' + ico('warp') + ' 파트너 뽑기에서 카드에 장착할 파트너를 모아 보세요!</p>' + supBackButton();
       bindSupBack(body);
       bindSbGoto(body);
       return;
@@ -9407,33 +9470,33 @@
     });
   }
 
-  /** 카드 → 서포터 선택 (카드 상세 · 배틀 준비의 🌠 슬롯) */
+  /** 카드 → 파트너 선택 (카드 상세 · 배틀 준비의 🌠 슬롯) */
   function openSupporterPicker(cardId) {
     supPushReturn();
-    openModal('suppicker', ico('warp') + ' 전용 서포터 장착', function (body) { renderSupporterPicker(body, cardId); });
+    openModal('suppicker', ico('warp') + ' 파트너 장착', function (body) { renderSupporterPicker(body, cardId); });
   }
   function renderSupporterPicker(body, cardId) {
     var card = E.BY_ID[cardId];
     var cur = E.equippedSupporter(state, cardId);
     if (card && E.canEquipSupporterOn && !E.canEquipSupporterOn(card)) {
       body.innerHTML = '<div class="sp-head"><p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span></p></div>' +
-        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 전용 서포터를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
+        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 파트너를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
         supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
     var ids = supOwnedIds().filter(function (id) { return E.canEquipSupporter(E.supporterById(id), cardId); });
     var all = E.supporters ? E.supporters().length : 0;
     var head = '<div class="sp-head">' +
-        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 전용 서포터를 고르세요</p>' : '') +
-        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 서포터가 없어요</p>') +
+        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 파트너를 고르세요</p>' : '') +
+        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 파트너가 없어요</p>') +
       '</div>';
     if (!all) {
-      body.innerHTML = head + '<p class="empty-note">아직 등록된 전용 서포터가 없어요.</p>' + supBackButton('카드로 돌아가기');
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 파트너가 없어요.</p>' + supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
     if (!ids.length) {
-      body.innerHTML = head + '<p class="empty-note">이 카드에 장착할 수 있는 서포터가 없어요. ' +
-        '전용 서포터는 <b>전용 대상 카드</b>에만 장착되며, 다른 서포터는 ' + ico('warp') + ' 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
+      body.innerHTML = head + '<p class="empty-note">이 카드에 장착할 수 있는 파트너가 없어요. ' +
+        '파트너는 <b>전용 대상 카드</b>에만 장착되며, 다른 파트너는 ' + ico('warp') + ' 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
     body.innerHTML = head +
@@ -9463,10 +9526,10 @@
     });
   }
 
-  /** 서포터 → 카드 선택 (서포터함에서 여는 화면) */
+  /** 파트너 → 카드 선택 (파트너함에서 여는 화면) */
   function renderSupporterEquipCard(body, supId) {
     var sup = E.supporterById(supId);
-    if (!sup) { body.innerHTML = '<p class="empty-note">서포터를 찾을 수 없어요.</p>'; return; }
+    if (!sup) { body.innerHTML = '<p class="empty-note">파트너를 찾을 수 없어요.</p>'; return; }
     var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
       .filter(function (c) { return E.canEquipSupporter(sup, c.id) && (!E.canEquipSupporterOn || E.canEquipSupporterOn(c)); })
       .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id); });
@@ -9479,7 +9542,7 @@
       '</div>';
     if (!owned.length) {
       body.innerHTML = head + '<p class="empty-note">장착할 보유 카드가 없어요.' +
-        (sup.targetCardId ? ' 이 서포터는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('서포터함으로');
+        (sup.targetCardId ? ' 이 파트너는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('파트너함으로');
       bindSupBack(body); return;
     }
     body.innerHTML = head +
@@ -9493,22 +9556,22 @@
               (on ? '<em class="sp-on">✓ 장착 중</em>' : (other ? '<em class="sp-other">' + esc(other.name) + ' 장착 중</em>' : '')) +
             '</span>' +
           '</button>';
-      }).join('') + '</div>' + supBackButton('서포터함으로');
+      }).join('') + '</div>' + supBackButton('파트너함으로');
     bindSupBack(body);
     $$('[data-sup-card]', body).forEach(function (b) {
       b.addEventListener('click', function () { equipSupporter(b.dataset.supCard, supId); });
     });
   }
 
-  /** 🌠 카드에 서포터 장착 */
+  /** 🌠 카드에 파트너 장착 */
   function equipSupporter(cardId, supId) {
     var sup = E.supporterById(supId);
     var card = E.BY_ID[cardId];
     if (!sup || !card) return;
-    if (supOwned(supId) <= 0) { toast('보유하지 않은 서포터예요.', 'warn'); return; }
+    if (supOwned(supId) <= 0) { toast('보유하지 않은 파트너예요.', 'warn'); return; }
     var _ec = E.BY_ID[cardId];
-    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 전용 서포터를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
-    if (!E.canEquipSupporter(sup, cardId)) { toast('이 서포터는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
+    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 파트너를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
+    if (!E.canEquipSupporter(sup, cardId)) { toast('이 파트너는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
     if (state.equippedSupporters[cardId] !== supId && supEquippedCount(supId) >= supOwned(supId)) {
       toast('보유 수(' + supOwned(supId) + ')만큼만 장착할 수 있어요. 다른 카드에서 해제해 주세요.', 'warn');
       return;
@@ -9519,7 +9582,7 @@
     renderStatus();
     var b = E.supporterBonus(sup, cardId);
     toast('🌠 ' + sup.name + ' → ' + card.name + ' 장착! (❤️+' + b.hp + ' ⚔️+' + b.atk + ' 🛡️+' + b.def + ')', 'gold');
-    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 전용 서포터 "' + sup.name + '" 장착',
+    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 파트너 "' + sup.name + '" 장착',
       { card: card.name, supporter: sup.name, bonus: 'HP+' + b.hp + ' ATK+' + b.atk + ' DEF+' + b.def });
     refreshModal();   /* 카드 상세 · 강화 · 배틀 준비 · 장착 화면 모두 새로 그리면 스탯에 바로 반영 */
   }
@@ -9530,11 +9593,11 @@
     delete state.equippedSupporters[cardId];
     saveState();
     renderStatus();
-    toast(sup ? ('🌠 ' + sup.name + ' 장착을 해제했어요.') : '🌠 서포터 장착을 해제했어요.');
+    toast(sup ? ('🌠 ' + sup.name + ' 장착을 해제했어요.') : '🌠 파트너 장착을 해제했어요.');
     refreshModal();
   }
 
-  /* ── 👑 관리자: 🌠 전용 서포터 추가 · 편집 · 삭제 · 픽업 지정 ─────────── */
+  /* ── 👑 관리자: 🌠 파트너 추가 · 편집 · 삭제 · 픽업 지정 ─────────── */
   /* ── 관리자(👑 Singmingee 전용): 카드 편집/추가/숨김 · 현재 픽업 · 충전 코드 ──
    *  · /gacha/cardOverrides/{id}   등급·이름·부제·이미지 덮어쓰기 / deleted:true → 숨김
    *  · /gacha/customCards/{id}     관리자가 새로 추가한 카드 (사진/동영상 DataURL 또는 URL)
@@ -9552,7 +9615,7 @@
   var pickupSource = null;
   var customSource = null;
   var supSource = null;              // 🌠 /gacha/supporters 스트리밍
-  var supportersMap = {};            // 🌠 등록된 전용 서포터 원본
+  var supportersMap = {};            // 🌠 등록된 파트너 원본
   var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
   var supporterRerunIds = [];        // ♻️ /gacha/config/supporterRerunIds (최대 3명)
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
@@ -9637,7 +9700,7 @@
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
         c.stats = normStats(o.stats) || d.stats || null;
-        /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·서포터·힐러)이 있으면 자동 배정을 덮어씁니다 */
+        /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·파트너·힐러)이 있으면 자동 배정을 덮어씁니다 */
         c.position = POS_KEYS[o.position] ? o.position : null;
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
@@ -9679,7 +9742,7 @@
     }, function () { return customCards; });
   }
 
-  /* ── 🌠 전용 서포터 (/gacha/supporters) — 등록 1개 이상이면 도약 탭 잠금 해제 ── */
+  /* ── 🌠 파트너 (/gacha/supporters) — 등록 1개 이상이면 도약 탭 잠금 해제 ── */
   function applySupporters(map) {
     supportersMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
     if (E.setSupporters) E.setSupporters(supportersMap);
@@ -9786,7 +9849,7 @@
   /* 🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 20개 = 티켓 1장 무제한 교환 */
   var STAR_PER_GRADE = { 'S': 4, 'SS': 8, 'SSS': 16, 'SSS+': 40 };
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
-  /* 🌠 서포터(광휘) 티켓 — 전용 서포터 뽑기 재화 */
+  /* 🌠 파트너(광휘) 티켓 — 파트너 뽑기 재화 */
   var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
   function suppTicketHtml() { return SUPP_ICON; }
   var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (무제한 · 15일 리셋 없음)
@@ -9794,13 +9857,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '서포터 티켓 · 서포터 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
+      title: '파트너 티켓 · 파트너 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
       items: [
-        { title: '서포터 티켓이 생겼어요', text: '전용 서포터를 뽑는 전용 티켓이에요 · 픽업 · 상시 티켓과 똑같은 조건으로 교환할 수 있어요 — 은하옥 160개 = 1장, 1,600개 = 10장 · 별빛 잔광 상점에서 15일에 7장까지, 찬란한 별빛 20개로는 한도 없이 교환돼요 · 오늘의 특가 · 우편함 · 쿠폰 · 무료 충전에도 함께 들어갑니다' },
-        { title: '서포터 뽑기 규칙이 바뀌었어요', text: '전용 서포터 배너에서는 최고 등급인 SSS+ 가 나올 때만 전용 서포터가 나오고, 그 아래 등급은 일반 카드가 나와요 · 픽업 · 복각 · 픽뚫 확률과 천장 규칙은 그대로예요' },
-        { title: '전용 서포터는 S등급 이상 카드에만 장착', text: 'S · SS · SSS · SSS+ 카드에만 전용 서포터를 장착할 수 있어요 · A등급 이하 카드는 장착 버튼 대신 안내가 표시되고, 강화 · 레벨업은 그대로 할 수 있어요 · 관리자 편집에서 어떤 서포터를 픽뚫 풀에 넣을지 바로 켜고 끌 수 있어요' },
-        { title: '뽑기 연출이 더 자연스러워졌어요', text: '소환 마지막에 화면을 터치하면 성운이 활짝 열리며 그 안으로 빨려 들어가듯 카드 화면으로 이어져요 · 서포터 배너는 성좌와 프리즘 궤도가 회전하며 공명하는 전용 연출로 바뀌었어요' },
-        { title: '전용 서포터 7종이 새로 등장', text: '여우 · 공룡 · 하츄핑 · 변기 · 산타 · 늑대까지 개성 넘치는 전용 서포터 7종이 추가됐어요 · 모두 SSS+ 등급으로 뜨거운 패시브를 들고 왔고, 지금 픽업 · 복각으로 바로 뽑아볼 수 있어요' },
+        { title: '파트너 티켓이 생겼어요', text: '파트너를 뽑는 전용 티켓이에요 · 픽업 · 상시 티켓과 똑같은 조건으로 교환할 수 있어요 — 은하옥 160개 = 1장, 1,600개 = 10장 · 별빛 잔광 상점에서 15일에 7장까지, 찬란한 별빛 20개로는 한도 없이 교환돼요 · 오늘의 특가 · 우편함 · 쿠폰 · 무료 충전에도 함께 들어갑니다' },
+        { title: '파트너 뽑기 규칙이 바뀌었어요', text: '파트너 배너에서는 최고 등급인 SSS+ 가 나올 때만 파트너가 나오고, 그 아래 등급은 일반 카드가 나와요 · 픽업 · 복각 · 픽뚫 확률과 천장 규칙은 그대로예요' },
+        { title: '파트너는 S등급 이상 카드에만 장착', text: 'S · SS · SSS · SSS+ 카드에만 파트너를 장착할 수 있어요 · A등급 이하 카드는 장착 버튼 대신 안내가 표시되고, 강화 · 레벨업은 그대로 할 수 있어요 · 관리자 편집에서 어떤 파트너를 픽뚫 풀에 넣을지 바로 켜고 끌 수 있어요' },
+        { title: '뽑기 연출이 더 자연스러워졌어요', text: '소환 마지막에 화면을 터치하면 성운이 활짝 열리며 그 안으로 빨려 들어가듯 카드 화면으로 이어져요 · 파트너 배너는 성좌와 프리즘 궤도가 회전하며 공명하는 전용 연출로 바뀌었어요' },
+        { title: '파트너 7종이 새로 등장', text: '여우 · 공룡 · 하츄핑 · 변기 · 산타 · 늑대까지 개성 넘치는 파트너 7종이 추가됐어요 · 모두 SSS+ 등급으로 뜨거운 패시브를 들고 왔고, 지금 픽업 · 복각으로 바로 뽑아볼 수 있어요' },
+        { title: '이름이 파트너로 바뀌었어요', text: '전용 서포터 대신 파트너라는 이름으로 부릅니다 · 파트너 티켓 · 파트너 뽑기 · 파트너 복각 · 파트너 장착까지 화면 전체가 같은 이름으로 정리됐어요' },
+        { title: '파트너 픽업 · 파트너 복각 탭이 생겼어요', text: '도약 화면 왼쪽에 파트너 픽업과 파트너 복각이 따로 있어요 · 일반 픽업과 똑같은 화면 구성으로 종료 카운트다운 · 1회/10회 뽑기 · 복각 선택 카드까지 그대로 쓸 수 있어요' },
+        { title: '뽑기 결과 화면도 똑같이', text: '소환 연출만 파트너 전용이고, 그 뒤로는 일반 뽑기와 같은 흐름이에요 — 카드를 한 장씩 뒤집어 공개하고, SKIP으로 건너뛰고, 10회는 요약 화면에서 한 번에 볼 수 있어요' },
         { title: '아이콘과 화면 정리', text: '아이콘 색과 크기를 다듬어 어두운 배경에서도 또렷하게 보이도록 했어요 · 타이틀 화면과 패치노트에 글자로 보이던 표시를 고쳤고, 작은 화면에서 상점 창이 화면 밖으로 밀리던 문제도 해결했어요' }
       ]
     },
@@ -9822,9 +9888,9 @@
         { title: ico('tower') + ' 던전 — 하루 3회, KST 자정에 충전', text: '<b>' + ico('potion') + ' 물약의 성소</b> · <b>' + ico('jade') + ' 성옥의 균열</b> · <b>' + ico('dice') + ' 유물 상자 던전</b> 3종 × <b>쉬움 / 보통 / 어려움</b> · 입장할 때 <b>도전 횟수가 1회</b> 줄고, 하루에 <b>총 3회</b>까지 도전할 수 있어요(<b>한국 시간 자정</b>에 다시 3회로 충전) · 남은 횟수는 던전 화면 위에 항상 표시되고, 다 쓰면 버튼이 잠깁니다 · 물약 던전은 <b>하급 2 / 중급 2 / 상급 2</b>, 은하옥 던전은 <b>+30 / +55 / +90</b>, 유물 상자 던전은 <b>별빛 잔광 +60 / +110 / +180</b> (어려움은 <b>' + ico('dice') + ' 카드 상자</b>까지)를 줍니다' },
         { title: ico('dragon') + ' 주간 보스 레이드 — 10종 · Lv.1~10 · 보스마다 7일 쿨타임', text: '<b>' + ico('fox') + ' 환락의 여우 가면</b>부터 <b>' + ico('bubble') + ' 풍선껌 해커</b>까지 <b>10종 보스</b>가 각자의 일러스트와 패턴으로 기다립니다 · 보스마다 <b>Lv.1 → Lv.10</b>까지 <b>HP · 공격력 · 스킬</b>이 기하급수적으로 강해지고, <b>강한 보스일수록 · 단계가 높을수록</b> 보상이 확실히 커져요 — Lv.1 기준 <b>' + ico('jade') + ' 150</b>부터, 최종 보스 Lv.10은 <b>' + ico('jade') + ' 2,500 이상 + ' + ico('sparkle') + ' 별빛 잔광 1,000 + ' + ico('potion') + ' 특급/상급 물약</b>까지 · 격파한 보스는 <b>7일 뒤</b> 다시 도전할 수 있고 <b>' + ico('hourglass') + ' 다음 도전까지 D일 HH시간 MM분</b> 카운트다운이 실시간으로 표시됩니다 · Lv.10 격파 시 <b>' + ico('trophy') + ' 정복</b>' },
         { title: ico('broom') + ' 돈 벌기 정리 — 카드 배틀 · 모험 중심으로', text: '게임과 어울리지 않던 <b>' + ico('card') + ' 원카드 · ' + ico('card') + ' 홀덤 · ' + ico('card') + ' 섯다</b>를 정리했습니다 · <b>' + ico('gamepad') + ' 돈 벌기</b>는 <b>' + ico('sword') + ' 카드 배틀</b>과 <b>' + ico('map') + ' 모험</b> 두 갈래로 깔끔해졌고, 기존 <b>' + ico('sword') + ' 친구 1:1 대결</b>은 그대로 남아 있어요 · 관련 화면 · 카드 스킨 설정도 모두 사라져 메뉴가 한결 단순해졌습니다' },
-        { title: ico('crown') + ' 관리자 편집 — 전용 서포터 설정 확장 · 화면 개편', text: '<b>' + ico('crown') + ' 편집 → ' + ico('warp') + ' 전용 서포터</b>에서 서포터마다 <b>' + ico('slot') + ' 뽑기 등장 ON/OFF</b> · <b>' + ico('target') + ' 픽뚫(상시) 풀 포함 ON/OFF</b>를 바로 켜고 끌 수 있어요 · <b>' + ico('recycle') + ' 복각</b>을 <b>최대 3명</b>까지 지정하면, 유저는 <b>' + ico('warp') + ' 도약 → 전용 서포터</b> 화면에서 <b>뽑고 싶은 복각 서포터를 직접 선택</b>해 뽑을 수 있습니다(최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b> 규칙 그대로) · 관리자 편집 화면도 <b>대시보드형</b>으로 새로 정리해 탭 · 구역 · 입력칸이 한눈에 들어옵니다' },
+        { title: ico('crown') + ' 관리자 편집 — 파트너 설정 확장 · 화면 개편', text: '<b>' + ico('crown') + ' 편집 → ' + ico('warp') + ' 파트너</b>에서 파트너마다 <b>' + ico('slot') + ' 뽑기 등장 ON/OFF</b> · <b>' + ico('target') + ' 픽뚫(상시) 풀 포함 ON/OFF</b>를 바로 켜고 끌 수 있어요 · <b>' + ico('recycle') + ' 복각</b>을 <b>최대 3명</b>까지 지정하면, 유저는 <b>' + ico('warp') + ' 도약 → 파트너</b> 화면에서 <b>뽑고 싶은 복각 파트너를 직접 선택</b>해 뽑을 수 있습니다(최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b> 규칙 그대로) · 관리자 편집 화면도 <b>대시보드형</b>으로 새로 정리해 탭 · 구역 · 입력칸이 한눈에 들어옵니다' },
         { title: ico('link') + ' 친구에게 공유하기 — 서버 주소 복사', text: ico('home') + ' 홈 로비에 <b>' + ico('link') + ' 친구에게 공유하기</b> 카드가 생겼어요 · <b>' + ico('clipboard') + ' 서버 주소 복사하기</b>를 누르면 게임 주소가 복사되고 <b>' + ico('check') + ' 서버 주소가 복사되었습니다!</b> 안내가 떠요 · 휴대폰에서는 <b>공유 창</b>으로 카카오톡 · 메시지 등에 바로 보낼 수 있습니다' },
-        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 네 명의 역할이 달라졌어요', text: '<b>딜러</b>는 방어를 뚫는 단일 강타, <b>섭딜</b>은 2연타와 적 방어 감소, <b>서포터</b>는 <b>아군 전체 보호막·공격 버프·기 지원</b>, <b>힐러</b>는 <b>집중 회복·전체 회복·부활</b>을 맡습니다 · 이제 모두가 공격만 하지 않고 <b>각자의 역할</b>로 싸워요 · 전투 화면에는 지금 누구 차례인지, 적이 다음에 무엇을 할지(<b>' + ico('sword') + ' 공격 예고 / ' + ico('swirl') + ' 스킬 예고</b>), 버튼마다 무슨 일이 일어나는지 한 줄로 표시됩니다' },
+        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 네 명의 역할이 달라졌어요', text: '<b>딜러</b>는 방어를 뚫는 단일 강타, <b>섭딜</b>은 2연타와 적 방어 감소, <b>파트너</b>는 <b>아군 전체 보호막·공격 버프·기 지원</b>, <b>힐러</b>는 <b>집중 회복·전체 회복·부활</b>을 맡습니다 · 이제 모두가 공격만 하지 않고 <b>각자의 역할</b>로 싸워요 · 전투 화면에는 지금 누구 차례인지, 적이 다음에 무엇을 할지(<b>' + ico('sword') + ' 공격 예고 / ' + ico('swirl') + ' 스킬 예고</b>), 버튼마다 무슨 일이 일어나는지 한 줄로 표시됩니다' },
         { title: ico('dragon') + ' 보스가 각성합니다 — 2페이즈 · 3페이즈', text: '주간 보스는 <b>호위 웨이브 → 보스 → 각성</b> 순서로 이어지고, 상위·최종 보스(8~10번)는 <b>' + ico('fire') + ' PHASE 3 각성</b>까지 있습니다 · 페이즈가 넘어갈 때마다 <b>호위가 다시 몰려오고 보스가 더 강해져요</b>' },
         { title: ico('users') + ' 적이 훨씬 많아지고 강해졌습니다', text: '4인 파티에 맞춰 적의 <b>체력과 공격력</b>을 올리고 <b>수도 늘렸습니다</b> · 카드 배틀 <b>' + ico('bolt') + ' 어려움</b>은 <b>5웨이브 · 총 17명</b>과 싸우는 <b>약 5분 장기전</b>, 던전 보통·어려움은 <b>3~4명</b>이 함께 몰려옵니다 · <b>보호막·회복·버프 없이는 버티기 어려워요</b>' },
         { title: ico('target') + ' 성운 패스 미션 추가', text: '일일 미션에 <b>던전 1회 도전 · 모험 1회 승리 · 카드 10회 뽑기</b>, 주간 미션에 <b>주간 보스 1회 처치 · 던전 5회 클리어 · 카드 강화 5회</b>가 추가됐어요' },
@@ -9856,7 +9922,7 @@
         { title: ico('fire') + ' 오늘의 특가 로테이션 위젯', text: ico('home') + ' 홈 로비 우측 하단에 <b>' + ico('fire') + ' 오늘의 특가</b> 미니 카드가 생겼어요 · 오늘의 특가 상품이 <b>4.5초마다 부드럽게 다음 상품으로 넘어가며</b> 할인율 · 가격 · 남은 수량 · 자정까지 남은 시간을 보여줍니다 · 카드를 누르면 <b>상점의 오늘의 특가</b>로 바로 이동하고, <b>✕</b>를 누르면 오늘 하루 숨겨져요 · 모달 · 가이드 · 배틀 중에는 자동으로 숨김' },
         { title: ico('coupon') + ' 쿠폰 입력을 홈 로비로', text: '숨어 있던 <b>쿠폰(충전 코드) 입력</b>을 ' + ico('home') + ' 홈 로비의 <b>' + ico('coupon') + ' 쿠폰 입력</b> 카드로 꺼냈어요 · 누르면 바로 코드 입력 탭이 열립니다 (상점 안의 충전 코드 탭도 그대로)' },
         { title: ico('graduation') + ' 튜토리얼 다시보기', text: '홈 로비에 <b>' + ico('graduation') + ' 튜토리얼 다시보기</b> 카드가 생겼어요 · 이미 가이드를 끝낸 유저도 언제든 처음부터 최신 가이드 투어를 다시 볼 수 있습니다' },
-        { title: ico('megaphone') + ' 실시간 대박 뽑기 알림', text: '누군가 <b>SSS · SSS+</b>(카드 · 전용 서포터)를 뽑으면 접속 중인 모든 유저 화면 <b>상단에 알림 배너</b>가 내려옵니다 — <b>' + ico('sparkle') + ' 닉네임님이 SSS+ 카드명을(를) 뽑았습니다!</b> · 5초 뒤 부드럽게 사라지고 <b>✕</b>로 닫을 수 있어요 · 앱을 켠 뒤 새로 들어온 뽑기만 알리고(과거 기록은 알리지 않음), 내 카드 공개 연출 중에는 잠시 미뤘다가 보여줍니다' },
+        { title: ico('megaphone') + ' 실시간 대박 뽑기 알림', text: '누군가 <b>SSS · SSS+</b>(카드 · 파트너)를 뽑으면 접속 중인 모든 유저 화면 <b>상단에 알림 배너</b>가 내려옵니다 — <b>' + ico('sparkle') + ' 닉네임님이 SSS+ 카드명을(를) 뽑았습니다!</b> · 5초 뒤 부드럽게 사라지고 <b>✕</b>로 닫을 수 있어요 · 앱을 켠 뒤 새로 들어온 뽑기만 알리고(과거 기록은 알리지 않음), 내 카드 공개 연출 중에는 잠시 미뤘다가 보여줍니다' },
         { title: ico('online') + ' 실시간 접속자 수', text: '화면 왼쪽 아래에 <b>' + ico('online') + ' N명 접속 중</b> 배지가 생겼어요 · 20초마다 하트비트를 보내고 <b>최근 60초 이내</b> 활동한 유저만 셉니다 · 배지를 누르면 <b>지금 접속 중인 유저 목록</b>을 볼 수 있고, 탭을 닫으면 바로 목록에서 빠집니다' },
         { title: ico('rerun') + ' 복각 최대 3명 · 유저가 고르는 복각 뽑기', text: '<b>' + ico('crown') + ' 편집 → ' + ico('pickup') + ' 픽업·복각·종료</b>에서 복각 캐릭터를 <b>최대 3명</b>까지 설정할 수 있어요 · 유저는 <b>' + ico('warp') + ' 도약 → ' + ico('rerun') + ' 복각</b> 배너에서 1~3명 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하면 그 캐릭터가 확률 UP 대상이 됩니다 · 규칙은 ' + ico('pickup') + '픽업과 같은 <b>SSS+ 등장 시 50% 픽뚫 · 실패하면 다음은 확천(선택 캐릭터 100%)</b>, 픽업 티켓·천장 공유' },
         { title: ico('alarm') + ' 픽업 기간 종료 시 자동 전환 예약 (관리자)', text: ico('pickup') + ' 픽업 종료 시각이 지나면 <b>다음 픽업 캐릭터 · 다음 종료 일시 · 다음 복각 캐릭터</b>로 자동 전환되도록 예약할 수 있어요 · 전환은 <b>종료 시각 기준 1회만</b> 실행되어 중복 전환되지 않고, Firebase 예약 설정에 저장되어 모든 유저 화면에 즉시 새 픽업이 표시됩니다 · ' + ico('crown') + ' Singmingee 전용' },
@@ -9874,7 +9940,7 @@
         { title: ico('brightstar') + ' 찬란한 별빛 1,600개 → 상시(픽뚫) SSS+ 직접 선택', text: '상점 교환 → ' + ico('brightstar') + ' 찬란한 별빛 탭에 <b>픽뚫 SSS+ 캐릭터 선택 교환</b> 코너가 추가됐어요 · 기존 <b>20개 = 티켓 1장(무제한)</b>과 함께, <b>1,600개</b>로 원하는 <b>상시(픽뚫) SSS+ 1명을 직접 골라</b> 즉시 보유 카드로 지급(서버 저장) · 이미 보유 중이면 <b>중복 1장</b>이 되어 ' + ico('bolt') + ' 강화 재료로 쓸 수 있어요' },
         { title: ico('sparkle') + ' 별빛 잔광 상점 확장 — ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 카드 상자 · ' + ico('sparkle') + ' 별빛', text: '티켓(15일 리셋 각 7장) 외에 잔광으로 살 수 있는 아이템이 늘었어요 · <b>' + ico('potion') + ' 하급/중급/상급 레벨업 물약</b>(카드 경험치 +100 / +400 / +1,400) · <b>' + ico('dice') + ' 랜덤 카드 상자</b>(A급 이상 45% · SSS+ 0.5%) · <b>' + ico('sparkle') + ' 찬란한 별빛 5개</b> 교환 · 구매한 물약은 인벤토리(state.items)에 쌓이고 바로 저장됩니다' },
         { title: ico('fire') + ' 오늘의 특가 — 매일 바뀌는 랜덤 할인', text: '상점의 ' + ico('sparkle') + ' 별빛 잔광 탭 맨 위에 <b>오늘의 특가</b> 코너가 생겼어요 · 매일 <b>KST 날짜 시드</b>로 상점 아이템 중 <b>1~2종</b>이 <b>20~50%</b> 랜덤 할인(같은 날 모두에게 동일) · 1종당 <b>하루 2개 한도</b>, <b>남은 시간 카운트다운</b>과 원가 취소선 표시 · 자정이 지나면 새 특가로 교체됩니다' },
-        { title: ico('growth') + ' 카드 레벨업 — Lv.1 ~ Lv.80', text: '카드마다 <b>' + ico('growth') + ' 레벨</b>이 생겼어요 · <b>' + ico('bolt') + ' 강화·분해</b> 창의 <b>' + ico('growth') + ' 레벨업</b> 탭이나 <b>카드 상세</b>에서 물약을 써서 경험치를 채우면 레벨이 오르고, <b>레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 올라갑니다 · 레벨은 <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>·고유 스킬·서포터와 <b>함께 합산</b>되어 카드 배틀 · 4인 파티 · 친구 1:1 대전 스탯에 그대로 반영되고, 카드 UI에 <b>Lv.N</b> 배지로 표시됩니다 · 레벨업 탭에서 <b>' + ico('bolt') + ' 전부 사용</b>으로 한 번에 올릴 수도 있어요' },
+        { title: ico('growth') + ' 카드 레벨업 — Lv.1 ~ Lv.80', text: '카드마다 <b>' + ico('growth') + ' 레벨</b>이 생겼어요 · <b>' + ico('bolt') + ' 강화·분해</b> 창의 <b>' + ico('growth') + ' 레벨업</b> 탭이나 <b>카드 상세</b>에서 물약을 써서 경험치를 채우면 레벨이 오르고, <b>레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 올라갑니다 · 레벨은 <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>·고유 스킬·파트너와 <b>함께 합산</b>되어 카드 배틀 · 4인 파티 · 친구 1:1 대전 스탯에 그대로 반영되고, 카드 UI에 <b>Lv.N</b> 배지로 표시됩니다 · 레벨업 탭에서 <b>' + ico('bolt') + ' 전부 사용</b>으로 한 번에 올릴 수도 있어요' },
         { title: ico('sparkle') + ' 뽑기 결과 전용 무대 배경', text: '1장씩 공개되는 화면에는 <b>등급빛으로 은은하게 물드는 성운·별빛 무대</b>, 10장 전체 요약 화면에는 <b>은하수 빛줄기와 별빛 프레임</b>을 넣었어요 · 무거운 blur 없이 그라데이션과 transform/opacity만 사용해 휴대폰에서도 가볍습니다' },
         { title: ico('warn') + ' 카드 배틀 화면이 흐려지며 터치가 안 되던 버그 수정', text: '전투 결과 오버레이(.tb-over)가 <b>숨김 상태에서도 화면 전체를 덮고</b> 있었어요 — 그래서 배틀 화면이 어둡게 깔리고 <b>공격 · 막기 · 스킬 버튼이 눌리지 않았습니다</b> · 숨김일 때 확실히 display:none 처리해 <b>배틀 버튼이 즉시 터치</b>되도록 고쳤고, 모바일 터치(has_touch) 환경에서 실제 클릭으로 검증했습니다' },
         { title: ico('graduation') + ' 가이드도 홈 로비 → 도약 흐름으로', text: '가이드 투어가 <b>' + ico('home') + ' 홈 로비 소개(도약·출석·도감·상점·커뮤니티)</b> → <b>' + ico('warp') + ' 도약 화면(WARP·카드 공개·재화·돈 벌기)</b> 순서로 자연스럽게 이어지도록 다시 썼어요 · 마지막에는 그대로 ' + ico('galaxy') + ' 상시 10연차로 안내합니다' },
@@ -9883,37 +9949,37 @@
     },
     {
       tag: '이전 패치',
-      title: ico('sword') + ' 친구 1:1 실시간 대결 · ' + ico('shield') + ' 4인 파티(딜러·섭딜·서포터·힐러) · ' + ico('ogre') + ' 다수 적 & 멀티 페이즈 배틀',
+      title: ico('sword') + ' 친구 1:1 실시간 대결 · ' + ico('shield') + ' 4인 파티(딜러·섭딜·파트너·힐러) · ' + ico('ogre') + ' 다수 적 & 멀티 페이즈 배틀',
       items: [
-        { title: ico('sword') + ' 친구끼리 1:1 실시간 카드 대결 (PvP)', text: ico('users') + ' 친구 목록의 각 행에 「' + ico('sword') + ' 대결」 버튼이 생겼어요 · 출전 카드를 1장 고르면(강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 전용 서포터까지 그대로 반영) 상대 화면에 바로 초대 배지와 알림 창이 뜨고, 수락하면 상대도 카드를 골라 곧바로 턴제 배틀이 시작됩니다 · 거절 · 신청 취소 · 15분 자동 만료 지원' },
+        { title: ico('sword') + ' 친구끼리 1:1 실시간 카드 대결 (PvP)', text: ico('users') + ' 친구 목록의 각 행에 「' + ico('sword') + ' 대결」 버튼이 생겼어요 · 출전 카드를 1장 고르면(강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 파트너까지 그대로 반영) 상대 화면에 바로 초대 배지와 알림 창이 뜨고, 수락하면 상대도 카드를 골라 곧바로 턴제 배틀이 시작됩니다 · 거절 · 신청 취소 · 15분 자동 만료 지원' },
         { title: ico('refresh') + ' 진짜 실시간 턴제 — 공격 · 막기 · 고유 스킬 · 필살기', text: ico('sword') + '공격 · ' + ico('shield') + '막기 · ' + ico('swirl') + '고유 스킬 · ' + ico('sparkle') + '필살기와 화상 · 출혈 · 중독 · 보호막 · 반격 · 기(SP) · SSS+ 무적/반사/부활까지 기존 배틀 규칙 그대로! 내 턴이 끝나면 Firebase에 올리고 상대 화면에는 자동으로 반영돼요 · 깔끔한 전투 로그와 가벼운 애니메이션' },
         { title: ico('trophy') + ' 대결 보상 — 승리 +60 · 참가 +15 은하옥', text: '승리하면 60 은하옥, 패배해도 참가 보상 15 은하옥을 받아요 · 결과 창에서 「한 판 더」로 같은 친구와 연속 대결, 「나가기」로 종료 · 모든 대결은 activityLogs와 전적에 기록됩니다 · 중간에 나가면 기권(상대 승리) 처리' },
         { title: ico('shield') + ' 4인 파티 편성 — 스타레일처럼', text: '상단 메뉴의 「' + ico('shield') + ' 파티 편성」 버튼에서 언제든 4인 파티를 꾸밀 수 있어요(state.party, 서버 저장) · 슬롯을 고르고 카드를 누르면 배치, ✕로 빼기 · ' + ico('sparkle') + '자동 편성으로 포지션을 골고루 채우고, 1번 슬롯 카드가 리더(출전)예요 · 내 프로필에도 「' + ico('shield') + ' 4인 파티 편성」 버튼 추가' },
-        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 4대 포지션 자동 배정 + 역할 시너지', text: '전 카드에 포지션이 붙었어요 — 고유 스킬 타입에 맞춰 자동 배정(E~SS)되고, 도감 · 카드 상세 · 강화 창 · 파티 편성에 배지로 표시됩니다 · ' + ico('sword') + '딜러 = 파티 피해 +15% · ' + ico('target') + '섭딜 = 추격타 +12% & 적 방어 -8% · ' + ico('sparkle') + '서포터 = 아군 기 충전 + 보호막 · ' + ico('heal') + '힐러 = 턴마다 아군 회복 — 실제 카드 배틀·친구 대결에 적용!' },
-        { title: ico('crown') + ' SSS · SSS+ 포지션은 관리자가 직접 지정', text: ico('crown') + ' 편집 → 카드 편집의 각 카드에 「포지션」 드롭다운을 추가했어요 · SSS · SSS+ 는 임시 기본 포지션이 있고, 관리자가 딜러 · 섭딜 · 서포터 · 힐러 중 하나로 지정하면 /gacha/cardOverrides(·customCards).position 에 저장되어 모든 사용자에게 실시간(SSE) 반영됩니다 · 「자동」으로 되돌리기도 가능' },
+        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 4대 포지션 자동 배정 + 역할 시너지', text: '전 카드에 포지션이 붙었어요 — 고유 스킬 타입에 맞춰 자동 배정(E~SS)되고, 도감 · 카드 상세 · 강화 창 · 파티 편성에 배지로 표시됩니다 · ' + ico('sword') + '딜러 = 파티 피해 +15% · ' + ico('target') + '섭딜 = 추격타 +12% & 적 방어 -8% · ' + ico('sparkle') + '파트너 = 아군 기 충전 + 보호막 · ' + ico('heal') + '힐러 = 턴마다 아군 회복 — 실제 카드 배틀·친구 대결에 적용!' },
+        { title: ico('crown') + ' SSS · SSS+ 포지션은 관리자가 직접 지정', text: ico('crown') + ' 편집 → 카드 편집의 각 카드에 「포지션」 드롭다운을 추가했어요 · SSS · SSS+ 는 임시 기본 포지션이 있고, 관리자가 딜러 · 섭딜 · 파트너 · 힐러 중 하나로 지정하면 /gacha/cardOverrides(·customCards).position 에 저장되어 모든 사용자에게 실시간(SSE) 반영됩니다 · 「자동」으로 되돌리기도 가능' },
         { title: ico('ogre') + ' 다수 적 + 난이도별 멀티 페이즈', text: ico('sprout') + '쉬움 = 1페이즈(적 2명, 잡으면 바로 승리) · ' + ico('fire') + '보통 = 2페이즈(2명 → 보스+부하 3명) · ' + ico('bolt') + '어려움 = 3페이즈(정예 3명 → 정예 3명 → 최종 보스+호위 4명) · 상단에 ' + ico('bolt') + ' Phase X / Y 표시와 「Phase 2 돌입!」 전환 배너가 뜨고, 아군 4인 파티가 함께 싸웁니다' },
         { title: ico('target') + ' 적을 눌러 타겟 지정 · 광역 스킬', text: '적 카드를 누르면 그 적을 집중 공격해요 · ' + ico('fire') + '화상 ' + ico('droplet') + '출혈 ' + ico('poison') + '중독 계열 고유 스킬은 적 전체에게 광역 피해 + 지속 피해! · 아군 4명의 체력·기·상태이상을 한 줄씩 보여 주고, 행동 중인 파티원이 강조됩니다' },
         { title: ico('coin') + ' 배틀 보상 상향 · 쾌적한 UI', text: '페이즈가 늘어난 만큼 보상을 올렸어요 — ' + ico('sprout') + '쉬움 +50 · ' + ico('fire') + '보통 +110 · ' + ico('bolt') + '어려움 +300 은하옥 · 무거운 blur/그림자 없이 transform·opacity 연출만 사용해 휴대폰에서도 가볍게 동작합니다' },
         { title: ico('graduation') + ' 가이드 · 자산 v86', text: '돈 벌기 가이드에 친구 대결 · 4인 파티 · 멀티 페이즈 안내를 반영했어요 · 모든 스크립트/스타일 자산 버전을 v86으로 올려 새로고침만으로 바로 적용됩니다' },
         { title: ico('trophy') + ' 자랑 피드 — 전체 유저의 뽑기가 다 보이게 수정', text: '「뽑았는데 자랑 피드에 안 뜨는」 문제를 고쳤어요 · 이제 /gacha/activityLogs의 모든 유저 뽑기 기록에서 <b>S · SS · SSS · SSS+</b>를 자동으로 모아 보여 주고, 기본 탭도 <b>' + ico('globe') + ' 전체 유저</b>로 열립니다 · 직접 올린 자랑(/gacha/brags)은 ' + ico('thumb') + ' 좋아요 · ' + ico('envy') + ' 부러워요 · 삭제가 그대로 되고, 자동 기록은 「뽑기 기록」 배지로 구분됩니다' },
-        { title: ico('warp') + ' 전용 서포터 픽뚫 확률 25%로 하향', text: '전용 서포터 뽑기에서 최고 등급 등장 시 <b>픽업 75% · 픽뚫 25%</b>로 조정했어요 (이전 50:50) · 픽뚫이 나오면 다음 최고 등급은 <b>100% 픽업 확정</b>, 최고 등급 획득 시 스택 리셋은 그대로 · 서포터 배너 · ? 확률표 · 튜토리얼 문구도 75:25로 갱신' }
+        { title: ico('warp') + ' 파트너 픽뚫 확률 25%로 하향', text: '파트너 뽑기에서 최고 등급 등장 시 <b>픽업 75% · 픽뚫 25%</b>로 조정했어요 (이전 50:50) · 픽뚫이 나오면 다음 최고 등급은 <b>100% 픽업 확정</b>, 최고 등급 획득 시 스택 리셋은 그대로 · 파트너 배너 · ? 확률표 · 튜토리얼 문구도 75:25로 갱신' }
       ]
     },
     {
       tag: '이전 패치',
-      title: ico('warp') + ' 전용 서포터(광추) 개방 · ' + ico('card') + ' 카드 뒤집기 공개 · ' + ico('brightstar') + ' 찬란한 별빛 · ' + ico('rerun') + ' 복각 자물쇠 제거 · ' + ico('graduation') + ' 가이드 개편',
+      title: ico('warp') + ' 파트너(광추) 개방 · ' + ico('card') + ' 카드 뒤집기 공개 · ' + ico('brightstar') + ' 찬란한 별빛 · ' + ico('rerun') + ' 복각 자물쇠 제거 · ' + ico('graduation') + ' 가이드 개편',
       items: [
-        { title: ico('warp') + ' 전용 서포터(광추) 시스템 — 드디어 열렸어요!', text: ico('crown') + ' 편집 → ' + ico('warp') + ' 전용 서포터에서 이름 · 부제/설명 · 이미지(파일 업로드/URL) · 등급(A/S/SS/SSS/SSS+) · 보너스 스탯(HP · 공격력 · 방어력) · 전용 효과 설명 · 전용 대상 카드(특정 캐릭터 전용 또는 전체 공용)를 등록할 수 있어요 (/gacha/supporters) · 서포터 픽업 지정(/gacha/config/supporterPickupId)과 ' + ico('hourglass') + ' 서포터 배너 종료 타이머도 지원합니다' },
-        { title: ico('unlock') + ' 등록 1개부터 자동 잠금 해제', text: '등록된 전용 서포터가 0개일 때만 왼쪽 WARP 레일의 ' + ico('warp') + ' 탭이 ' + ico('lock') + ' 준비 중으로 잠깁니다 · 관리자가 1개 이상 추가하면 즉시 잠금이 풀려 픽업 서포터 일러스트 · 보너스 능력 · 전용 효과 · ' + ico('hourglass') + ' 카운트다운이 무대에 뜨고 1회 / 10회 뽑기가 열립니다 · ' + ico('pickup') + ' 픽업 티켓을 쓰고 80뽑 소프트 피티 ~ 160뽑 확정 · 최고 등급 50:50 확천 규칙은 카드와 동일해요' },
-        { title: ico('warp') + ' 내 카드에 장착 — 배틀 스탯에 그대로 합산', text: '뽑은 서포터는 state.supporterInv 에 쌓이고, 카드 상세 · ' + ico('bolt') + ' 강화 · ' + ico('sword') + ' 배틀 준비 화면의 ' + ico('warp') + ' 전용 서포터 장착 슬롯을 누르면 보유 서포터 중 하나를 골라 해당 카드에 장착/교체/해제할 수 있어요(state.equippedSupporters) · 장착하면 보너스 HP · 공격력 · 방어력이 실제 배틀 스탯에 더해지고, 전용 대상 카드와 일치하면 ×1.25 보너스! · ' + ico('warp') + ' 내 전용 서포터에서 장착 현황도 한눈에' },
-        { title: ico('brightstar') + ' 찬란한 별빛 — S급 이상에서만 쌓이는 영구 재화', text: '카드 · 전용 서포터 뽑기에서 S급 이상이 나올 때만 적립됩니다 — S +4 · SS +8 · SSS +16 · SSS+ +40 · 뽑기 결과 요약에 「' + ico('brightstar') + ' 찬란한 별빛 +N」으로 표시되고 계정에 바로 저장돼요(state.starlight) · 전용 SVG 아이콘 적용' },
+        { title: ico('warp') + ' 파트너(광추) 시스템 — 드디어 열렸어요!', text: ico('crown') + ' 편집 → ' + ico('warp') + ' 파트너에서 이름 · 부제/설명 · 이미지(파일 업로드/URL) · 등급(A/S/SS/SSS/SSS+) · 보너스 스탯(HP · 공격력 · 방어력) · 전용 효과 설명 · 전용 대상 카드(특정 캐릭터 전용 또는 전체 공용)를 등록할 수 있어요 (/gacha/supporters) · 파트너 픽업 지정(/gacha/config/supporterPickupId)과 ' + ico('hourglass') + ' 파트너 배너 종료 타이머도 지원합니다' },
+        { title: ico('unlock') + ' 등록 1개부터 자동 잠금 해제', text: '등록된 파트너가 0개일 때만 왼쪽 WARP 레일의 ' + ico('warp') + ' 탭이 ' + ico('lock') + ' 준비 중으로 잠깁니다 · 관리자가 1개 이상 추가하면 즉시 잠금이 풀려 픽업 파트너 일러스트 · 보너스 능력 · 전용 효과 · ' + ico('hourglass') + ' 카운트다운이 무대에 뜨고 1회 / 10회 뽑기가 열립니다 · ' + ico('pickup') + ' 픽업 티켓을 쓰고 80뽑 소프트 피티 ~ 160뽑 확정 · 최고 등급 50:50 확천 규칙은 카드와 동일해요' },
+        { title: ico('warp') + ' 내 카드에 장착 — 배틀 스탯에 그대로 합산', text: '뽑은 파트너는 state.supporterInv 에 쌓이고, 카드 상세 · ' + ico('bolt') + ' 강화 · ' + ico('sword') + ' 배틀 준비 화면의 ' + ico('warp') + ' 파트너 장착 슬롯을 누르면 보유 파트너 중 하나를 골라 해당 카드에 장착/교체/해제할 수 있어요(state.equippedSupporters) · 장착하면 보너스 HP · 공격력 · 방어력이 실제 배틀 스탯에 더해지고, 전용 대상 카드와 일치하면 ×1.25 보너스! · ' + ico('warp') + ' 내 파트너에서 장착 현황도 한눈에' },
+        { title: ico('brightstar') + ' 찬란한 별빛 — S급 이상에서만 쌓이는 영구 재화', text: '카드 · 파트너 뽑기에서 S급 이상이 나올 때만 적립됩니다 — S +4 · SS +8 · SSS +16 · SSS+ +40 · 뽑기 결과 요약에 「' + ico('brightstar') + ' 찬란한 별빛 +N」으로 표시되고 계정에 바로 저장돼요(state.starlight) · 전용 SVG 아이콘 적용' },
         { title: ico('shop') + ' 상점 교환 — ' + ico('brightstar') + ' 20개 = 티켓 1장 무제한', text: '상점 교환에 ' + ico('brightstar') + ' 찬란한 별빛 탭이 추가됐어요 · 20개로 ' + ico('ticket') + ' 픽업 티켓 1장 / ' + ico('galaxy') + ' 상시 티켓 1장 교환 (1장 · 10장 버튼) · 15일 리셋이나 7장 한도 없이 무제한! · 기존 ' + ico('sparkle') + ' 별빛 잔광 상점(15일 리셋 · 각 7장)과 나란히 구분해서 표시됩니다' },
         { title: ico('scale') + ' SSS+ 밸런스 상향 — 픽뚫 SSS+도 아랫등급보다 확실히 강하게', text: '픽뚫 SSS+ 계수를 75% → 88%로 올리고 SSS+ 등급에 신화 보정(HP +96 · 공격 +20 · 방어 +10)을 더했어요 · 이제 HP · 공격력 · 방어력 · 고유 스킬 위력이 모두 S < SS < SSS < SSS+(픽뚫) < SSS+(한정/복각) 순서를 확실히 지킵니다 — 예: HP 242 / 272 / 302 / 377 / 428, 스킬 위력 150 / 158 / 215 / 242 / 275 · 등급 배지도 「픽뚫 · 스탯 -12%」로 표시' },
         { title: ico('rerun') + ' 복각 픽업 자물쇠 표시 제거', text: '복각 캐릭터가 이미 등록되어 있으므로 왼쪽 WARP 레일의 ' + ico('rerun') + ' 복각 픽업 탭에 있던 ' + ico('lock') + ' 표시를 없앴어요 · 캐릭터가 지정되지 않은 경우에도 탭은 열려 있고 안내는 배너 안에서만 보여 줍니다' },
         { title: ico('pickup') + ' 한정/복각 SSS+ 특급 스킬 + ' + ico('sparkle') + ' 중첩(강화) 해금 능력', text: '상시(픽뚫)가 아닌 SSS+ — 현재 한정 픽업 · 복각 캐릭터 — 에게만 「' + ico('pickup') + ' 한정 SSS+ 특급」 효과가 붙습니다 · 천재의 통찰(스킬 후 적 공격 1회 완전 무시) · 반려의 맹세(방어 40% 관통 + 피해 25% 회복) · 무대의 주인공(확정 치명타 ×1.5 + 피해 25% 반사) · 그 밖의 한정 SSS+ 는 광휘의 가호(공격 무시 + 25% 관통) · 카드 상세에 ' + ico('pickup') + ' 특급 배지와 설명이 표시됩니다 · 또 중복 강화로 +1/+2/+4/+6강을 달성하면 ' + ico('sparkle') + ' 성혼 능력이 해금됩니다 — +1강 전투 시작 기 +25 & HP 12% 보호막 · +2강 스킬 후 적 공격 1회 무시 · +4강 매 턴 HP 6% 회복 + 공격력 12% 추격 · +6강 치명타에서 1회 HP 15% 부활 + 기 50 · 카드 상세·강화 창에 ' + ico('sparkle') + ' 해금됨 / ' + ico('lock') + ' +N강 해금으로 표시되고 배틀에서 실제 발동!' },
         { title: ico('bolt') + ' 중복 일괄 강화 버튼', text: ico('bolt') + ' 강화 창 상단에 「' + ico('bolt') + ' 중복 일괄 강화」 버튼을 추가했어요 · 강화 가능한 모든 카드를 중복 카드로 한 번에 최대 +10강까지 자동 강화하고(원본 1장은 항상 보존), 몇 종·몇 강이 올랐는지 확인 창과 토스트로 알려 줍니다 · 활동 로그·업적에도 그대로 집계 · 상단 메뉴도 「' + ico('bolt') + ' 강화·분해」로 바뀌었어요' },
         { title: ico('tablet') + ' 아이패드·태블릿에서 재화 줄이 가려지던 문제 수정 + 헤더 시인성', text: '상단 헤더가 여러 줄로 늘어나며 아래 재화 알약(픽업 · 상시 · 별빛 잔광 · 찬란한 별빛 · 은하옥)을 덮던 문제를 고쳤어요 — 헤더를 일반 문서 흐름으로 바꿔 어떤 화면 크기에서도 재화 줄이 100% 보입니다 · 상단 메뉴 버튼은 배경·테두리·글자 대비를 높이고 폰트·패딩을 키워 또렷하게, ' + ico('brightstar') + ' 찬란한 별빛도 상단 재화 알약에 추가(누르면 상점)' },
-        { title: ico('graduation') + ' 가이드(튜토리얼) 전면 개편', text: '지금 화면에 맞춰 8단계로 다시 썼어요 — ' + ico('warp') + ' WARP 4종 배너와 80/160 천장 · 0.01% 비틱 · 상시 초보 30장/7장 할인 → ' + ico('card') + ' 카드 클릭 뒤집기 공개(A급 빛 · SSS+ 풀스크린 · SKIP 규칙) → ' + ico('jade') + ' 은하옥·상점(' + ico('sparkle') + ' 별빛 잔광 / ' + ico('brightstar') + ' 찬란한 별빛) → ' + ico('coin') + ' 돈 벌기 4종 → ' + ico('bolt') + ' 강화/분해/' + ico('warp') + ' 서포터 슬롯 → ' + ico('warp') + ' 전용 서포터 탭 → ' + ico('medal') + ' 업적·' + ico('chart') + ' 기록·' + ico('users') + ' 친구·' + ico('mailbox') + ' 우편함·' + ico('sound-on') + ' 사운드 → ' + ico('galaxy') + ' 상시 10회 뽑기 시작!' },
+        { title: ico('graduation') + ' 가이드(튜토리얼) 전면 개편', text: '지금 화면에 맞춰 8단계로 다시 썼어요 — ' + ico('warp') + ' WARP 4종 배너와 80/160 천장 · 0.01% 비틱 · 상시 초보 30장/7장 할인 → ' + ico('card') + ' 카드 클릭 뒤집기 공개(A급 빛 · SSS+ 풀스크린 · SKIP 규칙) → ' + ico('jade') + ' 은하옥·상점(' + ico('sparkle') + ' 별빛 잔광 / ' + ico('brightstar') + ' 찬란한 별빛) → ' + ico('coin') + ' 돈 벌기 4종 → ' + ico('bolt') + ' 강화/분해/' + ico('warp') + ' 파트너 슬롯 → ' + ico('warp') + ' 파트너 탭 → ' + ico('medal') + ' 업적·' + ico('chart') + ' 기록·' + ico('users') + ' 친구·' + ico('mailbox') + ' 우편함·' + ico('sound-on') + ' 사운드 → ' + ico('galaxy') + ' 상시 10회 뽑기 시작!' },
         { title: ico('card') + ' 한 장씩, 뒤집힌 채로 등장 → 자동으로 3D 플립', text: '소환이 끝나면 1회 뽑기는 1장, 10회 뽑기는 1/10 → 2/10 … 10/10 순서로 카드가 한 장씩 나옵니다 · 카드는 먼저 뒷면으로 등장해 잠깐 뜸을 들인 뒤 자동으로 3D 회전 플립으로 뒤집혀 카드 이미지·등급·이름·고유 스킬이 공개돼요 (따로 한 번 더 누를 필요 없음) · 화면을 누르거나 [다음 카드 →]·Space·Enter 로 다음 장으로 넘어가고, 10장을 다 보면 10장 전체가 앞면인 결과 요약 화면으로 이동합니다' },
         { title: ico('jade') + ' A급 이상 전용 빛 오라', text: 'A · S · SS · SSS · SSS+ 는 뒷면일 때부터 테두리에서 등급빛이 새어 나오고, 플립되는 순간 등급별 오라 + 충격파 링 + 살짝 튀어오르는 착지가 터집니다 · A 청록·에메랄드 / S 코발트·사파이어 / SS 로열 바이올렛·아메시스트 / SSS 찬란한 황금빛 / SSS+ 백금·골드·프리즘 오로라 · E~B 등급은 깔끔한 기본 뒷면과 기본 플립 그대로' },
         { title: '✦ SSS+ 풀스크린 시네마틱 — 약 3.3초 긴장 빌드업', text: 'SSS+ 카드로 넘어가면 클릭 없이 곧바로 전용 연출이 터집니다 · 0~1.3초 화면 암전과 함께 프리즘·골드 차원 균열과 빛줄기가 쇄도하고("SSS+ 떴다!!"), 1.3~3.1초 정체를 숨긴 프리즘 실루엣이 점점 격렬하게 떨리며 심장 박동·크레센도가 고조됩니다("제발 픽뚫이 아니길…") · 3.1초 화이트·골드 폭발 섬광과 함께 60fps 금빛 스타더스트·프리즘 파편·유성 궤적이 터지고, 스포트라이트 속에 SSS+ 카드(동영상 카드는 자동 재생)·이름·고유 스킬이 등장합니다 · [감상 완료 · 계속] 또는 화면 탭으로 원래 흐름으로 돌아와 남은 카드를 이어서 봅니다' },
@@ -9927,7 +9993,7 @@
       items: [
         { title: ico('warp') + ' 오른쪽 컨트롤 박스 제거 — 실제 도약 화면 배치', text: '메인 뽑기(도약) 화면을 붕괴: 스타레일처럼 다시 짰어요 · 오른쪽에 길게 서 있던 컨트롤 박스를 없애고, 배너 주인공 카드 일러스트가 무대 전체를 크게 채웁니다(아우라·스포트라이트 연출) · 왼쪽 세로 WARP 레일은 그대로' },
         { title: ico('ticket') + ' 상단 재화 알약 + ' + ico('gamepad') + ' 돈 벌기 바', text: '맨 위에 ' + ico('ticket') + ' 픽업 티켓 · ' + ico('galaxy') + ' 상시 티켓 · 은하옥 보유수를 알약으로 모으고, 그 아래에 ' + ico('gamepad') + ' 돈 벌기(배틀 · 원카드 · 홀덤 · 섯다) 버튼을 넓고 크게 배치했어요 · ' + ico('box') + ' 보유 카드 200장 게이지 · ' + ico('crown') + ' 관리자 무료 충전/코드 관리는 상단 오른쪽 칩으로 컴팩트하게' },
-        { title: ico('target') + ' 하단은 1회 · 10회 뽑기만 (왼쪽 하단 ' + ico('chart') + ' 기록 · ? 확률표)', text: '무대 하단 오른쪽에 [1회 뽑기] [10회 뽑기] 두 개만 크게, 하단 왼쪽에는 ' + ico('chart') + ' 기록 · ? 확률표 버튼을 깔끔하게 뒀어요 · 초보 할인 말풍선 · 반천장 50:50 배지 · ' + ico('hourglass') + ' 종료 카운트다운 · ' + ico('warp') + ' 전용 서포터 탭은 그대로 동작합니다 · 모바일(390px)에서는 세로로 자연스럽게 쌓여요' },
+        { title: ico('target') + ' 하단은 1회 · 10회 뽑기만 (왼쪽 하단 ' + ico('chart') + ' 기록 · ? 확률표)', text: '무대 하단 오른쪽에 [1회 뽑기] [10회 뽑기] 두 개만 크게, 하단 왼쪽에는 ' + ico('chart') + ' 기록 · ? 확률표 버튼을 깔끔하게 뒀어요 · 초보 할인 말풍선 · 반천장 50:50 배지 · ' + ico('hourglass') + ' 종료 카운트다운 · ' + ico('warp') + ' 파트너 탭은 그대로 동작합니다 · 모바일(390px)에서는 세로로 자연스럽게 쌓여요' },
         { title: ico('coin') + ' 재화 알약을 누르면 교환 · 충전 코드가 한 번에', text: '교환 · 충전 코드 입력 버튼을 화면에서 없애고, 상단 ' + ico('ticket') + ' 픽업·' + ico('galaxy') + ' 상시·은하옥 알약(+ 뱃지)을 누르면 「은하옥 → 티켓 교환」과 「' + ico('coupon') + ' 충전 코드 입력」이 한 창(탭)으로 열립니다 · 관리자도 같은 방식이고, 무료 충전 · 충전 코드 관리는 관리자 전용으로 유지' },
         { title: ico('sparkle') + ' 타이틀 화면 — “클릭하여 게임 시작”', text: '스타레일 시작 화면처럼 은하 배경 + 로고 + 현재 픽업 미리보기 + ' + ico('sparkle') + ' 클릭하여 게임 시작 안내가 뜨고, 화면 아무 곳이나 누르면 도약 화면으로 들어갑니다 · 상단 ' + ico('home') + ' 타이틀 버튼으로 언제든 돌아올 수 있고, 초보 튜토리얼·우편 도착 알림은 타이틀을 닫은 뒤에 떠서 겹치지 않아요' },
         { title: ico('music') + ' BGM 2종 분리 — 타이틀은 크게, 도약은 은은하게', text: '타이틀 화면 BGM은 피아노+따뜻한 스트링+별빛 아르페지오의 새 멜로디를 또렷하고 풍성한 볼륨으로, 도약 화면 BGM은 다른 화성의 차분한 우주 앰비언트를 들릴 듯 말 듯한 볼륨으로 재생합니다 · 화면 전환 시 자연스럽게 크로스페이드 · ' + ico('sound-on') + ' OFF면 즉시 정지, ON이면 현재 화면 BGM이 다시 재생' },
@@ -9940,14 +10006,14 @@
     },
     {
       tag: '이전 업데이트',
-      title: ico('swirl') + ' 전 카드 고유 스킬 101장 · ' + ico('warp') + ' 세로 배너 도약 화면 · ' + ico('warp') + ' 전용 서포터 칸 · ' + ico('medal') + ' 업적 52개 · ' + ico('fire') + ' 비틱 확률 0.01%',
+      title: ico('swirl') + ' 전 카드 고유 스킬 101장 · ' + ico('warp') + ' 세로 배너 도약 화면 · ' + ico('warp') + ' 파트너 칸 · ' + ico('medal') + ' 업적 52개 · ' + ico('fire') + ' 비틱 확률 0.01%',
       items: [
         { title: ico('swirl') + ' 전 카드 고유 스킬 — E부터 SSS+까지 101장 전원', text: '카드마다 자기만의 고유 스킬(이름 · 능력 타입 · 수치)이 생겼어요 · 14가지 능력 타입: 강타 · 관통 · 흡혈 · 회복 · 보호막 · 화상 · 출혈 · 중독 · 공격 강화 · 방어 강화 · 적 약화 · 받는 피해 증가 · 기 충전 · 반격 · 낮은 등급(E·D·C)도 전부 고유 스킬이 있지만 계수와 부가 효과가 매우 약하고, A → S → SS → SSS → SSS+로 갈수록 위력·지속 턴·부가 효과가 강해집니다 · SSS+ 픽뚫 75% · 한정/상시 100% 차등도 스킬 위력에 그대로 적용' },
         { title: ico('bolt') + ' 강화(+0~+10) → 스킬도 함께 성장', text: '강화 +1당 스킬 위력 +8% · 3·6·9강마다 지속 턴 +1 · 3강마다 기(SP) 소모 -1 · 카드 상세/강화 창에서 “현재 ' + ico('bolt') + '+N 기준 수치”와 “강화 +1 시 → 변하는 수치”를 바로 비교할 수 있어요' },
         { title: ico('book') + ' 카드 설명에 고유 스킬 표시', text: '도감 카드 아래 · ' + ico('bolt') + ' 강화/' + ico('recycle') + ' 분해 목록 · ' + ico('card') + ' 카드 상세(스킬명 · 타입 뱃지 · 기 소모 · 상세 능력) · 뽑기 결과(카드 위 태그 + 한 장씩 감상 화면) · 배틀 카드 선택창까지 모든 화면에서 고유 스킬명과 현재 강화 기준 상세 능력이 보입니다' },
         { title: ico('sword') + ' 카드 배틀 — 고유 스킬 실전 발동', text: '배틀에 ' + ico('swirl') + ' 스킬 버튼 추가(기 40~80% 소모) · 스킬마다 실제로 강타/관통 피해 · 흡혈 · 회복 · 보호막 · 화상/출혈/중독(턴마다 지속 피해) · 공격/방어 버프 · 적 약화 · 받는 피해 증가 · 기 충전 · 반격이 적용되고 전투 로그·이펙트로 표시 · 상대 카드도 자기 고유 스킬을 써서 버프/디버프/도트로 나를 압박 · 턴 종료마다 지속 피해와 상태 지속 턴이 실제로 계산되어 승패에 영향을 줍니다' },
-        { title: ico('warp') + ' 배너 선택 — 세로 도약(WARP) 화면', text: '메인 화면 배너 선택이 가로 탭 → 왼쪽 세로 리스트로 바뀌었어요 (붕괴: 스타레일 도약 화면 스타일) · 왼쪽에서 ' + ico('pickup') + ' 메인 픽업 / ' + ico('rerun') + ' 복각 / ' + ico('galaxy') + ' 상시 / ' + ico('warp') + ' 전용 서포터를 고르면 오른쪽에 일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 뽑기 컨트롤이 나옵니다 · 좌표 화면에서는 리스트가 가로 스크롤 스트립으로 자연스럽게 바뀌어요' },
-        { title: ico('warp') + ' 전용 서포터(광추) 칸 미리 준비', text: '세로 배너 리스트에 ' + ico('warp') + ' 전용 서포터(광추 도약 · 준비 중) 칸을 추가 — 누르면 “추후 업데이트 예정” 안내 화면이 나옵니다 · 카드 상세 · ' + ico('bolt') + ' 강화 창 · 배틀 카드 준비 화면에 스타레일 광추 슬롯 느낌의 ' + ico('warp') + ' 전용 서포터 장착 슬롯을 미리 만들어 두었어요 (실제 장착은 다음 업데이트)' },
+        { title: ico('warp') + ' 배너 선택 — 세로 도약(WARP) 화면', text: '메인 화면 배너 선택이 가로 탭 → 왼쪽 세로 리스트로 바뀌었어요 (붕괴: 스타레일 도약 화면 스타일) · 왼쪽에서 ' + ico('pickup') + ' 메인 픽업 / ' + ico('rerun') + ' 복각 / ' + ico('galaxy') + ' 상시 / ' + ico('warp') + ' 파트너를 고르면 오른쪽에 일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 뽑기 컨트롤이 나옵니다 · 좌표 화면에서는 리스트가 가로 스크롤 스트립으로 자연스럽게 바뀌어요' },
+        { title: ico('warp') + ' 파트너(광추) 칸 미리 준비', text: '세로 배너 리스트에 ' + ico('warp') + ' 파트너(광추 도약 · 준비 중) 칸을 추가 — 누르면 “추후 업데이트 예정” 안내 화면이 나옵니다 · 카드 상세 · ' + ico('bolt') + ' 강화 창 · 배틀 카드 준비 화면에 스타레일 광추 슬롯 느낌의 ' + ico('warp') + ' 파트너 장착 슬롯을 미리 만들어 두었어요 (실제 장착은 다음 업데이트)' },
         { title: ico('medal') + ' 업적 52개로 대폭 확장 (+20~+80은하옥)', text: '기존 18개 → 52개 — 뽑기(1 · 10 · 30 · 50 · 100 · 160 · 300 · 500뽑 · SSS+ 1·3장 · 비틱) · 수집·성장(도감 10·15·25·35·50·70·90종 · SSS 3종 · SSS+ 1·3·5종 · 강화 +1·+3·+5·+7·+10 · 분해 1·30·100·300장) · 돈 벌기(배틀 쉬움·보통·어려움 승리 · 배틀 5승 · 고유 스킬로 승리 · 원카드·홀덤·섯다 1·3·5승 · 4종 마스터) · 소셜·꾸미기(친구 1·3명 · 대표 카드 · 우편 읽기 · 우편 선물 수령) · 업적별 보상은 +20~+80은하옥(고난도만 +100은하옥)로 조정해 너무 퍼주지 않게 밸런스 · ' + ico('sparkle') + ' 모두 받기로 한 번에 수령' },
         { title: ico('fire') + ' 1~73뽑 SSS+ 확률 대폭 하향 — 0.01%', text: '비틱(초반 SSS+) 확률을 진짜 0%에 가깝게 낮췄습니다 — 기본 SSS+ 확률 0.15% → 0.01%(0.0001) · 10연차 한 번에 SSS+ 1장은 약 0.1%(1,000연차당 1번), 한 10연차 2장(더블 비틱)은 약 0.000045%로 사실상 0% · 74뽑~80뽑 소프트 피티 상승 곡선은 그대로라 일반 플레이(80~95뽑 평균 획득 · 160뽑 확정)는 영향 없습니다 · ? 확률표도 0.01%로 갱신' }
       ],
@@ -10172,7 +10238,7 @@
       else if (E.setRerun) E.setRerun(rerunTarget);
       supporterPickupId = (cfg && typeof cfg.supporterPickupId === 'string' && cfg.supporterPickupId) ? cfg.supporterPickupId : null;
       if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
-      /* ♻️ 서포터 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
+      /* ♻️ 파트너 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
       var srrRaw = cfg ? cfg.supporterRerunIds : null;
       var srrArr = [];
       if (Array.isArray(srrRaw)) srrArr = srrRaw.slice();
@@ -10239,7 +10305,7 @@
     }
     var tabs = [
       ['cards', ico('crown'), '카드 편집'],
-      ['supporters', ico('warp'), '전용 서포터'],
+      ['supporters', ico('warp'), '파트너'],
       ['pickup', ico('pickup'), '픽업 · 복각 · 종료'],
       ['battlepass', ico('pass'), '배틀패스'],
       ['add', ico('plus'), '새 카드 추가'],
@@ -10253,7 +10319,7 @@
           '<i>Singmingee 전용 · 변경사항은 Firebase 에 즉시 저장되어 모든 유저 화면에 반영됩니다</i></div>' +
         '<div class="admin-head-chips">' +
           '<span class="admin-head-chip">' + ico('card') + ' 카드 <b>' + fmt(E.POOL.filter(function (c) { return !c.deleted; }).length) + '</b></span>' +
-          '<span class="admin-head-chip">' + ico('warp') + ' 서포터 <b>' + fmt((E.supporters ? E.supporters().length : 0)) + '</b></span>' +
+          '<span class="admin-head-chip">' + ico('warp') + ' 파트너 <b>' + fmt((E.supporters ? E.supporters().length : 0)) + '</b></span>' +
           '<span class="admin-head-chip">' + ico('pickup') + ' 픽업 <b>' + esc(((E.pickupCard && E.pickupCard()) || {}).name || '—') + '</b></span>' +
         '</div>' +
       '</div>' +
@@ -11054,7 +11120,7 @@
     });
   }
 
-  /* ── 👑 관리자: 🌠 전용 서포터 CRUD + 픽업 · 종료 타이머 ─────────────── */
+  /* ── 👑 관리자: 🌠 파트너 CRUD + 픽업 · 종료 타이머 ─────────────── */
   function supGradeOptions(cur) {
     var minIdx = ORDER.indexOf(E.SUPPORTER_GRADE_MIN || 'A');
     return ORDER.filter(function (g) { return ORDER.indexOf(g) >= minIdx; }).reverse().map(function (g) {
@@ -11070,7 +11136,7 @@
       }).join('');
   }
 
-  /** 👑 전용 서포터 등급 필터 칩 */
+  /** 👑 파트너 등급 필터 칩 */
   function gradeFilterHtml(list) {
     var grades = ['all', 'SSS+', 'SSS', 'SS', 'S', 'A'];
     var counts = { all: list.length };
@@ -11118,7 +11184,7 @@
                 (x.effect ? '<p class="sv-effect">' + ico('warp') + ' ' + esc(x.effect) + '</p>' : '') +
                 '<p class="sv-meta">' + ico('target') + ' ' + esc(supTargetLabel(x)) + ' · <code>' + esc(x.id) + '</code></p>' +
                 '<div class="sv-toggles">' +
-                  '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-sv-gacha="' + esc(x.id) + '" title="뽑기에서 이 서포터가 나올지">' + ico('slot') + ' 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
+                  '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-sv-gacha="' + esc(x.id) + '" title="뽑기에서 이 파트너가 나올지">' + ico('slot') + ' 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
                   '<button class="sv-tg' + (offPool ? ' on' : '') + '" type="button" data-sv-offpool="' + esc(x.id) + '" title="최고 등급 픽뚫(상시) 풀에 포함할지">' + ico('target') + ' 픽뚫 풀 <b>' + (offPool ? 'ON' : 'OFF') + '</b></button>' +
                   '<button class="sv-tg rerun' + (isRerun ? ' on' : '') + '" type="button" data-sv-rerun="' + esc(x.id) + '" title="복각 후보로 지정 (최대 3명)">' + ico('recycle') + ' 복각 <b>' + (isRerun ? 'ON' : 'OFF') + '</b></button>' +
                 '</div>' +
@@ -11130,22 +11196,22 @@
               '</div>' +
             '</div>';
         }).join('')
-      : '<p class="empty-note">등록된 전용 서포터가 <b>0개</b> — 지금은 ' + ico('warp') + ' 전용 서포터 탭이 <b>' + ico('lock') + ' 준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 잠금이 풀립니다.</p>';
+      : '<p class="empty-note">등록된 파트너가 <b>0개</b> — 지금은 ' + ico('warp') + ' 파트너 탭이 <b>' + ico('lock') + ' 준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 잠금이 풀립니다.</p>';
 
     box.innerHTML =
-      '<div class="codes-note">' + ico('warp') + ' <b>전용 서포터(광추)</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 ' + ico('warp') + ' 전용 서포터 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 서포터를 얻고, 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
-      '<h3 class="sub-h">등록된 전용 서포터 <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      '<div class="codes-note">' + ico('warp') + ' <b>파트너(광추)</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 ' + ico('warp') + ' 파트너 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 파트너를 얻고, 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<h3 class="sub-h">등록된 파트너 <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
       gradeFilterHtml(list) +
       '<div class="sv-list">' + listHtml + '</div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('recycle') + ' 전용 서포터 복각 <span class="cnt-pill">' + supporterRerunIds.length + ' / 3</span></h3>' +
-      '<div class="codes-note">캐릭터 복각과 <b>똑같은 방식</b>이에요 — 아래 카드에서 <b>최대 3명</b>을 골라 <b>' + ico('recycle') + ' 복각 지정</b>하고 <b>종료 일시</b>를 정하세요. 유저는 <b>' + ico('warp') + ' 도약 → 전용 서포터</b> 화면에서 이 중 <b>뽑고 싶은 서포터를 직접 선택</b>해 뽑습니다 (최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>). 종료 일시가 지나면 복각 선택이 사라지고 픽업 서포터가 다시 무대에 섭니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('recycle') + ' 파트너 복각 <span class="cnt-pill">' + supporterRerunIds.length + ' / 3</span></h3>' +
+      '<div class="codes-note">캐릭터 복각과 <b>똑같은 방식</b>이에요 — 아래 카드에서 <b>최대 3명</b>을 골라 <b>' + ico('recycle') + ' 복각 지정</b>하고 <b>종료 일시</b>를 정하세요. 유저는 <b>' + ico('warp') + ' 도약 → 파트너</b> 화면에서 이 중 <b>뽑고 싶은 파트너를 직접 선택</b>해 뽑습니다 (최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>). 종료 일시가 지나면 복각 선택이 사라지고 픽업 파트너가 다시 무대에 섭니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="sup-rerun-admin">' +
         '<div class="end-grid"><label class="end-row"><b>' + ico('recycle') + ' 복각 종료 일시</b>' +
           '<input type="datetime-local" id="supRerunEnd" value="' + toLocalInput(Number(bannerEnds.supporterRerun) || 0) + '">' +
           '<button class="mini-btn" type="button" id="supRerunEndClear">비우기</button></label></div>' +
         '<div class="p-actions"><button class="solid-btn sm" id="supRerunEndSave" type="button">' + ico('recycle') + ' 복각 종료 일시 저장</button></div>' +
       '</div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 서포터 수정 — ' + esc(edit.name) : ico('plus') + ' 새 전용 서포터 추가') + '</h3>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 파트너 수정 — ' + esc(edit.name) : ico('plus') + ' 새 파트너 추가') + '</h3>' +
       '<form class="sv-form" id="svForm" novalidate>' +
         '<div class="sv-grid">' +
           '<label class="ce-f">이름 *<input id="svName" maxlength="24" placeholder="예: 황혼의 왕관" value="' + esc(s.name) + '" autocomplete="off" /></label>' +
@@ -11165,7 +11231,7 @@
         '<label class="ce-f">전용 효과 설명<textarea id="svEffect" maxlength="160" rows="2" placeholder="예: 장착 카드의 고유 스킬 피해 +15% · 매 턴 HP 2% 회복">' + esc(s.effect) + '</textarea></label>' +
         '<label class="ce-f">전용 대상 카드<select id="svTarget">' + supTargetOptions(s.targetCardId) + '</select></label>' +
         '<div class="sv-media">' +
-          '<div class="sv-media-head">' + ico('image') + ' 서포터 일러스트 (파일 업로드 또는 URL)</div>' +
+          '<div class="sv-media-head">' + ico('image') + ' 파트너 일러스트 (파일 업로드 또는 URL)</div>' +
           '<div class="ac-row">' +
             '<button class="solid-btn sm" id="svFileBtn" type="button">' + ico('folder') + ' 파일 선택</button>' +
             '<input type="file" id="svFile" accept="image/*" hidden />' +
@@ -11175,13 +11241,13 @@
         '</div>' +
         '<p class="social-msg" id="svMsg"></p>' +
         '<div class="p-actions">' +
-          '<button class="solid-btn" id="svSave" type="submit">' + (edit ? ico('save') + ' 수정 저장' : ico('plus') + ' 전용 서포터 추가') + '</button>' +
+          '<button class="solid-btn" id="svSave" type="submit">' + (edit ? ico('save') + ' 수정 저장' : ico('plus') + ' 파트너 추가') + '</button>' +
           '<button class="ghost-btn" id="svReset" type="button">' + (edit ? ico('edit') + ' 편집 취소' : '입력 초기화') + '</button>' +
         '</div>' +
       '</form>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' 서포터 배너 종료 시간</h3>' +
-      '<div class="codes-note">' + ico('warp') + ' 전용 서포터 배너 위에 <b>' + ico('hourglass') + ' OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>' + ico('alarm') + ' 종료됨</b>. <code>/gacha/config/bannerEnds/supporter</code></div>' +
-      '<div class="end-grid"><label class="end-row"><b>' + ico('warp') + ' 전용 서포터</b>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' 파트너 배너 종료 시간</h3>' +
+      '<div class="codes-note">' + ico('warp') + ' 파트너 배너 위에 <b>' + ico('hourglass') + ' OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>' + ico('alarm') + ' 종료됨</b>. <code>/gacha/config/bannerEnds/supporter</code></div>' +
+      '<div class="end-grid"><label class="end-row"><b>' + ico('warp') + ' 파트너</b>' +
         '<input type="datetime-local" id="supEnd" value="' + toLocalInput(end) + '">' +
         '<button class="mini-btn" type="button" id="supEndClear">비우기</button></label></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="supEndSave" type="button">' + ico('hourglass') + ' 종료 시간 저장</button></div>';
@@ -11194,7 +11260,7 @@
       if (!preview) return;
       var src = supForm.img || '';
       preview.innerHTML = src
-        ? '<img src="' + esc(src) + '" alt="서포터 미리보기" />'
+        ? '<img src="' + esc(src) + '" alt="파트너 미리보기" />'
         : '<span>아직 선택한 일러스트가 없어요 (없으면 ' + ico('warp') + ' 기본 아이콘으로 표시)</span>';
       preview.classList.toggle('has-img', !!src);
     }
@@ -11246,7 +11312,7 @@
     if (form) form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var rec = readForm();
-      if (!rec.name) { if (msg) msg.textContent = '서포터 이름을 입력해 주세요.'; return; }
+      if (!rec.name) { if (msg) msg.textContent = '파트너 이름을 입력해 주세요.'; return; }
       var id = rec.id || ('sup_' + Date.now().toString(36));
       if (msg) msg.textContent = '저장 중…';
       var saveBtn = $('#svSave', box);
@@ -11261,7 +11327,7 @@
       }).then(function (data) {
         applySupporters(data || {});
         supForm.editId = null; supForm.img = '';
-        toast(rec.id ? ('🌠 "' + rec.name + '" 서포터를 수정했어요.') : ('🌠 "' + rec.name + '" 전용 서포터를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
+        toast(rec.id ? ('🌠 "' + rec.name + '" 파트너를 수정했어요.') : ('🌠 "' + rec.name + '" 파트너를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
         refreshAdminKeepScroll();
       }, function () {
         if (saveBtn) saveBtn.disabled = false;
@@ -11294,7 +11360,7 @@
         bannerEnds.supporterRerun = ts;
         rerunEndSave.disabled = false;
         if (curBanner === 'supporter') renderSupporterStage();
-        toast(ts ? '♻️ 서포터 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 서포터 복각을 상시로 되돌렸어요.', 'gold');
+        toast(ts ? '♻️ 파트너 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 파트너 복각을 상시로 되돌렸어요.', 'gold');
         refreshAdminKeepScroll();
       }, function () { rerunEndSave.disabled = false; if (msg) msg.textContent = '복각 종료 일시를 저장하지 못했어요.'; });
     });
@@ -11366,7 +11432,7 @@
           supporterPickupId = id;
           if (E.setSupporterPickup) E.setSupporterPickup(id);
           renderSupporterStage();
-          toast('🌠 전용 서포터 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
+          toast('🌠 파트너 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요. 서버 연결을 확인해 주세요.'; });
       });
@@ -11375,7 +11441,7 @@
       b.addEventListener('click', function () {
         var id = b.dataset.svDel;
         var sup = E.supporterById(id);
-        if (!window.confirm('"' + (sup ? sup.name : id) + '" 전용 서포터를 삭제할까요?\n\n· 모든 사용자의 뽑기 목록에서 사라집니다 (이미 뽑은 서포터는 장착이 해제돼요).\n· 마지막 서포터를 지우면 탭이 다시 준비 중으로 잠깁니다.')) return;
+        if (!window.confirm('"' + (sup ? sup.name : id) + '" 파트너를 삭제할까요?\n\n· 모든 사용자의 뽑기 목록에서 사라집니다 (이미 뽑은 파트너는 장착이 해제돼요).\n· 마지막 파트너를 지우면 탭이 다시 준비 중으로 잠깁니다.')) return;
         b.disabled = true;
         FB.del('/supporters/' + encodeURIComponent(id)).then(function () {
           var jobs = [FB.get('/supporters')];
@@ -11383,7 +11449,7 @@
           return Promise.all(jobs);
         }).then(function (res) {
           applySupporters((res && res[0]) || {});
-          toast('🗑 서포터를 삭제했어요.', 'gold');
+          toast('🗑 파트너를 삭제했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () {
           b.disabled = false;
@@ -11401,8 +11467,8 @@
         bannerEnds.supporter = ts;
         renderSupporterStage();
         renderBannerTimer();
-        if (msg) niText(msg, ts ? '⏳ 서포터 배너 종료 시간을 저장했어요.' : '⏳ 종료 시간을 비웠어요 (상시 진행 중).');
-        toast('⏳ 서포터 배너 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
+        if (msg) niText(msg, ts ? '⏳ 파트너 배너 종료 시간을 저장했어요.' : '⏳ 종료 시간을 비웠어요 (상시 진행 중).');
+        toast('⏳ 파트너 배너 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
       }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
     });
     var endClear = $('#supEndClear', box);
@@ -11648,9 +11714,9 @@
       E.freeCharge(state);
       saveState();
       renderStatus();
-      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · ' + '서포터 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
+      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · ' + '파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
         { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
-      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 서포터 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
+      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -12348,7 +12414,7 @@
 
   /* ════════════════════════════════════════════════════════════════════
    *  📢 실시간 대박 뽑기 알림 — /gacha/liveAnnouncements 폴링
-   *   · SSS · SSS+ (카드 · 서포터) 획득을 접속 중인 모두의 상단에 5초간 표시
+   *   · SSS · SSS+ (카드 · 파트너) 획득을 접속 중인 모두의 상단에 5초간 표시
    *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/SSS+) 중엔 잠시 보류
    * ==================================================================== */
   var liveAnn = { startKey: '', primed: false, queue: [], busy: false, timer: null, poll: null, loginAt: 0 };
@@ -12407,7 +12473,7 @@
     liveAnn.busy = true;
     tx.innerHTML = '<span class="la-kicker">' + ico('megaphone') + ' 실시간 뽑기 알림</span>' +
       '<span class="la-line">' + ico('sparkle') + ' <b>' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b> ' +
-        (it.kind === 'supporter' ? '전용 서포터 ' : '') +
+        (it.kind === 'supporter' ? '파트너 ' : '') +
         '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(it.grade) + ' ' + esc(it.name) + '</b>' +
         '을(를) 뽑았습니다!</span>';
     el.hidden = false;
@@ -12593,7 +12659,7 @@
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
     stats: function () { return E.computeStats(state); },
     battle: Battle,
-    /* 🌠 전용 서포터 · 🌟 찬란한 별빛 검증용 */
+    /* 🌠 파트너 · 🌟 찬란한 별빛 검증용 */
     supporters: function () { return E.supporters(); },
     suppRerun: function () { return (E.supporterRerun ? E.supporterRerun() : []).map(function (x) { return x.id; }); },
     suppRerunPick: function () { return state.suppRerunPick || null; },
@@ -13174,7 +13240,7 @@
       sel: '#homeWarp',
       title: ico('warp') + ' 도약 (뽑기) — 여기서 카드를 뽑아요',
       html: '가장 중요한 <b>' + ico('warp') + ' 도약</b> 카드! 현재 픽업 캐릭터와 보유 티켓이 카드에 바로 보이고, 누르면 <b>지금의 뽑기 화면</b>으로 들어갑니다.<br>' +
-            '뽑기 화면 왼쪽 WARP 레일에서 <b>' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 전용 서포터</b>를 골라 뽑아요. 언제든 상단 <b>' + ico('home') + ' 홈</b>으로 돌아올 수 있어요.'
+            '뽑기 화면 왼쪽 WARP 레일에서 <b>' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 파트너</b>를 골라 뽑아요. 언제든 상단 <b>' + ico('home') + ' 홈</b>으로 돌아올 수 있어요.'
     },
     {
       screen: 'home',
@@ -13207,11 +13273,11 @@
     {
       screen: 'warp',
       sel: '.banner-tabs',
-      title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 전용 서포터',
+      title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 파트너',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
             ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>80뽑부터 확률 UP · 최대 160뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
             ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
-            ico('warp') + ' <b>전용 서포터</b> — 광추 도약! 등록된 서포터가 있으면 카드에 장착할 서포터를 모읍니다.'
+            ico('warp') + ' <b>파트너</b> — 광추 도약! 등록된 파트너가 있으면 카드에 장착할 파트너를 모읍니다.'
     },
     {
       screen: 'warp',

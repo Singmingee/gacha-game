@@ -63,7 +63,7 @@
     softPityCap: 89,       // 소프트 천장 구간에서 159뽑까지의 SSS+ 확률 상한(%) — 160뽑에만 100%
     softPityCurve: 1.0,    // 소프트 천장 상승 곡선 지수 1 = 선형 (74뽑 0.6% → 80뽑 ~8% → 100뽑 ~28% → 140뽑 ~69% → 159뽑 ~89%)
     fiftyFifty: 0.5,       // SSS+ 등장 시 픽업 확률 (나머지는 픽뚫 → 확천)
-    suppFiftyFifty: 0.75,  // 🌠 전용 서포터 최고 등급 등장 시 픽업 확률 — 75% 픽업 / 25% 픽뚫 (픽뚫 후 확천 유지)
+    suppFiftyFifty: 0.75,  // 🌠 파트너 최고 등급 등장 시 픽업 확률 — 75% 픽업 / 25% 픽뚫 (픽뚫 후 확천 유지)
     guaranteePulls: 160,   // 픽뚫 1회 이후 최대 160뽑 안에 픽업 확정
     costSingle: 1,         // 1회 뽑기 티켓
     costTen: 10,           // 10회 뽑기 티켓
@@ -71,8 +71,8 @@
     freeChargeStdTickets: 20, // 무료 충전 1회당 상시 티켓
     freeChargeGems: 1600,  // 무료 충전 1회당 은하옥
     gemPerTicket: 160,     // 은하옥 160개 = 티켓 1장 (1,600개 = 10장) — 픽업/상시 공통
-    gemPerSuppTicket: 160, // 은하옥 160개 = 서포터(광휘) 티켓 1장 (1,600개 = 10장)
-    startSuppTickets: 0,   // 🌠 서포터 뽑기 전용 티켓 지급량 (신규 계정)
+    gemPerSuppTicket: 160, // 은하옥 160개 = 파트너(광휘) 티켓 1장 (1,600개 = 10장)
+    startSuppTickets: 0,   // 🌠 파트너 뽑기 전용 티켓 지급량 (신규 계정)
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
     startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
     startGems: 0,          // 신규 가입 초기 은하옥 0개
