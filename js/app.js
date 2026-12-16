@@ -447,7 +447,7 @@
         : STD_LOCK_MSG;
       if (factsEl) {
         var hardStd = stdHardPity();
-        factsEl.innerHTML = '<li><b>' + hardStd + '</b><span>상시 뽑 천장</span></li>' +
+        factsEl.innerHTML = '<li><b>' + hardStd + '</b><span>상시 뽑 확정</span></li>' +
           '<li><b>' + off.length + '</b><span>한정 캐릭터</span></li>' +
           '<li><b>100<span>%</span></b><span>픽뚫 풀 전용</span></li>';
       }
@@ -465,8 +465,8 @@
     var hasOff = stdOpen();
     $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
     if (factsEl) factsEl.innerHTML = hasOff
-      ? '<li><b>80</b><span>뽑 천장</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>160</b><span>뽑 확천 보장</span></li>'
-      : '<li><b>80</b><span>뽑 천장</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
+      ? '<li><b>80</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>160</b><span>뽑 확정</span></li>'
+      : '<li><b>80</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
     hero.innerHTML = '';
     if (featured) hero.appendChild(buildCard(featured, {}));
   }
@@ -482,30 +482,20 @@
     var isStd = curBanner === 'standard';
     var lock = isStd && !stdOpen();
     var hard = isStd ? stdHardPity() : CFG.hardPity;
-    var pity = isStd ? (state.stdPity || 0) : state.pity;
-    $('#pityNow').textContent = pity;
-    var fill = $('#pityFill');
-    fill.style.width = Math.min(100, (pity / hard) * 100) + '%';
-    $('#pityBar').setAttribute('aria-valuemax', String(hard));
-    $('#pityBar').setAttribute('aria-valuenow', pity);
-    $('#pityBar').classList.toggle('rising', !lock && pity >= Math.max(1, hard - (CFG.hardPity - CFG.softPityStart)));
-    var softMark = document.querySelector('.pity-soft');
-    if (softMark) {
-      var softStart = Math.max(1, hard - (CFG.hardPity - CFG.softPityStart));
-      softMark.style.left = ((softStart / hard) * 100).toFixed(1) + '%';
-      softMark.title = '소프트 천장 시작(' + softStart + '뽑)';
+    /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📜 뽑기 기록에서만 확인 */
+    var hintEl = $('#pityHint');
+    if (hintEl) {
+      hintEl.textContent = isStd
+        ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
+          : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
+            : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📜 뽑기 기록에서'))
+        : (state.guaranteed
+          ? '✨ 확천 상태 · 다음 SSS+ 100% 픽업 (스택은 📜 뽑기 기록)'
+          : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📜 뽑기 기록');
     }
-    var cntEl = document.querySelector('.pity-count i'); if (cntEl) cntEl.textContent = '/ ' + hard + '뽑';
-
-    var rate = E.sssPlusRate(pity, hard);
-    $('#pityRate').textContent = 'SSS+ ' + (rate >= 100 ? '100%' : rate.toFixed(2) + '%');
     var plabel = document.querySelector('.pity-label');
-    if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 게이지' : '상시 천장 게이지 · 초보 50뽑') : '천장 게이지';
+    if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑') : '천장 규칙';
     if (isStd) {
-      if (lock) $('#pityHint').textContent = '상시(픽뚫) 캐릭터 등록 대기 중';
-      else if (!state.stdGotFirstSssPlus) $('#pityHint').textContent = '🌱 초보 천장 · ' + (hard - pity) + '뽑 뒤 SSS+ 확정';
-      else if (pity >= softStart) $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
-      else $('#pityHint').textContent = '다음 상시 SSS+ 까지 ' + (hard - pity) + '뽑';
       $('#badgeFifty').classList.remove('is-on');
       $('#badgeGuarantee').classList.remove('is-on');
       $('.badge-row').classList.remove('is-guaranteed');
@@ -516,13 +506,6 @@
         bStd.textContent = state.stdGotFirstSssPlus ? '🌌 상시(픽뚫) 풀 전용 · 현재 픽업 제외' : '🌱 초보 혜택 · 10연차 7장 · 50뽑 천장';
       }
     } else {
-      if (state.guaranteed) {
-        $('#pityHint').textContent = '확천 상태 · 다음 SSS+ 100% 픽업';
-      } else if (pity >= softStart) {
-        $('#pityHint').textContent = '확률 상승 구간 · ' + (hard - pity) + '뽑 남음';
-      } else {
-        $('#pityHint').textContent = '다음 SSS+ 까지 ' + (hard - pity) + '뽑';
-      }
       $('#badgeFifty').classList.toggle('is-on', !state.guaranteed);
       $('#badgeGuarantee').classList.toggle('is-on', !!state.guaranteed);
       $('.badge-row').classList.toggle('is-guaranteed', !!state.guaranteed);
@@ -564,6 +547,7 @@
     renderRecent();
     renderMiniStats();
     renderLogPreview();
+    updateAchDot();
   }
 
   function renderRecent() {
@@ -604,9 +588,9 @@
     box.innerHTML = '';
     if (!list.length) {
       box.innerHTML = '<div class="tips">' +
-        '<div class="tip"><b>80뽑 천장</b><span>80회 안에 SSS+가 없으면 80회째 반드시 등장</span></div>' +
+        '<div class="tip"><b>80뽑부터 확률 UP</b><span>74뽑째부터 SSS+ 확률이 오르고 80뽑째 약 8% · 100%는 아니에요</span></div>' +
         '<div class="tip"><b>50% 픽뚫</b><span>SSS+ 등장 시 픽업 50% · 상시(픽뚫) 50%</span></div>' +
-        '<div class="tip"><b>160뽑 확천</b><span>픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
+        '<div class="tip"><b>160뽑 확정</b><span>160뽑째엔 무조건 SSS+ · 픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
         '</div>';
       return;
     }
@@ -1836,27 +1820,261 @@
     }).join('');
 
     var soft = '';
-    for (var i = CFG.softPityStart + 1; i <= CFG.hardPity; i++) {
+    var marks = [74, 78, 80, 84, 88, 92, 96, 100, 110, 120, 130, 140, 150, 155, 158, 159, 160];
+    marks.forEach(function (i) {
+      if (i < CFG.softPityStart || i > CFG.hardPity) return;
       var pct = E.sssPlusRate(i - 1);
-      soft += '<span class="' + (pct >= 20 ? 'hot' : '') + '">' + i + '뽑<br>' + pct.toFixed(1) + '%</span>';
-    }
+      soft += '<span class="' + (pct >= 20 ? 'hot' : '') + (i === CFG.hardPity ? ' max' : '') + '">' + i + '뽑<br>' + (pct >= 100 ? '100%' : pct.toFixed(1) + '%') + '</span>';
+    });
 
     body.innerHTML =
       '<p class="sub-h">등급별 기본 확률</p>' +
       '<div class="rate-table">' + rows + '</div>' +
-      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. 소프트 천장 구간에서는 SSS+ 확률이 올라가고, 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
+      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. 소프트 천장 구간(74뽑~)에서는 SSS+ 확률이 올라가고, 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
 
       '<div class="rules">' +
-        '<div class="rule"><h3>80뽑 천장 <em>반천장</em></h3><p>80회 안에 SSS+가 나오지 않으면 <b>80회째에 반드시 SSS+</b>가 등장합니다. SSS+를 획득하면 천장 카운터는 0으로 초기화됩니다.</p></div>' +
+        '<div class="rule"><h3>80뽑부터 확률 UP <em>소프트 천장</em></h3><p><b>74뽑째부터</b> SSS+ 확률이 올라가 <b>80뽑째 약 8%</b>, 100뽑째 약 28%, 140뽑째 약 69%가 됩니다. 소프트 천장에 들어간 경우 <b>평균 84뽑 · 대부분 80~95뽑 사이</b>에 SSS+가 나오지만 <b>100%는 아니에요.</b> 운이 정말 나쁘면 80·100·140뽑을 넘어 <b>159뽑까지도</b> SSS+ 없이 갈 수 있습니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. 🌌 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
-        '<div class="rule"><h3>160뽑 확천 <em>100%</em></h3><p>확천 상태에서는 다음 SSS+가 <b>100% 픽업</b>으로 확정됩니다. 따라서 최악의 경우에도 <b>최대 160뽑</b> 안에 픽업 SSS+를 획득합니다.</p></div>' +
+        '<div class="rule"><h3>160뽑 확정 <em>100%</em></h3><p><b>160뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 그래서 확천 상태까지 합치면 최악의 경우에도 <b>최대 160뽑 안에 픽업 SSS+</b>를 획득합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
-        '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
+        '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 상승 — 80뽑 약 7.5% · 100뽑 약 28% · 120뽑 약 48% · 140뽑 약 69% · 159뽑 약 88% · <b>160뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎 · 🎴 섯다 — 한 판 승리 +40/+70/+120💎 (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎 · 🎴 섯다 — 한 판 승리 +40/+70/+120💎 (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📜 뽑기 기록</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+  }
+
+  /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
+  var pullLogTab = 'all';
+  function bannerTag(b) { return b === 'standard' ? '🌌 상시' : '⭐ 픽업'; }
+  function hardOfBanner(banner) {
+    return banner === 'standard' ? (state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50)) : CFG.hardPity;
+  }
+  function fmtWhen(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderPullLog(body) {
+    var hardP = hardOfBanner('pickup'), hardS = hardOfBanner('standard');
+    var pityP = Math.max(0, Number(state.pity) || 0), pityS = Math.max(0, Number(state.stdPity) || 0);
+    var rateP = E.sssPlusRate(pityP, hardP), rateS = E.sssPlusRate(pityS, hardS);
+    var pb = (state.pullByBanner && typeof state.pullByBanner === 'object') ? state.pullByBanner : { pickup: 0, standard: 0 };
+    var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0);
+    var pbNote = pb.estimated ? ' <span style="font-size:10.5px;color:#8b93b8">(배너별 누적은 남아 있는 최근 기록 기준)</span>' : '';
+    var tabs = [['all', '전체'], ['pickup', '⭐ 픽업'], ['standard', '🌌 상시']].map(function (t) {
+      return '<button class="chip ' + (pullLogTab === t[0] ? 'is-on' : '') + '" data-pltab="' + t[0] + '">' + t[1] + '</button>';
+    }).join('');
+
+    var hist = (state.history || []).slice().reverse().filter(function (h) {
+      return pullLogTab === 'all' || (h.b || 'pickup') === pullLogTab;
+    });
+    var shown = hist.slice(0, 150);
+    var rows = shown.map(function (h) {
+      var card = E.BY_ID[h.id];
+      var name = card ? card.name : h.id;
+      var isS = h.g === 'SSS+';
+      var hasP = h.p != null || h.s != null;
+      var c = isS ? Math.max(1, Number(h.s) || Number(h.p) || 1) : Number(h.p) || 0;
+      return '<div class="plog-row ' + gradeClass(h.g) + (isS ? ' is-sss' : '') + '">' +
+        '<span class="pl-i">#' + fmt(h.i) + '</span>' +
+        '<span class="pl-b">' + bannerTag(h.b) + '</span>' +
+        '<span class="pl-g" style="--g:' + (META[h.g] ? META[h.g].color : '#8b7dff') + '">' + h.g + '</span>' +
+        '<span class="pl-n" title="' + String(name).replace(/"/g, '&quot;') + '">' + name + (h.f ? ' <em>★</em>' : '') + '</span>' +
+        '<span class="pl-c">' + (isS ? '🎉 ' + c + '뽑 만에 획득' : (hasP ? c + '뽑째' : '—')) + '</span>' +
+        '<span class="pl-t">' + fmtWhen(h.t) + '</span>' +
+      '</div>';
+    }).join('');
+
+    var sssRows = (state.sssPlus || []).slice().reverse().filter(function (e) {
+      return pullLogTab === 'all' || (e.banner || 'pickup') === pullLogTab;
+    }).slice(0, 40).map(function (e) {
+      return '<div class="plog-row is-sss sss">' +
+        '<span class="pl-i">#' + fmt(e.index) + '</span>' +
+        '<span class="pl-b">' + bannerTag(e.banner) + '</span>' +
+        '<span class="pl-n">' + (e.name || e.id) + '</span>' +
+        '<span class="pl-c">' + (e.featured ? '픽업' : (e.banner === 'standard' ? '상시' : '픽뚫')) + (e.guaranteed ? ' · 확천' : '') + '</span>' +
+        '<span class="pl-c sss-c">🎉 ' + (e.cycle || 0) + '뽑 만에</span>' +
+        '<span class="pl-t">' + fmtWhen(e.t) + '</span>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<p class="sub-h">📊 뽑기 횟수 · 내 스택</p>' +
+      '<div class="plog-stack">' +
+        '<div class="plog-card">' +
+          '<div class="plc-head"><b>⭐ 픽업 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityP) + '</b>뽑째</span></div>' +
+          '<div class="plc-bar"><i style="width:' + Math.min(100, (pityP / hardP) * 100).toFixed(1) + '%"></i></div>' +
+          '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + (rateP >= 100 ? '100%' : rateP.toFixed(1) + '%') + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
+            (state.guaranteed ? ' · <b class="plc-guar">✨ 확천 상태 (다음 SSS+ 100% 픽업)</b>' : '') + '</p>' +
+        '</div>' +
+        '<div class="plog-card">' +
+          '<div class="plc-head"><b>🌌 상시 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityS) + '</b>뽑째</span></div>' +
+          '<div class="plc-bar std"><i style="width:' + Math.min(100, (pityS / hardS) * 100).toFixed(1) + '%"></i></div>' +
+          '<p class="plc-note">누적 <b>' + fmt(cntS) + '뽑</b> · 다음 SSS+ 확률 <b>' + (rateS >= 100 ? '100%' : rateS.toFixed(1) + '%') + '</b> · 최대 <b>' + hardS + '뽑</b> 확정' +
+            (!state.stdGotFirstSssPlus ? ' · 🌱 초보 50뽑' : '') + '</p>' +
+        '</div>' +
+      '</div>' +
+      '<p class="rate-note">누적 총 <b>' + fmt(state.totalPulls || 0) + '뽑</b> — ⭐ 픽업 <b>' + fmt(cntP) + '뽑</b> · 🌌 상시 <b>' + fmt(cntS) + '뽑</b>' + pbNote +
+        ' · SSS+ <b>' + (state.sssPlus || []).length + '회</b><br>지난 SSS+ 이후 몇 뽑을 쌓았는지는 위 카드에서, 회차별 결과는 아래 기록에서 확인하세요.</p>' +
+      '<div class="plog-tabs">' + tabs + '</div>' +
+      '<p class="sub-h">🕘 회차별 기록 <span style="font-size:11px;color:#8b93b8">(최근 ' + shown.length + '뽑' + (hist.length > shown.length ? ' / 전체 ' + fmt(hist.length) + '뽑' : '') + ')</span></p>' +
+      '<div class="plog-list">' + (rows || '<p class="empty">아직 뽑기 기록이 없어요. 1회 뽑기로 시작해 보세요.</p>') + '</div>' +
+      (sssRows ? '<p class="sub-h" style="margin-top:16px">✨ SSS+ 획득 내역</p><div class="plog-list">' + sssRows + '</div>' : '');
+
+    Array.prototype.forEach.call(body.querySelectorAll('[data-pltab]'), function (b) {
+      b.addEventListener('click', function () { pullLogTab = b.dataset.pltab; renderPullLog(body); });
+    });
+  }
+
+  /* ── 🏅 업적 (밸런스 보상 · state.claimedAchievements 에 수령 기록) ───── */
+  var ACH_DEFS = [
+    { id: 'pull1', grp: '뽑기', ic: '🎫', name: '첫 뽑기', desc: '뽑기를 1번 진행', goal: 1, gems: 30, key: 'pulls' },
+    { id: 'pull50', grp: '뽑기', ic: '📜', name: '50뽑 돌파', desc: '누적 50뽑 진행', goal: 50, gems: 60, key: 'pulls' },
+    { id: 'pull160', grp: '뽑기', ic: '📚', name: '160뽑 돌파', desc: '누적 160뽑 진행 (천장 한 번분)', goal: 160, gems: 100, key: 'pulls' },
+    { id: 'sssp1', grp: '뽑기', ic: '✨', name: '첫 SSS+', desc: 'SSS+ 카드 1장 획득', goal: 1, gems: 80, key: 'sssPlus' },
+    { id: 'col15', grp: '수집·성장', ic: '📖', name: '도감 15종', desc: '서로 다른 카드 15종 모으기', goal: 15, gems: 40, key: 'collection' },
+    { id: 'col35', grp: '수집·성장', ic: '🗂️', name: '도감 35종', desc: '서로 다른 카드 35종 모으기', goal: 35, gems: 70, key: 'collection' },
+    { id: 'col60', grp: '수집·성장', ic: '🏛️', name: '도감 60종', desc: '서로 다른 카드 60종 모으기', goal: 60, gems: 120, key: 'collection' },
+    { id: 'enh1', grp: '수집·성장', ic: '⚡', name: '첫 카드 강화', desc: '카드 강화 +1 달성', goal: 1, gems: 30, key: 'enhMax' },
+    { id: 'enh5', grp: '수집·성장', ic: '🔧', name: '강화 +5', desc: '카드 1장을 +5강으로', goal: 5, gems: 50, key: 'enhMax' },
+    { id: 'enh10', grp: '수집·성장', ic: '🌟', name: '+10 풀강', desc: '카드 1장을 최대 +10강으로', goal: 10, gems: 90, key: 'enhMax' },
+    { id: 'dis1', grp: '수집·성장', ic: '♻️', name: '첫 카드 분해', desc: '카드를 1장 분해하기', goal: 1, gems: 30, key: 'dismantled' },
+    { id: 'battle1', grp: '돈 벌기', ic: '⚔️', name: '카드 배틀 첫 승', desc: '⚔️ 카드 배틀에서 1승', goal: 1, gems: 40, key: 'battleWins' },
+    { id: 'onecard1', grp: '돈 벌기', ic: '🃏', name: '원카드 첫 승', desc: '🃏 원카드에서 1승', goal: 1, gems: 40, key: 'onecardWins' },
+    { id: 'holdem1', grp: '돈 벌기', ic: '♠️', name: '텍사스 홀덤 첫 승', desc: '♠️ 텍사스 홀덤에서 1승', goal: 1, gems: 40, key: 'holdemWins' },
+    { id: 'seotda1', grp: '돈 벌기', ic: '🎴', name: '섯다 첫 승', desc: '🎴 섯다에서 1승', goal: 1, gems: 40, key: 'seotdaWins' },
+    { id: 'all4', grp: '돈 벌기', ic: '👑', name: '4종 게임 마스터', desc: '배틀 · 원카드 · 홀덤 · 섯다 모두 1승 이상', goal: 4, gems: 120, key: 'gamesWon' },
+    { id: 'friend1', grp: '소셜', ic: '👥', name: '첫 친구', desc: '친구를 1명 등록', goal: 1, gems: 30, key: 'friends' },
+    { id: 'rep1', grp: '소셜', ic: '🏅', name: '대표 자랑 카드', desc: '대표 자랑 카드를 직접 설정', goal: 1, gems: 30, key: 'repSet' }
+  ];
+  var ACH_GROUPS = ['뽑기', '수집·성장', '돈 벌기', '소셜'];
+
+  function ensureAchState() {
+    if (!state) return;
+    if (!state.claimedAchievements || typeof state.claimedAchievements !== 'object' || Array.isArray(state.claimedAchievements)) state.claimedAchievements = {};
+    /* (구버전 키 마이그레이션) achievementsClaimed → claimedAchievements */
+    if (state.achievementsClaimed && typeof state.achievementsClaimed === 'object' && !Array.isArray(state.achievementsClaimed)) {
+      Object.keys(state.achievementsClaimed).forEach(function (k) {
+        if (!state.claimedAchievements[k]) state.claimedAchievements[k] = state.achievementsClaimed[k];
+      });
+      delete state.achievementsClaimed;
+    }
+    var a = state.achievementStats;
+    if (!a || typeof a !== 'object' || Array.isArray(a)) a = state.achievementStats = {};
+    ['dismantled', 'representativeSet'].forEach(function (k) {
+      a[k] = Math.max(0, Math.floor(Number(a[k]) || 0));
+    });
+  }
+  function achievementStats() {
+    ensureAchState();
+    var s = E.computeStats(state);
+    var enhMax = 0;
+    Object.keys(state.enhances || {}).forEach(function (id) {
+      enhMax = Math.max(enhMax, Number(state.enhances[id]) || 0);
+    });
+    var bs = state.battleStats || {}, os = state.onecardStats || {}, hs = state.holdemStats || {}, sd = state.seotdaStats || {};
+    var A = state.achievementStats || {};
+    var battleWins = Number(bs.wins) || 0, ocW = Number(os.wins) || 0, hmW = Number(hs.wins) || 0, sdW = Number(sd.wins) || 0;
+    var friends = (typeof social !== 'undefined' && social && social.friends) ? Object.keys(social.friends).length : 0;
+    return {
+      pulls: Number(state.totalPulls) || 0,
+      sssPlus: s.sssPlusCount,
+      collection: s.ownedCount,
+      enhMax: enhMax,
+      dismantled: Number(A.dismantled) || 0,
+      battleWins: battleWins,
+      onecardWins: ocW,
+      holdemWins: hmW,
+      seotdaWins: sdW,
+      gamesWon: (battleWins > 0 ? 1 : 0) + (ocW > 0 ? 1 : 0) + (hmW > 0 ? 1 : 0) + (sdW > 0 ? 1 : 0),
+      friends: friends,
+      repSet: state.representative ? 1 : (Number(A.representativeSet) || 0)
+    };
+  }
+  function achState(def, stats) {
+    ensureAchState();
+    var st = stats || achievementStats();
+    var cur = Math.max(0, Number(st[def.key]) || 0);
+    return {
+      cur: Math.min(def.goal, cur),
+      done: cur >= def.goal,
+      claimed: !!state.claimedAchievements[def.id]
+    };
+  }
+  function achClaimable() {
+    if (!auth.user || !state) return 0;
+    var st = achievementStats();
+    var n = 0;
+    ACH_DEFS.forEach(function (d) {
+      var r = achState(d, st);
+      if (r.done && !r.claimed) n += 1;
+    });
+    return n;
+  }
+  function updateAchDot() {
+    var el = $('#achDot');
+    if (!el) return;
+    var n = achClaimable();
+    el.hidden = !n;
+    el.textContent = n > 9 ? '9+' : String(n);
+    el.title = n ? n + '개 업적 보상을 받을 수 있어요' : '';
+  }
+  function claimAchievement(id) {
+    var def = null;
+    ACH_DEFS.forEach(function (d) { if (d.id === id) def = d; });
+    if (!def) return;
+    var r = achState(def);
+    if (!r.done) { toast('아직 달성하지 못한 업적이에요', 'warn'); return; }
+    if (r.claimed) { toast('이미 보상을 받았어요', 'info'); return; }
+    ensureAchState();
+    state.claimedAchievements[id] = Date.now();
+    state.gems = Math.max(0, (Number(state.gems) || 0) + def.gems);
+    state.updatedAt = Date.now();
+    saveState({ immediate: true });
+    if (window.Sound) window.Sound.ui('on');
+    logActivity('ach', '🏅 업적 달성 — ' + def.name + ' · 💎 +' + fmt(def.gems), { ach: def.id, gems: def.gems });
+    toast('🏅 업적 보상 💎 +' + fmt(def.gems) + ' 지급!', 'gold');
+    renderStatus();
+    if (currentModal && currentModal.id === 'ach') refreshModal();
+  }
+  function renderAchievements(body) {
+    var st = achievementStats();
+    var doneAll = 0, claimedAll = 0;
+    ACH_DEFS.forEach(function (d) { var r = achState(d, st); if (r.done) doneAll++; if (r.claimed) claimedAll++; });
+    var html = ACH_GROUPS.map(function (g) {
+      var list = ACH_DEFS.filter(function (d) { return d.grp === g; });
+      var done = list.filter(function (d) { return achState(d, st).done; }).length;
+      return '<div class="ach-sec">' +
+        '<h3 class="ach-sec-head">' + g + ' <span>' + done + ' / ' + list.length + '</span></h3>' +
+        list.map(function (d) {
+          var r = achState(d, st);
+          var pct = Math.min(100, Math.round((r.cur / d.goal) * 100));
+          return '<div class="ach-row' + (r.done ? ' is-done' : '') + (r.claimed ? ' is-claimed' : '') + '">' +
+            '<span class="ach-ic">' + d.ic + '</span>' +
+            '<span class="ach-tx"><b>' + d.name + '</b><i>' + d.desc + '</i>' +
+              '<span class="ach-bar"><i style="width:' + pct + '%"></i></span></span>' +
+            '<span class="ach-prog">' + fmt(r.cur) + ' / ' + fmt(d.goal) + '</span>' +
+            (r.claimed
+              ? '<span class="ach-claimed">✓ 받음</span>'
+              : (r.done
+                ? '<button class="ach-claim" type="button" data-ach="' + d.id + '">🎁 +' + d.gems + '💎</button>'
+                : '<span class="ach-gems">+' + d.gems + '💎</span>')) +
+          '</div>';
+        }).join('') +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<p class="rate-note">업적을 달성하면 <b>💎 보석</b>을 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (과하지 않게 <b>+30💎 ~ +120💎</b> 선으로 책정)</p>' +
+      '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + achClaimable() + '</b>개</span></div>' +
+      html;
+
+    Array.prototype.forEach.call(body.querySelectorAll('[data-ach]'), function (b) {
+      b.addEventListener('click', function () { claimAchievement(b.dataset.ach); });
+    });
   }
 
   /* 도감 */
@@ -1940,6 +2158,8 @@
           logActivity('rep', '★ 대표 아이템을 자동 선택(최고 등급)으로 되돌림', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
         } else {
           state.representative = id;
+          ensureAchState();
+          state.achievementStats.representativeSet = 1;
           toast('★ ' + E.BY_ID[id].name + ' — 대표 아이템으로 설정했어요!', 'gold');
           logActivity('rep', '★ 대표 아이템을 ' + E.BY_ID[id].grade + ' ' + E.BY_ID[id].name + '으로 변경', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
         }
@@ -2109,6 +2329,8 @@
     }
     if (state.representative === id && !state.owned[id]) state.representative = null;
     state.gems = (state.gems || 0) + gems;
+    ensureAchState();
+    state.achievementStats.dismantled = Math.max(0, Math.floor(Number(state.achievementStats.dismantled) || 0)) + n;
     state.updatedAt = Date.now();
     return gems;
   }
@@ -2452,14 +2674,20 @@
         '<div class="stat"><i>픽업 획득</i><b>' + s.pickupCount + '</b><small>확천 ' + s.guaranteedCount + ' 포함</small></div>' +
         '<div class="stat"><i>픽뚫</i><b>' + s.offrateCount + '</b><small>회</small></div>' +
         '<div class="stat"><i>최단 / 최장</i><b>' + (s.sssPlusCount ? s.bestCycle + ' / ' + s.worstCycle : '—') + '</b><small>뽑</small></div>' +
-        '<div class="stat"><i>80천장 발동</i><b>' + s.pityCount + '</b><small>회</small></div>' +
+        '<div class="stat"><i>160뽑 확정 발동</i><b>' + s.pityCount + '</b><small>회</small></div>' +
         '<div class="stat"><i>도감</i><b>' + s.ownedCount + ' / ' + s.totalCards + '</b><small>(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></div>' +
       '</div>' +
+      '<div id="statsPullLog"></div>' +
       '<div class="grade-bars">' + bars + '</div>' +
       '<div class="hist"><h3>SSS+ 획득 내역</h3><div class="hist-list">' + histRows + '</div></div>' +
       '<div class="actions-row">' +
         '<button class="ghost-btn" id="btnResetAll">기록 · 재화 초기화</button>' +
       '</div>';
+
+    /* 📊 뽑기 횟수 — 총/배너별 누적 · 현재 마지막 SSS+ 이후 스택 · SSS+ 몇 뽑 만에 */
+    var plBox = $('#statsPullLog', body);
+    if (plBox) renderPullLog(plBox);
+
 
     $('#btnResetAll', body).addEventListener('click', function () {
       if (!window.confirm('뽑기 기록, 재화, 도감을 모두 초기화할까요? (업로드한 카드 이미지는 유지됩니다)')) return;
@@ -2601,11 +2829,11 @@
    *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
    *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
    * ================================================================== */
-  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', holdem: '홀덤', seotda: '섯다', money: '재화', social: '소셜', mail: '우편', card: '카드' };
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', holdem: '홀덤', seotda: '섯다', money: '재화', social: '소셜', mail: '우편', card: '카드', ach: '업적' };
   var ACT_KIND_OF = {
     login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard', holdem: 'holdem', seotda: 'seotda',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
-    brag: 'social', reaction: 'social', skin: 'social',
+    brag: 'social', reaction: 'social', skin: 'social', ach: 'ach',
     mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail',
     enhance: 'card', dismantle: 'card'
   };
@@ -2614,7 +2842,7 @@
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
     brag: '자랑', reaction: '리액션', skin: '스킨 변경',
     mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음',
-    enhance: '카드 강화', dismantle: '카드 분해'
+    enhance: '카드 강화', dismantle: '카드 분해', ach: '업적'
   };
   var actState = {
     tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
@@ -2728,7 +2956,7 @@
     var bits = [];
     if (r.type === 'pull') {
       if (d.count) bits.push((d.banner === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' ' + d.count + '회');
-      if (d.pity != null) bits.push('천장 ' + d.pity + '/80');
+      if (d.pity != null) bits.push('천장 ' + d.pity + '/160');
       if (d.stdPity != null) bits.push('상시 천장 ' + d.stdPity);
       if (d.guaranteed) bits.push('✨ 확천');
       if (d.sssp) bits.push('SSS+ ' + d.sssp + '장');
@@ -3085,8 +3313,8 @@
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
             '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
-            '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/80</b></div>' +
-            '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? '80' : '50') + '</b></div>' +
+            '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/160</b></div>' +
+            '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? '160' : '50') + '</b></div>' +
             '<div class="ps"><i>🎫 픽업 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
             '<div class="ps"><i>🌌 상시 티켓</i><b>' + fmt(state.stdTickets || 0) + '</b></div>' +
             '<div class="ps"><i>💎 보석</i><b>' + fmt(state.gems) + '</b></div>' +
@@ -3170,6 +3398,7 @@
       social.loaded = true;
       social.loading = null;
       updateFriendDot();
+      updateAchDot();   // 👥 첫 친구 업적 배지 갱신
       return social;
     });
     return social.loading;
@@ -3380,7 +3609,7 @@
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
             '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
-            '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/80</b></div>' +
+            '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/160</b></div>' +
           '</div>' +
           '<div class="p-grades">' + gradeSummaryHTML(fst) + '</div>' +
         '</div>' +
@@ -4243,6 +4472,7 @@
       reward: Math.max(0, Math.floor(Number(info.reward) || 0)),
       ts: Date.now()
     };
+    /* 🏅 업적 — 배틀·원카드·홀덤·섯다 승리는 위 전적(st.wins)으로 바로 집계 */
     saveState({ immediate: true });
     return st;
   }
@@ -5413,6 +5643,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎯 80뽑 소프트 피티 · 160뽑 확정 · 📊 뽑기 횟수 · 🏅 업적',
+      items: [
+        { title: '🎯 천장 규칙 개편 — 80뽑 소프트 피티 + 160뽑 확정', text: '기존 80뽑 SSS+ 확정을 삭제 · 1~73뽑은 기본 확률(0.30%) · 74뽑째부터 SSS+ 확률이 올라가 80뽑 약 7.5% · 100뽑 약 28% · 140뽑 약 69% · 159뽑 약 88% · 160뽑째는 무조건 100% 확정 · 소프트 피티 구간에 들어가면 평균 84뽑 · 대부분 80~95뽑 사이에 나오지만 100%는 아니어서 운이 정말 나쁘면 80·100·140뽑을 넘길 수 있어요 · 50:50 픽뚫 · 픽뚫 후 확천 규칙과 그대로 호환 · ? 확률표 안내 문구도 새 규칙으로 갱신' },
+        { title: '💢 메인 화면 천장 게이지 삭제', text: '메인 뽑기 화면의 천장 카운터(천장까지 N뽑 · 프로그레스 바 · 확률 표시)를 모두 제거하고 「천장 규칙」 안내 카드만 남겼어요 · 내 스택(몇 뽑째)은 📊 기록 모달의 뽑기 횟수에서 확인' },
+        { title: '📊 뽑기 기록에 뽑기 횟수 표시', text: '📊 기록(내 스택) 모달에 총 누적 뽑기 횟수와 ⭐ 픽업 / 🌌 상시 배너별 누적 뽑기 횟수 · 현재 마지막 SSS+ 이후 진행 뽑기 수(픽업·상시 각각 + 다음 SSS+ 확률) · 획득한 각 SSS+가 몇 뽑 만에 나왔는지(예: 🎉 84뽑 만에 획득)를 한눈에 · 회차별 뽑기 기록은 최근 150뽑까지 확인' },
+        { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음)' }
+      ],
+    },
+    {
+      tag: '이전 업데이트',
       title: '🎨 섯다 카드 스킨 · 📋 패치노트 컴팩트 스크롤 · 🌌 상시(픽뚫) 풀 정리',
       items: [
         { title: '🎨 섯다 카드 스킨', text: '🎴 섯다 로비·게임 테이블 상단 🎨 카드 스킨 버튼 — 내가 뽑은 카드(영상 제외)로 화투패 앞면·뒷면 배경 꾸미기 · 월 숫자·光/띠 배지 가독성 유지 · AI는 랜덤 스킨 · 온라인 방에서 상대 스킨도 카드 뒷면·공개 패에 표시' },
@@ -6353,6 +6593,11 @@
   function bind() {
     $('#btnPull1').addEventListener('click', function () { doPull(1); });
     $('#btnPull10').addEventListener('click', function () { doPull(10); });
+    var pullLogBtn = $('#btnPullLog');
+    if (pullLogBtn) pullLogBtn.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      openModal('stats', '📊 뽑기 기록 · 통계', renderStats);
+    });
     $('#tabPickup').addEventListener('click', function () { setBanner('pickup'); });
     $('#tabStandard').addEventListener('click', function () { setBanner('standard'); });
     $('#btnCharge').addEventListener('click', function () {
@@ -6423,6 +6668,7 @@
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
         else if (id === 'collection') openModal('collection', '📖 도감 · 보유 현황', renderCollection);
         else if (id === 'stats') openModal('stats', '📊 뽑기 기록 · 통계', renderStats);
+        else if (id === 'ach') openModal('ach', '🏅 업적', renderAchievements);
         else if (id === 'profile') openModal('profile', '👤 내 프로필', renderProfile);
         else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
@@ -6530,7 +6776,7 @@
       if (r.error) break;
       sincePickup += 1;
       if (r.cycle > maxCycle) maxCycle = r.cycle;
-      if (r.cycle > 80) fails.push('pity>' + r.cycle);
+      if (r.cycle > (r.banner === 'standard' ? 160 : 160)) fails.push('pity>' + r.cycle);
       if (r.grade === 'SSS+') {
         if (offratePending && !r.featured) fails.push('guarantee-fail@' + r.index);
         if (r.featured) {
@@ -6619,6 +6865,7 @@
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
     state = E.normalize(st);
+    ensureAchState();
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
     codesCache = null;
@@ -6663,9 +6910,24 @@
     {
       sel: '.banner-tabs',
       title: '🌌 상시 뽑기 · ⭐ 픽업 뽑기',
-      html: '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>.<br>' +
-            '⭐ 픽업은 <b>80뽑 천장 · 50:50 픽뚫 · 160뽑 확천</b>으로 한정 캐릭터를 노려요.<br>' +
+      html: '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
+            '⭐ 픽업은 <b>80뽑부터 확률 UP(약 8%) · 50:50 픽뚫 · 최대 160뽑 확정</b>으로 한정 캐릭터를 노려요. 80뽑은 확정이 아니라 운이 나쁘면 80뽑을 넘길 수도 있어요.<br>' +
+            '몇 뽑째인지는 <b>📊 기록</b>에서 확인하고, 업적은 <b>🏅 업적</b>에서 💎 보상을 받아요.<br>' +
             'SSS+가 걸리면 <b>0초부터 황금·무지개 전조</b>가 올라오고, <b>9초 터치 오픈</b>을 눌러 카드 뒷면을 직접 까요!'
+    },
+    {
+      sel: '#btnStatsNav',
+      title: '📊 기록 — 누적 뽑기 횟수 · 몇 뽑째 · SSS+ 몇 뽑 만에',
+      html: '메인 화면의 <b>천장 게이지 바는 삭제</b>되고, 내 스택은 <b>📊 기록·통계</b>에서 보여드려요.<br>' +
+            '· <b>총 누적 뽑기 횟수</b> + <b>⭐ 픽업 / 🌌 상시 별 누적 뽑기 횟수</b><br>' +
+            '· <b>현재 마지막 SSS+ 이후 몇 뽑째</b>인지 + 다음 SSS+ 확률<br>' +
+            '· <b>획득한 SSS+ 마다 몇 뽑 만에 나왔는지</b> — <b>🎉 84뽑 만에 획득!</b> 처럼 한눈에'
+    },
+    {
+      sel: '#btnAchNav',
+      title: '🏅 업적 — 달성하고 💎 받기',
+      html: '뽑기 · 수집·성장 · 돈 벌기 · 소셜 <b>18개 업적</b>(첫 뽑기 · 50뽑 · 160뽑 · 첫 SSS+ · 도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해 · 게임별 첫 승 · 첫 친구 등)을 달성하면 <b>💎 +30 ~ +120</b> 보석을 받아요.<br>' +
+            '받을 수 있는 업적이 있으면 메뉴 <b>🏅 업적</b>에 <b>금색 숫자 배지</b>가 떠요. <b>🎁 받기</b>를 누르면 즉시 지급 + 계정 저장 + 활동 로그 기록!'
     },
     {
       sel: '#btnEarn',

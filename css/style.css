@@ -192,6 +192,13 @@ img { display: block; max-width: 100%; }
 .pity-bar.rising .pity-fill { box-shadow: 0 0 22px rgba(255,209,102,.9); }
 
 .badge-row { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+/* ── 천장 규칙 카드 (게이지 삭제 · 스택은 📊 기록에서) ─────────────────── */
+.stack-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stack-note { margin: 7px 0 0; font-size: 11.5px; line-height: 1.45; color: #b9c2e6; }
+.mini-btn.pullog {
+  border-color: rgba(160,175,255,.34); color: #cfd5f5; background: rgba(139,125,255,.12);
+  white-space: nowrap;
+}
 .badge {
   padding: 6px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
   border: 1px solid var(--line); color: var(--muted); background: rgba(255,255,255,.03);
@@ -578,6 +585,7 @@ img { display: block; max-width: 100%; }
 .soft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; margin-top: 10px; }
 .soft-grid span { font-family: var(--font-disp); font-size: 10px; text-align: center; padding: 5px 2px; border-radius: 6px; background: rgba(255,255,255,.05); color: #cfd5f5; }
 .soft-grid span.hot { background: rgba(255,111,181,.2); color: #ffd0e8; }
+.soft-grid span.max { background: linear-gradient(135deg, #ffe9a8, #ffd166); color: #2a2205; font-weight: 900; }
 
 /* 도감 */
 .col-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -2866,3 +2874,84 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .cap-bar.is-owner { border-color: rgba(255, 209, 102, .5); background: rgba(255, 209, 102, .08); }
 .cap-bar.is-owner .cbar-track i { background: linear-gradient(90deg, #ffd166, #ff9ecd); }
 .cap-bar.is-owner .cbar-state { color: #ffe0a8; font-weight: 800; }
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  📊 뽑기 기록 · 🏅 업적 (v3.20) — 천장 게이지 대신 📊 기록 모달에서 스택 확인
+ * ==================================================================== */
+.plog-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.plog-card {
+  padding: 11px 12px; border-radius: 12px;
+  border: 1px solid rgba(160,175,255,.2);
+  background: linear-gradient(160deg, rgba(26,31,60,.9), rgba(12,15,30,.92));
+}
+.plc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.plc-head b { font-size: 12.5px; color: #e7ecff; }
+.plc-now { font-size: 11.5px; color: #9aa3c7; }
+.plc-now b { font-family: var(--font-disp); font-size: 19px; color: #fff; }
+.plc-bar { height: 8px; margin: 8px 0 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.plc-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #7b6cff, #c061ff 55%, #ffd166); transition: width .4s; }
+.plc-bar.std i { background: linear-gradient(90deg, #5a7bff, #7ad3ff 60%, #b6f0d1); }
+.plc-note { margin: 0; font-size: 11px; line-height: 1.5; color: #aab3d6; }
+.plc-note b { color: #e9eeff; }
+.plc-guar { color: #ffd166 !important; }
+.plog-tabs { display: flex; gap: 6px; margin: 10px 0 4px; flex-wrap: wrap; }
+.plog-list { display: flex; flex-direction: column; gap: 3px; max-height: 320px; overflow: auto; padding-right: 2px; }
+.plog-row {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 8px;
+  font-size: 11px; color: #cfd5f5; background: rgba(255,255,255,.028);
+  border: 1px solid rgba(255,255,255,.05);
+}
+.plog-row.is-sss { border-color: rgba(255,209,102,.34); background: linear-gradient(90deg, rgba(255,209,102,.12), rgba(255,111,181,.06)); }
+.plog-row .pl-i { font-family: var(--font-disp); font-size: 10px; color: #7d86ad; min-width: 44px; }
+.plog-row .pl-b { font-size: 10px; color: #9aa3c7; min-width: 48px; }
+.plog-row .pl-g {
+  font-size: 9.5px; font-weight: 900; color: var(--g, #8b7dff);
+  border: 1px solid color-mix(in srgb, var(--g, #8b7dff) 45%, transparent);
+  border-radius: 5px; padding: 0 4px; min-width: 32px; text-align: center;
+}
+.plog-row .pl-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #edf1ff; }
+.plog-row .pl-n em { font-style: normal; color: #ffd166; }
+.plog-row .pl-c { font-size: 10px; color: #a9b2d4; white-space: nowrap; }
+.plog-row.is-sss .pl-c { color: #ffe6a6; font-weight: 700; }
+.plog-row .pl-t { font-size: 9.5px; color: #6d759b; min-width: 62px; text-align: right; }
+.plog-row.sss .pl-c.sss-c { color: #ffd166; font-weight: 900; }
+
+.ach-sum {
+  display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px;
+  padding: 9px 11px; border-radius: 10px;
+  border: 1px solid rgba(160,175,255,.18); background: rgba(139,125,255,.08);
+  font-size: 11.5px; color: #b9c2e6;
+}
+.ach-sum b { color: #fff; font-family: var(--font-disp); }
+.ach-sec { margin-bottom: 14px; }
+.ach-sec-head {
+  margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #dfe4ff; letter-spacing: .02em;
+}
+.ach-sec-head span { margin-left: 6px; font-size: 11px; color: #8b93b8; font-weight: 600; }
+.ach-row {
+  display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); margin-bottom: 5px;
+}
+.ach-row.is-done { border-color: rgba(255,209,102,.32); background: rgba(255,209,102,.07); }
+.ach-row.is-claimed { opacity: .62; }
+.ach-ic { font-size: 18px; width: 22px; text-align: center; }
+.ach-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ach-tx b { font-size: 12px; color: #edf1ff; }
+.ach-tx i { font-style: normal; font-size: 10.5px; color: #8b93b8; }
+.ach-bar { display: block; height: 4px; margin-top: 4px; border-radius: 3px; background: rgba(255,255,255,.09); overflow: hidden; }
+.ach-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #7b6cff, #ffd166); }
+.ach-prog { font-size: 10.5px; color: #a9b2d4; font-family: var(--font-disp); white-space: nowrap; }
+.ach-gems { font-size: 11px; color: #8b93b8; white-space: nowrap; }
+.ach-claimed { font-size: 10.5px; color: #8ef0bb; white-space: nowrap; }
+.ach-claim {
+  padding: 6px 10px; border-radius: 8px; border: 1px solid #ffd166;
+  background: linear-gradient(135deg, #ffe9a8, #ffd166); color: #2a2205;
+  font-size: 11px; font-weight: 900; white-space: nowrap;
+}
+.ach-claim:hover { filter: brightness(1.06); }
+@media (max-width: 560px) {
+  .plog-row .pl-t { display: none; }
+  .plog-row .pl-b { min-width: 40px; }
+  .ach-row { padding: 7px 8px; }
+  .ach-tx b { font-size: 11.5px; }
+}

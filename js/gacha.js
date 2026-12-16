@@ -1,9 +1,10 @@
 /* =============================================================================
  *  js/gacha.js  ·  뽑기 엔진 (UI와 분리된 순수 로직)
  * -----------------------------------------------------------------------------
- *  · 80뽑 천장(반천장) : 80회째 SSS+ 확정
- *  · 50% 픽뚫         : SSS+ 등장 시 50% 픽업 / 50% 상시(픽뚫)
- *  · 160뽑 확천        : 픽뚫 1회 → 다음 SSS+ 100% 픽업 (최대 160뽑)
+ *  · 소프트 천장       : 74뽑째부터 SSS+ 확률 상승 (80뽑 ~8% → 100뽑 ~28% → 159뽑 ~89%) — 100%가 아님
+ *  · 160뽑 확정 천장   : 하드 천장은 160회째 — 운이 나쁘면 80~159뽑까지도 SSS+ 없이 갈 수 있음
+ *  · 50% 픽뚫         : SSS+ 등장 시 50% 픽업 / 50% 상시(픽뚫) → 픽뚫 시 다음 SSS+ 100% 픽업
+ *  · 최대 스택 160뽑   : 픽뚫 스택(확천)까지 합쳐 최악의 경우 160뽑 안에 픽업 SSS+ 확보
  *  · SSS+ 획득 시 천장 카운터 리셋, 픽업 획득 시 확천 상태도 리셋
  * ========================================================================== */
 (function (global) {
@@ -97,19 +98,31 @@
 
   /* ── 확률 계산 ───────────────────────────────────────────────────────── */
 
-  /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%) — hard 생략 시 80뽑 기준 */
+  /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%)
+   *  · 기본 0.6% → 74뽑째부터 상승(80뽑 ~8% · 100뽑 ~28% · 140뽑 ~69%) → 159뽑 ~89% → 160뽑 100%
+   *  · 상시 초보(50뽑) 천장은 기존처럼 42뽑째부터 직선 상승(+4%p) 후 50뽑 확정
+   */
   function sssPlusRate(pity, hard) {
     hard = hard || CFG.hardPity;
-    var softStart = Math.max(1, hard - (CFG.hardPity - CFG.softPityStart));   // 80→72, 50→42
-    if (pity + 1 >= hard) return 100;                     // 천장 도달 = 확정
-    if (pity >= softStart) {                              // 소프트 천장
-      var steps = pity - softStart + 1;
-      return Math.min(99, BASE['SSS+'] + CFG.softPityStep * steps);
+    if (pity + 1 >= hard) return 100;                     // 하드 천장 도달 = 확정
+    var base = BASE['SSS+'];
+    if (hard < CFG.hardPity) {                            // 🌱 상시 초보 50뽑 천장 (기존 규칙 유지)
+      var s0 = Math.max(1, hard - 8);                     // 50 → 42
+      if (pity >= s0) return Math.min(99, base + (CFG.softPityStep || 4) * (pity - s0 + 1));
+      return base;
     }
-    return BASE['SSS+'];
+    var softStart = Math.max(1, CFG.softPityStart || 74); // 74회째부터
+    var pullNo = pity + 1;
+    if (pullNo < softStart) return base;
+    var span = Math.max(1, hard - softStart + 1);         // 74~160 = 87구간
+    var t = Math.min(1, (pullNo - softStart + 1) / span);
+    var cap = (CFG.softPityCap != null ? CFG.softPityCap : 89);
+    var k = (CFG.softPityCurve != null ? CFG.softPityCurve : 1.0);
+    var p = base + (cap - base) * Math.pow(t, k);
+    return Math.max(base, Math.min(cap, p));
   }
 
-  /** 상시 배너 천장: 첫 SSS+ 획득 전에는 50뽑, 이후 80뽑 */
+  /** 상시 배너 천장: 첫 SSS+ 획득 전에는 50뽑, 이후 160뽑 */
   function stdHardPity(state) {
     return (!state || state.stdGotFirstSssPlus) ? CFG.hardPity : (CFG.stdPityBeginner || 50);
   }
@@ -163,6 +176,7 @@
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
       onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
       charges: 0,              // 무료 충전 횟수
+      pullByBanner: { pickup: 0, standard: 0 },  // 배너별 누적 뽑기 횟수 (📜 뽑기 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
         sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
         offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0
@@ -175,6 +189,15 @@
   function normalize(state) {
     var fresh = createState();
     if (!state || typeof state !== 'object') return fresh;
+    /* 배너별 누적 뽑기 수 — 기존 계정은 남아 있는 뽑기 기록(최대 400회)에서 복원하고 추정치로 표시 */
+    if (!state.pullByBanner || typeof state.pullByBanner !== 'object' || Array.isArray(state.pullByBanner)) {
+      var pb = { pickup: 0, standard: 0, estimated: !!state.totalPulls };
+      (Array.isArray(state.history) ? state.history : []).forEach(function (h) {
+        if (h && h.b === 'standard') pb.standard += 1;
+        else pb.pickup += 1;
+      });
+      state.pullByBanner = pb;
+    }
     Object.keys(fresh).forEach(function (k) {
       if (state[k] === undefined) state[k] = fresh[k];
     });
@@ -301,8 +324,11 @@
     if (isStd) state.stdPity = (state.stdPity || 0) + 1;
     else state.pity += 1;
     state.totalPulls += 1;
+    if (!state.pullByBanner || typeof state.pullByBanner !== 'object') state.pullByBanner = { pickup: 0, standard: 0 };
+    if (isStd) state.pullByBanner.standard = (Number(state.pullByBanner.standard) || 0) + 1;
+    else state.pullByBanner.pickup = (Number(state.pullByBanner.pickup) || 0) + 1;
 
-    var hard = isStd ? stdHardPity(state) : CFG.hardPity;    // 상시: 첫 SSS+ 전 50뽑 / 이후 80뽑
+    var hard = isStd ? stdHardPity(state) : CFG.hardPity;    // 상시: 첫 SSS+ 전 50뽑 / 이후 160뽑
     var before = (isStd ? state.stdPity : state.pity) - 1;   // 이번 뽑기 전 누적 천장
     var forcedByPity = before + 1 >= hard;                   // 천장 도달 = 강제
     var grade = forcedByPity ? 'SSS+' : rollGrade(before, rng, hard);
@@ -362,7 +388,7 @@
       guaranteed: !!guaranteedUsed,
       banner: isStd ? 'standard' : 'pickup',
       fromPity: !!forcedByPity,
-      cycle: state.pity,             // 이 SSS+ 까지 걸린 뽑기 수
+      cycle: isStd ? (state.stdPity || 0) : state.pity,   // 이 SSS+ 까지 걸린 뽑기 수 (배너별 스택)
       isNew: prev === 0,
       index: state.totalPulls,
       t: Date.now()
@@ -399,7 +425,11 @@
       else state.pity = 0;           // 픽업 배너 SSS+ 획득 → 픽업 천장 리셋
     }
 
-    state.history.push({ i: result.index, id: card.id, g: grade, f: result.featured, b: result.banner, t: Date.now() });
+    state.history.push({
+      i: result.index, id: card.id, g: grade, f: result.featured, b: result.banner, t: Date.now(),
+      p: grade === 'SSS+' ? result.cycle : (isStd ? (state.stdPity || 0) : state.pity),   // 이 뽑기 시점의 배너 스택(몇 뽑째)
+      s: grade === 'SSS+' ? result.cycle : 0                 // SSS+ 획득 시 몇 뽑 만에 나왔는지
+    });
     if (state.history.length > 400) state.history = state.history.slice(-400);
     state.updatedAt = Date.now();
 
