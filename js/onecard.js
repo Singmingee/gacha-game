@@ -373,6 +373,7 @@
       p.hand.push(c); got++;
     }
     if (p.hand.length > 1) p.declared = false;
+    if (got && window.Sound) window.Sound.uno.draw();
     return got;
   }
   function gBust(g, pi) {
@@ -402,6 +403,21 @@
       gLog(g, (p.human ? '나' : p.name) + ' 승리!');
     } else {
       gLog(g, '게임 종료');
+    }
+    if (window.Sound) window.Sound.uno.result(winner != null && !!g.players[winner].human);
+    if (window.GachaLog) {
+      var w = winner != null ? g.players[winner] : null;
+      var myReward = (w && w.human) ? rewardFor(g.players.length) : 0;
+      var me = g.players[0] || {};
+      window.GachaLog('onecard',
+        '🃏 원카드 ' + g.players.length + '인 ' + (g.online ? '온라인' : 'AI') + ' · ' +
+          (w ? ((w.human ? '나' : w.name) + ' 승리') : '무승부') + (myReward ? ' · 💎 +' + myReward : ''),
+        {
+          mode: g.online ? 'online' : 'ai', players: g.players.length,
+          code: g.online ? ((net() && net().code) || '') : '',
+          won: !!(w && w.human), winner: w ? (w.human ? '나' : w.name) : null,
+          gems: myReward, skin: me.skin || ''
+        });
     }
   }
   function gCanPlay(g, card) {
@@ -461,6 +477,7 @@
     gLog(g, (p.human ? '나' : p.name) + ' → ' + cardName(card) +
       (needsSuit(card) ? ' (' + SUITS[g.activeSuit].name + ')' : '') +
       (atk ? ' · 공격 +' + atk : '') + gInfoCard(card));
+    if (window.Sound) window.Sound.uno.play(card);
 
     if (!p.human && !needsSuit(card) && Math.random() < 0.45) say(g, pi, 'play');
 
@@ -497,6 +514,7 @@
     if (shout) {
       p.declared = true;
       gLog(g, (p.human ? '나' : p.name) + ': 원카드!');
+      if (window.Sound) window.Sound.uno.shout();
     } else {
       gLog(g, (p.human ? '나' : p.name) + ' 원카드 미선언 → 2장');
       gDraw(g, a.pi, 2);
@@ -1493,6 +1511,7 @@
     else if (M.G) {
       M.G.players[0].declared = true;
       gLog(M.G, '나: 원카드! (미리 선언)');
+      if (window.Sound) window.Sound.uno.shout();
       toast('원카드를 외쳤습니다', 'gold');
       if (net().mode === 'host') hostBroadcast();
       renderTable();

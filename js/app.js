@@ -388,6 +388,7 @@
   var STD_LOCK_MSG = '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.';
 
   function setBanner(b) {
+    if (window.Sound) window.Sound.ui('banner');
     curBanner = (b === 'standard') ? 'standard' : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
     var tp = $('#tabPickup'), ts = $('#tabStandard');
@@ -781,6 +782,7 @@
       if (touch) touch.hidden = false;
       var cap = $('#summonCaption');
       if (cap) cap.textContent = sssPlus ? th().readyTitle : th().readyCap;
+      if (window.Sound) window.Sound.summon.ready();
     }
 
     /* 터치/클릭/Space/Enter — 820ms 열림 연출 후 결과로 */
@@ -794,6 +796,7 @@
       if (touch) touch.hidden = true;
       var cap = $('#summonCaption');
       if (cap) cap.textContent = '';
+      if (window.Sound) window.Sound.summon.open();
       clearTimeout(openTimer);
       openTimer = setTimeout(function () { if (finishFn) finishFn(); }, (reduceMotion ? 220 : OPEN_MS) + 60);
     }
@@ -1296,6 +1299,8 @@
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
+      /* 🔊 웅장한 뽑기 BGM — 9초 빌드업 → 클라이맥스 → 터치 대기 루프 */
+      if (window.Sound) window.Sound.summon.start({ sssPlus: sssPlus, theme: theme });
 
       READY_AT = reduce ? 700 : CLIMAX_AT;   // 동작 줄이기 설정이면 바로 터치 대기로
       phase = 'build';
@@ -1328,7 +1333,10 @@
       });
     }
 
-    function skip() { if (finishFn) finishFn(); }
+    function skip() {
+      if (window.Sound) window.Sound.summon.stop(0.45);   // SKIP → BGM 부드럽게 페이드아웃
+      if (finishFn) finishFn();
+    }
 
     window.addEventListener('resize', function () {
       if (running && canvas && canvas.clientWidth) resize();
@@ -1497,6 +1505,7 @@
       banner.textContent = '✦ SSS+ ✦ ' + r.name + (r.isNew ? '  ·  NEW!' : '');
     }
     spawnSoloSparks(34);
+    if (window.Sound) window.Sound.reveal.flip('SSS+');   // 무지개 팡파르 + 반짝이는 차임 코드
     setTimeout(function () { if (soloResults && !soloSuspense()) spawnSoloSparks(18); }, 460);
     var hint = $('#soloHint');
     if (hint) hint.textContent = soloHintText();
@@ -1553,6 +1562,7 @@
 
       banner.classList.add('is-suspense');
       banner.textContent = '… 무언가 깨어나고 있다 …';
+      if (window.Sound) window.Sound.reveal.suspense();   // 두근… 두근… 두근두근! + 상승 톤
       $('#soloHint').textContent = '카드를 탭하면 바로 공개!';
       $('#btnSoloSkip').textContent = n === 1 ? '결과 확인' : '전체 결과 바로 보기 (SKIP)';
       soloSuspenseTimer = setTimeout(function () {
@@ -1566,6 +1576,7 @@
     wrap.classList.remove('pop');
     void wrap.offsetWidth;
     wrap.classList.add('pop');
+    if (window.Sound) window.Sound.reveal.card(r.grade);   // 등급별 카드 공개 차임
     if (r.grade === 'SSS') {
       banner.textContent = 'SSS · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
       banner.classList.add('is-sss');
@@ -1596,6 +1607,7 @@
 
   function finishSolo() {
     if (!soloResults) return;
+    if (window.Sound) window.Sound.ui('open');
     clearTimeout(soloSuspenseTimer);
     soloSuspenseTimer = null;
     soloFlipAt = 0;
@@ -1634,6 +1646,7 @@
   }
 
   function closeResults() {
+    if (window.Sound) { window.Sound.summon.stop(0.5); window.Sound.ui('close'); }
     clearRevealTimers();
     clearTimeout(soloSuspenseTimer);
     soloSuspenseTimer = null;
@@ -1712,6 +1725,7 @@
 
     saveState();
     renderStatus();
+    logPullActivity(results, n, banner);
 
     Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function () {
       showResults(results);
@@ -1740,6 +1754,8 @@
       t: Date.now()
     };
     FB.addBrag(rec).then(function () {
+      logActivity('brag', '🏆 ' + best.grade + ' ' + best.card.name + ' 자랑 피드에 게시',
+        { card: best.card.name, grade: best.grade, featured: !!best.featured });
       bragDone = true;
       btn.textContent = '자랑 완료 ✓';
       brags = null;                 // 피드 캐시 무효화
@@ -1758,6 +1774,7 @@
   var currentModal = null;
 
   function openModal(id, title, render) {
+    if (window.Sound) window.Sound.ui('open');
     currentModal = { id: id, render: render };
     modalTitle.textContent = title;
     modalRoot.hidden = false;
@@ -1768,6 +1785,8 @@
     if (currentModal) currentModal.render(modalBody);
   }
   function closeModal() {
+    if (window.Sound) window.Sound.ui('close');
+    if (actState && actState.timer) { clearInterval(actState.timer); actState.timer = null; }
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
     modalRoot.hidden = true;
@@ -1814,7 +1833,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +20💎 · 보통 +45💎 · 어려움 +90💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -1879,9 +1898,11 @@
         if (state.representative === id) {
           state.representative = null;
           toast('대표 아이템을 자동 선택(최고 등급)으로 되돌렸어요.');
+          logActivity('rep', '★ 대표 아이템을 자동 선택(최고 등급)으로 되돌림', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
         } else {
           state.representative = id;
           toast('★ ' + E.BY_ID[id].name + ' — 대표 아이템으로 설정했어요!', 'gold');
+          logActivity('rep', '★ 대표 아이템을 ' + E.BY_ID[id].grade + ' ' + E.BY_ID[id].name + '으로 변경', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
         }
         saveState();
         refreshModal();
@@ -2068,6 +2089,434 @@
   function isOwner() { return !!(auth.user && isOwnerId(auth.user.id)); }
   function normCode(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
 
+  /* ════════════════════════════════════════════════════════════════════
+   *  📜 관리자 유저 로그 — 모든 유저의 활동을 /gacha/activityLogs 에 기록
+   *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
+   *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
+   * ================================================================== */
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜' };
+  var ACT_KIND_OF = {
+    login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard',
+    exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
+    brag: 'social', reaction: 'social', skin: 'social'
+  };
+  var ACT_TYPE_LABEL = {
+    login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드',
+    exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
+    brag: '자랑', reaction: '리액션', skin: '스킨 변경'
+  };
+  var actState = {
+    tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
+    userDetail: null, timer: null, loadingLogs: false, loadingUsers: false, err: ''
+  };
+
+  /** 활동 로그 1건 기록 — 로그인한 실사용자만 */
+  function logActivity(type, summary, detail, extra) {
+    if (!auth.user || !window.GachaFB) return;
+    var rec = {
+      ts: Date.now(),
+      uid: auth.user.id,
+      name: auth.user.nick || auth.user.id,
+      type: type,
+      kind: ACT_KIND_OF[type] || 'social',
+      summary: String(summary == null ? '' : summary).slice(0, 300),
+      detail: detail || null
+    };
+    if (extra && typeof extra === 'object') {
+      Object.keys(extra).forEach(function (k) {
+        if (rec[k] == null && extra[k] != null) rec[k] = extra[k];
+      });
+    }
+    try {
+      var p = FB.post('/activityLogs', rec);
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  window.GachaLog = logActivity;
+
+  /** 뽑기 결과 상세 로그 — 뽑은 카드 전부(등급·이름·NEW·픽업) */
+  function logPullActivity(results, n, banner) {
+    if (!results || !results.length) return;
+    var top = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
+    var sssp = results.filter(function (r) { return r.grade === 'SSS+'; });
+    var cards = results.map(function (r) {
+      return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew };
+    });
+    var head = (banner === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' ' + n + '회 뽑기';
+    var sum = head + ' · 최고 ' + top.grade + ' ' + top.name;
+    if (sssp.length) {
+      sum = '🎉 SSS+ ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
+    }
+    logActivity('pull', sum, {
+      banner: banner === 'standard' ? 'standard' : 'pickup', count: n,
+      top: top.grade + ' ' + top.name,
+      pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
+      sssp: sssp.length, cards: cards
+    });
+  }
+
+  /* ── 로그 조회 ─────────────────────────────────────────────────────── */
+  function loadActLogs(force) {
+    if (!force && actState.logs) return Promise.resolve(actState.logs);
+    actState.loadingLogs = true;
+    return FB.getQuery('/activityLogs', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=500')
+      .then(function (obj) {
+        var list = [];
+        if (obj && typeof obj === 'object') {
+          Object.keys(obj).forEach(function (k) {
+            var r = obj[k];
+            if (r && typeof r === 'object') { r._key = k; list.push(r); }
+          });
+        }
+        list.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+        actState.logs = list;
+        actState.loadingLogs = false;
+        actState.err = '';
+        return list;
+      }, function (err) {
+        actState.loadingLogs = false;
+        actState.err = '활동 로그를 불러오지 못했어요.';
+        console.warn('activityLogs load failed', err);
+        return actState.logs || [];
+      });
+  }
+
+  function loadActUsers(force) {
+    if (!force && actState.users) return Promise.resolve(actState.users);
+    actState.loadingUsers = true;
+    return FB.get('/users').then(function (obj) {
+      actState.users = (obj && typeof obj === 'object') ? obj : {};
+      actState.loadingUsers = false;
+      return actState.users;
+    }, function (err) {
+      actState.loadingUsers = false;
+      actState.err = '유저 목록을 불러오지 못했어요.';
+      console.warn('users load failed', err);
+      return actState.users || {};
+    });
+  }
+
+  /* ── 표시 도우미 ───────────────────────────────────────────────────── */
+  function actKindBadge(type) {
+    var k = ACT_KIND_OF[type] || 'social';
+    return '<span class="alog-kb ' + k + '">' + (ACT_KIND_LABEL[k] || '기타') + '</span>';
+  }
+  function actStamp(ts) {
+    var d = new Date(Number(ts) || 0);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function actCardChip(c) {
+    var meta = META[c && c.g] || { color: '#9aa3c7' };
+    return '<span class="alog-card ' + gradeClass(c.g) + '" style="--g:' + meta.color + '">' +
+      '<b>' + esc(c.g || '?') + '</b>' + esc(c.n || '') +
+      (c.f ? '<i class="star">★</i>' : '') + (c.nw ? '<i class="new">NEW</i>' : '') + '</span>';
+  }
+  function actRowHtml(r) {
+    var d = r.detail || {};
+    var bits = [];
+    if (r.type === 'pull') {
+      if (d.count) bits.push((d.banner === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' ' + d.count + '회');
+      if (d.pity != null) bits.push('천장 ' + d.pity + '/80');
+      if (d.stdPity != null) bits.push('상시 천장 ' + d.stdPity);
+      if (d.guaranteed) bits.push('✨ 확천');
+      if (d.sssp) bits.push('SSS+ ' + d.sssp + '장');
+    } else if (r.type === 'battle') {
+      if (d.diff) bits.push(d.diff);
+      if (d.card) bits.push('출전 ' + d.card + (d.grade ? ' (' + d.grade + ')' : ''));
+      if (d.won) bits.push('💎 +' + (d.gems || 0));
+      if (d.rounds) bits.push(d.rounds + '턴');
+      if (d.foe) bits.push('상대 ' + d.foe);
+    } else if (r.type === 'onecard') {
+      if (d.mode) bits.push(d.mode === 'online' ? '🌐 온라인 ' + (d.players || '') + '인' : '🤖 AI ' + (d.players || '') + '인');
+      if (d.code) bits.push('방 ' + d.code);
+      if (d.gems) bits.push('💎 +' + d.gems);
+      if (d.skin) bits.push('스킨 ' + d.skin);
+    } else if (r.type === 'exchange' || r.type === 'redeem' || r.type === 'freeCharge') {
+      if (d.tickets) bits.push('🎫 +' + d.tickets);
+      if (d.stdTickets) bits.push('🌌 +' + d.stdTickets);
+      if (d.gems) bits.push('💎 +' + d.gems);
+      if (d.spent) bits.push('💎 -' + d.spent);
+    } else if (r.type === 'friend' || r.type === 'brag' || r.type === 'reaction') {
+      if (d.target) bits.push('대상 ' + d.target);
+      if (d.card) bits.push(d.card + (d.grade ? ' (' + d.grade + ')' : ''));
+    }
+    var chips = (d.cards && d.cards.length)
+      ? '<div class="alog-cards">' + d.cards.map(actCardChip).join('') + '</div>'
+      : '';
+    return '<div class="alog-row">' +
+        '<span class="alog-time">' + actStamp(r.ts) + '</span>' +
+        '<span class="alog-who"><b>' + esc(r.name || r.uid || '?') + '</b><i>@' + esc(r.uid || '') + '</i></span>' +
+        actKindBadge(r.type) +
+        '<div class="alog-body">' +
+          '<p class="alog-sum"><b class="alog-type">' + (ACT_TYPE_LABEL[r.type] || r.type) + '</b> ' + esc(r.summary || '') + '</p>' +
+          (bits.length ? '<p class="alog-bits">' + bits.map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('') + '</p>' : '') +
+          chips +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ── 탭 1 · 실시간 활동 타임라인 ──────────────────────────────────── */
+  function renderActTimeline(box) {
+    box.innerHTML =
+      '<div class="alog-filters">' +
+        '<label class="alog-f"><span>유저</span><select id="alogUser"><option value="">전체 유저</option></select></label>' +
+        '<label class="alog-f"><span>행동</span><select id="alogKind">' +
+          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['money', '재화'], ['social', '소셜']].map(function (k) {
+            return '<option value="' + k[0] + '"' + (actState.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
+          }).join('') +
+        '</select></label>' +
+        '<input id="alogSearch" class="alog-search" type="search" placeholder="닉네임·아이디·내용 검색" value="' + esc(actState.q || '') + '" />' +
+        '<button id="alogRefresh" class="ghost-btn sm" type="button">🔄 새로고침</button>' +
+      '</div>' +
+      '<div id="alogList" class="alog-list"><p class="empty-note">활동 로그를 불러오는 중…</p></div>';
+
+    var userSel = $('#alogUser', box);
+    if (userSel) {
+      userSel.addEventListener('change', function () { actState.uid = userSel.value; fillActList(box); });
+    }
+    var kindSel = $('#alogKind', box);
+    if (kindSel) {
+      kindSel.addEventListener('change', function () { actState.kind = kindSel.value; fillActList(box); });
+    }
+    var search = $('#alogSearch', box);
+    if (search) {
+      var tmr = null;
+      search.addEventListener('input', function () {
+        clearTimeout(tmr);
+        tmr = setTimeout(function () { actState.q = search.value.trim(); fillActList(box); }, 200);
+      });
+    }
+    var rf = $('#alogRefresh', box);
+    if (rf) rf.addEventListener('click', function () {
+      actState.logs = null;
+      loadActLogs(true).then(function () { fillActList(box); renderUserFilter(box); });
+    });
+
+    fillActList(box);
+  }
+
+  function renderUserFilter(box) {
+    var sel = $('#alogUser', box);
+    if (!sel || !actState.logs) return;
+    var seen = {};
+    actState.logs.forEach(function (r) { if (r.uid && !seen[r.uid]) seen[r.uid] = r.name || r.uid; });
+    var opts = Object.keys(seen).sort().map(function (id) {
+      return '<option value="' + esc(id) + '"' + (actState.uid === id ? ' selected' : '') + '>' + esc(seen[id]) + ' (@' + esc(id) + ')</option>';
+    }).join('');
+    sel.innerHTML = '<option value="">전체 유저</option>' + opts;
+  }
+
+  function fillActList(box) {
+    var host = $('#alogList', box);
+    if (!host) return;
+    if (!actState.logs) { host.innerHTML = '<p class="empty-note">활동 로그를 불러오는 중…</p>'; return; }
+    if (actState.err) { host.innerHTML = '<p class="empty-note">' + esc(actState.err) + '</p>'; return; }
+    renderUserFilter(box);
+    var q = (actState.q || '').toLowerCase();
+    var list = actState.logs.filter(function (r) {
+      if (actState.uid && r.uid !== actState.uid) return false;
+      if (actState.kind !== 'all' && (ACT_KIND_OF[r.type] || 'social') !== actState.kind) return false;
+      if (!q) return true;
+      var hay = (r.name + ' ' + r.uid + ' ' + r.summary + ' ' + (r.type || '') + ' ' + JSON.stringify(r.detail || {})).toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+    if (!list.length) {
+      host.innerHTML = '<p class="empty-note">조건에 맞는 활동이 없어요. (최근 500건 기준)</p>';
+      return;
+    }
+    host.innerHTML =
+      '<p class="alog-count">최근 활동 <b>' + fmt(list.length) + '</b>건 · 최신순 (최대 500건)</p>' +
+      list.map(actRowHtml).join('');
+  }
+
+  /* ── 탭 2 · 유저별 현황 & 상세 ────────────────────────────────────── */
+  function actUserStats(rec) {
+    var st = rec && rec.state ? rec.state : {};
+    var hist = Array.isArray(st.history) ? st.history : [];
+    var sssp = 0;
+    hist.forEach(function (h) { if (h && h.g === 'SSS+') sssp++; });
+    var owned = st.owned && typeof st.owned === 'object' ? st.owned : {};
+    var ownCount = 0;
+    Object.keys(owned).forEach(function (k) { if (owned[k] > 0) ownCount++; });
+    var repId = st.representative || null;
+    var rep = repId && E.BY_ID[repId] ? E.BY_ID[repId] : null;
+    if (!rep && window.GachaEngine) {
+      try { rep = E.representativeCard(st); } catch (e) { rep = null; }
+    }
+    return {
+      tickets: st.tickets || 0, stdTickets: st.stdTickets || 0, gems: st.gems || 0,
+      total: st.totalPulls || hist.length || 0, sssp: sssp, owned: ownCount, hist: hist, st: st, rep: rep
+    };
+  }
+
+  function renderActUsers(box) {
+    box.innerHTML =
+      '<div class="alog-filters">' +
+        '<button id="alogRefreshUsers" class="ghost-btn sm" type="button">🔄 새로고침</button>' +
+        '<span class="alog-hint">유저를 누르면 전체 뽑기 기록 · 보유 카드까지 열람합니다</span>' +
+      '</div>' +
+      '<div id="alogUsers" class="alog-users"><p class="empty-note">유저 목록을 불러오는 중…</p></div>';
+    var rf = $('#alogRefreshUsers', box);
+    if (rf) rf.addEventListener('click', function () { actState.users = null; fillActUsers(box); });
+    fillActUsers(box);
+  }
+
+  function fillActUsers(box) {
+    var host = $('#alogUsers', box);
+    if (!host) return;
+    loadActUsers(false).then(function (users) {
+      if (!host || !document.body.contains(host)) return;
+      var ids = Object.keys(users || {});
+      if (!ids.length) { host.innerHTML = '<p class="empty-note">아직 가입한 유저가 없어요.</p>'; return; }
+      var rows = ids.map(function (id) {
+        var rec = users[id] || {};
+        var s = actUserStats(rec);
+        return { id: id, rec: rec, s: s };
+      }).sort(function (a, b) { return (Number(b.rec.updatedAt) || 0) - (Number(a.rec.updatedAt) || 0); });
+      host.innerHTML =
+        '<p class="alog-count">전체 유저 <b>' + fmt(rows.length) + '</b>명 · 최근 접속순</p>' +
+        rows.map(function (r) {
+          var meta = r.s.rep ? (META[r.s.rep.grade] || { color: '#9aa3c7' }) : { color: '#9aa3c7' };
+          return '<button class="alog-urow" type="button" data-uid="' + esc(r.id) + '">' +
+            '<span class="alog-uav" style="--g:' + meta.color + '">' + esc((r.rec.nick || r.id).slice(0, 1)) + '</span>' +
+            '<span class="alog-uname"><b>' + esc(r.rec.nick || r.id) + '</b><i>@' + esc(r.id) + '</i></span>' +
+            '<span class="alog-ustat">🎫 ' + fmt(r.s.tickets) + ' · 🌌 ' + fmt(r.s.stdTickets) + ' · 💎 ' + fmt(r.s.gems) + '</span>' +
+            '<span class="alog-ustat">총 <b>' + fmt(r.s.total) + '</b>뽑 · SSS+ <b>' + fmt(r.s.sssp) + '</b> · 보유 ' + fmt(r.s.owned) + '종</span>' +
+            '<span class="alog-urep">' + (r.s.rep ? '<b style="color:' + meta.color + '">' + esc(r.s.rep.grade) + '</b> ' + esc(r.s.rep.name) : '대표 없음') + '</span>' +
+          '</button>';
+        }).join('');
+      $$('[data-uid]', host).forEach(function (b) {
+        b.addEventListener('click', function () { showActUser(box, b.dataset.uid); });
+      });
+    });
+  }
+
+  function showActUser(box, uid) {
+    var users = actState.users || {};
+    var rec = users[uid] || {};
+    var s = actUserStats(rec);
+    var hist = s.hist.slice().reverse();          // 최신순
+    var owned = (s.st.owned && typeof s.st.owned === 'object') ? s.st.owned : {};
+    var ownedCards = E.POOL.filter(function (c) { return !c.deleted && owned[c.id] > 0; })
+      .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || (owned[b.id] || 0) - (owned[a.id] || 0); });
+    var logs = (actState.logs || []).filter(function (r) { return r.uid === uid; }).slice(0, 40);
+
+    box.innerHTML =
+      '<div class="alog-detail-head">' +
+        '<button id="alogBack" class="ghost-btn sm" type="button">← 유저 목록</button>' +
+        '<div class="alog-detail-who"><b>' + esc(rec.nick || uid) + '</b><i>@' + esc(uid) + '</i></div>' +
+        (isOwner() ? '<button id="alogDelUser" class="ghost-btn sm danger" type="button" title="테스트 계정 정리용">🗑️ 계정 삭제</button>' : '') +
+      '</div>' +
+      '<div class="alog-detail-grid">' +
+        '<div class="alog-detail-card"><i>픽업 티켓</i><b>🎫 ' + fmt(s.tickets) + '</b></div>' +
+        '<div class="alog-detail-card"><i>상시 티켓</i><b>🌌 ' + fmt(s.stdTickets) + '</b></div>' +
+        '<div class="alog-detail-card"><i>보석</i><b>💎 ' + fmt(s.gems) + '</b></div>' +
+        '<div class="alog-detail-card"><i>총 뽑기</i><b>' + fmt(s.total) + '</b></div>' +
+        '<div class="alog-detail-card"><i>SSS+</i><b>' + fmt(s.sssp) + '</b></div>' +
+        '<div class="alog-detail-card"><i>보유 카드</i><b>' + fmt(s.owned) + '종</b></div>' +
+      '</div>' +
+      '<p class="alog-sub">🗓️ 가입 ' + actStamp(rec.created) + ' · 최근 접속 ' + actStamp(rec.updatedAt) + '</p>' +
+      '<h4 class="alog-h4">🃏 전체 뽑기 기록 <span>' + fmt(hist.length) + '건</span></h4>' +
+      '<div class="alog-hist">' +
+        (hist.length ? hist.map(function (h) {
+          var card = E.BY_ID[h.id] || {};
+          var meta = META[h.g] || { color: '#9aa3c7' };
+          return '<div class="alog-hrow ' + gradeClass(h.g) + '" style="--g:' + meta.color + '">' +
+            '<span class="alog-hnum">#' + fmt(h.i || '') + '</span>' +
+            '<span class="alog-hg">' + esc(h.g || '?') + '</span>' +
+            '<span class="alog-hn">' + esc(card.name || h.id || '') + (h.f ? ' ★' : '') + '</span>' +
+            '<span class="alog-ht">' + (h.t ? actStamp(h.t) : '') + '</span>' +
+          '</div>';
+        }).join('') : '<p class="empty-note">뽑기 기록이 없어요.</p>') +
+      '</div>' +
+      '<h4 class="alog-h4">📚 보유 카드 <span>' + fmt(ownedCards.length) + '종</span></h4>' +
+      '<div class="alog-owned">' +
+        (ownedCards.length ? ownedCards.map(function (c) {
+          return '<span class="alog-card ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '"><b>' + esc(c.grade) + '</b>' + esc(c.name) + '<i>×' + fmt(owned[c.id]) + '</i></span>';
+        }).join('') : '<p class="empty-note">보유 카드가 없어요.</p>') +
+      '</div>' +
+      '<h4 class="alog-h4">📜 최근 활동 <span>' + fmt(logs.length) + '건</span></h4>' +
+      '<div class="alog-list alog-list-sm">' +
+        (logs.length ? logs.map(actRowHtml).join('') : '<p class="empty-note">최근 활동 기록이 없어요. (최근 500건 기준)</p>') +
+      '</div>';
+
+    var back = $('#alogBack', box);
+    if (back) back.addEventListener('click', function () { renderActUsers(box); });
+    var del = $('#alogDelUser', box);
+    if (del) del.addEventListener('click', function () {
+      if (!confirm('@' + uid + ' 계정과 활동 로그를 서버에서 삭제할까요?\n(테스트 계정 정리용 · 되돌릴 수 없습니다)')) return;
+      var pUser = FB.del('/users/' + encodeURIComponent(uid)).catch(function () {});
+      pUser.then(function () { return loadActLogs(true); }).then(function (list) {
+        var mine = list.filter(function (r) { return r.uid === uid; });
+        return Promise.all(mine.map(function (r) { return FB.del('/activityLogs/' + encodeURIComponent(r._key)).catch(function () {}); }));
+      }).then(function () {
+        actState.users = null;
+        actState.logs = null;
+        toast('@' + uid + ' 계정과 로그를 정리했어요.', 'gold');
+        renderActUsers(box);
+      });
+    });
+  }
+
+  /* ── 전체 모달 ─────────────────────────────────────────────────────── */
+  function openUserLog() {
+    if (!auth.user) { showGate(); return; }
+    if (!isOwner()) { toast('유저 로그는 Singmingee 계정 전용이에요.', 'warn'); return; }
+    actState.tab = 'timeline';
+    actState.uid = '';
+    actState.kind = 'all';
+    actState.q = '';
+    actState.logs = null;
+    actState.users = null;
+    actState.err = '';
+    openModal('userslog', '📜 유저 로그 — 실시간 활동 · 유저별 상세', renderUserLog);
+    loadActLogs(false).then(function () {
+      var box = $('#userslogBody');
+      if (box) fillActList(box);
+    });
+    startActAuto(true);
+  }
+
+  function startActAuto(on) {
+    clearInterval(actState.timer);
+    actState.timer = null;
+    if (!on) return;
+    actState.timer = setInterval(function () {
+      if (!currentModal || currentModal.id !== 'userslog') { clearInterval(actState.timer); actState.timer = null; return; }
+      if (actState.tab !== 'timeline') return;
+      loadActLogs(true).then(function () {
+        var box = $('#userslogBody');
+        if (box) fillActList(box);
+      });
+    }, 15000);
+  }
+
+  function renderUserLog(body) {
+    if (!auth.user || !isOwner()) {
+      body.innerHTML = '<p class="empty-note">권한이 없어요. Singmingee 계정 전용 기능이에요.</p>';
+      return;
+    }
+    body.innerHTML =
+      '<div id="userslogBody" class="alog">' +
+        '<div class="admin-tabs alog-tabs" role="tablist" aria-label="유저 로그 탭">' +
+          '<button type="button" role="tab" class="admin-tab' + (actState.tab === 'timeline' ? ' is-on' : '') + '" data-altab="timeline"><span>📋</span> 실시간 활동 타임라인</button>' +
+          '<button type="button" role="tab" class="admin-tab' + (actState.tab === 'users' ? ' is-on' : '') + '" data-altab="users"><span>👥</span> 유저별 현황 &amp; 상세</button>' +
+        '</div>' +
+        '<div id="actTabBody"></div>' +
+      '</div>';
+    var box = $('#userslogBody', body);
+    $$('[data-altab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        actState.tab = b.dataset.altab === 'users' ? 'users' : 'timeline';
+        refreshModal();
+      });
+    });
+    var tabBody = $('#actTabBody', box);
+    if (actState.tab === 'users') renderActUsers(tabBody);
+    else renderActTimeline(tabBody);
+  }
+
   function applyRoleUI() {
     var owner = isOwner();
     var charge = $('#btnCharge'), codesBtn = $('#btnCodes'), redeem = $('#btnRedeem');
@@ -2078,8 +2527,11 @@
     if (cardEditBtn) cardEditBtn.hidden = !owner;
     var adminBtn = $('#btnAdmin');
     if (adminBtn) adminBtn.hidden = !owner;
+    var logBtn = $('#btnUsersLog');
+    if (logBtn) logBtn.hidden = !owner;
     var patchEditBtn = $('#btnPatchEdit');
     if (patchEditBtn) patchEditBtn.hidden = !owner;
+    if (!owner && currentModal && currentModal.id === 'userslog') { closeModal(); }
   }
 
   function gradeSummaryHTML(st) {
@@ -2221,7 +2673,10 @@
         if (err === 'NOT_FOUND') throw '그 아이디를 찾을 수 없어요. 아이디를 확인해 주세요.';
         throw err;
       })
-      .then(function () { social.loaded = false; return refreshSocial(); });
+      .then(function () {
+        logActivity('friend', '@' + id + ' 에게 친구 요청을 보냄', { target: '@' + id });
+        social.loaded = false; return refreshSocial();
+      });
   }
 
   function acceptRequest(fromId) {
@@ -2235,6 +2690,7 @@
     ]).then(function () {
       return FB.removeRequest(auth.user.id, fromId).catch(function () {});
     }).then(function () {
+      logActivity('friend', '@' + fromId + '(' + fromNick + ') 님의 친구 요청을 수락 — 친구가 됨', { target: '@' + fromId, nick: fromNick });
       social.loaded = false;
       return refreshSocial();
     });
@@ -2520,9 +2976,13 @@
         if (map[me]) {
           delete map[me];
           FB.clearReaction(key, type, me).catch(function () { brags = null; });
+          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' 취소 — ' + (b.cardName || '') + ' (' + (b.grade || '') + ')',
+            { target: b.nick || '', card: b.cardName || '', grade: b.grade || '', action: 'remove' });
         } else {
           map[me] = auth.user.nick;
           FB.setReaction(key, type, me, auth.user.nick).catch(function () { brags = null; });
+          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' — ' + (b.nick ? b.nick + '님의 ' : '') + (b.cardName || '') + ' (' + (b.grade || '') + ')',
+            { target: b.nick || '', card: b.cardName || '', grade: b.grade || '', action: 'add' });
         }
         refreshModal();
       });
@@ -2584,6 +3044,8 @@
         if (r.error) { msg.textContent = '보석이 부족합니다. (티켓 1장 = 💎 ' + fmt(per) + ')'; return; }
         saveState();
         renderStatus();
+        logActivity('exchange', '🎫 ' + (kind === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' 티켓 ' + fmt(n) + '장 교환 (💎 -' + fmt(n * per) + ')',
+          { tickets: kind === 'standard' ? 0 : n, stdTickets: kind === 'standard' ? n : 0, spent: n * per, kind: kind });
         toast('💎 ' + fmt(n * per) + ' → ' + (kind === 'standard' ? '🌌 상시' : '🎫 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!', 'gold');
         refreshModal();
       });
@@ -2594,7 +3056,7 @@
    *  🎮 돈 벌기 — 내 뽑기 카드로 포켓몬 스타일 턴제 카드 배틀
    * ────────────────────────────────────────────────────────────────────
    *  · 카드 등급(E~SSS+) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
-   *  · 난이도 3단계(쉬움 +80💎 / 보통 +160💎 / 어려움 +320💎) · 상대는 풀 내 랜덤 카드 몬스터
+   *  · 난이도 3단계(쉬움 +40💎 / 보통 +60💎 / 어려움 +200💎) · 상대는 풀 내 랜덤 카드 몬스터
    *  · 적 AI: 일반 공격 + "⚡ 적이 기를 모으고 있다!" 예고 → 다음 적 턴 강공격
    *         예고 뒤에 🛡️ 막기로 받아치면 강공격 피해 60% 경감 + 완벽 방어 카운터 (일반 공격은 50% 경감)
    *  · 막기 = 기 +10 · 연속 막기 불가(다음 턴 '⏳ 막기 재정비 1턴') · 공격 기 +14 · 필살기 ×2.25
@@ -2602,9 +3064,9 @@
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 20, hpMul: 1.05, atkMul: 1.00, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   tip: '입문용이지만 방심은 금지 · 8승이면 1뽑' },
-      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 45, hpMul: 1.40, atkMul: 1.25, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.60, frenzy: 'both', tip: '패턴 적극 발동 · 막기·필살기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 90, hpMul: 1.80, atkMul: 1.48, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.60, frenzy: 'two',  tip: '엔드게임 보스 · SSS+ 고레벨 + 완벽한 타이밍 필수' }
+      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 40, hpMul: 1.05, atkMul: 1.00, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   tip: '입문용이지만 방심은 금지 · 4승이면 1뽑' },
+      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 60, hpMul: 1.40, atkMul: 1.25, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.60, frenzy: 'both', tip: '패턴 적극 발동 · 막기·필살기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 200, hpMul: 2.25, atkMul: 1.72, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.60, frenzy: 'two',  tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 완벽한 막기·필살기 타이밍 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -2786,7 +3248,7 @@
           '</div>' +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
-          '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 소박하게 — <b>160💎 = 티켓 1장</b>이에요. (쉬움 8승 = 1뽑)</p>' +
+          '<p class="bt-tip">💡 <b>이렇게 하면 이겨요</b> — ⚡ <b>강공격 예고</b>가 뜨면 다음 턴 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가 — 다음 턴 재정비), 🛡️ <b>철벽 자세</b>에는 ✨ 필살기(방어 관통) 또는 ⚔️ 공격!<br>⚔️ 공격 = 기 +14 · 🛡️ 막기 = 기 +10 · ✨ 필살기 = 기 100%에서 발동(공격력 ×2.25)<br>보상은 <b>쉬움 +40 · 보통 +60 · 어려움 +200💎</b> — <b>160💎 = 티켓 1장</b>이에요. (쉬움 4승 = 1뽑)</p>' +
         '</div>';
 
       // 카드 아트 채우기 (DOM 으로 만들어야 이미지가 붙습니다)
@@ -2837,6 +3299,7 @@
       };
       renderArena();
       banner('배틀 시작!');
+      if (window.Sound) window.Sound.battle.start();
       log('⚔️ ' + S.foe.name + ' 이(가) 나타났다!');
     }
 
@@ -2950,6 +3413,7 @@
       refreshBars();
 
       if (kind === 'attack') {
+        if (window.Sound) window.Sound.battle.attack();
         var dmg = rollDmg(S.me.atk, S.foe.def);
         var walled = S.foe.wall;
         if (walled) dmg = Math.max(1, Math.round(dmg * 0.4));
@@ -2958,6 +3422,7 @@
         dash('#btMe', 'dash-up', function () {
           S.foe.hp = Math.max(0, S.foe.hp - dmg);
           hit('#btFoe');
+          if (window.Sound) window.Sound.battle.hit();
           popup('#btFoe', '-' + dmg, walled ? 'block' : 'dmg');
           log(walled
             ? '🛡️ 철벽 자세에 막혔다! ' + dmg + ' 피해만 (일반 공격 60% 감소 · ✨ 필살기는 관통!)'
@@ -2969,6 +3434,7 @@
       }
 
       if (kind === 'guard') {
+        if (window.Sound) window.Sound.battle.guard();
         S.me.guarding = true;
         S.me.guardedThisRound = true;
         S.me.guardCd = 1;
@@ -2987,11 +3453,13 @@
       if (pierce) sd = Math.round(sd * 1.15);
       S.me.sp = 0;
       flashArena();
+      if (window.Sound) window.Sound.battle.special();
       banner(pierce ? '✨ 방어 관통 필살기!!' : '✨ ' + S.me.grade + ' 필살기!!', 'special');
       log('✨ 필살기 발동!');
       dash('#btMe', 'dash-up-big', function () {
         S.foe.hp = Math.max(0, S.foe.hp - sd);
         hit('#btFoe');
+        if (window.Sound) window.Sound.battle.hit();
         popup('#btFoe', '-' + sd, 'crit');
         log(pierce ? '✨ 철벽을 뚫고 ' + sd + ' 피해!' : '✨ 필살기 강타! ' + sd + ' 피해!');
         refreshBars();
@@ -3018,6 +3486,7 @@
         var dmg = guarded ? Math.max(1, Math.round(raw * 0.4)) : raw;
         S.foe.charging = false;
         banner(guarded ? '🛡️ 완벽 방어!!' : '💥 적의 강공격!!', guarded ? 'perfect' : 'warn');
+        if (window.Sound) { if (guarded) window.Sound.battle.counter(); }
         refreshBars();
         dash('#btFoe', 'dash-down-big', function () {
           S.me.hp = Math.max(0, S.me.hp - dmg);
@@ -3053,6 +3522,7 @@
         S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal);
         popup('#btFoe', '+' + heal, 'heal');
         banner('💢 적이 광폭화 + 체력 흡수!', 'warn');
+        if (window.Sound) window.Sound.battle.charge();
         log('💢 적이 광폭화하고 체력을 흡수했다! (공격 ' + S.foe.atk + ' · HP +' + heal + ')');
         refreshBars();
         T(endRound, 720);
@@ -3065,6 +3535,7 @@
         S.foe.hp = Math.min(S.foe.maxHp, S.foe.hp + heal2);
         popup('#btFoe', '+' + heal2, 'heal');
         banner('💢 적이 한 번 더 광폭화!', 'warn');
+        if (window.Sound) window.Sound.battle.charge();
         log('💢 적이 다시 광폭화했다! (공격 ' + S.foe.atk + ' · HP +' + heal2 + ')');
         refreshBars();
         T(endRound, 720);
@@ -3075,6 +3546,7 @@
       if (S.round % 3 === 0) {
         S.foe.charging = true;
         banner('⚡ 적이 기를 모으고 있다!', 'warn');
+        if (window.Sound) window.Sound.battle.charge();
         log('⚡ 다음 턴 강공격! 🛡️ 막기로 받아치면 피해 60% 경감 + 카운터!');
         refreshBars();
         T(endRound, 700);
@@ -3086,6 +3558,7 @@
           S.foe.wall = true;
           S.foe.wallCd = 2;
           banner('🛡️ 적이 방어 태세를 취했다!', 'guard');
+          if (window.Sound) window.Sound.battle.wall();
           log('🛡️ 철벽 자세 — 다음 일반 공격 피해 60% 감소 (✨ 필살기는 관통 · ⚔️ 공격으로 기 +14)');
           refreshBars();
           T(function () { if (S && !S.over) basicAttack(guarded, '🛡️ 철벽을 세우고 공격!'); }, 420);
@@ -3103,6 +3576,7 @@
       dash('#btFoe', 'dash-down', function () {
         S.me.hp = Math.max(0, S.me.hp - nd);
         hit('#btMe');
+        if (window.Sound) window.Sound.battle.damage();
         popup('#btMe', '-' + nd, guarded ? 'block' : 'dmg');
         log(guarded ? '🛡️ 막기 성공! ' + nd + ' 피해만 받았다 (피해 50% 감소)' : (note || '👹 적의 공격!') + ' ' + nd + ' 피해');
         refreshBars();
@@ -3133,6 +3607,9 @@
       renderStatus();
       banner('🏆 승리!', 'win');
       log('🏆 승리! 💎 +' + fmt(reward) + ' 보석을 받았습니다');
+      if (window.Sound) window.Sound.battle.win();
+      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 💎 +' + fmt(reward) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
+        { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, rounds: S.round, foe: S.foe.name });
       refreshBars();
       T(function () { showOver(true, reward); }, 520);
     }
@@ -3143,6 +3620,9 @@
       S.busy = true;
       banner('💀 패배…', 'lose');
       log('💀 쓰러졌습니다. 보상은 없지만 다시 도전할 수 있어요!');
+      if (window.Sound) window.Sound.battle.lose();
+      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 패배 (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
+        { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: false, gems: 0, rounds: S.round, foe: S.foe.name });
       refreshBars();
       T(function () { showOver(false, 0); }, 520);
     }
@@ -3238,9 +3718,15 @@
     },
     setBg: function (id) {
       var c = id ? E.BY_ID[id] : null;
+      var before = state.onecardBgCardId || '';
       state.onecardBgCardId = (c && !c.deleted && (state.owned || {})[id]) ? id : null;
       saveState({ immediate: true });
-      return state.onecardBgCardId || '';
+      var now = state.onecardBgCardId || '';
+      if (now !== before) {
+        logActivity('skin', '🎨 원카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
+          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
+      }
+      return now;
     },
     uid: function () { return auth.user ? auth.user.id : ''; },
     close: closeModal
@@ -3317,6 +3803,8 @@
         ub[auth.user.id] = now;
         FB.patchCode(code, { usedBy: ub }).catch(function () {});
       }
+      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + ' · 💎 +' + gems,
+        { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' });
       return { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' };
     });
   }
@@ -3672,8 +4160,11 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: '⚖️ 카드 배틀 밸런스 · 🃏 원카드 · 🎨 스킨 · 🌟 SSS+ 영상',
+      title: '🔊 뽑기 브금 & 전체 효과음 · 📜 관리자 유저 로그 · ⚖️ 배틀 보상/난이도',
       items: [
+        { title: '🔊 뽑기 브금 & 전체 효과음 추가', text: '뽑기 시작부터 클라이맥스까지 웅장한 오케스트라풍 BGM(9초 빌드업 → 터치 대기 여운 루프 → 소환 팡파르) · SSS+ 0초 황금 섬광 · 뒷면 떨림 심장 박동 + 3D 플립 무지개 차임 · ⚔️ 카드 배틀 공격·막기·완벽 방어·필살기·승패음 · 🃏 원카드 스냅·특수카드·원카드! 선언음 · UI 마이크로 클릭 · 상단 🔊 사운드 / 🔇 음소거 토글(설정 저장)' },
+        { title: '📜 관리자 유저 로그 대시보드', text: 'Singmingee 전용 상단 📜 유저 로그 — 모든 유저의 로그인·뽑기(뽑은 카드 전부 · SSS+ 픽업/픽뚫)·배틀·원카드·재화·소셜 활동을 초 단위 기록 · 유저/행동 필터 · 검색 · 새로고침 · 유저별 티켓·보석·총 뽑기·SSS+·대표 아이템과 전체 뽑기 기록·보유 카드까지 열람' },
+        { title: '⚖️ 카드 배틀 보상 상향 & ⚡ 어려움 대폭 상향', text: '승리 보상 🌱 쉬움 +40💎 · 🔥 보통 +60💎 · ⚡ 어려움 +200💎 · ⚡ 어려움 난이도 대폭 상향(HP ×2.25 · 공격 ×1.72 — SSS+ Lv.5~10 + 완벽한 막기·필살기 타이밍 없이는 사실상 불가한 진짜 엔드게임 보스)' },
         { title: '⚖️ 카드 배틀 밸런스 패치', text: '🛡️ 막기 피해 경감 하향(일반 50% · 강공격 60% 감소) + 연속 막기 불가(1턴 쿨다운) · ⚡ 기(SP) 충전 속도 축소(공격 +14 · 막기 +10 · 완벽 방어 카운터 +8) & 필살기 배율 조정(×2.25) · 난이도 대폭 상향(⚡ 어려움 = 엔드게임 보스)' },
         { title: '🃏 원카드 미니게임 추가', text: '🤖 AI · 🌐 반경 5km 온라인 대결(2인 +50💎 / 3인 +100💎 / 4인 +200💎) · 카드 내기/가져오기 애니메이션 · 내 뽑기 카드 배경 커스텀 스킨' },
         { title: '🎨 원카드 상대방 스킨 표시', text: '상대가 장착한 카드 스킨을 상대 손패 뒷면·상대가 낸 중앙 카드·좌석 썸네일·버림 더미·비행 카드까지 그대로 표시 · 온라인 스킨 동기화 · AI도 랜덤 스킨 장착' },
@@ -4511,6 +5002,8 @@
       E.freeCharge(state);
       saveState();
       renderStatus();
+      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 💎 +' + fmt(CFG.freeChargeGems),
+        { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
       toast('무료 충전 완료 · 🎫 픽업 +' + CFG.freeChargeTickets + ' · 🌌 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 💎 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
@@ -4520,6 +5013,8 @@
     $('#btnCodes').addEventListener('click', function () { openAdmin('codes'); });
     $('#btnCardEdit').addEventListener('click', function () { openAdmin('cards'); });
     $('#btnAdmin').addEventListener('click', function () { openAdmin('cards'); });
+    var usersLogBtn = $('#btnUsersLog');
+    if (usersLogBtn) usersLogBtn.addEventListener('click', function () { openUserLog(); });
     var patchEditBtn = $('#btnPatchEdit');
     if (patchEditBtn) patchEditBtn.addEventListener('click', function () { openAdmin('patchnotes'); });
     $('#btnExchange').addEventListener('click', function () {
@@ -4612,6 +5107,9 @@
     stats: function () { return E.computeStats(state); },
     battle: Battle,
     summon: Summon,
+    openUserLog: function () { openUserLog(); },
+    activity: function () { return actState; },
+    log: function (type, summary, detail) { logActivity(type, summary, detail); return true; },
     showResults: function (list) { if (list && list.length) showResults(list); },
     fakeResults: function (grades) {
       var out = [];
@@ -4780,7 +5278,7 @@
       sel: '#btnEarn',
       title: '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드',
       html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기(피해 50~60% 감소 · 연속 막기 불가), <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
-            '이기면 <b>💎 +20 / +45 / +90</b> · <b>160💎 = 티켓 1장</b>으로 교환!<br>' +
+            '이기면 <b>💎 +40 / +60 / +200</b> · <b>160💎 = 티켓 1장</b>으로 교환!<br>' +
             '🃏 <b>원카드</b> 탭에서는 <b>AI 2·3·4인 대결</b>(승리 +50/+100/+200💎)과 <b>🌐 온라인 친구 대결</b>(1등 +50~200💎 · 5km 주변 방)도 즐길 수 있어요.'
     },
     {
@@ -4944,6 +5442,7 @@
         var rec = { id: id, nick: nick, salt: salt, hash: hash, created: now, updatedAt: now, state: fresh };
         return FB.saveUser(id, rec).then(function () {
           applyUser(rec);
+          logActivity('signup', '@' + id + ' 회원가입 · 닉네임 ' + nick, { nick: nick });
           toast('@' + id + ' 계정으로 시작합니다! 🎉', 'gold');
         }, function () {
           throw '서버에 가입 정보를 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
@@ -4960,6 +5459,8 @@
       return hashPw(pw, rec.salt || '').then(function (hash) {
         if (hash !== rec.hash) throw '비밀번호가 맞지 않아요.';
         applyUser(rec);
+        logActivity('login', '@' + id + ' 로그인 · 🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · 💎 ' + fmt(state.gems),
+          { tickets: state.tickets, stdTickets: state.stdTickets || 0, gems: state.gems });
         toast('@' + id + ' 로그인 완료 · 서버에서 기록을 불러왔어요.', 'gold');
       });
     }, function () {
@@ -4968,6 +5469,7 @@
   }
 
   function logout() {
+    if (auth.user) { logActivity('logout', '@' + auth.user.id + ' 로그아웃'); }
     if (auth.user) flushState();
     clearTimeout(pushTimer);
     auth.user = null;

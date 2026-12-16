@@ -33,6 +33,10 @@
   }
 
   function get(path) { return request(path, { method: 'GET' }); }
+  /** 쿼리 문자열까지 붙여서 조회 — 예: getQuery('/activityLogs', '?orderBy=%22%24key%22&limitToLast=500') */
+  function getQuery(path, query) {
+    return request(path + (query || ''), { method: 'GET' });
+  }
   function put(path, val) {
     return request(path, {
       method: 'PUT',
@@ -117,7 +121,7 @@
 
   window.GachaFB = {
     BASE: BASE,
-    get: get, put: put, patch: patch, post: post, del: del,
+    get: get, getQuery: getQuery, put: put, patch: patch, post: post, del: del,
     loadUser: loadUser, saveUser: saveUser, patchUser: patchUser, loadUsers: loadUsers,
     loadFriends: loadFriends, putState: putState, putStateKeepalive: putStateKeepalive,
     addFriend: addFriend, removeFriend: removeFriend,

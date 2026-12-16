@@ -1,0 +1,1089 @@
+/* =============================================================================
+ *  js/sound.js  ·  NEBULA GACHA 사운드 엔진 (v1 · Web Audio API 실시간 합성)
+ * -----------------------------------------------------------------------------
+ *  · 외부 오디오 파일 0개 — 모든 소리를 브라우저에서 즉시 합성 (0ms 지연)
+ *  · 브라우저 자동재생 정책: 첫 클릭/터치/키 입력에서 AudioContext 잠금 해제(resume)
+ *  · 상단 네비게이션 🔊 사운드 / 🔇 음소거 토글 — 상태는 localStorage 에 저장
+ *
+ *  window.Sound 공개 API
+ *    Sound.summon.start({sssPlus, theme})  뽑기 웅장한 BGM (9초 빌드업 → 클라이맥스 루프)
+ *    Sound.summon.ready()                  클라이맥스 터치 대기 진입 (일찍 도달해도 안전)
+ *    Sound.summon.open()                   화면 터치 → 폭발적 팡파르 전환
+ *    Sound.summon.stop(fade)               SKIP / 결과 닫기 → 부드러운 페이드아웃
+ *    Sound.reveal.suspense()               SSS+ 뒷면 떨림 — 두근… 두근… 두근두근! + 상승 톤
+ *    Sound.reveal.flip(grade)              3D 플립 — SSS+ 무지개 팡파르 + 반짝이는 차임
+ *    Sound.reveal.card(grade)              일반 카드 공개 — 등급별 차임
+ *    Sound.battle.attack/guard/counter/special/charge/wall/damage/win/lose/start
+ *    Sound.uno.play(card)/draw/shout/win/lose/result(isHumanWin)
+ *    Sound.ui(kind)                        tap · banner · tab · open · close · on · off
+ *    Sound.setMuted(bool) · Sound.toggle() · Sound.isMuted() · Sound.status()
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  var LS_MUTED = 'nebulaGacha.sound.muted.v1';
+
+  var ctx = null;
+  var master = null, musicBus = null, sfxBus = null, reverb = null, noiseBuf = null;
+  var analyser = null, meterData = null;
+  var muted = readMuted();
+  var unlocked = false;
+  var score = null;          // 현재 뽑기 BGM 스코어
+  var routeBus = null;       // 스케줄 중인 이벤트가 소리를 보낼 버스 (스코어/서스펜스 페이드용)
+  var uiLast = 0;
+
+  /* ── 작은 유틸 ─────────────────────────────────────────────────────── */
+  function ep(v) { return v > 0.0001 ? v : 0.0001; }
+  function readMuted() { try { return localStorage.getItem(LS_MUTED) === '1'; } catch (e) { return false; } }
+  function writeMuted(v) { try { localStorage.setItem(LS_MUTED, v ? '1' : '0'); } catch (e) {} }
+  function gainNode(v) { var g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; }
+  function osc(type, f) { var o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.value = f; return o; }
+  function bq(type, f, q) {
+    var b = ctx.createBiquadFilter();
+    b.type = type; b.frequency.value = f;
+    if (q != null) b.Q.value = q;
+    return b;
+  }
+  function busOf(o) { return (o && o.bus) || routeBus || sfxBus; }
+
+  /* ADSR — attack → hold → exponential release */
+  function ampEnv(g, t, peak, attack, hold, release) {
+    var at = t + Math.max(0.001, attack == null ? 0.006 : attack);
+    var ht = at + Math.max(0.001, hold == null ? 0.02 : hold);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(ep(peak), at);
+    g.gain.setValueAtTime(ep(peak), ht);
+    g.gain.exponentialRampToValueAtTime(0.0001, ht + Math.max(0.02, release == null ? 0.2 : release));
+  }
+
+  /* 출력 연결 — 버스 + (선택) 리버브 센드 + (선택) 패닝 */
+  function out(g, o) {
+    o = o || {};
+    var node = g;
+    if (o.pan != null && ctx.createStereoPanner) {
+      var p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, o.pan));
+      node.connect(p); node = p;
+    }
+    node.connect(busOf(o));
+    if (o.wet) { var s = gainNode(o.wet); node.connect(s); s.connect(reverb); }
+  }
+
+  /* ── 컨텍스트 준비 ─────────────────────────────────────────────────── */
+  function makeNoise(sec) {
+    var n = Math.floor(ctx.sampleRate * sec);
+    var b = ctx.createBuffer(1, n, ctx.sampleRate);
+    var d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  function makeIR(sec, pow) {
+    var n = Math.floor(ctx.sampleRate * sec);
+    var b = ctx.createBuffer(2, n, ctx.sampleRate);
+    var pre = Math.floor(ctx.sampleRate * 0.02);
+    for (var c = 0; c < 2; c++) {
+      var d = b.getChannelData(c);
+      for (var i = 0; i < n; i++) {
+        if (i < pre) { d[i] = 0; continue; }
+        var k = (i - pre) / (n - pre);
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, pow);
+      }
+    }
+    return b;
+  }
+
+  function ensure() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch (e) { ctx = null; return null; }
+
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 3.4;
+      comp.attack.value = 0.004; comp.release.value = 0.24;
+
+      master = gainNode(muted ? 0 : 0.9);
+      musicBus = gainNode(0.8);
+      sfxBus = gainNode(1);
+      reverb = ctx.createConvolver();
+      reverb.buffer = makeIR(2.6, 2.7);
+      var wet = gainNode(0.62);
+
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      meterData = new Float32Array(analyser.fftSize);
+
+      musicBus.connect(comp);
+      sfxBus.connect(comp);
+      reverb.connect(wet); wet.connect(comp);
+      comp.connect(analyser);
+      analyser.connect(master);
+      master.connect(ctx.destination);
+
+      noiseBuf = makeNoise(2);
+    }
+    if (ctx.state === 'suspended') {
+      try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    }
+    unlocked = true;
+    updateToggle();
+    return ctx;
+  }
+
+  /* 첫 사용자 제스처에서 잠금 해제 */
+  function unlock() {
+    var c = ensure();
+    if (!c) return;
+    if (muted) return;
+    try {
+      var b = c.createBuffer(1, 1, 22050);
+      var s = c.createBufferSource();
+      s.buffer = b;
+      s.connect(c.destination);
+      s.start(0);
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  });
+
+  /* ── 기본 악기 ─────────────────────────────────────────────────────── */
+  /* 단일 톤 — 글라이드 · 필터 · 비브라토 지원 */
+  function tone(o) {
+    if (!ctx) return;
+    var t = o.t, dur = o.dur || 0.3;
+    var attack = o.attack == null ? 0.006 : o.attack;
+    var hold = o.hold == null ? 0.012 : o.hold;
+    var release = o.release == null ? dur : o.release;
+
+    var g = gainNode(0);
+    var src = osc(o.type || 'sine', o.f);
+    src.frequency.setValueAtTime(Math.max(1, o.f), t);
+    if (o.f2) src.frequency.exponentialRampToValueAtTime(Math.max(1, o.f2), t + (o.glide || Math.max(0.02, dur)));
+    if (o.detune) src.detune.setValueAtTime(o.detune, t);
+
+    var node = src;
+    if (o.lp) {
+      var f = bq('lowpass', o.lp, o.q == null ? 0.9 : o.q);
+      if (o.lp2) f.frequency.exponentialRampToValueAtTime(Math.max(30, o.lp2), t + (o.glide || Math.max(0.05, dur)));
+      node.connect(f); node = f;
+    }
+    if (o.hp) { var h = bq('highpass', o.hp, o.q); node.connect(h); node = h; }
+    node.connect(g);
+
+    ampEnv(g, t, o.gain == null ? 0.2 : o.gain, attack, hold, release);
+    out(g, o);
+
+    if (o.vib) {
+      var lfo = osc('sine', o.vib.rate || 5);
+      var lg = gainNode(o.vib.depth == null ? 4 : o.vib.depth);
+      lfo.connect(lg); lg.connect(src.frequency);
+      lfo.start(t); lfo.stop(t + attack + hold + release + 0.2);
+    }
+    src.start(t);
+    src.stop(t + attack + hold + release + 0.15);
+  }
+
+  /* 노이즈 스웰/타격 — filter: lowpass|highpass|bandpass + 주파수 스윕 */
+  function noise(o) {
+    if (!ctx) return;
+    var t = o.t, dur = o.dur || 0.2;
+    var attack = o.attack == null ? 0.004 : o.attack;
+    var hold = o.hold == null ? 0.008 : o.hold;
+    var release = o.release == null ? dur : o.release;
+    var src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    src.playbackRate.value = o.rate || 1;
+    var node = src;
+    if (o.filter) {
+      var f = bq(o.filter, o.f || 1000, o.q == null ? 0.8 : o.q);
+      if (o.f2) f.frequency.exponentialRampToValueAtTime(Math.max(30, o.f2), t + (o.glide || Math.max(0.03, dur)));
+      node.connect(f); node = f;
+    }
+    var g = gainNode(0);
+    node.connect(g);
+    ampEnv(g, t, o.gain == null ? 0.15 : o.gain, attack, hold, release);
+    out(g, o);
+    try { src.start(t, Math.random() * 1.4); } catch (e) { src.start(t); }
+    src.stop(t + attack + hold + release + 0.1);
+  }
+
+  /* FM 차임/벨 */
+  function bell(t, f, v, dur, o) {
+    if (!ctx) return;
+    dur = dur || 1.6;
+    o = o || {};
+    var car = osc('sine', f);
+    var mod = osc('sine', f * (o.ratio || 2.01));
+    var mg = gainNode(0);
+    mg.gain.setValueAtTime(f * (o.index || 1.6), t);
+    mg.gain.exponentialRampToValueAtTime(f * 0.02, t + dur * 0.75);
+    mod.connect(mg); mg.connect(car.frequency);
+
+    var g = gainNode(0);
+    car.connect(g);
+    ampEnv(g, t, v == null ? 0.1 : v, 0.004, 0.02, dur);
+    out(g, { wet: 0.55, bus: o.bus });
+    mod.start(t); mod.stop(t + dur + 0.2);
+    car.start(t); car.stop(t + dur + 0.2);
+
+    /* 반짝이는 배음 */
+    tone({ t: t + 0.005, f: f * 2.76, dur: dur * 0.55, gain: (v == null ? 0.1 : v) * 0.22, type: 'sine', release: dur * 0.5, wet: 0.5, bus: o.bus });
+  }
+
+  /* 금관 — 톱니파 + 로우패스 스윕 */
+  function brass(t, freqs, dur, v, o) {
+    if (!ctx) return;
+    o = o || {};
+    var each = (v == null ? 0.14 : v) / Math.pow(Math.max(1, freqs.length), 0.62);
+    freqs.forEach(function (f, i) {
+      var g = gainNode(0);
+      var src = osc('sawtooth', f);
+      src.detune.setValueAtTime((i % 2 ? 5 : -5) + (Math.random() * 4 - 2), t);
+      var lp = bq('lowpass', o.lp || 2200, 1.05);
+      lp.frequency.setValueAtTime(o.lp || 2200, t);
+      if (o.sweep) lp.frequency.exponentialRampToValueAtTime(Math.max(120, o.sweep), t + Math.min(1.2, dur * 0.7));
+      src.connect(lp); lp.connect(g);
+      ampEnv(g, t, each * (i === 0 ? 1.2 : 1), o.attack == null ? 0.03 : o.attack, o.hold == null ? 0.1 : o.hold, o.release == null ? dur : o.release);
+      out(g, { wet: o.wet == null ? 0.42 : o.wet, bus: o.bus });
+      src.start(t); src.stop(t + (o.attack || 0.03) + (o.hold || 0.1) + (o.release == null ? dur : o.release) + 0.2);
+    });
+  }
+
+  /* 스트링/신스 패드 — 디튠 톱니 + 느린 어택 */
+  function pad(t, freqs, dur, v, o) {
+    if (!ctx) return;
+    o = o || {};
+    var each = (v == null ? 0.07 : v) / Math.pow(Math.max(1, freqs.length), 0.55);
+    freqs.forEach(function (f, i) {
+      [-6, 7].forEach(function (dt, k) {
+        var g = gainNode(0);
+        var src = osc(k ? 'sawtooth' : 'triangle', f);
+        src.detune.setValueAtTime(dt + (Math.random() * 3 - 1.5), t);
+        var lp = bq('lowpass', o.lp || 1200, 0.8);
+        if (o.lp2) lp.frequency.exponentialRampToValueAtTime(Math.max(120, o.lp2), t + dur * 0.8);
+        src.connect(lp); lp.connect(g);
+        ampEnv(g, t, each * (k ? 0.6 : 1), o.attack == null ? 0.6 : o.attack, o.hold == null ? dur * 0.5 : o.hold, o.release == null ? dur * 0.6 : o.release);
+        out(g, { wet: o.wet == null ? 0.5 : o.wet, bus: o.bus, pan: (i % 2 ? 0.22 : -0.22) });
+        src.start(t); src.stop(t + (o.attack || 0.6) + (o.hold == null ? dur * 0.5 : o.hold) + (o.release == null ? dur * 0.6 : o.release) + 0.2);
+      });
+    });
+  }
+
+  /* 합창풍 — 비브라토 삼각파 + 포먼트 */
+  function choir(t, freqs, dur, v, o) {
+    if (!ctx) return;
+    o = o || {};
+    freqs.forEach(function (f) {
+      var g = gainNode(0);
+      var src = osc('triangle', f);
+      var bp = bq('bandpass', 760, 1.4);
+      src.connect(bp); bp.connect(g);
+      var lfo = osc('sine', 4.6);
+      var lg = gainNode(4.5);
+      lfo.connect(lg); lg.connect(src.frequency);
+      ampEnv(g, t, (v == null ? 0.05 : v) / Math.pow(freqs.length, 0.5), o.attack == null ? 0.4 : o.attack, o.hold == null ? dur * 0.5 : o.hold, o.release == null ? dur * 0.6 : o.release);
+      out(g, { wet: 0.6, bus: o.bus });
+      lfo.start(t); lfo.stop(t + dur + 0.4);
+      src.start(t); src.stop(t + dur + 0.4);
+    });
+  }
+
+  /* 팀파니 / 심장 박동 한 방 */
+  function thump(t, v, f1, f2, dur, o) {
+    if (!ctx) return;
+    f1 = f1 || 110; f2 = f2 || 45; dur = dur || 0.4;
+    var g = gainNode(0);
+    var src = osc('sine', f1);
+    src.frequency.setValueAtTime(f1, t);
+    src.frequency.exponentialRampToValueAtTime(Math.max(18, f2), t + dur * 0.85);
+    src.connect(g);
+    ampEnv(g, t, v == null ? 0.3 : v, 0.003, 0.015, dur);
+    out(g, { wet: 0.22, bus: o && o.bus });
+    src.start(t); src.stop(t + dur + 0.1);
+    noise({ t: t, dur: Math.min(0.1, dur), gain: (v == null ? 0.3 : v) * 0.3, filter: 'lowpass', f: 1100, f2: 260, attack: 0.002, hold: 0.004, release: Math.min(0.1, dur), bus: o && o.bus });
+  }
+
+  /* 두근… (심장 박동 쌍) */
+  function heartbeat(t, v, deep, o) {
+    thump(t, v, deep ? 96 : 122, deep ? 34 : 46, 0.3, o);
+    thump(t + 0.165, (v == null ? 0.2 : v) * 0.62, deep ? 84 : 108, deep ? 30 : 42, 0.26, o);
+  }
+
+  /* 심벌 크래시 */
+  function crash(t, v, dur, o) {
+    noise({ t: t, dur: dur || 1.8, gain: v == null ? 0.18 : v, filter: 'highpass', f: 3200, q: 0.6, attack: 0.004, hold: 0.03, release: dur || 1.8, wet: 0.5, bus: o && o.bus });
+    noise({ t: t, dur: (dur || 1.8) * 0.6, gain: (v == null ? 0.18 : v) * 0.5, filter: 'bandpass', f: 7600, f2: 5200, q: 0.9, attack: 0.003, hold: 0.02, release: (dur || 1.8) * 0.55, bus: o && o.bus });
+  }
+
+  /* 라이저 — 상승 노이즈 + 상승 톤 */
+  function riser(t, dur, v, f1, f2, o) {
+    noise({ t: t, dur: dur * 0.98, gain: v == null ? 0.1 : v, filter: 'bandpass', f: f1 || 240, f2: f2 || 6000, q: 1.1, attack: dur * 0.5, hold: 0.03, release: dur * 0.48, wet: 0.4, bus: o && o.bus });
+    tone({ t: t, f: (f1 || 240) * 0.5, f2: (f2 || 6000) * 0.16, dur: dur * 0.95, gain: (v == null ? 0.1 : v) * 0.45, type: 'sawtooth', lp: 1400, lp2: 6000, attack: dur * 0.6, hold: 0.02, release: dur * 0.35, wet: 0.35, bus: o && o.bus });
+  }
+
+  /* 짧은 플럭 (아르페지오/카드) */
+  function pluck(t, f, v, dur, o) {
+    o = o || {};
+    tone({
+      t: t, f: f, dur: dur || 0.42, gain: v == null ? 0.05 : v,
+      type: 'triangle', lp: o.lp || 3400, lp2: o.lp2 || 900,
+      attack: 0.004, hold: 0.01, release: dur || 0.42,
+      wet: o.wet == null ? 0.4 : o.wet, bus: o.bus
+    });
+    tone({
+      t: t, f: f * 2, dur: (dur || 0.42) * 0.5, gain: (v == null ? 0.05 : v) * 0.35,
+      type: 'sine', attack: 0.003, hold: 0.006, release: (dur || 0.42) * 0.45,
+      bus: o.bus
+    });
+  }
+
+  /* 금속 가드 '팅!' */
+  function metalPing(t, f, v, dur, o) {
+    [1, 2.41, 3.13].forEach(function (k, i) {
+      tone({ t: t, f: f * k, dur: (dur || 0.3) * (1 - i * 0.18), gain: (v == null ? 0.08 : v) * (i ? 0.45 : 1), type: i ? 'sine' : 'square', lp: 6400, attack: 0.002, hold: 0.008, release: (dur || 0.3) * (1 - i * 0.18), wet: 0.35, bus: o && o.bus });
+    });
+    noise({ t: t, dur: 0.05, gain: (v == null ? 0.08 : v) * 0.5, filter: 'highpass', f: 4200, attack: 0.001, hold: 0.003, release: 0.045, bus: o && o.bus });
+  }
+
+  /* ── 뽑기 웅장한 BGM 스코어 ────────────────────────────────────────── */
+  var CHORDS = {
+    pickup: [[146.83, 174.61, 220, 293.66], [116.54, 146.83, 174.61, 233.08], [87.31, 130.81, 174.61, 220], [130.81, 164.81, 196, 261.63]],
+    standard: [[110, 130.81, 164.81, 220], [87.31, 130.81, 174.61, 220], [130.81, 164.81, 196, 261.63], [98, 123.47, 146.83, 196]]
+  };
+  var ARP = {
+    pickup: [293.66, 349.23, 440, 523.25, 587.33, 698.46, 880, 1046.5],
+    standard: [220, 261.63, 329.63, 392, 440, 523.25, 659.25, 880]
+  };
+  var SUB = { pickup: 36.71, standard: 55 };
+
+  function Score(opts) {
+    opts = opts || {};
+    var self = this;
+    this.sss = !!opts.sssPlus;
+    this.theme = opts.theme === 'standard' ? 'standard' : 'pickup';
+    this.chords = CHORDS[this.theme];
+    this.arpNotes = ARP[this.theme];
+    this.sub = SUB[this.theme];
+    this.t0 = ctx.currentTime + 0.06;
+    this.events = [];
+    this.i = 0;
+    this.looping = false;
+    this.nextLoop = 9000;
+    this.ended = false;
+    this.readyDone = false;
+    this.climaxChord = this.sss
+      ? (this.theme === 'standard' ? [110, 164.81, 220, 246.94, 329.63] : [146.83, 174.61, 220, 293.66, 329.63, 587.33])
+      : (this.theme === 'standard' ? [110, 164.81, 220, 261.63] : [146.83, 174.61, 220, 329.63]);
+    this.loopChord = this.sss
+      ? (this.theme === 'standard' ? [110, 164.81, 220, 329.63] : [146.83, 174.61, 220, 293.66])
+      : (this.theme === 'standard' ? [110, 130.81, 164.81, 220] : [146.83, 174.61, 220, 293.66]);
+
+    this.gainNode = gainNode(1);
+    this.gainNode.connect(musicBus);
+
+    this.build();
+    this.events.sort(function (a, b) { return a.at - b.at; });
+    this.timer = setInterval(function () { self.tick(); }, 40);
+    this.tick();
+  }
+
+  Score.prototype.push = function (ms, fn) {
+    var ev = { at: ms, fn: fn };
+    var n = this.events.length;
+    if (!n || this.events[n - 1].at <= ms) { this.events.push(ev); return; }
+    var idx = n;
+    while (idx > this.i && this.events[idx - 1].at > ms) idx--;
+    this.events.splice(idx, 0, ev);
+  };
+
+  Score.prototype.tick = function () {
+    if (!ctx || this.ended) return;
+    var el = (ctx.currentTime - this.t0) * 1000;
+    var horizon = el + 180;
+    routeBus = this.gainNode;
+    try {
+      while (this.i < this.events.length && this.events[this.i].at <= horizon) {
+        var ev = this.events[this.i++];
+        try { ev.fn(this.t0 + Math.max(0, ev.at) / 1000); } catch (e) {}
+      }
+      if (this.looping) this.loopTick(el);
+    } finally { routeBus = null; }
+  };
+
+  Score.prototype.loopTick = function (el) {
+    var self = this;
+    var horizon = el + 300;
+    while (this.nextLoop < horizon) {
+      var ms = this.nextLoop;
+      (function (ms) {
+        self.push(ms, function (t) {
+          var ch = self.loopChord;
+          pad(t, ch, 4.9, self.sss ? 0.085 : 0.055, { attack: 1.0, hold: 2.3, release: 2.1, lp: self.sss ? 1250 : 950, lp2: 1800 });
+          thump(t, self.sss ? 0.17 : 0.1, 92, 34, 0.9, { bus: self.gainNode });
+          if (self.sss) {
+            brass(t, [ch[1] * 2, ch[2] * 2, ch[3] * 2], 2.4, 0.05, { attack: 0.5, hold: 0.9, release: 1.3, lp: 2000 });
+            choir(t, [ch[0] * 2, ch[2] * 2], 3.2, 0.035, { attack: 0.9 });
+            bell(t + 0.12, ch[3] * 4, 0.035, 2.8);
+          }
+          bell(t + 2.3, ch[3] * 2, 0.028, 2.4);
+        });
+      })(ms);
+      this.nextLoop += 4800;
+    }
+  };
+
+  Score.prototype.build = function () {
+    var self = this;
+    var isStd = this.theme === 'standard';
+    var CH = this.chords;
+
+    /* ① 깊은 서브 베이스 드론 (0초 ~ 클라이맥스) */
+    this.push(0, function (t) {
+      var g = gainNode(0);
+      var a = osc('sine', self.sub);
+      var b = osc('sine', self.sub * 2); b.detune.value = 7;
+      var c = osc('triangle', self.sub * 4); c.detune.value = -6;
+      a.connect(g); b.connect(g); c.connect(g);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.24, t + 2.2);
+      g.gain.linearRampToValueAtTime(0.31, t + 7.4);
+      g.gain.linearRampToValueAtTime(0.36, t + 8.92);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 9.4);
+      out(g, { wet: 0.14 });
+      a.start(t); b.start(t); c.start(t);
+      a.stop(t + 9.5); b.stop(t + 9.5); c.stop(t + 9.5);
+    });
+
+    /* ② 차원문 개방 — 바람/공기 스웰 + 낮은 종 */
+    this.push(0, function (t) {
+      noise({ t: t, dur: 1.6, gain: 0.05, filter: 'bandpass', f: 220, f2: 2600, q: 0.7, attack: 0.5, hold: 0.1, release: 1.2, wet: 0.5 });
+      bell(t + 0.02, isStd ? 440 : 293.66, 0.05, 2.4, { ratio: 1.5, index: 1.2 });
+    });
+
+    /* ③ SSS+ 전조 — 0초 황금 섬광 + 장엄한 금관/차임 화음 */
+    if (this.sss) {
+      this.push(0, function (t) {
+        thump(t, 0.4, 150, 30, 0.9);
+        crash(t, 0.13, 1.8);
+        brass(t, isStd ? [110, 164.81, 220, 277.18] : [146.83, 220, 293.66, 349.23], 1.5, 0.17, { attack: 0.015, hold: 0.18, release: 1.3, lp: 3400, sweep: 1400 });
+        [587.33, 698.46, 880, 1174.66, 1396.91].forEach(function (f, i) {
+          bell(t + i * 0.045, f, 0.055, 2.2);
+        });
+        noise({ t: t, dur: 0.9, gain: 0.05, filter: 'bandpass', f: 2400, f2: 9000, q: 0.6, attack: 0.01, hold: 0.05, release: 0.8, wet: 0.5 });
+        choir(t + 0.05, isStd ? [220, 329.63, 440] : [146.83, 220, 293.66], 2.6, 0.045, { attack: 0.25 });
+      });
+      /* 전조 구간 내내 황금 반짝임 */
+      for (var g = 1200; g < 8600; g += 1450) {
+        (function (ms) {
+          self.push(ms, function (t) {
+            bell(t, self.arpNotes[(ms / 1450 | 0) % self.arpNotes.length] * 4, 0.018, 1.5, { ratio: 3.01, index: 0.8 });
+          });
+        })(g);
+      }
+    }
+
+    /* ④ 화음 패드 — 1.4s / 2.6s / 3.8s / 5.0s */
+    [1400, 2600, 3800, 5000].forEach(function (ms, i) {
+      self.push(ms, function (t) {
+        pad(t, CH[i], 2.6, 0.075, { attack: 0.55, hold: 1.1, release: 1.3, lp: 1000, lp2: 1900 });
+        tone({ t: t, f: CH[i][0] / 2, dur: 2.4, gain: 0.12, type: 'sine', attack: 0.15, hold: 0.9, release: 1.2, wet: 0.2 });
+        if (self.sss) brass(t + 0.02, [CH[i][1], CH[i][2], CH[i][3]], 1.8, 0.035, { attack: 0.3, hold: 0.6, release: 1.0, lp: 1500 });
+      });
+    });
+
+    /* ⑤ 상승 아르페지오 — 점점 빨라지며 고음으로 */
+    var at = 3300, k = 0;
+    while (at < 8840) {
+      var span = at < 5000 ? 300 : at < 6400 ? 220 : at < 7600 ? 160 : at < 8300 ? 120 : 92;
+      var note = this.arpNotes[k % this.arpNotes.length] * (k >= 8 ? 2 : 1) * (k >= 20 ? 2 : 1);
+      (function (ms, f, idx) {
+        self.push(ms, function (t) {
+          pluck(t, f, 0.032 + Math.min(0.03, idx * 0.0011), 0.5);
+        });
+      })(at, note, k);
+      at += span; k++;
+    }
+
+    /* ⑥ 팀파니 · 심장 박동 — 점점 촘촘하고 강하게 */
+    var beats = [2000, 2900, 3700, 4420, 5020, 5520, 5960, 6360, 6720, 7040, 7340, 7600, 7840, 8060, 8260, 8440, 8600, 8740];
+    beats.forEach(function (ms, i) {
+      self.push(ms, function (t) {
+        heartbeat(t, 0.08 + i * 0.009, self.sss, { bus: self.gainNode });
+      });
+    });
+
+    /* ⑦ 팀파니 롤 — 6.4s ~ 9.0s */
+    var rollAt = 6400, rollN = 0;
+    while (rollAt < 8930) {
+      (function (ms, n) {
+        self.push(ms, function (t) {
+          var v = 0.05 + Math.min(0.1, n * 0.0045);
+          thump(t, v, 104, 52, 0.16, { bus: self.gainNode });
+        });
+      })(rollAt, rollN);
+      rollAt += rollAt < 7600 ? 92 : rollAt < 8500 ? 68 : 52;
+      rollN++;
+    }
+
+    /* ⑧ 라이저 — 5.0s 부터 임계점까지 */
+    this.push(5000, function (t) { riser(t, 3.85, 0.085, 260, 7200); });
+    if (this.sss) this.push(1500, function (t) { riser(t, 2.6, 0.035, 120, 2200); });
+
+    /* ⑨ 고음 현악 트레몰로 (긴장) */
+    this.push(6800, function (t) {
+      tone({ t: t, f: isStd ? 880 : 1174.66, dur: 2.0, gain: 0.035, type: 'sawtooth', lp: 3600, attack: 0.4, hold: 1.0, release: 0.8, wet: 0.5, vib: { rate: 9, depth: 7 } });
+      if (self.sss) tone({ t: t, f: isStd ? 987.77 : 1318.51, dur: 2.0, gain: 0.028, type: 'sawtooth', lp: 4000, attack: 0.5, hold: 1.0, release: 0.8, wet: 0.5, vib: { rate: 11, depth: 9 } });
+    });
+
+    /* ⑩ 8.9s 숨 고르기 — 밀어 올리는 역방향 스웰 */
+    this.push(8780, function (t) {
+      noise({ t: t, dur: 0.2, gain: 0.09, filter: 'bandpass', f: 6000, f2: 320, q: 1.4, attack: 0.05, hold: 0.02, release: 0.14, wet: 0.4 });
+    });
+
+    /* ⑪ 9.0s 클라이맥스 — 임계점 돌파 + 터치 대기 루프 시작 */
+    this.push(9000, function (t) {
+      self.climax(t);
+      self.looping = true;
+      self.nextLoop = 9000;
+    });
+  };
+
+  /* 클라이맥스 타격 (9초 / 조기 ready 공용) */
+  Score.prototype.climax = function (t) {
+    thump(t, this.sss ? 0.62 : 0.42, 160, 28, 1.1);
+    crash(t, this.sss ? 0.24 : 0.14, this.sss ? 2.6 : 1.9);
+    brass(t, this.climaxChord, 2.0, this.sss ? 0.2 : 0.11, { attack: 0.015, hold: 0.55, release: 1.6, lp: this.sss ? 3600 : 2600, sweep: 1100 });
+    if (this.sss) {
+      choir(t + 0.04, [this.climaxChord[0], this.climaxChord[2], this.climaxChord[3]], 3.0, 0.06, { attack: 0.3 });
+      [1174.66, 1396.91, 1760, 2349.32].forEach(function (f, i) { bell(t + 0.05 + i * 0.06, f, 0.05, 2.6); });
+    } else {
+      bell(t + 0.03, this.theme === 'standard' ? 880 : 587.33, 0.07, 2.4);
+    }
+  };
+
+  Score.prototype.ready = function () {
+    if (this.ended || this.readyDone) return;
+    this.readyDone = true;
+    var el = (ctx.currentTime - this.t0) * 1000;
+    this.events = this.events.slice(0, this.i);        // 남은 빌드업 이벤트 취소
+    this.looping = true;
+    if (el < 8950) {
+      routeBus = this.gainNode;
+      try { this.climax(ctx.currentTime + 0.01); } catch (e) {} finally { routeBus = null; }
+      this.nextLoop = Math.max(9000, el + 420);
+    } else {
+      this.nextLoop = Math.max(this.nextLoop, el + 60);
+    }
+  };
+
+  /* 터치해서 소환 열기 → 폭발적 팡파르 */
+  Score.prototype.open = function () {
+    if (this.ended) return;
+    this.ended = true;
+    this.looping = false;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+
+    var self = this;
+    var t = ctx.currentTime + 0.02;
+    routeBus = this.gainNode;
+    try { this.fanfare(t); } catch (e) {} finally { routeBus = null; }
+
+    /* 팡파르 여운 후 부드럽게 정리 */
+    var g = this.gainNode.gain;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0.9, t);
+      g.setValueAtTime(0.9, t + 2.7);
+      g.exponentialRampToValueAtTime(0.0001, t + 4.6);
+    } catch (e) {}
+    setTimeout(function () { try { self.gainNode.disconnect(); } catch (e) {} }, 5000);
+  };
+
+  Score.prototype.fanfare = function (t) {
+    var sss = this.sss;
+    var root = this.theme === 'standard' ? 110 : 146.83;     // A3 / D3
+    var maj = [1, 1.5, 2, 2.5198, 3, 4, 5, 6, 8];            // major triad + octaves (배음 비율)
+
+    crash(t, sss ? 0.3 : 0.2, sss ? 3.0 : 2.2);
+    thump(t, sss ? 0.68 : 0.48, 170, 26, 1.3);
+    for (var i = 0; i < 7; i++) thump(t + i * 0.07, 0.16 - i * 0.012, 120, 60, 0.18);
+
+    /* 상승 3연타 팡파르 */
+    var motif = [maj[4], maj[5], maj[6]];
+    motif.forEach(function (m, i) {
+      brass(t + i * 0.16, [root * m], 0.42, sss ? 0.2 : 0.13, { attack: 0.012, hold: 0.08, release: 0.3, lp: 4200, sweep: 2200 });
+    });
+
+    /* 장엄한 최종 화음 */
+    brass(t + 0.52, [root, root * 1.5, root * 2, root * maj[4] / 2, root * 3], 2.4, sss ? 0.26 : 0.17, { attack: 0.02, hold: 0.8, release: 1.9, lp: sss ? 4200 : 3200, sweep: 1600 });
+    brass(t + 0.52, [root * 4, root * 5], 1.8, sss ? 0.12 : 0.07, { attack: 0.03, hold: 0.5, release: 1.4, lp: 5200 });
+    if (sss) choir(t + 0.55, [root * 2, root * 3, root * 4], 2.6, 0.07, { attack: 0.2 });
+
+    /* 차임 폭포 */
+    var chime = [root * 4, root * 5, root * 6, root * 8, root * 10];
+    chime.forEach(function (f, i) { bell(t + 0.5 + i * 0.075, f, 0.055, 2.6); });
+    bell(t + 0.9, root * 12, 0.035, 2.2);
+
+    noise({ t: t + 0.5, dur: 1.2, gain: sss ? 0.06 : 0.04, filter: 'bandpass', f: 2200, f2: 9500, q: 0.6, attack: 0.05, hold: 0.1, release: 1.0, wet: 0.5 });
+    noise({ t: t + 1.5, dur: 1.4, gain: 0.03, filter: 'highpass', f: 5200, attack: 0.2, hold: 0.1, release: 1.2, wet: 0.6 });
+  };
+
+  Score.prototype.stop = function (fade) {
+    if (this._stopped) return;
+    this._stopped = true;
+    this.ended = true;
+    this.looping = false;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    var self = this;
+    var f = fade == null ? 0.55 : fade;
+    var t = ctx.currentTime;
+    var g = this.gainNode.gain;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0.9, t);
+      g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
+    } catch (e) {}
+    setTimeout(function () { try { self.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+  };
+
+  /* ── 재생 헬퍼 ─────────────────────────────────────────────────────── */
+  function play(fn) {
+    if (muted || !unlocked) return;      // 첫 제스처 전에는 조용히 (자동재생 정책)
+    if (!ensure()) return;
+    try { fn(ctx.currentTime); } catch (e) {}
+  }
+
+  /* ── ⑤ UI 클릭감 ───────────────────────────────────────────────────── */
+  function ui(kind) {
+    if (muted || !ctx) return;
+    var now = ctx.currentTime;
+    if (kind === 'tap' && now - uiLast < 0.035) return;
+    uiLast = now;
+    play(function () {
+      var t = ctx.currentTime + 0.004;
+      if (kind === 'banner') {
+        noise({ t: t, dur: 0.3, gain: 0.055, filter: 'bandpass', f: 620, f2: 2900, q: 1.1, attack: 0.02, hold: 0.02, release: 0.26, wet: 0.25 });
+        tone({ t: t + 0.02, f: 523.25, dur: 0.2, gain: 0.03, type: 'triangle', release: 0.18 });
+        return;
+      }
+      if (kind === 'tab') {
+        tone({ t: t, f: 740, dur: 0.09, gain: 0.03, type: 'triangle', release: 0.08 });
+        tone({ t: t + 0.045, f: 1108.73, dur: 0.11, gain: 0.024, type: 'triangle', release: 0.1 });
+        return;
+      }
+      if (kind === 'open') {
+        tone({ t: t, f: 392, f2: 587.33, dur: 0.2, gain: 0.045, type: 'triangle', release: 0.18 });
+        noise({ t: t, dur: 0.14, gain: 0.02, filter: 'highpass', f: 2600, release: 0.12 });
+        return;
+      }
+      if (kind === 'close') {
+        tone({ t: t, f: 523.25, f2: 349.23, dur: 0.18, gain: 0.038, type: 'triangle', release: 0.16 });
+        return;
+      }
+      if (kind === 'on') {
+        tone({ t: t, f: 659.25, dur: 0.13, gain: 0.05, type: 'triangle', release: 0.12 });
+        tone({ t: t + 0.08, f: 987.77, dur: 0.2, gain: 0.05, type: 'triangle', release: 0.18 });
+        return;
+      }
+      if (kind === 'off') {
+        tone({ t: t, f: 493.88, dur: 0.13, gain: 0.045, type: 'triangle', release: 0.12 });
+        tone({ t: t + 0.08, f: 329.63, dur: 0.18, gain: 0.045, type: 'triangle', release: 0.16 });
+        return;
+      }
+      /* 기본 마이크로 클릭 */
+      noise({ t: t, dur: 0.03, gain: 0.045, filter: 'highpass', f: 3400, attack: 0.001, hold: 0.004, release: 0.025 });
+      tone({ t: t, f: 1180, dur: 0.05, gain: 0.022, type: 'sine', release: 0.045 });
+    });
+  }
+
+  /* ── ② SSS+ 뒷면 떨림 & 3D 플립 / 카드 공개 ───────────────────────── */
+  var suspBus = null;
+
+  function suspense() {
+    if (muted || !unlocked) return;
+    if (!ensure()) return;
+    if (suspBus) { try { suspBus.disconnect(); } catch (e) {} suspBus = null; }
+    suspBus = gainNode(1);
+    suspBus.connect(sfxBus);
+    var g = suspBus;
+    var t = ctx.currentTime + 0.02;
+    var prev = routeBus;
+    routeBus = g;
+    try {
+      /* 두근… 두근… 두근두근! (점점 빨라지고 커짐) */
+      [[0, 0.1], [0.62, 0.14], [1.14, 0.18], [1.42, 0.2], [1.6, 0.24]].forEach(function (b) {
+        heartbeat(t + b[0], b[1], true);
+      });
+      /* 상승 톤 */
+      tone({ t: t, f: 155, f2: 520, dur: 1.78, gain: 0.055, type: 'sawtooth', lp: 700, lp2: 3600, attack: 0.1, hold: 1.0, release: 0.6, wet: 0.45, vib: { rate: 6.5, depth: 6 } });
+      tone({ t: t, f: 233, f2: 784, dur: 1.75, gain: 0.03, type: 'triangle', attack: 0.3, hold: 0.8, release: 0.6, wet: 0.5 });
+      /* 긴장감 셰이커 */
+      noise({ t: t, dur: 1.75, gain: 0.035, filter: 'highpass', f: 2600, f2: 7200, attack: 0.4, hold: 0.6, release: 0.7, wet: 0.3 });
+      bell(t + 1.3, 1568, 0.03, 1.2, { ratio: 3.01, index: 0.7 });
+    } finally { routeBus = prev; }
+  }
+
+  function suspenseStop() {
+    if (!suspBus) return;
+    var g = suspBus, t = ctx.currentTime;
+    suspBus = null;
+    try {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(1, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    } catch (e) {}
+    setTimeout(function () { try { g.disconnect(); } catch (e) {} }, 260);
+  }
+
+  function revealFlip(grade) {
+    suspenseStop();
+    play(function () {
+      var t = ctx.currentTime + 0.01;
+      if (grade === 'SSS+') {
+        /* 무지개 팡파르 + 반짝이는 차임 코드 */
+        thump(t, 0.42, 132, 32, 0.8);
+        crash(t, 0.24, 2.4);
+        var seq = [587.33, 698.46, 880, 1046.5, 1174.66, 1396.91, 1760, 2093];
+        seq.forEach(function (f, i) { bell(t + i * 0.052, f, 0.07, 2.0); });
+        brass(t, [146.83, 220, 293.66, 369.99, 440], 1.5, 0.16, { attack: 0.02, hold: 0.3, release: 1.3, lp: 3600 });
+        noise({ t: t, dur: 0.95, gain: 0.06, filter: 'bandpass', f: 2000, f2: 9500, q: 0.6, attack: 0.02, hold: 0.06, release: 0.85, wet: 0.35 });
+        bell(t + 0.3, 2637, 0.04, 1.6);
+        bell(t + 0.42, 3136, 0.028, 1.4);
+      } else {
+        var ladder = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+        var idx = Math.max(0, ladder.indexOf(grade));
+        pluck(t, 523.25, 0.07, 0.32, { lp: 5200 });
+        for (var i = 0; i <= idx; i++) {
+          tone({ t: t + 0.03 + i * 0.05, f: 523.25 * Math.pow(2, i * 2 / 12), dur: 0.34, gain: 0.04, type: 'triangle', release: 0.3 });
+        }
+        if (idx >= 5) bell(t + 0.16, 1174.66, 0.055, 1.6);
+      }
+    });
+  }
+
+  function revealCard(grade) {
+    play(function () {
+      var t = ctx.currentTime + 0.01;
+      noise({ t: t, dur: 0.09, gain: 0.05, filter: 'highpass', f: 3000, f2: 1200, attack: 0.002, hold: 0.01, release: 0.08 });
+      pluck(t + 0.01, 392, 0.05, 0.26, { lp: 3600 });
+      var ladder = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+      var idx = Math.max(0, ladder.indexOf(grade));
+      for (var i = 0; i <= Math.min(4, idx); i++) {
+        tone({ t: t + 0.04 + i * 0.055, f: 587.33 * Math.pow(2, i * 2 / 12), dur: 0.3, gain: 0.032, type: 'triangle', release: 0.26 });
+      }
+      if (idx >= 4) bell(t + 0.2, 1318.51, 0.04, 1.4);
+    });
+  }
+
+  /* ── ③ ⚔️ 카드 배틀 효과음 ─────────────────────────────────────────── */
+  var Battle = {
+    start: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        riser(t, 0.55, 0.07, 300, 3800);
+        thump(t + 0.5, 0.28, 150, 40, 0.6);
+        brass(t + 0.5, [146.83, 220, 293.66], 0.9, 0.09, { attack: 0.02, hold: 0.15, release: 0.7, lp: 2600 });
+      });
+    },
+    attack: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        /* 날카로운 베기 */
+        noise({ t: t, dur: 0.17, gain: 0.17, filter: 'highpass', f: 5600, f2: 900, q: 0.8, attack: 0.004, hold: 0.012, release: 0.15 });
+        tone({ t: t, f: 940, f2: 170, dur: 0.16, gain: 0.07, type: 'sawtooth', lp: 2800, release: 0.14 });
+        /* 임팩트 히트 */
+        thump(t + 0.045, 0.24, 150, 48, 0.24);
+      });
+    },
+    hit: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        thump(t, 0.26, 120, 40, 0.3);
+        noise({ t: t, dur: 0.18, gain: 0.12, filter: 'lowpass', f: 1400, f2: 320, q: 0.7, attack: 0.002, hold: 0.01, release: 0.16 });
+      });
+    },
+    guard: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        metalPing(t, 1568, 0.09, 0.34);
+        noise({ t: t, dur: 0.07, gain: 0.05, filter: 'highpass', f: 5200, attack: 0.001, hold: 0.005, release: 0.06 });
+      });
+    },
+    counter: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        metalPing(t, 1318.51, 0.115, 0.5);
+        thump(t + 0.04, 0.34, 130, 34, 0.5);
+        noise({ t: t + 0.04, dur: 0.22, gain: 0.13, filter: 'bandpass', f: 2600, f2: 900, q: 0.8, attack: 0.003, hold: 0.01, release: 0.2 });
+        metalPing(t + 0.13, 1975.53, 0.07, 0.4);
+      });
+    },
+    wall: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        metalPing(t, 987.77, 0.07, 0.4);
+        thump(t, 0.16, 180, 70, 0.3);
+        noise({ t: t + 0.05, dur: 0.2, gain: 0.05, filter: 'bandpass', f: 1200, f2: 2600, q: 1.2, attack: 0.01, hold: 0.03, release: 0.18 });
+      });
+    },
+    special: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        /* 차징 */
+        riser(t, 0.62, 0.11, 260, 6800);
+        tone({ t: t, f: 220, f2: 880, dur: 0.6, gain: 0.05, type: 'square', lp: 2600, lp2: 6000, attack: 0.05, hold: 0.2, release: 0.3, wet: 0.4 });
+        /* 폭발 + 레이저 피니시 */
+        var x = t + 0.62;
+        thump(x, 0.55, 170, 26, 0.95);
+        crash(x, 0.2, 1.6);
+        noise({ t: x, dur: 0.55, gain: 0.2, filter: 'lowpass', f: 3600, f2: 480, q: 0.9, attack: 0.003, hold: 0.03, release: 0.5 });
+        tone({ t: x, f: 1800, f2: 90, dur: 0.4, gain: 0.1, type: 'sawtooth', lp: 4200, lp2: 700, release: 0.38, wet: 0.3 });
+        bell(x + 0.05, 1760, 0.05, 1.6);
+      });
+    },
+    charge: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        /* 적 강공격 예고 — 불길한 상승 2음 + 전기 스파크 */
+        tone({ t: t, f: 146.83, dur: 0.4, gain: 0.07, type: 'sawtooth', lp: 900, attack: 0.02, hold: 0.2, release: 0.2, wet: 0.3 });
+        tone({ t: t + 0.26, f: 207.65, dur: 0.55, gain: 0.08, type: 'sawtooth', lp: 1200, attack: 0.02, hold: 0.25, release: 0.3, wet: 0.3 });
+        noise({ t: t + 0.1, dur: 0.5, gain: 0.05, filter: 'bandpass', f: 3800, f2: 2200, q: 2.2, attack: 0.03, hold: 0.1, release: 0.4 });
+        thump(t + 0.26, 0.16, 100, 52, 0.3);
+      });
+    },
+    damage: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        thump(t, 0.22, 140, 44, 0.28);
+        noise({ t: t, dur: 0.22, gain: 0.1, filter: 'lowpass', f: 1100, f2: 260, q: 0.8, attack: 0.002, hold: 0.01, release: 0.2 });
+        tone({ t: t, f: 220, f2: 110, dur: 0.16, gain: 0.05, type: 'triangle', release: 0.14 });
+      });
+    },
+    win: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        var root = 146.83;
+        crash(t, 0.14, 1.6);
+        thump(t, 0.3, 150, 38, 0.7);
+        [0, 0.16, 0.32].forEach(function (d, i) {
+          brass(t + d, [root * [4, 5, 6][i]], 0.4, 0.13, { attack: 0.012, hold: 0.08, release: 0.3, lp: 3800 });
+        });
+        brass(t + 0.48, [root, root * 1.5, root * 2, root * 3, root * 4], 1.6, 0.17, { attack: 0.02, hold: 0.4, release: 1.3, lp: 3600 });
+        [1174.66, 1468.33, 1760].forEach(function (f, i) { bell(t + 0.5 + i * 0.07, f, 0.05, 1.8); });
+      });
+    },
+    lose: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        thump(t, 0.3, 120, 30, 1.1);
+        [[0, 220], [0.3, 174.61], [0.62, 146.83]].forEach(function (n, i) {
+          brass(t + n[0], [n[1], n[1] * 1.5], 1.0, 0.09, { attack: 0.05, hold: 0.2, release: 0.8, lp: 1400 });
+        });
+        tone({ t: t, f: 73.42, dur: 1.8, gain: 0.1, type: 'sine', attack: 0.1, hold: 0.6, release: 1.1, wet: 0.3 });
+        noise({ t: t + 0.1, dur: 1.4, gain: 0.03, filter: 'lowpass', f: 700, f2: 200, attack: 0.2, hold: 0.3, release: 1.0 });
+      });
+    }
+  };
+
+  /* ── ④ 🃏 원카드 효과음 ────────────────────────────────────────────── */
+  var Uno = {
+    play: function (card) {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        /* 찰진 스냅 + 착지 */
+        noise({ t: t, dur: 0.06, gain: 0.14, filter: 'highpass', f: 2800, attack: 0.001, hold: 0.004, release: 0.05 });
+        tone({ t: t, f: 620, f2: 280, dur: 0.1, gain: 0.055, type: 'triangle', release: 0.09 });
+        thump(t + 0.02, 0.1, 170, 90, 0.12);
+        if (!card) return;
+        var r = card.rank, joker = (card.suit === 'BJ' || card.suit === 'CJ');
+        if (joker) {
+          /* 조커 — 반짝이는 아르페지오 */
+          [1046.5, 1318.51, 1567.98, 2093].forEach(function (f, i) { bell(t + 0.05 + i * 0.05, f, 0.05, 1.4); });
+          noise({ t: t + 0.03, dur: 0.4, gain: 0.04, filter: 'bandpass', f: 3000, f2: 8000, q: 0.8, attack: 0.02, hold: 0.05, release: 0.35 });
+        } else if (r === '7') {
+          /* 7 — 무늬 변경: 밝은 차임 상승 */
+          [783.99, 987.77, 1174.66].forEach(function (f, i) { tone({ t: t + 0.05 + i * 0.045, f: f, dur: 0.3, gain: 0.045, type: 'triangle', release: 0.26 }); });
+        } else if (r === 'J') {
+          /* 점프 — 빠른 하강 두 음 */
+          tone({ t: t + 0.03, f: 880, f2: 660, dur: 0.14, gain: 0.05, type: 'triangle', release: 0.12 });
+          tone({ t: t + 0.12, f: 660, f2: 440, dur: 0.16, gain: 0.045, type: 'triangle', release: 0.14 });
+        } else if (r === 'Q') {
+          /* 방향 전환 — 소용돌이 글리산도 */
+          tone({ t: t + 0.03, f: 440, f2: 880, dur: 0.3, gain: 0.045, type: 'triangle', release: 0.26, vib: { rate: 14, depth: 22 } });
+          tone({ t: t + 0.03, f: 659.25, f2: 329.63, dur: 0.3, gain: 0.032, type: 'sine', release: 0.26 });
+        } else if (r === 'K') {
+          /* 한 번 더 — 두 번 노크 */
+          thump(t + 0.03, 0.16, 160, 80, 0.16);
+          thump(t + 0.16, 0.16, 160, 80, 0.16);
+        } else if (r === '2' || r === 'A') {
+          /* 공격 카드 — 묵직한 타격 */
+          thump(t + 0.04, 0.22, 140, 46, 0.3);
+          noise({ t: t + 0.04, dur: 0.14, gain: 0.08, filter: 'lowpass', f: 1600, f2: 400, release: 0.12 });
+        }
+      });
+    },
+    draw: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.004;
+        noise({ t: t, dur: 0.16, gain: 0.05, filter: 'bandpass', f: 900, f2: 2600, q: 1.4, attack: 0.02, hold: 0.03, release: 0.13, wet: 0.2 });
+        tone({ t: t + 0.06, f: 523.25, dur: 0.1, gain: 0.022, type: 'sine', release: 0.09 });
+      });
+    },
+    shout: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        /* 원카드! — 밝고 힘찬 3화음 스탭 + 종 */
+        brass(t, [293.66, 369.99, 440], 0.5, 0.12, { attack: 0.012, hold: 0.1, release: 0.4, lp: 3800 });
+        bell(t + 0.02, 1174.66, 0.06, 1.4);
+        bell(t + 0.14, 1760, 0.04, 1.2);
+        noise({ t: t, dur: 0.3, gain: 0.05, filter: 'highpass', f: 3600, attack: 0.005, hold: 0.05, release: 0.25 });
+      });
+    },
+    win: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        crash(t, 0.12, 1.4);
+        [0, 0.14, 0.28].forEach(function (d, i) {
+          tone({ t: t + d, f: [587.33, 739.99, 880][i], dur: 0.3, gain: 0.06, type: 'triangle', release: 0.26 });
+        });
+        brass(t + 0.42, [293.66, 440, 587.33, 880], 1.3, 0.14, { attack: 0.02, hold: 0.3, release: 1.0, lp: 3400 });
+        bell(t + 0.45, 1760, 0.05, 1.6);
+      });
+    },
+    lose: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        [[0, 392], [0.24, 329.63], [0.5, 261.63]].forEach(function (n) {
+          tone({ t: t + n[0], f: n[1], dur: 0.6, gain: 0.06, type: 'triangle', release: 0.5, wet: 0.3 });
+        });
+        tone({ t: t, f: 98, dur: 1.2, gain: 0.09, type: 'sine', attack: 0.05, hold: 0.4, release: 0.8, wet: 0.3 });
+      });
+    },
+    result: function (humanWon) {
+      if (humanWon) Uno.win(); else Uno.lose();
+    }
+  };
+
+  /* ── 🔊/🔇 토글 ────────────────────────────────────────────────────── */
+  function updateToggle() {
+    var btn = document.getElementById('btnSound');
+    if (!btn) return;
+    btn.classList.toggle('is-muted', muted);
+    btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+    btn.title = muted ? '음소거 상태 — 눌러서 소리 켜기' : '사운드 켜짐 — 눌러서 음소거';
+    var icon = btn.querySelector('span');
+    if (icon) icon.textContent = muted ? '🔇' : '🔊';
+    var label = btn.querySelector('[data-sound-label]');
+    if (label) label.textContent = muted ? '음소거' : '사운드';
+  }
+
+  function setMuted(v, silent) {
+    muted = !!v;
+    writeMuted(muted);
+    if (!muted) ensure();
+    if (master && ctx) {
+      var t = ctx.currentTime;
+      try {
+        master.gain.cancelScheduledValues(t);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
+        master.gain.linearRampToValueAtTime(muted ? 0.0001 : 0.9, t + 0.18);
+      } catch (e) { master.gain.value = muted ? 0 : 0.9; }
+    }
+    if (muted && score) { score.stop(0.3); score = null; }
+    updateToggle();
+    if (!silent) ui(muted ? 'off' : 'on');
+  }
+
+  function toggle() { setMuted(!muted); }
+
+  function bindToggle() {
+    var btn = document.getElementById('btnSound');
+    if (!btn) return;
+    if (btn.dataset.bound === '1') { updateToggle(); return; }
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      toggle();
+    });
+    updateToggle();
+  }
+
+  /* ── ⑤ 일반 버튼 마이크로 클릭 (위임) ──────────────────────────────── */
+  function bindClicks() {
+    if (document.documentElement.dataset.soundClicks === '1') return;
+    document.documentElement.dataset.soundClicks = '1';
+    document.addEventListener('click', function (ev) {
+      if (muted) return;
+      var el = ev.target && ev.target.closest ? ev.target.closest('button, [role="tab"], .banner-tab, .auth-tab, .earn-tab, .nav-btn, a[href]') : null;
+      if (!el) return;
+      if (el.id === 'btnSound' || el.closest('#btnSound')) return;
+      if (el.closest('#summon, #results, .battle, .ocg, .modal-root, #authGate')) return;
+      if (el.hasAttribute('data-nosfx')) return;
+      ui('tap');
+    }, true);
+  }
+
+  /* ── 공개 API ──────────────────────────────────────────────────────── */
+  var Sound = {
+    summon: {
+      start: function (opts) {
+        opts = opts || {};
+        if (muted || !unlocked) return;
+        if (!ensure()) return;
+        if (score) { score.stop(0.25); score = null; }
+        try { score = new Score(opts); } catch (e) { score = null; }
+      },
+      ready: function () { if (score) score.ready(); },
+      open: function () { if (score) score.open(); },
+      stop: function (fade) { if (score) { score.stop(fade); score = null; } },
+      isPlaying: function () { return !!score && !score.ended; }
+    },
+    reveal: {
+      suspense: suspense,
+      suspenseStop: suspenseStop,
+      flip: revealFlip,
+      card: revealCard
+    },
+    battle: Battle,
+    uno: Uno,
+    ui: ui,
+    unlock: function () { ensure(); },
+    isMuted: function () { return muted; },
+    setMuted: function (v) { setMuted(v); },
+    toggle: toggle,
+    status: function () {
+      return {
+        muted: muted,
+        unlocked: unlocked,
+        ctxState: ctx ? ctx.state : 'none',
+        sampleRate: ctx ? ctx.sampleRate : 0,
+        summonPlaying: !!score && !score.ended,
+        scoreEvents: score ? score.events.length : 0
+      };
+    },
+    /* 검증용: 마스터 버스 출력 레벨(RMS) — 실제로 소리가 나는지 확인 */
+    meter: function () {
+      if (!ctx || !analyser) return 0;
+      try {
+        analyser.getFloatTimeDomainData(meterData);
+        var sum = 0;
+        for (var i = 0; i < meterData.length; i++) sum += meterData[i] * meterData[i];
+        return Math.sqrt(sum / meterData.length);
+      } catch (e) { return 0; }
+    }
+  };
+
+  window.Sound = Sound;
+
+  function boot() {
+    bindToggle();
+    bindClicks();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  /* 다른 스크립트가 늦게 토글을 그려도 상태 유지 */
+  setTimeout(bindToggle, 1200);
+})();
