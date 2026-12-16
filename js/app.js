@@ -482,16 +482,16 @@
     var isStd = curBanner === 'standard';
     var lock = isStd && !stdOpen();
     var hard = isStd ? stdHardPity() : CFG.hardPity;
-    /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📜 뽑기 기록에서만 확인 */
+    /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📊 기록·통계에서만 확인 */
     var hintEl = $('#pityHint');
     if (hintEl) {
       hintEl.textContent = isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
-            : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📜 뽑기 기록에서'))
+            : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📊 기록에서'))
         : (state.guaranteed
-          ? '✨ 확천 상태 · 다음 SSS+ 100% 픽업 (스택은 📜 뽑기 기록)'
-          : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📜 뽑기 기록');
+          ? '✨ 확천 상태 · 다음 SSS+ 100% 픽업 (스택은 📊 기록)'
+          : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록');
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑') : '천장 규칙';
@@ -1842,7 +1842,7 @@
         '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 상승 — 80뽑 약 7.5% · 100뽑 약 28% · 120뽑 약 48% · 140뽑 약 69% · 159뽑 약 88% · <b>160뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎 · 🎴 섯다 — 한 판 승리 +40/+70/+120💎 (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📜 뽑기 기록</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40💎 · 보통 +60💎 · 어려움 +200💎 · 🃏 원카드 — 인원별 승리 +50/+100/+200💎 (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100💎 · 🎴 섯다 — 한 판 승리 +40/+70/+120💎 (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📊 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
@@ -2699,8 +2699,9 @@
     }).join('');
 
     var histRows = state.sssPlus.slice().reverse().map(function (e) {
-      var kind = e.guaranteed ? '<span class="hres guar">확천 픽업</span>'
-        : (e.featured ? '<span class="hres pick">픽업 50:50 승</span>' : '<span class="hres off">픽뚫 50:50 패</span>');
+      var kind = e.banner === 'standard' ? '<span class="hres off">🌌 상시(픽뚫 풀)</span>'
+        : (e.guaranteed ? '<span class="hres guar">확천 픽업</span>'
+          : (e.featured ? '<span class="hres pick">픽업 50:50 승</span>' : '<span class="hres off">픽뚫 50:50 패</span>'));
       return '<div class="hist-row ' + gradeClass('SSS+') + '" style="--g:' + META['SSS+'].color + '">' +
         '<span class="hg">#' + e.index + '</span>' +
         '<span class="hcy"><b>' + e.cycle + '</b>뽑</span>' +
