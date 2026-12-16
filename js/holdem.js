@@ -1525,7 +1525,7 @@
     players: [], geo: null, near: true, publish: true,
     poll: null, beat: null, miss: 0, lastSig: '', handSig: {},
     nearby: [], nearbyState: 'idle', nearbyMsg: '',
-    err: '', joinCode: '', sending: false, finished: false, busy: '', playersSig: ''
+    err: '', joinCode: '', sending: false, finished: false, busy: '', playersSig: '', lastApplied: ''
   };
 
   function playersSigOf(list) {
@@ -1910,6 +1910,11 @@
 
   function applyOnlineState(snap, myCards) {
     if (!snap || !snap.seats || !snap.seats.length) return;
+    /* 같은 상태를 매 폴링마다 다시 그리면 화면이 깜빡이고 버튼이 흔들린다 — 바뀔 때만 */
+    var sig = '';
+    try { sig = JSON.stringify(snap) + '|' + (myCards || []).join(','); } catch (e) { sig = String(Date.now()); }
+    if (sig === N.lastApplied && M.view === 'table') return;
+    N.lastApplied = sig;
     var prev = M.T;
     var myIdx = 0;
     var seats = snap.seats.map(function (d, i) {
