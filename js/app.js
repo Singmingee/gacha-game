@@ -5567,6 +5567,8 @@
     return Math.min(BP_MAX_LEVEL, Math.floor(xp / BP_XP_PER_LEVEL) + 1);
   }
   function bpLevelXp() { return Math.max(0, bpState().xp - (bpLevel() - 1) * BP_XP_PER_LEVEL); }
+  /** 보상 수령 키 — 숫자만 쓰면 Firebase 가 배열로 바꿔버리므로 'L5' 처럼 문자를 붙입니다 */
+  function bpCk(n) { return 'L' + Math.max(1, Math.floor(Number(n) || 1)); }
   function bpLeftMs() { var e = bpEndsAt(); return e ? Math.max(0, e - Date.now()) : 0; }
   function bpLeftText() {
     var e = bpEndsAt();
@@ -5616,8 +5618,8 @@
     for (var i = 1; i <= lv; i++) {
       var row = BP_TRACK[i - 1];
       if (!row) continue;
-      if (!b.claimedFree[i]) out.push({ lv: i, track: 'free', rewards: row.free });
-      if (b.premium && !b.claimedPrem[i]) out.push({ lv: i, track: 'prem', rewards: row.prem });
+      if (!b.claimedFree[bpCk(i)]) out.push({ lv: i, track: 'free', rewards: row.free });
+      if (b.premium && !b.claimedPrem[bpCk(i)]) out.push({ lv: i, track: 'prem', rewards: row.prem });
     }
     return out;
   }
@@ -5738,12 +5740,12 @@
     var isPrem = track === 'prem';
     if (isPrem && !b.premium) { toast('👑 프리미엄 해금이 필요해요 — 상점의 🌟 찬란한 별빛 탭에서 해금할 수 있어요.', 'warn'); return false; }
     var map = isPrem ? b.claimedPrem : b.claimedFree;
-    if (map[n]) { toast('이미 받은 보상이에요.', 'warn'); return false; }
+    if (map[bpCk(n)]) { toast('이미 받은 보상이에요.', 'warn'); return false; }
     var rewards = isPrem ? row.prem : row.free;
     var labels = [];
     var boxes = [];
     rewards.forEach(function (r) { var s = bpGrantReward(r, boxes); if (s) labels.push(s); });
-    map[n] = true;
+    map[bpCk(n)] = true;
     saveState({ immediate: true });
     renderStatus();
     logActivity('battlepass', '🎖️ 배틀패스 Lv.' + n + ' ' + (isPrem ? '👑 프리미엄' : '무료') + ' 보상 수령 — ' + labels.join(' · '),
@@ -5765,12 +5767,12 @@
     var labels = [], boxes = [], lvFrom = 99, lvTo = 0, gained = 0, premCount = 0;
     list.forEach(function (it) {
       var map = it.track === 'prem' ? b.claimedPrem : b.claimedFree;
-      if (map[it.lv]) return;
+      if (map[bpCk(it.lv)]) return;
       it.rewards.forEach(function (r) {
         var s = bpGrantReward(r, boxes);
         if (s) { labels.push(s); gained += 1; }
       });
-      map[it.lv] = true;
+      map[bpCk(it.lv)] = true;
       if (it.lv < lvFrom) lvFrom = it.lv;
       if (it.lv > lvTo) lvTo = it.lv;
       if (it.track === 'prem') premCount += 1;
@@ -5901,8 +5903,8 @@
     for (var i = 1; i <= BP_MAX_LEVEL; i++) {
       var row = BP_TRACK[i - 1];
       var reached = i <= lv;
-      var freeGot = !!b.claimedFree[i];
-      var premGot = !!b.claimedPrem[i];
+      var freeGot = !!b.claimedFree[bpCk(i)];
+      var premGot = !!b.claimedPrem[bpCk(i)];
       var freeReady = reached && !freeGot;
       var premReady = reached && prem && !premGot;
       var cls = 'bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + (i === BP_MAX_LEVEL ? ' is-final' : '');

@@ -388,12 +388,22 @@
     if (typeof bp.seasonId !== 'string') bp.seasonId = '';
     bp.xp = Math.max(0, Math.floor(Number(bp.xp) || 0));
     bp.premium = !!bp.premium;
+    /* 🎁 보상 수령 기록 — 숫자 키는 Firebase 가 배열로 바꾸므로 'L5' 형태로 저장합니다.
+     *   · 배열로 저장된 예전 값([null,true,true])도 여기서 'L1'·'L2' 로 옮겨 보존합니다. */
     ['claimedFree', 'claimedPrem'].forEach(function (k) {
-      if (!bp[k] || typeof bp[k] !== 'object' || Array.isArray(bp[k])) bp[k] = {};
-      Object.keys(bp[k]).forEach(function (lv) {
-        var n = Math.floor(Number(lv) || 0);
-        if (!(n >= 1 && n <= 30) || !bp[k][lv]) delete bp[k][lv];
-      });
+      var raw = bp[k], out = {};
+      if (Array.isArray(raw)) {
+        raw.forEach(function (v, i) { if (v) out['L' + i] = true; });
+      } else if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(function (key) {
+          if (!raw[key]) return;
+          var m = String(key).match(/^L?(\d+)$/);
+          if (!m) return;
+          var n = Math.floor(Number(m[1]));
+          if (n >= 1 && n <= 30) out['L' + n] = true;
+        });
+      }
+      bp[k] = out;
     });
     [['daily', 'day'], ['weekly', 'week']].forEach(function (pair) {
       var box = bp[pair[0]];
