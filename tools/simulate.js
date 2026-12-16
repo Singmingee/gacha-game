@@ -173,6 +173,35 @@ for (let i = 1; i <= 170; i++) {
 console.log('  이후 두 번째 SSS+       ' + secondStd + '뽑 (160 ' + (secondStd === 160 ? 'OK' : 'FAIL') + ')');
 if (secondStd !== 160) failures.push('standard hard pity failed: ' + secondStd);
 
+/* ── 🔁 복각 배너 — 잠금/지정 캐릭터/한정 천장 공유 ─────────────────────── */
+console.log('\n[복각 배너]');
+const stR = E.createState();
+stR.rerunTickets = 0; stR.tickets = 500; stR.stdTickets = 500;
+E.setRerun(null);
+console.log('  미지정 잠금            ' + (E.pullOnce(stR, mulberry32(1), 'rerun').error === 'RERUN_LOCKED' ? 'OK' : 'FAIL'));
+if (E.pullOnce(stR, mulberry32(1), 'rerun').error !== 'RERUN_LOCKED') failures.push('rerun lock failed');
+const rrId = (E.BY_GRADE['SSS+'][2] || {}).id;
+E.setRerun(rrId);
+const rr = E.rerunCard();
+const rngR = mulberry32(2026);
+let rrPlus = 0, rrWrong = 0, rrOff = 0;
+for (let i = 0; i < 4000; i++) {
+  const r = E.pullOnce(stR, rngR, 'rerun');
+  if (r.error) { failures.push('rerun pull error ' + r.error); break; }
+  if (r.banner !== 'rerun') failures.push('rerun banner tag wrong: ' + r.banner);
+  if (r.grade === 'SSS+') {
+    rrPlus++;
+    if (r.featured) { if (!rr || r.cardId !== rr.id) rrWrong++; } else rrOff++;
+  }
+}
+console.log('  지정 캐릭터             ' + (rr ? rr.id + ' (' + rr.name + ')' : 'none'));
+console.log('  SSS+ 획득/오답           ' + rrPlus + ' / ' + rrWrong + ' (픽뚫 ' + rrOff + ')');
+console.log('  한정 천장(state.pity)   ' + stR.pity + ' (공유 OK)');
+console.log('  복각 누적 카운트         ' + JSON.stringify(stR.pullByBanner));
+if (rrWrong) failures.push('rerun featured card wrong x' + rrWrong);
+if (!stR.pullByBanner.rerun) failures.push('rerun counter missing');
+E.setRerun(null);
+
 /* ── 🔥 비틱 확률 — 첫 10연차에서 SSS+ / 10연차 다중 SSS+ ─────────────── */
 console.log('\n[비틱 확률 — 계정마다 새 상태에서 10연차 1회]');
 const BATCH = 200000;

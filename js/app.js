@@ -390,19 +390,55 @@
   /* ── 배너 / 상태 렌더 ────────────────────────────────────────────────── */
   /* 배너 2종: 'pickup' ⭐ 픽업 뽑기(80천장/50:50/160확천) · 'standard' 🌌 상시 뽑기(픽뚫 풀 전용, stdPity 별도) */
   var curBanner = 'pickup';
-  try { if (localStorage.getItem('ng_banner') === 'standard') curBanner = 'standard'; } catch (e) {}
+  try {
+    var sbv = localStorage.getItem('ng_banner');
+    if (sbv === 'standard' || sbv === 'rerun') curBanner = sbv;
+  } catch (e) {}
   function stdOpen() { return !!(E.offBannerList && E.offBannerList().length > 0); }
+  function rerunOpen() { return !!(E.rerunCard && E.rerunCard()); }
   var STD_LOCK_MSG = '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.';
+  var RERUN_LOCK_MSG = '복각 캐릭터가 아직 지정되지 않았어요. 관리자가 🔁 복각 캐릭터를 지정하면 열립니다.';
+
+  /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
+  var bannerEnds = { pickup: 0, rerun: 0, standard: 0 };
+  function applyBannerEnds(raw) {
+    var o = (raw && typeof raw === 'object') ? raw : {};
+    ['pickup', 'rerun', 'standard'].forEach(function (k) {
+      bannerEnds[k] = Math.max(0, Number(o[k]) || 0);
+    });
+    renderBannerTimer();
+  }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtRemain(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    return two(Math.floor(t / 86400)) + '일 ' + two(Math.floor((t % 86400) / 3600)) + '시간 ' +
+      two(Math.floor((t % 3600) / 60)) + '분 ' + two(t % 60) + '초';
+  }
+  function renderBannerTimer() {
+    var el = $('#bannerTimer');
+    if (!el) return;
+    var end = Number(bannerEnds[curBanner]) || 0;
+    if (!end) { el.textContent = '⏳ 상시 진행 중'; el.classList.remove('is-end'); return; }
+    var left = end - Date.now();
+    if (left <= 0) { el.textContent = '⏰ 종료됨'; el.classList.add('is-end'); return; }
+    el.classList.remove('is-end');
+    el.textContent = '⏳ ' + fmtRemain(left) + ' 후 종료';
+  }
+  setInterval(renderBannerTimer, 1000);
 
   function setBanner(b) {
     if (window.Sound) window.Sound.ui('banner');
-    curBanner = (b === 'standard') ? 'standard' : 'pickup';
+    curBanner = (b === 'standard' || b === 'rerun') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
-    var tp = $('#tabPickup'), ts = $('#tabStandard');
-    if (tp) { tp.classList.toggle('is-on', curBanner === 'pickup'); tp.setAttribute('aria-selected', curBanner === 'pickup' ? 'true' : 'false'); }
-    if (ts) { ts.classList.toggle('is-on', curBanner === 'standard'); ts.setAttribute('aria-selected', curBanner === 'standard' ? 'true' : 'false'); }
+    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard']].forEach(function (t) {
+      var el = $(t[0]);
+      if (!el) return;
+      el.classList.toggle('is-on', curBanner === t[1]);
+      el.setAttribute('aria-selected', curBanner === t[1] ? 'true' : 'false');
+    });
     renderBanner();
     renderStatus();
+    renderBannerTimer();
   }
 
   /* 🌌 상시 배너 미스터리 프리뷰 — 사진/이름 없이 글씨만 (정체는 뽑아서 확인) */
@@ -431,6 +467,42 @@
       var lockTab = !stdOpen();
       var lk = $('#tabStdLock'); if (lk) lk.hidden = !lockTab;
       ts.classList.toggle('is-locked', lockTab);
+    }
+    var tr = $('#tabRerun');
+    if (tr) {
+      var lockR = !rerunOpen();
+      var lr = $('#tabRerunLock'); if (lr) lr.hidden = !lockR;
+      tr.classList.toggle('is-locked', lockR);
+    }
+    /* 🔁 복각 픽업 배너 */
+    if (curBanner === 'rerun') {
+      var rc = rerunOpen() ? E.rerunCard() : null;
+      var hasOffR = stdOpen();
+      if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> RERUN PICK-UP · 복각';
+      titleEl.textContent = rc ? rc.name : '복각 픽업';
+      titleEl.classList.toggle('long', titleEl.textContent.length > 8);
+      $('#bannerSub').textContent = rc ? (rc.title + ' — ' + rc.grade + ' RERUN') : '복각 캐릭터 준비 중';
+      $('#bannerNote').textContent = rc
+        ? (hasOffR
+          ? 'SSS+ 등장 시 50% 확률로 복각 캐릭터. 픽뚫 시 다음 SSS+는 확천. (⭐ 픽업과 천장 공유)'
+          : '복각 캐릭터만 등장 · SSS+ 등장 시 100% 복각 확정! (픽뚫 풀 0장)')
+        : RERUN_LOCK_MSG;
+      if (factsEl) {
+        factsEl.innerHTML = hasOffR
+          ? '<li><b>80</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>복각 확률</span></li><li><b>160</b><span>뽑 확정</span></li>'
+          : '<li><b>80</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>복각 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
+      }
+      hero.innerHTML = '';
+      if (rc) {
+        hero.appendChild(buildCard(rc, {}));
+        var rib = document.createElement('b');
+        rib.className = 'rr-ribbon';
+        rib.textContent = '🔁 복각 픽업';
+        hero.appendChild(rib);
+      } else {
+        hero.innerHTML = '<div class="std-hero-lock"><span>🔁</span><b>RERUN SOON</b><small>관리자가 복각 캐릭터를 지정하면 열립니다</small></div>';
+      }
+      return;
     }
     if (curBanner === 'standard') {
       var off = (E.offBannerList ? E.offBannerList() : []);
@@ -474,13 +546,14 @@
   function stdHardPity() { return state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50); }
   function pullCostFor(n, banner) {
     if (banner === 'standard') return (n >= 10) ? (state.stdGotFirstSssPlus ? CFG.costTen : (CFG.stdCostTenBeginner || 7)) : CFG.costSingle;
-    return (n >= 10) ? CFG.costTen : CFG.costSingle;
+    return (n >= 10) ? CFG.costTen : CFG.costSingle;   // ⭐ 픽업 · 🔁 복각 공통
   }
   function ticketBalanceFor(banner) { return banner === 'standard' ? (state.stdTickets || 0) : state.tickets; }
 
   function renderStatus() {
     var isStd = curBanner === 'standard';
-    var lock = isStd && !stdOpen();
+    var isRerun = curBanner === 'rerun';
+    var lock = (isStd && !stdOpen()) || (isRerun && !rerunOpen());
     var hard = isStd ? stdHardPity() : CFG.hardPity;
     /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📊 기록·통계에서만 확인 */
     var hintEl = $('#pityHint');
@@ -489,12 +562,14 @@
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
             : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📊 기록에서'))
-        : (state.guaranteed
-          ? '✨ 확천 상태 · 다음 SSS+ 100% 픽업 (스택은 📊 기록)'
-          : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록');
+        : (isRerun && lock ? '🔁 복각 캐릭터 지정 대기 중'
+          : (state.guaranteed
+            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isRerun ? '복각' : '픽업') + ' (스택은 📊 기록)'
+            : '80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록'));
     }
     var plabel = document.querySelector('.pity-label');
-    if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑') : '천장 규칙';
+    if (plabel) plabel.textContent = isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
+      : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙');
     if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
       $('#badgeGuarantee').classList.remove('is-on');
@@ -1704,6 +1779,10 @@
       toast(STD_LOCK_MSG, 'warn');
       return;
     }
+    if (banner === 'rerun' && !rerunOpen()) {
+      toast(RERUN_LOCK_MSG, 'warn');
+      return;
+    }
     // 📦 보유 카드 200장 상한 — 200장 이상이면 1회/10회 모두, 넘길 경우도 차단 (👑 관리자는 면제)
     var ownerBypass = isOwner();
     var totalOwned = ownedTotal();
@@ -1714,7 +1793,7 @@
     var cost = pullCostFor(n, banner);
     var bal = ticketBalanceFor(banner);
     var isStd = banner === 'standard';
-    var ticketName = isStd ? '상시 티켓' : '픽업 티켓';
+    var ticketName = isStd ? '상시 티켓' : (banner === 'rerun' ? '픽업 티켓(복각)' : '픽업 티켓');
     var ticketIcon = isStd ? '🌌' : '🎫';
     if (bal < cost) {
       var shortfall = cost - bal;
@@ -1741,6 +1820,12 @@
     if (res.error === 'STD_LOCKED') {
       pulling = false;
       toast(STD_LOCK_MSG, 'warn');
+      renderBanner(); renderStatus();
+      return;
+    }
+    if (res.error === 'RERUN_LOCKED') {
+      pulling = false;
+      toast(RERUN_LOCK_MSG, 'warn');
       renderBanner(); renderStatus();
       return;
     }
@@ -1896,7 +1981,7 @@
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
   var pullLogTab = 'all';
-  function bannerTag(b) { return b === 'standard' ? '🌌 상시' : '⭐ 픽업'; }
+  function bannerTag(b) { return b === 'standard' ? '🌌 상시' : (b === 'rerun' ? '🔁 복각' : '⭐ 픽업'); }
   function hardOfBanner(banner) {
     return banner === 'standard' ? (state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50)) : CFG.hardPity;
   }
@@ -1910,11 +1995,11 @@
     var hardP = hardOfBanner('pickup'), hardS = hardOfBanner('standard');
     var pityP = Math.max(0, Number(state.pity) || 0), pityS = Math.max(0, Number(state.stdPity) || 0);
     var rateP = E.sssPlusRate(pityP, hardP), rateS = E.sssPlusRate(pityS, hardS);
-    var pb = (state.pullByBanner && typeof state.pullByBanner === 'object') ? state.pullByBanner : { pickup: 0, standard: 0 };
-    var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0);
+    var pb = (state.pullByBanner && typeof state.pullByBanner === 'object') ? state.pullByBanner : { pickup: 0, standard: 0, rerun: 0 };
+    var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0), cntR = Math.max(0, Number(pb.rerun) || 0);
     var rateTxt = function (r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; };
     var pbNote = pb.estimated ? ' <span style="font-size:10.5px;color:#8b93b8">(배너별 누적은 남아 있는 최근 기록 기준)</span>' : '';
-    var tabs = [['all', '전체'], ['pickup', '⭐ 픽업'], ['standard', '🌌 상시']].map(function (t) {
+    var tabs = [['all', '전체'], ['pickup', '⭐ 픽업'], ['rerun', '🔁 복각'], ['standard', '🌌 상시']].map(function (t) {
       return '<button class="chip ' + (pullLogTab === t[0] ? 'is-on' : '') + '" data-pltab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
 
@@ -1955,7 +2040,7 @@
       '<p class="sub-h">📊 뽑기 횟수 · 내 스택</p>' +
       '<div class="plog-stack">' +
         '<div class="plog-card">' +
-          '<div class="plc-head"><b>⭐ 픽업 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityP) + '</b>뽑째</span></div>' +
+          '<div class="plc-head"><b>⭐ 픽업 · 🔁 복각 (천장 공유)</b><span class="plc-now">현재 <b>' + fmt(pityP) + '</b>뽑째</span></div>' +
           '<div class="plc-bar"><i style="width:' + Math.min(100, (pityP / hardP) * 100).toFixed(1) + '%"></i></div>' +
           '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateP) + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
             (state.guaranteed ? ' · <b class="plc-guar">✨ 확천 상태 (다음 SSS+ 100% 픽업)</b>' : '') + '</p>' +
@@ -1967,7 +2052,7 @@
             (!state.stdGotFirstSssPlus ? ' · 🌱 초보 50뽑' : '') + '</p>' +
         '</div>' +
       '</div>' +
-      '<p class="rate-note">누적 총 <b>' + fmt(state.totalPulls || 0) + '뽑</b> — ⭐ 픽업 <b>' + fmt(cntP) + '뽑</b> · 🌌 상시 <b>' + fmt(cntS) + '뽑</b>' + pbNote +
+      '<p class="rate-note">누적 총 <b>' + fmt(state.totalPulls || 0) + '뽑</b> — ⭐ 픽업 <b>' + fmt(cntP) + '뽑</b> · 🔁 복각 <b>' + fmt(cntR) + '뽑</b> · 🌌 상시 <b>' + fmt(cntS) + '뽑</b>' + pbNote +
         ' · SSS+ <b>' + (state.sssPlus || []).length + '회</b><br>지난 SSS+ 이후 몇 뽑을 쌓았는지는 위 카드에서, 회차별 결과는 아래 기록에서 확인하세요.</p>' +
       '<div class="plog-tabs">' + tabs + '</div>' +
       '<p class="sub-h">🕘 회차별 기록 <span style="font-size:11px;color:#8b93b8">(최근 ' + shown.length + '뽑' + (hist.length > shown.length ? ' / 전체 ' + fmt(hist.length) + '뽑' : '') + ')</span></p>' +
@@ -2975,14 +3060,14 @@
     var cards = results.map(function (r) {
       return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew };
     });
-    var head = (banner === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' ' + n + '회 뽑기';
+    var head = (banner === 'standard' ? '🌌 상시' : (banner === 'rerun' ? '🔁 복각' : '⭐ 픽업')) + ' ' + n + '회 뽑기';
     var sum = head + ' · 최고 ' + top.grade + ' ' + top.name;
     if (sssp.length) {
       sum = '🎉 SSS+ ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
     }
     if (isBityk(results)) sum = '🔥 비틱! ' + bitykLabel(results) + ' · ' + sum;
     logActivity('pull', sum, {
-      banner: banner === 'standard' ? 'standard' : 'pickup', count: n,
+      banner: banner === 'standard' ? 'standard' : (banner === 'rerun' ? 'rerun' : 'pickup'), count: n,
       top: top.grade + ' ' + top.name,
       pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
       sssp: sssp.length, bityk: isBityk(results), cards: cards
@@ -5560,6 +5645,7 @@
   var pickupSource = null;
   var customSource = null;
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
+  var rerunId = null;           // /gacha/config/rerunCardId (null 이면 복각 배너 잠김)
   var patchNotesData = null;    // /gacha/config/patchNotes (null 이면 코드 기본값)
   var pnDraft = null;           // 관리자 편집 중인 패치노트 사본
   var pnMode = 'form';          // 관리자 편집 모드: 'form' | 'text'
@@ -5746,6 +5832,7 @@
         { title: '🔥 비틱 — 10연차 다중 SSS+ · 초반 당첨', text: '1~73뽑 구간은 매 뽑기 0.15%가 독립 적용되어 첫 10연차만에 SSS+가 나올 수도 있고(약 1.5%), 한 10연차에 SSS+가 2장 이상 나오는 더블 비틱(약 0.01% · 1/11,000)은 진짜 극극극악입니다 · 10연차 다중 SSS+ 또는 15뽑 이내 SSS+면 결과 화면에 🔥 비틱! 배지 + 활동 로그 + 📊 뽑기 기록에 🔥 표시' },
         { title: '🌌 메인 화면 BGM', text: '로그인 후 메인 화면에서 붕괴: 스타레일 로그인(Space Walk) 무드의 잔잔한 BGM — 느린 피아노 멜로디 + 따뜻한 스트링 패드 + 여린 별빛 벨 아르페지오(4마디 루프) · 들릴 듯 말 듯한 아주 낮은 볼륨(따뜻한 로우패스 · 뾰족한 고음 없음)으로 장시간 켜 둬도 편안 · 첫 클릭/터치 뒤 자동 시작 · 소환 연출·1장씩 공개·모달(돈 벌기 등)에서는 부드럽게 덕킹되고 메인으로 돌아오면 자연스럽게 복귀 · 상단 🔊 OFF면 즉시 정지, ON이면 재개' },
         { title: '🎧 1장씩 감상 BGM', text: '소환 클라이맥스의 웅장한 BGM이 1장씩 카드를 넘기는 단계로 넘어갈 때 뚝 끊기지 않고, 그 화성을 이어받은 은은한 몽환 패드·아르페지오로 크로스페이드 · 결과 창을 닫거나 새 뽑기를 시작하면 부드럽게 페이드아웃(약 1초) · 상단 🔊 OFF면 즉시 무음' },
+        { title: '🔁 복각 픽업 배너 · ⏳ 종료 카운트다운', text: '배너 탭이 ⭐ 메인 픽업 · 🔁 복각 픽업 · 🌌 상시 뽑기 3칸으로 늘어났어요 · 🔁 복각은 관리자가 지정한 지난 SSS+ 캐릭터를 픽업 티켓으로 뽑고, ⭐ 픽업과 <b>80 소프트 피티 ~ 160 확정 · 50:50 확천</b>을 공유합니다(미지정 시 잠금 안내) · 배너 제목 위에 ⏳ <b>OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신(미설정 시 상시 진행 중 · 지나면 ⏰ 종료됨) · 👑 편집 → ⭐ 픽업·복각·종료 탭에서 복각 캐릭터 지정/해제, 배너별 종료 일시 설정(/gacha/config/rerunCardId · bannerEnds) → 모든 기기에 실시간 반영' },
         { title: '🏅 업적 기능 (💎 보석 보상)', text: '상단 🏅 업적 버튼 · 받을 수 있는 업적이 있으면 금색 숫자 배지 · 뽑기(첫 뽑기·50뽑·160뽑·첫 SSS+) · 수집·성장(도감 15·35·60종 · 첫 강화 · +5강 · +10강 · 첫 분해) · 돈 벌기(배틀·원카드·홀덤·섯다 첫 승 · 4종 마스터) · 소셜(첫 친구 · 대표 카드) 18개 업적 · 업적별 +30~+120💎 · 이미 조건을 달성한 계정도 버튼으로 1회만 수령(state.claimedAchievements 저장 + 즉시 서버 저장 + 활동 로그 + 효과음) · ✨ 모두 받기 버튼으로 수령 가능한 업적 보상을 보석 합계와 함께 한 번에 받기' }
       ],
     },
@@ -5935,7 +6022,11 @@
   function loadCardConfig() {
     return FB.get('/config').then(function (cfg) {
       applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
+      rerunId = (cfg && typeof cfg.rerunCardId === 'string' && E.BY_ID[cfg.rerunCardId]) ? cfg.rerunCardId : null;
+      if (E.setRerun) E.setRerun(rerunId);
+      applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
+      if (curBanner === 'rerun') renderBanner();
       return cfg;
     }, function () { return null; });
   }
@@ -5975,7 +6066,7 @@
     }
     var tabs = [
       ['cards', '👑', '카드 편집'],
-      ['pickup', '⭐', '현재 픽업'],
+      ['pickup', '⭐', '픽업 · 복각 · 종료'],
       ['add', '➕', '새 카드 추가'],
       ['mail', '✉️', '우편 보내기'],
       ['patchnotes', '📋', '패치노트'],
@@ -6011,6 +6102,120 @@
     else renderCardEdit(box);
   }
 
+  /* ── 🔁 복각 픽업 + ⏳ 배너 종료 시간 (관리자 설정) ───────────────────── */
+  function toLocalInput(ts) {
+    if (!ts) return '';
+    var d = new Date(Number(ts));
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  function bannerAdminHtml(ss) {
+    var rc = rerunOpen() ? E.rerunCard() : null;
+    var rows = [
+      ['pickup', '⭐ 메인 픽업'],
+      ['rerun', '🔁 복각 픽업'],
+      ['standard', '🌌 상시 뽑기']
+    ].map(function (r) {
+      return '<label class="end-row"><b>' + r[1] + '</b>' +
+        '<input type="datetime-local" id="end-' + r[0] + '" value="' + toLocalInput(bannerEnds[r[0]]) + '">' +
+        '<button class="mini-btn" type="button" data-endclear="' + r[0] + '">비우기</button></label>';
+    }).join('');
+    return '<h3 class="sub-h" style="margin-top:20px">🔁 복각 픽업 캐릭터 <span class="cnt-pill">' + (rc ? esc(rc.name) : '미지정') + '</span></h3>' +
+      '<div class="codes-note">🔁 <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 고르세요. ⭐ 픽업과 같은 <b>픽업 티켓</b>을 쓰고 <b>80 소프트 피티 ~ 160 확정 · 50:50 확천</b>을 <b>⭐ 픽업과 공유</b>해요. 지정하지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardId</code> <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="pickup-grid" id="rerunGrid"></div>' +
+      '<div class="p-actions"><button class="ghost-btn sm" id="btnRerunClear" type="button">🔁 복각 해제</button></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">⏳ 배너 종료 시간 <span class="cnt-pill">1초 카운트다운</span></h3>' +
+      '<div class="codes-note">배너 제목 위에 <b>⏳ OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>⏰ 종료됨</b>. <code>/gacha/config/bannerEnds</code></div>' +
+      '<div class="end-grid">' + rows + '</div>' +
+      '<div class="p-actions"><button class="solid-btn sm" id="btnEndSave" type="button">⏳ 종료 시간 저장</button><button class="ghost-btn sm" id="btnEndClear" type="button">초기화(전체)</button></div>' +
+      '<p class="social-msg" id="bannerMsg"></p>';
+  }
+
+  function bindBannerAdmin(box) {
+    var rc = rerunOpen() ? E.rerunCard() : null;
+    var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
+    var grid = $('#rerunGrid', box);
+    if (grid) {
+      ss.forEach(function (c) {
+        var on = !!(rc && rc.id === c.id);
+        var item = document.createElement('div');
+        item.className = 'pickup-item' + (on ? ' is-on' : '');
+        item.appendChild(buildCard(c, {}));
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = (on ? 'ghost-btn sm' : 'solid-btn sm') + ' pickup-btn';
+        b.textContent = on ? '✓ 복각 중' : '🔁 복각으로 설정';
+        b.disabled = on;
+        b.addEventListener('click', function () { changeRerun(c.id, $('#bannerMsg', box)); });
+        item.appendChild(b);
+        grid.appendChild(item);
+      });
+    }
+    var clearBtn = $('#btnRerunClear', box);
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      FB.del('/config/rerunCardId').then(function () {
+        rerunId = null; if (E.setRerun) E.setRerun(null);
+        renderBanner(); renderStatus();
+        toast('🔁 복각 픽업을 해제했어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { var m = $('#bannerMsg', box); if (m) m.textContent = '서버에 연결할 수 없어요.'; });
+    });
+    $$('[data-endclear]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.dataset.endclear;
+        var inp = $('#end-' + k, box);
+        if (inp) inp.value = '';
+        bannerEnds[k] = 0;
+        renderBannerTimer();
+        var m = $('#bannerMsg', box);
+        if (m) m.textContent = '[' + k + '] 종료 시간을 비웠어요 · 저장을 눌러 적용하세요.';
+      });
+    });
+    var saveBtn = $('#btnEndSave', box);
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      var val = {};
+      ['pickup', 'rerun', 'standard'].forEach(function (k) {
+        var inp = $('#end-' + k, box);
+        var v = inp && inp.value ? Date.parse(inp.value) : 0;
+        val[k] = isFinite(v) && v > 0 ? v : 0;
+      });
+      FB.put('/config/bannerEnds', val).then(function () {
+        applyBannerEnds(val);
+        renderBannerTimer();
+        if (msg) msg.textContent = '⏳ 배너 종료 시간을 저장했어요. 모든 사용자 화면에 바로 반영됩니다.';
+        toast('⏳ 배너 종료 시간 저장 완료', 'gold');
+      }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
+    var clearAll = $('#btnEndClear', box);
+    if (clearAll) clearAll.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      FB.del('/config/bannerEnds').then(function () {
+        applyBannerEnds(null);
+        ['pickup', 'rerun', 'standard'].forEach(function (k) { var i = $('#end-' + k, box); if (i) i.value = ''; });
+        if (msg) msg.textContent = '전체 종료 시간을 초기화했어요 (상시 진행 중).';
+        toast('⏳ 배너 종료 시간 초기화', 'gold');
+      }, function () { if (msg) msg.textContent = '초기화하지 못했어요.'; });
+    });
+  }
+
+  function changeRerun(id, msgEl) {
+    var card = E.BY_ID[id];
+    if (!card) return;
+    if (card.grade !== 'SSS+') {
+      if (msgEl) msgEl.textContent = '복각은 SSS+ 등급 카드만 설정할 수 있어요.';
+      return;
+    }
+    if (msgEl) msgEl.textContent = '';
+    FB.put('/config/rerunCardId', id).then(function () {
+      rerunId = id; if (E.setRerun) E.setRerun(id);
+      renderBanner(); renderStatus();
+      toast('🔁 복각 픽업을 "' + card.name + '"(으)로 설정했어요.', 'gold');
+      refreshAdminKeepScroll();
+    }, function () {
+      if (msgEl) msgEl.textContent = '변경하지 못했어요. 서버 연결을 확인해 주세요.';
+    });
+  }
+
   /* ── 탭 2: 현재 픽업 캐릭터 ── */
   function renderPickupTab(box) {
     var cur = E.pickupCard ? E.pickupCard() : null;
@@ -6029,7 +6234,8 @@
       '</div>' +
       '<h3 class="sub-h">SSS+ 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span></h3>' +
       '<div class="pickup-grid" id="pickupGrid"></div>' +
-      '<p class="social-msg" id="pickupMsg"></p>';
+      '<p class="social-msg" id="pickupMsg"></p>' +
+      bannerAdminHtml(ss);
     if (cur) $('#pickupNowCard', box).appendChild(buildCard(cur, {}));
     var grid = $('#pickupGrid', box);
     ss.forEach(function (c) {
@@ -6046,6 +6252,7 @@
       item.appendChild(b);
       grid.appendChild(item);
     });
+    bindBannerAdmin(box);
     $('#btnPickupDefault', box).addEventListener('click', function () {
       var def = defaultPickupId();
       var msgEl = $('#pickupMsg', box);
@@ -6697,6 +6904,8 @@
       openModal('stats', '📊 뽑기 기록 · 통계', renderStats);
     });
     $('#tabPickup').addEventListener('click', function () { setBanner('pickup'); });
+    var tabRerun = $('#tabRerun');
+    if (tabRerun) tabRerun.addEventListener('click', function () { setBanner('rerun'); });
     $('#tabStandard').addEventListener('click', function () { setBanner('standard'); });
     $('#btnCharge').addEventListener('click', function () {
       if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
@@ -7023,7 +7232,7 @@
       title: '🌌 상시 뽑기 · ⭐ 픽업 뽑기',
       html: '새 계정에는 <b>🌌 상시 티켓 30장</b>이 들어 있어요! 상시는 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
             '⭐ 픽업은 <b>80뽑부터 확률 UP(약 7%) · 50:50 픽뚫 · 최대 160뽑 확정</b>으로 한정 캐릭터를 노려요. 80뽑은 확정이 아니라 운이 나쁘면 80뽑을 넘길 수도 있어요.<br>' +
-            '몇 뽑째인지는 <b>📊 기록</b>에서 확인하고, 업적은 <b>🏅 업적</b>에서 💎 보상을 받아요.<br>' +
+            '탭은 <b>⭐ 메인 픽업 · 🔁 복각 픽업 · 🌌 상시</b> 3칸이고, 배너 제목 위 <b>⏳ 남은 시간</b>이 1초마다 줄어들어요. 몇 뽑째인지는 <b>📊 기록</b>, 보상은 <b>🏅 업적</b>에서!<br>' +
             'SSS+가 걸리면 <b>0초부터 황금·무지개 전조</b>가 올라오고, <b>9초 터치 오픈</b>을 눌러 카드 뒷면을 직접 까요!<br>' +
             '10연차에 <b>SSS+ 2장 이상</b>이나 <b>15뽑 이내 SSS+</b>가 나오면 <b>🔥 비틱!</b> 배지가 뜨고, 1장씩 넘겨 보는 동안엔 <b>은은한 배경음</b>이 이어져요.'
     },

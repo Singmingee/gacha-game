@@ -18,6 +18,7 @@
   var BY_ID = {};
   var BY_GRADE = {};
   var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
+  var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/rerunCardId)
 
   /* 현재 픽업 카드: 설정값이 (숨김 아닌) SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
   function pickupCard() {
@@ -25,6 +26,19 @@
     if (PICKUP_ID && BY_ID[PICKUP_ID] && !BY_ID[PICKUP_ID].deleted && BY_ID[PICKUP_ID].grade === 'SSS+') return BY_ID[PICKUP_ID];
     var f = ss.filter(function (c) { return c.featured; });
     return f.length ? f[0] : (ss[0] || null);
+  }
+
+  /* 🔁 복각 픽업 카드 — 관리자가 지정한 SSS+ 카드 (없으면 null → 복각 배너 잠김) */
+  function rerunCard() {
+    if (RERUN_ID && BY_ID[RERUN_ID] && !BY_ID[RERUN_ID].deleted && BY_ID[RERUN_ID].grade === 'SSS+') return BY_ID[RERUN_ID];
+    return null;
+  }
+
+  /** 관리자: 복각 카드 지정 (null/'' → 해제) */
+  function setRerun(id) {
+    RERUN_ID = (typeof id === 'string' && BY_ID[id] && !BY_ID[id].deleted && BY_ID[id].grade === 'SSS+') ? id : null;
+    if (global.GachaEngine) global.GachaEngine.RERUN_ID = RERUN_ID;
+    return RERUN_ID;
   }
 
   /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 · 카드 추가/숨김 시 호출) */
@@ -176,7 +190,7 @@
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
       onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
       charges: 0,              // 무료 충전 횟수
-      pullByBanner: { pickup: 0, standard: 0 },  // 배너별 누적 뽑기 횟수 (📜 뽑기 기록 표시용)
+      pullByBanner: { pickup: 0, standard: 0, rerun: 0 },  // 배너별 누적 뽑기 횟수 (📊 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
         sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
         offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0
@@ -191,9 +205,10 @@
     if (!state || typeof state !== 'object') return fresh;
     /* 배너별 누적 뽑기 수 — 기존 계정은 남아 있는 뽑기 기록(최대 400회)에서 복원하고 추정치로 표시 */
     if (!state.pullByBanner || typeof state.pullByBanner !== 'object' || Array.isArray(state.pullByBanner)) {
-      var pb = { pickup: 0, standard: 0, estimated: !!state.totalPulls };
+      var pb = { pickup: 0, standard: 0, rerun: 0, estimated: !!state.totalPulls };
       (Array.isArray(state.history) ? state.history : []).forEach(function (h) {
         if (h && h.b === 'standard') pb.standard += 1;
+        else if (h && h.b === 'rerun') pb.rerun += 1;
         else pb.pickup += 1;
       });
       state.pullByBanner = pb;
@@ -311,9 +326,12 @@
   function pullOnce(state, rng, banner, prepaid) {
     rng = rng || Math.random;
     var isStd = banner === 'standard';
+    var isRerun = banner === 'rerun';
     if (!state) return { error: 'NO_TICKET' };
     // 상시 배너: 픽뚫(상시) 풀에 SSS+ 카드가 0장이면 잠금 (티켓 소모 없음)
     if (isStd && !offBannerList().length) return { error: 'STD_LOCKED' };
+    // 🔁 복각 배너: 관리자가 복각 캐릭터를 지정하지 않으면 잠금 (티켓 소모 없음)
+    if (isRerun && !rerunCard()) return { error: 'RERUN_LOCKED' };
     if (!prepaid) {
       var bal = isStd ? (state.stdTickets || 0) : state.tickets;
       if (bal < CFG.costSingle) return { error: 'NO_TICKET' };
@@ -324,8 +342,9 @@
     if (isStd) state.stdPity = (state.stdPity || 0) + 1;
     else state.pity += 1;
     state.totalPulls += 1;
-    if (!state.pullByBanner || typeof state.pullByBanner !== 'object') state.pullByBanner = { pickup: 0, standard: 0 };
+    if (!state.pullByBanner || typeof state.pullByBanner !== 'object') state.pullByBanner = { pickup: 0, standard: 0, rerun: 0 };
     if (isStd) state.pullByBanner.standard = (Number(state.pullByBanner.standard) || 0) + 1;
+    else if (isRerun) state.pullByBanner.rerun = (Number(state.pullByBanner.rerun) || 0) + 1;
     else state.pullByBanner.pickup = (Number(state.pullByBanner.pickup) || 0) + 1;
 
     var hard = isStd ? stdHardPity(state) : CFG.hardPity;    // 상시: 첫 SSS+ 전 50뽑 / 이후 160뽑
@@ -358,7 +377,7 @@
         // 확천 : 무조건 현재 픽업
         guaranteedUsed = true;
         featured = true;
-        card = pc || pickFrom(spList, rng);
+        card = (isRerun ? rerunCard() : pc) || pickFrom(spList, rng);
       } else if (offList.length && rng() >= CFG.fiftyFifty) {
         // 픽뚫 : 관리자가 '픽뚫(상시) 풀 포함'으로 켠 SSS+ 카드 중에서 → 다음은 확천
         card = pickFrom(offList, rng);
@@ -366,7 +385,7 @@
       } else {
         // 픽업 : 현재 픽업 카드 (픽뚫 풀이 0장이면 SSS+ 는 100% 현재 픽업만 등장)
         featured = true;
-        card = pc || pickFrom(spList, rng);
+        card = (isRerun ? rerunCard() : pc) || pickFrom(spList, rng);
       }
       if (!isStd && featured) state.guaranteed = false;      // 픽업 획득 → 확천 해제
     } else {
@@ -386,7 +405,7 @@
       grade: grade,
       featured: !!featured,
       guaranteed: !!guaranteedUsed,
-      banner: isStd ? 'standard' : 'pickup',
+      banner: isStd ? 'standard' : (isRerun ? 'rerun' : 'pickup'),
       fromPity: !!forcedByPity,
       cycle: isStd ? (state.stdPity || 0) : state.pity,   // 이 SSS+ 까지 걸린 뽑기 수 (배너별 스택)
       isNew: prev === 0,
@@ -449,6 +468,7 @@
     rng = rng || Math.random;
     var results = [];
     if (banner === 'standard' && !offBannerList().length) return { error: 'STD_LOCKED', results: results };
+    if (banner === 'rerun' && !rerunCard()) return { error: 'RERUN_LOCKED', results: results };
     // 📦 보유 카드 200장 상한 — 뽑기로 200장을 넘길 수 없습니다 (엔진에서도 차단 · 관리자는 면제)
     var ignoreCap = !!(opts && opts.ignoreCap);
     var cap = CFG.cardCap || 200;
@@ -581,6 +601,8 @@
     setOverrideLookup: setOverrideLookup,
     offBannerFor: offBannerFor,
     pickupCard: pickupCard,
+    rerunCard: rerunCard,
+    setRerun: setRerun,
     offBannerList: offBannerList,
     stdHardPity: stdHardPity,
     pullCost: pullCost,

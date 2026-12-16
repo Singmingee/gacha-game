@@ -2986,3 +2986,39 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(255,150,120,.45), inset 0 0 10px rgba(255,255,255,.3); }
   50% { transform: scale(1.045); box-shadow: 0 0 26px rgba(255,170,120,.75), inset 0 0 14px rgba(255,255,255,.45); }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  🔁 복각 배너 · ⏳ 배너 종료 카운트다운 (v3.26)
+ * ==================================================================== */
+.banner-timer {
+  margin: 0 0 6px; font-family: var(--font-disp); font-size: 12px; font-weight: 800;
+  letter-spacing: .06em; color: #ffe0a8;
+  padding: 4px 10px; border-radius: 999px; display: inline-block;
+  border: 1px solid rgba(255,209,102,.35); background: rgba(255,209,102,.1);
+}
+.banner-timer.is-end { color: #ffb3c4; border-color: rgba(255,120,150,.4); background: rgba(255,90,130,.12); }
+.banner-tab#tabRerun.is-on {
+  border-color: rgba(120, 220, 200, .7);
+  background: linear-gradient(135deg, rgba(60, 200, 180, .32), rgba(120, 132, 255, .34));
+  box-shadow: 0 12px 30px -14px rgba(90, 220, 200, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.hero-art { position: relative; }
+.rr-ribbon {
+  position: absolute; top: 10px; left: 10px; z-index: 3;
+  padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 900;
+  color: #062b26; background: linear-gradient(135deg, #9ef7e1, #6fd6ff);
+  box-shadow: 0 6px 18px -8px rgba(110, 240, 220, .8);
+}
+/* 관리자: 종료 시간 편집 */
+.end-grid { display: grid; gap: 8px; margin: 10px 0; }
+.end-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 9px 11px; border-radius: 10px; font-size: 12px;
+  border: 1px solid rgba(160,175,255,.18); background: rgba(255,255,255,.03);
+}
+.end-row b { min-width: 92px; color: #e7ecff; font-weight: 800; }
+.end-row input[type="datetime-local"] {
+  flex: 1 1 210px; padding: 7px 9px; border-radius: 8px; font-family: inherit; font-size: 12px;
+  border: 1px solid rgba(160,175,255,.25); background: rgba(8,10,22,.7); color: #e7ecff;
+}
+.end-row input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: invert(.8); }
