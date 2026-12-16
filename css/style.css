@@ -1206,3 +1206,27 @@ button[hidden] { display: none !important; }
   .nav-btn { width: 33px; height: 33px; }
   .nav { gap: 4px; }
 }
+
+/* =============================================================================
+   v2.3 — 보석 → 티켓 교환 모달 (1장 / 10장 / 최대 교환)
+   ========================================================================== */
+.ex-box { display: flex; flex-direction: column; gap: 12px; }
+.ex-top { display: flex; align-items: stretch; gap: 10px; }
+.ex-cur { flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(139,125,255,.1), rgba(255,255,255,.02)); display: flex; flex-direction: column; gap: 3px; }
+.ex-cur i { font-style: normal; font-size: 11px; color: var(--dim); }
+.ex-cur b { font-family: var(--font-disp); font-size: 22px; color: #fff; }
+.ex-arrow { display: grid; place-items: center; width: 30px; font-size: 18px; color: #ffd166; }
+.ex-rate { font-size: 12px; color: var(--muted); }
+.ex-rate b { color: #ffd166; }
+.ex-options { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.ex-opt { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 14px 10px; border-radius: 14px; border: 1px solid var(--line-2); background: linear-gradient(160deg, rgba(52,60,110,.85), rgba(24,29,56,.95)); color: #eef1ff; transition: .15s; }
+.ex-opt b { font-size: 14.5px; font-weight: 800; }
+.ex-opt span { font-family: var(--font-disp); font-size: 11.5px; color: #c7cdf0; }
+.ex-opt:hover:not([disabled]) { transform: translateY(-2px); border-color: #ffd166; box-shadow: 0 10px 24px -14px rgba(255,209,102,.8); }
+.ex-opt[disabled] { opacity: .4; cursor: not-allowed; }
+.ex-opt.wide { grid-column: 1 / -1; border-color: rgba(255,209,102,.5); background: linear-gradient(135deg, rgba(255,209,102,.16), rgba(255,111,181,.12)); }
+.ex-note { font-size: 11px; color: var(--dim); line-height: 1.6; }
+@media (max-width: 640px) {
+  .ex-options { grid-template-columns: 1fr; }
+  .ex-cur b { font-size: 18px; }
+}

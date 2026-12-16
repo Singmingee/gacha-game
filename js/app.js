@@ -388,8 +388,9 @@
     $('#curTickets').textContent = fmt(state.tickets);
     $('#curGems').textContent = fmt(state.gems);
 
-    $('#btnPull1').disabled = state.tickets < CFG.costSingle;
-    $('#btnPull10').disabled = state.tickets < CFG.costTen;
+    // 티켓이 부족해도 누르면 보석으로 부족분을 교환해 뽑을 수 있도록 버튼은 항상 활성화
+    $('#btnPull1').disabled = false;
+    $('#btnPull10').disabled = false;
 
     renderRecent();
     renderMiniStats();
@@ -728,8 +729,24 @@
     if (pulling) return;
     var cost = n === 1 ? CFG.costSingle : CFG.costTen;
     if (state.tickets < cost) {
-      toast('티켓이 부족합니다. [무료 충전]으로 충전해 주세요.', 'warn');
-      return;
+      var shortfall = cost - state.tickets;
+      var gemNeed = shortfall * CFG.gemPerTicket;
+      if (state.gems >= gemNeed) {
+        var ok = window.confirm(
+          '티켓이 부족해요. (보유 🎫 ' + fmt(state.tickets) + '장 / ' + n + '회 뽑기 필요 🎫 ' + cost + '장)\n\n' +
+          '부족한 티켓 ' + shortfall + '장을 보석 ' + fmt(gemNeed) + '개로 교환해서 바로 ' + n + '회 뽑기를 진행할까요?\n' +
+          '(보유 💎 ' + fmt(state.gems) + ' → 💎 ' + fmt(state.gems - gemNeed) + ')'
+        );
+        if (!ok) return;
+        var ex = E.exchange(state, shortfall);
+        if (ex.error) { toast('보석이 부족합니다.', 'warn'); return; }
+        saveState();
+        renderStatus();
+        toast('💎 ' + fmt(gemNeed) + ' → 🎫 ' + shortfall + '장 교환 후 뽑기를 시작합니다!', 'gold');
+      } else {
+        toast('티켓이 부족해요. 🎫 ' + shortfall + '장 부족 (💎 ' + fmt(gemNeed) + ' 필요) · ' + (isOwner() ? '[무료 충전]' : '[🎟️ 충전 코드 입력]') + '으로 재화를 모아 보세요.', 'warn');
+        return;
+      }
     }
     pulling = true;
     var res = E.pullMany(state, n);
@@ -841,7 +858,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 재화는 [무료 충전]과 [🎮 돈 벌기 (미니게임, 준비 중)]으로 얻게 되며, 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장되어 다른 기기에서도 이어서 플레이할 수 있습니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 💎 보석 3,200개로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (미니게임, 준비 중)]으로 재화를 얻습니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -1560,6 +1577,43 @@
     });
   }
 
+  /* ── 보석 → 티켓 교환 모달 (1장 / 10장 / 최대 교환) ── */
+  function renderExchange(body) {
+    var per = CFG.gemPerTicket;
+    var gems = state.gems || 0;
+    var maxT = Math.floor(gems / per);
+    var tenCost = per * CFG.costTen;
+    body.innerHTML =
+      '<div class="ex-box">' +
+        '<div class="ex-top">' +
+          '<div class="ex-cur"><i>🎫 보유 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
+          '<span class="ex-arrow">⇄</span>' +
+          '<div class="ex-cur"><i>💎 보유 보석</i><b>' + fmt(gems) + '</b></div>' +
+        '</div>' +
+        '<p class="ex-rate">교환 비율 · <b>보석 ' + fmt(per) + '개 = 티켓 1장</b> · <b>보석 ' + fmt(tenCost) + '개 = 티켓 10장</b></p>' +
+        '<div class="ex-options">' +
+          '<button class="ex-opt" data-ex="1" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>🎫 1장</b><span>💎 ' + fmt(per) + '</span></button>' +
+          '<button class="ex-opt" data-ex="10" type="button"' + (maxT < 10 ? ' disabled' : '') + '><b>🎫 10장</b><span>💎 ' + fmt(tenCost) + '</span></button>' +
+          '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 보석으로 🎫 ' + fmt(maxT) + '장 · 💎 ' + fmt(maxT * per) + '</span></button>' +
+        '</div>' +
+        '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '보석이 부족해요. 충전 코드를 입력해 보석을 모아 보세요.' : '') + '</p>' +
+        '<p class="ex-note">티켓이 부족한 상태에서 뽑기를 누르면, 보유 보석이 충분할 때 부족분을 자동으로 교환할지 물어봐요.</p>' +
+      '</div>';
+    $$('[data-ex]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = b.dataset.ex === 'max' ? Math.floor(state.gems / per) : Number(b.dataset.ex);
+        var msg = $('#exMsg', body);
+        if (!n || n < 1) { msg.textContent = '보석이 부족해요.'; return; }
+        var r = E.exchange(state, n);
+        if (r.error) { msg.textContent = '보석이 부족합니다. (티켓 1장 = 💎 ' + fmt(per) + ')'; return; }
+        saveState();
+        renderStatus();
+        toast('💎 ' + fmt(n * per) + ' → 🎫 ' + fmt(n) + '장 교환 완료!', 'gold');
+        refreshModal();
+      });
+    });
+  }
+
   /* ── 돈 벌기 (미니게임 준비 중) ── */
   function renderEarn(body) {
     body.innerHTML =
@@ -2202,11 +2256,8 @@
     $('#btnCardEdit').addEventListener('click', function () { openAdmin('cards'); });
     $('#btnAdmin').addEventListener('click', function () { openAdmin('cards'); });
     $('#btnExchange').addEventListener('click', function () {
-      var r = E.exchange(state, 1);
-      if (r.error) { toast('보석이 부족합니다. (티켓 1장 = 💎 ' + CFG.gemPerTicket + ')', 'warn'); return; }
-      saveState();
-      renderStatus();
-      toast('보석 ' + CFG.gemPerTicket + ' → 티켓 1장 교환');
+      if (!auth.user) { showGate(); return; }
+      openModal('exchange', '🎫 보석 → 티켓 교환', renderExchange);
     });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
@@ -2382,8 +2433,11 @@
     renderStatus();
     refreshSocial();
     updateFriendDot();
-    if (!state.totalPulls && !state.charges) {
-      setTimeout(function () { toast('무료 티켓 ' + CFG.startTickets + '장이 지급되었습니다. 10회 뽑기를 눌러보세요!'); }, 700);
+    if (!state.totalPulls && !state.charges && !Object.keys(state.owned || {}).length) {
+      setTimeout(function () {
+        var msg = '가입 축하! 💎 보석 ' + fmt(CFG.startGems) + '개' + (CFG.startTickets ? ' · 🎫 티켓 ' + fmt(CFG.startTickets) + '장' : '') + '가 지급되었습니다. ' + (CFG.startTickets ? '' : '[🎫 교환]에서 티켓으로 바꿔 ') + '뽑아 보세요!';
+        toast(msg);
+      }, 700);
     } else {
       toast(auth.user.nick + ' 님, 다시 오신 걸 환영해요! (' + fmt(state.tickets) + '🎫 · ' + fmt(state.gems) + '💎)', 'gold');
     }

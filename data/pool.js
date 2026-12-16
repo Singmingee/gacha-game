@@ -60,9 +60,9 @@
     costTen: 10,           // 10회 뽑기 티켓
     freeChargeTickets: 20, // 무료 충전 1회당 티켓
     freeChargeGems: 1600,  // 무료 충전 1회당 보석
-    gemPerTicket: 160,     // 보석 → 티켓 교환 단가
-    startTickets: 160,
-    startGems: 3200,
+    gemPerTicket: 160,     // 보석 160개 = 티켓 1장 (1,600개 = 10장)
+    startTickets: 0,       // 신규 가입 초기 티켓 0장
+    startGems: 3200,       // 신규 가입 초기 보석 3,200개
     cardArtDir: 'assets/cards/',
     // true 로 두면 assets/cards/<id>.(webp|png|jpg|jpeg) 파일을 자동 탐색합니다.
     // 기본값 false: 파일이 없을 때 404 요청을 만들지 않고 SVG 플레이스홀더를 씁니다.
