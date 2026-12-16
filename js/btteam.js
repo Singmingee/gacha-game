@@ -110,6 +110,43 @@
     while (avoid && avoid[c.id] && tries < 8);
     return c;
   }
+  /** 📖 스토리 · 🗼 던전 · 🐉 레이드용 맞춤 적 — 카드 + 배율을 그대로 받습니다 */
+  function makeCustomFoe(spec, phaseIdx, idx) {
+    var card = spec && spec.card;
+    if (!card) card = (B().pool() || []).filter(function (c) { return !c.deleted; })[0];
+    var st = B().stats(card, 1, 1, 0, card, 1);   // 적은 내 카드 레벨의 영향을 받지 않습니다
+    var hp = Math.max(1, Math.round(st.hp * (spec.hpMul || 1)));
+    var atk = Math.max(1, Math.round(st.atk * (spec.atkMul || 1)));
+    return {
+      side: 'foe', uid: 'f' + phaseIdx + '_' + idx, idx: idx, card: card,
+      name: spec.name || card.name, grade: spec.grade || card.grade,
+      level: 1, hp: hp, maxHp: hp, atk: atk, def: Math.max(1, Math.round(st.def * (spec.defMul || 1))),
+      sp: spec.boss ? 25 : 10, shield: 0, shieldT: 0, dodge: 0,
+      atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: [],
+      skill: B().skillOf(card, 0), boss: !!spec.boss, alive: true,
+      spGain: spec.boss ? 16 : 12, skillCd: 1
+    };
+  }
+
+  /** 현재 페이즈의 적 목록 — 맞춤 모드(S.custom)면 정의된 적, 아니면 난이도 풀에서 무작위 */
+  function buildPhaseFoes(phaseIdx) {
+    var custom = S && S.custom;
+    if (custom) {
+      var def = custom.phases[phaseIdx] || { foes: [] };
+      return (def.foes || []).map(function (spec, i) { return makeCustomFoe(spec, phaseIdx, i); });
+    }
+    var cfg = S.diff.phases[phaseIdx];
+    var pool = gradesPool(cfg.grades);
+    var used = {};
+    var list = [];
+    for (var i = 0; i < cfg.n; i++) {
+      var card = pickCard(pool, used);
+      used[card.id] = 1;
+      list.push(makeFoe(card, S.diff, i === 0 && S.diff.phases.length > 1 && phaseIdx === S.diff.phases.length - 1, phaseIdx, i));
+    }
+    return list;
+  }
+
   function makeFoe(card, diff, isBoss, phaseIdx, idx) {
     var st = B().stats(card, 1, 1, 0, card, 1);   // 적은 내 카드 레벨(📈)의 영향을 받지 않습니다
     var hp = Math.max(1, Math.round(st.hp * diff.hpMul * (isBoss ? diff.bossHp : 1) * (1 + phaseIdx * 0.12)));
@@ -311,7 +348,7 @@
         '<div class="tb-top">' +
           '<span class="tb-phase ' + diff.key + '">⚡ Phase ' + (S.phase + 1) + ' / ' + diff.phases.length + '</span>' +
           '<span class="tb-round">라운드 <b>' + S.round + '</b></span>' +
-          '<span class="tb-reward">승리 +' + fmt(diff.reward) + '<i class="jade" aria-hidden="true"></i></span>' +
+          '<span class="tb-reward">' + (S.custom ? (S.custom.rewardText || '') : ('승리 +' + fmt(diff.reward) + '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
           '<button class="tb-quit" id="tbQuit" type="button">나가기</button>' +
         '</div>' +
         '<div class="tb-foes" id="tbFoes"></div>' +
@@ -674,15 +711,7 @@
     if (!S || S.over) return;
     var diff = S.diff;
     S.phase += 1;
-    var cfg = diff.phases[S.phase];
-    var pool = gradesPool(cfg.grades);
-    var used = {};
-    S.enemies = [];
-    for (var i = 0; i < cfg.n; i++) {
-      var card = pickCard(pool, used);
-      used[card.id] = 1;
-      S.enemies.push(makeFoe(card, diff, i === 0 && diff.phases.length > 1 && S.phase === diff.phases.length - 1, S.phase, i));
-    }
+    S.enemies = buildPhaseFoes(S.phase);
     S.target = 0;
     S.round = 1;
     S.allies.forEach(function (a) { a.acted = false; a.guardCd = 0; });
@@ -690,6 +719,8 @@
     log('⚡ <b>Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length + '</b> 돌입 — 적 <b>' + S.enemies.length + '</b>명 등장!' +
       (S.enemies[0] && S.enemies[0].boss ? ' 👑 보스 출현!' : ''), 'warn');
     renderFoes();
+    var phEl = q('.tb-phase');
+    if (phEl) phEl.textContent = '⚡ Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length;
     S.active = 0;
     beginTurn();
   }
@@ -831,6 +862,16 @@
     if (!S || S.over) return;
     S.over = true;
     S.busy = true;
+    /* 📖 스토리 · 🗼 던전 · 🐉 레이드 — 보상은 부르는 쪽이 직접 지급 */
+    if (S.custom) {
+      var out = null;
+      try { out = S.custom.onWin ? S.custom.onWin(S) : null; } catch (e) { console.warn('adventure reward', e); }
+      banner('🏆 승리!', 'win');
+      log('🏆 승리! ' + ((out && out.log) || ''), 'win');
+      refresh();
+      T(function () { showOver(true, 0, out); }, 520);
+      return;
+    }
     var reward = S.diff.reward;
     B().addGems(reward);
     banner('🏆 승리!', 'win');
@@ -851,6 +892,12 @@
     S.busy = true;
     banner('💀 패배…', 'lose');
     log('💀 파티가 쓰러졌습니다. 파티를 바꾸거나 난이도를 낮춰 다시 도전해 보세요!', 'lose');
+    if (S.custom) {
+      if (S.custom.onLose) { try { S.custom.onLose(S); } catch (e) {} }
+      refresh();
+      T(function () { showOver(false, 0, null); }, 520);
+      return;
+    }
     B().logActivity('battle',
       '⚔️ ' + S.diff.label + ' 배틀 패배 · Phase ' + (S.phase + 1) + '/' + S.diff.phases.length,
       { diff: S.diff.label, won: false, gems: 0, rounds: S.round, phases: S.diff.phases.length });
@@ -859,10 +906,31 @@
     T(function () { showOver(false, 0); }, 520);
   }
 
-  function showOver(won, reward) {
+  function showOver(won, reward, out) {
     var ov = q('#tbOver');
     if (!ov) return;
     ov.hidden = false;
+    var cfg = S && S.custom;
+    if (cfg) {
+      var lines = (out && out.lines) || [];
+      ov.innerHTML =
+        '<div class="bt-over-box ' + (won ? 'win' : 'lose') + '">' +
+          '<span class="bt-over-emoji">' + (won ? '🏆' : '💀') + '</span>' +
+          '<h4>' + (won ? ((out && out.title) || '승리!') : '패배…') + '</h4>' +
+          (won
+            ? (lines.length ? '<ul class="adv-reward-list">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' : '')
+            : '<p class="bt-over-sub">Phase ' + ((S.phase + 1) || 1) + ' / ' + (S.diff.phases.length || 1) + ' 에서 쓰러졌어요. 파티 포지션을 맞추고 카드를 키우면 훨씬 강해져요!</p>') +
+          '<div class="bt-over-actions">' +
+            '<button class="solid-btn" id="tbAgain" type="button">' + (won ? '한 번 더' : '다시 도전') + '</button>' +
+            '<button class="ghost-btn" id="tbPartyBtn" type="button">👥 파티 편성</button>' +
+            '<button class="ghost-btn" id="tbBack" type="button">🗺️ 모험으로</button>' +
+          '</div>' +
+        '</div>';
+      q('#tbAgain').addEventListener('click', function () { startCustom(cfg); });
+      q('#tbPartyBtn').addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
+      q('#tbBack').addEventListener('click', function () { if (cfg.onBack) cfg.onBack(); else renderPick(); });
+      return;
+    }
     ov.innerHTML =
       '<div class="bt-over-box ' + (won ? 'win' : 'lose') + '">' +
         '<span class="bt-over-emoji">' + (won ? '🏆' : '💀') + '</span>' +
@@ -949,7 +1017,7 @@
     var bonus = partyBonus();
     S = {
       diff: diff, phase: 0, round: 1, active: 0, target: 0,
-      over: false, busy: false, log: [], bonus: bonus,
+      over: false, busy: false, log: [], bonus: bonus, custom: null,
       allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
       enemies: []
     };
@@ -959,14 +1027,7 @@
       if (bonus.spStart) a.sp = Math.min(100, a.sp + bonus.spStart);
       if (bonus.shieldPct) { a.shield += Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100)); a.shieldT = Math.max(a.shieldT, 3); }
     });
-    var cfg = diff.phases[0];
-    var pool = gradesPool(cfg.grades);
-    var used = {};
-    for (var i = 0; i < cfg.n; i++) {
-      var card = pickCard(pool, used);
-      used[card.id] = 1;
-      S.enemies.push(makeFoe(card, diff, false, 0, i));
-    }
+    S.enemies = buildPhaseFoes(0);
     renderArena();
     if (window.Sound && window.Sound.battle) { try { window.Sound.battle.start(); } catch (e) {} }
     banner(diff.label + ' 배틀 시작!');
@@ -975,12 +1036,53 @@
     beginTurn();
   }
 
+  /* ── 📖 스토리 · 🗼 던전 · 🐉 레이드 — 맞춤 적 전투 ─────────────────────
+   *  cfg = { label, icon, phases: [{ foes: [{card, name, hpMul, atkMul, defMul, boss}] }],
+   *          rewardText, tip, onWin(S) -> { lines:[], banner }, onLose(S), onBack() }
+   *  보상 지급은 부르는 쪽(onWin)이 직접 처리합니다. */
+  function startCustom(cfg) {
+    if (!cfg || !cfg.phases || !cfg.phases.length) return false;
+    var list = partyMembers();
+    if (!list.length) { B().toast('출전할 카드가 없어요. 뽑기로 카드를 먼저 모아 주세요!', 'warn'); return false; }
+    var bonus = partyBonus();
+    var diff = {
+      key: 'custom', label: cfg.label || '모험', icon: cfg.icon || '⚔️', reward: 0,
+      phases: cfg.phases, hpMul: 1, atkMul: 1, bossHp: 1, bossAtk: 1, skillMul: cfg.skillMul || 1,
+      tip: cfg.tip || ''
+    };
+    S = {
+      diff: diff, phase: 0, round: 1, active: 0, target: 0,
+      over: false, busy: false, log: [], bonus: bonus, custom: cfg,
+      allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
+      enemies: []
+    };
+    S.allies.forEach(function (a) {
+      if (a.dupe >= 1) { a.sp = Math.min(100, 25); a.shield = Math.max(1, Math.round(a.maxHp * 0.12)); a.shieldT = 99; }
+      if (bonus.spStart) a.sp = Math.min(100, a.sp + bonus.spStart);
+      if (bonus.shieldPct) { a.shield += Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100)); a.shieldT = Math.max(a.shieldT, 3); }
+    });
+    S.enemies = buildPhaseFoes(0);
+    renderArena();
+    if (window.Sound && window.Sound.battle) { try { window.Sound.battle.start(); } catch (e) {} }
+    banner(diff.label + ' 시작!');
+    log('⚔️ <b>' + esc(diff.label) + '</b> · Phase 1 / ' + diff.phases.length + ' — 적 <b>' + S.enemies.length + '</b>명 등장!', 'warn');
+    if (bonus.count) log('👥 파티 시너지 — ' + [bonus.atkPct ? '딜러 피해 +' + bonus.atkPct + '%' : '', bonus.followPct ? '섭딜 추격 +' + bonus.followPct + '%' : '', bonus.spStart ? '서포터 기 +' + bonus.spStart : '', bonus.healPct ? '힐러 회복 ' + bonus.healPct + '%' : ''].filter(Boolean).join(' · '), 'buff');
+    beginTurn();
+    return true;
+  }
+
   function teardownSession() {
     clearTimers();
     S = null;
   }
 
   function leave() {
+    if (S && S.custom) {
+      var cfg = S.custom;
+      teardownSession();
+      if (cfg.onBack) cfg.onBack(); else renderPick();
+      return;
+    }
     if (S && !S.over && S.round > 1) {
       /* 진행 중 나가기 — 패배로 기록하지 않고 조용히 나갑니다 */
       B().toast('배틀에서 나왔어요.');
@@ -1003,6 +1105,8 @@
   window.GachaTeamBattle = {
     mount: mount, teardown: teardown, isActive: function () { return mounted; },
     start: function (k) { startBattle(k || 'easy'); },
+    /* 📖 스토리 · 🗼 던전 · 🐉 레이드 — 맞춤 적 전투 시작 */
+    startCustom: function (cfg) { return startCustom(cfg); },
     diff: function (k) { return DIFFS[k]; },
     session: function () { return S; },
     force: function (opt) {

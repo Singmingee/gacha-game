@@ -50,7 +50,8 @@
   function getQuery(path, query) {
     var full = BASE + path + '.json' + (query || '');
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, 9000);
+    /* 큰 로그(수백 KB)도 끊기지 않도록 20초까지 기다립니다 (이전 9초 → 느린 회선에서 조회 실패 원인) */
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, 20000);
     var opts = { method: 'GET', cache: 'no-store' };
     if (ctl) opts.signal = ctl.signal;
     return fetch(full, opts).then(function (r) {

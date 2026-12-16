@@ -240,17 +240,6 @@
     return [];
   }
 
-  /** 🎨 원카드 카드 배경용 정보 (내가 뽑은 카드의 일러스트) */
-  function bgCardInfo(card) {
-    if (!card) return null;
-    var srcs = artSources(card);
-    return {
-      id: card.id, name: card.name, title: card.title, grade: card.grade,
-      color: (META[card.grade] || {}).color || '#8b7dff',
-      src: srcs[0] || null, srcs: srcs, video: card.mediaType === 'video'
-    };
-  }
-
   function mountArt(container, card) {
     var meta = META[card.grade];
     var srcs = artSources(card);
@@ -2492,11 +2481,11 @@
     if (bpTick) { clearInterval(bpTick); bpTick = null; }   // 🎖️ 배틀패스 남은 시간 타이머 정리
     if (actState && actState.timer) { clearInterval(actState.timer); actState.timer = null; }
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
-    if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
-    if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
-    if (window.GachaSeotda && GachaSeotda.isActive()) GachaSeotda.teardown();
+    if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
+    var adminModalEl = modalRoot.querySelector('.modal.is-admin');
+    if (adminModalEl) adminModalEl.classList.remove('is-admin');
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
@@ -2551,7 +2540,7 @@
         '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 상승 — 80뽑 약 7.2% · 100뽑 약 27.6% · 120뽑 약 48% · 140뽑 약 68.5% · 159뽑 약 88% · <b>160뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [🎫 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40<i class="jade" aria-hidden="true"></i> · 보통 +60<i class="jade" aria-hidden="true"></i> · 어려움 +200<i class="jade" aria-hidden="true"></i> · 🃏 원카드 — 인원별 승리 +50/+100/+200<i class="jade" aria-hidden="true"></i> (AI·온라인 공통) · ♠️ 텍사스 홀덤 — 테이블 우승 +30/+50/+100<i class="jade" aria-hidden="true"></i> · 🎴 섯다 — 한 판 승리 +40/+70/+120<i class="jade" aria-hidden="true"></i> (2/3/4인 · AI·온라인 공통))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📊 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [🎫 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [⚔️ 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +40<i class="jade" aria-hidden="true"></i> · 보통 +60<i class="jade" aria-hidden="true"></i> · 어려움 +200<i class="jade" aria-hidden="true"></i> · 🗺️ 모험 — 📖 스토리 최초 클리어 은하옥·물약 · 🗼 던전 하루 3회 · 🐉 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>📊 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
@@ -2686,16 +2675,14 @@
     { id: 'battle1',      grp: '돈 벌기', ic: '⚔️', name: '카드 배틀 첫 승', desc: '⚔️ 카드 배틀에서 1승', goal: 1, gems: 30, key: 'battleWins' },
     { id: 'battle5',      grp: '돈 벌기', ic: '🎖️', name: '배틀 5승',        desc: '⚔️ 카드 배틀 누적 5승', goal: 5, gems: 50, key: 'battleWins' },
     { id: 'skillWin1',    grp: '돈 벌기', ic: '🌀', name: '고유 스킬로 승리', desc: '🌀 카드 고유 스킬을 쓰고 배틀 승리', goal: 1, gems: 40, key: 'skillWins' },
-    { id: 'onecard1',     grp: '돈 벌기', ic: '🃏', name: '원카드 첫 승',    desc: '🃏 원카드에서 1승', goal: 1, gems: 30, key: 'onecardWins' },
-    { id: 'onecard3',     grp: '돈 벌기', ic: '🃏', name: '원카드 3승',      desc: '🃏 원카드 누적 3승', goal: 3, gems: 40, key: 'onecardWins' },
-    { id: 'onecard5',     grp: '돈 벌기', ic: '🃏', name: '원카드 5승',      desc: '🃏 원카드 누적 5승', goal: 5, gems: 60, key: 'onecardWins' },
-    { id: 'holdem1',      grp: '돈 벌기', ic: '♠️', name: '홀덤 첫 우승',    desc: '♠️ 텍사스 홀덤에서 1승', goal: 1, gems: 30, key: 'holdemWins' },
-    { id: 'holdem3',      grp: '돈 벌기', ic: '♠️', name: '홀덤 3승',        desc: '♠️ 텍사스 홀덤 누적 3승', goal: 3, gems: 40, key: 'holdemWins' },
-    { id: 'holdem5',      grp: '돈 벌기', ic: '♠️', name: '홀덤 5승',        desc: '♠️ 텍사스 홀덤 누적 5승', goal: 5, gems: 60, key: 'holdemWins' },
-    { id: 'seotda1',      grp: '돈 벌기', ic: '🎴', name: '섯다 첫 승',      desc: '🎴 섯다에서 1승', goal: 1, gems: 30, key: 'seotdaWins' },
-    { id: 'seotda3',      grp: '돈 벌기', ic: '🎴', name: '섯다 3승',        desc: '🎴 섯다 누적 3승', goal: 3, gems: 40, key: 'seotdaWins' },
-    { id: 'seotda5',      grp: '돈 벌기', ic: '🎴', name: '섯다 5승',        desc: '🎴 섯다 누적 5승', goal: 5, gems: 60, key: 'seotdaWins' },
-    { id: 'all4',         grp: '돈 벌기', ic: '👑', name: '4종 게임 마스터', desc: '배틀 · 원카드 · 홀덤 · 섯다 모두 1승 이상', goal: 4, gems: 100, key: 'gamesWon' },
+    { id: 'story1',       grp: '돈 벌기', ic: '📖', name: '스토리 첫 클리어', desc: '📖 스토리 스테이지 1개 첫 클리어', goal: 1, gems: 30, key: 'storyClears' },
+    { id: 'story6',       grp: '돈 벌기', ic: '📖', name: '스토리 6스테이지', desc: '📖 스토리 스테이지 누적 6개 클리어', goal: 6, gems: 60, key: 'storyClears' },
+    { id: 'story12',      grp: '돈 벌기', ic: '🏅', name: '성운의 끝까지', desc: '📖 스토리 12스테이지 전부 클리어', goal: 12, gems: 150, key: 'storyClears' },
+    { id: 'dungeon1',     grp: '돈 벌기', ic: '🗼', name: '던전 첫 클리어', desc: '🗼 던전을 1회 클리어', goal: 1, gems: 30, key: 'dungeonWins' },
+    { id: 'dungeon10',    grp: '돈 벌기', ic: '🗼', name: '던전 10회', desc: '🗼 던전 누적 10회 클리어', goal: 10, gems: 70, key: 'dungeonWins' },
+    { id: 'raid1',        grp: '돈 벌기', ic: '🐉', name: '첫 보스 격파', desc: '🐉 보스 레이드를 1회 격파', goal: 1, gems: 80, key: 'raidWins' },
+    { id: 'raid3',        grp: '돈 벌기', ic: '🐉', name: '보스 3회 격파', desc: '🐉 보스 레이드 누적 3회 격파', goal: 3, gems: 120, key: 'raidWins' },
+    { id: 'raidLevel5',   grp: '돈 벌기', ic: '👑', name: '보스 Lv.5 격파', desc: '🐉 보스를 Lv.5 이상에서 격파', goal: 5, gems: 150, key: 'raidMaxLevel' },
 
     /* ── 소셜 · 꾸미기 (5) ────────────────────────────────────── */
     { id: 'friend1',  grp: '소셜', ic: '👥', name: '첫 친구',        desc: '친구를 1명 등록', goal: 1, gems: 20, key: 'friends' },
@@ -2729,9 +2716,10 @@
     Object.keys(state.enhances || {}).forEach(function (id) {
       enhMax = Math.max(enhMax, Number(state.enhances[id]) || 0);
     });
-    var bs = state.battleStats || {}, os = state.onecardStats || {}, hs = state.holdemStats || {}, sd = state.seotdaStats || {};
+    var bs = state.battleStats || {}, as = state.adventureStats || {};
     var A = state.achievementStats || {};
-    var battleWins = Number(bs.wins) || 0, ocW = Number(os.wins) || 0, hmW = Number(hs.wins) || 0, sdW = Number(sd.wins) || 0;
+    var advs = (state.adventure && state.adventure.stats) || {};
+    var battleWins = Number(bs.wins) || 0, advWins = Number(as.wins) || 0;
     var friends = (typeof social !== 'undefined' && social && social.friends) ? Object.keys(social.friends).length : 0;
     var bm = bs.byMode || {};
     var per = s.perGrade || {};
@@ -2752,10 +2740,12 @@
       battleNormalWins: Number(bm['보통'] || bm.normal) || 0,
       battleHardWins: Number(bm['어려움'] || bm.hard) || 0,
       skillWins: Number(bs.skillWins) || 0,
-      onecardWins: ocW,
-      holdemWins: hmW,
-      seotdaWins: sdW,
-      gamesWon: (battleWins > 0 ? 1 : 0) + (ocW > 0 ? 1 : 0) + (hmW > 0 ? 1 : 0) + (sdW > 0 ? 1 : 0),
+      storyClears: Object.keys((state.adventure && state.adventure.storyCleared) || {}).length,
+      dungeonWins: Number(advs.dungeonWins) || 0,
+      raidWins: Number(advs.raidWins) || 0,
+      raidMaxLevel: Number(advs.raidMaxLevel) || 0,
+      adventureWins: advWins,
+      gamesWon: (battleWins > 0 ? 1 : 0) + (advWins > 0 ? 1 : 0),
       friends: friends,
       repSet: state.representative ? 1 : (Number(A.representativeSet) || 0),
       mailRead: Object.keys(state.readMails || {}).length,
@@ -4045,7 +4035,7 @@
   var codesCache = null;
 
   function isOwnerId(id) { return String(id || '').toLowerCase() === 'singmingee'; }
-  function isOwner() { return !!(auth.user && isOwnerId(auth.user.id)); }
+  function isOwner() { return !!(auth.user && (isOwnerId(auth.user.id) || (window.__forceOwner && window.__forceOwner === auth.user.id))); }
   function normCode(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
 
   /* ════════════════════════════════════════════════════════════════════
@@ -4053,21 +4043,21 @@
    *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
    *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
    * ================================================================== */
-  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', holdem: '홀덤', seotda: '섯다', money: '재화', social: '소셜', mail: '우편', card: '카드', ach: '업적' };
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', adventure: '모험', money: '재화', social: '소셜', mail: '우편', card: '카드', ach: '업적' };
   var ACT_KIND_OF = {
-    login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard', holdem: 'holdem', seotda: 'seotda',
+    login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', adventure: 'adventure',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
-    brag: 'social', reaction: 'social', skin: 'social', ach: 'ach',
+    brag: 'social', reaction: 'social', ach: 'ach',
     battlepass: 'money',
     mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail',
-    enhance: 'card', dismantle: 'card'
+    enhance: 'card', dismantle: 'card', box: 'card', shop: 'money'
   };
   var ACT_TYPE_LABEL = {
-    login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드', holdem: '텍사스 홀덤', seotda: '섯다',
+    login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', adventure: '모험',
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
-    brag: '자랑', reaction: '리액션', skin: '스킨 변경',
+    brag: '자랑', reaction: '리액션',
     mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음',
-    enhance: '카드 강화', dismantle: '카드 분해', ach: '업적', battlepass: '배틀패스'
+    enhance: '카드 강화', dismantle: '카드 분해', ach: '업적', box: '카드 상자', shop: '상점', battlepass: '배틀패스'
   };
   var actState = {
     tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
@@ -4129,25 +4119,37 @@
   function loadActLogs(force) {
     if (!force && actState.logs) return Promise.resolve(actState.logs);
     actState.loadingLogs = true;
+    function normalize(obj) {
+      var list = [];
+      if (obj && typeof obj === 'object') {
+        Object.keys(obj).forEach(function (k) {
+          var r = obj[k];
+          if (r && typeof r === 'object') { r._key = k; list.push(r); }
+        });
+      }
+      list.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+      return list;
+    }
     return FB.getQuery('/activityLogs', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=500')
       .then(function (obj) {
-        var list = [];
-        if (obj && typeof obj === 'object') {
-          Object.keys(obj).forEach(function (k) {
-            var r = obj[k];
-            if (r && typeof r === 'object') { r._key = k; list.push(r); }
-          });
-        }
-        list.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
-        actState.logs = list;
+        actState.logs = normalize(obj);
         actState.loadingLogs = false;
         actState.err = '';
-        return list;
+        return actState.logs;
       }, function (err) {
-        actState.loadingLogs = false;
-        actState.err = '활동 로그를 불러오지 못했어요.';
-        console.warn('activityLogs load failed', err);
-        return actState.logs || [];
+        /* 🔁 orderBy 쿼리가 실패하면 전체를 받아 최근 500건만 잘라 쓰는 2차 경로 */
+        console.warn('activityLogs query failed — full fetch fallback', err);
+        return FB.get('/activityLogs').then(function (obj) {
+          actState.logs = normalize(obj).slice(0, 500);
+          actState.loadingLogs = false;
+          actState.err = '';
+          return actState.logs;
+        }, function (err2) {
+          actState.loadingLogs = false;
+          actState.err = '활동 로그를 불러오지 못했어요.' + (err2 && err2.message ? ' (' + String(err2.message).slice(0, 80) + ')' : '');
+          console.warn('activityLogs load failed', err2);
+          return actState.logs || [];
+        });
       });
   }
 
@@ -4197,21 +4199,12 @@
       if (d.won) bits.push('<i class="jade" aria-hidden="true"></i> +' + (d.gems || 0));
       if (d.rounds) bits.push(d.rounds + '턴');
       if (d.foe) bits.push('상대 ' + d.foe);
-    } else if (r.type === 'onecard') {
-      if (d.mode) bits.push(d.mode === 'online' ? '🌐 온라인 ' + (d.players || '') + '인' : '🤖 AI ' + (d.players || '') + '인');
-      if (d.code) bits.push('방 ' + d.code);
+    } else if (r.type === 'adventure') {
+      if (d.kind) bits.push({ story: '📖 스토리', dungeon: '🗼 던전', raid: '🐉 레이드' }[d.kind] || d.kind);
+      if (d.stage) bits.push(d.stage);
+      if (d.level) bits.push('Lv.' + d.level);
       if (d.gems) bits.push('<i class="jade" aria-hidden="true"></i> +' + d.gems);
-      if (d.skin) bits.push('스킨 ' + d.skin);
-    } else if (r.type === 'seotda') {
-      if (d.mode) bits.push(d.mode.indexOf('온라인') >= 0 ? '🌐 ' + d.mode : '🤖 ' + d.mode);
-      if (d.hand) bits.push('내 패 ' + d.hand);
-      if (d.code) bits.push('방 ' + d.code);
-      if (d.gems) bits.push('<i class="jade" aria-hidden="true"></i> +' + d.gems);
-    } else if (r.type === 'holdem') {
-      if (d.table) bits.push('🃏 ' + d.table);
-      if (d.hands) bits.push(d.hands + '핸드');
-      if (d.place) bits.push(d.place + '위');
-      if (d.gems) bits.push('<i class="jade" aria-hidden="true"></i> +' + d.gems);
+      if (d.embers) bits.push('✨ +' + d.embers);
     } else if (r.type === 'exchange' || r.type === 'redeem' || r.type === 'freeCharge') {
       if (d.tickets) bits.push('🎫 +' + d.tickets);
       if (d.stdTickets) bits.push('🌌 +' + d.stdTickets);
@@ -4242,7 +4235,7 @@
       '<div class="alog-filters">' +
         '<label class="alog-f"><span>유저</span><select id="alogUser"><option value="">전체 유저</option></select></label>' +
         '<label class="alog-f"><span>행동</span><select id="alogKind">' +
-          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['holdem', '홀덤'], ['seotda', '섯다'], ['card', '카드 강화/분해'], ['money', '재화'], ['social', '소셜']].map(function (k) {
+          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['adventure', '모험'], ['card', '카드 강화/분해'], ['money', '재화'], ['social', '소셜']].map(function (k) {
             return '<option value="' + k[0] + '"' + (actState.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
           }).join('') +
         '</select></label>' +
@@ -6049,19 +6042,28 @@
       var nameEl = $('#bpName', box), endEl = $('#bpEnd', box);
       var name = (nameEl ? nameEl.value : '').trim().slice(0, 40) || BP_DEFAULT_NAME;
       var raw = endEl ? endEl.value : '';
-      var ts = raw ? Date.parse(raw) : 0;
+      var ts = raw ? parseLocalDateTime(raw) : 0;
       if (!isFinite(ts) || ts < 0) ts = 0;
       save.disabled = true;
-      FB.put('/config/battlePass', { name: name, endsAt: ts, seasonId: bpSeasonKey(), setAt: Date.now() }).then(function () {
-        bpConfig = { name: name, endsAt: ts, seasonId: bpSeasonKey() };
-        save.disabled = false;
-        toast('🎖️ 배틀패스 시즌을 저장했어요 — ' + name + (ts ? ' · ' + new Date(ts).toLocaleString('ko-KR') + ' 종료' : ' · 상시'), 'gold');
-        updateBpDot();
-        refreshAdminKeepScroll();
-      }, function () {
-        save.disabled = false;
-        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
-      });
+      var payload = { name: name, endsAt: ts, seasonId: bpSeasonKey(), setAt: Date.now() };
+      FB.put('/config/battlePass', payload)
+        .then(function () { return FB.get('/config/battlePass'); })     // 💾 저장 확인 — 서버에 실제로 남았는지 되읽기
+        .then(function (saved) {
+          save.disabled = false;
+          var okEnds = saved ? Math.max(0, Number(saved.endsAt) || 0) : 0;
+          if (!saved || okEnds !== ts) {
+            if (msg) msg.textContent = '⚠️ 서버에 종료 일시가 저장되지 않았어요. 잠시 후 다시 저장해 주세요.';
+            applyBattlePassConfig(saved || payload);
+            return;
+          }
+          applyBattlePassConfig(saved);
+          toast('🎖️ 배틀패스 시즌을 저장했어요 — ' + name + (okEnds ? ' · ' + new Date(okEnds).toLocaleString('ko-KR') + ' 종료' : ' · 상시'), 'gold');
+          updateBpDot();
+          refreshAdminKeepScroll();
+        }, function () {
+          save.disabled = false;
+          if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+        });
     });
     var rotate = $('#bpRotate', box);
     if (rotate) rotate.addEventListener('click', function () {
@@ -6069,7 +6071,7 @@
       var nameEl = $('#bpName', box), endEl = $('#bpEnd', box);
       var name = (nameEl ? nameEl.value : '').trim().slice(0, 40) || BP_DEFAULT_NAME;
       var raw = endEl ? endEl.value : '';
-      var ts = raw ? Date.parse(raw) : 0;
+      var ts = raw ? parseLocalDateTime(raw) : 0;
       if (!isFinite(ts) || ts < 0) ts = 0;
       var newId = 'bp' + Date.now().toString(36);
       rotate.disabled = true;
@@ -6208,6 +6210,31 @@
       });
       if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
     }
+  }
+
+  /** 🎲 카드 상자 즉시 열기 — 모험 보상용 (별도 모달 없이 바로 지급) */
+  function grantCardBox(n, label) {
+    var got = [];
+    var want = Math.max(1, Math.floor(Number(n) || 1));
+    for (var i = 0; i < want; i++) {
+      if (ownedTotal() + 1 > CARD_CAP && !isOwner()) { toast(CARD_CAP_MSG, 'warn'); break; }
+      var g = rollBoxGrade(null);
+      var pool = (E.BY_GRADE[g] || []).filter(function (c) { return !c.deleted; });
+      if (!pool.length) pool = E.POOL.filter(function (c) { return !c.deleted; });
+      var card = pool[Math.floor(Math.random() * pool.length)];
+      if (!card) continue;
+      state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+      got.push({ card: card, isNew: state.owned[card.id] === 1 });
+    }
+    if (!got.length) return got;
+    saveState({ immediate: true });
+    renderStatus();
+    var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
+    logActivity('box', '🎲 ' + (label || '랜덤 카드 상자') + ' — ' + best.card.grade + ' ' + best.card.name +
+      (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+      { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
+    if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
+    return got;
   }
 
   /** ✨ 별빛 잔광 아이템 구매 (특가 할인 적용 가능 · 15일 주기 구매 한도 적용) */
@@ -7665,15 +7692,12 @@
     };
   })();
 
-  /* ── 🎮 돈 벌기 — ⚔️ 카드 배틀 / 🃏 원카드 2모드 ─────────────────────── */
-  /* 원카드 모듈(js/onecard.js)에 은하옥·토스트·저장을 넘겨 주는 다리 */
-  /** 전적 기록 — 배틀·원카드 승패를 state 에 누적 + last(직전 판) 저장 → saveState */
+  /* ── 🎮 돈 벌기 — ⚔️ 카드 배틀 · ⚔️ 모험(스토리·던전·레이드) ──────── */
+  /** 전적 기록 — 배틀·모험 승패를 state 에 누적 + last(직전 판) 저장 → saveState */
   var PLAY_MODE_LABEL = { easy: '쉬움', normal: '보통', hard: '어려움' };
   function playStatsKey(kind) {
-    if (kind === 'battle') return 'battleStats';
-    if (kind === 'holdem') return 'holdemStats';
-    if (kind === 'seotda') return 'seotdaStats';
-    return 'onecardStats';
+    if (kind === 'adventure') return 'adventureStats';
+    return 'battleStats';
   }
   function recordPlayResult(kind, info) {
     if (!auth.user) return null;
@@ -7693,10 +7717,11 @@
     /* 🏅 업적 — 모드(난이도)별 승리 수도 함께 집계 (배틀 쉬움/보통/어려움) */
     if (info.win) {
       st.byMode = st.byMode || {};
-      var mk = String(info.mode || '').slice(0, 24) || '기타';
+      /* Firebase 키에는 . # $ [ ] / 를 쓸 수 없습니다 — 모드 이름을 안전하게 바꿔 저장 */
+      var mk = String(info.mode || '').slice(0, 24).replace(/[.#$\[\]\/]/g, '·') || '기타';
       st.byMode[mk] = Math.max(0, Math.floor(Number(st.byMode[mk]) || 0)) + 1;
     }
-    /* 🏅 업적 — 배틀·원카드·홀덤·섯다 승리는 위 전적(st.wins)으로 바로 집계 */
+    /* 🏅 업적 — 배틀·모험 승리는 위 전적(st.wins)으로 바로 집계 */
     saveState({ immediate: true });
     bpBump('play', 1);                       // 🎖️ 배틀패스 — 일일 '미니게임·카드배틀 1회'
     if (info.win) bpBump('wwin', 1);          // 🎖️ 배틀패스 — 주간 '돈 벌기 5회 승리'
@@ -7730,106 +7755,11 @@
     fmt: fmt,
     esc: esc,
     nick: function () { return auth.user ? (auth.user.nick || auth.user.id) : '플레이어'; },
-    /* 🎨 원카드 카드 배경(내가 뽑은 카드) */
-    bgId: function () {
-      var id = state.onecardBgCardId;
-      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
-      return id;
-    },
-    bgCard: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      return c && !c.deleted ? bgCardInfo(c) : null;
-    },
-    bgCards: function () {
-      var owned = state.owned || {};
-      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id]; })
-        .sort(function (a, b) {
-          var d = rank(b.grade) - rank(a.grade);
-          return d || String(a.name).localeCompare(String(b.name), 'ko');
-        })
-        .map(bgCardInfo);
-    },
-    setBg: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      var before = state.onecardBgCardId || '';
-      state.onecardBgCardId = (c && !c.deleted && (state.owned || {})[id]) ? id : null;
-      saveState({ immediate: true });
-      var now = state.onecardBgCardId || '';
-      if (now !== before) {
-        logActivity('skin', '🎨 원카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
-          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
-      }
-      return now;
-    },
     uid: function () { return auth.user ? auth.user.id : ''; },
     close: closeModal,
-    /* 📜 활동 로그 — 미니게임(섯다·홀덤) 승리 기록 */
+    /* 📜 활동 로그 */
     log: function (type, summary, detail, extra) { logActivity(type, summary, detail, extra); },
-    /* 🎨 홀덤 카드 스킨 (state.holdemBgCardId) */
-    hmBgId: function () {
-      var id = state.holdemBgCardId;
-      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
-      if (E.BY_ID[id].mediaType === 'video') return '';      // 영상 카드는 홀덤 카드 배경에 쓸 수 없어요
-      return id;
-    },
-    hmBgCard: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      return c && !c.deleted ? bgCardInfo(c) : null;
-    },
-    hmBgCards: function () {
-      var owned = state.owned || {};
-      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id] && c.mediaType !== 'video'; })
-        .sort(function (a, b) {
-          var d = rank(b.grade) - rank(a.grade);
-          return d || String(a.name).localeCompare(String(b.name), 'ko');
-        })
-        .map(bgCardInfo);
-    },
-    hmSetBg: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      var before = state.holdemBgCardId || '';
-      state.holdemBgCardId = (c && !c.deleted && (state.owned || {})[id]) ? id : null;
-      saveState({ immediate: true });
-      var now = state.holdemBgCardId || '';
-      if (now !== before) {
-        logActivity('skin', '🎨 홀덤 카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
-          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
-      }
-      return now;
-    },
-    /* 🎨 섯다 카드 스킨 (state.seotdaBgCardId) */
-    sdBgId: function () {
-      var id = state.seotdaBgCardId;
-      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
-      if (E.BY_ID[id].mediaType === 'video') return '';      // 영상 카드는 섯다 화투패 배경에 쓸 수 없어요
-      return id;
-    },
-    sdBgCard: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      return c && !c.deleted ? bgCardInfo(c) : null;
-    },
-    sdBgCards: function () {
-      var owned = state.owned || {};
-      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id] && c.mediaType !== 'video'; })
-        .sort(function (a, b) {
-          var d = rank(b.grade) - rank(a.grade);
-          return d || String(a.name).localeCompare(String(b.name), 'ko');
-        })
-        .map(bgCardInfo);
-    },
-    sdSetBg: function (id) {
-      var c = id ? E.BY_ID[id] : null;
-      var before = state.seotdaBgCardId || '';
-      state.seotdaBgCardId = (c && !c.deleted && (state.owned || {})[id] && c.mediaType !== 'video') ? id : null;
-      saveState({ immediate: true });
-      var now = state.seotdaBgCardId || '';
-      if (now !== before) {
-        logActivity('skin', '🎨 섯다 카드 스킨을 ' + (now && c ? c.grade + ' ' + c.name : '기본') + '으로 변경',
-          { skin: now && c ? c.name : '기본', grade: now && c ? c.grade : '' });
-      }
-      return now;
-    },
-    /* ⚔️🃏 전적 — 승패 기록 + 로비 배지 */
+    /* ⚔️ 전적 — 승패 기록 + 로비 배지 */
     recordResult: function (kind, info) { return recordPlayResult(kind, info); },
     statsHtml: function (kind) { return playStatHtml(kind); }
   };
@@ -7864,6 +7794,11 @@
       renderStatus();
       return state.gems;
     },
+    /* 🧪 아이템 · 🎲 카드 상자 · 📦 보유 수 (모험 보상용) */
+    addItem: function (key, n) { return addItem(key, n); },
+    itemCount: function (key) { return itemCount(key); },
+    grantCardBox: function (n, label) { return grantCardBox(n, label); },
+    ownedTotal: function () { return ownedTotal(); },
     logActivity: logActivity,
     recordResult: recordPlayResult,
     playStatHtml: playStatHtml,
@@ -7871,24 +7806,18 @@
   };
   window.GachaBattleBridge = BattleBridge;
 
-  var earnMode = 'battle';      // 'battle' | 'onecard' | 'holdem' | 'seotda'
+  var earnMode = 'battle';      // 'battle' | 'adventure'
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
-    if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
-    if (window.GachaHoldem && GachaHoldem.isActive()) GachaHoldem.teardown();
-    if (window.GachaSeotda && GachaSeotda.isActive()) GachaSeotda.teardown();
+    if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
 
     body.innerHTML =
-      '<div class="earn-switch earn-4" role="tablist" aria-label="돈 벌기 모드 선택">' +
+      '<div class="earn-switch earn-2" role="tablist" aria-label="배틀 · 모험 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
-          '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀</i></span></button>' +
-        '<button class="earn-tab' + (earnMode === 'onecard' ? ' is-on' : '') + '" data-emode="onecard" type="button" role="tab" aria-selected="' + (earnMode === 'onecard') + '">' +
-          '<span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>' +
-        '<button class="earn-tab' + (earnMode === 'holdem' ? ' is-on' : '') + '" data-emode="holdem" type="button" role="tab" aria-selected="' + (earnMode === 'holdem') + '">' +
-          '<span class="et-emoji">♠️</span><span class="et-txt"><b>텍사스 홀덤</b><i>AI와 토너먼트 테이블</i></span></button>' +
-        '<button class="earn-tab' + (earnMode === 'seotda' ? ' is-on' : '') + '" data-emode="seotda" type="button" role="tab" aria-selected="' + (earnMode === 'seotda') + '">' +
-          '<span class="et-emoji">🎴</span><span class="et-txt"><b>섯다</b><i>AI · 온라인 한 판 승부</i></span></button>' +
+          '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀 · 반복 보상</i></span></button>' +
+        '<button class="earn-tab' + (earnMode === 'adventure' ? ' is-on' : '') + '" data-emode="adventure" type="button" role="tab" aria-selected="' + (earnMode === 'adventure') + '">' +
+          '<span class="et-emoji">🗺️</span><span class="et-txt"><b>모험</b><i>스토리 · 던전 · 보스 레이드</i></span></button>' +
       '</div>' +
       '<div id="earnPanel"></div>';
 
@@ -7900,19 +7829,24 @@
         renderEarn(body);
       });
     });
-    if (earnMode === 'onecard') {
-      if (window.GachaOneCard) window.GachaOneCard.mount(panel, EarnBridge);
-      else panel.innerHTML = '<p class="rate-note">원카드 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
-    } else if (earnMode === 'holdem') {
-      if (window.GachaHoldem) window.GachaHoldem.mount(panel, EarnBridge);
-      else panel.innerHTML = '<p class="rate-note">텍사스 홀덤 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
-    } else if (earnMode === 'seotda') {
-      if (window.GachaSeotda) window.GachaSeotda.mount(panel, EarnBridge);
-      else panel.innerHTML = '<p class="rate-note">섯다 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
+    if (earnMode === 'adventure') {
+      if (window.GachaAdventure) window.GachaAdventure.mount(panel, BattleBridge);
+      else panel.innerHTML = '<p class="rate-note">모험 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
     } else {
       if (window.GachaTeamBattle && window.GachaBattleBridge) window.GachaTeamBattle.mount(panel, BattleBridge);
       else Battle.open(panel);
     }
+  }
+
+  /** 🗺️ 모험 — 홈 로비 · 돈 벌기 모달에서 바로 열기 */
+  function renderAdventure(body) {
+    if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
+    if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
+    if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
+    body.innerHTML = '<div id="advPanel"></div>';
+    var panel = $('#advPanel', body);
+    if (window.GachaAdventure) window.GachaAdventure.mount(panel, BattleBridge);
+    else panel.innerHTML = '<p class="rate-note">모험 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
   }
 
   /* ── 충전 코드 입력 (Singmingee 외 모든 사용자) ── */
@@ -8096,7 +8030,7 @@
         FB.loadCode(code).then(function (existing) {
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
           var expRaw = ($('#genExpires', body) || {}).value || '';
-          var expTs = expRaw ? Date.parse(expRaw) : 0;
+          var expTs = expRaw ? parseLocalDateTime(expRaw) : 0;
       var rec = { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
       if (expTs && isFinite(expTs)) rec.expiresAt = expTs;
           return FB.saveCode(code, rec).then(function () {
@@ -8823,7 +8757,17 @@
     if (!host) return;
     var list = E.supporters ? E.supporters() : [];
     if (!list.length) { host.innerHTML = supLockedHtml(); return; }
-    var pick = E.supporterPickup() || list[0];
+    /* ♻️ 복각 서포터 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
+    var rerunList = (E.supporterRerun ? E.supporterRerun() : []);
+    var rerunPick = null;
+    if (rerunList.length) {
+      for (var ri = 0; ri < rerunList.length; ri++) {
+        if (rerunList[ri].id === state.suppRerunPick) { rerunPick = rerunList[ri]; break; }
+      }
+      if (!rerunPick) rerunPick = rerunList[0];
+      if (E.setSupporterRerunPick) E.setSupporterRerunPick(state, rerunPick.id);
+    }
+    var pick = rerunPick || E.supporterPickup() || list[0];
     var owned = supOwnedIds().length;
     var equipped = supEquippedCardsTotal();
     var hard = CFG.hardPity;
@@ -8832,7 +8776,7 @@
       '<div class="sup-live">' +
         '<div class="sup-visual">' +
           supArtHtml(pick, 'sup-art live') +
-          '<span class="sup-ribbon">🌠 픽업 서포터</span>' +
+          '<span class="sup-ribbon">' + (rerunPick ? '♻️ 복각 서포터' : '🌠 픽업 서포터') + '</span>' +
         '</div>' +
         '<div class="sup-copy">' +
           '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER · 광추 도약</p>' +
@@ -8859,6 +8803,18 @@
             (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
             ' · 보유 <b>' + fmt(state.tickets) + '</b> 🎫 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
           '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">🌠 내 전용 서포터 (' + fmt(owned) + '종)</button>' +
+          (rerunList.length ?
+            '<div class="sup-rerun" id="supRerunRow">' +
+              '<div class="sup-rerun-head"><b>♻️ 복각 서포터 선택</b>' +
+                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b></span></div>' +
+              '<div class="sup-rerun-row">' + rerunList.map(function (x) {
+                var on = rerunPick && rerunPick.id === x.id;
+                return '<button class="sup-rerun-item' + (on ? ' is-on' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rerun="' + esc(x.id) + '">' +
+                  supArtHtml(x, 'srr-art') +
+                  '<span class="srr-tx"><b>' + esc(x.name) + '</b><i>' + esc(x.grade) + (on ? ' · ✓ 선택됨' : '') + '</i></span>' +
+                '</button>';
+              }).join('') + '</div>' +
+            '</div>' : '') +
         '</div>' +
       '</div>';
     var b1 = $('#btnSupPull1', host), b10 = $('#btnSupPull10', host);
@@ -8866,6 +8822,18 @@
     if (b10) b10.addEventListener('click', function () { doSupporterPull(10); });
     var mine = $('#btnSupMine', host);
     if (mine) mine.addEventListener('click', function () { openSupporterBox(); });
+    $$('[data-sup-rerun]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.supRerun;
+        if (!id) return;
+        if (E.setSupporterRerunPick) E.setSupporterRerunPick(state, id);
+        saveState({ immediate: true });
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        var s = E.supporterById(id);
+        toast('♻️ 복각 서포터: ' + (s ? s.name : id) + ' — 최고 등급 등장 시 75% 확률!', 'gold');
+        renderSupporterStage();
+      });
+    });
   }
 
   function supTimerText() {
@@ -9207,6 +9175,7 @@
   var supSource = null;              // 🌠 /gacha/supporters 스트리밍
   var supportersMap = {};            // 🌠 등록된 전용 서포터 원본
   var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
+  var supporterRerunIds = [];        // ♻️ /gacha/config/supporterRerunIds (최대 3명)
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
   var rerunIds = [];             // 🔁 /gacha/config/rerunCardIds (최대 3명)
   var rerunTarget = null;        // 🔁 이 기기에서 선택된 복각 대상 (state.rerunPick)
@@ -9772,6 +9741,14 @@
       else if (E.setRerun) E.setRerun(rerunTarget);
       supporterPickupId = (cfg && typeof cfg.supporterPickupId === 'string' && cfg.supporterPickupId) ? cfg.supporterPickupId : null;
       if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
+      /* ♻️ 서포터 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
+      var srrRaw = cfg ? cfg.supporterRerunIds : null;
+      var srrArr = [];
+      if (Array.isArray(srrRaw)) srrArr = srrRaw.slice();
+      else if (srrRaw && typeof srrRaw === 'object') srrArr = Object.keys(srrRaw).filter(function (k) { return !!srrRaw[k]; });
+      supporterRerunIds = srrArr.filter(function (id) { return typeof id === 'string'; }).slice(0, 3);
+      if (E.setSupporterRerun) E.setSupporterRerun(supporterRerunIds);
+      if (curBanner === 'supporter') renderSupporterStage();
       pickupSchedule = (cfg && cfg.pickupSchedule && typeof cfg.pickupSchedule === 'object') ? cfg.pickupSchedule : null;
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
       applyPatchNotes(cfg ? cfg.patchNotes : null);
@@ -9840,12 +9817,23 @@
       ['codes', '🎟️', '충전 코드']
     ];
     body.innerHTML =
+      '<div class="admin-head">' +
+        '<div class="admin-head-tx"><b>👑 관리자 편집 — 대시보드</b>' +
+          '<i>Singmingee 전용 · 변경사항은 Firebase 에 즉시 저장되어 모든 유저 화면에 반영됩니다</i></div>' +
+        '<div class="admin-head-chips">' +
+          '<span class="admin-head-chip">🃏 카드 <b>' + fmt(E.POOL.filter(function (c) { return !c.deleted; }).length) + '</b></span>' +
+          '<span class="admin-head-chip">🌠 서포터 <b>' + fmt((E.supporters ? E.supporters().length : 0)) + '</b></span>' +
+          '<span class="admin-head-chip">⭐ 픽업 <b>' + esc(((E.pickupCard && E.pickupCard()) || {}).name || '—') + '</b></span>' +
+        '</div>' +
+      '</div>' +
       '<div class="admin-tabs" role="tablist" aria-label="관리자 편집 메뉴">' +
         tabs.map(function (t) {
           return '<button type="button" role="tab" class="admin-tab' + (adminTab === t[0] ? ' is-on' : '') + '" data-atab="' + t[0] + '"><span>' + t[1] + '</span> ' + t[2] + '</button>';
         }).join('') +
       '</div>' +
       '<div id="adminTabBody" class="admin-tab-body"></div>';
+    var adminModalEl = document.querySelector('#modalRoot .modal');
+    if (adminModalEl) adminModalEl.classList.add('is-admin');
     $$('[data-atab]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         adminTab = b.dataset.atab;
@@ -9872,6 +9860,20 @@
   }
 
   /* ── 🔁 복각 픽업 + ⏳ 배너 종료 시간 (관리자 설정) ───────────────────── */
+  /** 🕒 datetime-local 값 파싱 — Safari(iPad/iPhone)는 초가 없는 "YYYY-MM-DDTHH:mm" 을
+   *  Date.parse 로 못 읽어 NaN → 0(상시)이 되던 문제가 있어 직접 파싱합니다. */
+  function parseLocalDateTime(raw) {
+    var str = String(raw == null ? '' : raw).trim();
+    if (!str) return 0;
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(str);
+    if (m) {
+      var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+      var t = d.getTime();
+      if (isFinite(t)) return t;
+    }
+    var fallback = Date.parse(str);
+    return isFinite(fallback) ? fallback : 0;
+  }
   function toLocalInput(ts) {
     if (!ts) return '';
     var d = new Date(Number(ts));
@@ -9995,7 +9997,7 @@
       if (!at || at <= Date.now()) { if (msg) msg.textContent = '먼저 ⭐ 메인 픽업 종료 시간을 미래로 설정해 주세요.'; return; }
       var pickId = ($('#schPick', box) || {}).value || '';
       var endRaw = ($('#schEnd', box) || {}).value || '';
-      var endTs = endRaw ? Date.parse(endRaw) : 0;
+      var endTs = endRaw ? parseLocalDateTime(endRaw) : 0;
       if (!isFinite(endTs) || endTs < 0) endTs = 0;
       var rerunNext = ($('#schRerun', box) || {}).value || '';
       var payload = { at: at, pickupId: pickId, pickupEndsAt: endTs, rerunId: rerunNext, setAt: Date.now() };
@@ -10032,7 +10034,7 @@
       var val = {};
       ['pickup', 'rerun', 'standard'].forEach(function (k) {
         var inp = $('#end-' + k, box);
-        var v = inp && inp.value ? Date.parse(inp.value) : 0;
+        var v = inp && inp.value ? parseLocalDateTime(inp.value) : 0;
         val[k] = isFinite(v) && v > 0 ? v : 0;
       });
       FB.put('/config/bannerEnds', val).then(function () {
@@ -10651,15 +10653,24 @@
     var listHtml = list.length
       ? list.map(function (x) {
           var on = x.id === pickId;
-          return '<div class="sv-item' + (on ? ' is-pick' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
+          var inG = x.inGacha !== false;
+          var offPool = x.offBanner !== false;
+          var isRerun = supporterRerunIds.indexOf(x.id) >= 0;
+          return '<div class="sv-item' + (on ? ' is-pick' : '') + (inG ? '' : ' is-off') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
               supArtHtml(x, 'sv-art') +
               '<div class="sv-main">' +
                 '<div class="sv-name"><span class="sv-g">' + esc(x.grade) + '</span><b>' + esc(x.name) + '</b>' +
-                  (on ? '<i class="sv-pick">⭐ 픽업</i>' : '') + '</div>' +
+                  (on ? '<i class="sv-pick">⭐ 픽업</i>' : '') + (isRerun ? '<i class="sv-pick rerun">♻️ 복각</i>' : '') +
+                  (inG ? '' : '<i class="sv-off">🎰 뽑기 OFF</i>') + '</div>' +
                 '<p class="sv-sub">' + esc(x.sub || '—') + '</p>' +
                 supBonusChips(x.bonus, 'sm') +
                 (x.effect ? '<p class="sv-effect">🌠 ' + esc(x.effect) + '</p>' : '') +
                 '<p class="sv-meta">🎯 ' + esc(supTargetLabel(x)) + ' · <code>' + esc(x.id) + '</code></p>' +
+                '<div class="sv-toggles">' +
+                  '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-sv-gacha="' + esc(x.id) + '" title="뽑기에서 이 서포터가 나올지">🎰 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
+                  '<button class="sv-tg' + (offPool ? ' on' : '') + '" type="button" data-sv-offpool="' + esc(x.id) + '" title="최고 등급 픽뚫(상시) 풀에 포함할지">🎯 픽뚫 풀 <b>' + (offPool ? 'ON' : 'OFF') + '</b></button>' +
+                  '<button class="sv-tg rerun' + (isRerun ? ' on' : '') + '" type="button" data-sv-rerun="' + esc(x.id) + '" title="복각 후보로 지정 (최대 3명)">♻️ 복각 <b>' + (isRerun ? 'ON' : 'OFF') + '</b></button>' +
+                '</div>' +
               '</div>' +
               '<div class="sv-acts">' +
                 '<button class="' + (on ? 'ghost-btn sm' : 'solid-btn sm') + '" type="button" data-sv-pick="' + esc(x.id) + '"' + (on ? ' disabled' : '') + '>' + (on ? '✓ 픽업 중' : '⭐ 픽업 지정') + '</button>' +
@@ -10805,6 +10816,61 @@
         refreshAdminKeepScroll();
       });
     });
+    /* 🎰 뽑기 등장 ON/OFF · 🎯 픽뚫 풀 ON/OFF — /supporters/{id} 에 바로 저장 */
+    function patchSupporter(id, patch, okMsg) {
+      var sup = E.supporterById(id);
+      if (!sup) return;
+      FB.put('/supporters/' + encodeURIComponent(id), Object.assign({}, sup, patch)).then(function () {
+        return FB.get('/supporters');
+      }).then(function (data) {
+        applySupporters(data || {});
+        if (curBanner === 'supporter') renderSupporterStage();
+        toast(okMsg, 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    }
+    $$('[data-sv-gacha]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svGacha;
+        var sup = E.supporterById(id);
+        if (!sup) return;
+        var next = sup.inGacha === false;
+        patchSupporter(id, { inGacha: next }, '🎰 ' + sup.name + ' — 뽑기 등장 ' + (next ? 'ON' : 'OFF'));
+      });
+    });
+    $$('[data-sv-offpool]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svOffpool;
+        var sup = E.supporterById(id);
+        if (!sup) return;
+        var next = sup.offBanner === false;
+        patchSupporter(id, { offBanner: next }, '🎯 ' + sup.name + ' — 픽뚫 풀 ' + (next ? '포함' : '제외'));
+      });
+    });
+    /* ♻️ 복각 지정 — 최대 3명 /gacha/config/supporterRerunIds */
+    $$('[data-sv-rerun]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svRerun;
+        var sup = E.supporterById(id);
+        if (!sup) return;
+        var arr = supporterRerunIds.slice();
+        var i = arr.indexOf(id);
+        if (i >= 0) arr.splice(i, 1);
+        else {
+          if (arr.length >= 3) { toast('복각은 최대 3명까지 지정할 수 있어요. 먼저 하나를 해제해 주세요.', 'warn'); return; }
+          arr.push(id);
+        }
+        b.disabled = true;
+        var job = arr.length ? FB.put('/config/supporterRerunIds', arr) : FB.del('/config/supporterRerunIds');
+        job.then(function () {
+          supporterRerunIds = arr;
+          if (E.setSupporterRerun) E.setSupporterRerun(arr);
+          if (curBanner === 'supporter') renderSupporterStage();
+          toast(i >= 0 ? '♻️ 복각에서 ' + sup.name + ' 제외' : '♻️ ' + sup.name + ' 복각 지정 (' + arr.length + '/3)', 'gold');
+          refreshAdminKeepScroll();
+        }, function () { b.disabled = false; if (msg) msg.textContent = '복각 설정을 저장하지 못했어요.'; });
+      });
+    });
     $$('[data-sv-pick]', box).forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.dataset.svPick;
@@ -10842,7 +10908,7 @@
     var endSave = $('#supEndSave', box);
     if (endSave) endSave.addEventListener('click', function () {
       var inp = $('#supEnd', box);
-      var v = inp && inp.value ? Date.parse(inp.value) : 0;
+      var v = inp && inp.value ? parseLocalDateTime(inp.value) : 0;
       var ts = isFinite(v) && v > 0 ? v : 0;
       (ts ? FB.put('/config/bannerEnds/supporter', ts) : FB.del('/config/bannerEnds/supporter')).then(function () {
         bannerEnds.supporter = ts;
@@ -11187,7 +11253,7 @@
       closeSsspCinema();
     });
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '⚔️ 배틀 · 모험', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -11218,7 +11284,8 @@
         else if (id === 'friends') { social.loaded = false; openModal('friends', '👥 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', '🏆 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
-        else if (id === 'earn') openModal('earn', '🎮 돈 벌기', renderEarn);
+        else if (id === 'earn') openModal('earn', '⚔️ 배틀 · 모험', renderEarn);
+        else if (id === 'adventure') openModal('adventure', '🗺️ 모험 — 스토리 · 던전 · 보스 레이드', renderAdventure);
         else if (id === 'attendance') openAttendance();
       });
     });
@@ -11305,7 +11372,24 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = '⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다 — 은하옥 <b>' + fmt(state.gems || 0) + '</b> 보유';
+    if (earnSub) earnSub.innerHTML = '⚔️ 카드 배틀 · 🗺️ 모험(스토리·던전·레이드) — 은하옥 <b>' + fmt(state.gems || 0) + '</b> 보유';
+
+    /* 🗺️ 모험 */
+    var advSub = $('#hAdvSub');
+    if (advSub) {
+      var ast = (state.adventure && typeof state.adventure === 'object') ? state.adventure : {};
+      var storyDone = Object.keys(ast.storyCleared || {}).length;
+      var daily = ast.dungeonDaily || {};
+      var todayKey = kstDayKey();
+      var dunLeft = Math.max(0, 3 - (daily.day === todayKey ? (Number(daily.used) || 0) : 0));
+      var nowTs = Date.now();
+      var raidReady = 0;
+      ['dragon', 'abyss', 'judge'].forEach(function (id) {
+        var r = (ast.bossRaids || {})[id] || {};
+        if (!r.clearedAt || nowTs >= (Number(r.clearedAt) || 0) + 604800000) raidReady += 1;
+      });
+      advSub.innerHTML = '📖 스토리 <b>' + storyDone + '/12</b> · 🗼 던전 <b>' + dunLeft + '/3</b> · 🐉 레이드 <b>' + raidReady + '/3</b>';
+    }
 
     /* 🛡️ 파티 */
     var pSub = $('#hPartySub');
@@ -11369,6 +11453,38 @@
   }
   function renderHomeBadges() { if (auth.user && curScreen === 'home') renderHome(); }
 
+  /* 🔗 공유 — 게임 주소(서버 주소) 복사 · Web Share */
+  function gameShareUrl() {
+    try {
+      if (location.protocol === 'http:' || location.protocol === 'https:') return location.origin + location.pathname;
+    } catch (e) {}
+    return 'https://singmingee.github.io/gacha-game/';
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        ok ? resolve() : reject(new Error('copy failed'));
+      } catch (e) { reject(e); }
+    });
+  }
+  function copyGameUrl() {
+    var url = gameShareUrl();
+    copyText(url).then(function () {
+      if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+      toast('✅ 서버 주소가 복사되었습니다! 친구에게 붙여넣기 해 보세요 — ' + url, 'gold');
+    }, function () {
+      window.prompt('아래 주소를 복사해 친구에게 보내 주세요:', url);
+    });
+  }
+
   /** 홈 로비 버튼 연결 (init 에서 1회) */
   function bindHomeNav() {
     var go = $('#homeWarp'); if (go) go.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
@@ -11389,13 +11505,6 @@
       if (window.Sound) window.Sound.ui('open');
       openShop('ember');
     });
-    var dfClose = $('#dfClose');
-    if (dfClose) dfClose.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      try { localStorage.setItem(dealWidgetHideKey(), '1'); } catch (e) {}
-      updateDealWidget();
-      toast('오늘 하루 🔥 오늘의 특가 미니 카드를 숨겼어요. 내일 다시 나와요!');
-    });
     var laClose = $('#liveAnnClose');
     if (laClose) laClose.addEventListener('click', function () {
       clearTimeout(liveAnn.timer);
@@ -11405,6 +11514,40 @@
       liveAnnNext();
     });
     var att = $('#homeAttend'); if (att) att.addEventListener('click', function () { openAttendance(); });
+    /* 🔗 친구에게 공유 — 서버 주소 복사 + Web Share */
+    var shareUrlEl = $('#homeShareUrl');
+    if (shareUrlEl) shareUrlEl.textContent = gameShareUrl().replace(/^https?:\/\//, '');
+    var copyBtn = $('#homeCopyLink');
+    if (copyBtn) copyBtn.addEventListener('click', function () { copyGameUrl(); });
+    var shareBtn = $('#homeShare');
+    if (shareBtn) shareBtn.addEventListener('click', function () {
+      var url = gameShareUrl();
+      if (navigator.share) {
+        navigator.share({ title: 'NEBULA GACHA · 성운 뽑기', text: '성운 뽑기 카드 게임 — 같이 해요! ✦', url: url })
+          .catch(function () { copyGameUrl(); });
+      } else {
+        copyGameUrl();
+        toast('이 브라우저는 공유 창을 지원하지 않아 주소를 복사했어요.', 'gold');
+      }
+    });
+    var advCard = $('#homeAdventure');
+    if (advCard) advCard.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (window.Sound) window.Sound.ui('open');
+      openModal('adventure', '🗺️ 모험 — 스토리 · 던전 · 보스 레이드', renderAdventure);
+    });
+    $$('[data-adv-go]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!auth.user) { showGate(); return; }
+        if (window.Sound) window.Sound.ui('open');
+        var m = b.getAttribute('data-adv-go');
+        openModal('adventure', '🗺️ 모험 — 스토리 · 던전 · 보스 레이드', function (body) {
+          renderAdventure(body);
+          if (window.GachaAdventure) GachaAdventure.setMode(m);
+        });
+      });
+    });
     var attNav = $('#btnHomeAttend'); if (attNav) attNav.addEventListener('click', function () { openAttendance(); });
     var hb = $('#btnHome'); if (hb) hb.addEventListener('click', function () { if (!auth.user) { showGate(); return; } showHome(); });
     var prof = $('#userChip');
@@ -11812,10 +11955,6 @@
    *  🔥 오늘의 특가 로테이션 위젯 (홈 로비 우측 하단 · 4.5초마다 부드럽게 교체)
    * ==================================================================== */
   var dealWidget = { idx: 0, rot: null, tick: null };
-  function dealWidgetHideKey() { return 'ng_deal_hide_' + kstDayKey(); }
-  function dealWidgetHidden() {
-    try { return localStorage.getItem(dealWidgetHideKey()) === '1'; } catch (e) { return false; }
-  }
   function dealWidgetDeals() {
     return dailyDeals().list.filter(function (d) { return !!emberItemDef(d.key); });
   }
@@ -11846,7 +11985,8 @@
   function updateDealWidget() {
     var box = $('#dealFloat');
     if (!box) return;
-    var show = !!auth.user && curScreen === 'home' && !dealWidgetHidden() && dealWidgetDeals().length > 0;
+    /* 🔥 오늘의 특가 — 팝업이 아닌 상설 인라인 배너 (닫기 없음) */
+    var show = !!auth.user && curScreen === 'home' && dealWidgetDeals().length > 0;
     box.hidden = !show;
     if (!show) return;
     dealWidgetPaint(false);
@@ -12598,10 +12738,10 @@
     {
       screen: 'warp',
       sel: '#btnEarn',
-      title: '💰 돈 벌기 4종 — ⚔️ 배틀 · 🃏 원카드 · ♠️ 홀덤 · 🎴 섯다',
+      title: '💰 돈 벌기 · 🗺️ 모험 — ⚔️ 카드 배틀 · 📖 스토리 · 🗼 던전 · 🐉 보스 레이드',
       html: '<b>⚔️ 카드 배틀</b> — 🛡️ <b>4인 파티</b>로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>1~3페이즈</b>가 이어지고, 적을 눌러 <b>타겟</b>을 바꾸거나 광역 스킬을 써 보세요. 승리 <b>💠 +50 / +110 / +300</b>.<br>' +
-            '<b>⚔️ 친구 대결</b> — 👥 친구 목록의 <b>⚔️ 대결</b> 버튼으로 <b>1:1 실시간 턴제 배틀</b>! 승리 <b>+60</b> · 참가 <b>+15</b>.<br>' +
-            '<b>🃏 원카드 · ♠️ 홀덤 · 🎴 섯다</b> — AI + <b>🌐 온라인 방 코드 · 📍 5km 주변 대결</b>!'
+            '<b>🗺️ 모험</b> — 📖 <b>스토리</b>(3챕터 12스테이지 · 최초 클리어 은하옥+물약) · 🗼 <b>던전</b>(하루 3회 · 물약/은하옥/유물 상자) · 🐉 <b>보스 레이드</b>(클리어할수록 강해지는 보스 · 7일 쿨타임)!<br>' +
+            '<b>⚔️ 친구 대결</b> — 👥 친구 목록의 <b>⚔️ 대결</b> 버튼으로 <b>1:1 실시간 턴제 배틀</b>! 승리 <b>+60</b> · 참가 <b>+15</b>.'
     },
     {
       screen: 'warp',

@@ -9,12 +9,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=92" />
-<link rel="stylesheet" href="css/onecard.css?v=92" />
-<link rel="stylesheet" href="css/holdem.css?v=92" />
-<link rel="stylesheet" href="css/seotda.css?v=92" />
-<link rel="stylesheet" href="css/battle2.css?v=92" />
-<link rel="stylesheet" href="css/home.css?v=92" />
+<link rel="stylesheet" href="css/style.css?v=93" />
+<link rel="stylesheet" href="css/adventure.css?v=93" />
+<link rel="stylesheet" href="css/admin.css?v=93" />
+<link rel="stylesheet" href="css/battle2.css?v=93" />
+<link rel="stylesheet" href="css/home.css?v=93" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -176,7 +175,6 @@
         <div class="hd-top">
           <b>🔥 오늘의 특가</b>
           <span class="hd-timer"><i id="dfTimer">--:--:--</i> 남음</span>
-          <button class="hd-close" id="dfClose" type="button" aria-label="오늘 하루 숨기기" title="오늘 하루 숨기기">✕</button>
         </div>
         <button class="hd-body" id="dfBody" type="button" title="누르면 상점의 오늘의 특가로 이동">
           <span class="df-slide" id="dfSlide"></span>
@@ -205,10 +203,22 @@
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
+    <div class="home-card adventure big">
+      <button class="hc-main" id="homeAdventure" type="button">
+        <span class="hc-ic" aria-hidden="true">⚔️</span>
+        <span class="hc-tx"><b>모험 (스토리 · 던전 · 보스 레이드)</b><small id="hAdvSub">📖 스토리 0/12 · 🗼 던전 3/3 · 🐉 레이드 3/3</small></span>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
+      <span class="hc-chips">
+        <button class="hc-chip" data-adv-go="story" type="button">📖 스토리</button>
+        <button class="hc-chip" data-adv-go="dungeon" type="button">🗼 던전</button>
+        <button class="hc-chip" data-adv-go="raid" type="button">🐉 보스 레이드</button>
+      </span>
+    </div>
     <div class="home-card earn">
       <button class="hc-main" data-open="earn" id="homeEarn" type="button">
         <span class="hc-ic" aria-hidden="true">🎮</span>
-        <span class="hc-tx"><b>돈 벌기</b><small id="hEarnSub">배틀 · 원카드 · 홀덤 · 섯다</small></span>
+        <span class="hc-tx"><b>돈 벌기</b><small id="hEarnSub">⚔️ 카드 배틀 · 🗺️ 모험</small></span>
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
@@ -269,6 +279,14 @@
         <i class="nav-dot gold bp-dot" hidden>NEW</i>
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
+    </div>
+    <div class="home-card share big">
+      <div class="hc-head"><span class="hc-ic" aria-hidden="true">🔗</span><b>친구에게 공유하기</b></div>
+      <p class="share-sub">이 게임 주소를 친구에게 보내 함께 즐겨 보세요 — <code id="homeShareUrl">singmingee.github.io/gacha-game</code></p>
+      <div class="share-acts">
+        <button class="solid-btn sm" id="homeShare" type="button">🔗 친구에게 공유하기</button>
+        <button class="ghost-btn sm" id="homeCopyLink" type="button">📋 서버 주소 복사하기</button>
+      </div>
     </div>
     <div class="home-card comm">
       <div class="hc-head"><span class="hc-ic" aria-hidden="true">🏅</span><b>커뮤니티</b></div>
@@ -351,10 +369,10 @@
     </div>
 
     <!-- ── 🎮 돈 벌기 — 상단 조금 밑에 크게 ────────────────────────────── -->
-    <button class="earn-bar" id="btnEarn" type="button" title="내 카드로 턴제 배틀 + AI·온라인 원카드 + AI 토너먼트 텍사스 홀덤 + AI·온라인 섯다 → 은하옥 벌기">
+    <button class="earn-bar" id="btnEarn" type="button" title="4인 파티 카드 배틀 · 스토리 · 던전 · 보스 레이드 → 은하옥 벌기">
       <span class="eb-shine" aria-hidden="true"></span>
-      <span class="eb-ic" aria-hidden="true">🎮</span>
-      <span class="eb-tx"><b>돈 벌기</b><small>배틀 · 원카드 · 홀덤 · 섯다</small></span>
+      <span class="eb-ic" aria-hidden="true">⚔️</span>
+      <span class="eb-tx"><b>돈 벌기 · 모험</b><small>카드 배틀 · 스토리 · 던전 · 보스 레이드</small></span>
       <span class="eb-go" aria-hidden="true">바로 가기 →</span>
     </button>
 
@@ -589,17 +607,15 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=92"></script>
-<script src="data/skills.js?v=92"></script>
-<script src="js/gacha.js?v=92"></script>
-<script src="js/fb.js?v=92"></script>
-<script src="js/app.js?v=92"></script>
-<script src="js/party.js?v=92"></script>
-<script src="js/btteam.js?v=92"></script>
-<script src="js/pvp.js?v=92"></script>
-<script src="js/onecard.js?v=92"></script>
-<script src="js/holdem.js?v=92"></script>
-<script src="js/seotda.js?v=92"></script>
-<script src="js/sound.js?v=92"></script>
+<script src="data/pool.js?v=93"></script>
+<script src="data/skills.js?v=93"></script>
+<script src="js/gacha.js?v=93"></script>
+<script src="js/fb.js?v=93"></script>
+<script src="js/app.js?v=93"></script>
+<script src="js/party.js?v=93"></script>
+<script src="js/btteam.js?v=93"></script>
+<script src="js/pvp.js?v=93"></script>
+<script src="js/adventure.js?v=93"></script>
+<script src="js/sound.js?v=93"></script>
 </body>
 </html>

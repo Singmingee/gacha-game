@@ -239,9 +239,17 @@
       equippedSupporters: {},  // 🌠 카드별 장착 서포터 { cardId: supporterId }
       supPity: 0,              // [🌠 서포터 배너] 마지막 최고 등급 이후 쌓인 뽑기 수
       supGuaranteed: false,    // [🌠 서포터 배너] 확천 상태 (다음 최고 등급 100% 픽업 서포터)
+      suppRerunPick: null,     // ♻️ 유저가 고른 복각 서포터 id (관리자가 설정한 복각 1~3명 중 선택)
       supHistory: [],          // 🌠 서포터 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
-      onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
+      adventureStats: { wins: 0, losses: 0, last: null }, // 🗺️ 모험(스토리·던전·레이드) 전적
+      /* 🗺️ 모험 — 📖 스토리 최초 클리어 · 🗼 던전 일일 횟수 · 🐉 보스 레이드 단계/쿨타임
+       *   · storyCleared: { '1-1': ts } · dungeonDaily: { day:'YYYY-MM-DD'(KST), used }
+       *   · bossRaids: { bossId: { level, clearedAt } }  (level = 다음 도전 단계 · clearedAt + 7일 뒤 재도전) */
+      adventure: {
+        storyCleared: {}, dungeonDaily: { day: '', used: 0 }, bossRaids: {},
+        stats: { storyWins: 0, dungeonWins: 0, raidWins: 0, raidMaxLevel: 0 }
+      },
       /* 📅 은하옥 출석 보상 — KST 날짜 기준 하루 1회 · 7일 보드 순환 */
       attendance: { last: '', streak: 0, total: 0 },   // last: 마지막 수령 KST 날짜(YYYY-MM-DD) · streak: 연속 출석 일수 · total: 누적 수령 횟수
       /* 🧪 상점 아이템 인벤토리 — { itemId: 개수 } (레벨업 물약 · 랜덤 카드 상자 등) */
@@ -419,11 +427,12 @@
       });
     });
     if (typeof state.rerunPick !== 'string' || !BY_ID[state.rerunPick]) state.rerunPick = null;
+    if (typeof state.suppRerunPick !== 'string') state.suppRerunPick = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
       if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
     });
-    ['battleStats', 'onecardStats'].forEach(function (k) {
+    ['battleStats', 'adventureStats'].forEach(function (k) {
       var s = state[k];
       if (!s || typeof s !== 'object' || Array.isArray(s)) s = state[k] = { wins: 0, losses: 0, last: null };
       if (typeof s.wins !== 'number' || !isFinite(s.wins) || s.wins < 0) s.wins = 0;
@@ -791,6 +800,7 @@
   var SUPPORTER_GRADE_MIN = 'A';          // 서포터는 A 이상 등급만
   var SUPPORTER_MATCH_MUL = 1.25;         // 전용 대상 카드 일치 보너스 ×1.25
   var SUPP_BY_ID = {};
+  var SUPP_RERUN_IDS = [];                // ♻️ 서포터 복각 (최대 3명, /gacha/config/supporterRerunIds)
 
   function supNum(v) {
     var n = Math.round(Number(v));
@@ -813,6 +823,9 @@
       bonus: { hp: supNum(b.hp), atk: supNum(b.atk), def: supNum(b.def) },
       effect: typeof rec.effect === 'string' ? rec.effect.trim().slice(0, 240) : '',
       targetCardId: typeof rec.targetCardId === 'string' ? rec.targetCardId.trim() : '',
+      /* 👑 관리자 설정 — 뽑기 등장 ON/OFF · 픽뚫(상시) 풀 포함 ON/OFF · 복각 후보 */
+      inGacha: rec.inGacha !== false,
+      offBanner: rec.offBanner !== false,
       ts: Number(rec.ts) || 0
     };
   }
@@ -835,6 +848,7 @@
     SUPP_BY_ID = {};
     list.forEach(function (s) { SUPP_BY_ID[s.id] = s; });
     if (SUPP_PICKUP_ID && !SUPP_BY_ID[SUPP_PICKUP_ID]) SUPP_PICKUP_ID = null;
+    SUPP_RERUN_IDS = SUPP_RERUN_IDS.filter(function (id) { return !!SUPP_BY_ID[id]; }).slice(0, 3);
     if (global.GachaEngine) {
       global.GachaEngine.SUPPORTERS = SUPPORTERS;
       global.GachaEngine.SUPP_BY_ID = SUPP_BY_ID;
@@ -848,10 +862,15 @@
   /** 등록된 서포터가 1개 이상이면 도약 배너 잠금 해제 */
   function supportersOpen() { return SUPPORTERS.length > 0; }
 
+  /** 🎰 뽑기에 실제로 등장하는 서포터 (관리자가 뽑기 등장 OFF 한 서포터는 제외) */
+  function supporterPool() {
+    return SUPPORTERS.filter(function (s) { return s.inGacha !== false; });
+  }
   /** 🌠 현재 픽업 서포터 — 지정값이 없으면 목록 첫 번째(가장 높은 등급) */
   function supporterPickup() {
-    if (SUPP_PICKUP_ID && SUPP_BY_ID[SUPP_PICKUP_ID]) return SUPP_BY_ID[SUPP_PICKUP_ID];
-    return SUPPORTERS.length ? SUPPORTERS[0] : null;
+    if (SUPP_PICKUP_ID && SUPP_BY_ID[SUPP_PICKUP_ID] && SUPP_BY_ID[SUPP_PICKUP_ID].inGacha !== false) return SUPP_BY_ID[SUPP_PICKUP_ID];
+    var pool = supporterPool();
+    return pool.length ? pool[0] : null;
   }
   /** 관리자: 서포터 픽업 지정 (null/'' → 자동) */
   function setSupporterPickup(id) {
@@ -860,14 +879,37 @@
     return SUPP_PICKUP_ID;
   }
 
-  /** 등록된 서포터 등급만 (낮은 → 높은) */
+  /** ♻️ 서포터 복각 목록 (최대 3명) */
+  function supporterRerun() {
+    return SUPP_RERUN_IDS.map(function (id) { return SUPP_BY_ID[id]; }).filter(function (s) { return !!s && s.inGacha !== false; });
+  }
+  /** 관리자: 서포터 복각 목록 지정 */
+  function setSupporterRerun(ids) {
+    var arr = Array.isArray(ids) ? ids : [];
+    var out = [];
+    arr.forEach(function (id) {
+      if (typeof id === 'string' && SUPP_BY_ID[id] && out.indexOf(id) < 0 && out.length < 3) out.push(id);
+    });
+    SUPP_RERUN_IDS = out;
+    if (global.GachaEngine) global.GachaEngine.SUPP_RERUN_IDS = SUPP_RERUN_IDS;
+    return SUPP_RERUN_IDS;
+  }
+  /** 유저: 복각 서포터 선택 (state.suppRerunPick) */
+  function setSupporterRerunPick(state, id) {
+    var list = supporterRerun();
+    var ok = list.some(function (s) { return s.id === id; });
+    state.suppRerunPick = ok ? id : (list[0] ? list[0].id : null);
+    return state.suppRerunPick;
+  }
+
+  /** 등록된 서포터 등급만 (낮은 → 높은) — 뽑기 등장 ON 인 서포터 기준 */
   function supporterGrades() {
     var seen = {};
-    SUPPORTERS.forEach(function (s) { seen[s.grade] = true; });
+    supporterPool().forEach(function (s) { seen[s.grade] = true; });
     return ORDER.filter(function (g) { return seen[g]; });
   }
   function supportersOfGrade(g) {
-    return SUPPORTERS.filter(function (s) { return s.grade === g; });
+    return supporterPool().filter(function (s) { return s.grade === g; });
   }
 
   /** 서포터 등급 추첨 — 카드 기본 확률(RATES) 비율을 등록된 등급 안에서 재정규화하고,
@@ -892,7 +934,7 @@
   /** 🌠 서포터 1회 뽑기 (티켓은 pullSupporters 에서 처리) */
   function pullSupporterOnce(state, rng) {
     rng = rng || Math.random;
-    if (!SUPPORTERS.length) return { error: 'SUPPORTER_LOCKED' };
+    if (!supporterPool().length) return { error: 'SUPPORTER_LOCKED' };
     if (!state.supporterInv || typeof state.supporterInv !== 'object') state.supporterInv = {};
     state.supPity = Math.max(0, Number(state.supPity) || 0) + 1;
     var pity = state.supPity - 1;
@@ -900,10 +942,15 @@
     var top = avail[avail.length - 1];
     var grade = rollSupporterGrade(pity, rng, top, avail);
     var pool = supportersOfGrade(grade);
-    if (!pool.length) { pool = SUPPORTERS.slice(); grade = pool[0].grade; }
+    if (!pool.length) { pool = supporterPool().slice(); grade = pool[0].grade; }
 
-    var pickup = supporterPickup();
+    /* ♻️ 유저가 고른 복각 서포터가 있으면 그 서포터가 픽업 대상 (25% 픽뚫 규칙 동일) */
+    var rerunPick = state.suppRerunPick ? supporterById(state.suppRerunPick) : null;
+    if (rerunPick && rerunPick.inGacha === false) rerunPick = null;
+    var pickup = rerunPick || supporterPickup();
     var sup = null, featured = false, guaranteedUsed = false;
+    /* 픽뚫(상시) 풀 — 관리자가 픽뚫 풀 제외(offBanner OFF)한 서포터는 제외 */
+    var offPool = pool.filter(function (s) { return s.offBanner !== false; });
     if (grade === top) {
       var tops = supportersOfGrade(top);
       if (pickup && pickup.grade === top && tops.length > 1) {
@@ -912,16 +959,17 @@
         } else if (rng() < (CFG.suppFiftyFifty == null ? 0.75 : CFG.suppFiftyFifty)) {
           sup = pickup; featured = true; state.supGuaranteed = false;
         } else {
-          sup = pickFrom(tops.filter(function (s) { return s.id !== pickup.id; }), rng) || pickFrom(tops, rng);
+          var others = tops.filter(function (s) { return s.id !== pickup.id && s.offBanner !== false; });
+          sup = pickFrom(others.length ? others : tops.filter(function (s) { return s.id !== pickup.id; }), rng) || pickFrom(tops, rng);
           featured = false; state.supGuaranteed = true;
         }
       } else if (pickup && pickup.grade === top) {
         sup = pickup; featured = true; state.supGuaranteed = false;
       } else {
-        sup = pickFrom(tops, rng);
+        sup = pickFrom(offPool.length ? offPool : tops, rng);
       }
     } else {
-      sup = pickFrom(pool, rng);
+      sup = pickFrom(offPool.length ? offPool : pool, rng);
     }
     if (!sup) sup = SUPPORTERS[0];
 
@@ -1034,6 +1082,10 @@
     supportersOpen: supportersOpen,
     supporterPickup: supporterPickup,
     setSupporterPickup: setSupporterPickup,
+    supporterPool: supporterPool,
+    supporterRerun: supporterRerun,
+    setSupporterRerun: setSupporterRerun,
+    setSupporterRerunPick: setSupporterRerunPick,
     supporterGrades: supporterGrades,
     supportersOfGrade: supportersOfGrade,
     rollSupporterGrade: rollSupporterGrade,
