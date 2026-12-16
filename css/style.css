@@ -3830,3 +3830,7 @@ body.title-on { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ts-stars i, .ts-nebula, .ts-banner, .ts-start, .ts-note, .ts-logo { animation: none !important; }
 }
+
+/* v3.28i — 은하옥 아이콘 가독성 (알약 안에서 조금 더 크게) */
+.cur-pill .cp-ic .jade { width: 20px; height: 20px; filter: drop-shadow(0 1px 6px rgba(90, 220, 255, .6)); }
+.cur-pill.gem .cp-ic .jade { width: 21px; height: 21px; }

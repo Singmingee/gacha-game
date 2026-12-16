@@ -4100,7 +4100,7 @@
     if (!auth.user) { showGate(); return; }
     walletTab = (tab === 'code') ? 'code' : 'exchange';
     if (kind === 'standard' || kind === 'pickup') exKind = kind;
-    openModal('wallet', '🎫 티켓 · <i class="jade" aria-hidden="true"></i> 은하옥 — 교환 & 충전 코드', renderWallet);
+    openModal('wallet', '🎫 티켓 · 은하옥 — 교환 & 충전 코드', renderWallet);
   }
   function renderWallet(body) {
     if (!auth.user) return;
