@@ -2154,6 +2154,8 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
     rgba(255, 209, 102, .18), rgba(255, 120, 200, .10), rgba(160, 120, 255, .10),
     rgba(120, 200, 255, .08), rgba(255, 209, 102, .18));
   mix-blend-mode: screen; opacity: .3;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 26%, rgba(0,0,0,.55) 44%, transparent 64%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 26%, rgba(0,0,0,.55) 44%, transparent 64%);
   animation: ssspPrismSpin 16s linear infinite;
 }
 @keyframes ssspPrismSpin { to { transform: rotate(360deg); } }
