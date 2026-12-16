@@ -205,8 +205,13 @@
   background: linear-gradient(150deg, rgba(52, 24, 46, .72), rgba(12, 14, 30, .85));
 }
 .adv-raid.is-locked { border-color: rgba(140, 160, 255, .16); background: linear-gradient(150deg, rgba(26, 30, 56, .7), rgba(10, 13, 28, .85)); }
-.adv-raid-art { flex: 0 0 auto; width: 52px; }
-.adv-raid-art > * { width: 52px !important; max-width: 52px; }
+.adv-raid-art {
+  flex: 0 0 auto; width: 62px; height: 78px; border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(255, 143, 199, .35);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .9);
+  background: rgba(10, 13, 26, .9);
+}
+.adv-raid-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .adv-raid-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .adv-raid-tx b { font-size: 13px; font-weight: 900; color: #ffe1f1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .adv-raid-tx b em {
@@ -234,3 +239,105 @@
   border: 1px solid rgba(255, 209, 102, .22); background: rgba(255, 209, 102, .07);
 }
 .adv-reward-list li b { color: #ffd166; }
+
+/* ── 📖 스토리 브리핑 (대사 · 적 · 보상 → 전투 시작) ─────────────────── */
+.adv-brief { gap: 14px; }
+.adv-brief-head {
+  padding: 14px 15px; border-radius: 16px;
+  border: 1px solid rgba(255, 143, 199, .26);
+  background: linear-gradient(150deg, rgba(46, 24, 56, .78), rgba(12, 14, 30, .9));
+}
+.adv-brief-kicker {
+  font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .16em;
+  color: #ffb3d8; text-transform: uppercase;
+}
+.adv-brief-head h3 { margin-top: 6px; font-size: 19px; font-weight: 900; color: #fff3f9; letter-spacing: -.02em; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.adv-brief-sub { margin-top: 5px !important; font-size: 11.5px; line-height: 1.55; color: #d9b9d2; }
+
+.adv-dialog { display: flex; flex-direction: column; gap: 9px; }
+.adv-line { display: flex; gap: 9px; align-items: flex-start; }
+.adv-line .adv-who {
+  flex: 0 0 auto; padding: 4px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 900; color: #0d1020;
+  background: linear-gradient(135deg, #ffe9a8, #ffb3d9);
+}
+.adv-line .adv-say {
+  position: relative; flex: 1 1 auto;
+  padding: 10px 12px; border-radius: 4px 14px 14px 14px;
+  font-size: 12.5px; line-height: 1.6; color: #eef2ff;
+  border: 1px solid rgba(150, 170, 255, .22);
+  background: rgba(20, 25, 48, .92);
+}
+.adv-line.is-sys .adv-say {
+  font-style: italic; color: #c9d2f2;
+  border-style: dashed; background: rgba(12, 16, 32, .8);
+}
+.adv-line.is-sys .adv-who { background: rgba(140, 160, 255, .22); color: #dfe5ff; }
+
+.adv-brief-info {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 13px; border-radius: 14px;
+  border: 1px solid rgba(140, 160, 255, .18);
+  background: rgba(14, 18, 34, .7);
+}
+.adv-brief-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adv-brief-row > b { flex: 0 0 58px; font-size: 11.5px; color: #aab4dd; }
+.adv-brief-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.adv-brief-acts .solid-btn { flex: 1 1 160px; }
+
+/* 전투 결과 — 스토리 에필로그 */
+.adv-epilogue {
+  margin-top: 8px; padding: 9px 12px; border-radius: 12px;
+  font-size: 12px; line-height: 1.6; color: #cfd6f5; text-align: center;
+  border: 1px dashed rgba(150, 170, 255, .3); background: rgba(16, 20, 40, .7);
+}
+
+/* ── 🐉 주간 보스 10종 그리드 ────────────────────────────────────────── */
+.adv-raid-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+@media (max-width: 620px) { .adv-raid-grid { grid-template-columns: minmax(0, 1fr); } }
+.adv-raid-grid .adv-raid { flex-direction: row; align-items: flex-start; }
+.adv-raid-grid .adv-raid-art { width: 56px; height: 72px; }
+.adv-raid.is-conquered { border-color: rgba(255, 209, 102, .55); box-shadow: 0 0 22px -14px rgba(255, 209, 102, .9); }
+.adv-conquered {
+  font-style: normal; font-size: 10px; font-weight: 900; color: #1a1206;
+  padding: 1px 7px; border-radius: 999px; background: linear-gradient(135deg, #ffe9a8, #ffd166);
+}
+.adv-pattern { color: #b7a6d8 !important; }
+.adv-raid-tx b { font-size: 12.5px; }
+
+/* 첫 클리어 / 재도전 보상 구분 */
+.adv-rw-first { font-style: normal; font-weight: 800; color: #ffd166; }
+.adv-rw-replay { font-style: normal; font-size: 10px; color: #9fb0d8; margin-left: 2px; }
+
+/* ⚡ 전투 템포 · 페이즈 전환 연출 (모험 전투가 너무 빠르게 지나가지 않도록) */
+.tbx.is-phase { animation: advPhaseIn .9s ease both; }
+@keyframes advPhaseIn {
+  0% { filter: brightness(1); }
+  22% { filter: brightness(1.45) saturate(1.2); }
+  100% { filter: brightness(1); }
+}
+.tbx .tb-foe.is-hit { animation: advFoeHit .5s cubic-bezier(.2, .9, .3, 1); }
+@keyframes advFoeHit {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-7px) scale(.98); }
+  55% { transform: translateX(6px) scale(.99); }
+  100% { transform: translateX(0); }
+}
+.tbx .tb-ally.tb-dash { animation: advDash .5s ease; }
+@keyframes advDash {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(18px) scale(1.02); }
+  100% { transform: translateX(0); }
+}
+.tbx .tb-banner.is-on { animation: advBannerIn .55s cubic-bezier(.2, .9, .3, 1); }
+@keyframes advBannerIn {
+  0% { opacity: 0; transform: translateY(-10px) scale(.96); }
+  60% { opacity: 1; transform: translateY(0) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tbx .tb-pop { animation: advPop .95s ease-out both; }
+@keyframes advPop {
+  0% { opacity: 0; transform: translateY(6px) scale(.8); }
+  25% { opacity: 1; transform: translateY(-2px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1); }
+}

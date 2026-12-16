@@ -260,3 +260,25 @@
 .srr-art img, .srr-art svg { width: 100%; height: 100%; object-fit: cover; }
 .srr-tx b { display: block; font-size: 12px; font-weight: 800; }
 .srr-tx i { display: block; font-style: normal; font-size: 10px; color: #9fb0d8; margin-top: 2px; }
+
+/* ── 👑 서포터 등급 필터 · 복각 설정 ─────────────────────────────────── */
+.admin-tab-body .sup-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.admin-tab-body .sup-fchip {
+  padding: 6px 11px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 800; color: #b9c2e6;
+  border: 1px solid rgba(150, 170, 255, .24); background: rgba(16, 20, 38, .85);
+  transition: .16s;
+}
+.admin-tab-body .sup-fchip b { font-family: var(--font-disp); color: #ffd166; }
+.admin-tab-body .sup-fchip.is-on {
+  color: #1a1206; background: linear-gradient(135deg, #ffe9a8, #ffd166);
+  border-color: rgba(255, 240, 200, .8);
+}
+.admin-tab-body .sup-fchip.is-on b { color: #7a4b00; }
+.admin-tab-body .sup-fchip:disabled { opacity: .45; }
+.admin-tab-body .sup-rerun-admin {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border-radius: 14px;
+  border: 1px solid rgba(143, 212, 255, .22);
+  background: rgba(14, 22, 38, .7);
+}

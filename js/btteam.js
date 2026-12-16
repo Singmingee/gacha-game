@@ -556,7 +556,7 @@
       popup(allyEl(a), '🛡️ 방어', 'block');
       log('🛡️ <b>' + esc(a.name) + '</b> 방어 태세 — 다음 피해 50~60% 감소 · 기 +10', 'guard');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 420);
+      T(function () { a.acted = true; finishAlly(); }, 560);
       return;
     }
     if (kind === 'skill') { allySkill(a); return; }
@@ -596,8 +596,8 @@
       followUp(a, target, r.dmg);
       refresh();
       if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 380);
-    }, 170);
+      T(function () { a.acted = true; finishAlly(); }, 560);
+    }, 260);
   }
 
   function allySkill(a) {
@@ -660,8 +660,8 @@
       }
       refresh();
       if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 420);
-    }, 220);
+      T(function () { a.acted = true; finishAlly(); }, 640);
+    }, 320);
   }
 
   function allySpecial(a) {
@@ -681,8 +681,8 @@
       followUp(a, target, r.dmg);
       refresh();
       if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 420);
-    }, 200);
+      T(function () { a.acted = true; finishAlly(); }, 660);
+    }, 300);
   }
 
   function finishAlly() {
@@ -700,10 +700,10 @@
     S.busy = true;
     refresh();
     if (S.phase + 1 >= S.diff.phases.length) {
-      T(win, 620);
+      T(win, 900);
       return true;
     }
-    T(function () { nextPhase(); }, 700);
+    T(function () { nextPhase(); }, 1200);
     return true;
   }
 
@@ -719,6 +719,8 @@
     log('⚡ <b>Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length + '</b> 돌입 — 적 <b>' + S.enemies.length + '</b>명 등장!' +
       (S.enemies[0] && S.enemies[0].boss ? ' 👑 보스 출현!' : ''), 'warn');
     renderFoes();
+    var arenaEl = q('.tbx');
+    if (arenaEl) { arenaEl.classList.remove('is-phase'); void arenaEl.offsetWidth; arenaEl.classList.add('is-phase'); }
     var phEl = q('.tb-phase');
     if (phEl) phEl.textContent = '⚡ Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length;
     S.active = 0;
@@ -763,8 +765,8 @@
         if (fx.atkUp) f.atkUp = { p: fx.atkUp.p, t: fx.atkUp.turns };
         refresh();
         checkAlliesDown();
-        if (S && !S.over) T(function () { foeTurn(i + 1); }, 520);
-      }, 240);
+        if (S && !S.over) T(function () { foeTurn(i + 1); }, 720);
+      }, 330);
       return;
     }
 
@@ -782,8 +784,8 @@
       tgt.guarding = false;                       // 막기는 한 번만 유효
       refresh();
       checkAlliesDown();
-      if (S && !S.over) T(function () { foeTurn(i + 1); }, 520);
-    }, 190);
+      if (S && !S.over) T(function () { foeTurn(i + 1); }, 700);
+    }, 300);
   }
 
   function checkAlliesDown() {
@@ -854,7 +856,7 @@
     S.allies.forEach(function (a) { a.acted = false; });
     S.active = 0;
     log('— 라운드 ' + S.round + ' —', 'round');
-    beginTurn();
+    T(function () { beginTurn(); }, 260);
   }
 
   /* ── 승패 ────────────────────────────────────────────────────────────── */
@@ -869,7 +871,7 @@
       banner('🏆 승리!', 'win');
       log('🏆 승리! ' + ((out && out.log) || ''), 'win');
       refresh();
-      T(function () { showOver(true, 0, out); }, 520);
+      T(function () { showOver(true, 0, out); }, 950);
       return;
     }
     var reward = S.diff.reward;
@@ -883,7 +885,7 @@
         level: S.allies[0] ? S.allies[0].level : 1, won: true, gems: reward, rounds: S.round, phases: S.diff.phases.length });
     B().recordResult('battle', { win: true, mode: B().modeLabel(S.diff.key), reward: reward });
     refresh();
-    T(function () { showOver(true, reward); }, 520);
+    T(function () { showOver(true, reward); }, 950);
   }
 
   function lose() {
@@ -895,7 +897,7 @@
     if (S.custom) {
       if (S.custom.onLose) { try { S.custom.onLose(S); } catch (e) {} }
       refresh();
-      T(function () { showOver(false, 0, null); }, 520);
+      T(function () { showOver(false, 0, null); }, 850);
       return;
     }
     B().logActivity('battle',
@@ -903,7 +905,7 @@
       { diff: S.diff.label, won: false, gems: 0, rounds: S.round, phases: S.diff.phases.length });
     B().recordResult('battle', { win: false, mode: B().modeLabel(S.diff.key), reward: 0 });
     refresh();
-    T(function () { showOver(false, 0); }, 520);
+    T(function () { showOver(false, 0); }, 850);
   }
 
   function showOver(won, reward, out) {
@@ -918,7 +920,8 @@
           '<span class="bt-over-emoji">' + (won ? '🏆' : '💀') + '</span>' +
           '<h4>' + (won ? ((out && out.title) || '승리!') : '패배…') + '</h4>' +
           (won
-            ? (lines.length ? '<ul class="adv-reward-list">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' : '')
+            ? (lines.length ? '<ul class="adv-reward-list">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' : '') +
+              (out && out.epilogue ? '<p class="adv-epilogue">' + esc(out.epilogue) + '</p>' : '')
             : '<p class="bt-over-sub">Phase ' + ((S.phase + 1) || 1) + ' / ' + (S.diff.phases.length || 1) + ' 에서 쓰러졌어요. 파티 포지션을 맞추고 카드를 키우면 훨씬 강해져요!</p>') +
           '<div class="bt-over-actions">' +
             '<button class="solid-btn" id="tbAgain" type="button">' + (won ? '한 번 더' : '다시 도전') + '</button>' +

@@ -457,7 +457,7 @@
 
   /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
   var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0 };
-  var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter'];
+  var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter', 'supporterRerun'];
   function applyBannerEnds(raw) {
     var o = (raw && typeof raw === 'object') ? raw : {};
     BANNER_END_KEYS.forEach(function (k) {
@@ -1654,6 +1654,7 @@
     // 자랑 버튼 준비 (이번 결과의 최고 카드로 자랑)
     lastResults = results;
     bragDone = false;
+    autoBragSssPlus(results);
     var bragBtn = $('#btnBrag');
     bragBtn.disabled = false;
     bragBtn.textContent = '📢 친구에게 자랑하기';
@@ -2422,6 +2423,44 @@
   }
 
   /* ── 뽑기 결과 자랑하기 → /gacha/brags ───────────────────────────────── */
+  /* 🏆 SSS+ 자동 자랑 — 버튼을 누르지 않아도 자랑 피드에 자동 등록 */
+  var autoBragKeys = {};   // 같은 뽑기에서 중복 등록 방지
+  function autoBragSssPlus(list, opts) {
+    if (!auth.user || !list || !list.length) return;
+    try { if (isTestUserId(auth.user.id)) return; } catch (e) {}
+    var tops = list.filter(function (r) { return r && r.grade === 'SSS+'; });
+    if (!tops.length) return;
+    var rep = E.representativeCard(state);
+    tops.slice(0, 2).forEach(function (r) {
+      var key = (opts && opts.kind === 'supporter' ? 'sup:' : 'card:') + (r.supporterId || r.cardId) + ':' + Math.floor(Date.now() / 60000);
+      if (autoBragKeys[key]) return;
+      autoBragKeys[key] = 1;
+      var rec = {
+        uid: auth.user.id,
+        nick: auth.user.nick,
+        cardId: r.supporterId || r.cardId,
+        cardName: (r.supporter && r.supporter.name) || (r.card && r.card.name) || '',
+        grade: 'SSS+',
+        featured: !!r.featured,
+        fresh: !!r.isNew,
+        bestCardId: rep ? rep.id : null,
+        bestGrade: rep ? rep.grade : null,
+        auto: true,
+        kind: (opts && opts.kind) || 'card',
+        t: Date.now()
+      };
+      FB.addBrag(rec).then(function () {
+        brags = null;
+        logActivity('brag', '🏆 SSS+ ' + rec.cardName + ' 자동 자랑 등록',
+          { card: rec.cardName, grade: 'SSS+', auto: true });
+      }, function (err) { console.warn('자동 자랑 실패', err); });
+    });
+    /* 이미 자동 등록했으니 수동 버튼은 완료 상태로 */
+    bragDone = true;
+    var b = $('#btnBrag');
+    if (b) { b.disabled = true; b.textContent = '자랑 완료 ✓ (SSS+ 자동 등록)'; }
+  }
+
   function doBrag() {
     if (!auth.user) { toast('로그인 후 자랑할 수 있어요.', 'warn'); return; }
     if (!lastResults || !lastResults.length || bragDone) return;
@@ -2676,8 +2715,9 @@
     { id: 'battle5',      grp: '돈 벌기', ic: '🎖️', name: '배틀 5승',        desc: '⚔️ 카드 배틀 누적 5승', goal: 5, gems: 50, key: 'battleWins' },
     { id: 'skillWin1',    grp: '돈 벌기', ic: '🌀', name: '고유 스킬로 승리', desc: '🌀 카드 고유 스킬을 쓰고 배틀 승리', goal: 1, gems: 40, key: 'skillWins' },
     { id: 'story1',       grp: '돈 벌기', ic: '📖', name: '스토리 첫 클리어', desc: '📖 스토리 스테이지 1개 첫 클리어', goal: 1, gems: 30, key: 'storyClears' },
-    { id: 'story6',       grp: '돈 벌기', ic: '📖', name: '스토리 6스테이지', desc: '📖 스토리 스테이지 누적 6개 클리어', goal: 6, gems: 60, key: 'storyClears' },
-    { id: 'story12',      grp: '돈 벌기', ic: '🏅', name: '성운의 끝까지', desc: '📖 스토리 12스테이지 전부 클리어', goal: 12, gems: 150, key: 'storyClears' },
+    { id: 'story8',       grp: '돈 벌기', ic: '📖', name: '스토리 8스테이지', desc: '📖 스토리 스테이지 누적 8개 클리어', goal: 8, gems: 70, key: 'storyClears' },
+    { id: 'story16',      grp: '돈 벌기', ic: '📖', name: '스토리 16스테이지', desc: '📖 스토리 스테이지 누적 16개 클리어', goal: 16, gems: 120, key: 'storyClears' },
+    { id: 'story24',      grp: '돈 벌기', ic: '🏅', name: '성운의 끝까지', desc: '📖 스토리 24스테이지 전부 클리어', goal: 24, gems: 200, key: 'storyClears' },
     { id: 'dungeon1',     grp: '돈 벌기', ic: '🗼', name: '던전 첫 클리어', desc: '🗼 던전을 1회 클리어', goal: 1, gems: 30, key: 'dungeonWins' },
     { id: 'dungeon10',    grp: '돈 벌기', ic: '🗼', name: '던전 10회', desc: '🗼 던전 누적 10회 클리어', goal: 10, gems: 70, key: 'dungeonWins' },
     { id: 'raid1',        grp: '돈 벌기', ic: '🐉', name: '첫 보스 격파', desc: '🐉 보스 레이드를 1회 격파', goal: 1, gems: 80, key: 'raidWins' },
@@ -4033,6 +4073,7 @@
     'NEBULA-GIFT-2026': { tickets: 20, stdTickets: 10, gems: 1600, label: '기본 충전 코드' }
   };
   var codesCache = null;
+  var codesWatchdog = null, codesLoadingAt = 0;
 
   function isOwnerId(id) { return String(id || '').toLowerCase() === 'singmingee'; }
   function isOwner() { return !!(auth.user && isOwnerId(auth.user.id)); }
@@ -4116,6 +4157,20 @@
   }
 
   /* ── 로그 조회 ─────────────────────────────────────────────────────── */
+  var ACT_CACHE_KEY = 'ng_actlog_cache_v1';
+  var CODES_CACHE_KEY = 'ng_codes_cache_v1';
+  function readJsonCache(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return null;
+      var v = JSON.parse(raw);
+      return v && typeof v === 'object' ? v : null;
+    } catch (e) { return null; }
+  }
+  function writeJsonCache(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+
   function loadActLogs(force) {
     if (!force && actState.logs) return Promise.resolve(actState.logs);
     actState.loadingLogs = true;
@@ -4130,19 +4185,21 @@
       list.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
       return list;
     }
-    return FB.getQuery('/activityLogs', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=500')
+    return FB.getQuery('/activityLogs', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=300')
       .then(function (obj) {
         actState.logs = normalize(obj);
         actState.loadingLogs = false;
         actState.err = '';
+        writeJsonCache(ACT_CACHE_KEY, actState.logs.slice(0, 120));
         return actState.logs;
       }, function (err) {
         /* 🔁 orderBy 쿼리가 실패하면 전체를 받아 최근 500건만 잘라 쓰는 2차 경로 */
         console.warn('activityLogs query failed — full fetch fallback', err);
         return FB.get('/activityLogs').then(function (obj) {
-          actState.logs = normalize(obj).slice(0, 500);
+          actState.logs = normalize(obj).slice(0, 300);
           actState.loadingLogs = false;
           actState.err = '';
+          writeJsonCache(ACT_CACHE_KEY, actState.logs.slice(0, 120));
           return actState.logs;
         }, function (err2) {
           actState.loadingLogs = false;
@@ -4157,7 +4214,11 @@
     if (!force && actState.users) return Promise.resolve(actState.users);
     actState.loadingUsers = true;
     return FB.get('/users').then(function (obj) {
-      actState.users = (obj && typeof obj === 'object') ? obj : {};
+      var clean = {};
+      if (obj && typeof obj === 'object') {
+        Object.keys(obj).forEach(function (k) { if (!isTestUserId(k)) clean[k] = obj[k]; });
+      }
+      actState.users = clean;
       actState.loadingUsers = false;
       return actState.users;
     }, function (err) {
@@ -4281,19 +4342,53 @@
   }
 
   /* 👑 관리자(Singmingee) 기록은 유저 로그에서 제외 — 일반 유저 기록만 보이게 */
-  function isAdminLogId(uid) {
-    return String(uid || '').trim().toLowerCase() === 'singmingee';
+  /** 🧪 테스트·검증용 계정은 유저 로그/유저 목록에서 숨깁니다 (실제 플레이어만 깔끔하게) */
+  var TEST_USER_PATTERNS = [/^zz[_-]/, /^zz$/i, /^att[_-]/, /^bpqa/, /^advqa/, /^tm_?test/, /^test[_-]/, /^qa[_-]/,
+    /^dbg[_-]/, /^slow[_-]/, /^adm[_-]/, /^lay[_-]/, /^cod[_-]/, /^sup[_-]/, /_qa\d*$/i, /^demo[_-]/, /^tmp[_-]/, /^temp[_-]/];
+  function isTestUserId(uid) {
+    var u = String(uid || '').trim().toLowerCase();
+    if (!u) return false;
+    if (u === 'singmingee') return true;          // 관리자 본인 계정도 로그 목록에서는 제외
+    if (/^(zz|att|bpqa|advqa|tm_?test|test|qa|dbg|slow|adm|lay|cod|sup|demo|tmp|temp)/.test(u)) return true;
+    for (var i = 0; i < TEST_USER_PATTERNS.length; i++) { if (TEST_USER_PATTERNS[i].test(u)) return true; }
+    return false;
   }
+  function isTestUserName(name) {
+    var n = String(name || '').trim();
+    return /검증|테스트|test|qa/i.test(n);
+  }
+  function isAdminLogId(uid) { return isTestUserId(uid); }
 
   function fillActList(box) {
     var host = $('#alogList', box);
     if (!host) return;
-    if (!actState.logs) { host.innerHTML = '<p class="empty-note">활동 로그를 불러오는 중…</p>'; return; }
-    if (actState.err) { host.innerHTML = '<p class="empty-note">' + esc(actState.err) + '</p>'; return; }
+    if (!actState.logs) {
+      host.innerHTML = '<p class="empty-note">활동 로그를 불러오는 중…</p>' +
+        '<div class="p-actions" style="margin-top:10px"><button class="ghost-btn sm" id="alogRetry" type="button">🔄 다시 시도</button></div>';
+      var rb0 = $('#alogRetry', host);
+      if (rb0) rb0.addEventListener('click', function () {
+        actState.logs = null; actState.err = '';
+        fillActList(box);
+        loadActLogs(true).then(function () { if ($('#userslogBody')) fillActList($('#userslogBody')); });
+      });
+      return;
+    }
+    if (actState.err) {
+      host.innerHTML = '<p class="empty-note">' + esc(actState.err) + '</p>' +
+        '<div class="p-actions" style="margin-top:10px"><button class="ghost-btn sm" id="alogRetry" type="button">🔄 다시 시도</button></div>';
+      var rb1 = $('#alogRetry', host);
+      if (rb1) rb1.addEventListener('click', function () {
+        actState.logs = null; actState.err = '';
+        fillActList(box);
+        loadActLogs(true).then(function () { if ($('#userslogBody')) fillActList($('#userslogBody')); });
+      });
+      return;
+    }
     renderUserFilter(box);
     var q = (actState.q || '').toLowerCase();
     var list = actState.logs.filter(function (r) {
       if (isAdminLogId(r.uid)) return false;
+      if (isTestUserName(r.name)) return false;
       if (actState.uid && r.uid !== actState.uid) return false;
       if (actState.kind !== 'all' && (ACT_KIND_OF[r.type] || 'social') !== actState.kind) return false;
       if (!q) return true;
@@ -4446,11 +4541,12 @@
     actState.uid = '';
     actState.kind = 'all';
     actState.q = '';
-    actState.logs = null;
+    var cached = readJsonCache(ACT_CACHE_KEY);
+    actState.logs = (cached && cached.length) ? cached : null;   // 지난 목록을 먼저 보여 주고 새로 불러옵니다
     actState.users = null;
     actState.err = '';
     openModal('userslog', '📜 유저 로그 — 실시간 활동 · 유저별 상세', renderUserLog);
-    loadActLogs(false).then(function () {
+    loadActLogs(true).then(function () {
       var box = $('#userslogBody');
       if (box) fillActList(box);
     });
@@ -7947,6 +8043,7 @@
     if (codesCache && !force) return Promise.resolve(codesCache);
     return FB.loadCodes().then(function (d) {
       codesCache = (d && typeof d === 'object') ? d : {};
+      writeJsonCache(CODES_CACHE_KEY, codesCache);
       return codesCache;
     });
   }
@@ -7964,8 +8061,27 @@
   function renderCodes(body) {
     if (!auth.user || !isOwner()) { body.innerHTML = '<p class="empty-note">권한이 없어요.</p>'; return; }
     if (codesCache === null) {
+      /* 지난번 목록이 있으면 먼저 보여 주고 새로 고칩니다 (무한 로딩 방지) */
+      var cachedCodes = readJsonCache(CODES_CACHE_KEY);
+      if (cachedCodes) { codesCache = cachedCodes; }
+    }
+    if (codesCache === null) {
       body.innerHTML = '<p class="empty-note">충전 코드 목록을 불러오는 중…</p>';
+      var startedAt = codesLoadingAt || Date.now();
+      /* ⏱ 8초가 지나도 응답이 없으면 무한 로딩 대신 안내 + 다시 시도 버튼 */
+      clearTimeout(codesWatchdog);
+      codesWatchdog = setTimeout(function () {
+        if (codesCache !== null) return;
+        if (!currentModal || currentModal.id !== 'admin' || adminTab !== 'codes') return;
+        var el = $('#adminTabBody');
+        if (!el) return;
+        el.innerHTML = '<div class="codes-note">충전 코드 목록을 불러오지 못했어요 — 네트워크 상태를 확인한 뒤 다시 시도해 주세요.<div class="p-actions" style="margin-top:10px"><button class="solid-btn sm" id="codesRetry" type="button">🔄 다시 시도</button></div></div>';
+        var rb = $('#codesRetry');
+        if (rb) rb.addEventListener('click', function () { codesCache = null; loadCodes(true).catch(function () { codesCache = {}; }).then(function () { if (currentModal && currentModal.id === 'admin') refreshModal(); }); });
+      }, 8000);
+      codesLoadingAt = startedAt;
       loadCodes(true).catch(function () { codesCache = {}; }).then(function () {
+        clearTimeout(codesWatchdog);
         if (currentModal && currentModal.id === 'admin' && adminTab === 'codes') refreshModal();
       });
       return;
@@ -8678,7 +8794,7 @@
    * ================================================================== */
   var supPulling = false;                    // 🌠 서포터 뽑기 진행 중
   var supReturn = null;                      // 🌠 화면에서 ← 돌아갈 모달 { id, title, render }
-  var supForm = { editId: null, img: '' };   // 👑 관리자 편집 중인 서포터 (null = 새로 추가)
+  var supForm = { editId: null, img: '', gradeFilter: 'all' };   // 👑 관리자 편집 중인 서포터 (null = 새로 추가)
 
   function supOwned(id) { return Math.max(0, Math.floor(Number((state.supporterInv || {})[id]) || 0)); }
 
@@ -8758,7 +8874,9 @@
     var list = E.supporters ? E.supporters() : [];
     if (!list.length) { host.innerHTML = supLockedHtml(); return; }
     /* ♻️ 복각 서포터 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
-    var rerunList = (E.supporterRerun ? E.supporterRerun() : []);
+    var rerunEndAt = Math.max(0, Number(bannerEnds.supporterRerun) || 0);
+    var rerunLive = !rerunEndAt || Date.now() < rerunEndAt;
+    var rerunList = rerunLive ? (E.supporterRerun ? E.supporterRerun() : []) : [];
     var rerunPick = null;
     if (rerunList.length) {
       for (var ri = 0; ri < rerunList.length; ri++) {
@@ -8806,7 +8924,8 @@
           (rerunList.length ?
             '<div class="sup-rerun" id="supRerunRow">' +
               '<div class="sup-rerun-head"><b>♻️ 복각 서포터 선택</b>' +
-                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b></span></div>' +
+                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 서포터</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>' +
+                  (rerunEndAt ? ' · ⏳ <b>' + fmtRemain(Math.max(0, rerunEndAt - Date.now())) + '</b> 후 종료' : '') + '</span></div>' +
               '<div class="sup-rerun-row">' + rerunList.map(function (x) {
                 var on = rerunPick && rerunPick.id === x.id;
                 return '<button class="sup-rerun-item' + (on ? ' is-on' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rerun="' + esc(x.id) + '">' +
@@ -8882,6 +9001,7 @@
       toast('뽑기를 진행할 수 없습니다.', 'warn');
       return;
     }
+    autoBragSssPlus(res.results, { kind: 'supporter' });
     var emberGain = 0, starGain = 0;
     res.results.forEach(function (r) {
       emberGain += (EMBER_PER_GRADE[r.grade] || 10);
@@ -10654,6 +10774,20 @@
       }).join('');
   }
 
+  /** 👑 전용 서포터 등급 필터 칩 */
+  function gradeFilterHtml(list) {
+    var grades = ['all', 'SSS+', 'SSS', 'SS', 'S', 'A'];
+    var counts = { all: list.length };
+    list.forEach(function (x) { counts[x.grade] = (counts[x.grade] || 0) + 1; });
+    var label = { all: '전체', 'SSS+': 'SSS+', SSS: 'SSS', SS: 'SS', S: 'S', A: 'A' };
+    return '<div class="sup-filter">' + grades.map(function (g) {
+      var n = counts[g] || 0;
+      var on = (supForm.gradeFilter || 'all') === g;
+      return '<button class="sup-fchip' + (on ? ' is-on' : '') + '" type="button" data-sv-grade="' + g + '"' + (n ? '' : ' disabled') + '>' +
+        label[g] + ' <b>' + n + '</b></button>';
+    }).join('') + '</div>';
+  }
+
   function renderSupportersTab(box) {
     var list = E.supporters ? E.supporters() : [];
     var pick = E.supporterPickup();
@@ -10665,8 +10799,14 @@
     };
     var end = Number(bannerEnds.supporter) || 0;
 
-    var listHtml = list.length
-      ? list.map(function (x) {
+    var grades = ['SSS+', 'SSS', 'SS', 'S', 'A'];
+    var gradeCounts = {};
+    list.forEach(function (x) { gradeCounts[x.grade] = (gradeCounts[x.grade] || 0) + 1; });
+    var filtered = (supForm.gradeFilter && supForm.gradeFilter !== 'all')
+      ? list.filter(function (x) { return x.grade === supForm.gradeFilter; })
+      : list;
+    var listHtml = filtered.length
+      ? filtered.map(function (x) {
           var on = x.id === pickId;
           var inG = x.inGacha !== false;
           var offPool = x.offBanner !== false;
@@ -10699,7 +10839,16 @@
     box.innerHTML =
       '<div class="codes-note">🌠 <b>전용 서포터(광추)</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 🌠 전용 서포터 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 서포터를 얻고, 카드 상세 · ⚡ 강화 · 배틀 준비의 🌠 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
       '<h3 class="sub-h">등록된 전용 서포터 <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      gradeFilterHtml(list) +
       '<div class="sv-list">' + listHtml + '</div>' +
+      '<h3 class="sub-h" style="margin-top:22px">♻️ 전용 서포터 복각 <span class="cnt-pill">' + supporterRerunIds.length + ' / 3</span></h3>' +
+      '<div class="codes-note">캐릭터 복각과 <b>똑같은 방식</b>이에요 — 아래 카드에서 <b>최대 3명</b>을 골라 <b>♻️ 복각 지정</b>하고 <b>종료 일시</b>를 정하세요. 유저는 <b>🌠 도약 → 전용 서포터</b> 화면에서 이 중 <b>뽑고 싶은 서포터를 직접 선택</b>해 뽑습니다 (최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>). 종료 일시가 지나면 복각 선택이 사라지고 픽업 서포터가 다시 무대에 섭니다. <span class="ce-owner">👑 Singmingee 전용</span></div>' +
+      '<div class="sup-rerun-admin">' +
+        '<div class="end-grid"><label class="end-row"><b>♻️ 복각 종료 일시</b>' +
+          '<input type="datetime-local" id="supRerunEnd" value="' + toLocalInput(Number(bannerEnds.supporterRerun) || 0) + '">' +
+          '<button class="mini-btn" type="button" id="supRerunEndClear">비우기</button></label></div>' +
+        '<div class="p-actions"><button class="solid-btn sm" id="supRerunEndSave" type="button">♻️ 복각 종료 일시 저장</button></div>' +
+      '</div>' +
       '<h3 class="sub-h" style="margin-top:22px">' + (edit ? '✏️ 서포터 수정 — ' + esc(edit.name) : '➕ 새 전용 서포터 추가') + '</h3>' +
       '<form class="sv-form" id="svForm" novalidate>' +
         '<div class="sv-grid">' +
@@ -10830,6 +10979,33 @@
         supForm.img = '';
         refreshAdminKeepScroll();
       });
+    });
+    /* 등급 필터 */
+    $$('[data-sv-grade]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        supForm.gradeFilter = b.dataset.svGrade || 'all';
+        refreshAdminKeepScroll();
+      });
+    });
+    /* ♻️ 복각 종료 일시 */
+    var rerunEndSave = $('#supRerunEndSave', box);
+    if (rerunEndSave) rerunEndSave.addEventListener('click', function () {
+      var el = $('#supRerunEnd', box);
+      var ts = parseLocalDateTime(el ? el.value : '');
+      var job = ts ? FB.put('/config/bannerEnds/supporterRerun', ts) : FB.del('/config/bannerEnds/supporterRerun');
+      rerunEndSave.disabled = true;
+      job.then(function () {
+        bannerEnds.supporterRerun = ts;
+        rerunEndSave.disabled = false;
+        if (curBanner === 'supporter') renderSupporterStage();
+        toast(ts ? '♻️ 서포터 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 서포터 복각을 상시로 되돌렸어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { rerunEndSave.disabled = false; if (msg) msg.textContent = '복각 종료 일시를 저장하지 못했어요.'; });
+    });
+    var rerunEndClear = $('#supRerunEndClear', box);
+    if (rerunEndClear) rerunEndClear.addEventListener('click', function () {
+      var el = $('#supRerunEnd', box);
+      if (el) el.value = '';
     });
     /* 🎰 뽑기 등장 ON/OFF · 🎯 픽뚫 풀 ON/OFF — /supporters/{id} 에 바로 저장 */
     function patchSupporter(id, patch, okMsg) {
@@ -11398,12 +11574,13 @@
       var todayKey = kstDayKey();
       var dunLeft = Math.max(0, 3 - (daily.day === todayKey ? (Number(daily.used) || 0) : 0));
       var nowTs = Date.now();
+      var raidList = (window.GachaAdventure && GachaAdventure.raids) ? GachaAdventure.raids() : [];
       var raidReady = 0;
-      ['dragon', 'abyss', 'judge'].forEach(function (id) {
-        var r = (ast.bossRaids || {})[id] || {};
-        if (!r.clearedAt || nowTs >= (Number(r.clearedAt) || 0) + 604800000) raidReady += 1;
+      raidList.forEach(function (r) {
+        var st = (ast.bossRaids || {})[r.id] || {};
+        if (!st.clearedAt || nowTs >= (Number(st.clearedAt) || 0) + 604800000) raidReady += 1;
       });
-      advSub.innerHTML = '📖 스토리 <b>' + storyDone + '/12</b> · 🗼 던전 <b>' + dunLeft + '/3</b> · 🐉 레이드 <b>' + raidReady + '/3</b>';
+      advSub.innerHTML = '📖 스토리 <b>' + storyDone + '/24</b> · 🗼 던전 <b>' + dunLeft + '/3</b> · 🐉 레이드 <b>' + raidReady + '/' + (raidList.length || 10) + '</b>';
     }
 
     /* 🛡️ 파티 */
