@@ -236,6 +236,17 @@
     return [];
   }
 
+  /** 🎨 원카드 카드 배경용 정보 (내가 뽑은 카드의 일러스트) */
+  function bgCardInfo(card) {
+    if (!card) return null;
+    var srcs = artSources(card);
+    return {
+      id: card.id, name: card.name, title: card.title, grade: card.grade,
+      color: (META[card.grade] || {}).color || '#8b7dff',
+      src: srcs[0] || null, srcs: srcs, video: card.mediaType === 'video'
+    };
+  }
+
   function mountArt(container, card) {
     var meta = META[card.grade];
     var srcs = artSources(card);
@@ -3186,6 +3197,31 @@
     fmt: fmt,
     esc: esc,
     nick: function () { return auth.user ? (auth.user.nick || auth.user.id) : '플레이어'; },
+    /* 🎨 원카드 카드 배경(내가 뽑은 카드) */
+    bgId: function () {
+      var id = state.onecardBgCardId;
+      if (!id || !E.BY_ID[id] || !(state.owned || {})[id]) return '';
+      return id;
+    },
+    bgCard: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      return c && !c.deleted ? bgCardInfo(c) : null;
+    },
+    bgCards: function () {
+      var owned = state.owned || {};
+      return E.POOL.filter(function (c) { return !c.deleted && owned[c.id]; })
+        .sort(function (a, b) {
+          var d = rank(b.grade) - rank(a.grade);
+          return d || String(a.name).localeCompare(String(b.name), 'ko');
+        })
+        .map(bgCardInfo);
+    },
+    setBg: function (id) {
+      var c = id ? E.BY_ID[id] : null;
+      state.onecardBgCardId = (c && !c.deleted && (state.owned || {})[id]) ? id : null;
+      saveState({ immediate: true });
+      return state.onecardBgCardId || '';
+    },
     uid: function () { return auth.user ? auth.user.id : ''; },
     close: closeModal
   };

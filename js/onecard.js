@@ -96,13 +96,41 @@
   }
   function needsSuit(c) { return c.rank === '7' || c.suit === 'BJ' || c.suit === 'CJ'; }
 
+  /* ── 🎨 카드 배경: 내가 뽑은 카드(계정 저장) ──────────────────── */
+  function bgInfo() {
+    var b = M.bridge;
+    if (!b || !b.bgId || !b.bgCard) return null;
+    var id = b.bgId();
+    if (!id) return null;
+    return b.bgCard(id);
+  }
+  function bgVar(bg) {
+    if (!bg || !bg.src) return '';
+    var u = String(bg.src).replace(/"/g, '%22').replace(/'/g, '%27');
+    return ' style="--ocbg:url(\'' + u + '\')"';
+  }
+  function bgLabel() {
+    var bg = bgInfo();
+    if (bg) return esc(bg.name) + ' <i>(' + esc(bg.grade) + ')</i>';
+    return '기본 네온 트럼프';
+  }
+
   function cardEl(card, opt) {
     opt = opt || {};
     var s = SUITS[card.suit] || SUITS.S;
+    var bg = opt.noBg ? null : bgInfo();
+    var hasBg = !!(bg && bg.src);
     var cls = 'ocg-card' + (s.red ? ' red' : '') + (s.joker ? ' joker' : '');
+    if (hasBg) cls += ' has-bg' + (bg.video ? (opt.live ? ' has-vid' : ' vid-fallback') : '');
     if (opt.cls) cls += ' ' + opt.cls;
     if (opt.play) cls += ' is-play';
     if (opt.dead) cls += ' is-dead';
+    var layer = '';
+    if (hasBg) {
+      layer = (bg.video && opt.live)
+        ? '<video class="ocg-bg" muted autoplay loop playsinline preload="metadata" src="' + esc(bg.src) + '"></video>'
+        : '<span class="ocg-bg"></span>';
+    }
     var inner;
     if (s.joker) {
       inner = '<span class="ocg-jtag">JOKER</span>' +
@@ -113,9 +141,14 @@
         '<span class="ocg-pip">' + s.sym + '</span>' +
         '<span class="ocg-corner br"><b>' + card.rank + '</b><i>' + s.sym + '</i></span>';
     }
-    return '<div class="' + cls + '"' + (opt.attr || '') + '>' + inner + '</div>';
+    return '<div class="' + cls + '"' + (opt.attr || '') + (hasBg ? bgVar(bg) : '') + '>' + layer + inner + '</div>';
   }
-  function cardBack(cls) { return '<div class="ocg-card back ' + (cls || '') + '"></div>'; }
+  function cardBack(cls) {
+    var bg = bgInfo();
+    var hasBg = !!(bg && bg.src && !bg.video);
+    return '<div class="ocg-card back ' + (cls || '') + (hasBg ? ' back-bg' : '') + '"' +
+      (hasBg ? bgVar(bg) : '') + '></div>';
+  }
 
   /* ══════════════════ AI 캐릭터 ══════════════════ */
   var CHARS = [
@@ -602,6 +635,7 @@
         '<p>한 장 남기 전에 <b>원카드!</b> · 손패를 모두 내면 승리! 승리하면 <b>💎 보석</b>이 즉시 들어옵니다.</p></div>' +
         gemsBadge() +
       '</div>' +
+      bgBarHTML() +
 
       '<div class="ocg-box">' +
         '<div class="ocg-box-head"><b>🤖 AI 플레이어 대결</b><span>승리 보상 💎</span></div>' +
@@ -642,6 +676,7 @@
 
     M.root.innerHTML = shell(
       '<div class="ocg-backbar"><button class="ocg-back" id="ocgBackHome" type="button">← 처음으로</button>' + gemsBadge() + '</div>' +
+      bgBarHTML() +
 
       '<div class="ocg-box">' +
         '<div class="ocg-box-head"><b>🌐 온라인 친구 대결</b><span>1등 승리 +' + ONLINE_REWARD + '💎</span></div>' +
@@ -872,6 +907,7 @@
       '<div class="ocg-bar">' +
         '<span class="ocg-pill mode">' + (v.online ? '🌐 ' + esc(v.code || '') + ' · ' + v.players.length + '인' : '🤖 AI ' + v.players.length + '인전') + '</span>' +
         '<span class="ocg-pill reward">승리 +' + (v.online ? ONLINE_REWARD : (AI_REWARD[v.players.length] || 20)) + '💎</span>' +
+        '<button class="ocg-quit icon" id="ocgBg" type="button" title="카드 배경 커스텀">🎨</button>' +
         '<button class="ocg-quit" id="ocgQuit" type="button">나가기</button>' +
       '</div>' +
 
@@ -881,7 +917,7 @@
         '<button class="ocg-deck" id="ocgDeck" type="button"' + (canAct || v.awaitDeclare ? '' : ' disabled') + '>' +
           cardBack() + '<b>' + v.deckCount + '</b></button>' +
         '<div class="ocg-pile">' +
-          (v.top ? cardEl(v.top, { cls: 'top' }) : '') +
+          (v.top ? cardEl(v.top, { cls: 'top', live: true }) : '') +
           (openSuit && suitInfo ? '<span class="ocg-suited ' + (suitInfo.red ? 'red' : '') + '">' + suitInfo.sym + '<small>지정</small></span>' : '') +
         '</div>' +
         '<div class="ocg-flags">' +
@@ -966,6 +1002,67 @@
     hand.style.setProperty('--ov', Math.round(Math.max(0, overlap)) + 'px');
   }
 
+  /* ── 🎨 카드 배경 커스텀 (내가 뽑은 카드) ──────────────────────── */
+  function bgBarHTML() {
+    return '<div class="ocg-bgbar">' +
+      '<span>🎨 카드 배경 <b>' + bgLabel() + '</b></span>' +
+      '<button class="ocg-mini" id="ocgBg" type="button">변경</button>' +
+    '</div>';
+  }
+  function openBgPicker() {
+    if (!M.root) return;
+    var host = M.root.querySelector('.ocg') || M.root;
+    var b = M.bridge;
+    if (!b || !b.bgCards) { toast('카드 목록을 불러오지 못했어요', 'warn'); return; }
+    var cards = [];
+    try { cards = b.bgCards() || []; } catch (e) { cards = []; }
+    var cur = b.bgId ? (b.bgId() || '') : '';
+
+    var grid = cards.map(function (c) {
+      var art = c.video
+        ? '<video muted autoplay loop playsinline preload="metadata" src="' + esc(c.src || '') + '"></video>'
+        : (c.src ? '<img src="' + esc(c.src) + '" alt="' + esc(c.name) + '" loading="lazy" />'
+                 : '<span class="ocg-bgc-ph">' + esc(c.grade) + '</span>');
+      return '<button class="ocg-bgc' + (cur === c.id ? ' is-on' : '') + '" data-bg="' + esc(c.id) + '" type="button" style="--g:' + esc(c.color || '#8b7dff') + '">' +
+        '<span class="ocg-bgc-art">' + art + '</span>' +
+        '<span class="ocg-bgc-txt"><b>' + esc(c.name) + '</b><i>' + esc(c.grade) + '</i></span>' +
+      '</button>';
+    }).join('');
+
+    var layer = document.createElement('div');
+    layer.className = 'ocg-picker';
+    layer.innerHTML = '<div class="ocg-picker-box wide">' +
+      '<div class="ocg-picker-head"><b>🎨 카드 배경 커스텀</b>' +
+        '<button class="ocg-x" id="ocgBgClose" type="button" aria-label="닫기">✕</button></div>' +
+      '<p class="ocg-note">내가 뽑은 카드의 일러스트를 원카드 <b>앞면 배경</b>으로 깔아요. 숫자·무늬는 어두운 배지 위에 올려 <b>한눈에 읽히게</b> 유지하고, <b>뒷면</b>에도 은은하게 비칩니다. 선택은 계정에 저장돼 새로고침해도 그대로예요.</p>' +
+      '<button class="ocg-bgc basic' + (cur ? '' : ' is-on') + '" data-bg="" type="button">' +
+        '<span class="ocg-bgc-art basic-art">✦</span>' +
+        '<span class="ocg-bgc-txt"><b>기본 네온 트럼프</b><i>배경 없음</i></span></button>' +
+      (cards.length
+        ? '<div class="ocg-bg-grid">' + grid + '</div>'
+        : '<p class="ocg-note">아직 뽑은 카드가 없어요. 🎫 뽑기로 카드를 모으면 그 일러스트를 배경으로 쓸 수 있어요.</p>') +
+    '</div>';
+
+    layer.querySelectorAll('.ocg-bgc-art img, .ocg-bgc-art video').forEach(function (m) {
+      m.addEventListener('error', function () {
+        if (m.parentNode) m.parentNode.innerHTML = '<span class="ocg-bgc-ph">🖼</span>';
+      });
+    });
+    layer.addEventListener('click', function (e) {
+      if (e.target === layer) { close(); return; }
+      if (e.target.closest && e.target.closest('#ocgBgClose')) { close(); return; }
+      var btn = e.target.closest ? e.target.closest('[data-bg]') : null;
+      if (!btn) return;
+      var id = btn.getAttribute('data-bg') || '';
+      if (b.setBg) b.setBg(id);
+      close();
+      render();
+      toast(id ? '🎨 카드 배경을 바꿨어요' : '🎨 기본 카드 배경으로 돌아갔어요', 'gold');
+    });
+    function close() { if (layer.parentNode) layer.parentNode.removeChild(layer); }
+    host.appendChild(layer);
+  }
+
   /* ── 무늬 선택 ──────────────────────────────────────────────── */
   function myHandCards() {
     var v = tableView();
@@ -1000,6 +1097,9 @@
   function wire() {
     if (!M.root) return;
     var n = net();
+
+    var bgBtn = M.root.querySelector('#ocgBg');
+    if (bgBtn) bgBtn.addEventListener('click', openBgPicker);
 
     var aiStart = M.root.querySelector('#ocgAiStart');
     if (aiStart) aiStart.addEventListener('click', function () { startAI(); });
@@ -1100,6 +1200,8 @@
     if (take) take.addEventListener('click', function () { doTake(); });
     var shout = M.root.querySelector('#ocgShout');
     if (shout) shout.addEventListener('click', function () { doShout(); });
+    var bg2 = M.root.querySelector('#ocgBg');
+    if (bg2) bg2.addEventListener('click', openBgPicker);
     var quit = M.root.querySelector('#ocgQuit');
     if (quit) quit.addEventListener('click', function () {
       if (confirm('게임을 나갈까요? 진행 중인 판은 사라집니다.')) leaveRoom(true);
