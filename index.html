@@ -9,12 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=105" />
-<link rel="stylesheet" href="css/icons.css?v=105" />
-<link rel="stylesheet" href="css/adventure.css?v=105" />
-<link rel="stylesheet" href="css/admin.css?v=105" />
-<link rel="stylesheet" href="css/battle2.css?v=105" />
-<link rel="stylesheet" href="css/home.css?v=105" />
+<link rel="stylesheet" href="css/style.css?v=106" />
+<link rel="stylesheet" href="css/icons.css?v=106" />
+<link rel="stylesheet" href="css/adventure.css?v=106" />
+<link rel="stylesheet" href="css/admin.css?v=106" />
+<link rel="stylesheet" href="css/battle2.css?v=106" />
+<link rel="stylesheet" href="css/home.css?v=106" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -156,6 +156,10 @@
         <button class="cur-pill ticket std" id="hPillStdTickets" type="button" title="상시 티켓 — 상점 교환">
           <span class="cp-ic" aria-hidden="true"><i class="tick std" aria-hidden="true"></i></span>
           <span class="cp-tx"><i>상시 티켓</i><b id="hStdTickets">0</b></span>
+        </button>
+        <button class="cur-pill supp" id="hPillSuppTickets" type="button" title="서포터 티켓 — 전용 서포터 배너 1회 뽑기 · 은하옥 160 = 1장">
+          <span class="cp-ic" aria-hidden="true"><i class="suppt" aria-hidden="true"></i></span>
+          <span class="cp-tx"><i>서포터 티켓</i><b id="hSuppTickets">0</b></span>
         </button>
         <button class="cur-pill ember" id="hPillEmbers" type="button" title="별빛 잔광 — 상점 아이템 · 오늘의 특가">
           <span class="cp-ic" aria-hidden="true"><i class="embre" aria-hidden="true"></i></span>
@@ -328,6 +332,11 @@
         <button class="cur-pill ticket std" id="pillStdTickets" type="button" title="상시 티켓 — 눌러서 은하옥 교환 · 충전 코드 입력">
           <span class="cp-ic" aria-hidden="true"><i class="tick std" aria-hidden="true"></i></span>
           <span class="cp-tx"><i>상시 티켓</i><b id="curStdTickets">0</b></span>
+          <span class="cp-plus" aria-hidden="true">+</span>
+        </button>
+        <button class="cur-pill supp" id="pillSuppTickets" type="button" title="서포터 티켓 — 전용 서포터 배너 1회 뽑기 · 은하옥 160 = 1장">
+          <span class="cp-ic" aria-hidden="true"><i class="suppt" aria-hidden="true"></i></span>
+          <span class="cp-tx"><i>서포터 티켓</i><b id="curSuppTickets">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
         <button class="cur-pill ember" id="pillEmbers" type="button" title="별빛 잔광 — 눌러서 상점에서 티켓 교환 (각 7장 · 15일 리셋)">
@@ -601,16 +610,16 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/icons.js?v=105"></script>
-<script src="data/pool.js?v=105"></script>
-<script src="data/skills.js?v=105"></script>
-<script src="js/gacha.js?v=105"></script>
-<script src="js/fb.js?v=105"></script>
-<script src="js/app.js?v=105"></script>
-<script src="js/party.js?v=105"></script>
-<script src="js/btteam.js?v=105"></script>
-<script src="js/pvp.js?v=105"></script>
-<script src="js/adventure.js?v=105"></script>
-<script src="js/sound.js?v=105"></script>
+<script src="js/icons.js?v=106"></script>
+<script src="data/pool.js?v=106"></script>
+<script src="data/skills.js?v=106"></script>
+<script src="js/gacha.js?v=106"></script>
+<script src="js/fb.js?v=106"></script>
+<script src="js/app.js?v=106"></script>
+<script src="js/party.js?v=106"></script>
+<script src="js/btteam.js?v=106"></script>
+<script src="js/pvp.js?v=106"></script>
+<script src="js/adventure.js?v=106"></script>
+<script src="js/sound.js?v=106"></script>
 </body>
 </html>

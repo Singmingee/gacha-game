@@ -416,7 +416,17 @@
     var sup = cardId ? E.equippedSupporter(state, cardId) : null;
     var b = sup ? E.supporterBonus(sup, cardId) : null;
     var owned = supOwnedIds().length;
+    var card = cardId ? E.BY_ID[cardId] : null;
+    var gradeOK = !card || (E.canEquipSupporterOn ? E.canEquipSupporterOn(card) : true);
     var title, sub, tag;
+    if (cardId && !gradeOK) {
+      return '<button class="supporter-slot is-locked" type="button" data-sup-slot="" data-sup-locked="' + esc(cardId) + '">' +
+        '<span class="ss-ico" aria-hidden="true">' + ico('lock') + '</span>' +
+        '<span class="ss-tx"><b>' + ico('warp') + ' 전용 서포터 장착 불가</b>' +
+          '<span><b>S등급 이상</b> 카드에만 전용 서포터를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
+        '<i class="ss-tag">S+ 전용</i>' +
+      '</button>';
+    }
     if (sup) {
       title = ico('warp') + ' ' + esc(sup.name) + ' · ' + esc(sup.grade);
       sub = '장착 중' + (b ? ' · ' + ico('heart') + '+' + fmt(b.hp) + ' ' + ico('sword') + '+' + fmt(b.atk) + ' ' + ico('shield') + '+' + fmt(b.def) : '') + (b && b.match ? ' · ✦ 전용 일치' : '');
@@ -643,7 +653,10 @@
     if (banner === 'standard') return (n >= 10) ? (state.stdGotFirstSssPlus ? CFG.costTen : (CFG.stdCostTenBeginner || 7)) : CFG.costSingle;
     return (n >= 10) ? CFG.costTen : CFG.costSingle;   // ⭐ 픽업 · 🔁 복각 공통
   }
-  function ticketBalanceFor(banner) { return banner === 'standard' ? (state.stdTickets || 0) : state.tickets; }
+  function ticketBalanceFor(banner) {
+    if (banner === 'supporter') return state.suppTickets || 0;
+    return banner === 'standard' ? (state.stdTickets || 0) : state.tickets;
+  }
 
   function renderStatus() {
     var isStd = curBanner === 'standard';
@@ -685,6 +698,7 @@
     // 재화 (픽업 티켓 / 상시 티켓 / 은하옥)
     $('#curTickets').textContent = fmt(state.tickets);
     var stEl = $('#curStdTickets'); if (stEl) stEl.textContent = fmt(state.stdTickets || 0);
+    var supEl = $('#curSuppTickets'); if (supEl) supEl.textContent = fmt(state.suppTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
     var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
@@ -817,6 +831,16 @@
         ssspCap: ['✦ 범상치 않은 황금빛 균열이 열린다… ✦', '2 / 4 · 황금빛 성운이 무지개로 타오른다', '3 / 4 · 금빛 코어가 미친 듯이 회전한다'],
         readyCap: '✦ 차원문이 활짝 열렸다 ✦',
         readyTitle: '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦'
+      },
+      supporter: {
+        sc: '#c7a6ff', particleHues: [268, 296, 212], nebula: [262, 292],
+        ring1: '215,190,255', ring2: '170,150,255', orbit: '205,180,255',
+        core2: '220,200,255', core3: '120,80,220',
+        invite: '230,215,255', openA: '225,205,255', openB: '130,90,230',
+        cap: ['1 / 4 · 성좌의 고리가 회전한다', '2 / 4 · 프리즘 궤도가 공명한다', '3 / 4 · 광휘의 별빛이 모인다', '4 / 4 · 성좌의 문이 열렸다'],
+        ssspCap: ['✦ 성좌가 뒤틀리며 황금빛 프리즘이 솟는다… ✦', '2 / 4 · 무지개 프리즘 궤도가 폭주한다', '3 / 4 · 성좌 코어가 미친 듯이 공명한다'],
+        readyCap: '✦ 성좌의 문이 활짝 열렸다 ✦',
+        readyTitle: '✦ 성좌 공명 · 프리즘 문이 열렸다 ✦'
       },
       standard: {
         sc: '#3fe0c8', particleHues: [168, 205], nebula: [172, 208],
@@ -958,7 +982,7 @@
       phase = 'opening';
       openT0 = performance.now();
       var wrap = $('#summon');
-      if (wrap) { wrap.classList.remove('ready'); wrap.classList.add('opening'); }
+      if (wrap) { wrap.classList.remove('ready'); wrap.classList.add('opening'); openPortal(wrap); }
       var touch = $('#summonTouch');
       if (touch) touch.hidden = true;
       var cap = $('#summonCaption');
@@ -966,6 +990,23 @@
       if (window.Sound) window.Sound.summon.open();
       clearTimeout(openTimer);
       openTimer = setTimeout(function () { if (finishFn) finishFn(); }, (reduceMotion ? 220 : OPEN_MS) + 60);
+    }
+
+    /* 터치 순간 — 성운/포탈이 중앙에서 크게 열리며 카메라가 그 안으로 빨려 들어가는 전환 */
+    function openPortal(wrap) {
+      if (!wrap || reduceMotion) return;
+      var fx = $('.summon-fx', wrap);
+      if (!fx) return;
+      if (!$('.fx-warp', fx)) {
+        var w = document.createElement('div');
+        w.className = 'fx-warp';
+        w.setAttribute('aria-hidden', 'true');
+        w.innerHTML = '<i class="fxw-core"></i><i class="fxw-rim"></i><i class="fxw-ring"></i><i class="fxw-ring r2"></i>' +
+          '<i class="fxw-spark s1"></i><i class="fxw-spark s2"></i><i class="fxw-spark s3"></i>';
+        w.style.setProperty('--warp-a', th().openA);
+        w.style.setProperty('--warp-b', th().openB);
+        fx.appendChild(w);
+      }
     }
 
     function isReady() { return phase === 'ready'; }
@@ -1459,11 +1500,12 @@
       wrap.setAttribute('aria-hidden', 'false');
       wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening', 'is-sssp');
       wrap.classList.toggle('is-standard', theme === 'standard');
+      wrap.classList.toggle('is-supporter', theme === 'supporter');
       wrap.classList.toggle('is-sssp', preOn);
       wrap.style.setProperty('--sc', preOn ? '#ffd166' : th().sc);
       $('#summonCaption').textContent = preOn
         ? th().ssspCap[0]
-        : (theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…');
+        : (theme === 'supporter' ? '성좌의 고리를 여는 중…' : (theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…'));
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
@@ -1492,6 +1534,8 @@
           wrap.setAttribute('aria-hidden', 'true');
           wrap.classList.remove('shake', 'climax', 'ready', 'opening', 'is-sssp');
           var te = $('#summonTouch'); if (te) te.hidden = true;
+          var rs = $('#results');
+          if (rs) { rs.classList.add('is-warping'); setTimeout(function () { rs.classList.remove('is-warping'); }, 950); }
           document.body.style.overflow = '';
           phase = 'build';
           finishFn = null;
@@ -2508,7 +2552,13 @@
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
     if (titleOn && titleFx && titleFx.raf) { titlePausedByModal = true; titleFxStop(); }
-    render(modalBody);
+    try {
+      render(modalBody);
+    } catch (err) {
+      console.error('[modal] render failed', id, err);
+      if (window.__errors) window.__errors.push('modal:' + id + ' ' + (err && err.message));
+      modalBody.innerHTML = '<p class="empty-note">화면을 여는 중 문제가 생겼어요 — 새로고침 후 다시 시도해 주세요.</p>';
+    }
     bindSupporterSlots(modalBody);
     bgmDuck.modal = true; syncMainBgm();   // 모달 동안 메인 BGM 덕킹
   }
@@ -5261,7 +5311,8 @@
     var premEnded = bpEnded();
     var rows = [
       { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 전용 서포터 1회 뽑기' },
-      { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' }
+      { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' },
+      { key: 'supp_ticket', ico: SUPP_ICON, name: '서포터 티켓', sub: ico('warp') + ' 전용 서포터 배너 1회 뽑기 · SSS+ 등장 시 서포터' }
     ];
     body.innerHTML =
       '<div class="shop-box star-shop">' +
@@ -5395,18 +5446,19 @@
     });
   }
   function buyStarTicket(kind, n) {
-    var key = kind === 'standard' ? 'standard' : 'pickup';
+    var key = kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup');
     var count = Math.max(1, Math.floor(n || 1));
     var need = STAR_PRICE * count;
     if ((state.starlight || 0) < need) { toast('찬란한 별빛이 부족해요. (필요 ' + fmt(need) + ' · 보유 ' + fmt(state.starlight || 0) + ')', 'warn'); return; }
     state.starlight = Math.max(0, (state.starlight || 0) - need);
-    if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + count;
+    if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + count;
+    else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + count;
     else state.tickets = (state.tickets || 0) + count;
     saveState({ immediate: true });
     renderStatus();
-    logActivity('exchange', '🛍️ 찬란한 별빛 상점 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + count + '장 교환 (🌟 -' + fmt(need) + ')',
-      { tickets: key === 'standard' ? 0 : count, stdTickets: key === 'standard' ? count : 0, kind: key });
-    toast('🌟 찬란한 별빛 ' + fmt(need) + ' → ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + count + '장 교환 완료!', 'gold');
+    logActivity('exchange', '🛍️ 찬란한 별빛 상점 — ' + ticketKindName(key) + ' 티켓 ' + count + '장 교환 (🌟 -' + fmt(need) + ')',
+      { tickets: key === 'pickup' ? count : 0, stdTickets: key === 'standard' ? count : 0, suppTickets: key === 'supp_ticket' ? count : 0, kind: key });
+    toast('🌟 찬란한 별빛 ' + fmt(need) + ' → ' + ticketKindName(key) + ' 티켓 ' + count + '장 교환 완료!', 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
     bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
     refreshModal();
@@ -6212,13 +6264,16 @@
   ];
   /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
-  var DEAL_POOL = ['pickup', 'standard', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
+  var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
+  /** 티켓 종류 한글 이름 */
+  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '서포터' : (k === 'standard' ? '상시' : '픽업'); }
   var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
 
   /** 상점 아이템(티켓 포함) 정의 조회 */
   function emberItemDef(key) {
     if (key === 'pickup') return { key: 'pickup', kind: 'ticket', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup };
     if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
+    if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '서포터 티켓', sub: ico('warp') + ' 전용 서포터 배너 1회 뽑기', price: SHOP_PRICE.supporter };
     for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
     return null;
   }
@@ -6378,11 +6433,13 @@
     }
     var msg = '';
     if (def.kind === 'ticket') {
-      if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
+      if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + n;
+      else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
       else state.tickets = (state.tickets || 0) + n;
-      msg = (key === 'standard' ? ico('galaxy') + ' 상시' : ico('ticket') + ' 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
-      logActivity('shop', '🔥 오늘의 특가 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
-        { tickets: key === 'standard' ? 0 : n, stdTickets: key === 'standard' ? n : 0, kind: key, embers: -total, deal: true });
+      if (key === 'supp_ticket') msg = SUPP_ICON + ' 서포터 티켓 ' + fmt(n) + '장 교환 완료!';
+      else msg = (key === 'standard' ? ico('galaxy') + ' 상시' : ico('ticket') + ' 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
+      logActivity('shop', '🔥 오늘의 특가 — ' + ticketKindName(key) + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
+        { tickets: key === 'pickup' ? n : 0, stdTickets: key === 'standard' ? n : 0, suppTickets: key === 'supp_ticket' ? n : 0, kind: key, embers: -total, deal: true });
     } else if (def.kind === 'potion') {
       addItem(key, n);
       msg = def.ico + ' ' + def.name + ' ' + fmt(n) + '개 구입! (보유 ' + fmt(itemCount(key)) + '개) — ' + ico('bolt') + ' 강화·분해 → ' + ico('growth') + ' 레벨업에서 사용';
@@ -6437,7 +6494,7 @@
       return '<div class="deal-row' + (left <= 0 ? ' is-sold' : '') + '" style="--dg:' + (def.tint || '#ffd166') + '">' +
         '<span class="dr-badge">-' + d.disc + '%</span>' +
         '<span class="sr-ic">' + def.ico + '</span>' +
-        '<span class="sr-tx"><b>' + esc(def.name) + '</b><i>' + esc(def.sub || '') + '</i>' +
+        '<span class="sr-tx"><b>' + esc(def.name) + '</b><i>' + (def.sub || '') + '</i>' +
           '<span class="dr-left">오늘 ' + bought + ' / ' + DEAL_LIMIT + ' 구매</span>' + cycTag + '</span>' +
         '<span class="dr-price"><s>' + fmt(def.price) + '</s><b>' + EMB_ICON + ' ' + fmt(price) + '</b></span>' +
         '<button class="solid-btn sm deal-buy" type="button" data-deal="' + esc(d.key) + '" data-price="' + price + '" data-disc="' + d.disc + '"' +(can ? '' : ' disabled') + '>' +
@@ -6445,7 +6502,7 @@
       '</div>';
     }).join('');
 
-    var ticketRows = ['pickup', 'standard'].map(function (key) {
+    var ticketRows = ['pickup', 'standard', 'supp_ticket'].map(function (key) {
       var r = emberItemDef(key);
       var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
       var left = SHOP_LIMIT - bought;
@@ -6510,21 +6567,22 @@
   }
   function buyEmberTicket(kind, body) {
     var info = shopCycleInfo();
-    var key = kind === 'standard' ? 'standard' : 'pickup';
+    var key = kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup');
     var price = SHOP_PRICE[key];
     var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
     if (bought >= SHOP_LIMIT) { toast('이번 주기 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
     if ((state.embers || 0) < price) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(price) + ')', 'warn'); return; }
     state.embers = Math.max(0, (state.embers || 0) - price);
-    if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + 1;
+    if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + 1;
+    else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + 1;
     else state.tickets = (state.tickets || 0) + 1;
     if (!state.shopBought || typeof state.shopBought !== 'object') state.shopBought = { pickup: 0, standard: 0 };
     state.shopBought[key] = bought + 1;
     saveState({ immediate: true });
     renderStatus();
-    logActivity('exchange', '🛍️ 별빛 잔광 상점 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 1장 교환 (✨ -' + fmt(price) + ')',
-      { tickets: key === 'standard' ? 0 : 1, stdTickets: key === 'standard' ? 1 : 0, kind: key });
-    toast('🛍️ 별빛 잔광 ' + fmt(price) + ' → ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 1장 교환 완료! (' + (bought + 1) + '/' + SHOP_LIMIT + ')', 'gold');
+    logActivity('exchange', '🛍️ 별빛 잔광 상점 — ' + ticketKindName(key) + ' 티켓 1장 교환 (✨ -' + fmt(price) + ')',
+      { tickets: key === 'pickup' ? 1 : 0, stdTickets: key === 'standard' ? 1 : 0, suppTickets: key === 'supp_ticket' ? 1 : 0, kind: key });
+    toast('🛍️ 별빛 잔광 ' + fmt(price) + ' → ' + ticketKindName(key) + ' 티켓 1장 교환 완료! (' + (bought + 1) + '/' + SHOP_LIMIT + ')', 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
     refreshModal();
   }
@@ -6533,7 +6591,7 @@
   var walletTab = 'exchange';
   function openWallet(tab, kind) {
     if (!auth.user) { showGate(); return; }
-    if (kind === 'standard' || kind === 'pickup') exKind = kind;
+    if (kind === 'standard' || kind === 'pickup' || kind === 'supporter') exKind = kind;
     openShop(tab === 'code' ? 'code' : 'gem');   // 🛍️ 상점 모달의 탭으로 통합
   }
   function renderWallet(body) {
@@ -6569,36 +6627,45 @@
   }
 
   function renderExchange(body) {
-    var per = CFG.gemPerTicket;
+    var isSupp = exKind === 'supporter';
+    var isStd = exKind === 'standard';
+    var per = isSupp ? (CFG.gemPerSuppTicket || CFG.gemPerTicket) : CFG.gemPerTicket;
     var gems = state.gems || 0;
     var maxT = Math.floor(gems / per);
-    var isStd = exKind === 'standard';
-    var cur = isStd ? (state.stdTickets || 0) : state.tickets;
+    var cur = isSupp ? (state.suppTickets || 0) : (isStd ? (state.stdTickets || 0) : state.tickets);
     var tenCost = per * CFG.costTen;
-    var ico = isStd ? STD_ICON : PICK_ICON;
-    var nm = isStd ? '상시' : '픽업';
+    var tkIco = isSupp ? SUPP_ICON : (isStd ? STD_ICON : PICK_ICON);
+    var nm = isSupp ? '서포터' : (isStd ? '상시' : '픽업');
     body.innerHTML =
       '<div class="ex-box">' +
         '<div class="ex-kinds">' +
-          '<button class="ex-kind' + (!isStd ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
+          '<button class="ex-kind' + (!isStd && !isSupp ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
           '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">' + STD_ICON + ' 상시 티켓 교환</button>' +
+          '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 서포터 티켓 교환</button>' +
         '</div>' +
         '<div class="ex-top">' +
-          '<div class="ex-cur"><i>' + ico + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
+          '<div class="ex-cur"><i>' + tkIco + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
           '<span class="ex-arrow">⇄</span>' +
           '<div class="ex-cur"><i><i class="jade" aria-hidden="true"></i> 보유 은하옥</i><b>' + fmt(gems) + '</b></div>' +
         '</div>' +
         '<p class="ex-rate">교환 비율 · <b>은하옥 ' + fmt(per) + '개 = ' + nm + ' 티켓 1장</b> · <b>은하옥 ' + fmt(tenCost) + '개 = ' + nm + ' 티켓 10장</b></p>' +
         '<div class="ex-options">' +
-          '<button class="ex-opt" data-ex="1" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>' + ico + ' 1장</b><span><i class="jade" aria-hidden="true"></i> ' + fmt(per) + '</span></button>' +
-          '<button class="ex-opt" data-ex="10" type="button"' + (maxT < 10 ? ' disabled' : '') + '><b>' + ico + ' 10장</b><span><i class="jade" aria-hidden="true"></i> ' + fmt(tenCost) + '</span></button>' +
-          '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 은하옥으로 ' + ico + ' ' + fmt(maxT) + '장 · <i class="jade" aria-hidden="true"></i> ' + fmt(maxT * per) + '</span></button>' +
+          '<button class="ex-opt" data-ex="1" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>' + tkIco + ' 1장</b><span><i class="jade" aria-hidden="true"></i> ' + fmt(per) + '</span></button>' +
+          '<button class="ex-opt" data-ex="10" type="button"' + (maxT < 10 ? ' disabled' : '') + '><b>' + tkIco + ' 10장</b><span><i class="jade" aria-hidden="true"></i> ' + fmt(tenCost) + '</span></button>' +
+          '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 은하옥으로 ' + tkIco + ' ' + fmt(maxT) + '장 · <i class="jade" aria-hidden="true"></i> ' + fmt(maxT * per) + '</span></button>' +
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
-        '<p class="ex-note">티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않는 별도 재화예요)</p>' +
+        '<p class="ex-note">' + (isSupp
+          ? '서포터 티켓은 <b>전용 서포터 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 전용 서포터</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
+          : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 서포터 티켓은 별도)') +
+        '</p>' +
       '</div>';
     $$('[data-exkind]', body).forEach(function (b) {
-      b.addEventListener('click', function () { exKind = b.dataset.exkind === 'standard' ? 'standard' : 'pickup'; refreshModal(); });
+      b.addEventListener('click', function () {
+        var t = b.dataset.exkind;
+        exKind = (t === 'standard' || t === 'supporter') ? t : 'pickup';
+        refreshModal();
+      });
     });
     $$('[data-ex]', body).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -6606,17 +6673,19 @@
         var msg = $('#exMsg', body);
         if (!n || n < 1) { msg.textContent = '은하옥이 부족해요.'; return; }
         var kind = exKind;
-        var r = E.exchange(state, n, kind === 'standard' ? 'standard' : 'pickup');
+        var r = E.exchange(state, n, kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supporter' : 'pickup'));
         if (r.error) { msg.textContent = '은하옥이 부족합니다. (티켓 1장 = 은하옥 ' + fmt(per) + ')'; return; }
         saveState();
         renderStatus();
-        logActivity('exchange', '🎫 ' + (kind === 'standard' ? '🌌 상시' : '⭐ 픽업') + ' 티켓 ' + fmt(n) + '장 교환 (<i class="jade" aria-hidden="true"></i> -' + fmt(n * per) + ')',
-          { tickets: kind === 'standard' ? 0 : n, stdTickets: kind === 'standard' ? n : 0, spent: n * per, kind: kind });
-        toast('은하옥 ' + fmt(n * per) + ' → ' + (kind === 'standard' ? '🌌 상시' : '🎫 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!', 'gold');
+        var kindKey = kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supp_ticket' : 'pickup');
+        logActivity('exchange', '🎫 ' + ticketKindName(kindKey) + ' 티켓 ' + fmt(n) + '장 교환 (은하옥 -' + fmt(n * per) + ')',
+          { tickets: kindKey === 'pickup' ? n : 0, stdTickets: kindKey === 'standard' ? n : 0, suppTickets: kindKey === 'supp_ticket' ? n : 0, spent: n * per, kind: kindKey });
+        toast('은하옥 ' + fmt(n * per) + ' → ' + ticketKindName(kindKey) + ' 티켓 ' + fmt(n) + '장 교환 완료!', 'gold');
         refreshModal();
       });
     });
   }
+
 
   /* ════════════════════════════════════════════════════════════════════
    *  📊 카드 스탯(HP · 공격 · 방어) — 등급 기본값 / 👑 관리자 커스텀 스탯
@@ -7981,8 +8050,9 @@
       if (rec.expiresAt && Date.now() > Number(rec.expiresAt)) throw ico('alarm') + ' 유효기간이 만료된 쿠폰입니다.';
       var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
       var stdTickets = Math.max(0, Math.floor(Number(rec.stdTickets) || 0));
+      var suppTickets = Math.max(0, Math.floor(Number(rec.suppTickets) || 0));
       var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
-      if (!tickets && !stdTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
+      if (!tickets && !stdTickets && !suppTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
       var now = Date.now();
       /* 서버에 '내가 받았다'를 먼저 남겨 두 기기 동시 사용을 막습니다 (실패해도 오프라인 관용) */
       var markUsed = fromDb ? (function () {
@@ -7993,14 +8063,15 @@
       return markUsed.then(function () {
       state.tickets = (state.tickets || 0) + tickets;
       state.stdTickets = (state.stdTickets || 0) + stdTickets;
+      state.suppTickets = (state.suppTickets || 0) + suppTickets;
       state.gems = (state.gems || 0) + gems;
       if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object') state.redeemedCodes = {};
-      state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, gems: gems };
+      state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
-      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + ' · 은하옥 +' + gems,
-        { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' });
-      return { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, label: rec.label || '' };
+      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '서포터 +' + suppTickets : '') + ' · 은하옥 +' + gems,
+        { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' });
+      return { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' };
       });
     });
   }
@@ -8129,6 +8200,7 @@
       '<form class="code-gen" id="codeGenForm" novalidate>' +
         '<label>' + ico('ticket') + ' 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>' + ico('galaxy') + ' 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
+        '<label>' + SUPP_ICON + ' 서포터 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
         '<label><i class="jade" aria-hidden="true"></i> 은하옥 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
         '<label class="code-exp-f">' + ico('hourglass') + ' 유효기간 <input id="genExpires" type="datetime-local" /><small>비우면 무기한</small></label>' +
         '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
@@ -8143,10 +8215,11 @@
       ev.preventDefault();
       var tickets = Math.floor(Number($('#genTickets', body).value));
       var stdTickets = Math.floor(Number(($('#genStdTickets', body) || {}).value || 0));
+      var suppTickets = Math.floor(Number(($('#genSuppTickets', body) || {}).value || 0));
       var gems = Math.floor(Number($('#genGems', body).value));
       var msg = $('#codeMsg', body), btn = $('#genBtn', body);
       msg.textContent = '';
-      if (!(tickets >= 0) || !(stdTickets >= 0) || !(gems >= 0) || (tickets + stdTickets + gems <= 0)) { msg.textContent = '픽업 티켓 · 상시 티켓 · 은하옥을 0 이상으로 입력해 주세요. (셋 다 0은 안 돼요)'; return; }
+      if (!(tickets >= 0) || !(stdTickets >= 0) || !(suppTickets >= 0) || !(gems >= 0) || (tickets + stdTickets + suppTickets + gems <= 0)) { msg.textContent = '픽업 티켓 · 상시 티켓 · 은하옥을 0 이상으로 입력해 주세요. (셋 다 0은 안 돼요)'; return; }
       if (tickets > 100000 || stdTickets > 100000 || gems > 1000000) { msg.textContent = '한 번에 너무 큰 값이에요. (티켓 각 100,000 / 은하옥 1,000,000 이하)'; return; }
       btn.disabled = true;
       var code = genCodeStr();
@@ -8156,7 +8229,7 @@
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
           var expRaw = ($('#genExpires', body) || {}).value || '';
           var expTs = expRaw ? parseLocalDateTime(expRaw) : 0;
-      var rec = { code: code, tickets: tickets, stdTickets: stdTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+      var rec = { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
       if (expTs && isFinite(expTs)) rec.expiresAt = expTs;
           return FB.saveCode(code, rec).then(function () {
             codesCache = null;
@@ -8208,9 +8281,9 @@
    *  · target: 'all'(전체 유저) | '@아이디'(특정 유저) · rewards 전부 0 이면 일반 메시지 우편
    *  · 유저 상태: state.readMails[id] · state.claimedMails[id] · state.seenMailNotifs[id]
    * ================================================================== */
-  var MAIL_KEYS = ['tickets', 'stdTickets', 'gems'];
-  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), gems: '<i class="jade" aria-hidden="true"></i>' };
-  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', gems: '은하옥' };
+  var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'gems'];
+  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, gems: '<i class="jade" aria-hidden="true"></i>' };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '서포터 티켓', gems: '은하옥' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
@@ -8221,7 +8294,7 @@
     src: null,           // SSE EventSource
     pollTimer: null
   };
-  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, gems: 0, msg: '', msgKind: '', busy: false };
+  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, msg: '', msgKind: '', busy: false };
 
   function ensureMailState() {
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
@@ -8599,7 +8672,7 @@
     updateMailBadge();
     if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
     logActivity('mailClaim', '📬 우편 선물 수령 · ' + m.title + ' · ' + mailGiftText(m.rewards),
-      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, gems: m.rewards.gems || 0 });
+      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, suppTickets: m.rewards.suppTickets || 0, gems: m.rewards.gems || 0 });
     toast('🎁 선물을 받았어요 · ' + mailGiftText(m.rewards), 'gold');
     refreshMailbox();
     return true;
@@ -8609,7 +8682,7 @@
   function claimAllMails() {
     if (!auth.user) return;
     ensureMailState();
-    var got = { tickets: 0, stdTickets: 0, gems: 0 };
+    var got = { tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0 };
     var claimed = 0, readOnly = 0;
     myMails().forEach(function (m) {
       if (mailHasGift(m)) {
@@ -8630,7 +8703,7 @@
       state.gems = (Number(state.gems) || 0) + got.gems;
       if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
       logActivity('mailClaim', '📬 우편 ' + claimed + '통 선물 일괄 수령 · ' + mailGiftText(got),
-        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, gems: got.gems });
+        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, suppTickets: got.suppTickets || 0, gems: got.gems });
     }
     saveState({ immediate: true });
     renderStatus();
@@ -8675,6 +8748,7 @@
         '<div class="mf-gifts">' +
           '<label>' + ico('ticket') + ' 픽업 티켓<input id="mfTickets" type="number" min="0" max="99999" value="' + (mailCompose.tickets || 0) + '" /></label>' +
           '<label>' + ico('galaxy') + ' 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
+          '<label>' + SUPP_ICON + ' 서포터 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
           '<label><i class="jade" aria-hidden="true"></i> 은하옥<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
         '</div>' +
         '<div class="mf-send">' +
@@ -8730,6 +8804,7 @@
     mailCompose.body = String(v('#mfBody') || '').trim();
     mailCompose.tickets = n('#mfTickets');
     mailCompose.stdTickets = n('#mfStd');
+    mailCompose.suppTickets = n('#mfSupp');
     mailCompose.gems = n('#mfGems');
   }
 
@@ -8761,7 +8836,7 @@
       target: target,
       title: mailCompose.title.slice(0, 60),
       body: mailCompose.body.slice(0, 800),
-      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, gems: mailCompose.gems }
+      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, gems: mailCompose.gems }
     };
     FB.saveMail(id, rec).then(function () {
       mailCompose.busy = false;
@@ -8777,7 +8852,7 @@
       mailCompose.gems = 0;
       logActivity('mailSend', '✉️ 우편 발송 · ' + (target === 'all' ? '📢 전체 유저' : target) + ' · ' + rec.title +
         (mailHasGift({ rewards: mailRewards(rec.rewards) }) ? ' · ' + mailGiftText(rec.rewards) : ''),
-        { mailId: id, target: target, title: rec.title, tickets: rec.rewards.tickets, stdTickets: rec.rewards.stdTickets, gems: rec.rewards.gems });
+        { mailId: id, target: target, title: rec.title, tickets: rec.rewards.tickets, stdTickets: rec.rewards.stdTickets, suppTickets: rec.rewards.suppTickets, gems: rec.rewards.gems });
       toast('📬 우편을 보냈어요 — ' + (target === 'all' ? '전체 유저' : target), 'gold');
       loadMails(true).then(function () { refreshModal(); updateMailBadge(); });
     }, function () {
@@ -8922,13 +8997,14 @@
           '</ul>' +
           '<div class="sup-pull">' +
             '<button class="pull-btn" id="btnSupPull1" type="button"><span class="pb-top">1회 뽑기</span>' +
-              '<span class="pb-cost"><i class="tick pick" aria-hidden="true"></i> ' + CFG.costSingle + '</span></button>' +
+              '<span class="pb-cost">' + SUPP_ICON + ' ' + CFG.costSingle + '</span></button>' +
             '<button class="pull-btn primary" id="btnSupPull10" type="button"><span class="pb-shine" aria-hidden="true"></span>' +
-              '<span class="pb-top">10회 뽑기</span><span class="pb-cost"><i class="tick pick" aria-hidden="true"></i> ' + CFG.costTen + '</span></button>' +
+              '<span class="pb-top">10회 뽑기</span><span class="pb-cost">' + SUPP_ICON + ' ' + CFG.costTen + '</span></button>' +
           '</div>' +
           '<p class="sup-stack">' + ico('warp') + ' 서포터 스택 <b>' + fmt(stack) + '</b> / ' + hard +
             (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
-            ' · 보유 <b>' + fmt(state.tickets) + '</b> ' + ico('ticket') + ' · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
+            ' · 보유 <b>' + fmt(state.suppTickets || 0) + '</b> ' + SUPP_ICON + '</p>' +
+          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 전용 서포터</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 서포터 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
           '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 전용 서포터 (' + fmt(owned) + '종)</button>' +
           (rerunList.length ?
             '<div class="sup-rerun" id="supRerunRow">' +
@@ -8979,21 +9055,21 @@
     if (!auth.user) { showGate(); return; }
     var count = (n >= 10) ? 10 : 1;
     var cost = (count >= 10) ? CFG.costTen : CFG.costSingle;
-    var bal = Number(state.tickets) || 0;
+    var bal = Number(state.suppTickets) || 0;
     if (bal < cost) {
       var shortfall = cost - bal;
-      var gemNeed = shortfall * CFG.gemPerTicket;
+      var gemNeed = shortfall * (CFG.gemPerSuppTicket || CFG.gemPerTicket);
       if (state.gems >= gemNeed) {
-        var ok = window.confirm('픽업 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
+        var ok = window.confirm('서포터 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
           '부족한 ' + shortfall + '장을 은하옥 ' + fmt(gemNeed) + '개로 교환해서 바로 뽑기를 진행할까요?\n' +
           '(보유 은하옥 ' + fmt(state.gems) + ' → ' + fmt(state.gems - gemNeed) + ')');
         if (!ok) return;
-        var ex = E.exchange(state, shortfall, 'pickup');
+        var ex = E.exchange(state, shortfall, 'supporter');
         if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
         saveState();
         renderStatus();
       } else {
-        toast('픽업 티켓이 부족해요 · 🎫 ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
+        toast('서포터 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
         return;
       }
     }
@@ -9032,15 +9108,39 @@
     }), 'supporter');
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
-    showSupporterResults(res.results, count);
+    /* 🌠 서포터 전용 소환 연출 — 성좌 · 프리즘 궤도 · 광휘의 고리 (픽업/상시와 구분) */
+    var hasTop = res.results.some(function (r) { return r.kind !== 'card' && r.grade === 'SSS+'; });
+    Summon.start({ count: count, sssPlus: hasTop, theme: 'supporter' }).then(function (skipped) {
+      showSupporterResults(res.results, count, { skip: !!skipped });
+    });
   }
 
   /* ── 🌠 서포터 획득 결과 ───────────────────────────────────────────── */
-  function showSupporterResults(results, count) {
+  function showSupporterResults(results, count, opts) {
+    opts = opts || {};
     supReturn = null;
-    openModal('supresult', ico('warp') + ' 전용 서포터 획득', function (body) {
+    openModal('supresult', ico('warp') + ' 전용 서포터 뽑기 결과', function (body) {
       var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
+      var supN = results.filter(function (r) { return r.kind !== 'card'; }).length;
+      var cardN = results.length - supN;
       var cards = results.map(function (r) {
+        /* 🌠 SSS+ 아래 등급 — 일반 카드 */
+        if (r.kind === 'card') {
+          var c = r.card || E.BY_ID[r.cardId];
+          if (!c) return '';
+          var ownC = ownedCount(c.id);
+          return '<div class="sr-item ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '">' +
+              '<div class="sr-artwrap">' + thumbHtml(c) +
+                (r.isNew ? '<b class="sr-new">NEW</b>' : '') +
+                '<b class="sr-card-tag">' + ico('card') + ' 카드</b>' +
+              '</div>' +
+              '<div class="sr-info">' +
+                '<div class="sr-head"><span class="sr-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b></div>' +
+                '<p class="sr-sub">' + esc(c.title || '') + '</p>' +
+                '<p class="sr-own">보유 <b>×' + fmt(ownC) + '</b> · ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업에 사용할 수 있어요</p>' +
+              '</div>' +
+            '</div>';
+        }
         var sup = r.supporter || E.supporterById(r.supporterId);
         if (!sup) return '';
         var own = supOwned(sup.id);
@@ -9059,15 +9159,18 @@
             '</div>' +
           '</div>';
       }).join('');
+      var bestName = (best.kind === 'card') ? ((best.card && best.card.name) || best.name || '') : (best.name || '');
       body.innerHTML =
-        '<p class="sr-lead">' + ico('flame') + ' ' + count + '회 뽑기 결과 · ' +
-          '최고 등급 <b>' + esc(best.grade) + '</b> — ' + esc(best.name) + '!' +
+        '<p class="sr-lead">' + ico('warp') + ' ' + count + '회 뽑기 결과 · ' +
+          '최고 등급 <b>' + esc(best.grade) + '</b> — ' + esc(bestName) + '!' +
           (lastEmberGain ? ' <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
           (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
-          ' <span class="sr-lead-note">획득한 서포터는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.</span></p>' +
+          ' <span class="sr-lead-note">' + (supN
+            ? '전용 서포터 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 서포터는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
+            : 'SSS+ 등장 시에만 전용 서포터가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
         '<div class="sr-grid">' + cards + '</div>' +
         '<div class="p-actions">' +
-          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 전용 서포터 · 장착하러 가기</button>' +
+          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 전용 서포터</button>' +
           '<button class="ghost-btn" id="srAgain" type="button">한 번 더</button>' +
         '</div>';
       var mine = $('#srMine', body);
@@ -9173,6 +9276,12 @@
   function renderSupporterPicker(body, cardId) {
     var card = E.BY_ID[cardId];
     var cur = E.equippedSupporter(state, cardId);
+    if (card && E.canEquipSupporterOn && !E.canEquipSupporterOn(card)) {
+      body.innerHTML = '<div class="sp-head"><p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span></p></div>' +
+        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 전용 서포터를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
+        supBackButton('카드로 돌아가기');
+      bindSupBack(body); return;
+    }
     var ids = supOwnedIds().filter(function (id) { return E.canEquipSupporter(E.supporterById(id), cardId); });
     var all = E.supporters ? E.supporters().length : 0;
     var head = '<div class="sp-head">' +
@@ -9220,7 +9329,7 @@
     var sup = E.supporterById(supId);
     if (!sup) { body.innerHTML = '<p class="empty-note">서포터를 찾을 수 없어요.</p>'; return; }
     var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
-      .filter(function (c) { return E.canEquipSupporter(sup, c.id); })
+      .filter(function (c) { return E.canEquipSupporter(sup, c.id) && (!E.canEquipSupporterOn || E.canEquipSupporterOn(c)); })
       .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id); });
     var head = '<div class="sp-head">' +
         '<div class="sp-sup">' + supArtHtml(sup, 'sp-art') +
@@ -9258,6 +9367,8 @@
     var card = E.BY_ID[cardId];
     if (!sup || !card) return;
     if (supOwned(supId) <= 0) { toast('보유하지 않은 서포터예요.', 'warn'); return; }
+    var _ec = E.BY_ID[cardId];
+    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 전용 서포터를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
     if (!E.canEquipSupporter(sup, cardId)) { toast('이 서포터는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
     if (state.equippedSupporters[cardId] !== supId && supEquippedCount(supId) >= supOwned(supId)) {
       toast('보유 수(' + supOwned(supId) + ')만큼만 장착할 수 있어요. 다른 카드에서 해제해 주세요.', 'warn');
@@ -9528,7 +9639,7 @@
   var EMBER_PER_GRADE = { 'E': 10, 'D': 10, 'C': 10, 'B': 10, 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
   var SHOP_LIMIT = 7;                       // 주기당 티켓 교환 최대 (각각)
   var SHOP_CYCLE_MS = 15 * 24 * 60 * 60 * 1000;   // 15일 리셋
-  var SHOP_PRICE = { pickup: 90, standard: 70 };  // 1장당 별빛 잔광
+  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90 };  // 1장당 별빛 잔광
   /* SVG 아이콘 (이모지 대체) */
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
@@ -9536,11 +9647,25 @@
   /* 🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 20개 = 티켓 1장 무제한 교환 */
   var STAR_PER_GRADE = { 'S': 4, 'SS': 8, 'SSS': 16, 'SSS+': 40 };
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
+  /* 🌠 서포터(광휘) 티켓 — 전용 서포터 뽑기 재화 */
+  var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
+  function suppTicketHtml() { return SUPP_ICON; }
   var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (무제한 · 15일 리셋 없음)
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '서포터 티켓 · 서포터 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
+      items: [
+        { title: '서포터 티켓이 생겼어요', text: '전용 서포터를 뽑는 전용 티켓이에요 · 픽업 · 상시 티켓과 똑같은 조건으로 교환할 수 있어요 — 은하옥 160개 = 1장, 1,600개 = 10장 · 별빛 잔광 상점에서 15일에 7장까지, 찬란한 별빛 20개로는 한도 없이 교환돼요 · 오늘의 특가 · 우편함 · 쿠폰 · 무료 충전에도 함께 들어갑니다' },
+        { title: '서포터 뽑기 규칙이 바뀌었어요', text: '전용 서포터 배너에서는 최고 등급인 SSS+ 가 나올 때만 전용 서포터가 나오고, 그 아래 등급은 일반 카드가 나와요 · 픽업 · 복각 · 픽뚫 확률과 천장 규칙은 그대로예요' },
+        { title: '전용 서포터는 S등급 이상 카드에만 장착', text: 'S · SS · SSS · SSS+ 카드에만 전용 서포터를 장착할 수 있어요 · A등급 이하 카드는 장착 버튼 대신 안내가 표시되고, 강화 · 레벨업은 그대로 할 수 있어요 · 관리자 편집에서 어떤 서포터를 픽뚫 풀에 넣을지 바로 켜고 끌 수 있어요' },
+        { title: '뽑기 연출이 더 자연스러워졌어요', text: '소환 마지막에 화면을 터치하면 성운이 활짝 열리며 그 안으로 빨려 들어가듯 카드 화면으로 이어져요 · 서포터 배너는 성좌와 프리즘 궤도가 회전하며 공명하는 전용 연출로 바뀌었어요' },
+        { title: '아이콘과 화면 정리', text: '아이콘 색과 크기를 다듬어 어두운 배경에서도 또렷하게 보이도록 했어요 · 타이틀 화면과 패치노트에 글자로 보이던 표시를 고쳤고, 작은 화면에서 상점 창이 화면 밖으로 밀리던 문제도 해결했어요' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '모든 아이콘을 성운 뽑기 전용 아이콘으로 새로 그렸어요',
       items: [
         { title: '성운 뽑기 전용 아이콘 세트', text: '뽑기 · 상점 · 도감 · 모험 · 배틀 · 우편함 · 업적 · 패치노트 · 관리자 화면까지, 화면 곳곳의 이모지 대신 직접 그린 전용 아이콘으로 모두 바꿨어요 · 별 · 성운 · 광휘를 모티프로 한 금빛 · 시안 · 보라 톤의 아이콘으로 화면마다 같은 느낌이 이어집니다' },
@@ -11383,9 +11508,9 @@
       E.freeCharge(state);
       saveState();
       renderStatus();
-      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
+      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · ' + '서포터 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
         { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
-      toast('무료 충전 완료 · 🎫 픽업 +' + CFG.freeChargeTickets + ' · 🌌 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
+      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 서포터 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -11421,6 +11546,8 @@
     if (pillT) pillT.addEventListener('click', function () { openWallet('exchange', 'pickup'); });
     var pillS = $('#pillStdTickets');
     if (pillS) pillS.addEventListener('click', function () { openWallet('exchange', 'standard'); });
+    var pillSup = $('#pillSuppTickets');
+    if (pillSup) pillSup.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
     var pillG = $('#pillGems');
     if (pillG) pillG.addEventListener('click', function () { openWallet('exchange', exKind); });
 
@@ -11669,7 +11796,7 @@
   }
   /** 홈 로비 재화 알약 동기화 */
   function syncHomeMoney() {
-    var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hEmbers', state.embers || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
+    var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hSuppTickets', state.suppTickets || 0], ['#hEmbers', state.embers || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
     map.forEach(function (p) { var el = $(p[0]); if (el) el.textContent = fmt(p[1]); });
     var cap = $('#hCap');
     if (cap) cap.textContent = fmt(ownedTotal());
@@ -11713,6 +11840,7 @@
     var go = $('#homeWarp'); if (go) go.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
+    var hs = $('#hPillSuppTickets'); if (hs) hs.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
     var tour = $('#homeTour'); if (tour) tour.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); startTour({ force: true }); });

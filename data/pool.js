@@ -71,6 +71,8 @@
     freeChargeStdTickets: 20, // 무료 충전 1회당 상시 티켓
     freeChargeGems: 1600,  // 무료 충전 1회당 은하옥
     gemPerTicket: 160,     // 은하옥 160개 = 티켓 1장 (1,600개 = 10장) — 픽업/상시 공통
+    gemPerSuppTicket: 160, // 은하옥 160개 = 서포터(광휘) 티켓 1장 (1,600개 = 10장)
+    startSuppTickets: 0,   // 🌠 서포터 뽑기 전용 티켓 지급량 (신규 계정)
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
     startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
     startGems: 0,          // 신규 가입 초기 은하옥 0개
