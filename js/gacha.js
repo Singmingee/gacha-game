@@ -151,6 +151,7 @@
       totalPulls: 0,
       gradeCounts: counts,
       owned: {},               // { cardId: 획득 수 }
+      enhances: {},            // ⚡ 카드 강화 레벨 { cardId: 0~10 } — 같은 카드 중복 1장을 소모해 +1
       sssPlus: [],             // SSS+ 획득 기록
       history: [],             // 최근 뽑기 기록 (최대 400)
       representative: null,    // 대표(최고) 자랑 아이템 카드 id — null 이면 자동으로 최고 등급 보유 카드
@@ -191,6 +192,13 @@
     if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
+    if (!state.enhances || typeof state.enhances !== 'object' || Array.isArray(state.enhances)) state.enhances = {};
+    Object.keys(state.enhances).forEach(function (id) {
+      var lv = Math.floor(Number(state.enhances[id]) || 0);
+      if (!(state.owned[id] > 0) || lv <= 0) delete state.enhances[id];   // 미보유 카드 · 0레벨은 정리
+      else state.enhances[id] = Math.min(CFG.enhanceMax || 10, lv);
+    });
+    if (typeof CFG.enhanceMax !== 'number') CFG.enhanceMax = 10;
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
@@ -397,17 +405,30 @@
     return result;
   }
 
+  /** 📦 보유 카드 총 장수 (중복 포함) */
+  function ownedTotal(state) {
+    var o = (state && state.owned && typeof state.owned === 'object') ? state.owned : {};
+    var n = 0;
+    Object.keys(o).forEach(function (k) { var v = Number(o[k]) || 0; if (v > 0) n += v; });
+    return n;
+  }
+
   /** n회 뽑기 (티켓 부족하면 가능한 만큼만) */
   function pullMany(state, n, rng, banner) {
     rng = rng || Math.random;
     var results = [];
     if (banner === 'standard' && !offBannerList().length) return { error: 'STD_LOCKED', results: results };
+    // 📦 보유 카드 200장 상한 — 뽑기로 200장을 넘길 수 없습니다 (엔진에서도 차단)
+    var cap = CFG.cardCap || 200;
+    var total = ownedTotal(state);
+    if (total >= cap || total + n > cap) return { error: 'CARD_CAP', results: results, total: total, cap: cap };
+    var safeN = Math.min(n, cap - total);
     var cost = pullCost(state, n, banner);
     var isStd = banner === 'standard';
     var bal = isStd ? (state.stdTickets || 0) : state.tickets;
     if (bal < cost) return { error: 'NO_TICKET', results: results };
     if (isStd) state.stdTickets = bal - cost; else state.tickets = bal - cost;
-    for (var i = 0; i < n; i++) {
+    for (var i = 0; i < safeN; i++) {
       var r = pullOnce(state, rng, banner, true);
       if (r.error) break;
       results.push(r);
@@ -541,6 +562,7 @@
     freeCharge: freeCharge,
     exchange: exchange,
     computeStats: computeStats,
+    ownedTotal: ownedTotal,
     autoBestCard: autoBestCard,
     representativeCard: representativeCard,
     cardsByGrade: function (g) { return BY_GRADE[g] || []; }

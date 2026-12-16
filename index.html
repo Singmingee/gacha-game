@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=37" />
-<link rel="stylesheet" href="css/onecard.css?v=37" />
+<link rel="stylesheet" href="css/style.css?v=38" />
+<link rel="stylesheet" href="css/onecard.css?v=38" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -98,6 +98,7 @@
   <nav class="nav" aria-label="주 메뉴">
     <button class="nav-btn" data-open="rates"><span>?</span>확률표</button>
     <button class="nav-btn" data-open="collection"><span>📖</span>도감</button>
+    <button class="nav-btn enhance" id="btnEnhance" type="button" title="⚡ 카드 강화 · ♻️ 카드 분해"><span>⚡</span>강화<i class="nav-dot gold" id="enhDot" hidden>0</i></button>
     <button class="nav-btn" data-open="stats"><span>📊</span>기록·통계</button>
     <button class="nav-btn" data-open="profile"><span>👤</span>내 프로필</button>
     <button class="nav-btn" data-open="friends"><span>👥</span>친구<i class="nav-dot" id="friendDot" hidden>0</i></button>
@@ -183,6 +184,12 @@
       </div>
 
       <p class="std-lock-msg" id="stdLockMsg" hidden>상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.</p>
+      <!-- 📦 보유 카드 200장 상한 카운터 (중복 포함 총 장수 · 180장↑ 주황 · 200장 빨강) -->
+      <div class="cap-meter" id="capMeter" role="status" aria-live="polite">
+        <span class="cm-txt">📦 보유 카드 <b>0</b> / 200</span>
+        <span class="cm-track"><i style="width:0%"></i></span>
+        <span class="cm-state"></span>
+      </div>
       <div class="pull-row">
         <button class="pull-btn" id="btnPull1" type="button">
           <span class="pb-top">1회 뽑기</span>
@@ -224,6 +231,7 @@
       <button class="wide-btn" data-open="friends" type="button">👥 친구 추가 · 친구 목록</button>
       <button class="wide-btn" data-open="brags" type="button">🏆 친구 자랑 피드</button>
       <button class="wide-btn" data-open="collection" type="button">📖 도감 열기</button>
+      <button class="wide-btn" id="btnEnhanceWide" type="button">⚡ 카드 강화 · ♻️ 분해</button>
       <button class="wide-btn" data-open="rates" type="button">? 확률 · 천장 규칙</button>
       <button class="wide-btn owner" id="btnCardEdit" type="button" hidden>👑 카드 편집 (관리자)</button>
     </aside>
@@ -301,11 +309,11 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=37"></script>
-<script src="js/gacha.js?v=37"></script>
-<script src="js/fb.js?v=37"></script>
-<script src="js/app.js?v=37"></script>
-<script src="js/onecard.js?v=37"></script>
-<script src="js/sound.js?v=37"></script>
+<script src="data/pool.js?v=38"></script>
+<script src="js/gacha.js?v=38"></script>
+<script src="js/fb.js?v=38"></script>
+<script src="js/app.js?v=38"></script>
+<script src="js/onecard.js?v=38"></script>
+<script src="js/sound.js?v=38"></script>
 </body>
 </html>

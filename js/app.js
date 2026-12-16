@@ -350,6 +350,13 @@
       el.appendChild(cc);
     }
 
+    if (opts.enhance > 0) {
+      var eh = document.createElement('span');
+      eh.className = 'card-enh' + (opts.enhance >= 10 ? ' max' : '');
+      eh.textContent = (opts.enhance >= 10 ? '✨ MAX' : '⚡+' + opts.enhance);
+      el.appendChild(eh);
+    }
+
     var info = document.createElement('div');
     info.className = 'card-info';
     var bar = document.createElement('span');
@@ -553,6 +560,7 @@
 
     if (typeof positionTutBubble === 'function') positionTutBubble();
 
+    renderCapMeter();
     renderRecent();
     renderMiniStats();
     renderLogPreview();
@@ -586,7 +594,8 @@
       '<div class="ms"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
       '<div class="ms"><i>평균 천장</i><b>' + (s.avgCycle ? s.avgCycle.toFixed(1) : '—') + '</b></div>' +
       '<div class="ms"><i>반천장 승률</i><b>' + (s.fiftyFiftyAttempts ? Math.round(s.fiftyFiftyRate * 100) + '%' : '—') + '</b></div>' +
-      '<div class="ms wide"><i>도감 완성도</i><b>' + s.ownedCount + ' / ' + s.totalCards + ' <small style="font-size:11px;color:#9aa3c7">(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></b></div>';
+      '<div class="ms wide"><i>도감 완성도</i><b>' + s.ownedCount + ' / ' + s.totalCards + ' <small style="font-size:11px;color:#9aa3c7">(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></b></div>' +
+      '<div class="ms wide' + (ownedTotal() >= CARD_CAP ? ' cap-full' : '') + '"><i>📦 보유 카드</i><b>' + fmt(ownedTotal()) + ' / ' + CARD_CAP + ' <small style="font-size:11px;color:#9aa3c7">(중복 포함)</small></b></div>';
   }
 
   function renderLogPreview() {
@@ -1673,6 +1682,12 @@
       toast(STD_LOCK_MSG, 'warn');
       return;
     }
+    // 📦 보유 카드 200장 상한 — 200장 이상이면 1회/10회 모두, 넘길 경우도 차단
+    var totalOwned = ownedTotal();
+    if (totalOwned >= CARD_CAP || totalOwned + n > CARD_CAP) {
+      showCardCapModal();
+      return;
+    }
     var cost = pullCostFor(n, banner);
     var bal = ticketBalanceFor(banner);
     var isStd = banner === 'standard';
@@ -1704,6 +1719,11 @@
       pulling = false;
       toast(STD_LOCK_MSG, 'warn');
       renderBanner(); renderStatus();
+      return;
+    }
+    if (res.error === 'CARD_CAP') {
+      pulling = false;
+      showCardCapModal();
       return;
     }
     if (res.error || !res.results.length) {
@@ -1860,10 +1880,14 @@
       grid += '<div class="col-group-title ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' + g + ' · ' + own + '/' + cards.length + '</div>';
       cards.forEach(function (c) {
         var cnt = state.owned[c.id] || 0;
-        var el = buildCard(c, { locked: !cnt, count: cnt });
+        var el = buildCard(c, { locked: !cnt, count: cnt, enhance: cnt ? enhLevel(c.id) : 0 });
         var item = document.createElement('div');
         item.className = 'col-item' + (cnt && repId === c.id ? ' is-rep' : '');
         item.appendChild(el);
+        if (cnt) {
+          el.classList.add('is-openable');
+          el.addEventListener('click', function () { openCardDetail(c.id); });
+        }
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'rep-btn' + (cnt && repId === c.id ? ' is-on' : '');
@@ -1884,10 +1908,22 @@
       '<div class="col-progress"><span>도감 완성도 <b style="color:#fff">' + Math.round(s.ownedCount / s.totalCards * 100) + '%</b></span>' +
       '<span class="bar"><i style="width:' + (s.ownedCount / s.totalCards * 100) + '%"></i></span>' +
       '<span>' + s.ownedCount + ' / ' + s.totalCards + '</span></div>' +
-      '<p class="col-hint">보유 카드의 <b>대표로 지정</b>을 누르면 내 프로필에 크게 표시되는 대표 자랑 아이템이 됩니다. 지정하지 않으면 자동으로 최고 등급 카드가 대표가 돼요.</p>' +
+      capBarHtml(ownedTotal()) +
+      '<div class="col-tools">' +
+        '<button class="ghost-btn sm" id="colEnh" type="button">⚡ 카드 강화 (' + fmt(enhanceableCount()) + ')</button>' +
+        '<button class="ghost-btn sm" id="colDis" type="button">♻️ 중복 일괄 분해</button>' +
+      '</div>' +
+      '<p class="col-hint">보유 카드의 <b>대표로 지정</b>을 누르면 내 프로필에 크게 표시되는 대표 자랑 아이템이 됩니다. 지정하지 않으면 자동으로 최고 등급 카드가 대표가 돼요. <b>카드를 누르면</b> 카드 상세에서 ⚡ <b>강화</b> · ♻️ <b>분해</b>를 할 수 있어요.</p>' +
       '<div class="col-filters">' + chips + '</div>' +
       '<div class="col-grid">' + grid + '</div>';
 
+    var colEnh = $('#colEnh', body);
+    if (colEnh) colEnh.addEventListener('click', function () { openEnhance('enhance'); });
+    var colDis = $('#colDis', body);
+    if (colDis) colDis.addEventListener('click', function () { openEnhance('dismantle'); });
+    $$('.col-grid .card.is-openable', body).forEach(function (el) {
+      el.addEventListener('click', function () { openCardDetail(el.dataset.id); });
+    });
     $$('.col-filters .chip', body).forEach(function (b) {
       b.addEventListener('click', function () { colFilter = b.dataset.f; refreshModal(); });
     });
@@ -1909,6 +1945,472 @@
         renderStatus();
       });
     });
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     📦 보유 카드 200장 상한 · ⚡ 카드 강화(+10) · ♻️ 카드 분해(💎)
+     · 보유 카드 = state.owned 의 모든 수량 합 (중복 포함)
+     · 강화 = 같은 카드 중복 1장을 소모해 +1 (원본 1장은 항상 남음, 최대 +10)
+     · 분해 = 카드 1장 → 등급별 💎 (1장뿐인 카드도 경고 후 분해 가능)
+     ====================================================================== */
+  var CARD_CAP = CFG.cardCap || 200;
+  var ENH_MAX = CFG.enhanceMax || 10;
+  var DISMANTLE_GEMS = CFG.dismantleGems || { 'E': 2, 'D': 4, 'C': 7, 'B': 10, 'A': 15, 'S': 25, 'SS': 45, 'SSS': 80, 'SSS+': 150 };
+  var CARD_CAP_MSG = '📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.';
+
+  function ownedTotal() { return E.ownedTotal(state); }
+  function ownedCount(id) { return Math.max(0, Math.floor(Number((state.owned || {})[id]) || 0)); }
+  function enhLevel(id) {
+    var lv = Math.floor(Number((state.enhances || {})[id]) || 0);
+    return Math.max(0, Math.min(ENH_MAX, lv));
+  }
+  function gemsFor(card) { return (card && DISMANTLE_GEMS[card.grade]) || 0; }
+
+  /* ── SSS+ 성능 차등 ─────────────────────────────────────────────────
+   *  한정 픽업 SSS+ & 상시 SSS+ (bannerRole 'standard' — 북부대공의 반려늑대) = 100% 동급 최강
+   *  픽뚫 SSS+ (그 외 offBanner — 공주 · sssp_off_01~06) = 75% (확실히 약함) */
+  function ssspRoleOf(card) {
+    if (!card || card.grade !== 'SSS+') return 'pickup';
+    if (!(E.offBannerFor ? E.offBannerFor(card) : card.offBanner)) return 'pickup';
+    return (card.bannerRole === 'standard') ? 'standard' : 'pikddul';
+  }
+  function ssspStatMul(card) {
+    return ssspRoleOf(card) === 'pikddul' ? 0.75 : 1;
+  }
+  function roleBadgeHtml(card, extraCls) {
+    var r = ssspRoleOf(card);
+    if (r === 'pickup') return '';
+    var cls = 'role-badge ' + r + (extraCls ? ' ' + extraCls : '');
+    if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
+    return '<span class="' + cls + '" title="픽뚫 SSS+ — 상시·한정 SSS+ 보다 스탯 -25%">픽뚫 · 스탯 -25%</span>';
+  }
+  function canEnhance(id) { return ownedCount(id) >= 2 && enhLevel(id) < ENH_MAX; }
+  function enhanceableList() {
+    return E.POOL.filter(function (c) { return !c.deleted && canEnhance(c.id); })
+      .sort(function (a, b) {
+        return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name);
+      });
+  }
+  function enhanceableCount() { return enhanceableList().length; }
+  function maxEnhanceList() {
+    return E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0 && enhLevel(c.id) >= ENH_MAX; });
+  }
+  /** 강화 후 배틀 스탯 미리보기 (중복 1장 소모 · 강화 +1 반영) */
+  function enhancePreview(card, lv) {
+    var own = ownedCount(card.id);
+    return {
+      before: Battle.stats(card.grade, own, 1, lv, card),
+      after: Battle.stats(card.grade, Math.max(1, own - 1), 1, lv + 1, card)
+    };
+  }
+  function statDeltaRow(label, icon, a, b) {
+    var d = b - a;
+    return '<span class="cd-stat"><i>' + icon + ' ' + label + '</i><b>' + fmt(a) + '</b>' +
+      (d > 0 ? '<em class="up">→ ' + fmt(b) + ' (+' + fmt(d) + ')</em>' : '') + '</span>';
+  }
+
+  /** 📦 보유 카드 N / 200 미터 (상단 상태 영역 · 모달 공용) */
+  function capBarHtml(tot) {
+    var n = (tot == null) ? ownedTotal() : tot;
+    var cls = n >= CARD_CAP ? ' is-full' : (n >= CARD_CAP * 0.9 ? ' is-warn' : '');
+    return '<div class="cap-bar' + cls + '">' +
+      '<span class="cbar-txt">📦 보유 카드 <b>' + fmt(n) + '</b> / ' + CARD_CAP + '</span>' +
+      '<span class="cbar-track"><i style="width:' + Math.min(100, n / CARD_CAP * 100).toFixed(1) + '%"></i></span>' +
+      '<span class="cbar-state">' + (n >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (n >= CARD_CAP * 0.9 ? '거의 가득!' : '')) + '</span>' +
+    '</div>';
+  }
+
+  function renderCapMeter() {
+    var tot = ownedTotal();
+    var host = $('#capMeter');
+    if (host) {
+      var n = Math.round(tot / CARD_CAP * 100);
+      host.className = 'cap-meter' + (tot >= CARD_CAP ? ' is-full' : (tot >= CARD_CAP * 0.9 ? ' is-warn' : ''));
+      host.innerHTML =
+        '<span class="cm-txt">📦 보유 카드 <b>' + fmt(tot) + '</b> / ' + CARD_CAP + '</span>' +
+        '<span class="cm-track"><i style="width:' + Math.min(100, n) + '%"></i></span>' +
+        '<span class="cm-state">' + (tot >= CARD_CAP ? '가득 참 · 강화/분해 필요' : (tot >= CARD_CAP * 0.9 ? '거의 가득!' : '')) + '</span>';
+    }
+    var pr = document.querySelector('.pull-row');
+    if (pr) pr.classList.toggle('is-cap', tot >= CARD_CAP);
+    updateEnhBadge();
+  }
+
+  /** ⚡ 카드 강화 버튼 배지 — 지금 강화할 수 있는 카드 종류 수 */
+  function updateEnhBadge() {
+    var n = auth.user ? enhanceableCount() : 0;
+    var dot = $('#enhDot');
+    if (dot) {
+      dot.hidden = !(n > 0);
+      dot.textContent = n > 99 ? '99+' : String(n || 0);
+    }
+    var btn = $('#btnEnhance');
+    if (btn) btn.classList.toggle('has-enh', n > 0);
+  }
+
+  /* ── 📦 뽑기 차단 안내 ───────────────────────────────────────────────── */
+  function showCardCapModal() {
+    var tot = ownedTotal();
+    openModal('capblock', '📦 보유 카드 200장 한도', function (body) {
+      body.innerHTML =
+        '<div class="cap-block">' +
+          '<div class="cb-ico" aria-hidden="true">📦</div>' +
+          '<p class="cb-msg">' + CARD_CAP_MSG + '</p>' +
+          capBarHtml(tot) +
+          '<p class="cb-tip">💡 <b>⚡ 같은 카드끼리 강화</b>하면 중복 1장이 소모되고, <b>♻️ 분해</b>하면 💎 보석을 받아 자리가 비워져요. (200장 미만이 되면 다시 뽑을 수 있어요!)</p>' +
+          '<div class="cb-actions">' +
+            '<button class="solid-btn" id="cbEnh" type="button">⚡ 카드 강화 · ♻️ 분해</button>' +
+            '<button class="ghost-btn" id="cbCol" type="button">📖 도감 열기</button>' +
+          '</div>' +
+        '</div>';
+      var goEnh = $('#cbEnh', body);
+      if (goEnh) goEnh.addEventListener('click', function () { openEnhance('enhance'); });
+      var goCol = $('#cbCol', body);
+      if (goCol) goCol.addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
+    });
+    toast(CARD_CAP_MSG, 'warn');
+  }
+
+  /* ── ⚡ 강화 · ♻️ 분해 실행 ───────────────────────────────────────────── */
+  function enhanceCard(id) {
+    var card = E.BY_ID[id];
+    if (!card || !canEnhance(id)) return false;
+    var lv = enhLevel(id);
+    var own = ownedCount(id);
+    state.owned[id] = own - 1;
+    if (!state.enhances || typeof state.enhances !== 'object') state.enhances = {};
+    state.enhances[id] = lv + 1;
+    state.updatedAt = Date.now();
+    if (window.Sound) window.Sound.ui('on');
+    saveState({ immediate: true });
+    logActivity('enhance', '⚡ ' + card.grade + ' ' + card.name + ' +' + (lv + 1) + ' 강화 (중복 1장 소모 · 보유 ×' + state.owned[id] + ')',
+      { card: card.name, grade: card.grade, level: lv + 1, owned: state.owned[id] });
+    renderStatus();
+    var st = Battle.stats(card.grade, state.owned[id], 1, lv + 1, card);
+    toast('⚡ ' + card.name + ' +' + (lv + 1) + ' 강화! · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def), 'gold');
+    return true;
+  }
+
+  function dismantleCards(id, count) {
+    var card = E.BY_ID[id];
+    var own = ownedCount(id);
+    if (!card || !own) return 0;
+    var n = Math.min(own, Math.max(1, Math.floor(count || 1)));
+    var gems = gemsFor(card) * n;
+    state.owned[id] = own - n;
+    if (state.owned[id] <= 0) {
+      delete state.owned[id];
+      if (state.enhances) delete state.enhances[id];
+    }
+    if (state.representative === id && !state.owned[id]) state.representative = null;
+    state.gems = (state.gems || 0) + gems;
+    state.updatedAt = Date.now();
+    return gems;
+  }
+
+  function doDismantleOne(id) {
+    var card = E.BY_ID[id];
+    var own = ownedCount(id);
+    if (!card || !own) return;
+    var g = gemsFor(card);
+    if (own === 1) {
+      var ok = window.confirm('「' + card.name + '」은(는) 1장뿐이에요.\n분해하면 도감에서 사라지고 ⚡ 강화 +' + enhLevel(id) + '도 초기화돼요.\n그래도 분해해서 💎 ' + g + '을(를) 받을까요?');
+      if (!ok) return;
+    }
+    var got = dismantleCards(id, 1);
+    if (window.Sound) window.Sound.ui('off');
+    saveState({ immediate: true });
+    logActivity('dismantle', '♻️ ' + card.grade + ' ' + card.name + ' 1장 분해 · 💎 +' + fmt(got) + ' (보유 ×' + ownedCount(id) + ')',
+      { card: card.name, grade: card.grade, count: 1, gems: got, owned: ownedCount(id) });
+    renderStatus();
+    toast('♻️ ' + card.name + ' 1장 분해 · 💎 +' + fmt(got), 'gold');
+    if (currentModal && currentModal.id === 'enhance') refreshEnhance();
+    else if (currentModal && currentModal.id === 'carddetail') {
+      if (ownedCount(id) > 0) refreshModal();
+      else openModal('collection', '📖 도감 · 보유 현황', renderCollection);
+    }
+    else if (currentModal && currentModal.id === 'collection') refreshModal();
+  }
+
+  function doDismantleDupes() {
+    var total = 0, gems = 0;
+    E.POOL.forEach(function (c) {
+      var n = ownedCount(c.id);
+      if (!c.deleted && n > 1) { total += n - 1; gems += (n - 1) * gemsFor(c); }
+    });
+    if (!total) { toast('분해할 중복 카드가 없어요. (모든 카드가 1장씩이에요)', 'warn'); return; }
+    var ok = window.confirm('중복 카드 ' + fmt(total) + '장을 일괄 분해할까요?\n· 카드마다 1장씩은 그대로 남습니다. (⚡ 강화 레벨 유지)\n· 예상 획득 💎 ' + fmt(gems));
+    if (!ok) return;
+    E.POOL.forEach(function (c) {
+      var n = ownedCount(c.id);
+      if (!c.deleted && n > 1) dismantleCards(c.id, n - 1);
+    });
+    if (window.Sound) window.Sound.ui('off');
+    saveState({ immediate: true });
+    logActivity('dismantle', '♻️ 중복 카드 ' + fmt(total) + '장 일괄 분해 · 💎 +' + fmt(gems) + ' (보유 ' + fmt(ownedTotal()) + '장)',
+      { count: total, gems: gems, owned: ownedTotal() });
+    renderStatus();
+    toast('♻️ 중복 ' + fmt(total) + '장 분해 완료 · 💎 +' + fmt(gems), 'gold');
+    if (currentModal && currentModal.id === 'enhance') refreshEnhance();
+    else if (currentModal && currentModal.id === 'collection') refreshModal();
+  }
+
+  /* ── ⚡ 카드 강화 & ♻️ 분해 전용 모달 ─────────────────────────────────── */
+  var enhTab = 'enhance';
+  function openEnhance(tab) {
+    if (!auth.user) { showGate(); return; }
+    enhTab = (tab === 'dismantle') ? 'dismantle' : 'enhance';
+    openModal('enhance', '⚡ 카드 강화 · ♻️ 카드 분해', renderEnhance);
+  }
+  function refreshEnhance() {
+    if (!currentModal || currentModal.id !== 'enhance') return;
+    var sc = modalBody.scrollTop;
+    refreshModal();
+    modalBody.scrollTop = sc;
+  }
+  function thumbHtml(card) {
+    var srcs = (card.mediaType === 'video') ? [] : artSources(card);
+    var src = srcs && srcs[0];
+    return '<span class="enh-art' + (src ? ' has-img' : '') + '"' +
+      (src ? ' style="background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;)"' : '') +
+      ' aria-hidden="true"><b>' + esc(card.grade) + '</b></span>';
+  }
+  function enhRowHtml(card) {
+    var own = ownedCount(card.id), lv = enhLevel(card.id);
+    var pv = enhancePreview(card, lv);
+    var a = pv.before, b = pv.after;
+    return '<div class="enh-row ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '" data-row="' + esc(card.id) + '">' +
+      thumbHtml(card) +
+      '<div class="enh-main">' +
+        '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv">⚡+' + lv + '</span>' + roleBadgeHtml(card, 'sm') + '</div>' +
+        '<div class="enh-stats">' +
+          '<span>❤️ ' + fmt(a.hp) + ' → <b>' + fmt(b.hp) + '</b>' + (b.hp > a.hp ? ' <em>+' + fmt(b.hp - a.hp) + '</em>' : '') + '</span>' +
+          '<span>⚔️ ' + fmt(a.atk) + ' → <b>' + fmt(b.atk) + '</b>' + (b.atk > a.atk ? ' <em>+' + fmt(b.atk - a.atk) + '</em>' : '') + '</span>' +
+          '<span>🛡️ ' + fmt(a.def) + ' → <b>' + fmt(b.def) + '</b>' + (b.def > a.def ? ' <em>+' + fmt(b.def - a.def) + '</em>' : '') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<button class="enh-btn" type="button" data-enh="' + esc(card.id) + '">⚡ 강화<br><small>중복 1장</small></button>' +
+    '</div>';
+  }
+  function maxRowHtml(card) {
+    var own = ownedCount(card.id);
+    var st = Battle.stats(card.grade, own, 1, ENH_MAX, card);
+    return '<div class="enh-row is-max ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '">' +
+      thumbHtml(card) +
+      '<div class="enh-main">' +
+        '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv max">✨ MAX +' + ENH_MAX + '</span>' + roleBadgeHtml(card, 'sm') + '</div>' +
+        '<div class="enh-stats"><span>❤️ ' + fmt(st.hp) + '</span><span>⚔️ ' + fmt(st.atk) + '</span><span>🛡️ ' + fmt(st.def) + '</span></div>' +
+      '</div>' +
+      '<span class="enh-maxnote">남은 중복은<br>분해 추천 ♻️</span>' +
+    '</div>';
+  }
+
+  function renderEnhance(body) {
+    if (!auth.user) { body.innerHTML = '<p class="empty-note">로그인하면 카드 강화·분해를 쓸 수 있어요.</p>'; return; }
+    var tot = ownedTotal();
+    var enhN = enhanceableCount();
+    var dupTotal = 0, dupGems = 0, ownedKinds = 0;
+    E.POOL.forEach(function (c) {
+      if (c.deleted) return;
+      var n = ownedCount(c.id);
+      if (!n) return;
+      ownedKinds += 1;
+      if (n > 1) { dupTotal += n - 1; dupGems += (n - 1) * gemsFor(c); }
+    });
+
+    var tabs =
+      '<div class="enh-tabs" role="tablist" aria-label="카드 강화 · 분해">' +
+        '<button class="enh-tab' + (enhTab === 'enhance' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (enhTab === 'enhance') + '" data-etab="enhance">⚡ 카드 강화 <i>' + fmt(enhN) + '</i></button>' +
+        '<button class="enh-tab' + (enhTab === 'dismantle' ? ' is-on' : '') + '" type="button" role="tab" aria-selected="' + (enhTab === 'dismantle') + '" data-etab="dismantle">♻️ 카드 분해 <i>' + fmt(dupTotal ? dupTotal : 0) + '</i></button>' +
+      '</div>';
+
+    var panel = '';
+    if (enhTab === 'enhance') {
+      var list = enhanceableList();
+      var maxList = maxEnhanceList();
+      panel =
+        '<div class="enh-guide">' +
+          '<b>⚡ 카드 강화는 자기 카드랑 똑같은 카드로만 강화할 수 있어</b>' +
+          '<p>같은 카드가 <b>2장 이상</b>이면 중복 <b>1장</b>을 소모해 <b>+1</b> 강화(원본 1장은 항상 남아요). 최대 <b>+' + ENH_MAX + '</b>까지 — 강화 <b>+1당 HP +14% · 공격 +11% · 방어 +9%</b>로 배틀에서 훨씬 강해져요!</p>' +
+        '</div>' +
+        (list.length
+          ? '<p class="enh-sub">강화 가능 <b>' + fmt(list.length) + '</b>종 · 위에서부터 누르면 바로 +1</p>' +
+            '<div class="enh-list">' + list.map(enhRowHtml).join('') + '</div>'
+          : '<div class="enh-empty">' +
+              '<b>지금 바로 강화할 수 있는 카드가 없어요.</b>' +
+              '<p>같은 카드가 <b>2장 이상</b> 모이면 여기에 떠요. 뽑기로 중복을 모아 보세요!</p>' +
+              '<button class="ghost-btn" type="button" data-ecol="1">📖 도감에서 보유 카드 보기</button>' +
+            '</div>') +
+        (maxList.length
+          ? '<p class="enh-sub max">✨ 최대 강화 (+' + ENH_MAX + ') <b>' + fmt(maxList.length) + '</b>종 · 더는 강화할 수 없어요</p>' +
+            '<div class="enh-list">' + maxList.map(maxRowHtml).join('') + '</div>'
+          : '');
+    } else {
+      var rows = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
+        .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id) || a.name.localeCompare(b.name); });
+      panel =
+        '<div class="dis-bulk">' +
+          '<div class="db-main"><b>♻️ 중복 일괄 분해</b>' +
+            '<p>모든 카드를 1장씩만 남기고 <b>중복만 한꺼번에</b> 분해해요. (⚡ 강화 레벨은 그대로 유지)</p></div>' +
+          '<div class="db-nums"><span>중복 <b>' + fmt(dupTotal) + '</b>장</span><span>예상 <b>💎 ' + fmt(dupGems) + '</b></span></div>' +
+          '<button class="solid-btn db-btn" id="disAll" type="button"' + (dupTotal ? '' : ' disabled') + '>' +
+            (dupTotal ? '♻️ 중복 ' + fmt(dupTotal) + '장 일괄 분해 (+💎 ' + fmt(dupGems) + ')' : '분해할 중복이 없어요') +
+          '</button>' +
+        '</div>' +
+        '<p class="enh-sub">보유 카드 <b>' + fmt(ownedKinds) + '</b>종 · 카드 1장을 분해하면 등급별 💎를 받아요</p>' +
+        (rows.length
+          ? '<div class="enh-list">' + rows.map(function (c) {
+              var n = ownedCount(c.id), g = gemsFor(c), lv = enhLevel(c.id);
+              return '<div class="enh-row dis-row ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '">' +
+                thumbHtml(c) +
+                '<div class="enh-main">' +
+                  '<div class="enh-name"><span class="enh-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b>' +
+                    '<i class="enh-x">×' + fmt(n) + '</i>' + (lv ? '<span class="enh-lv">⚡+' + lv + '</span>' : '') + '</div>' +
+                  '<div class="enh-stats"><span>1장당 <b>💎 ' + fmt(g) + '</b></span>' +
+                    (n > 1 ? '<span>중복 ' + fmt(n - 1) + '장 → <b>💎 ' + fmt((n - 1) * g) + '</b></span>' : '<span class="only-one">1장뿐 · 분해 시 도감에서 사라져요</span>') +
+                  '</div>' +
+                '</div>' +
+                (n > 1
+                  ? '<button class="enh-btn dis" type="button" data-dis="' + esc(c.id) + '">♻️ 중복 ' + fmt(n - 1) + '장<br><small>+💎 ' + fmt((n - 1) * g) + '</small></button>'
+                  : '<button class="enh-btn dis single" type="button" data-dis1="' + esc(c.id) + '">♻️ 1장<br><small>+💎 ' + fmt(g) + '</small></button>') +
+              '</div>';
+            }).join('') + '</div>'
+          : '<div class="enh-empty"><b>보유한 카드가 없어요.</b><p>뽑기로 카드를 모으면 여기서 분해할 수 있어요.</p></div>');
+    }
+
+    body.innerHTML =
+      '<div class="enh-top">' + capBarHtml(tot) + '<span class="enh-gems">보유 💎 <b>' + fmt(state.gems || 0) + '</b></span></div>' +
+      tabs + panel;
+
+    $$('[data-etab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.dataset.etab;
+        if (t === enhTab) return;
+        enhTab = t;
+        if (window.Sound) window.Sound.ui('tab');
+        modalBody.scrollTop = 0;
+        refreshModal();
+      });
+    });
+    $$('[data-enh]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!enhanceCard(b.dataset.enh)) return;
+        if (enhTab === 'enhance') refreshEnhance();
+      });
+    });
+    $$('[data-dis]', body).forEach(function (b) {
+      b.addEventListener('click', function () { doDismantleDupesOf(b.dataset.dis); });
+    });
+    $$('[data-dis1]', body).forEach(function (b) {
+      b.addEventListener('click', function () { doDismantleOne(b.dataset.dis1); });
+    });
+    var allBtn = $('#disAll', body);
+    if (allBtn) allBtn.addEventListener('click', doDismantleDupes);
+    var colBtn = $('[data-ecol]', body);
+    if (colBtn) colBtn.addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
+  }
+
+  /** 한 카드의 중복만 분해 (2장 이상일 때 n-1장) */
+  function doDismantleDupesOf(id) {
+    var card = E.BY_ID[id];
+    var own = ownedCount(id);
+    if (!card || own < 2) return;
+    var n = own - 1, g = gemsFor(card) * n;
+    var ok = window.confirm('「' + card.name + '」중복 ' + fmt(n) + '장을 분해할까요?\n· 1장은 그대로 남습니다. (⚡+' + enhLevel(id) + ' 유지)\n· 획득 💎 ' + fmt(g));
+    if (!ok) return;
+    var got = dismantleCards(id, n);
+    if (window.Sound) window.Sound.ui('off');
+    saveState({ immediate: true });
+    logActivity('dismantle', '♻️ ' + card.grade + ' ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 💎 +' + fmt(got),
+      { card: card.name, grade: card.grade, count: n, gems: got, owned: ownedCount(id) });
+    renderStatus();
+    toast('♻️ ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 💎 +' + fmt(got), 'gold');
+    if (currentModal && currentModal.id === 'enhance') refreshEnhance();
+    else if (currentModal && currentModal.id === 'collection') refreshModal();
+  }
+
+  /* ── 🃏 카드 상세 (도감 카드 클릭) ───────────────────────────────────── */
+  var cardDetailId = null;
+  function openCardDetail(id) {
+    if (!id || !E.BY_ID[id] || !ownedCount(id)) return;
+    if (!auth.user) { showGate(); return; }
+    cardDetailId = id;
+    openModal('carddetail', '🃏 카드 상세', renderCardDetail);
+  }
+  function renderCardDetail(body) {
+    var card = cardDetailId ? E.BY_ID[cardDetailId] : null;
+    if (!card || !ownedCount(card.id)) {
+      body.innerHTML = '<p class="empty-note">보유하지 않은 카드예요.</p>';
+      return;
+    }
+    var id = card.id, meta = META[card.grade];
+    var own = ownedCount(id), lv = enhLevel(id);
+    var can = canEnhance(id);
+    var st = Battle.stats(card.grade, own, 1, lv, card);
+    var next = can ? Battle.stats(card.grade, own - 1, 1, lv + 1, card) : null;
+    var isRep = state.representative === id;
+    var hint = (lv >= ENH_MAX)
+      ? '✨ 최대 강화 (+' + ENH_MAX + ')예요! 남은 중복 카드는 <b>♻️ 분해</b>해서 💎로 바꾸는 걸 추천해요.'
+      : (own >= 2
+        ? '⚡ 강화하면 중복 1장을 쓰고 <b>+' + (lv + 1) + '</b>이 돼요. (보유 ×' + own + ' → ×' + (own - 1) + ', 원본 1장은 유지)'
+        : '강화는 <b>같은 카드가 2장 이상</b>일 때만 할 수 있어요. (현재 ×' + own + ')')
+      ;
+
+    body.innerHTML =
+      '<div class="cd ' + gradeClass(card.grade) + '" style="--g:' + meta.color + '">' +
+        '<div class="cd-art" id="cdArt"></div>' +
+        '<div class="cd-info">' +
+          '<p class="cd-grade"><span class="cd-g">' + esc(card.grade) + '</span>' + esc(meta.label || '') + '</p>' +
+          '<h3 class="cd-name">' + esc(card.name) + '</h3>' +
+          '<p class="cd-title">' + esc(card.title || '') + '</p>' +
+          '<div class="cd-chips">' +
+            '<span class="cd-chip">보유 <b>×' + fmt(own) + '</b></span>' +
+            '<span class="cd-chip enh' + (lv >= ENH_MAX ? ' max' : '') + '">' + (lv >= ENH_MAX ? '✨ MAX' : '⚡ 강화') + ' <b>+' + lv + '</b></span>' +
+            '<span class="cd-chip gem">분해 시 <b>💎 ' + fmt(gemsFor(card)) + '</b>/장</span>' +
+            roleBadgeHtml(card) +
+          '</div>' +
+          '<div class="cd-stats">' +
+            statDeltaRow('HP', '❤️', st.hp, next ? next.hp : st.hp) +
+            statDeltaRow('공격', '⚔️', st.atk, next ? next.atk : st.atk) +
+            statDeltaRow('방어', '🛡️', st.def, next ? next.def : st.def) +
+          '</div>' +
+          '<div class="cd-actions">' +
+            '<button class="solid-btn" id="cdEnh" type="button"' + (can ? '' : ' disabled') + '>⚡ 강화하기 (중복 1장 소모)</button>' +
+            '<button class="ghost-btn gold" id="cdDis" type="button">♻️ 1장 분해 (+💎 ' + fmt(gemsFor(card)) + ')</button>' +
+            '<button class="ghost-btn" id="cdRep" type="button">' + (isRep ? '★ 대표 해제' : '★ 대표로 지정') + '</button>' +
+            '<button class="ghost-btn" id="cdBack" type="button">← 도감으로</button>' +
+          '</div>' +
+          '<p class="cd-hint">' + hint + '</p>' +
+        '</div>' +
+      '</div>';
+
+    var artHost = $('#cdArt', body);
+    if (artHost) artHost.appendChild(buildCard(card, { count: own, enhance: lv }));
+    var enhBtn = $('#cdEnh', body);
+    if (enhBtn) enhBtn.addEventListener('click', function () {
+      if (enhanceCard(id)) refreshModal();
+    });
+    var disBtn = $('#cdDis', body);
+    if (disBtn) disBtn.addEventListener('click', function () { doDismantleOne(id); });
+    var repBtn = $('#cdRep', body);
+    if (repBtn) repBtn.addEventListener('click', function () {
+      if (state.representative === id) {
+        state.representative = null;
+        toast('대표 아이템을 자동 선택(최고 등급)으로 되돌렸어요.');
+      } else {
+        state.representative = id;
+        toast('★ ' + card.name + ' — 대표 아이템으로 설정했어요!', 'gold');
+      }
+      logActivity('rep', '★ 대표 아이템을 ' + card.grade + ' ' + card.name + (state.representative ? '으로 변경' : '에서 자동으로 되돌림'),
+        { card: card.name, grade: card.grade });
+      saveState();
+      renderStatus();
+      refreshModal();
+    });
+    var backBtn = $('#cdBack', body);
+    if (backBtn) backBtn.addEventListener('click', function () { openModal('collection', '📖 도감 · 보유 현황', renderCollection); });
   }
 
   /* 기록 · 통계 */
@@ -2094,18 +2596,20 @@
    *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
    *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
    * ================================================================== */
-  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜', mail: '우편' };
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜', mail: '우편', card: '카드' };
   var ACT_KIND_OF = {
     login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
     brag: 'social', reaction: 'social', skin: 'social',
-    mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail'
+    mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail',
+    enhance: 'card', dismantle: 'card'
   };
   var ACT_TYPE_LABEL = {
     login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드',
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
     brag: '자랑', reaction: '리액션', skin: '스킨 변경',
-    mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음'
+    mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음',
+    enhance: '카드 강화', dismantle: '카드 분해'
   };
   var actState = {
     tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
@@ -2264,7 +2768,7 @@
       '<div class="alog-filters">' +
         '<label class="alog-f"><span>유저</span><select id="alogUser"><option value="">전체 유저</option></select></label>' +
         '<label class="alog-f"><span>행동</span><select id="alogKind">' +
-          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['money', '재화'], ['social', '소셜']].map(function (k) {
+          [['all', '전체'], ['pull', '뽑기'], ['battle', '배틀'], ['onecard', '원카드'], ['card', '카드 강화/분해'], ['money', '재화'], ['social', '소셜']].map(function (k) {
             return '<option value="' + k[0] + '"' + (actState.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
           }).join('') +
         '</select></label>' +
@@ -3083,16 +3587,23 @@
 
     function gradeIdx(g) { var i = ORDER.indexOf(g); return i < 0 ? 0 : i; }
 
-    /** 카드 등급 + 보유 중복 수(레벨) → HP · 공격력 · 방어력 */
-    function cardStats(grade, owned, mult) {
+  /** 카드 등급 + 보유 중복 수(레벨) + ⚡ 강화 레벨 + SSS+ 배너 역할 → HP · 공격력 · 방어력
+     *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
+     *  · ⚡ 강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4)
+     *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
+    function cardStats(grade, owned, mult, enh, card) {
       var gi = gradeIdx(grade);
       var lv = Math.max(1, Math.min(10, Math.floor(owned || 1)));   // 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
-      mult = (mult == null) ? 1 : mult;
+      var e = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(enh) || 0)));
+      var role = card ? ssspStatMul(card) : 1;
+      mult = (mult == null ? 1 : mult) * role;
       return {
         level: lv,
-        hp: Math.round((92 + gi * 30) * (1 + 0.07 * (lv - 1)) * mult),
-        atk: Math.round((15 + gi * 6) * (1 + 0.05 * (lv - 1)) * mult),
-        def: Math.round((5 + gi * 2.6) * (1 + 0.04 * (lv - 1)) * mult)
+        enhance: e,
+        role: role,
+        hp: Math.round((92 + gi * 30) * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult),
+        atk: Math.round((15 + gi * 6) * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult),
+        def: Math.round((5 + gi * 2.6) * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult)
       };
     }
 
@@ -3111,12 +3622,12 @@
     function pickedCard() {
       var owned = state.owned || {};
       if (selId && selId !== RENTAL.id && E.BY_ID[selId] && owned[selId]) {
-        return { card: E.BY_ID[selId], grade: E.BY_ID[selId].grade, owned: owned[selId] || 1, rental: false };
+        return { card: E.BY_ID[selId], grade: E.BY_ID[selId].grade, owned: owned[selId] || 1, enhance: enhLevel(selId), rental: false };
       }
       var list = ownedCards();
-      if (!list.length) return { card: RENTAL, grade: 'E', owned: 1, rental: true };
+      if (!list.length) return { card: RENTAL, grade: 'E', owned: 1, enhance: 0, rental: true };
       var c = E.BY_ID[selId] && owned[selId] ? E.BY_ID[selId] : list[0];
-      return { card: c, grade: c.grade, owned: owned[c.id] || 1, rental: false };
+      return { card: c, grade: c.grade, owned: owned[c.id] || 1, enhance: enhLevel(c.id), rental: false };
     }
 
     function foePool(diff) {
@@ -3205,12 +3716,14 @@
           return '<button class="pick-item' + (c.id === selId ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + META[c.grade].color + '">' +
             '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
             '<b class="pick-name">' + esc(c.name) + '</b>' +
-            '<i class="pick-lv">' + c.grade + ' · Lv.' + Math.max(1, Math.min(10, (state.owned[c.id] || 1))) + '</i>' +
+            '<i class="pick-lv">' + c.grade + ' · Lv.' + Math.max(1, Math.min(10, (state.owned[c.id] || 1))) +
+              (enhLevel(c.id) ? ' · ⚡+' + enhLevel(c.id) : '') + '</i>' +
+            roleBadgeHtml(c, 'sm') +
             '</button>';
         }).join('');
       }
 
-      var st0 = cardStats(pickedCard().grade, pickedCard().owned, 1);
+      var st0 = cardStats(pickedCard().grade, pickedCard().owned, 1, pickedCard().enhance, pickedCard().card);
       var diffsHtml = Object.keys(DIFFS).map(function (k) {
         var d = DIFFS[k];
         return '<button class="diff-btn ' + k + '" data-diff="' + k + '" type="button">' +
@@ -3248,6 +3761,7 @@
           '<div class="bt-stat-line" id="btStatLine">' +
             '<span>⚔️ 공격 <b>' + st0.atk + '</b></span><span>🛡️ 방어 <b>' + st0.def + '</b></span><span>❤️ HP <b>' + st0.hp + '</b></span>' +
             '<span>🎚️ Lv.<b>' + st0.level + '</b></span>' +
+            (st0.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st0.enhance + '</b></span>' : '') +
           '</div>' +
           '<p class="bt-pick-sub">난이도 선택 <span>이기면 즉시 보석 지급</span></p>' +
           '<div class="diff-grid">' + diffsHtml + '</div>' +
@@ -3268,11 +3782,12 @@
           selId = b.dataset.pick;
           qa('[data-pick]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
           var pc = pickedCard();
-          var st = cardStats(pc.grade, pc.owned, 1);
+          var st = cardStats(pc.grade, pc.owned, 1, pc.enhance, pc.card);
           var line = q('#btStatLine');
           if (line) line.innerHTML =
             '<span>⚔️ 공격 <b>' + st.atk + '</b></span><span>🛡️ 방어 <b>' + st.def + '</b></span><span>❤️ HP <b>' + st.hp + '</b></span>' +
-            '<span>🎚️ Lv.<b>' + st.level + '</b></span>';
+            '<span>🎚️ Lv.<b>' + st.level + '</b></span>' +
+            (st.enhance ? '<span class="bt-enh-line">⚡ 강화 <b>+' + st.enhance + '</b></span>' : '');
         });
       });
       var goGacha = q('#btnGoGacha');
@@ -3286,9 +3801,9 @@
     function startBattle(diffKey) {
       var d = DIFFS[diffKey] || DIFFS.easy;
       var mine = pickedCard();
-      var ms = cardStats(mine.grade, mine.owned, 1);
+      var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, 1);
+      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard);
       var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
       var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
@@ -3297,7 +3812,7 @@
         over: false,
         busy: false,
         round: 1,
-        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental },
+        me: { card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance, hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental },
         foe: { card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def, charging: false, wall: false, wallCd: 1, frenzyStage: 0 }
       };
       renderArena();
@@ -3336,7 +3851,7 @@
             '<div class="bt-info">' +
               '<div class="bt-name"><b>' + esc(S.me.name) + '</b>' +
                 '<span class="bt-grade ' + gradeClass(S.me.grade) + '" style="--g:' + META[S.me.grade].color + '">' + esc(S.me.grade) + '</span>' +
-                '<em class="bt-lv">Lv.' + S.me.level + (S.me.rental ? ' · 대여' : '') + '</em></div>' +
+                '<em class="bt-lv">Lv.' + S.me.level + (S.me.enhance ? ' · ⚡+' + S.me.enhance : '') + (S.me.rental ? ' · 대여' : '') + '</em></div>' +
               '<div class="bt-hpbar"><i id="btMeHp"></i></div>' +
               '<div class="bt-hptxt" id="btMeHpTxt"></div>' +
               '<div class="bt-spbar"><i id="btMeSp"></i><span id="btMeSpTxt">기 0%</span></div>' +
@@ -4800,6 +5315,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '📦 200장 제한 · ⚡ 동일 카드 강화 · ♻️ 카드 분해',
+      items: [
+        { title: '📦 보유 카드 200장 상한', text: '보유 카드 총 장수(중복 포함) 📦 N / 200 카운터 추가 · 180장부터 주황색 경고, 200장이면 빨간색 · 200장 이상이면 1회/10회 뽑기를 막고 「📦 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.」 안내 + [⚡ 카드 강화·♻️ 분해] / [📖 도감 열기] 바로가기' },
+        { title: '⚡ 카드 강화 (+10 최대) — 똑같은 카드로만!', text: '같은 카드가 2장 이상이면 중복 1장을 소모해 +1 강화(원본 1장 유지 · 최대 +10, +10은 ✨ MAX 배지로 더 이상 강화 불가) · 상단 [⚡ 강화] 전용 버튼(강화 가능한 카드 수 배지)+도감 카드 상세에서 한 번에 강화 · HP/공격/방어 변화 미리보기 · 카드 배지 ⚡+N 표시' },
+        { title: '⚔️ 강화 → 카드 배틀 연동', text: '강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4) · 중복 보유 Lv 보너스와 합산돼서 같은 카드를 모아 강화할수록 ⚡ 어려움 보스를 깰 수 있어요' },
+        { title: '⚖️ SSS+ 성능 차등', text: '한정 픽업 SSS+ 와 상시 SSS+ 「북부대공의 반려늑대」 = 100% 동급 최강 · 픽뚫 SSS+ (「유리구두의 공주」 · sssp_off_01~06) = HP·공격·방어 75% (확실히 약함) — 카드 상세·강화·배틀 카드 선택에 「상시」 / 「픽뚫 · 스탯 -25%」 배지 표시' },
+        { title: '♻️ 카드 분해 → 💎 보석', text: '도감/카드 상세에서 1장 분해(1장뿐인 카드도 경고 후 가능) · ♻️ 중복 일괄 분해(모든 카드를 1장씩만 남기고 중복만 · 예상 💎 미리보기 + 확인) · 등급별 E 2 / D 4 / C 7 / B 10 / A 15 / S 25 / SS 45 / SSS 80 / SSS+ 150💎' }
+      ]
+    },
+    {
+      tag: '이전 업데이트',
       title: '📬 우편함 & 관리자 선물/메시지 발송 · 실시간 도착 알림 창',
       items: [
         { title: '📬 우편함 & 관리자 선물/메시지 발송 · 실시간 도착 알림 창', text: '상단 📬 우편함 버튼(안 읽음/미수령 우편 N 배지) · 우편 목록(제목·보낸이·날짜·🎁 선물 미수령 / 💌 안 읽음 / ✓ 확인 완료) · 본문과 첨부 선물(🎫 픽업 · 🌌 상시 · 💎 보석) 확인 후 🎁 선물 받기 · 📥 전체 받기 / 모두 읽음 · 받은 즉시 지급 + 활동 로그 기록' },
@@ -5675,6 +6201,12 @@
     if (usersLogBtn) usersLogBtn.addEventListener('click', function () { openUserLog(); });
     var mailBtn = $('#btnMail');
     if (mailBtn) mailBtn.addEventListener('click', function () { openMailbox(); });
+    var enhBtn = $('#btnEnhance');
+    if (enhBtn) enhBtn.addEventListener('click', function () { openEnhance('enhance'); });
+    var enhWide = $('#btnEnhanceWide');
+    if (enhWide) enhWide.addEventListener('click', function () { openEnhance('enhance'); });
+    var capBtn = $('#btnCapEnhance');
+    if (capBtn) capBtn.addEventListener('click', function () { openEnhance('enhance'); });
     var patchEditBtn = $('#btnPatchEdit');
     if (patchEditBtn) patchEditBtn.addEventListener('click', function () { openAdmin('patchnotes'); });
     $('#btnExchange').addEventListener('click', function () {
@@ -5776,6 +6308,25 @@
     activity: function () { return actState; },
     log: function (type, summary, detail) { logActivity(type, summary, detail); return true; },
     showResults: function (list) { if (list && list.length) showResults(list); },
+    /* 📦⚡♻️ 검증용 — 보유 카드 / 강화 / 분해 */
+    ownedTotal: function () { return ownedTotal(); },
+    cap: function () { return CARD_CAP; },
+    enhances: function () { return state.enhances || {}; },
+    enhLevel: function (id) { return enhLevel(id); },
+    enhanceable: function () { return enhanceableList().map(function (c) { return c.id; }); },
+    openEnhance: function (tab) { openEnhance(tab); },
+    cardDetail: function (id) { openCardDetail(id); },
+    capBlock: function () { showCardCapModal(); },
+    seedOwned: function (map, enh) {
+      state.owned = {};
+      Object.keys(map || {}).forEach(function (k) { if (E.BY_ID[k]) state.owned[k] = Math.max(0, Math.floor(Number(map[k]) || 0)); });
+      state.enhances = {};
+      Object.keys(enh || {}).forEach(function (k) { if (state.owned[k]) state.enhances[k] = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(enh[k]) || 0))); });
+      state.representative = null;
+      saveState({ immediate: true });
+      renderStatus();
+      return ownedTotal();
+    },
     fakeResults: function (grades) {
       var out = [];
       (grades || []).forEach(function (g, i) {
@@ -5968,6 +6519,12 @@
       title: '📬 우편함 — 선물 & 메시지',
       html: '새 <b>선물(🎫 픽업 · 🌌 상시 · 💎 보석)</b>이나 <b>메시지</b>가 도착하면 화면에 <b>알림 창</b>이 떠요.<br>' +
             '상단 <b>📬 우편함</b>에서 <b>🎁 선물 받기</b> · <b>📥 전체 받기</b>로 한 번에 받을 수 있어요!'
+    },
+    {
+      sel: '#btnEnhance',
+      title: '⚡ 카드 강화 · ♻️ 카드 분해',
+      html: '<b>같은 카드가 2장 이상</b>이면 중복 1장을 써서 <b>+1 강화</b>(최대 +' + ENH_MAX + ') — 강화 +1당 <b>HP +14% · 공격 +11% · 방어 +9%</b>로 ⚡ 어려움 보스를 노려요.<br>' +
+            '남는 중복은 <b>♻️ 분해</b>해서 등급별 <b>💎 보석</b>으로! 보유 카드는 <b>📦 200장</b>까지라, 가득 차면 강화·분해로 자리를 비워 주세요.'
     },
     {
       sel: '#btnPull10',
