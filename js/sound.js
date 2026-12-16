@@ -777,7 +777,7 @@
     this.t0 = ctx.currentTime;
     this.bar = 0;
     this.nextAt = 600;                      // 0.6초 뒤 첫 마디
-    this.level = 1;                         // 덕킹 레벨 (1 = 정상)
+    this.level = MAIN_GAIN;                 // 현재 게인 (덕킹 시 MAIN_DUCK_GAIN)
     this.gainNode = gainNode(0);
     this.lp = bq('lowpass', 1700, 0.55);        // 뾰족한 고음을 깎아 따뜻하게
     this.gainNode.connect(this.lp);
@@ -835,6 +835,7 @@
       var g = mainBgm.gainNode.gain;
       g.setValueAtTime(0.0001, ctx.currentTime);
       g.linearRampToValueAtTime(mainDuck ? MAIN_DUCK_GAIN : MAIN_GAIN, ctx.currentTime + 3.6);   // 아주 천천히, 들릴 듯 말 듯하게
+      mainBgm.level = mainDuck ? MAIN_DUCK_GAIN : MAIN_GAIN;
     } catch (e) { mainBgm = null; }
     return mainBgm;
   }
