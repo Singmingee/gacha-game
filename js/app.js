@@ -388,6 +388,7 @@
     '<div class="fx-rings"><i></i><i></i><i></i></div>' +
     '<div class="fx-beam"></div>' +
     '<div class="fx-core"><span></span></div>' +
+    '<div class="fx-stamp"><span></span></div>' +
     '<div class="fx-flash"></div>';
 
   var Summon = (function () {
@@ -492,6 +493,9 @@
       wrap.setAttribute('aria-hidden', 'false');
       wrap.classList.remove('skip');
       wrap.style.setProperty('--sc', color);
+      var stamp = $('.fx-stamp', wrap);
+      if (stamp) stamp.querySelector('span').textContent = grade;
+      wrap.classList.toggle('show-stamp', rank(grade) >= rank('S'));
       $('#summonCaption').textContent = opts.label || (opts.count > 1 ? opts.count + '회 소환 중…' : '소환 중…');
       document.body.style.overflow = 'hidden';
 

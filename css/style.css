@@ -434,6 +434,20 @@ img { display: block; max-width: 100%; }
   background: radial-gradient(circle, rgba(255,255,255,.95), transparent 60%);
   animation: pulse 1s ease-in-out infinite;
 }
+.fx-stamp { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+.summon.show-stamp .fx-stamp { opacity: 1; }
+.summon.show-stamp .fx-stamp span {
+  font-family: var(--font-disp); font-weight: 700; font-size: clamp(58px, 13vw, 140px); letter-spacing: .08em;
+  color: #fff; line-height: 1;
+  text-shadow: 0 0 22px var(--sc, #ff6fb5), 0 0 60px var(--sc, #ff6fb5), 0 0 120px var(--sc, #ff6fb5);
+  animation: stampIn 1.05s cubic-bezier(.2,1,.3,1) .8s both;
+}
+@keyframes stampIn {
+  0% { opacity: 0; transform: scale(2.8); filter: blur(16px); }
+  50% { opacity: 1; transform: scale(1); filter: blur(0); }
+  78% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.14); }
+}
 .fx-flash {
   position: absolute; inset: 0; background: #fff; opacity: 0;
   animation: flash 1.9s ease-out forwards;
@@ -669,7 +683,7 @@ img { display: block; max-width: 100%; }
   body { font-size: 14.5px; }
   .layout { padding: 8px 20px 56px; }
   .hero { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); gap: 16px; padding: 18px; }
-  .hero-art { width: 168px; }
+  .hero-art { width: 188px; }
   .hero-title { font-size: 42px; }
   .hero-facts { gap: 12px; margin-top: 14px; }
   .hero-facts b { font-size: 18px; }
