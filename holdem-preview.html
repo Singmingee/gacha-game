@@ -48,6 +48,10 @@
   </div>
 </div>
 <div id="errbox"></div>
+<div style="position:fixed;right:10px;top:10px;z-index:999;display:flex;gap:6px">
+  <button id="pvWin" type="button" style="font:11px/1 sans-serif;padding:6px 10px;border-radius:8px;border:1px solid #4a7;background:#12341f;color:#bdf">🧪 우승 결과</button>
+  <button id="pvLose" type="button" style="font:11px/1 sans-serif;padding:6px 10px;border-radius:8px;border:1px solid #a55;background:#341414;color:#fbb">🧪 패배 결과</button>
+</div>
 <script src="https://raw.githubusercontent.com/Singmingee/gacha-game/a3b4f9685ba8d65df6a746863a96ab11b4e0453d/js/holdem.js"></script>
 <script>
 (function () {
@@ -73,6 +77,18 @@
     log: function (type, summary) { console.log('[log]', type, summary); }
   };
   window.GachaHoldem.mount(document.getElementById('earnPanel'), bridge);
+
+  function fakeResult(win) {
+    var sim = window.GachaHoldem._engine._sim;
+    sim.startMatch({ id: 'classic', emoji: '🎲', name: '클래식 테이블', sub: '', players: 6, stack: 1000, sb: 10, bb: 20, hands: 10, reward: 50 });
+    var T = sim.T();
+    var vals = win ? [4180, 520, 480, 400, 300, 120] : [260, 2100, 1500, 1100, 900, 140];
+    T.seats.forEach(function (s, i) { s.chips = vals[i]; });
+    T.handNo = win ? 10 : 4;
+    sim.endMatch(win ? 'hands' : 'bust');
+  }
+  document.getElementById('pvWin').addEventListener('click', function () { fakeResult(true); });
+  document.getElementById('pvLose').addEventListener('click', function () { fakeResult(false); });
 })();
 </script>
 </body>

@@ -1328,7 +1328,8 @@
         startHand: startHand,
         actFold: actFold, actCheckCall: actCheckCall, actRaise: actRaise,
         step: step, buildPots: buildPots, T: function () { return M.T; },
-        minRaiseTo: minRaiseTo, toCallOf: toCallOf, goLobby: goLobby
+        minRaiseTo: minRaiseTo, toCallOf: toCallOf, goLobby: goLobby,
+        endMatch: endMatch, showdown: showdown
       },
       parse: function (str) {
         /* 'A♠' · 'AS' · '10h' 어느 표기도 허용 */
