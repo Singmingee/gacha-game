@@ -304,6 +304,10 @@
   }
   function gems() { return M.bridge && M.bridge.gems ? M.bridge.gems() : 0; }
   function addGems(n) { if (M.bridge && M.bridge.addGems) M.bridge.addGems(n); }
+  /* ⚔️🃏 전적 — app.js 브리지 (직전 판 · 통산 승패) */
+  function recordPlayResult(info) { if (M.bridge && M.bridge.recordResult) M.bridge.recordResult('onecard', info); }
+  function playStatHtml() { return (M.bridge && M.bridge.statsHtml) ? M.bridge.statsHtml('onecard') : ''; }
+  function modeLabel(online, players) { return (online ? '온라인 ' : 'AI ') + Math.max(2, players || 2) + '인전'; }
   function nick() {
     if (onlineNick()) return onlineNick();
     if (M.bridge && M.bridge.nick) return M.bridge.nick() || '플레이어';
@@ -405,19 +409,27 @@
       gLog(g, '게임 종료');
     }
     if (window.Sound) window.Sound.uno.result(winner != null && !!g.players[winner].human);
+    var w = winner != null ? g.players[winner] : null;
+    var meWin = !!(w && w.human);
+    var myReward = meWin ? rewardFor(g.players.length) : 0;
     if (window.GachaLog) {
-      var w = winner != null ? g.players[winner] : null;
-      var myReward = (w && w.human) ? rewardFor(g.players.length) : 0;
       var me = g.players[0] || {};
       window.GachaLog('onecard',
         '🃏 원카드 ' + g.players.length + '인 ' + (g.online ? '온라인' : 'AI') + ' · ' +
-          (w ? ((w.human ? '나' : w.name) + ' 승리') : '무승부') + (myReward ? ' · 💎 +' + myReward : ''),
+          (meWin ? '🏆 나 승리' : (w ? '💀 패배 (' + w.name + ' 승리)' : '🤝 무승부')) +
+          (myReward ? ' · 💎 +' + myReward : ''),
         {
           mode: g.online ? 'online' : 'ai', players: g.players.length,
+          modeLabel: modeLabel(g.online, g.players.length),
           code: g.online ? ((net() && net().code) || '') : '',
-          won: !!(w && w.human), winner: w ? (w.human ? '나' : w.name) : null,
+          won: meWin, winner: w ? (w.human ? '나' : w.name) : null,
           gems: myReward, skin: me.skin || ''
         });
+    }
+    /* 전적: 한 판당 1번만 기록 (승리·패배 모두) */
+    if (!g.statDone) {
+      g.statDone = true;
+      recordPlayResult({ win: meWin, mode: modeLabel(g.online, g.players.length), reward: myReward });
     }
   }
   function gCanPlay(g, card) {
@@ -730,6 +742,7 @@
         '<p>한 장 남기 전에 <b>원카드!</b> · 손패를 모두 내면 승리! 승리하면 <b>💎 보석</b>이 즉시 들어옵니다.</p></div>' +
         gemsBadge() +
       '</div>' +
+      (playStatHtml() ? '<div class="ocg-playstat">' + playStatHtml() + '</div>' : '') +
       bgBarHTML() +
 
       '<div class="ocg-box">' +
@@ -1932,6 +1945,11 @@
   }
   function onGuestState(st) {
     var n = net();
+    if (st.status === 'over' && n.statGid !== st.gid) {
+      n.statGid = st.gid;
+      var myWin = st.winner === n.myIndex;
+      recordPlayResult({ win: myWin, mode: modeLabel(true, (st.players || []).length), reward: myWin ? rewardFor((st.players || []).length) : 0 });
+    }
     if (st.status === 'over' && st.winner === n.myIndex && !n.awardedGid) {
       n.awardedGid = st.gid;
       var rw = rewardFor((st.players || []).length);

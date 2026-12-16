@@ -2377,3 +2377,206 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
   .alog-urow { grid-template-columns: 34px 1fr; }
   .alog-ustat, .alog-urep { grid-column: 2; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   📬 우편함 — 상단 배지 · 도착 알림 창 · 우편함 모달 · 관리자 발송
+   ====================================================================== */
+.nav-dot.mail {
+  background: linear-gradient(135deg, #ffd166, #ff9a3c);
+  color: #3a2400;
+  box-shadow: 0 0 10px rgba(255, 209, 102, .9);
+}
+.nav-btn.mail.has-mail span { animation: mailShake 1.6s ease-in-out infinite; }
+@keyframes mailShake {
+  0%, 86%, 100% { transform: rotate(0deg); }
+  90% { transform: rotate(-9deg); }
+  94% { transform: rotate(9deg); }
+}
+
+/* ── 🔔 도착 알림 창 (플로팅 카드) ── */
+.mail-notif {
+  position: fixed; left: 50%; top: 14px; z-index: 125;
+  width: min(540px, calc(100vw - 24px));
+  transform: translate(-50%, -16px); opacity: 0; pointer-events: none;
+  transition: opacity .26s ease, transform .26s cubic-bezier(.2,.9,.3,1.2);
+}
+.mail-notif[hidden] { display: none; }
+.mail-notif.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.mn-card {
+  position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 12px;
+  padding: 14px 15px; border-radius: 16px;
+  background: linear-gradient(160deg, rgba(28, 33, 62, .97), rgba(12, 15, 30, .97));
+  border: 1px solid var(--line-2);
+  box-shadow: 0 26px 60px -22px #000, 0 0 0 1px rgba(255,255,255,.03) inset;
+  overflow: hidden;
+}
+.mn-card.gift { border-color: rgba(255, 209, 102, .72); box-shadow: 0 26px 60px -22px #000, 0 0 34px -8px rgba(255,209,102,.55); }
+.mn-card::before {
+  content: ''; position: absolute; inset: -40% -10% auto; height: 130%;
+  background: radial-gradient(60% 60% at 30% 0%, rgba(255,111,181,.22), transparent 70%);
+  pointer-events: none;
+}
+.mn-card.gift::before { background: radial-gradient(60% 60% at 30% 0%, rgba(255,209,102,.3), transparent 70%); }
+.mn-ico { font-size: 26px; line-height: 1; display: grid; place-items: center; }
+.mn-body { min-width: 0; }
+.mn-kicker {
+  margin: 0 0 2px; font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .1em;
+  text-transform: uppercase; color: #9aa3c7;
+}
+.mn-kicker .mn-more { font-style: normal; margin-left: 6px; color: #ffd166; letter-spacing: 0; }
+.mn-title { display: block; font-size: 14.5px; line-height: 1.35; color: #fff; }
+.mn-sub {
+  margin: 4px 0 0; font-size: 12.5px; color: #cdd4f5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mn-gifts { margin: 7px 0 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.mn-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }
+.mn-actions .solid-btn, .mn-actions .ghost-btn { padding: 8px 13px; font-size: 12px; border-radius: 10px; }
+@media (max-width: 520px) {
+  .mn-card { grid-template-columns: 34px 1fr; padding: 12px; }
+  .mn-ico { font-size: 22px; }
+  .mn-actions .solid-btn, .mn-actions .ghost-btn { flex: 1; }
+}
+
+/* ── 우편함 모달 ── */
+.mail-head {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(140deg, rgba(255,209,102,.1), rgba(139,125,255,.08));
+}
+.mail-hinfo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mail-hinfo b { font-size: 14px; }
+.mail-hinfo span { font-size: 11.5px; color: var(--muted); }
+.mail-hinfo span b { font-size: 11.5px; color: #ffd166; font-family: var(--font-disp); }
+.mail-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.mail-actions .ghost-btn.owner { border-color: rgba(255,209,102,.5); color: #ffeab0; }
+.mail-owner-note { margin: 10px 0 0; font-size: 11px; color: var(--dim); }
+.mail-owner-note b { color: #ffd166; }
+
+.mail-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.mail-item {
+  border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,.03);
+  overflow: hidden;
+}
+.mail-item.is-gift { border-color: rgba(255,209,102,.34); background: rgba(255,209,102,.05); }
+.mail-item.is-open { border-color: rgba(158,178,255,.5); background: rgba(139,125,255,.08); }
+.mail-sum {
+  width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center;
+  padding: 11px 12px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.mail-sum:hover { background: rgba(255,255,255,.04); }
+.mi-ico { font-size: 19px; line-height: 1; display: grid; place-items: center; }
+.mi-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mi-title {
+  font-size: 13px; font-weight: 700; color: #fff;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mi-meta { font-style: normal; font-size: 10.5px; color: var(--dim); }
+.mi-state {
+  font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+}
+.mi-state.gift { color: #ffd166; border-color: rgba(255,209,102,.55); background: rgba(255,209,102,.12); }
+.mi-state.new { color: #ff9dc0; border-color: rgba(255,111,181,.5); background: rgba(255,111,181,.12); }
+.mi-state.done { color: #7fe3c4; border-color: rgba(92,225,185,.4); background: rgba(92,225,185,.1); }
+
+.mail-detail {
+  padding: 4px 14px 13px; border-top: 1px dashed var(--line-2);
+  display: flex; flex-direction: column; gap: 9px;
+}
+.md-body {
+  margin: 8px 0 0; font-size: 12.8px; line-height: 1.68; color: #e5e9ff;
+  white-space: pre-wrap; word-break: break-word;
+}
+.md-gifts, .mn-gifts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.mg-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid var(--line-2); background: rgba(255,255,255,.05); color: #e7ebff;
+}
+.mg-chip b { font-family: var(--font-disp); font-size: 12px; color: #fff; }
+.mg-chip.tickets { border-color: rgba(255,209,102,.5); background: rgba(255,209,102,.12); color: #ffeab0; }
+.mg-chip.stdTickets { border-color: rgba(139,125,255,.5); background: rgba(139,125,255,.14); color: #d8d0ff; }
+.mg-chip.gems { border-color: rgba(92,225,185,.45); background: rgba(92,225,185,.12); color: #c6fff0; }
+.md-nogift { margin: 0; font-size: 11.5px; color: var(--dim); }
+.md-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.md-done { font-size: 11.5px; color: var(--ok); font-weight: 600; }
+.md-date { margin-left: auto; font-family: var(--font-disp); font-size: 11px; color: var(--dim); }
+
+.mail-empty {
+  margin: 18px 0; padding: 30px 16px; border-radius: 16px; text-align: center;
+  border: 1px dashed var(--line-2); display: flex; flex-direction: column; gap: 5px; align-items: center;
+}
+.mail-empty span { font-size: 32px; }
+.mail-empty b { font-size: 13.5px; }
+.mail-empty i { font-style: normal; font-size: 11.5px; color: var(--dim); }
+
+/* ── ✉️ 관리자 우편 보내기 ── */
+.mail-form { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+.mf-label { font-size: 11.5px; font-weight: 700; color: #cfd5f5; margin-top: 2px; }
+.mf-targets { display: flex; gap: 7px; flex-wrap: wrap; }
+.mf-tab {
+  padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.04); color: #cfd5f5; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.mf-tab.is-on { border-color: #ffd166; background: rgba(255,209,102,.16); color: #ffeab0; }
+.mf-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.mf-field[hidden] { display: none; }
+.mf-field input, .mf-field textarea, .mf-gifts input {
+  width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(5,7,16,.7); color: #fff; font-family: inherit; font-size: 13px; outline: 0;
+}
+.mf-field textarea { resize: vertical; min-height: 76px; line-height: 1.55; }
+.mf-field input:focus, .mf-field textarea:focus, .mf-gifts input:focus { border-color: #b3a7ff; }
+.mf-gifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mf-gifts label { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.mf-gifts input { font-family: var(--font-disp); font-size: 14px; }
+.mf-send { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.mf-msg { font-size: 11.5px; color: var(--muted); }
+.mf-msg.ok { color: var(--ok); }
+.mf-msg.err { color: #ffb2bd; }
+
+.mail-sentlist { display: flex; flex-direction: column; gap: 6px; }
+.ms-row {
+  display: grid; grid-template-columns: 24px 1fr auto; gap: 9px; align-items: center;
+  padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid var(--line);
+}
+.ms-ico { font-size: 15px; }
+.ms-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-main b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-main i { font-style: normal; font-size: 10.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-row .ghost-btn { padding: 5px 9px; border-radius: 8px; font-size: 11px; }
+
+/* 활동 로그 — 우편 종류 */
+.alog-kb.mail { color: #ffeab0; border-color: rgba(255, 209, 102, .45); background: rgba(255, 209, 102, .12); }
+
+@media (max-width: 720px) {
+  .mf-gifts { grid-template-columns: 1fr; }
+  .mail-head { flex-direction: column; align-items: stretch; }
+  .mail-actions .solid-btn, .mail-actions .ghost-btn { flex: 1 1 auto; }
+  .mail-sum { grid-template-columns: 26px 1fr; }
+  .mi-state { grid-column: 2; justify-self: start; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ⚔️🃏 전적 배지 — 로비의 “직전 판 전적 · 통산 승패”
+   ====================================================================== */
+.play-stat {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 10px 0 2px; padding: 9px 12px; border-radius: 11px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .035);
+  font-size: 11.5px; color: var(--muted);
+}
+.play-stat.win { border-color: rgba(92, 225, 185, .38); background: rgba(92, 225, 185, .07); }
+.play-stat.lose { border-color: rgba(255, 107, 129, .34); background: rgba(255, 107, 129, .06); }
+.ps-last b { color: #eef1ff; font-weight: 700; }
+.ps-last i.ps-when { font-style: normal; font-size: 10.5px; color: var(--dim); margin-left: 4px; }
+.ps-total { margin-left: auto; font-family: var(--font-disp); font-size: 12px; color: #cfd5f5; }
+.ps-total b { font-size: 13.5px; }
+.ps-total b.w { color: #7fe3c4; }
+.ps-total b.l { color: #ff9db4; }
+.ocg-playstat { margin: 0 0 10px; }
+@media (max-width: 520px) {
+  .play-stat { font-size: 11px; }
+  .ps-total { margin-left: 0; }
+}

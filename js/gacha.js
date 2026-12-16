@@ -155,6 +155,11 @@
       history: [],             // 최근 뽑기 기록 (최대 400)
       representative: null,    // 대표(최고) 자랑 아이템 카드 id — null 이면 자동으로 최고 등급 보유 카드
       redeemedCodes: {},       // 사용한 충전 코드 { CODE: { t, tickets, gems } }
+      readMails: {},           // 📬 우편함 — 읽은 우편 { mailId: true }
+      claimedMails: {},        // 📬 우편함 — 선물을 받은 우편 { mailId: true }
+      seenMailNotifs: {},      // 📬 우편함 — 도착 알림을 이미 띄운 우편 { mailId: true } (중복 알림 방지)
+      battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
+      onecardStats: { wins: 0, losses: 0, last: null },  // 🃏 원카드 전적 (last: { win, mode, reward, ts })
       charges: 0,              // 무료 충전 횟수
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
         sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0,
@@ -188,6 +193,23 @@
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
     if (typeof state.representative !== 'string' || !BY_ID[state.representative] || !state.owned[state.representative]) state.representative = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
+    ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
+      if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
+    });
+    ['battleStats', 'onecardStats'].forEach(function (k) {
+      var s = state[k];
+      if (!s || typeof s !== 'object' || Array.isArray(s)) s = state[k] = { wins: 0, losses: 0, last: null };
+      if (typeof s.wins !== 'number' || !isFinite(s.wins) || s.wins < 0) s.wins = 0;
+      if (typeof s.losses !== 'number' || !isFinite(s.losses) || s.losses < 0) s.losses = 0;
+      s.wins = Math.floor(s.wins); s.losses = Math.floor(s.losses);
+      if (!s.last || typeof s.last !== 'object' || Array.isArray(s.last)) s.last = null;
+      else s.last = {
+        win: !!s.last.win,
+        mode: String(s.last.mode == null ? '' : s.last.mode).slice(0, 24),
+        reward: Math.max(0, Math.floor(Number(s.last.reward) || 0)),
+        ts: Number(s.last.ts) || 0
+      };
+    });
     if (!state.agg || typeof state.agg !== 'object') {
       var a = { sssPlus: 0, cycleSum: 0, fiftyAttempts: 0, fiftyWins: 0, offrate: 0, guaranteed: 0, pity: 0, best: 0, worst: 0 };
       (state.sssPlus || []).forEach(function (e) {

@@ -112,8 +112,9 @@
     { id: 'sssp_off_05', name: '정은이와 키스권', title: '유효기간 2099.07.20까지', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_05.jpg' },
     { id: 'sssp_off_06', name: '푸히히 아따따', title: '에베베베 피히', grade: 'SSS+', featured: false, offBanner: true, img: 'assets/cards/sssp_off_06.jpg', fit: 'contain' },
 
-    /* SSS · 1장 */
+    /* SSS · 2장 */
     { id: 'sss_01', name: '황태자 전하', title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },
+    { id: 'sss_06', name: '사륜안 만화경', title: '눈을 마주치면 끝나는 무한 환술', grade: 'SSS', featured: false, img: 'assets/cards/sss_06.jpg', fit: 'contain' },
 
     /* SS · 76장 */
     { id: 'a_06', name: '드럼스틱 준비 운동', title: '체육 시간의 시작', grade: 'SS', featured: false, img: 'assets/cards/a_06.jpg', fit: 'contain' },

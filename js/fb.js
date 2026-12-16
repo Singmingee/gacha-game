@@ -6,6 +6,7 @@
  *    /gacha/users/{id}                회원 계정 + 진행도(state) + friends
  *    /gacha/friendRequests/{to}/{from} 친구 요청 (보낸 사람 → 받는 사람)
  *    /gacha/brags/{key}               뽑기 자랑 피드 (좋아요/부러워요 포함)
+ *    /gacha/mails/{mailId}            📬 우편함 — 관리자 전체/개별 선물·메시지
  *
  *  REST API 만 사용하므로 SDK 없이 정적 페이지에서 바로 동작합니다.
  * ========================================================================== */
@@ -128,6 +129,12 @@
     return del('/brags/' + enc(key) + '/' + enc(type) + '/' + enc(uid));
   }
 
+  /* ── mails (📬 우편함 — 관리자 전체/개별 선물·메시지) ── */
+  function loadMails() { return get('/mails'); }
+  function loadMail(id) { return get('/mails/' + enc(id)); }
+  function saveMail(id, rec) { return put('/mails/' + enc(id), rec); }
+  function deleteMail(id) { return del('/mails/' + enc(id)); }
+
   /* ── customCards (관리자 새 카드 추가) ── */
   function loadCustomCards() { return get('/customCards'); }
   function saveCustomCard(id, rec) { return put('/customCards/' + enc(id), rec); }
@@ -150,6 +157,7 @@
     loadBrags: loadBrags, addBrag: addBrag, removeBrag: removeBrag,
     setReaction: setReaction, clearReaction: clearReaction,
     loadCodes: loadCodes, loadCode: loadCode, saveCode: saveCode, patchCode: patchCode, deleteCode: deleteCode,
+    loadMails: loadMails, loadMail: loadMail, saveMail: saveMail, deleteMail: deleteMail,
     loadCustomCards: loadCustomCards, saveCustomCard: saveCustomCard, deleteCustomCard: deleteCustomCard
   };
 })();

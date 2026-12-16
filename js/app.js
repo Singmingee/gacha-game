@@ -2094,16 +2094,18 @@
    *  · Singmingee 계정 전용 대시보드 (상단 📜 유저 로그)
    *  · 로그인한 실사용자의 행동만 기록 (비로그인·디버그 훅은 쓰지 않음)
    * ================================================================== */
-  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜' };
+  var ACT_KIND_LABEL = { pull: '뽑기', battle: '배틀', onecard: '원카드', money: '재화', social: '소셜', mail: '우편' };
   var ACT_KIND_OF = {
     login: 'social', signup: 'social', logout: 'social', pull: 'pull', battle: 'battle', onecard: 'onecard',
     exchange: 'money', redeem: 'money', freeCharge: 'money', rep: 'social', friend: 'social',
-    brag: 'social', reaction: 'social', skin: 'social'
+    brag: 'social', reaction: 'social', skin: 'social',
+    mailClaim: 'mail', mailSend: 'mail', mailOpen: 'mail'
   };
   var ACT_TYPE_LABEL = {
     login: '로그인', signup: '회원가입', logout: '로그아웃', pull: '뽑기', battle: '카드 배틀', onecard: '원카드',
     exchange: '티켓 교환', redeem: '충전 코드', freeCharge: '무료 충전', rep: '대표 변경', friend: '친구',
-    brag: '자랑', reaction: '리액션', skin: '스킨 변경'
+    brag: '자랑', reaction: '리액션', skin: '스킨 변경',
+    mailClaim: '우편 선물', mailSend: '우편 발송', mailOpen: '우편 읽음'
   };
   var actState = {
     tab: 'timeline', uid: '', kind: 'all', q: '', logs: null, users: null,
@@ -3233,6 +3235,7 @@
             '</ol>' +
           '</div>' +
           '<div class="bt-pick-gems">보유 💎 <b>' + gems + '</b></div>' +
+          playStatHtml('battle') +
           (list.length
             ? '<p class="bt-pick-sub">내 카드 선택 <span>(' + list.length + '종 보유)</span></p>' +
               '<div class="pick-grid">' + gridHtml + '</div>'
@@ -3610,6 +3613,7 @@
       if (window.Sound) window.Sound.battle.win();
       logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 💎 +' + fmt(reward) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
         { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, rounds: S.round, foe: S.foe.name });
+      recordPlayResult('battle', { win: true, mode: PLAY_MODE_LABEL[S.diff.key] || S.diff.key, reward: reward });
       refreshBars();
       T(function () { showOver(true, reward); }, 520);
     }
@@ -3623,6 +3627,7 @@
       if (window.Sound) window.Sound.battle.lose();
       logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 패배 (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
         { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: false, gems: 0, rounds: S.round, foe: S.foe.name });
+      recordPlayResult('battle', { win: false, mode: PLAY_MODE_LABEL[S.diff.key] || S.diff.key, reward: 0 });
       refreshBars();
       T(function () { showOver(false, 0); }, 520);
     }
@@ -3685,6 +3690,43 @@
 
   /* ── 🎮 돈 벌기 — ⚔️ 카드 배틀 / 🃏 원카드 2모드 ─────────────────────── */
   /* 원카드 모듈(js/onecard.js)에 보석·토스트·저장을 넘겨 주는 다리 */
+  /** 전적 기록 — 배틀·원카드 승패를 state 에 누적 + last(직전 판) 저장 → saveState */
+  var PLAY_MODE_LABEL = { easy: '쉬움', normal: '보통', hard: '어려움' };
+  function playStatsKey(kind) { return kind === 'battle' ? 'battleStats' : 'onecardStats'; }
+  function recordPlayResult(kind, info) {
+    if (!auth.user) return null;
+    info = info || {};
+    var k = playStatsKey(kind);
+    var st = state[k];
+    if (!st || typeof st !== 'object') st = state[k] = { wins: 0, losses: 0, last: null };
+    st.wins = Math.max(0, Math.floor(Number(st.wins) || 0));
+    st.losses = Math.max(0, Math.floor(Number(st.losses) || 0));
+    if (info.win) st.wins += 1; else st.losses += 1;
+    st.last = {
+      win: !!info.win,
+      mode: String(info.mode || '').slice(0, 24),
+      reward: Math.max(0, Math.floor(Number(info.reward) || 0)),
+      ts: Date.now()
+    };
+    saveState({ immediate: true });
+    return st;
+  }
+
+  /** 로비용 “직전 판 전적 ·  통산 승패” 배지 (기록이 없으면 '') */
+  function playStatHtml(kind) {
+    var st = state[playStatsKey(kind)];
+    if (!st || (!st.wins && !st.losses)) return '';
+    var last = st.last || null;
+    var lastTxt = last
+      ? (last.win ? '🏆 승리' : '💀 패배') +
+        (last.mode ? ' (' + esc(last.mode) + (last.reward ? ' · +' + fmt(last.reward) + '💎' : '') + ')' : '')
+      : '<i>—</i>';
+    return '<div class="play-stat' + (last ? (last.win ? ' win' : ' lose') : '') + '">' +
+      '<span class="ps-last">직전 판: <b>' + lastTxt + '</b>' + (last && last.ts ? ' <i class="ps-when">' + fmtAgo(last.ts) + '</i>' : '') + '</span>' +
+      '<span class="ps-total">통산 <b class="w">' + st.wins + '</b>승 <b class="l">' + st.losses + '</b>패</span>' +
+    '</div>';
+  }
+
   var EarnBridge = {
     gems: function () { return state.gems || 0; },
     addGems: function (n) {
@@ -3729,7 +3771,10 @@
       return now;
     },
     uid: function () { return auth.user ? auth.user.id : ''; },
-    close: closeModal
+    close: closeModal,
+    /* ⚔️🃏 전적 — 승패 기록 + 로비 배지 */
+    recordResult: function (kind, info) { return recordPlayResult(kind, info); },
+    statsHtml: function (kind) { return playStatHtml(kind); }
   };
   window.GachaEarnBridge = EarnBridge;
 
@@ -3965,6 +4010,593 @@
     });
   }
 
+  /* ════════════════════════════════════════════════════════════════════
+   *  📬 우편함 — 관리자(Singmingee) 전체/개별 선물·메시지 발송 + 실시간 도착 알림
+   *  · 저장: /gacha/mails/{mailId} = { id, ts, from, target, title, body, rewards{tickets,stdTickets,gems} }
+   *  · target: 'all'(전체 유저) | '@아이디'(특정 유저) · rewards 전부 0 이면 일반 메시지 우편
+   *  · 유저 상태: state.readMails[id] · state.claimedMails[id] · state.seenMailNotifs[id]
+   * ================================================================== */
+  var MAIL_KEYS = ['tickets', 'stdTickets', 'gems'];
+  var MAIL_ICON = { tickets: '🎫', stdTickets: '🌌', gems: '💎' };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', gems: '보석' };
+  var mailState = {
+    list: null,          // 내가 받은 우편 (정리된 배열)
+    tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
+    loading: false,
+    err: '',
+    view: null,          // 펼쳐 둔 우편 id
+    src: null,           // SSE EventSource
+    pollTimer: null
+  };
+  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, gems: 0, msg: '', msgKind: '', busy: false };
+
+  function ensureMailState() {
+    ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
+      if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
+    });
+  }
+
+  /** 선물 수량 정리 — 0/음수/NaN 은 버림 */
+  function mailRewards(raw) {
+    var out = {};
+    MAIL_KEYS.forEach(function (k) {
+      var n = Math.floor(Number(raw && raw[k]) || 0);
+      if (n > 0) out[k] = n;
+    });
+    return out;
+  }
+  function mailHasGift(m) { return !!(m && m.rewards && Object.keys(m.rewards).length); }
+  function mailGiftText(rewards) {
+    var parts = [];
+    MAIL_KEYS.forEach(function (k) {
+      var n = Math.floor(Number(rewards && rewards[k]) || 0);
+      if (n > 0) parts.push(MAIL_ICON[k] + ' ' + MAIL_NAME[k] + ' +' + fmt(n));
+    });
+    return parts.join(' · ');
+  }
+  function mailGiftChips(rewards) {
+    var parts = [];
+    MAIL_KEYS.forEach(function (k) {
+      var n = Math.floor(Number(rewards && rewards[k]) || 0);
+      if (n > 0) parts.push('<span class="mg-chip ' + k + '">' + MAIL_ICON[k] + ' ' + MAIL_NAME[k] + ' <b>+' + fmt(n) + '</b></span>');
+    });
+    return parts.join('');
+  }
+
+  /** /mails 스냅샷 → 정리된 배열 (id · key · 정리된 rewards) */
+  function parseMails(obj) {
+    var list = [];
+    if (obj && typeof obj === 'object') {
+      Object.keys(obj).forEach(function (k) {
+        var r = obj[k];
+        if (!r || typeof r !== 'object' || Array.isArray(r)) return;
+        list.push({
+          id: String(r.id || k),
+          key: k,
+          ts: Number(r.ts) || 0,
+          from: String(r.from || 'Singmingee'),
+          target: String(r.target || 'all'),
+          title: String(r.title == null ? '' : r.title).slice(0, 80) || '(제목 없음)',
+          body: String(r.body == null ? '' : r.body).slice(0, 2000),
+          rewards: mailRewards(r.rewards)
+        });
+      });
+    }
+    list.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    return list;
+  }
+
+  function mailTargetsMe(m) {
+    if (!auth.user) return false;
+    var t = String(m.target || 'all').trim().toLowerCase().replace(/^@+/, '');
+    return !t || t === 'all' || t === String(auth.user.id).toLowerCase();
+  }
+  function allMails() { return mailState.list || []; }
+  function myMails() { return allMails().filter(mailTargetsMe); }
+  function findMail(id) {
+    var hit = null;
+    allMails().forEach(function (m) { if (!hit && m.id === id) hit = m; });
+    return hit;
+  }
+  function mailIsRead(m) { return !!(m && state.readMails && state.readMails[m.id]); }
+  function mailIsClaimed(m) { return !!(m && state.claimedMails && state.claimedMails[m.id]); }
+  /** 목록 상태 배지: 🎁 선물 미수령 / 💌 안 읽음 / ✓ 확인 완료 */
+  function mailStatusOf(m) {
+    if (mailHasGift(m) && !mailIsClaimed(m)) return { cls: 'gift', label: '🎁 선물 미수령' };
+    if (!mailIsRead(m)) return { cls: 'new', label: '💌 안 읽음' };
+    return { cls: 'done', label: '✓ 확인 완료' };
+  }
+  function mailPendingCount() {
+    if (!auth.user) return 0;
+    return myMails().filter(function (m) {
+      return (mailHasGift(m) && !mailIsClaimed(m)) || !mailIsRead(m);
+    }).length;
+  }
+  function mailWhen(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  /** 상단 📬 우편함 버튼의 알림 배지 (안 읽음 + 선물 미수령) */
+  function updateMailBadge() {
+    var dot = $('#mailDot');
+    if (!dot) return;
+    var n = mailPendingCount();
+    dot.hidden = !(n > 0);
+    dot.textContent = n > 99 ? '99+' : String(n || 0);
+    var btn = $('#btnMail');
+    if (btn) btn.classList.toggle('has-mail', n > 0);
+  }
+
+  /* ── 불러오기 · 실시간 구독 ──────────────────────────────────────────── */
+  function loadMails(force) {
+    if (!auth.user || !window.GachaFB) return Promise.resolve(mailState.list || []);
+    if (!force && mailState.list) return Promise.resolve(mailState.list);
+    mailState.loading = true;
+    return FB.loadMails().then(function (obj) {
+      mailState.loading = false;
+      mailState.err = '';
+      mailState.tree = (obj && typeof obj === 'object') ? obj : {};
+      mailState.list = parseMails(mailState.tree);
+      updateMailBadge();
+      if (currentModal && currentModal.id === 'mail') refreshModal();
+      return mailState.list;
+    }, function (err) {
+      mailState.loading = false;
+      mailState.err = '우편을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+      console.warn('mails load failed', err);
+      return mailState.list || [];
+    });
+  }
+
+  /** /gacha/mails 실시간 구독(SSE) — 플레이 중 새 우편이 도착하면 바로 알림 */
+  function subscribeMails() {
+    if (!auth.user || !window.EventSource || mailState.src) return;
+    try {
+      var src = new EventSource(FB.BASE + '/mails.json');
+      var onEvent = function (ev) {
+        streamApply(mailState.tree, ev, function (next) {
+          mailState.tree = (next && typeof next === 'object') ? next : {};
+          mailState.list = parseMails(mailState.tree);
+          updateMailBadge();
+          scanMailNotifications();
+          if (currentModal && currentModal.id === 'mail') refreshModal();
+        });
+      };
+      src.addEventListener('put', onEvent);
+      src.addEventListener('patch', onEvent);
+      src.onerror = function () {
+        /* EventSource 는 자동 재연결 — 그래도 막히면 폴링으로 보완 */
+        if (src.readyState === 2) { try { src.close(); } catch (e) {} if (mailState.src === src) mailState.src = null; startMailPolling(); }
+      };
+      mailState.src = src;
+    } catch (e) {
+      mailState.src = null;
+      startMailPolling();
+    }
+  }
+
+  var mailPollTried = false;
+  function startMailPolling() {
+    if (mailState.pollTimer || mailPollTried) return;
+    mailPollTried = true;
+    mailState.pollTimer = setInterval(function () {
+      if (!auth.user || document.hidden) return;
+      loadMails(true).then(function () { scanMailNotifications(); });
+    }, 45000);
+  }
+
+  function stopMailsForUser() {
+    if (mailState.src) { try { mailState.src.close(); } catch (e) {} mailState.src = null; }
+    if (mailState.pollTimer) { clearInterval(mailState.pollTimer); mailState.pollTimer = null; }
+    mailPollTried = false;
+    mailState.list = null;
+    mailState.tree = {};
+    mailState.view = null;
+    mailState.err = '';
+    mailState.loading = false;
+    hideMailNotif();
+    updateMailBadge();
+  }
+
+  /** 로그인 직후: 우편 불러오기 → 아직 안 띄운 새 우편 알림 → 실시간 구독 */
+  function startMailsForUser() {
+    if (!auth.user) return;
+    ensureMailState();
+    updateMailBadge();
+    loadMails(true).then(function () {
+      scanMailNotifications();
+      subscribeMails();
+    }, function () { subscribeMails(); startMailPolling(); });
+  }
+
+  /* ── 🔔 도착 알림 창 ────────────────────────────────────────────────── */
+  /** 아직 알림을 띄우지 않은 새 우편 찾기 → 알림 표시 + seenMailNotifs 기록 */
+  function scanMailNotifications() {
+    if (!auth.user) return;
+    ensureMailState();
+    var fresh = myMails().filter(function (m) { return !state.seenMailNotifs[m.id]; });
+    if (!fresh.length) return;
+    fresh.forEach(function (m) { state.seenMailNotifs[m.id] = true; });
+    saveState();
+    updateMailBadge();
+    showMailNotif(fresh);
+  }
+
+  function hideMailNotif() {
+    var el = $('#mailNotif');
+    if (!el) return;
+    el.classList.remove('is-on');
+    el.hidden = true;
+    el.innerHTML = '';
+  }
+
+  function showMailNotif(items) {
+    if (!items || !items.length) return;
+    var el = $('#mailNotif');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'mailNotif';
+      el.className = 'mail-notif';
+      el.setAttribute('role', 'alert');
+      document.body.appendChild(el);
+    }
+    var first = items[0];
+    var gifts = {};
+    var hasGift = false;
+    items.forEach(function (m) {
+      if (!mailHasGift(m)) return;
+      hasGift = true;
+      MAIL_KEYS.forEach(function (k) { gifts[k] = (gifts[k] || 0) + (m.rewards[k] || 0); });
+    });
+    var extra = items.length > 1 ? '<i class="mn-more">외 ' + (items.length - 1) + '통</i>' : '';
+    el.innerHTML =
+      '<div class="mn-card' + (hasGift ? ' gift' : '') + '">' +
+        '<span class="mn-ico" aria-hidden="true">' + (hasGift ? '🎁' : '💌') + '</span>' +
+        '<div class="mn-body">' +
+          '<p class="mn-kicker">📬 새 우편 도착' + extra + '</p>' +
+          '<b class="mn-title">' + (hasGift ? '🎁 우편함에 선물이 도착했습니다!' : '💌 우편함에 메시지가 도착했습니다!') + '</b>' +
+          '<p class="mn-sub">' + esc(first.title) + '</p>' +
+          (hasGift ? '<p class="mn-gifts">' + mailGiftChips(gifts) + '</p>' : '') +
+        '</div>' +
+        '<div class="mn-actions">' +
+          '<button type="button" class="solid-btn sm" data-mn="open">📬 우편함 열기</button>' +
+          '<button type="button" class="ghost-btn sm" data-mn="close">닫기</button>' +
+        '</div>' +
+      '</div>';
+    el.hidden = false;
+    el.onclick = function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-mn]') : null;
+      if (!b) return;
+      if (b.dataset.mn === 'open') { hideMailNotif(); openMailbox(first.id); }
+      else hideMailNotif();
+    };
+    requestAnimationFrame(function () { el.classList.add('is-on'); });
+    if (window.Sound) { try { Sound.ui('on'); } catch (e) {} }
+  }
+
+  /* ── 📬 우편함 모달 ────────────────────────────────────────────────── */
+  function openMailbox(mailId) {
+    if (!auth.user) { showGate(); return; }
+    mailState.view = mailId || null;
+    openModal('mail', '📬 우편함', renderMailbox);
+  }
+  function refreshMailbox() {
+    if (currentModal && currentModal.id === 'mail') refreshModal();
+  }
+
+  function mailboxItemHtml(m) {
+    var st = mailStatusOf(m);
+    var isOpen = mailState.view === m.id;
+    var claimed = mailIsClaimed(m);
+    var gift = mailHasGift(m);
+    return '<div class="mail-item' + (isOpen ? ' is-open' : '') + (gift ? ' is-gift' : '') + '" data-mail-item="' + esc(m.id) + '">' +
+      '<button type="button" class="mail-sum" data-mail-toggle="' + esc(m.id) + '">' +
+        '<span class="mi-ico" aria-hidden="true">' + (gift ? '🎁' : '💌') + '</span>' +
+        '<span class="mi-main">' +
+          '<b class="mi-title">' + esc(m.title) + '</b>' +
+          '<i class="mi-meta">' + esc(m.from) + ' · ' + mailWhen(m.ts) + '</i>' +
+        '</span>' +
+        '<span class="mi-state ' + st.cls + '">' + st.label + '</span>' +
+      '</button>' +
+      (isOpen ? '<div class="mail-detail">' +
+        (m.body ? '<p class="md-body">' + esc(m.body) + '</p>' : '') +
+        (gift ? '<div class="md-gifts">' + mailGiftChips(m.rewards) + '</div>' : '<p class="md-nogift">첨부된 선물은 없어요.</p>') +
+        '<div class="md-foot">' +
+          (gift
+            ? (claimed
+              ? '<span class="md-done">✓ 선물 수령 완료</span>'
+              : '<button type="button" class="solid-btn sm" data-mail-claim="' + esc(m.id) + '">🎁 선물 받기</button>')
+            : '<span class="md-done">' + (mailIsRead(m) ? '✓ 확인한 메시지예요' : '확인하면 읽음 처리돼요') + '</span>') +
+          '<span class="md-date">' + mailWhen(m.ts) + '</span>' +
+        '</div>' +
+      '</div>' : '') +
+    '</div>';
+  }
+
+  function renderMailbox(body) {
+    if (!auth.user) { body.innerHTML = '<p class="empty-note">로그인하면 우편함을 볼 수 있어요.</p>'; return; }
+    ensureMailState();
+    if (!mailState.list) {
+      body.innerHTML = '<p class="empty-note">' + (mailState.err || '우편함을 불러오는 중…') + '</p>';
+      if (!mailState.loading) {
+        loadMails(true).then(function () { refreshMailbox(); scanMailNotifications(); updateMailBadge(); });
+      }
+      return;
+    }
+    var mine = myMails();
+    var pend = mailPendingCount();
+    var giftsLeft = mine.filter(function (m) { return mailHasGift(m) && !mailIsClaimed(m); }).length;
+    body.innerHTML =
+      '<div class="mail-head">' +
+        '<div class="mail-hinfo">' +
+          '<b>📬 내 우편함</b>' +
+          '<span>총 <b>' + mine.length + '</b>통 · 안 읽음/미수령 <b>' + pend + '</b>통' + (giftsLeft ? ' · 🎁 선물 미수령 <b>' + giftsLeft + '</b>통' : '') + '</span>' +
+        '</div>' +
+        '<div class="mail-actions">' +
+          '<button type="button" class="solid-btn sm" id="mailClaimAll"' + (pend ? '' : ' disabled') + '>📥 전체 받기 / 모두 읽음</button>' +
+          (isOwner() ? '<button type="button" class="ghost-btn sm owner" id="mailSendOpen">✉️ 우편 보내기</button>' : '') +
+          '<button type="button" class="ghost-btn sm" id="mailReload" title="새로고침">🔄</button>' +
+        '</div>' +
+      '</div>' +
+      (mailState.err ? '<p class="empty-note">' + esc(mailState.err) + '</p>' : '') +
+      (mine.length
+        ? '<div class="mail-list">' + mine.map(mailboxItemHtml).join('') + '</div>'
+        : '<div class="mail-empty"><span aria-hidden="true">📭</span><b>아직 도착한 우편이 없어요</b><i>관리자가 선물이나 메시지를 보내면 여기로 도착해요!</i></div>') +
+      (isOwner() ? '<p class="mail-owner-note">👑 Singmingee 전용 — <b>✉️ 우편 보내기</b>로 전체/특정 유저에게 선물·메시지를 보낼 수 있어요.</p>' : '');
+
+    var allBtn = $('#mailClaimAll', body);
+    if (allBtn) allBtn.addEventListener('click', claimAllMails);
+    var reloadBtn = $('#mailReload', body);
+    if (reloadBtn) reloadBtn.addEventListener('click', function () { loadMails(true).then(function () { refreshMailbox(); }); });
+    var sendBtn = $('#mailSendOpen', body);
+    if (sendBtn) sendBtn.addEventListener('click', function () { openMailSend(); });
+    $$('[data-mail-toggle]', body).forEach(function (b) {
+      b.addEventListener('click', function () { toggleMailDetail(b.dataset.mailToggle); });
+    });
+    $$('[data-mail-claim]', body).forEach(function (b) {
+      b.addEventListener('click', function () { claimMail(b.dataset.mailClaim); });
+    });
+  }
+
+  /** 우편 펼치기/접기 — 펼치면 읽음 처리 */
+  function toggleMailDetail(id) {
+    ensureMailState();
+    if (mailState.view === id) { mailState.view = null; refreshMailbox(); return; }
+    mailState.view = id;
+    var m = findMail(id);
+    if (m && !mailIsRead(m)) {
+      state.readMails[m.id] = true;
+      saveState();
+      updateMailBadge();
+    }
+    refreshMailbox();
+  }
+
+  /** 🎁 선물 받기 — 즉시 지급 + Sound + 활동 로그 + saveState({immediate:true}) 로 중복 수령 방지 */
+  function claimMail(id) {
+    var m = findMail(id);
+    if (!m || !auth.user) return false;
+    ensureMailState();
+    if (mailIsClaimed(m)) { toast('이미 받은 우편이에요.', 'warn'); return false; }
+    if (!mailHasGift(m)) {
+      state.readMails[m.id] = true;
+      saveState({ immediate: true });
+      updateMailBadge();
+      refreshMailbox();
+      return false;
+    }
+    MAIL_KEYS.forEach(function (k) {
+      var n = m.rewards[k] || 0;
+      if (!n) return;
+      if (k === 'gems') state.gems = (Number(state.gems) || 0) + n;
+      else state[k] = (Number(state[k]) || 0) + n;
+    });
+    state.claimedMails[m.id] = true;
+    state.readMails[m.id] = true;
+    saveState({ immediate: true });
+    renderStatus();
+    updateMailBadge();
+    if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
+    logActivity('mailClaim', '📬 우편 선물 수령 · ' + m.title + ' · ' + mailGiftText(m.rewards),
+      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, gems: m.rewards.gems || 0 });
+    toast('🎁 선물을 받았어요 · ' + mailGiftText(m.rewards), 'gold');
+    refreshMailbox();
+    return true;
+  }
+
+  /** 📥 전체 받기 / 모두 읽음 */
+  function claimAllMails() {
+    if (!auth.user) return;
+    ensureMailState();
+    var got = { tickets: 0, stdTickets: 0, gems: 0 };
+    var claimed = 0, readOnly = 0;
+    myMails().forEach(function (m) {
+      if (mailHasGift(m)) {
+        if (mailIsClaimed(m)) return;
+        MAIL_KEYS.forEach(function (k) { got[k] += m.rewards[k] || 0; });
+        state.claimedMails[m.id] = true;
+        state.readMails[m.id] = true;
+        claimed += 1;
+      } else if (!mailIsRead(m)) {
+        state.readMails[m.id] = true;
+        readOnly += 1;
+      }
+    });
+    if (!claimed && !readOnly) { toast('받을 우편이 없어요.'); return; }
+    if (claimed) {
+      state.tickets = (Number(state.tickets) || 0) + got.tickets;
+      state.stdTickets = (Number(state.stdTickets) || 0) + got.stdTickets;
+      state.gems = (Number(state.gems) || 0) + got.gems;
+      if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
+      logActivity('mailClaim', '📬 우편 ' + claimed + '통 선물 일괄 수령 · ' + mailGiftText(got),
+        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, gems: got.gems });
+    }
+    saveState({ immediate: true });
+    renderStatus();
+    updateMailBadge();
+    var msg = [];
+    if (claimed) msg.push('선물 ' + claimed + '통 수령 · ' + mailGiftText(got));
+    if (readOnly) msg.push('메시지 ' + readOnly + '통 읽음');
+    toast('📥 ' + msg.join(' · '), 'gold');
+    refreshMailbox();
+  }
+
+  /* ── ✉️ 우편 보내기 (Singmingee 전용) ───────────────────────────────── */
+  function openMailSend() {
+    if (!isOwner()) { toast('우편 발송은 Singmingee 계정 전용이에요.', 'warn'); return; }
+    mailCompose.msg = '';
+    mailCompose.msgKind = '';
+    openModal('mailsend', '✉️ 우편 보내기', renderMailSend);
+  }
+
+  function renderMailSend(box) {
+    if (!auth.user || !isOwner()) {
+      box.innerHTML = '<p class="empty-note">권한이 없어요. Singmingee 계정 전용 기능이에요.</p>';
+      return;
+    }
+    var all = allMails();
+    var recent = all.slice(0, 12);
+    box.innerHTML =
+      '<div class="codes-note">전체 유저 또는 <b>@아이디</b> 한 명에게 <b>메시지 + 선물</b>을 보냅니다. 선물 수량이 모두 0이면 <b>일반 메시지 우편</b>이 되고, 하나라도 있으면 <b>선물 우편</b>(🎁)으로 도착 알림이 떠요. 저장 위치 <code>/gacha/mails</code></div>' +
+      '<div class="mail-form">' +
+        '<div class="mf-label">발송 대상</div>' +
+        '<div class="mf-targets">' +
+          '<button type="button" class="mf-tab' + (mailCompose.target === 'all' ? ' is-on' : '') + '" data-mtarget="all">📢 전체 유저</button>' +
+          '<button type="button" class="mf-tab' + (mailCompose.target === 'one' ? ' is-on' : '') + '" data-mtarget="one">👤 특정 유저</button>' +
+        '</div>' +
+        '<label class="mf-field mf-id"' + (mailCompose.target === 'one' ? '' : ' hidden') + '>@아이디' +
+          '<input id="mfTo" list="mfUserList" maxlength="17" placeholder="예: seungmin304" value="' + esc(mailCompose.to) + '" />' +
+        '</label>' +
+        '<datalist id="mfUserList"></datalist>' +
+        '<label class="mf-field">제목<input id="mfTitle" maxlength="60" placeholder="예: 🎁 신규 업데이트 기념 선물" value="' + esc(mailCompose.title) + '" /></label>' +
+        '<label class="mf-field">메시지 내용<textarea id="mfBody" maxlength="800" rows="4" placeholder="유저에게 보여질 내용을 적어 주세요">' + esc(mailCompose.body) + '</textarea></label>' +
+        '<div class="mf-label">선물 첨부 (선택)</div>' +
+        '<div class="mf-gifts">' +
+          '<label>🎫 픽업 티켓<input id="mfTickets" type="number" min="0" max="99999" value="' + (mailCompose.tickets || 0) + '" /></label>' +
+          '<label>🌌 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
+          '<label>💎 보석<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
+        '</div>' +
+        '<div class="mf-send">' +
+          '<button type="button" class="solid-btn" id="mfSend">📨 우편 발송</button>' +
+          '<span class="mf-msg ' + (mailCompose.msgKind || '') + '" id="mfMsg">' + esc(mailCompose.msg) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="sub-h">최근 발송 우편 <span class="cnt-pill">' + all.length + '</span></p>' +
+      (recent.length
+        ? '<div class="mail-sentlist">' + recent.map(function (m) {
+            return '<div class="ms-row">' +
+              '<span class="ms-ico" aria-hidden="true">' + (mailHasGift(m) ? '🎁' : '💌') + '</span>' +
+              '<span class="ms-main"><b>' + esc(m.title) + '</b><i>' + esc(m.target === 'all' ? '📢 전체' : m.target) + ' · ' + mailWhen(m.ts) + (mailHasGift(m) ? ' · ' + mailGiftText(m.rewards) : '') + '</i></span>' +
+              '<button type="button" class="ghost-btn sm danger" data-mdel="' + esc(m.key) + '" title="이 우편 삭제">🗑️</button>' +
+            '</div>';
+          }).join('') + '</div>'
+        : '<p class="empty-note">아직 보낸 우편이 없어요.</p>');
+
+    $$('[data-mtarget]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        readComposeFromDom(box);
+        mailCompose.target = b.dataset.mtarget === 'one' ? 'one' : 'all';
+        refreshModal();
+      });
+    });
+    var send = $('#mfSend', box);
+    if (send) send.addEventListener('click', function () { doSendMail(box); });
+    $$('[data-mdel]', box).forEach(function (b) {
+      b.addEventListener('click', function () { deleteMailRecord(b.dataset.mdel); });
+    });
+
+    // @아이디 자동완성 (기존 유저 목록) — 실패해도 무시
+    if (window.GachaFB) {
+      FB.loadUsers().then(function (users) {
+        var dl = $('#mfUserList', box);
+        if (!dl || !users) return;
+        var ids = Object.keys(users).filter(function (k) { return users[k] && typeof users[k] === 'object'; }).sort();
+        dl.innerHTML = ids.map(function (k) { return '<option value="@' + esc(k) + '">' + esc((users[k].nick || k)) + '</option>'; }).join('');
+      }, function () {});
+    }
+  }
+
+  function readComposeFromDom(box) {
+    box = box || document.getElementById('modalBody');
+    if (!box) return;
+    var v = function (sel) { var el = $(sel, box); return el ? el.value : ''; };
+    var n = function (sel) { var el = $(sel, box); return Math.max(0, Math.floor(Number(el && el.value) || 0)); };
+    mailCompose.to = String(v('#mfTo') || '').trim();
+    mailCompose.title = String(v('#mfTitle') || '').trim();
+    mailCompose.body = String(v('#mfBody') || '').trim();
+    mailCompose.tickets = n('#mfTickets');
+    mailCompose.stdTickets = n('#mfStd');
+    mailCompose.gems = n('#mfGems');
+  }
+
+  function doSendMail(box) {
+    if (!isOwner()) { toast('우편 발송은 Singmingee 계정 전용이에요.', 'warn'); return; }
+    readComposeFromDom(box);
+    var msgEl = $('#mfMsg', box);
+    var fail = function (t) {
+      mailCompose.msg = t; mailCompose.msgKind = 'err';
+      if (msgEl) { msgEl.textContent = t; msgEl.className = 'mf-msg err'; }
+      toast(t, 'warn');
+    };
+    if (!mailCompose.title) return fail('제목을 입력해 주세요.');
+    var target = 'all';
+    if (mailCompose.target === 'one') {
+      var to = normId(mailCompose.to);
+      if (!validId(to)) return fail('아이디는 영문 소문자·숫자·밑줄 3~16자예요. (@아이디)');
+      target = '@' + to;
+    }
+    if (mailCompose.busy) return;
+    mailCompose.busy = true;
+    var btn = $('#mfSend', box);
+    if (btn) { btn.disabled = true; btn.textContent = '발송 중…'; }
+    var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var rec = {
+      id: id,
+      ts: Date.now(),
+      from: 'Singmingee',
+      target: target,
+      title: mailCompose.title.slice(0, 60),
+      body: mailCompose.body.slice(0, 800),
+      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, gems: mailCompose.gems }
+    };
+    FB.saveMail(id, rec).then(function () {
+      mailCompose.busy = false;
+      ensureMailState();
+      state.seenMailNotifs[id] = true;      // 내가 보낸 우편으로 내 화면에 알림이 뜨지 않도록
+      saveState();
+      mailCompose.msg = '✅ 발송 완료 — ' + (target === 'all' ? '📢 전체 유저' : target) + (mailHasGift({ rewards: mailRewards(rec.rewards) }) ? ' · ' + mailGiftText(rec.rewards) : ' · 메시지만');
+      mailCompose.msgKind = 'ok';
+      mailCompose.title = '';
+      mailCompose.body = '';
+      mailCompose.tickets = 0;
+      mailCompose.stdTickets = 0;
+      mailCompose.gems = 0;
+      logActivity('mailSend', '✉️ 우편 발송 · ' + (target === 'all' ? '📢 전체 유저' : target) + ' · ' + rec.title +
+        (mailHasGift({ rewards: mailRewards(rec.rewards) }) ? ' · ' + mailGiftText(rec.rewards) : ''),
+        { mailId: id, target: target, title: rec.title, tickets: rec.rewards.tickets, stdTickets: rec.rewards.stdTickets, gems: rec.rewards.gems });
+      toast('📬 우편을 보냈어요 — ' + (target === 'all' ? '전체 유저' : target), 'gold');
+      loadMails(true).then(function () { refreshModal(); updateMailBadge(); });
+    }, function () {
+      mailCompose.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = '📨 우편 발송'; }
+      fail('발송하지 못했어요. 서버 연결을 확인해 주세요.');
+    });
+  }
+
+  function deleteMailRecord(key) {
+    if (!isOwner()) return;
+    var m = null;
+    allMails().forEach(function (x) { if (!m && x.key === key) m = x; });
+    if (!window.confirm('우편 「' + (m ? m.title : key) + '」 을(를) 삭제할까요? 모든 유저의 우편함에서 사라집니다.')) return;
+    FB.deleteMail(key).then(function () {
+      toast('우편을 삭제했어요.');
+      loadMails(true).then(function () { refreshModal(); updateMailBadge(); });
+    }, function () { toast('삭제하지 못했어요.', 'warn'); });
+  }
+
   /* ── 관리자(👑 Singmingee 전용): 카드 편집/추가/숨김 · 현재 픽업 · 충전 코드 ──
    *  · /gacha/cardOverrides/{id}   등급·이름·부제·이미지 덮어쓰기 / deleted:true → 숨김
    *  · /gacha/customCards/{id}     관리자가 새로 추가한 카드 (사진/동영상 DataURL 또는 URL)
@@ -4160,6 +4792,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '📬 우편함 & 관리자 선물/메시지 발송 · 실시간 도착 알림 창',
+      items: [
+        { title: '📬 우편함 & 관리자 선물/메시지 발송 · 실시간 도착 알림 창', text: '상단 📬 우편함 버튼(안 읽음/미수령 우편 N 배지) · 우편 목록(제목·보낸이·날짜·🎁 선물 미수령 / 💌 안 읽음 / ✓ 확인 완료) · 본문과 첨부 선물(🎫 픽업 · 🌌 상시 · 💎 보석) 확인 후 🎁 선물 받기 · 📥 전체 받기 / 모두 읽음 · 받은 즉시 지급 + 활동 로그 기록' },
+        { title: '👑 관리자(Singmingee) 우편 발송', text: '📬 우편함 안 ✉️ 우편 보내기 · 👑 관리자 편집 → ✉️ 우편 보내기 탭 · 📢 전체 유저 또는 👤 특정 유저(@아이디) 선택 · 제목 + 메시지 + 선물 수량(픽업 티켓 · 상시 티켓 · 보석) 입력 → /gacha/mails 에 저장 · 최근 발송 우편 목록에서 바로 삭제' },
+        { title: '🔔 실시간 도착 알림 창', text: '로그인 직후는 물론 이미 플레이 중에도 새 우편이 도착하면 화면 상단에 알림 창이 떠요 — "🎁 우편함에 선물이 도착했습니다!" / "💌 우편함에 메시지가 도착했습니다!"(제목 미리보기 · 선물 요약 · [📬 우편함 열기] / [닫기]) · 같은 우편은 다시 뜨지 않게 기록' },
+        { title: '🖼️ SSS 등급 신규 카드', text: 'SSS 「사륜안 만화경 — 눈을 마주치면 끝나는 무한 환술」 추가' }
+      ]
+    },
+    {
+      tag: '이전 업데이트',
       title: '🔊 뽑기 브금 & 전체 효과음 · 📜 관리자 유저 로그 · ⚖️ 배틀 보상/난이도',
       items: [
         { title: '🔊 뽑기 브금 & 전체 효과음 추가', text: '뽑기 시작부터 클라이맥스까지 웅장한 오케스트라풍 BGM(9초 빌드업 → 터치 대기 여운 루프 → 소환 팡파르) · SSS+ 0초 황금 섬광 · 뒷면 떨림 심장 박동 + 3D 플립 무지개 차임 · ⚔️ 카드 배틀 공격·막기·완벽 방어·필살기·승패음 · 🃏 원카드 스냅·특수카드·원카드! 선언음 · UI 마이크로 클릭 · 상단 🔊 사운드 / 🔇 음소거 토글(설정 저장)' },
@@ -4289,6 +4931,7 @@
       ['cards', '👑', '카드 편집'],
       ['pickup', '⭐', '현재 픽업'],
       ['add', '➕', '새 카드 추가'],
+      ['mail', '✉️', '우편 보내기'],
       ['patchnotes', '📋', '패치노트'],
       ['codes', '🎟️', '충전 코드']
     ];
@@ -4311,6 +4954,10 @@
     if (adminTab === 'codes') renderCodes(box);
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
+    else if (adminTab === 'mail') {
+      if (!mailState.list) loadMails(true).then(function () { refreshAdminKeepScroll(); }, function () {});
+      renderMailSend(box);
+    }
     else if (adminTab === 'patchnotes') renderPatchNotesTab(box);
     else renderCardEdit(box);
   }
@@ -5015,6 +5662,8 @@
     $('#btnAdmin').addEventListener('click', function () { openAdmin('cards'); });
     var usersLogBtn = $('#btnUsersLog');
     if (usersLogBtn) usersLogBtn.addEventListener('click', function () { openUserLog(); });
+    var mailBtn = $('#btnMail');
+    if (mailBtn) mailBtn.addEventListener('click', function () { openMailbox(); });
     var patchEditBtn = $('#btnPatchEdit');
     if (patchEditBtn) patchEditBtn.addEventListener('click', function () { openAdmin('patchnotes'); });
     $('#btnExchange').addEventListener('click', function () {
@@ -5108,6 +5757,11 @@
     battle: Battle,
     summon: Summon,
     openUserLog: function () { openUserLog(); },
+    mailbox: function (id) { openMailbox(id); },
+    mails: function () { return myMails(); },
+    mailState: function () { return mailState; },
+    mailNotify: function (list) { showMailNotif(list || myMails()); },
+    mailSend: function () { openMailSend(); },
     activity: function () { return actState; },
     log: function (type, summary, detail) { logActivity(type, summary, detail); return true; },
     showResults: function (list) { if (list && list.length) showResults(list); },
@@ -5241,6 +5895,8 @@
     renderStatus();
     refreshSocial();
     updateFriendDot();
+    ensureMailState();
+    startMailsForUser();
     if (!state.totalPulls && !state.charges && !Object.keys(state.owned || {}).length) {
       // 신규 시작: 안내는 상시 뽑기 튜토리얼 오버레이에서 보여 줍니다
     } else {
@@ -5295,6 +5951,12 @@
       sel: '#btnRedeem',
       title: '📖 도감 · 📊 기록 · ? 확률표 · 🎟️ 충전 코드',
       html: '<b>도감</b>에서 수집 현황, <b>📊 기록·통계</b>에서 천장·픽뚫 승률, <b>? 확률표</b>에서 등급 확률을 확인해요.<br><b>🎟️ 충전 코드</b>를 입력하면 보너스 티켓·보석이 바로 들어와요!'
+    },
+    {
+      sel: '#btnMail',
+      title: '📬 우편함 — 선물 & 메시지',
+      html: '새 <b>선물(🎫 픽업 · 🌌 상시 · 💎 보석)</b>이나 <b>메시지</b>가 도착하면 화면에 <b>알림 창</b>이 떠요.<br>' +
+            '상단 <b>📬 우편함</b>에서 <b>🎁 선물 받기</b> · <b>📥 전체 받기</b>로 한 번에 받을 수 있어요!'
     },
     {
       sel: '#btnPull10',
@@ -5478,6 +6140,7 @@
     brags = null;
     codesCache = null;
     try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
+    stopMailsForUser();
     applyRoleUI();
     closeModal();
     var res = $('#results');
