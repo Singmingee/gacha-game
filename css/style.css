@@ -4644,3 +4644,114 @@ button.supporter-slot.is-on .ss-tag { color: #06131f; background: linear-gradien
   .shop-row.star-row { grid-template-columns: 30px minmax(0, 1fr); }
   .shop-row.star-row .sr-price, .shop-row.star-row .sr-btns { grid-column: 2; }
 }
+
+/* ── v3.29 · 상단 헤더가 재화 줄을 덮지 않도록 (아이패드 가로 1024~1180 · 태블릿) ───── */
+.topbar {
+  position: relative;      /* sticky 였을 때 여러 줄로 늘어난 헤더가 아래 재화 알약을 덮는 문제 수정 */
+  top: auto;
+  z-index: 30;
+}
+.hero-top { scroll-margin-top: 8px; }
+@media (max-width: 1180px) {
+  .topbar { padding: 9px 14px; gap: 9px; row-gap: 7px; }
+  .nav { gap: 6px; row-gap: 6px; }
+  .nav-btn { padding: 7px 10px; font-size: 11.5px; }
+  .user-chip { padding: 4px 5px 4px 4px; }
+  .hero-top { row-gap: 8px; }
+  .hero-cur { flex: 1 1 auto; }
+}
+@media (max-width: 1024px) {
+  .hero-cur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; }
+  .cur-pill { padding: 5px 7px; gap: 6px; }
+  .cur-pill .cp-tx i { font-size: 9.5px; }
+}
+@media (max-width: 720px) {
+  .hero-cur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ⚡ 강화 — 중복 일괄 강화 바 */
+.enh-bulk {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 11px 12px; border-radius: 13px;
+  border: 1px solid rgba(255, 209, 102, .38);
+  background: linear-gradient(135deg, rgba(255, 200, 90, .12), rgba(140, 110, 255, .1));
+}
+.enh-bulk .eb-main { flex: 1 1 220px; min-width: 0; }
+.enh-bulk .eb-main b { font-size: 12.5px; color: #ffe9b8; }
+.enh-bulk .eb-main p { margin: 3px 0 0; font-size: 11px; line-height: 1.5; color: #b9c2e6; }
+.enh-bulk .eb-main b + p b, .enh-bulk .eb-main p b { color: #fff; }
+.enh-bulk .eb-btn { flex: 0 0 auto; }
+.enh-bulk .eb-btn:disabled { filter: grayscale(.5); opacity: .6; }
+
+/* ── v3.29 · 상단 메뉴 버튼 시인성 강화 (아이패드 스크린샷 피드백) ─────────────── */
+.topbar .nav-btn {
+  color: #f4f7ff; font-weight: 800; letter-spacing: .01em;
+  border: 1px solid rgba(150, 172, 255, .42);
+  background: linear-gradient(140deg, rgba(40, 48, 88, .92), rgba(18, 22, 44, .94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 6px 16px -12px #000;
+}
+.topbar .nav-btn span { opacity: 1; filter: saturate(1.15); }
+.topbar .nav-btn:hover,
+.topbar .nav-btn:focus-visible {
+  color: #fff; border-color: rgba(190, 208, 255, .8);
+  background: linear-gradient(140deg, rgba(62, 74, 132, .96), rgba(30, 36, 70, .96));
+  box-shadow: 0 10px 24px -14px rgba(150, 180, 255, .9), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.topbar .nav-btn.enhance {
+  color: #ffe9b8; border-color: rgba(255, 205, 110, .55);
+  background: linear-gradient(140deg, rgba(90, 66, 26, .9), rgba(26, 22, 44, .94));
+}
+.topbar .nav-btn.owner, .topbar .nav-btn.adminlog {
+  color: #ffe9b8; border-color: rgba(255, 209, 102, .6);
+  background: linear-gradient(140deg, rgba(96, 70, 24, .92), rgba(30, 24, 46, .94));
+}
+.topbar .nav-btn.mail, .topbar .nav-btn.ach {
+  color: #eaf2ff; border-color: rgba(150, 200, 255, .5);
+}
+.topbar .nav { align-items: center; }
+.topbar .sound-toggle { color: #dff3ff; border-color: rgba(150, 220, 255, .45); }
+
+/* 🌟 찬란한 별빛 알약 */
+.cur-pill.star {
+  border-color: rgba(150, 200, 255, .4);
+  background: linear-gradient(140deg, rgba(40, 60, 110, .92), rgba(18, 22, 44, .95));
+}
+.cur-pill.star .cp-ic .star { width: 20px; height: 20px; }
+.cur-pill.star:hover { border-color: rgba(170, 215, 255, .75); }
+
+/* 재화 줄 — 어떤 폭에서도 알약이 잘리거나 가려지지 않게 */
+.hero-cur { row-gap: 6px; }
+@media (max-width: 1024px) {
+  .hero-cur { display: grid; grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); gap: 6px; flex: 1 1 100%; }
+}
+@media (max-width: 560px) {
+  .hero-cur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ⭐ 한정 SSS+ 특급 · ✨ 중첩 해금 (카드 상세) */
+.cd-limit {
+  margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 209, 102, .45);
+  background: linear-gradient(150deg, rgba(255, 200, 90, .12), rgba(150, 110, 255, .08));
+}
+.cd-limit b { font-size: 11.5px; color: #ffe9b8; letter-spacing: .02em; }
+.cd-limit i { font-style: normal; font-size: 11.5px; font-weight: 800; color: #fff; margin-left: 6px; }
+.cd-limit p { margin: 5px 0 0; font-size: 11.5px; line-height: 1.55; color: #dfe6ff; }
+.cd-limit.is-std { border-color: rgba(150, 200, 255, .3); background: linear-gradient(150deg, rgba(80, 120, 220, .1), rgba(20, 24, 44, .3)); }
+.cd-limit.is-std p { color: #b9c2e6; }
+.cd-dupe { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.cd-dupe li {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .03);
+}
+.cd-dupe li.is-on { border-color: rgba(140, 240, 190, .4); background: linear-gradient(120deg, rgba(60, 200, 160, .12), rgba(255, 255, 255, .02)); }
+.cd-dupe li.is-off { opacity: .62; }
+.cd-dupe .du-ic { font-size: 13px; text-align: center; }
+.cd-dupe .du-tx { display: flex; flex-direction: column; min-width: 0; }
+.cd-dupe .du-tx b { font-size: 11.5px; color: #eef2ff; }
+.cd-dupe .du-tx i { font-style: normal; font-size: 10.5px; color: #9aa6cc; line-height: 1.4; }
+.cd-dupe .du-lv { font-size: 10px; font-weight: 800; color: #8ef0bb; white-space: nowrap; }
+.cd-dupe li.is-off .du-lv { color: #8f9bc4; }
+.enh-dupe { margin-top: 4px; font-size: 10.5px; color: #b9c2e6; }
+.enh-dupe b { color: #ffd166; }

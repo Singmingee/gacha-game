@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=83" />
-<link rel="stylesheet" href="css/onecard.css?v=83" />
-<link rel="stylesheet" href="css/holdem.css?v=83" />
-<link rel="stylesheet" href="css/seotda.css?v=83" />
+<link rel="stylesheet" href="css/style.css?v=84" />
+<link rel="stylesheet" href="css/onecard.css?v=84" />
+<link rel="stylesheet" href="css/holdem.css?v=84" />
+<link rel="stylesheet" href="css/seotda.css?v=84" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -116,7 +116,7 @@
   <nav class="nav" aria-label="주 메뉴">
     <button class="nav-btn" data-open="rates"><span>?</span>확률표</button>
     <button class="nav-btn" data-open="collection"><span>📖</span>도감</button>
-    <button class="nav-btn enhance" id="btnEnhance" type="button" title="⚡ 카드 강화 · ♻️ 카드 분해"><span>⚡</span>강화<i class="nav-dot gold" id="enhDot" hidden>0</i></button>
+    <button class="nav-btn enhance" id="btnEnhance" type="button" title="⚡ 카드 강화 · ♻️ 카드 분해 — 중복 일괄 강화 · 분해"><span>⚡</span>강화·분해<i class="nav-dot gold" id="enhDot" hidden>0</i></button>
     <button class="nav-btn" data-open="stats" id="btnStatsNav" type="button" title="📊 기록·통계 — 누적 뽑기 횟수 · 현재 스택 · 뽑기/전적 기록"><span>📊</span>기록·통계</button>
     <button class="nav-btn ach" data-open="ach" id="btnAchNav" type="button" title="🏅 업적 — 달성하고 은하옥 받기"><span>🏅</span>업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
     <button class="nav-btn" data-open="profile"><span>👤</span>내 프로필</button>
@@ -156,6 +156,11 @@
         <button class="cur-pill ember" id="pillEmbers" type="button" title="✨ 별빛 잔광 — 눌러서 🛍️ 상점에서 티켓 교환 (각 7장 · 15일 리셋)">
           <span class="cp-ic" aria-hidden="true"><i class="embre" aria-hidden="true"></i></span>
           <span class="cp-tx"><i>별빛 잔광</i><b id="curEmbers">0</b></span>
+          <span class="cp-plus" aria-hidden="true">+</span>
+        </button>
+        <button class="cur-pill star" id="pillStarlight" type="button" title="🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 상점에서 20개 = 티켓 1장 무제한 교환">
+          <span class="cp-ic" aria-hidden="true"><i class="star" aria-hidden="true"></i></span>
+          <span class="cp-tx"><i>찬란한 별빛</i><b id="curStarlight">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
         <button class="cur-pill gem" id="pillGems" type="button" title="은하옥 — 눌러서 🎫 티켓 교환 · 🎟️ 충전 코드 입력">
@@ -416,14 +421,14 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=83"></script>
-<script src="data/skills.js?v=83"></script>
-<script src="js/gacha.js?v=83"></script>
-<script src="js/fb.js?v=83"></script>
-<script src="js/app.js?v=83"></script>
-<script src="js/onecard.js?v=83"></script>
-<script src="js/holdem.js?v=83"></script>
-<script src="js/seotda.js?v=83"></script>
-<script src="js/sound.js?v=83"></script>
+<script src="data/pool.js?v=84"></script>
+<script src="data/skills.js?v=84"></script>
+<script src="js/gacha.js?v=84"></script>
+<script src="js/fb.js?v=84"></script>
+<script src="js/app.js?v=84"></script>
+<script src="js/onecard.js?v=84"></script>
+<script src="js/holdem.js?v=84"></script>
+<script src="js/seotda.js?v=84"></script>
+<script src="js/sound.js?v=84"></script>
 </body>
 </html>

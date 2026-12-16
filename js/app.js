@@ -683,6 +683,7 @@
     var stEl = $('#curStdTickets'); if (stEl) stEl.textContent = fmt(state.stdTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
+    var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
     var c1 = $('#costPull1'), c10 = $('#costPull10');
@@ -2982,6 +2983,66 @@
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
     return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
   }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  ⭐ 한정/복각 SSS+ 특급 스킬 · ✨ 중첩(강화) 해금 능력 (v3.29)
+   * ------------------------------------------------------------------
+   *  · 상시(픽뚫)가 아닌 SSS+ = 현재 픽업(한정) 또는 복각 지정 카드
+   *  · 특급 효과: 적 다음 공격 1회 완전 무시 / 방어 관통 / 확정 치명타 / 피해 반사
+   *  · 중첩 +1 · +2 · +4 · +6 에서 성혼 능력이 해금되어 실제 배틀에 적용됩니다
+   * ================================================================== */
+  var LIMIT_SSSP_PERKS = {
+    sssp_01:    { name: '천재의 통찰',   icon: '📖', desc: '고유 스킬 사용 시 적의 다음 공격을 1회 완전 무시', perk: { ignoreNext: 1 } },
+    sssp_02:    { name: '반려의 맹세',   icon: '🐺', desc: '고유 스킬 피해가 방어력을 40% 관통하고, 가한 피해의 25%를 회복', perk: { pierce: 0.4, leech: 0.25 } },
+    sssp_vid_01:{ name: '무대의 주인공', icon: '🎤', desc: '고유 스킬이 확정 치명타(×1.5)로 터지고, 피격 시 받은 피해의 25%를 되돌려줍니다', perk: { crit: 1, reflect: 0.25 } }
+  };
+  var LIMIT_SSSP_DEFAULT = {
+    name: '광휘의 가호', icon: '⭐',
+    desc: '고유 스킬 사용 시 적의 다음 공격을 1회 완전 무시하고, 스킬 피해가 방어력을 25% 관통',
+    perk: { ignoreNext: 1, pierce: 0.25 }
+  };
+  /** 상시(픽뚫)가 아닌 SSS+ 인가 — 현재 픽업(한정) 또는 복각 지정 카드 */
+  function isLimitSssp(card) {
+    if (!card || card.grade !== 'SSS+') return false;
+    if (typeof ssspRoleOf === 'function' && ssspRoleOf(card) === 'pickup') return true;
+    var rr = (E.rerunCard && E.rerunCard()) || null;
+    return !!(rr && rr.id === card.id);
+  }
+  /** 카드의 특급 효과 (한정/복각 SSS+ 전용) */
+  function limitPerkOf(card) {
+    if (!isLimitSssp(card)) return null;
+    var base = LIMIT_SSSP_PERKS[card.id] || LIMIT_SSSP_DEFAULT;
+    return { name: base.name, icon: base.icon, desc: base.desc, perk: base.perk };
+  }
+  /* ✨ 중첩(강화) 해금 능력 — +1 / +2 / +4 / +6 */
+  var DUPE_UNLOCKS = [
+    { lv: 1, icon: '🌀', name: '전투 개시', desc: '전투 시작 시 기(SP) +25 · 최대 HP 12% 보호막' },
+    { lv: 2, icon: '⭐', name: '스킬 후 무적', desc: '고유 스킬 발동 시 적의 다음 공격 1회 완전 무시' },
+    { lv: 4, icon: '🔥', name: '매 턴 추격', desc: '턴 종료마다 최대 HP 6% 회복 + 공격력 12% 추가 피해' },
+    { lv: 6, icon: '🔮', name: '불사 부활', desc: 'HP 0 순간 1회 HP 15%로 부활 + 기 50 즉시 충전' }
+  ];
+  function dupeUnlockedList(lv) {
+    return DUPE_UNLOCKS.map(function (u) {
+      return { lv: u.lv, icon: u.icon, name: u.name, desc: u.desc, on: lv >= u.lv };
+    });
+  }
+  /** 카드 상세 · 강화용 특급/중첩 HTML */
+  function ssspPerksHtml(card, lv) {
+    if (!card || card.grade !== 'SSS+') return '';
+    var perk = limitPerkOf(card);
+    var list = dupeUnlockedList(lv);
+    var head = perk
+      ? '<div class="cd-limit"><b>⭐ 한정 SSS+ 특급</b> <i>' + perk.icon + ' ' + esc(perk.name) + '</i>' +
+          '<p>' + esc(perk.desc) + '</p></div>'
+      : '<div class="cd-limit is-std"><b>⭐ SSS+ 특급</b><p>상시(픽뚫) SSS+ 는 특급 효과 대신 강력한 기본 능력과 아래 중첩 능력만 적용됩니다.</p></div>';
+    var rows = list.map(function (u) {
+      return '<li class="' + (u.on ? 'is-on' : 'is-off') + '">' +
+        '<span class="du-ic">' + (u.on ? '✨' : '🔒') + '</span>' +
+        '<span class="du-tx"><b>' + u.icon + ' ' + esc(u.name) + '</b><i>' + esc(u.desc) + '</i></span>' +
+        '<span class="du-lv">' + (u.on ? '해금됨' : '+' + u.lv + '강 해금') + '</span>' +
+      '</li>';
+    }).join('');
+    return head + '<ul class="cd-dupe" aria-label="중첩 해금 능력">' + rows + '</ul>';
+  }
   function canEnhance(id) { return ownedCount(id) >= 2 && enhLevel(id) < ENH_MAX; }
   function enhanceableList() {
     return E.POOL.filter(function (c) { return !c.deleted && canEnhance(c.id); })
@@ -3091,6 +3152,39 @@
     return true;
   }
 
+  /** ⚡ 중복 일괄 강화 — 강화 가능한 모든 카드를 중복으로 최대 +10까지 한 번에 (원본 1장은 항상 보존) */
+  function bulkEnhanceAll() {
+    var list = enhanceableList();
+    if (!list.length) { toast('지금 일괄 강화할 카드가 없어요. (같은 카드 2장 이상 필요)', 'warn'); return null; }
+    var plan = [];
+    var totalLv = 0, totalDup = 0;
+    list.forEach(function (c) {
+      var own = ownedCount(c.id), lv = enhLevel(c.id);
+      var can = Math.min(ENH_MAX - lv, Math.max(0, own - 1));
+      if (can <= 0) return;
+      plan.push({ id: c.id, card: c, from: lv, to: lv + can, dup: can });
+      totalLv += can; totalDup += can;
+    });
+    if (!plan.length) { toast('지금 일괄 강화할 카드가 없어요.', 'warn'); return null; }
+    if (!window.confirm('⚡ 중복 일괄 강화\n\n· 대상 카드: ' + plan.length + '종\n· 소모 중복: ' + fmt(totalDup) + '장\n· 총 강화: +' + fmt(totalLv) + '강 (최대 +' + ENH_MAX + '강까지)\n· 원본 1장은 항상 남습니다\n\n지금 바로 진행할까요?')) return null;
+    plan.forEach(function (p) {
+      state.owned[p.id] = Math.max(1, ownedCount(p.id) - p.dup);
+      if (!state.enhances || typeof state.enhances !== 'object') state.enhances = {};
+      state.enhances[p.id] = p.to;
+    });
+    state.updatedAt = Date.now();
+    if (window.Sound) window.Sound.ui('on');
+    saveState({ immediate: true });
+    renderStatus();
+    var top = plan.slice().sort(function (a, b) { return rank(b.card.grade) - rank(a.card.grade) || b.to - a.to; }).slice(0, 4)
+      .map(function (p) { return p.card.name + ' +' + p.to; }).join(' · ');
+    logActivity('enhance', '⚡ 중복 일괄 강화 — ' + plan.length + '종 · 총 +' + totalLv + '강 (중복 ' + totalDup + '장 소모)',
+      { cards: plan.length, levels: totalLv, dup: totalDup, top: top });
+    toast('⚡ 일괄 강화 완료! ' + plan.length + '종 · 총 +' + fmt(totalLv) + '강 (중복 ' + fmt(totalDup) + '장 소모) — ' + top, 'gold');
+    if (currentModal && currentModal.id === 'enhance') refreshEnhance();
+    return { kinds: plan.length, levels: totalLv, dup: totalDup };
+  }
+
   function dismantleCards(id, count) {
     var card = E.BY_ID[id];
     var own = ownedCount(id);
@@ -3195,6 +3289,14 @@
         (sk ? '<div class="enh-skill"><span class="es-nm" title="' + esc(sk.detail) + '">' + sk.icon + ' ' + esc(sk.name) + '</span>' +
           '<span class="es-dim">' + esc(sk.lines[0]) + '</span>' +
           (skAfter && skAfter.head > sk.head ? '<span class="es-up">→ ' + skAfter.head + '%</span>' : '') + '</div>' : '') +
+        (function () {
+          if (card.grade !== 'SSS+') return '';
+          var nxt = null;
+          for (var i = 0; i < DUPE_UNLOCKS.length; i++) { if (lv < DUPE_UNLOCKS[i].lv) { nxt = DUPE_UNLOCKS[i]; break; } }
+          var on = dupeUnlockedList(lv).filter(function (u) { return u.on; }).length;
+          return '<div class="enh-dupe">✨ 중첩 ' + on + '/' + DUPE_UNLOCKS.length +
+            (nxt ? ' · <b>+' + nxt.lv + '강</b> ' + nxt.icon + ' ' + esc(nxt.name) + ' 해금' : ' · <b>모두 해금</b>') + '</div>';
+        })() +
       '</div>' +
       '<button class="enh-btn" type="button" data-enh="' + esc(card.id) + '">⚡ 강화<br><small>중복 1장</small></button>' +
     '</div>';
@@ -3240,6 +3342,12 @@
       var list = enhanceableList();
       var maxList = maxEnhanceList();
       panel =
+        '<div class="enh-bulk">' +
+          '<div class="eb-main"><b>⚡ 중복 일괄 강화</b>' +
+            '<p>강화 가능한 <b>모든 카드</b>를 중복으로 <b>한 번에 +' + ENH_MAX + '강까지</b> — 원본 1장은 항상 남습니다. (강화 <b>' + fmt(enhN) + '</b>종 대기)</p></div>' +
+          '<button class="solid-btn eb-btn" id="enhBulk" type="button"' + (enhN ? '' : ' disabled') + '>' +
+            (enhN ? '⚡ 일괄 강화 (' + fmt(enhN) + '종)' : '강화할 카드 없음') + '</button>' +
+        '</div>' +
         '<div class="enh-guide">' +
           '<b>⚡ 카드 강화는 자기 카드랑 똑같은 카드로만 강화할 수 있어</b>' +
           '<p>같은 카드가 <b>2장 이상</b>이면 중복 <b>1장</b>을 소모해 <b>+1</b> 강화(원본 1장은 항상 남아요). 최대 <b>+' + ENH_MAX + '</b>까지 — 강화 <b>+1당 HP +14% · 공격 +11% · 방어 +9%</b> + <b>🌀 고유 스킬 위력 +8% · 3·6·9강마다 지속 턴 +1 · 3강마다 기 소모 -1</b>로 배틀에서 훨씬 강해져요!</p>' +
@@ -3295,6 +3403,8 @@
       supporterSlotHtml({ cls: 'enh-sup' }) +
       panel;
 
+    var bulkBtn = $('#enhBulk', body);
+    if (bulkBtn) bulkBtn.addEventListener('click', function () { bulkEnhanceAll(); });
     $$('[data-etab]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var t = b.dataset.etab;
@@ -3406,6 +3516,7 @@
             statDeltaRow('방어', '🛡️', st.def, next ? next.def : st.def) +
           '</div>' +
           skillHtml +
+          ssspPerksHtml(card, lv) +
           supporterSlotHtml({ cardId: id }) +
           '<div class="cd-actions">' +
             '<button class="solid-btn" id="cdEnh" type="button"' + (can ? '' : ' disabled') + '>⚡ 강화하기 (중복 1장 소모)</button>' +
@@ -5216,9 +5327,11 @@
         over: false,
         busy: false,
         round: 1,
+        dodgeNext: 0,               // ⭐ 적 다음 공격 1회 완전 무시 스택
         me: {
           card: mine.card, grade: mine.grade, name: mine.card.name, level: ms.level, enhance: ms.enhance,
           hp: ms.hp, maxHp: ms.hp, atk: ms.atk, def: ms.def, sp: 0, sup: ms.sup || null,
+          perk: limitPerkOf(mine.card), dupe: ms.enhance, revived: false, dodge: 0,
           guarding: false, guardCd: 0, guardedThisRound: false, rental: mine.rental, usedSkill: false,
           /* 🌀 고유 스킬 + 상태이상 */
           skill: skillOf(mine.card, ms.enhance),
@@ -5232,11 +5345,19 @@
           shield: 0, shieldT: 0, atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: []
         }
       };
+      /* ✨ 중첩(강화) 해금 — +1강: 전투 개시 기 +25 · 최대 HP 12% 보호막 */
+      if (ms.enhance >= 1) {
+        S.me.sp = Math.min(100, 25);
+        S.me.shield = Math.max(1, Math.round(ms.hp * 0.12));
+        S.me.shieldT = 99;
+      }
       renderArena();
       banner('배틀 시작!');
       if (window.Sound) window.Sound.battle.start();
       log('⚔️ ' + S.foe.name + ' 이(가) 나타났다!' +
         (S.foe.skill ? ' — 상대 고유 스킬 「' + S.foe.skill.name + '」 주의!' : ''));
+      if (ms.enhance >= 1) log('✨ +' + ms.enhance + '강 해금 — 전투 개시 기 +25 · 보호막 ' + S.me.shield + ' (최대 HP 12%)');
+      if (S.me.perk) log('⭐ 한정 SSS+ 특급 「' + S.me.perk.name + '」 — ' + S.me.perk.desc);
     }
 
     function renderArena() {
@@ -5313,7 +5434,8 @@
     /** 🌀 상태이상 뱃지 (보호막 · 버프 · 디버프 · 지속 피해) */
     function statusChipsHtml(u) {
       var out = '';
-      if (u.shield > 0) out += '<span class="bt-chip shield">🛡 보호막 ' + u.shield + (u.shieldT ? ' · ' + u.shieldT + '턴' : '') + '</span>';
+      if (u.shield > 0) out += '<span class="bt-chip shield">🛡 보호막 ' + u.shield + (u.shieldT && u.shieldT < 90 ? ' · ' + u.shieldT + '턴' : '') + '</span>';
+      if (u.dodge > 0) out += '<span class="bt-chip buff">⭐ 공격 무시 ' + u.dodge + '회</span>';
       if (u.atkUp) out += '<span class="bt-chip buff">⚔️ 공격 +' + u.atkUp.p + '% · ' + u.atkUp.t + '턴</span>';
       if (u.defUp) out += '<span class="bt-chip buff">🧱 방어 +' + u.defUp.p + '% · ' + u.defUp.t + '턴</span>';
       if (u.weak) out += '<span class="bt-chip debuff">🔻 공격 -' + u.weak.p + '% · ' + u.weak.t + '턴</span>';
@@ -5424,12 +5546,41 @@
     }
     function strikeMe(raw, opts) {
       opts = opts || {};
+      /* ⭐ 완전 무시(무적) — 적의 다음 공격 1회를 통째로 흘려보냅니다 */
+      if (S.me.dodge > 0 && !opts.noDodge) {
+        S.me.dodge -= 1;
+        banner('⭐ 공격 완전 무시!', 'perfect');
+        popup('#btMe', '⭐ 무시', 'block');
+        log('⭐ 특급/중첩 효과 — 적의 공격을 완전히 무시했다!');
+        refreshBars();
+        return { dmg: 0, absorbed: 0, dodged: true };
+      }
       var inc = S.me.vuln ? Math.round(raw * (1 + S.me.vuln.p / 100)) : raw;
       var res = absorbDmg(S.me, inc);
+      var fatal = res.dmg > 0 && S.me.hp - res.dmg <= 0;
+      /* ✨ +6강 불사 부활 — HP 0 순간 1회 HP 15%로 부활 + 기 50 */
+      if (fatal && S.me.dupe >= 6 && !S.me.revived) {
+        S.me.revived = true;
+        S.me.shield = 0; S.me.shieldT = 0;
+        S.me.hp = Math.max(1, Math.round(S.me.maxHp * 0.15));
+        S.me.sp = Math.min(100, 50);
+        banner('🔮 불사 부활!!', 'perfect');
+        log('✨ +6강 해금 — 치명적 피해에서 1회 부활! HP 15% · 기 50');
+        refreshBars();
+        return { dmg: res.dmg, absorbed: res.absorbed, revived: true };
+      }
       S.me.hp = Math.max(0, S.me.hp - res.dmg);
       hit('#btMe');
       if (res.absorbed) popup('#btMe', '🛡 ' + res.absorbed, 'block');
       if (res.dmg) popup('#btMe', '-' + res.dmg, opts.kind || 'dmg');
+      /* ⭐ 피해 반사 — 받은 피해의 일부를 적에게 되돌립니다 */
+      var refl = S.me.perk && S.me.perk.perk ? S.me.perk.perk.reflect : 0;
+      if (refl && res.dmg > 0 && S.foe.hp > 0) {
+        var rd = Math.max(1, Math.round(res.dmg * refl));
+        S.foe.hp = Math.max(0, S.foe.hp - rd);
+        popup('#btFoe', '-' + rd, 'crit');
+        log('⭐ 특급 효과 — 받은 피해의 ' + Math.round(refl * 100) + '%(' + rd + ')를 되돌려줬다!');
+      }
       refreshBars();
       return res;
     }
@@ -5529,11 +5680,17 @@
         dash('#btMe', 'dash-up-big', function () {
           /* ① 피해 */
           if (fx.dmgPct) {
+            var pp = (S.me.perk && S.me.perk.perk) || {};
             var rawS = effAtk(S.me) * fx.dmgPct / 100;
-            var sdef = effDef(S.foe, fx.pierce || 0);
+            var sdef = effDef(S.foe, ((fx.pierce || 0) + (pp.pierce || 0)));
             var sdmg = rollDmg(rawS, sdef);
-            if (S.foe.wall && !fx.pierce) sdmg = Math.max(1, Math.round(sdmg * 0.4));
-            var sres = strikeFoe(sdmg, { kind: fx.pierce ? 'crit' : 'dmg' });
+            if (pp.crit) sdmg = Math.round(sdmg * 1.5);
+            if (S.foe.wall && !fx.pierce && !pp.pierce) sdmg = Math.max(1, Math.round(sdmg * 0.4));
+            var sres = strikeFoe(sdmg, { kind: (fx.pierce || pp.crit) ? 'crit' : 'dmg' });
+            if (pp.leech && sres.dmg > 0) {
+              var pl = healMe(sres.dmg * pp.leech);
+              if (pl) log('⭐ 특급 효과 — 가한 피해의 ' + Math.round(pp.leech * 100) + '%(' + pl + ')를 회복');
+            }
             if (window.Sound) window.Sound.battle.hit();
             log(fx.pierce
               ? '🗡️ 방어를 뚫고 ' + sres.dmg + ' 피해!' + (sres.absorbed ? ' (보호막 ' + sres.absorbed + ' 흡수)' : '')
@@ -5569,6 +5726,13 @@
           if (fx.dot) {
             addDot(S.foe, fx.dot, S.me);
             log(dotIcon(fx.dot.k) + ' 적에게 ' + dotName(fx.dot.k) + ' ' + fx.dot.turns + '턴 부여!');
+          }
+          /* ⭐ 한정 특급 · ✨ +2강 — 스킬 사용 후 적의 다음 공격 1회 완전 무시 */
+          var ignoreNext = (S.me.perk && S.me.perk.perk && S.me.perk.perk.ignoreNext) || (S.me.dupe >= 2);
+          if (ignoreNext) {
+            S.me.dodge = Math.max(S.me.dodge || 0, 1);
+            popup('#btMe', '⭐ 무적', 'buff');
+            log('⭐ 스킬 후 무적 — 적의 다음 공격을 1회 완전 무시합니다');
           }
           /* 상대 반격 태세 */
           if (S.foe.counter && S.foe.hp > 0) {
@@ -5815,6 +5979,17 @@
       S.me.guardedThisRound = false;
       S.round += 1;
       S.busy = false;
+      /* ✨ +4강 해금 — 턴 종료마다 회복 + 추가 타격 */
+      if (S.me.dupe >= 4 && S.me.hp > 0) {
+        var h4 = healMe(S.me.maxHp * 0.06);
+        if (h4) log('✨ +4강 — 매 턴 추격: HP ' + h4 + ' 회복');
+        if (S.foe.hp > 0) {
+          var d4 = Math.max(1, Math.round(effAtk(S.me) * 0.12));
+          S.foe.hp = Math.max(0, S.foe.hp - d4);
+          popup('#btFoe', '-' + d4, 'dmg');
+          log('✨ +4강 — 추격 타격 ' + d4 + ' 피해');
+        }
+      }
       /* 🌀 턴 종료 — 도트 · 상태 지속 턴 · 상대 기 충전 */
       tickUnit(S.foe, false);
       tickUnit(S.me, true);
@@ -7621,6 +7796,9 @@
         { title: '🛍️ 상점 교환 — 🌟 20개 = 티켓 1장 무제한', text: '상점 교환에 🌟 찬란한 별빛 탭이 추가됐어요 · 20개로 🎫 픽업 티켓 1장 / 🌌 상시 티켓 1장 교환 (1장 · 10장 버튼) · 15일 리셋이나 7장 한도 없이 무제한! · 기존 ✨ 별빛 잔광 상점(15일 리셋 · 각 7장)과 나란히 구분해서 표시됩니다' },
         { title: '⚖️ SSS+ 밸런스 상향 — 픽뚫 SSS+도 아랫등급보다 확실히 강하게', text: '픽뚫 SSS+ 계수를 75% → 88%로 올리고 SSS+ 등급에 신화 보정(HP +96 · 공격 +20 · 방어 +10)을 더했어요 · 이제 HP · 공격력 · 방어력 · 고유 스킬 위력이 모두 S < SS < SSS < SSS+(픽뚫) < SSS+(한정/복각) 순서를 확실히 지킵니다 — 예: HP 242 / 272 / 302 / 377 / 428, 스킬 위력 150 / 158 / 215 / 242 / 275 · 등급 배지도 「픽뚫 · 스탯 -12%」로 표시' },
         { title: '🔁 복각 픽업 자물쇠 표시 제거', text: '복각 캐릭터가 이미 등록되어 있으므로 왼쪽 WARP 레일의 🔁 복각 픽업 탭에 있던 🔒 표시를 없앴어요 · 캐릭터가 지정되지 않은 경우에도 탭은 열려 있고 안내는 배너 안에서만 보여 줍니다' },
+        { title: '⭐ 한정/복각 SSS+ 특급 스킬 + ✨ 중첩(강화) 해금 능력', text: '상시(픽뚫)가 아닌 SSS+ — 현재 한정 픽업 · 복각 캐릭터 — 에게만 「⭐ 한정 SSS+ 특급」 효과가 붙습니다 · 천재의 통찰(스킬 후 적 공격 1회 완전 무시) · 반려의 맹세(방어 40% 관통 + 피해 25% 회복) · 무대의 주인공(확정 치명타 ×1.5 + 피해 25% 반사) · 그 밖의 한정 SSS+ 는 광휘의 가호(공격 무시 + 25% 관통) · 카드 상세에 ⭐ 특급 배지와 설명이 표시됩니다 · 또 중복 강화로 +1/+2/+4/+6강을 달성하면 ✨ 성혼 능력이 해금됩니다 — +1강 전투 시작 기 +25 & HP 12% 보호막 · +2강 스킬 후 적 공격 1회 무시 · +4강 매 턴 HP 6% 회복 + 공격력 12% 추격 · +6강 치명타에서 1회 HP 15% 부활 + 기 50 · 카드 상세·강화 창에 ✨ 해금됨 / 🔒 +N강 해금으로 표시되고 배틀에서 실제 발동!' },
+        { title: '⚡ 중복 일괄 강화 버튼', text: '⚡ 강화 창 상단에 「⚡ 중복 일괄 강화」 버튼을 추가했어요 · 강화 가능한 모든 카드를 중복 카드로 한 번에 최대 +10강까지 자동 강화하고(원본 1장은 항상 보존), 몇 종·몇 강이 올랐는지 확인 창과 토스트로 알려 줍니다 · 활동 로그·업적에도 그대로 집계 · 상단 메뉴도 「⚡ 강화·분해」로 바뀌었어요' },
+        { title: '📱 아이패드·태블릿에서 재화 줄이 가려지던 문제 수정 + 헤더 시인성', text: '상단 헤더가 여러 줄로 늘어나며 아래 재화 알약(픽업 · 상시 · 별빛 잔광 · 찬란한 별빛 · 은하옥)을 덮던 문제를 고쳤어요 — 헤더를 일반 문서 흐름으로 바꿔 어떤 화면 크기에서도 재화 줄이 100% 보입니다 · 상단 메뉴 버튼은 배경·테두리·글자 대비를 높이고 폰트·패딩을 키워 또렷하게, 🌟 찬란한 별빛도 상단 재화 알약에 추가(누르면 상점)' },
         { title: '🎓 가이드(튜토리얼) 전면 개편', text: '지금 화면에 맞춰 8단계로 다시 썼어요 — 🌠 WARP 4종 배너와 80/160 천장 · 0.01% 비틱 · 상시 초보 30장/7장 할인 → 🃏 카드 클릭 뒤집기 공개(A급 빛 · SSS+ 풀스크린 · SKIP 규칙) → 💠 은하옥·상점(✨ 별빛 잔광 / 🌟 찬란한 별빛) → 💰 돈 벌기 4종 → ⚡ 강화/분해/🌠 서포터 슬롯 → 🌠 전용 서포터 탭 → 🏅 업적·📊 기록·👥 친구·📬 우편함·🔊 사운드 → 🌌 상시 10회 뽑기 시작!' },
         { title: '🃏 한 장씩, 뒤집힌 채로 등장 → 자동으로 3D 플립', text: '소환이 끝나면 1회 뽑기는 1장, 10회 뽑기는 1/10 → 2/10 … 10/10 순서로 카드가 한 장씩 나옵니다 · 카드는 먼저 뒷면으로 등장해 잠깐 뜸을 들인 뒤 자동으로 3D 회전 플립으로 뒤집혀 카드 이미지·등급·이름·고유 스킬이 공개돼요 (따로 한 번 더 누를 필요 없음) · 화면을 누르거나 [다음 카드 →]·Space·Enter 로 다음 장으로 넘어가고, 10장을 다 보면 10장 전체가 앞면인 결과 요약 화면으로 이동합니다' },
         { title: '💠 A급 이상 전용 빛 오라', text: 'A · S · SS · SSS · SSS+ 는 뒷면일 때부터 테두리에서 등급빛이 새어 나오고, 플립되는 순간 등급별 오라 + 충격파 링 + 살짝 튀어오르는 착지가 터집니다 · A 청록·에메랄드 / S 코발트·사파이어 / SS 로열 바이올렛·아메시스트 / SSS 찬란한 황금빛 / SSS+ 백금·골드·프리즘 오로라 · E~B 등급은 깔끔한 기본 뒷면과 기본 플립 그대로' },
@@ -9111,6 +9289,8 @@
     if (shopBtn) shopBtn.addEventListener('click', function () { openShop('ember'); });
     var pillEm = $('#pillEmbers');
     if (pillEm) pillEm.addEventListener('click', function () { openShop('ember'); });
+    var pillStar = $('#pillStarlight');
+    if (pillStar) pillStar.addEventListener('click', function () { openShop('star'); });
     /* 💰 재화 알약 클릭 — 은하옥→티켓 교환 + 충전 코드 입력 모달 */
     var pillT = $('#pillTickets');
     if (pillT) pillT.addEventListener('click', function () { openWallet('exchange', 'pickup'); });
@@ -9319,6 +9499,7 @@
     enhLevel: function (id) { return enhLevel(id); },
     enhanceable: function () { return enhanceableList().map(function (c) { return c.id; }); },
     openEnhance: function (tab) { openEnhance(tab); },
+    bulkEnhance: function () { return bulkEnhanceAll(); },
     cardDetail: function (id) { openCardDetail(id); },
     capBlock: function () { showCardCapModal(); },
     seedOwned: function (map, enh) {
