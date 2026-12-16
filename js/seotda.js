@@ -242,7 +242,7 @@
     L.push({ n: '장사', d: '4 + 10' });
     L.push({ n: '세륙', d: '4 + 6' });
     L.push({ n: '갑오', d: '9끗' });
-    for (var k = 8; k >= 1; k--) L.push({ n: k + '끗', d: (k === 8 ? '8끗' : k + '끗') + ' · 두 장 합의 끝수' });
+    for (var k = 8; k >= 1; k--) L.push({ n: k + '끗', d: '두 장 합의 끝수' });
     L.push({ n: '망통', d: '0끗' });
     return L;
   })();
@@ -460,7 +460,7 @@
     var G = M.G;
     if (!G || G.phase !== 'reveal') return;
     var waiting = G.players.filter(function (p) { return !p.out && p.pick < 0; });
-    if (waiting.length) { paint(); return; }
+    if (waiting.length) return;              // 상대의 선택은 공개 전까지 화면에 변화가 없음(재렌더 생략)
 
     G.players.forEach(function (p) {
       if (p.out) return;
@@ -1077,6 +1077,7 @@
     M.G.players[0].human = true;
     M.G.players.forEach(function (p, i) { p.id = n.players[i].id; p.name = n.players[i].name; });
     fbPut(roomPath(n.code) + '/meta', hostMeta('playing', gid)).catch(function () {});
+    M.ranksOpen = false;
     M.view = 'table';
     startHand();
   }
@@ -1434,10 +1435,20 @@
     var mineCards = n.hand || [];
     var myHand = mineCards.length === 2 ? evalPair(mineCards[0], mineCards[1]) : null;
     var sent = n.pickSent === (st.gid + ':' + st.handNo);
+    var stResult = st.result || null;
+    if (stResult) {
+      stResult = {
+        uncontested: !!stResult.uncontested, winners: stResult.winners || [],
+        pot: stResult.pot || 0, mode: stResult.mode || '',
+        handNames: stResult.handNames || [],
+        won: (st.winners || []).indexOf(myIdx) >= 0,
+        reward: (st.winners || []).indexOf(myIdx) >= 0 ? rewardFor(Math.max(2, (st.players || []).length)) : 0
+      };
+    }
     return {
       online: true, code: n.code, gid: st.gid, handNo: st.handNo, phase: st.phase,
       turn: st.turn, pot: st.pot, potWon: st.potWon, base: st.base, currentBet: st.currentBet,
-      winners: st.winners || [], shout: st.shout || '', result: st.result || null,
+      winners: st.winners || [], shout: st.shout || '', result: stResult,
       startIdx: st.startIdx || 0, turnUntil: st.turnUntil || 0, revealUntil: st.revealUntil || 0,
       log: st.log || [], isHost: false, isGuest: true, myIdx: myIdx,
       players: (st.players || []).map(function (q, i) {
@@ -1483,9 +1494,9 @@
       '</div>' +
       '<div class="sd-rank-sp">' +
         '<b>베팅</b>' +
-        '<p><b>체크</b> 베팅 없이 넘김 · <b>콜</b> 압사람 금액에 맞춤</p>' +
-        '<p><b>삥</b> 기준액(' + fmt(BASE) + ')만큼 올림 · <b>따당</b> 압 베팅의 2배</p>' +
-        '<p><b>하프</b> 판돈의 절반을 더 검 · <b>다이</b> 이번 판 포기(패는 공개 안 됨)</p>' +
+        '<p><b>체크</b> 베팅 없이 넘김 · <b>콜</b> 앞사람 금액에 맞춤</p>' +
+        '<p><b>삥</b> 기준액(' + fmt(BASE) + ')만큼 올림 · <b>따당</b> 앞 베팅의 2배</p>' +
+        '<p><b>하프</b> 판돈의 절반을 더 걺 · <b>다이</b> 이번 판 포기(패는 공개 안 됨)</p>' +
       '</div>' +
     '</div>';
   }
@@ -1552,6 +1563,7 @@
     for (var i = 1; i < n; i++) names.push({ name: pool[i - 1] || ('상대' + i), human: false });
     M.lastAi = n;
     M.G = newGame(names, { online: false, gid: Date.now() });
+    M.ranksOpen = false;
     M.view = 'table';
     startHand();
   }
