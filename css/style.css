@@ -1366,6 +1366,8 @@ button[hidden] { display: none !important; }
 .results.is-solo .results-grid,
 .results.is-solo .results-actions { display: none; }
 
+.solo-stage[hidden] { display: none !important; }
+.solo-banner { position: relative; z-index: 2; }
 .solo-stage {
   position: relative; min-height: 72vh; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 10px; text-align: center;
