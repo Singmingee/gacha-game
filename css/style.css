@@ -3942,3 +3942,17 @@ body.title-on { overflow: hidden; }
   box-shadow: 0 10px 24px -14px rgba(255, 209, 102, .9);
 }
 .pn-save-btn:disabled { opacity: .6; }
+
+/* v3.28m — 모바일: 재화 알약 2×2 · WARP 레일 스크롤바 다듬기 */
+@media (max-width: 860px) {
+  .hero-cur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .banner-rail {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(150, 175, 255, .38) transparent;
+  }
+  .banner-rail::-webkit-scrollbar { height: 3px; background: transparent; }
+  .banner-rail::-webkit-scrollbar-track { background: transparent; }
+  .banner-rail::-webkit-scrollbar-thumb {
+    background: rgba(150, 175, 255, .38); border-radius: 999px;
+  }
+}
