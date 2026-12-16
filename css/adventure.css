@@ -341,3 +341,17 @@
   25% { opacity: 1; transform: translateY(-2px) scale(1.1); }
   100% { opacity: 0; transform: translateY(-22px) scale(1); }
 }
+
+/* 🌌 후속 스토리 예고 */
+.adv-next {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 18px 16px; border-radius: 16px; text-align: center;
+  border: 1px dashed rgba(143, 212, 255, .35);
+  background: linear-gradient(140deg, rgba(20, 34, 56, .7), rgba(12, 14, 30, .85));
+}
+.adv-next b {
+  font-family: var(--font-disp); font-size: 13px; letter-spacing: .24em; color: #bfe8ff;
+}
+.adv-next p { font-size: 12px; line-height: 1.6; color: #cfd6f5; }
+.adv-next p b { font-family: inherit; letter-spacing: 0; font-size: 12px; color: #fff; }
+.adv-next i { font-style: normal; font-size: 10.5px; color: #8e99c4; }

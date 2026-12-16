@@ -478,3 +478,34 @@
 .pv-invite-body { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .pv-invite-body b { font-size: 12px; }
 .pv-invite-body i { font-style: normal; font-size: 10.5px; color: var(--dim); }
+
+/* ⚔️🎯✨💚 전투 시인성 개선 — 현재 턴/포지션/적 예고/버튼 */
+.tbx .tb-ally.is-active {
+  border-color: #ffd166 !important;
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, .55), 0 0 22px -10px rgba(255, 209, 102, .9);
+  background: linear-gradient(120deg, rgba(60, 48, 20, .55), rgba(20, 22, 40, .8)) !important;
+}
+.tbx .tb-ally .tb-ally-hp { font-size: 12px; font-weight: 800; color: #fff; }
+.tbx .tb-ally .tb-hp { height: 9px; }
+.tbx .tb-now-act {
+  margin-top: 6px; padding: 6px 9px; border-radius: 9px;
+  font-size: 11.5px; line-height: 1.5; color: #dfe5ff;
+  border: 1px dashed rgba(255, 209, 102, .35); background: rgba(255, 209, 102, .08);
+}
+.tbx .tb-now-act b { color: #ffe9b3; }
+.tbx .tb-foe-intent {
+  display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; color: #cfd6f5;
+  border: 1px solid rgba(150, 170, 255, .28); background: rgba(16, 20, 38, .9);
+}
+.tbx .tb-foe-intent.is-skill { color: #ffc9d4; border-color: rgba(255, 111, 181, .5); background: rgba(255, 111, 181, .14); }
+.tbx .tb-actions .bt-btn { min-height: 56px; font-size: 15px; font-weight: 900; letter-spacing: -.01em; }
+.tbx .tb-actions .bt-btn small {
+  display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; color: #c9d2f2; opacity: .95;
+}
+.tbx .tb-actions .bt-btn.atk { border-color: rgba(255, 154, 168, .5); }
+.tbx .tb-actions .bt-btn.skill { border-color: rgba(143, 212, 255, .45); }
+.tbx .tb-actions .bt-btn.sp { border-color: rgba(255, 209, 102, .55); }
+.tbx .tb-foe .tb-foe-hp { font-size: 13px; font-weight: 800; color: #fff; }
+.tbx .tb-log-line { font-size: 12.5px; line-height: 1.55; }
+.tbx .tb-log-line.is-last { color: #fff; font-weight: 700; }

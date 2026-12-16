@@ -122,8 +122,8 @@
       b.counts[m.position] += 1;
       if (m.position === 'dealer') b.atkPct += 15;
       else if (m.position === 'sub') { b.followPct += 12; b.defDownPct += 8; }
-      else if (m.position === 'support') { b.spStart += 15; b.spPerTurn += 6; b.shieldPct += 8; }
-      else if (m.position === 'healer') b.healPct += 5;
+      else if (m.position === 'support') { b.spStart += 15; b.spPerTurn += 9; b.shieldPct += 12; }
+      else if (m.position === 'healer') b.healPct += 8;
     });
     b.defDownPct = Math.min(24, b.defDownPct);
     b.atkPct = Math.min(60, b.atkPct);

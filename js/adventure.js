@@ -95,12 +95,13 @@
     return gradeCard(f.g || 'E', f.i || 0);
   }
   /** 스테이지 정의 → 전투용 적 목록 */
-  function resolveFoes(foes) {
+  function resolveFoes(foes, scale) {
+    var sc = scale == null ? 1 : scale;
     return (foes || []).map(function (f) {
       return {
         card: foeCard(f),
         name: f.name || null,
-        hpMul: f.hp == null ? 1 : f.hp,
+        hpMul: (f.hp == null ? 1 : f.hp) * sc,
         atkMul: f.atk == null ? 1 : f.atk,
         defMul: f.def == null ? 1 : f.def,
         boss: !!f.boss
@@ -254,7 +255,7 @@
         { id: '8-2', name: '빈 페이지의 주인', foes: [{ g: 'SSS', i: 1, hp: 1.45, atk: 1.1 }, { g: 'SSS', i: 0, hp: 1.3, atk: 1.05 }, { g: 'SS', i: 36, hp: 1.25, atk: 1.05 }], reward: { gems: 180, items: { lvup_l: 2 } }, tip: 'SSS 2명 — 스킬과 필살기를 아껴 쓰세요',
           intro: [{ who: '📄 빈 페이지의 주인', text: '너희 이야기를 지우면, 나는 완성된다.' }, { who: '💚 힐러', text: '우리 이야기는 아직 안 끝났어요.' }], after: '페이지 위에 두 번째 문장이 쓰였다. "그들은 지지 않았다."' },
         { id: '8-3', name: '성운의 마지막 페이지', boss: true, foes: [{ g: 'SSS+', i: 0, hp: 1.85, atk: 1.15, boss: true }, { g: 'SSS', i: 1, hp: 1.25, atk: 1.05 }, { g: 'SS', i: 37, hp: 1.2, atk: 1.05 }], reward: { gems: 300, items: { lvup_l: 2 }, embers: 160 }, tip: '최종 보스 — 막기·힐·필살기를 한 번씩만 잘 써도 이겨요!',
-          intro: [{ who: '👑 마지막 페이지', text: '나는 성운의 끝이다. 너희가 여기 오면서 이야기는 이미 끝났다.' }, { who: '⚔️ 리더', text: '아니. 여기서부터가 우리 이야기야. 4인 파티, 전원 공격!' }], after: '마지막 페이지가 환하게 빛났다. 성운에 다시 별이 떴다 — 그리고 이야기는 계속된다.' },
+          intro: [{ who: '👑 마지막 페이지', text: '나는 성운의 끝이다. 너희가 여기 오면서 이야기는 이미 끝났다.' }, { who: '⚔️ 리더', text: '아니. 여기서부터가 우리 이야기야. 4인 파티, 전원 공격!' }], after: '마지막 페이지가 환하게 빛났다. 성운에 다시 별이 떴다 — 그리고 이야기는 계속된다. 🌌 TO BE CONTINUED · 추후 업데이트로 더 많은 이야기와 새로운 장이 계속 추가됩니다!' },
       ]
     },
   ];
@@ -360,7 +361,7 @@
             {
               card: boss,
               name: r.name,
-              hpMul: 2.0 * Math.pow(1.32, lv) * (r.power || 1),
+              hpMul: 2.4 * Math.pow(1.32, lv) * (r.power || 1),
               atkMul: 1.05 * Math.pow(1.18, lv) * (0.9 + 0.1 * (r.power || 1)),
               defMul: (1 + 0.10 * lv) * (0.95 + 0.05 * (r.power || 1)),
               boss: true
@@ -445,7 +446,8 @@
     var cfg = {
       label: '📖 ' + ch.no + '-' + (ch.stages.indexOf(stage) + 1) + ' ' + stage.name,
       icon: '📖',
-      phases: [{ foes: resolveFoes(stage.foes) }],
+      phases: [{ foes: resolveFoes(stage.foes, stage.boss ? 1.35 : 1.18) }],
+      foeMul: stage.boss ? 1.22 : 1.06,
       rewardText: cleared ? ('🔁 재도전 +' + fmt(REPLAY_REWARD.gems) + '<i class="jade" aria-hidden="true"></i>') : ('첫 클리어 <i class="jade" aria-hidden="true"></i>+' + fmt(stage.reward.gems || 0)),
       tip: stage.tip || '',
       onWin: function () {
@@ -481,7 +483,8 @@
     var cfg = {
       label: '🗼 ' + dun.name + ' · ' + tier.label,
       icon: '🗼',
-      phases: [{ foes: resolveFoes(tier.foes) }],
+      phases: [{ foes: resolveFoes(tier.foes, tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.3 : 1.15)) }],
+      foeMul: tier.key === 'hard' ? 1.30 : (tier.key === 'normal' ? 1.17 : 1.06),
       rewardText: '승리 보상 ' + rewardTextShort(tier.reward),
       tip: '던전 도전 횟수는 입장할 때 차감돼요 (남은 ' + dungeonLeft() + '회)',
       onWin: function () {
@@ -513,6 +516,7 @@
       icon: r.icon,
       phases: spec.phases,
       skillMul: spec.skillMul,
+      foeMul: 1.42,
       rewardText: 'Lv.' + level + ' 격파 보상 ' + rewardTextShort(reward),
       tip: 'Lv.' + level + ' / ' + RAID_MAX_LEVEL + ' · ' + (r.pattern || '') +
         (level >= RAID_MAX_LEVEL ? ' — 최종 단계! 격파하면 🏆 정복' : ' — 격파하면 Lv.' + (level + 1) + ' 로 강화된 보스가 7일 뒤에 기다립니다'),
