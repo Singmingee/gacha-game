@@ -1758,6 +1758,7 @@
   }
   function closeModal() {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
+    if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
@@ -1802,7 +1803,7 @@
         '<b>소프트 천장</b> · ' + (CFG.softPityStart + 1) + '뽑째부터 SSS+ 확률이 1뽑당 +' + CFG.softPityStep.toFixed(1) + '%p 상승합니다. (80뽑째 100%)' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (카드 배틀 — 쉬움 +20💎 · 보통 +45💎 · 어려움 +90💎)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>🌌 상시 티켓 30장</b>(보석 0 · 픽업 티켓 0)으로 시작하며, [🎫 보석→티켓 교환](160💎 = 1장, 픽업/상시 선택) · [🎟️ 충전 코드 입력](Singmingee는 무료 충전도 가능) · [🎮 돈 벌기 (⚔️ 카드 배틀 — 쉬움 +20💎 · 보통 +45💎 · 어려움 +90💎 · 🃏 원카드 — AI 승리 +20/+30/+45💎 · 온라인 1등 +50💎)]으로 재화를 얻습니다. 🌌 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 천장</b>, 이후 정상 요금(10장) · 80뽑 천장으로 바뀝니다. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* 도감 */
@@ -3171,9 +3172,53 @@
     };
   })();
 
-  /* ── 돈 벌기 (카드 배틀) 모달 ── */
+  /* ── 🎮 돈 벌기 — ⚔️ 카드 배틀 / 🃏 원카드 2모드 ─────────────────────── */
+  /* 원카드 모듈(js/onecard.js)에 보석·토스트·저장을 넘겨 주는 다리 */
+  var EarnBridge = {
+    gems: function () { return state.gems || 0; },
+    addGems: function (n) {
+      state.gems = Math.max(0, (state.gems || 0) + (n || 0));
+      saveState({ immediate: true });
+      renderStatus();
+      return state.gems;
+    },
+    toast: function (m, k) { toast(m, k); },
+    fmt: fmt,
+    esc: esc,
+    nick: function () { return auth.user ? (auth.user.nick || auth.user.id) : '플레이어'; },
+    uid: function () { return auth.user ? auth.user.id : ''; },
+    close: closeModal
+  };
+  window.GachaEarnBridge = EarnBridge;
+
+  var earnMode = 'battle';      // 'battle' | 'onecard'
   function renderEarn(body) {
-    Battle.open(body);
+    if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
+    if (window.GachaOneCard && GachaOneCard.isActive()) GachaOneCard.teardown();
+
+    body.innerHTML =
+      '<div class="earn-switch" role="tablist" aria-label="돈 벌기 모드 선택">' +
+        '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
+          '<span class="et-emoji">⚔️</span><span class="et-txt"><b>카드 배틀</b><i>내 카드로 턴제 배틀</i></span></button>' +
+        '<button class="earn-tab' + (earnMode === 'onecard' ? ' is-on' : '') + '" data-emode="onecard" type="button" role="tab" aria-selected="' + (earnMode === 'onecard') + '">' +
+          '<span class="et-emoji">🃏</span><span class="et-txt"><b>원카드</b><i>AI · 온라인 대결</i></span></button>' +
+      '</div>' +
+      '<div id="earnPanel"></div>';
+
+    var panel = $('#earnPanel', body);
+    $$('[data-emode]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (earnMode === b.dataset.emode) return;
+        earnMode = b.dataset.emode;
+        renderEarn(body);
+      });
+    });
+    if (earnMode === 'onecard') {
+      if (window.GachaOneCard) window.GachaOneCard.mount(panel, EarnBridge);
+      else panel.innerHTML = '<p class="rate-note">원카드 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
+    } else {
+      Battle.open(panel);
+    }
   }
 
   /* ── 충전 코드 입력 (Singmingee 외 모든 사용자) ── */
@@ -4176,7 +4221,7 @@
     });
     $('#btnCloseResults').addEventListener('click', closeResults);
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 (카드 배틀)', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -4409,9 +4454,10 @@
     },
     {
       sel: '#btnEarn',
-      title: '🎮 돈 벌기 — 카드 배틀',
+      title: '🎮 돈 벌기 — ⚔️ 카드 배틀 · 🃏 원카드',
       html: '내 카드로 <b>포켓몬 스타일 턴제 배틀</b>! 적의 <b>⚡ 강공격 예고</b>엔 🛡️ 막기, <b>🛡️ 철벽 자세</b>엔 ✨ 필살기(방어 관통)로 대응해요.<br>' +
-            '이기면 <b>💎 +20 / +45 / +90</b> · <b>160💎 = 티켓 1장</b>으로 교환!'
+            '이기면 <b>💎 +20 / +45 / +90</b> · <b>160💎 = 티켓 1장</b>으로 교환!<br>' +
+            '🃏 <b>원카드</b> 탭에서는 <b>AI 2·3·4인 대결</b>(+20/+30/+45💎)과 <b>🌐 온라인 친구 대결</b>(1등 +50💎 · 5km 주변 방)도 즐길 수 있어요.'
     },
     {
       sel: '[data-open="friends"]',
