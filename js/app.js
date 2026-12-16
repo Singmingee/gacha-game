@@ -1782,7 +1782,7 @@
 
     var banner = $('#soloBanner');
     banner.className = 'solo-banner';
-    banner.textContent = '이번 카드는? — 눌러서 공개';
+    banner.textContent = '이번 카드는…?';
 
     var slot = $('#soloSlot');
     slot.innerHTML = '';
@@ -1793,11 +1793,19 @@
     void slot.offsetWidth;
     slot.classList.add('pop');
 
-    $('#soloHint').textContent = '👆 카드를 눌러 뒤집기 · Space / Enter';
+    $('#soloHint').textContent = '카드 공개 중…';
     var next = $('#btnSoloNext');
     next.hidden = true;
     next.textContent = (i >= n - 1) ? '🏁 전체 결과 보기 →' : '다음 카드 →';
     if (window.Sound) window.Sound.ui('open');
+
+    /* 🎬 넘어오자마자 잠깐의 뜸(뒷면 · 등급빛) 뒤 자동으로 3D 플립 —
+       SSS+ 는 추가 클릭 없이 곧바로 전용 풀스크린 연출이 터집니다 */
+    var wait = reducedMotion() ? 60 : (r.grade === 'SSS+' ? 430 : 480);
+    revealTimers.push(setTimeout(function () {
+      if (!soloState || soloState.index !== i || soloState.flipped) return;
+      soloFlip();
+    }, wait));
   }
 
   /** 현재 단독 카드 뒤집기 — SSS+ 는 시네마틱을 먼저 재생 */
@@ -1831,16 +1839,16 @@
     next.hidden = false;
     next.textContent = (st.index >= n - 1) ? '🏁 전체 결과 보기 →' : '다음 카드 (' + (st.index + 2) + ' / ' + n + ') →';
     $('#soloHint').textContent = (st.index >= n - 1)
-      ? '모두 확인했어요 — 전체 결과로 넘어가요'
+      ? '모두 확인했어요 — 화면을 누르면 전체 결과로'
       : '화면을 누르면 다음 카드로 →';
   }
 
-  /** 탭/키 한 번 — 아직 안 뒤집었으면 뒤집기, 이미 봤으면 다음 카드 */
+  /** 탭/키 한 번 = 다음 카드 (카드는 자동으로 뒤집힙니다) */
   function soloAdvance() {
     var rs = revealState, st = soloState;
     if (!rs || !st || cinemaNow) return;
-    if (!st.flipped) { soloFlip(); return; }
-    if (st.flipAt && Date.now() - st.flipAt < 420) return;   // 플립 직후 오터치 방지
+    if (!st.flipped) return;                                  // 자동 플립 대기 중
+    if (st.flipAt && Date.now() - st.flipAt < 420) return;    // 플립 직후 오터치 방지
     if (st.index >= rs.total - 1) { enterSummary(); return; }
     st.index += 1;
     renderSoloStep();
@@ -8242,9 +8250,7 @@
     var soloSlot = $('#soloSlot');
     if (soloSlot) soloSlot.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      var w = ev.target && ev.target.closest ? ev.target.closest('.rcard') : null;
-      if (w && !w.classList.contains('flip')) { soloFlip(); return; }
-      soloAdvance();
+      soloAdvance();          // 카드는 자동으로 뒤집히고, 클릭은 다음 카드로
     });
     var soloStage = $('#soloStage');
     if (soloStage) soloStage.addEventListener('click', function (ev) {

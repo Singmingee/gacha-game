@@ -1378,15 +1378,15 @@ button[hidden] { display: none !important; }
 .rcard.sssp-front { border-radius: 14px; }
 .sssp-fx { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .sssp-fx .sp-rays {
-  position: absolute; inset: -26%; border-radius: 50%;
+  position: absolute; inset: -12%; border-radius: 50%;
   background: conic-gradient(from 0deg, rgba(255, 86, 86, .6), rgba(255, 190, 70, .6), rgba(255, 246, 110, .6), rgba(110, 255, 180, .6), rgba(110, 200, 255, .6), rgba(180, 130, 255, .6), rgba(255, 120, 216, .6), rgba(255, 86, 86, .6));
   -webkit-mask: repeating-conic-gradient(#000 0deg 9deg, transparent 9deg 22deg);
   mask: repeating-conic-gradient(#000 0deg 9deg, transparent 9deg 22deg);
   animation: prismSpin 7s linear infinite;
-  filter: blur(.6px) drop-shadow(0 0 14px rgba(255, 215, 110, .8));
-  opacity: .85;
+  filter: blur(1.4px) drop-shadow(0 0 12px rgba(255, 215, 110, .7));
+  opacity: .38;
 }
-.sssp-fx .sp-rays.r2 { inset: -34%; animation-direction: reverse; animation-duration: 11s; opacity: .45; }
+.sssp-fx .sp-rays.r2 { inset: -18%; animation-direction: reverse; animation-duration: 11s; opacity: .2; }
 .sssp-fx .sp-aura {
   position: absolute; inset: -18%; border-radius: 22px;
   background: radial-gradient(circle at 50% 50%, rgba(255, 230, 150, .38), rgba(255, 150, 210, .22) 42%, transparent 68%);
@@ -3972,16 +3972,16 @@ body.title-on { overflow: hidden; }
 .sc-rays { position: absolute; left: 50%; top: 47%; width: 170vmax; height: 170vmax; transform: translate(-50%, -50%); }
 .sc-rays { opacity: 0; }
 .sssp-cinema.is-crack .sc-rays { animation: scRaysIn 1.05s ease-out .05s both; }
-@keyframes scRaysIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.42); } to { opacity: .55; transform: translate(-50%, -50%) scale(1); } }
+@keyframes scRaysIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.42); } to { opacity: .4; transform: translate(-50%, -50%) scale(1); } }
 .sc-rays-spin {
   position: absolute; inset: 0;
   background: repeating-conic-gradient(from 0deg,
     rgba(255, 245, 216, .5) 0deg 0.8deg,
     rgba(255, 214, 140, .16) 0.8deg 2deg,
     transparent 2deg 8deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 5%, #000 20%, #000 44%, transparent 66%);
-  mask-image: radial-gradient(circle, transparent 5%, #000 20%, #000 44%, transparent 66%);
-  filter: blur(2.6px);
+  -webkit-mask-image: radial-gradient(circle, transparent 8%, #000 22%, #000 40%, transparent 62%);
+  mask-image: radial-gradient(circle, transparent 8%, #000 22%, #000 40%, transparent 62%);
+  filter: blur(3.4px);
   mix-blend-mode: screen;
   animation: prismSpin 84s linear infinite;
 }
@@ -3989,8 +3989,8 @@ body.title-on { overflow: hidden; }
   background: repeating-conic-gradient(from 12deg,
     rgba(210, 236, 255, .32) 0deg 0.5deg,
     transparent 0.5deg 13deg);
-  filter: blur(4.5px);
-  opacity: .62;
+  filter: blur(5.5px);
+  opacity: .42;
   animation: prismSpin 132s linear infinite reverse;
 }
 
@@ -4121,7 +4121,7 @@ body.title-on { overflow: hidden; }
     rgba(255, 238, 196, .95), rgba(160, 225, 255, .5), rgba(255, 170, 225, .58), rgba(190, 255, 220, .45), rgba(255, 238, 196, .95));
   -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
   mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
-  animation: prismSpin 9s linear infinite; opacity: .7; filter: blur(.7px);
+  animation: prismSpin 9s linear infinite; opacity: .5; filter: blur(1px);
 }
 .sc-card {
   position: relative; z-index: 1; height: 100%; border-radius: 16px;
