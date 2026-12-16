@@ -1715,7 +1715,7 @@
       n.lastHandKey = '';
       n.miss = 0;
       fbPut(roomPath(code) + '/players/' + n.pid, { name: n.myName, host: false }).catch(function () {});
-      return fbPut(roomPath(code) + '/inbox/' + n.hostPid + '/' + key(), { t: 'join', name: n.myName });
+      return fbPut(roomPath(code) + '/inbox/' + n.pid + '/' + key(), { t: 'join', name: n.myName });
     }).then(function () {
       n.busy = false;
       M.view = 'room';
@@ -1812,8 +1812,8 @@
   }
   function guestSend(msg) {
     var n = net();
-    if (n.mode !== 'guest' || !n.code || !n.hostPid) return;
-    fbPut(roomPath(n.code) + '/inbox/' + n.hostPid + '/' + key(), msg).catch(function () {
+    if (n.mode !== 'guest' || !n.code || !n.pid) return;
+    fbPut(roomPath(n.code) + '/inbox/' + n.pid + '/' + key(), msg).catch(function () {
       toast('서버에 전달하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
     });
   }
@@ -1841,7 +1841,7 @@
     if (n.mode === 'host' && n.code) {
       fbDelBeacon(roomPath(n.code));
     } else if (n.mode === 'guest' && n.code) {
-      if (n.hostPid) fbPut(roomPath(n.code) + '/inbox/' + n.hostPid + '/' + key(), { t: 'leave' }).catch(function () {});
+      fbPut(roomPath(n.code) + '/inbox/' + n.pid + '/' + key(), { t: 'leave' }).catch(function () {});
       fbDelBeacon(roomPath(n.code) + '/players/' + n.pid);
       fbDelBeacon(roomPath(n.code) + '/hands/' + n.pid);
       fbDelBeacon(roomPath(n.code) + '/seen/' + n.pid);
@@ -1974,14 +1974,12 @@
     if (n && n.code) {
       if (n.mode === 'host') fbDelBeacon(roomPath(n.code));
       else if (n.mode === 'guest') {
-        if (n.hostPid) {
-          try {
-            fetch(fbUrl(roomPath(n.code) + '/inbox/' + n.hostPid + '/' + key()), {
-              method: 'PUT', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ t: 'leave' }), keepalive: true
-            }).catch(function () {});
-          } catch (e) {}
-        }
+        try {
+          fetch(fbUrl(roomPath(n.code) + '/inbox/' + n.pid + '/' + key()), {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ t: 'leave' }), keepalive: true
+          }).catch(function () {});
+        } catch (e) {}
         fbDelBeacon(roomPath(n.code) + '/players/' + n.pid);
         fbDelBeacon(roomPath(n.code) + '/hands/' + n.pid);
         fbDelBeacon(roomPath(n.code) + '/seen/' + n.pid);
