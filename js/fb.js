@@ -33,9 +33,30 @@
   }
 
   function get(path) { return request(path, { method: 'GET' }); }
-  /** 쿼리 문자열까지 붙여서 조회 — 예: getQuery('/activityLogs', '?orderBy=%22%24key%22&limitToLast=500') */
+  /** 쿼리 문자열까지 붙여서 조회 — 예: getQuery('/activityLogs', '?orderBy=%22%24key%22&limitToLast=500')
+   *  · URL 은 반드시 {@code 경로.json?쿼리} 순서 (.json 뒤에 쿼리가 붙으면 301 리다이렉트로 멈춥니다)
+   *  · 9초 타임아웃으로 무한 대기 방지 */
   function getQuery(path, query) {
-    return request(path + (query || ''), { method: 'GET' });
+    var full = BASE + path + '.json' + (query || '');
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, 9000);
+    var opts = { method: 'GET', cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    return fetch(full, opts).then(function (r) {
+      clearTimeout(timer);
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          throw new Error('firebase ' + r.status + (t ? ' ' + t.slice(0, 120) : ''));
+        });
+      }
+      return r.text().then(function (t) {
+        if (!t) return null;
+        try { return JSON.parse(t); } catch (e) { return null; }
+      });
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
   }
   function put(path, val) {
     return request(path, {
