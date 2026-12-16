@@ -613,7 +613,7 @@
         if (!GG || GG !== G || GG.phase !== 'bet' || GG.turn !== who) return;
         var act = aiBet(GG.players[who]);
         doBet(who, act);
-      }, 560 + rnd(560));
+      }, 900 + rnd(420));   // 🐢 AI 베팅 템포 상향
     }
     M.turnTimer = setTimeout(function () {
       M.turnTimer = null;

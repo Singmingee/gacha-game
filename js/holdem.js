@@ -792,7 +792,7 @@
     if (!T) return;
     T.think = seatName(T.seats[T.turn]) + ' 생각 중…';
     paint();
-    var delay = 520 + rand(430);
+    var delay = 900 + rand(380);   // 🐢 AI 베팅 텀 상향
     timer(function () {
       var TT = M.T;
       if (!TT || TT.matchOver || TT.phase !== 'betting') return;

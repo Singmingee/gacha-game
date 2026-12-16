@@ -613,3 +613,20 @@
   .ocg-btn.shout.urgent, .ocg-flag.atk { animation: none; }
   .ocg-fly { display: none; }
 }
+
+/* v3.28e — 🐢 원카드 템포 완화: 대사/배지/카드 애니메이션 */
+.ocg-say {
+  animation: ocgPop .45s cubic-bezier(.2, 1.4, .4, 1) both, ocgGlow 1.8s ease-in-out .45s infinite;
+}
+@keyframes ocgPop { from { transform: translateY(6px) scale(.86); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ocgGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.22) drop-shadow(0 0 10px rgba(255,200,140,.8)); } }
+.ocg-badge, .ocg-jtag { animation: ocgBadgePulse 1.3s ease-in-out infinite; }
+@keyframes ocgBadgePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 190, 90, .55); }
+  50% { transform: scale(1.08); box-shadow: 0 0 18px 2px rgba(255, 190, 90, .5); }
+}
+.ocg-card { transition: transform .24s ease, box-shadow .24s ease, filter .24s ease; }
+.ocg-card.fly, .ocg-fly { animation: ocgFly .5s ease-out both; }
+@keyframes ocgFly { from { transform: translateY(26px) scale(.86); opacity: .3; } to { transform: none; opacity: 1; } }
+.ocg-foe.is-turn, .ocg-tag.turn { animation: ocgTurnGlow 1.5s ease-in-out infinite; }
+@keyframes ocgTurnGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(120, 220, 255, .45); } 50% { box-shadow: 0 0 22px 2px rgba(120, 220, 255, .5); } }

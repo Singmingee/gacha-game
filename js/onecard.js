@@ -740,7 +740,7 @@
 
   function scheduleAI() {
     clearTimeout(M.timer);
-    M.timer = setTimeout(aiTurn, 880 + Math.random() * 260);
+    M.timer = setTimeout(aiTurn, 1000 + Math.random() * 350);   // 🐢 AI 턴 텀 상향
   }
 
   function afterLocal() {

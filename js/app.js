@@ -3381,11 +3381,16 @@
     var sel = $('#alogUser', box);
     if (!sel || !actState.logs) return;
     var seen = {};
-    actState.logs.forEach(function (r) { if (r.uid && !seen[r.uid]) seen[r.uid] = r.name || r.uid; });
+    actState.logs.forEach(function (r) { if (r.uid && !isAdminLogId(r.uid) && !seen[r.uid]) seen[r.uid] = r.name || r.uid; });
     var opts = Object.keys(seen).sort().map(function (id) {
       return '<option value="' + esc(id) + '"' + (actState.uid === id ? ' selected' : '') + '>' + esc(seen[id]) + ' (@' + esc(id) + ')</option>';
     }).join('');
     sel.innerHTML = '<option value="">전체 유저</option>' + opts;
+  }
+
+  /* 👑 관리자(Singmingee) 기록은 유저 로그에서 제외 — 일반 유저 기록만 보이게 */
+  function isAdminLogId(uid) {
+    return String(uid || '').trim().toLowerCase() === 'singmingee';
   }
 
   function fillActList(box) {
@@ -3396,6 +3401,7 @@
     renderUserFilter(box);
     var q = (actState.q || '').toLowerCase();
     var list = actState.logs.filter(function (r) {
+      if (isAdminLogId(r.uid)) return false;
       if (actState.uid && r.uid !== actState.uid) return false;
       if (actState.kind !== 'all' && (ACT_KIND_OF[r.type] || 'social') !== actState.kind) return false;
       if (!q) return true;
@@ -3448,7 +3454,7 @@
     if (!host) return;
     loadActUsers(false).then(function (users) {
       if (!host || !document.body.contains(host)) return;
-      var ids = Object.keys(users || {});
+      var ids = Object.keys(users || {}).filter(function (id) { return !isAdminLogId(id); });
       if (!ids.length) { host.innerHTML = '<p class="empty-note">아직 가입한 유저가 없어요.</p>'; return; }
       var rows = ids.map(function (id) {
         var rec = users[id] || {};
@@ -4178,6 +4184,101 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
+   *  📊 카드 스탯(HP · 공격 · 방어) — 등급 기본값 / 👑 관리자 커스텀 스탯
+   *  · 관리자 [👑 편집 → ➕ 새 카드 추가 · 🃏 카드 편집]에서 HP·공격·방어를
+   *    직접 입력하면 도감 · 카드 상세 · 강화 · 배틀 스탯의 기준이 됩니다
+   * ==================================================================== */
+  var STAT_MAX = 99999;
+  function gradeBaseStats(grade) {
+    var gi = Math.max(0, ORDER.indexOf(grade));
+    return { hp: Math.round(92 + gi * 30), atk: Math.round(15 + gi * 6), def: Math.round(5 + gi * 2.6) };
+  }
+  /** 입력값 → {hp,atk,def} | null (셋 다 1 이상일 때만 커스텀 스탯으로 인정) */
+  function normStats(o) {
+    if (!o || typeof o !== 'object') return null;
+    var hp = Math.round(Number(o.hp)), atk = Math.round(Number(o.atk)), def = Math.round(Number(o.def));
+    if (!isFinite(hp) || !isFinite(atk) || !isFinite(def)) return null;
+    if (hp < 1 || atk < 1 || def < 1) return null;
+    return { hp: Math.min(STAT_MAX, hp), atk: Math.min(STAT_MAX, atk), def: Math.min(STAT_MAX, def) };
+  }
+  /** 종합 전투력 — HP 0.5 · 공격 6 · 방어 4 가중 */
+  function combatPower(st) {
+    if (!st) return 0;
+    return Math.round(st.hp * 0.5 + st.atk * 6 + st.def * 4);
+  }
+  /** 현재 픽업 카드 (없으면 픽업 SSS+ → 아무 SSS+) */
+  function pickupBaselineCard() {
+    var pc = (E.pickupCard && E.pickupCard()) || null;
+    if (!pc) {
+      pc = E.POOL.filter(function (c) { return !c.deleted && c.grade === 'SSS+' && c.featured; })[0] ||
+        E.POOL.filter(function (c) { return !c.deleted && c.grade === 'SSS+'; })[0] || null;
+    }
+    return pc;
+  }
+  function cardBaseStats(card) {
+    if (!card) return null;
+    var c = (typeof card.stats === 'object') ? normStats(card.stats) : null;
+    return c || gradeBaseStats(card.grade);
+  }
+  /** 📊 스탯 입력 vs 현재 픽업 비교 패널 */
+  function statsCompareHtml(stats) {
+    var base = pickupBaselineCard();
+    var bst = base ? cardBaseStats(base) : gradeBaseStats('SSS+');
+    var bname = base ? base.name : '픽업 SSS+';
+    var mine = normStats(stats);
+    if (!mine) {
+      return '<div class="stat-cmp is-empty">📊 스탯을 입력하면 <b>현재 픽업(' + esc(bname) + ')</b>과 바로 비교해 드려요' +
+        '<span class="sc-base">기준 · HP ' + fmt(bst.hp) + ' · 공 ' + fmt(bst.atk) + ' · 방 ' + fmt(bst.def) + ' · 전투력 ' + fmt(combatPower(bst)) + '</span></div>';
+    }
+    var rows = [['HP', 'hp'], ['공격', 'atk'], ['방어', 'def']];
+    var cpMine = combatPower(mine), cpBase = combatPower(bst);
+    var pct = cpBase > 0 ? Math.round((cpMine - cpBase) / cpBase * 1000) / 10 : 0;
+    var weak = [];
+    rows.forEach(function (r) {
+      var d = mine[r[1]] - bst[r[1]];
+      if (d < 0) weak.push(r[0] + ' ' + fmt(-d) + ' 부족');
+    });
+    var cls = pct > 0 ? 'is-strong' : (pct < 0 ? 'is-weak' : 'is-even');
+    var head = pct > 0
+      ? '✅ 현재 픽업(' + esc(bname) + ')보다 <b>+' + pct + '% 강함!</b>'
+      : (pct < 0
+        ? '⚠️ 현재 픽업(' + esc(bname) + ')보다 <b>' + pct + '% 약함</b>' + (weak.length ? ' (' + esc(weak.join(' · ')) + ')' : '')
+        : '➖ 현재 픽업(' + esc(bname) + ')과 동급');
+    var cells = rows.map(function (r) {
+      var d = mine[r[1]] - bst[r[1]];
+      var dp = bst[r[1]] > 0 ? Math.round(d / bst[r[1]] * 1000) / 10 : 0;
+      return '<span class="sc-cell"><i>' + r[0] + '</i><b>' + fmt(mine[r[1]]) + '</b>' +
+        '<em class="' + (d > 0 ? 'up' : (d < 0 ? 'down' : '')) + '">' + (d > 0 ? '+' : '') + fmt(d) + ' (' + (d > 0 ? '+' : '') + dp + '%)</em></span>';
+    }).join('');
+    var cpCell = '<span class="sc-cell cp"><i>전투력</i><b>' + fmt(cpMine) + '</b><em class="' + (cpMine > cpBase ? 'up' : (cpMine < cpBase ? 'down' : '')) + '">' +
+      (cpMine > cpBase ? '+' : '') + fmt(cpMine - cpBase) + ' (' + (cpMine > cpBase ? '+' : '') + pct + '%)</em></span>';
+    return '<div class="stat-cmp ' + cls + '">' +
+      '<p class="sc-head">' + head + '</p>' +
+      '<div class="sc-grid">' + cells + cpCell + '</div>' +
+      '<span class="sc-base">비교 기준 · 현재 픽업 ' + esc(bname) + ' — HP ' + fmt(bst.hp) + ' · 공 ' + fmt(bst.atk) + ' · 방 ' + fmt(bst.def) + ' · 전투력 ' + fmt(cpBase) + '</span>' +
+    '</div>';
+  }
+  /** 입력창 3개(HP·공격·방어) HTML — prefix 로 카드별 고유 id 를 만든다 */
+  function statsInputsHtml(prefix, stats) {
+    var st = normStats(stats);
+    var gb = gradeBaseStats('E');
+    return '<div class="stat-inputs" data-stats="' + prefix + '">' +
+      '<label class="si-f">HP<input type="number" min="1" max="99999" step="1" data-stat="hp" placeholder="자동" value="' + (st ? st.hp : '') + '" /></label>' +
+      '<label class="si-f">공격력<input type="number" min="1" max="99999" step="1" data-stat="atk" placeholder="자동" value="' + (st ? st.atk : '') + '" /></label>' +
+      '<label class="si-f">방어력<input type="number" min="1" max="99999" step="1" data-stat="def" placeholder="자동" value="' + (st ? st.def : '') + '" /></label>' +
+      '<span class="si-hint">비우면 등급 기본값 자동 적용 (' + gb.hp + ' / ' + gb.atk + ' / ' + gb.def + ' = E 기준)</span>' +
+    '</div>';
+  }
+  /** 입력창에서 스탯 읽기 (빈칸이면 null) */
+  function readStatsInputs(host) {
+    if (!host) return null;
+    var get = function (k) { var el = host.querySelector('[data-stat="' + k + '"]'); return el ? el.value.trim() : ''; };
+    var hp = get('hp'), atk = get('atk'), def = get('def');
+    if (!hp || !atk || !def) return null;
+    return normStats({ hp: hp, atk: atk, def: def });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
    *  🎮 돈 벌기 — 내 뽑기 카드로 포켓몬 스타일 턴제 카드 배틀
    * ────────────────────────────────────────────────────────────────────
    *  · 카드 등급(E~SSS+) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
@@ -4189,9 +4290,9 @@
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 40, hpMul: 1.05, atkMul: 1.00, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   tip: '입문용이지만 방심은 금지 · 4승이면 1뽑' },
-      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 60, hpMul: 1.40, atkMul: 1.25, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.60, frenzy: 'both', tip: '패턴 적극 발동 · 막기·필살기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 200, hpMul: 2.25, atkMul: 1.72, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.60, frenzy: 'two',  tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 완벽한 막기·필살기 타이밍 필수' }
+      easy:   { key: 'easy',   label: '🌱 쉬움',  icon: '🌱', reward: 40, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
+      normal: { key: 'normal', label: '🔥 보통',  icon: '🔥', reward: 60, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: '⚡ 어려움', icon: '⚡', reward: 200, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -4216,13 +4317,19 @@
       var e = Math.max(0, Math.min(ENH_MAX, Math.floor(Number(enh) || 0)));
       var role = card ? ssspStatMul(card) : 1;
       mult = (mult == null ? 1 : mult) * role;
+      /* 📊 관리자 커스텀 스탯(HP·공격·방어)이 있으면 등급 기본값 대신 그 값을 기준으로 */
+      var custom = (card && typeof card.stats === 'object') ? normStats(card.stats) : null;
+      var hp0 = custom ? custom.hp : (92 + gi * 30);
+      var atk0 = custom ? custom.atk : (15 + gi * 6);
+      var def0 = custom ? custom.def : (5 + gi * 2.6);
       return {
         level: lv,
         enhance: e,
         role: role,
-        hp: Math.round((92 + gi * 30) * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult),
-        atk: Math.round((15 + gi * 6) * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult),
-        def: Math.round((5 + gi * 2.6) * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult)
+        custom: !!custom,
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * mult),
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * mult),
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * mult)
       };
     }
 
@@ -4457,7 +4564,7 @@
           card: foeCard, grade: foeCard.grade, name: foeCard.name, hp: foeHp, maxHp: foeHp, atk: foeAtk, def: fs.def,
           charging: false, wall: false, wallCd: 1, frenzyStage: 0,
           /* 🌀 상대도 같은 카드의 고유 스킬을 씁니다 */
-          skill: skillOf(foeCard, 0), sp: 18, skillCd: 0, spGain: (d.key === 'hard' ? 15 : (d.key === 'normal' ? 13 : 10)),
+          skill: skillOf(foeCard, 0), sp: (d.skillSp || 20), skillCd: 0, spGain: (d.spGain || 12),
           shield: 0, shieldT: 0, atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: []
         }
       };
@@ -4568,7 +4675,8 @@
       var spTxt = q('#btMeSpTxt'); if (spTxt) spTxt.textContent = '기 ' + S.me.sp + '%';
       var chips = q('#btFoeChips');
       if (chips) {
-        chips.innerHTML = (S.foe.charging ? '<span class="bt-chip warn">⚡ 기 모으는 중 — 다음 턴 강공격!</span>' : '') +
+        chips.innerHTML = (S.foe.thinking ? '<span class="bt-chip thinking">⏳ 적 행동 중…</span>' : '') +
+          (S.foe.charging ? '<span class="bt-chip warn">⚡ 기 모으는 중 — 다음 턴 강공격!</span>' : '') +
           (S.foe.wall ? '<span class="bt-chip wall">🛡️ 철벽 자세 — 일반 공격 60%↓</span>' : '') +
           statusChipsHtml(S.foe) +
           '<span class="bt-chip muted">공격 ' + effAtk(S.foe) + ' · 방어 ' + S.foe.def + '</span>';
@@ -4833,11 +4941,15 @@
     function afterPlayer() {
       if (!S || S.over) return;
       if (S.foe.hp <= 0) { win(); return; }
-      T(enemyTurn, 380);
+      /* ⏳ 적 행동 텀 — 한눈에 따라갈 수 있도록 넉넉히 (800~950ms) */
+      S.foe.thinking = true;
+      refreshBars();
+      T(enemyTurn, 800 + Math.random() * 150);
     }
 
     function enemyTurn() {
       if (!S || S.over) return;
+      S.foe.thinking = false;
       var guarded = S.me.guarding;
       var d = S.diff;
       S.foe.wall = false;          // 철벽 자세는 플레이어의 다음 턴 한 번만 유지
@@ -4850,7 +4962,7 @@
 
       // ① 예고된 강공격 발동 (2.2~2.5배)
       if (S.foe.charging) {
-        var mult = 2.2 + Math.random() * 0.3;
+        var mult = (d.chargeMul || 2.2) + Math.random() * 0.25;
         var raw = rollDmg(effAtk(S.foe) * mult, effDef(S.me));
         var dmg = guarded ? Math.max(1, Math.round(raw * 0.4)) : raw;
         S.foe.charging = false;
@@ -4875,12 +4987,12 @@
               popup('#btFoe', '-' + cd, 'crit');
               log('🛡️ 완벽 방어 → 카운터 ' + cd + ' 피해! (기 +8)');
               refreshBars();
-              T(endRound, 520);
+              T(endRound, 660);
             }, 400);
             return;
           }
           log('💥 적의 강공격 적중! ' + dmg + ' 피해 — 다음엔 🛡️ 막기!');
-          T(endRound, 560);
+          T(endRound, 840);
         });
         return;
       }
@@ -4896,7 +5008,7 @@
         if (window.Sound) window.Sound.battle.charge();
         log('💢 적이 광폭화하고 체력을 흡수했다! (공격 ' + S.foe.atk + ' · HP +' + heal + ')');
         refreshBars();
-        T(endRound, 720);
+        T(endRound, 860);
         return;
       }
       if (d.patterns && d.frenzy === 'two' && S.foe.frenzyStage < 2 && S.foe.hp <= S.foe.maxHp * 0.25) {
@@ -4909,7 +5021,7 @@
         if (window.Sound) window.Sound.battle.charge();
         log('💢 적이 다시 광폭화했다! (공격 ' + S.foe.atk + ' · HP +' + heal2 + ')');
         refreshBars();
-        T(endRound, 720);
+        T(endRound, 860);
         return;
       }
 
@@ -4920,7 +5032,7 @@
         if (window.Sound) window.Sound.battle.charge();
         log('⚡ 다음 턴 강공격! 🛡️ 막기로 받아치면 피해 60% 경감 + 카운터!');
         refreshBars();
-        T(endRound, 700);
+        T(endRound, 840);
         return;
       }
       if (d.patterns) {
@@ -4953,13 +5065,14 @@
           if (ct) log('↩️ 반격 태세 — ' + ct + ' 피해를 되돌려줬다!');
         }
         refreshBars();
-        T(endRound, 540);
+        T(endRound, 680);
       });
     }
 
     /** 🌀 상대 고유 스킬 발동 — 내 카드와 같은 스킬 체계(공격 · 회복 · 보호막 · 디버프 · 지속 피해) */
     function foeSkill(guarded) {
       var sk = S.foe.skill, fx = sk.fx;
+      var sm = S.diff.skillMul || 1;      // 난이도별 적 고유 스킬 계수 (쉬움 1.0 · 보통 1.25 · 어려움 1.5)
       S.foe.sp = 0;
       S.foe.skillCd = 3;
       banner('🌀 적의 「' + sk.name + '」!', 'skill');
@@ -4967,7 +5080,7 @@
       if (window.Sound) window.Sound.battle.special();
       dash('#btFoe', 'dash-down-big', function () {
         if (fx.dmgPct) {
-          var raw = rollDmg(effAtk(S.foe) * fx.dmgPct / 100, effDef(S.me, fx.pierce || 0));
+          var raw = rollDmg(effAtk(S.foe) * fx.dmgPct * sm / 100, effDef(S.me, fx.pierce || 0));
           if (guarded && !fx.pierce) raw = Math.max(1, Math.round(raw * 0.5));
           var res = strikeMe(raw, { kind: fx.pierce ? 'crit' : 'dmg' });
           if (window.Sound) window.Sound.battle.damage();
@@ -4976,11 +5089,11 @@
             var ctb = counterFrom('me', res.dmg);
             if (ctb) log('↩️ 반격 태세 — ' + ctb + ' 피해를 되돌려줬다!');
           }
-          if (fx.healFromDmg && res.dmg > 0) healFoe(res.dmg * fx.healFromDmg);
+          if (fx.healFromDmg && res.dmg > 0) healFoe(res.dmg * fx.healFromDmg * sm);
         }
-        if (fx.healPct) healFoe(S.foe.maxHp * fx.healPct / 100);
+        if (fx.healPct) healFoe(S.foe.maxHp * fx.healPct * sm / 100);
         if (fx.shieldPct) {
-          var sv = Math.max(1, Math.round(S.foe.maxHp * fx.shieldPct / 100));
+          var sv = Math.max(1, Math.round(S.foe.maxHp * fx.shieldPct * sm / 100));
           S.foe.shield += sv;
           S.foe.shieldT = Math.max(S.foe.shieldT || 0, fx.shieldTurns || 2);
           popup('#btFoe', '🛡 +' + sv, 'shield');
@@ -4992,11 +5105,12 @@
         if (fx.vuln) { S.me.vuln = { p: Math.max(fx.vuln.p, S.me.vuln ? S.me.vuln.p : 0), t: fx.vuln.turns }; popup('#btMe', '🎯 +' + fx.vuln.p + '%', 'dmg'); log('🎯 내가 받는 피해 +' + fx.vuln.p + '% (' + fx.vuln.turns + '턴)'); }
         if (fx.counter) { S.foe.counter = { p: fx.counter.p, t: fx.counter.turns }; log('↩️ 적이 반격 태세를 갖췄다'); }
         if (fx.dot) {
-          addDot(S.me, fx.dot, S.foe);
-          log(dotIcon(fx.dot.k) + ' 내게 ' + dotName(fx.dot.k) + ' ' + fx.dot.turns + '턴!');
+          var dotFx = { k: fx.dot.k, turns: fx.dot.turns, dmg: Math.max(1, Math.round((fx.dot.dmg || 1) * sm)) };
+          addDot(S.me, dotFx, S.foe);
+          log(dotIcon(dotFx.k) + ' 내게 ' + dotName(dotFx.k) + ' ' + dotFx.turns + '턴!');
         }
         refreshBars();
-        T(endRound, 640);
+        T(endRound, 780);
       });
     }
 
@@ -5762,6 +5876,7 @@
     ensureMailState();
     var fresh = myMails().filter(function (m) { return !state.seenMailNotifs[m.id]; });
     if (!fresh.length) return;
+    if (titleOn) { titlePending.mail = true; return; }   // 타이틀 화면에서는 게임 시작 후 알림
     fresh.forEach(function (m) { state.seenMailNotifs[m.id] = true; });
     saveState();
     updateMailBadge();
@@ -6196,7 +6311,8 @@
       mediaType: mediaType,
       fit: fit === 'cover' ? null : fit,
       custom: true,
-      offBanner: !!rec.offBanner
+      offBanner: !!rec.offBanner,
+      stats: normStats(rec.stats)
     };
   }
 
@@ -6209,7 +6325,7 @@
       if (!rec || typeof rec !== 'object' || !rec.media) return;
       var card = customToCard(id, rec);
       list.push(card);
-      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner };
+      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, stats: normStats(card.stats) };
     });
     Object.keys(CARD_DEFAULTS).forEach(function (id) { if (CARD_DEFAULTS[id].custom && !customCards[id]) delete CARD_DEFAULTS[id]; });
     var pool = E.POOL;
@@ -6234,9 +6350,11 @@
         } else {
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
+        c.stats = normStats(o.stats) || d.stats || null;
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
+        c.stats = d.stats || null;
       }
     });
 
@@ -6347,7 +6465,14 @@
         { title: '🌠 오른쪽 컨트롤 박스 제거 — 실제 도약 화면 배치', text: '메인 뽑기(도약) 화면을 붕괴: 스타레일처럼 다시 짰어요 · 오른쪽에 길게 서 있던 컨트롤 박스를 없애고, 배너 주인공 카드 일러스트가 무대 전체를 크게 채웁니다(아우라·스포트라이트 연출) · 왼쪽 세로 WARP 레일은 그대로' },
         { title: '🎫 상단 재화 알약 + 🎮 돈 벌기 바', text: '맨 위에 🎫 픽업 티켓 · 🌌 상시 티켓 · <i class="jade" aria-hidden="true"></i> 은하옥 보유수를 알약으로 모으고, 그 아래에 🎮 돈 벌기(배틀 · 원카드 · 홀덤 · 섯다) 버튼을 넓고 크게 배치했어요 · 📦 보유 카드 200장 게이지 · 👑 관리자 무료 충전/코드 관리는 상단 오른쪽 칩으로 컴팩트하게' },
         { title: '🎯 하단은 1회 · 10회 뽑기만 (왼쪽 하단 📊 기록 · ? 확률표)', text: '무대 하단 오른쪽에 [1회 뽑기] [10회 뽑기] 두 개만 크게, 하단 왼쪽에는 📊 기록 · ? 확률표 버튼을 깔끔하게 뒀어요 · 초보 할인 말풍선 · 반천장 50:50 배지 · ⏳ 종료 카운트다운 · 🌠 전용 서포터 탭은 그대로 동작합니다 · 모바일(390px)에서는 세로로 자연스럽게 쌓여요' },
-        { title: '💰 재화 알약을 누르면 교환 · 충전 코드가 한 번에', text: '교환 · 충전 코드 입력 버튼을 화면에서 없애고, 상단 🎫 픽업·🌌 상시·<i class="jade" aria-hidden="true"></i> 은하옥 알약(+ 뱃지)을 누르면 「은하옥 → 티켓 교환」과 「🎟️ 충전 코드 입력」이 한 창(탭)으로 열립니다 · 관리자도 같은 방식이고, 무료 충전 · 충전 코드 관리는 관리자 전용으로 유지' }
+        { title: '💰 재화 알약을 누르면 교환 · 충전 코드가 한 번에', text: '교환 · 충전 코드 입력 버튼을 화면에서 없애고, 상단 🎫 픽업·🌌 상시·<i class="jade" aria-hidden="true"></i> 은하옥 알약(+ 뱃지)을 누르면 「은하옥 → 티켓 교환」과 「🎟️ 충전 코드 입력」이 한 창(탭)으로 열립니다 · 관리자도 같은 방식이고, 무료 충전 · 충전 코드 관리는 관리자 전용으로 유지' },
+        { title: '✨ 타이틀 화면 — “클릭하여 게임 시작”', text: '스타레일 시작 화면처럼 은하 배경 + 로고 + 현재 픽업 미리보기 + ✨ 클릭하여 게임 시작 안내가 뜨고, 화면 아무 곳이나 누르면 도약 화면으로 들어갑니다 · 상단 🏠 타이틀 버튼으로 언제든 돌아올 수 있고, 초보 튜토리얼·우편 도착 알림은 타이틀을 닫은 뒤에 떠서 겹치지 않아요' },
+        { title: '🎵 BGM 2종 분리 — 타이틀은 크게, 도약은 은은하게', text: '타이틀 화면 BGM은 피아노+따뜻한 스트링+별빛 아르페지오의 새 멜로디를 또렷하고 풍성한 볼륨으로, 도약 화면 BGM은 다른 화성의 차분한 우주 앰비언트를 들릴 듯 말 듯한 볼륨으로 재생합니다 · 화면 전환 시 자연스럽게 크로스페이드 · 🔊 OFF면 즉시 정지, ON이면 현재 화면 BGM이 다시 재생' },
+        { title: '💠 재화 이름 은하옥 + 전용 크리스탈 아이콘', text: '보석 → 은하옥으로 이름을 바꾸고, 이모지 대신 청록·골드·보라 그라데이션의 별빛 크리스탈 SVG 아이콘으로 교체했어요 · 상단 재화 칩 · 교환 창 · 돈 벌기 · 업적 · 분해 · 우편 등 화면 곳곳에 적용 (계정 데이터는 그대로 유지)' },
+        { title: '👑 관리자 — 새 카드 스탯 직접 관리 + 현재 픽업 비교', text: '👑 편집 → ➕ 새 카드 추가 / 🃏 카드 편집에서 HP · 공격력 · 방어력을 직접 입력할 수 있어요 (비우면 등급 기본값 자동) · 입력하는 즉시 「현재 픽업(이름)보다 +N% 강함!」 또는 「⚠️ 보다 약함 (공격 N 부족)」 비교 패널이 HP·공격·방어·종합 전투력까지 표시하고, 저장하면 도감 · 카드 상세 · 강화 · 배틀 스탯의 실제 기준이 됩니다' },
+        { title: '⚔️ 카드 배틀 밸런스 상향 — 고유 스킬 시대', text: '카드마다 고유 스킬이 생긴 만큼 적도 강해졌어요 · 적 HP/공격 (쉬움 1.22/1.10 · 보통 1.85/1.45 · 어려움 3.10/2.05) · 적 고유 스킬 계수 (1.0/1.25/1.5)와 발동 빈도(시작 기 20/30/40 · 충전 12/16/19) · 강공격 배율(2.05/2.35/2.6배) · 철벽 자세 확률 70/80% · 보통·어려움은 광폭화 + 흡수까지 · 고유 스킬 · 막기 · 강화를 전략적으로 써야 아슬아슬하게 이깁니다' },
+        { title: '🐢 돈 벌기 4종 템포 완화 + 애니메이션', text: '배틀은 내 행동 뒤 「⏳ 적 행동 중…」 텀(0.8~0.95초)을 두고 타격·플로팅 피해·스킬 발동 광이 보이게, 원카드·홀덤·섯다는 AI 턴 간격을 0.9~1.35초로 늘려 카드 내기 · 베팅 · 쇼다운이 한눈에 따라가도록 애니메이션(펄스 · 카드 플립 · 족보 팝)을 넣었어요' },
+        { title: '📜 유저 로그에서 관리자 제외', text: '📜 유저 로그 타임라인 · 유저별 현황에서 관리자(Singmingee) 기록과 계정을 숨겨 일반 유저들의 활동만 깔끔하게 보입니다 (기존 로그 데이터는 그대로 보존)' }
       ],
     },
     {
@@ -6837,6 +6962,11 @@
         '</div>' +
         '<label class="ce-f">부제 · 설명<input id="acTitle" maxlength="48" placeholder="예: 오늘도 지각 직전" autocomplete="off" /></label>' +
         '<label class="ce-f ce-f-feat ac-pick"><input type="checkbox" id="acPickup" /> ⭐ 픽업 여부 (SSS+ 등급 카드만 — 체크하면 현재 픽업으로 설정)</label>' +
+        '<div class="ac-stats">' +
+          '<div class="ac-stats-head">📊 카드 스탯 직접 관리 <span>비워 두면 등급 기본값 자동 적용</span></div>' +
+          statsInputsHtml('ac') +
+          '<div id="acCmp">' + statsCompareHtml(null) + '</div>' +
+        '</div>' +
         '<div class="ac-media">' +
           '<div class="ac-media-head">미디어 넣기 (사진 / 동영상 / GIF)</div>' +
           '<div class="ac-row">' +
@@ -6886,6 +7016,17 @@
       cap.textContent = label;
       preview.appendChild(cap);
       preview.classList.add('has-media');
+    }
+
+    /* 📊 스탯 입력 → 현재 픽업과 실시간 비교 */
+    var acStatsBox = $('[data-stats="ac"]', box);
+    function refreshAcCmp() {
+      var host = $('#acCmp', box);
+      if (host) host.innerHTML = statsCompareHtml(readStatsInputs(acStatsBox));
+    }
+    if (acStatsBox) {
+      acStatsBox.addEventListener('input', refreshAcCmp);
+      acStatsBox.addEventListener('change', refreshAcCmp);
     }
 
     $('#acFileBtn', box).addEventListener('click', function () { fileInput.click(); });
@@ -6976,7 +7117,9 @@
         media = url;
       }
       var id = 'custom_' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      var customStats = readStatsInputs(acStatsBox);
       var rec = { id: id, name: name, title: title, grade: grade, mediaType: mediaType, media: media, fit: fit, createdBy: auth.user.id, created: Date.now() };
+      if (customStats) rec.stats = customStats;
       submitBtn.disabled = true;
       FB.saveCustomCard(id, rec).then(function () {
         if (wantPickup) {
@@ -7074,6 +7217,7 @@
               : '') +
           '</div>' +
           '<label class="ce-f ce-f-title">부제 · 설명<input data-ce-title="' + esc(c.id) + '" maxlength="48" value="' + esc(c.title) + '" /></label>' +
+          '<div class="ce-stats">' + statsInputsHtml('ce_' + c.id, c.stats) + '<div class="ce-cmp" data-ce-cmp="' + esc(c.id) + '">' + statsCompareHtml(c.stats) + '</div></div>' +
           '<div class="ce-img-row">' +
             '<button class="ghost-btn sm" data-ce-img="' + esc(c.id) + '" type="button">🖼️ 이미지 변경</button>' +
             '<button class="ghost-btn sm" data-ce-imgreset="' + esc(c.id) + '" type="button"' + (imgOver ? '' : ' disabled') + '>이미지 기본값</button>' +
@@ -7119,6 +7263,18 @@
 
     var msg = $('#ceMsg', body);
 
+    /* 📊 스탯 입력 → 그 카드 vs 현재 픽업 실시간 비교 */
+    $$('[data-stats]', body).forEach(function (host) {
+      var id = String(host.dataset.stats || '').replace(/^ce_/, '');
+      if (!id || id === 'ac') return;
+      var upd = function () {
+        var target = $('[data-ce-cmp="' + id + '"]', body);
+        if (target) target.innerHTML = statsCompareHtml(readStatsInputs(host));
+      };
+      host.addEventListener('input', upd);
+      host.addEventListener('change', upd);
+    });
+
     function refreshKeepScroll() { refreshAdminKeepScroll(); }
 
     function buildRecord(id, opts) {
@@ -7132,7 +7288,10 @@
       var offBanner = (opts && opts.offBanner !== undefined)
         ? !!opts.offBanner
         : ((cur.offBanner === true) ? true : ((cur.offBanner === false) ? false : defOff));
+      var statsHost = $('[data-stats="ce_' + id + '"]', body);
+      var customStats = (opts && opts.stats !== undefined) ? opts.stats : readStatsInputs(statsHost);
       var rec = { grade: grade, name: name, title: title, updatedBy: auth.user.id, updatedAt: Date.now() };
+      if (customStats) rec.stats = customStats;
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
       // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
       if (grade === 'SSS+' && offBanner !== defOff) rec.offBanner = offBanner;
@@ -7142,7 +7301,7 @@
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && !rec.stats);
       var op;
       if (isDefault) {
         delete cardOverrides[id];
@@ -7513,6 +7672,7 @@
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
+    bindTitleScreen();
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
       closeResults();
@@ -7727,15 +7887,101 @@
   }
   function setBoot(on) { $('#boot').hidden = !on; }
 
-  /* ── 🌌 메인 화면 BGM — 로그인 후 메인에서만 잔잔히 재생 (소환·공개·모달에서는 덕킹) ── */
+  /* ── 🌌 BGM — 타이틀 화면(큰 소리) / 도약 화면(잔잔) 자동 전환 ───────── */
   var bgmDuck = { modal: false, pull: false };
+  function stopAllBgm() {
+    try {
+      if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.0);
+      if (window.Sound && window.Sound.titleBgm) window.Sound.titleBgm.stop(1.0);
+    } catch (e) {}
+  }
   function syncMainBgm() {
     if (!window.Sound || !window.Sound.mainBgm) return;
     try {
-      if (!auth.user) { window.Sound.mainBgm.stop(1.2); return; }
+      if (!auth.user) { stopAllBgm(); return; }
+      if (titleOn) {
+        window.Sound.mainBgm.stop(1.0);            // 도약 BGM 정지
+        if (bgmDuck.modal || bgmDuck.pull) window.Sound.titleBgm.duck(true);
+        else window.Sound.titleBgm.start();        // 타이틀 BGM 크게
+        return;
+      }
+      window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
       if (bgmDuck.modal || bgmDuck.pull) window.Sound.mainBgm.duck(true);
-      else window.Sound.mainBgm.start();
+      else window.Sound.mainBgm.start();           // 도약 BGM 은은하게
     } catch (e) {}
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  ✨ 타이틀 화면 — 붕괴: 스타레일 시작 화면 스타일
+   *   · 로그인/자동로그인 직후 타이틀 화면이 뜨고, 클릭하면 도약 화면으로 진입
+   *   · 초보 튜토리얼/우편 도착 알림은 타이틀을 닫은 뒤에 뜨도록 미뤄요
+   * ==================================================================== */
+  var titleOn = false;
+  var titlePending = { tutorial: false, mail: false };
+  function renderTitleScreen() {
+    var host = $('#tsBanner');
+    var sub = $('#tsSub');
+    var foot = $('#tsFoot');
+    if (foot) foot.textContent = (auth.user ? '@' + auth.user.id + ' · ' : '') + '실제 결제가 없는 시뮬레이션 게임 · 진행도는 계정에 자동 저장';
+    var pc = pickupBaselineCard();
+    if (sub) sub.textContent = pc ? '지금 도약 — ' + pc.name : '성운 너머, 나의 첫 뽑기';
+    if (!host) return;
+    host.innerHTML = '';
+    if (!pc) { host.hidden = true; return; }
+    host.hidden = false;
+    var art = document.createElement('span');
+    art.className = 'ts-card';
+    art.appendChild(buildCard(pc, {}));
+    var meta = document.createElement('span');
+    meta.className = 'ts-meta';
+    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 80뽑 확률 UP · 160뽑 확정</em>';
+    host.appendChild(art);
+    host.appendChild(meta);
+  }
+  function showTitle() {
+    var el = $('#titleScreen');
+    if (!el) return;
+    titleOn = true;
+    el.hidden = false;
+    document.body.classList.add('title-on');
+    renderTitleScreen();
+    syncMainBgm();
+  }
+  function hideTitle(opts) {
+    var el = $('#titleScreen');
+    if (el) el.hidden = true;
+    if (!titleOn && !(opts && opts.force)) { if (el && !el.hidden) el.hidden = true; return; }
+    titleOn = false;
+    document.body.classList.remove('title-on');
+    syncMainBgm();
+    /* 타이틀을 닫은 뒤 미뤄 둔 안내(튜토리얼 · 우편) 실행 */
+    setTimeout(function () {
+      if (titlePending.tutorial) {
+        titlePending.tutorial = false;
+        if (state.totalPulls === 0 && !state.tutorialDone && !tutActive) startTutorial();
+      }
+      if (titlePending.mail) {
+        titlePending.mail = false;
+        scanMailNotifications();
+      }
+    }, 420);
+  }
+  function bindTitleScreen() {
+    var el = $('#titleScreen');
+    if (el) {
+      el.addEventListener('click', function (ev) {
+        if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+        hideTitle({ force: true });
+      });
+      el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); hideTitle({ force: true }); }
+      });
+    }
+    var home = $('#btnTitle');
+    if (home) home.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      showTitle();
+    });
   }
 
   function applyUser(rec) {
@@ -7762,11 +8008,13 @@
     } else {
       toast(auth.user.nick + ' 님, 다시 오신 걸 환영해요! (🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · ' + fmt(state.gems) + ')', 'gold');
     }
-    // 🎓 신규 유저 튜토리얼: 아직 뽑기 기록이 없고 튜토리얼을 안 봤다면 로그인 직후 안내
+    // ✨ 타이틀 화면 먼저 (클릭하면 도약 화면으로)
+    showTitle();
+    // 🎓 신규 유저 튜토리얼: 타이틀을 닫은 뒤에 안내
     if (state.totalPulls === 0 && !state.tutorialDone) {
-      setTimeout(function () { startTutorial(); }, 700);
+      titlePending.tutorial = true;
     }
-    syncMainBgm();   // 🌌 메인 화면 잔잔한 BGM 시작
+    syncMainBgm();   // 🌌 타이틀 화면 BGM 시작
   }
 
   /* ── 신규 유저 상시 뽑기 튜토리얼 ─────────────────────────────────────── */
@@ -8040,7 +8288,8 @@
     if (sm) { sm.hidden = true; sm.setAttribute('aria-hidden', 'true'); }
     document.body.style.overflow = '';
     bgmDuck.modal = false; bgmDuck.pull = false;
-    if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.4);
+    hideTitle({ force: true });
+    stopAllBgm();
     renderBanner();
     renderStatus();
     showGate();
