@@ -855,17 +855,20 @@
           ctx.fillStyle = pfg;
           ctx.fillRect(-40, -40, W + 80, H + 80);
         }
-        var rayA = (0.1 + 0.24 * Math.min(1, t / 3200)) * (0.7 + 0.3 * Math.sin(t * 0.006)) * preIn;
-        for (var ry = 0; ry < 14; ry++) {
-          var ra = ry * (Math.PI * 2 / 14) + t * 0.00042 + Math.sin(ry * 2.3) * 0.06;
+        var rayA = (0.08 + 0.16 * Math.min(1, t / 3200)) * (0.7 + 0.3 * Math.sin(t * 0.006)) * preIn;
+        for (var ry = 0; ry < 12; ry++) {
+          var ra = ry * (Math.PI * 2 / 12) + t * 0.00042 + Math.sin(ry * 2.3) * 0.06;
           var rIn = minD * 0.07;
-          var rOut = maxR * (0.5 + 0.45 * Math.abs(Math.sin(ry * 1.7 + t * 0.0012)));
+          var rOut = maxR * (0.45 + 0.45 * Math.abs(Math.sin(ry * 1.7 + t * 0.0012)));
           var rgd = ctx.createLinearGradient(cx + Math.cos(ra) * rIn, cy + Math.sin(ra) * rIn, cx + Math.cos(ra) * rOut, cy + Math.sin(ra) * rOut);
-          var ryHue = ry % 2 ? 46 : ((ry * 47 + Math.floor(t * 0.25)) % 360);
-          rgd.addColorStop(0, 'hsla(' + ryHue + ',100%,' + (ry % 2 ? 68 : 72) + '%,' + rayA.toFixed(3) + ')');
+          // 짝수 갈래는 순금빛, 홀수 갈래만 옅은 무지개 → 전체 톤은 '황금 프리즘'
+          var isGold = ry % 2 === 0;
+          var ryHue = isGold ? 44 : (288 + ry * 9 + Math.floor(t * 0.06)) % 360;
+          var rayStr = isGold ? rayA : rayA * 0.5;
+          rgd.addColorStop(0, 'hsla(' + ryHue + ',100%,' + (isGold ? 66 : 72) + '%,' + rayStr.toFixed(3) + ')');
           rgd.addColorStop(1, 'hsla(' + ryHue + ',100%,60%,0)');
           ctx.strokeStyle = rgd;
-          ctx.lineWidth = 6 + 10 * Math.abs(Math.sin(ry * 1.3 + t * 0.002));
+          ctx.lineWidth = (isGold ? 4 : 2.5) + 6 * Math.abs(Math.sin(ry * 1.3 + t * 0.002));
           ctx.beginPath();
           ctx.moveTo(cx + Math.cos(ra) * rIn, cy + Math.sin(ra) * rIn);
           ctx.lineTo(cx + Math.cos(ra) * rOut, cy + Math.sin(ra) * rOut);
@@ -1002,10 +1005,10 @@
 
       // 5-b) SSS+ 전조 — 코어를 감싸는 금빛/무지개 오라 헤일로
       if (pre) {
-        var haloR = coreR * (2.5 + 0.25 * Math.sin(t * 0.005));
+        var haloR = coreR * (2.15 + 0.22 * Math.sin(t * 0.005));
         var hg = ctx.createRadialGradient(cx, cy, coreR * 0.7, cx, cy, Math.max(coreR + 1, haloR));
-        hg.addColorStop(0, 'rgba(255,214,120,' + (0.30 * preIn).toFixed(3) + ')');
-        hg.addColorStop(0.45, 'hsla(' + ((t * 0.3) % 360).toFixed(0) + ',100%,66%,' + (0.16 * preIn).toFixed(3) + ')');
+        hg.addColorStop(0, 'rgba(255,214,120,' + (0.18 * preIn).toFixed(3) + ')');
+        hg.addColorStop(0.45, 'hsla(' + (300 + (t * 0.12) % 60).toFixed(0) + ',100%,66%,' + (0.10 * preIn).toFixed(3) + ')');
         hg.addColorStop(1, 'rgba(255,170,40,0)');
         ctx.fillStyle = hg;
         ctx.beginPath(); ctx.arc(cx, cy, Math.max(coreR + 1, haloR), 0, Math.PI * 2); ctx.fill();
@@ -1026,7 +1029,7 @@
         var hue = inClimax ? ((p.hue % 360) + Math.floor(t * 0.22)) % 360
           : pre ? (i % 3 === 0 ? 46 : ((p.hue + Math.floor(t * 0.28)) % 360))
           : p.hue;
-        var pAlpha = p.alpha * (inClimax ? 0.95 : pre ? 0.55 + 0.4 * preProg : 0.35 + 0.5 * stProgress);
+        var pAlpha = p.alpha * (inClimax ? 0.95 : pre ? 0.45 + 0.35 * preProg : 0.35 + 0.5 * stProgress);
         var pg = ctx.createLinearGradient(x2, y2, x1, y1);
         pg.addColorStop(0, 'hsla(' + hue.toFixed(0) + ',90%,72%,0)');
         pg.addColorStop(1, 'hsla(' + hue.toFixed(0) + ',90%,72%,' + pAlpha.toFixed(3) + ')');

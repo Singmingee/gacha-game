@@ -2141,7 +2141,7 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
    ========================================================================== */
 .summon.is-sssp {
   background:
-    radial-gradient(circle at 50% 56%, color-mix(in srgb, #ffd166 19%, #0a0603), #06030a 62%),
+    radial-gradient(circle at 50% 56%, color-mix(in srgb, #ffd166 14%, #08050a), #06030a 62%),
     radial-gradient(circle at 22% 16%, rgba(255, 120, 220, .16), transparent 46%),
     radial-gradient(circle at 80% 82%, rgba(120, 220, 255, .14), transparent 48%);
 }
@@ -2151,9 +2151,9 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .summon.is-sssp .fx-prism {
   position: absolute; inset: -30%; pointer-events: none;
   background: conic-gradient(from 0deg,
-    rgba(255, 209, 102, .20), rgba(255, 120, 220, .12), rgba(120, 220, 255, .12),
-    rgba(160, 255, 180, .10), rgba(255, 209, 102, .20));
-  mix-blend-mode: screen; opacity: .4;
+    rgba(255, 209, 102, .18), rgba(255, 120, 200, .10), rgba(160, 120, 255, .10),
+    rgba(120, 200, 255, .08), rgba(255, 209, 102, .18));
+  mix-blend-mode: screen; opacity: .3;
   animation: ssspPrismSpin 16s linear infinite;
 }
 @keyframes ssspPrismSpin { to { transform: rotate(360deg); } }
