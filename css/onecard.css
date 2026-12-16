@@ -265,7 +265,7 @@
   border: 1px solid rgba(150, 170, 255, .25); background: rgba(255, 255, 255, .05); color: #cfd6f5;
 }
 .ocg-pill.reward { border-color: rgba(255, 209, 102, .38); color: #ffe9b3; background: rgba(255, 209, 102, .1); font-family: var(--font-disp); }
-.ocg-quit { margin-left: auto; padding: 5px 10px; border-radius: 9px; font-size: 11px; color: var(--muted); border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); }
+.ocg-quit { margin-left: 0; padding: 5px 10px; border-radius: 9px; font-size: 11px; color: var(--muted); border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); }
 
 .ocg-opps { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .ocg-opp {
@@ -484,7 +484,7 @@
 }
 .ocg-bgbar b { color: #ffe9b3; font-weight: 800; }
 .ocg-bgbar b i { font-style: normal; font-size: 10px; color: var(--dim); font-weight: 600; }
-.ocg-quit.icon { padding: 5px 9px; font-size: 12px; }
+.ocg-quit.icon { margin-left: auto; padding: 5px 9px; font-size: 12px; }
 
 /* ── 🎨 배경 선택 모달 ─────────────────────────────────────────────── */
 .ocg-picker-box.wide { width: min(560px, 100%); max-height: 84vh; overflow-y: auto; }

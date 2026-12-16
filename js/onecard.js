@@ -106,7 +106,12 @@
   }
   function bgVar(bg) {
     if (!bg || !bg.src) return '';
-    var u = String(bg.src).replace(/"/g, '%22').replace(/'/g, '%27');
+    var u = String(bg.src);
+    /* CSS 변수 안의 상대경로는 css/ 기준으로 풀리므로 절대 URL 로 바꿔 둡니다 */
+    if (!/^(https?:|data:|blob:|\/)/i.test(u)) {
+      try { u = new URL(u, document.baseURI).href; } catch (e) {}
+    }
+    u = u.replace(/"/g, '%22').replace(/'/g, '%27');
     return ' style="--ocbg:url(\'' + u + '\')"';
   }
   function bgLabel() {
