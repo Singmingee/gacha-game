@@ -60,8 +60,9 @@
   };
   var RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   var HAND_LIMIT = 15;
-  var AI_REWARD = { 2: 20, 3: 30, 4: 45 };
-  var ONLINE_REWARD = 50;
+  /* 승리 보상 — 인원수 기준(AI·온라인 공통): 2인 +50 · 3인 +100 · 4인 +200 */
+  var AI_REWARD = { 2: 50, 3: 100, 4: 200 };
+  function rewardFor(n) { return AI_REWARD[n] || AI_REWARD[2]; }
 
   var cardSeq = 0;
   function makeDeck() {
@@ -600,7 +601,7 @@
     g.awarded = true;
     var isMe = g.winner === 0;
     if (!isMe) return;
-    var amount = g.online ? ONLINE_REWARD : (AI_REWARD[g.players.length] || 20);
+    var amount = rewardFor(g.players.length);
     if (awardOnce(g.online ? 'on:' + net().code + ':' + g.gid : 'ai:' + g.gid, amount)) {
       g.rewardGot = amount;
       toast('🏆 원카드 승리! 💎 +' + fmt(amount) + ' 보석을 받았습니다', 'gold');
@@ -652,7 +653,7 @@
 
       '<button class="ocg-mode online" id="ocgGoOnline" type="button">' +
         '<span class="ocg-mode-emoji">🌐</span>' +
-        '<span class="ocg-mode-body"><b>온라인 친구 대결</b><em>방 코드 · 5km 주변 방 · 1등 승리 +' + ONLINE_REWARD + '💎</em></span>' +
+        '<span class="ocg-mode-body"><b>온라인 친구 대결</b><em>방 코드 · 5km 주변 방 · 1등 승리 +50~200💎</em></span>' +
         '<span class="ocg-mode-go">→</span>' +
       '</button>' +
 
@@ -684,7 +685,7 @@
       bgBarHTML() +
 
       '<div class="ocg-box">' +
-        '<div class="ocg-box-head"><b>🌐 온라인 친구 대결</b><span>1등 승리 +' + ONLINE_REWARD + '💎</span></div>' +
+        '<div class="ocg-box-head"><b>🌐 온라인 친구 대결</b><span>1등 승리 +' + rewardFor(n.max) + '💎 (' + n.max + '인)</span></div>' +
         '<label class="ocg-field">닉네임' +
           '<input class="ocg-input" id="ocgName" maxlength="10" placeholder="친구에게 보일 이름" value="' + esc(onlineNick() || nick()) + '" />' +
         '</label>' +
@@ -804,7 +805,7 @@
             '<p class="ocg-note">친구에게 <b>방 코드 ' + esc(n.code) + '</b>를 알려 주거나, 5km 공개 방으로 열었다면 친구가 주변 방 목록에서 바로 들어올 수 있어요.</p>'
           : '<p class="ocg-note">방장이 게임을 시작하면 자동으로 입장합니다. 잠시만 기다려 주세요…</p>') +
       '</div>' +
-      '<p class="ocg-foot">💎 2인 이상 1등 승리 +' + ONLINE_REWARD + '</p>'
+      '<p class="ocg-foot">💎 1등 승리 +' + rewardFor(n.players.length) + ' (' + Math.max(2, n.players.length) + '인 기준 · 2인 +50 / 3인 +100 / 4인 +200)</p>'
     );
     wire();
   }
@@ -1015,7 +1016,7 @@
     M.root.innerHTML = shell(
       '<div class="ocg-bar">' +
         '<span class="ocg-pill mode">' + (v.online ? '🌐 ' + esc(v.code || '') + ' · ' + v.players.length + '인' : '🤖 AI ' + v.players.length + '인전') + '</span>' +
-        '<span class="ocg-pill reward">승리 +' + (v.online ? ONLINE_REWARD : (AI_REWARD[v.players.length] || 20)) + '💎</span>' +
+        '<span class="ocg-pill reward">승리 +' + rewardFor(v.players.length) + '💎</span>' +
         '<button class="ocg-quit icon" id="ocgBg" type="button" title="카드 배경 커스텀">🎨</button>' +
         '<button class="ocg-quit" id="ocgQuit" type="button">나가기</button>' +
       '</div>' +
@@ -1083,7 +1084,7 @@
         '<span class="nm">' + esc(r.name) + (r.out ? ' (파산)' : '') + '</span>' +
         '<span class="v">' + r.count + '장</span></div>';
     });
-    var reward = v.online ? ONLINE_REWARD : (AI_REWARD[v.players.length] || 20);
+    var reward = rewardFor(v.players.length);
     return '<div class="ocg-over ' + (win ? 'win' : 'lose') + '">' +
       '<span class="ocg-over-emoji">' + (win ? '🏆' : '💀') + '</span>' +
       '<h4>' + (win ? '승리!' : '아쉬워요') + '</h4>' +
@@ -1779,8 +1780,9 @@
     var n = net();
     if (st.status === 'over' && st.winner === n.myIndex && !n.awardedGid) {
       n.awardedGid = st.gid;
-      if (awardOnce('on:' + n.code + ':' + st.gid, ONLINE_REWARD)) {
-        toast('🏆 원카드 1등! 💎 +' + ONLINE_REWARD + ' 보석을 받았습니다', 'gold');
+      var rw = rewardFor((st.players || []).length);
+      if (awardOnce('on:' + n.code + ':' + st.gid, rw)) {
+        toast('🏆 원카드 1등! 💎 +' + rw + ' 보석을 받았습니다', 'gold');
       }
     }
     if (M.view !== 'table') { M.view = 'table'; }
