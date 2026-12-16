@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=67" />
-<link rel="stylesheet" href="css/onecard.css?v=67" />
-<link rel="stylesheet" href="css/holdem.css?v=67" />
-<link rel="stylesheet" href="css/seotda.css?v=67" />
+<link rel="stylesheet" href="css/style.css?v=68" />
+<link rel="stylesheet" href="css/onecard.css?v=68" />
+<link rel="stylesheet" href="css/holdem.css?v=68" />
+<link rel="stylesheet" href="css/seotda.css?v=68" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -144,13 +144,18 @@
     <div class="hero-top">
       <div class="hero-cur" role="group" aria-label="보유 재화">
         <button class="cur-pill ticket" id="pillTickets" type="button" title="🎫 픽업 티켓 — 눌러서 은하옥 교환 · 🎟️ 충전 코드 입력">
-          <span class="cp-ic" aria-hidden="true">🎫</span>
+          <span class="cp-ic" aria-hidden="true"><i class="tick pick" aria-hidden="true"></i></span>
           <span class="cp-tx"><i>픽업 티켓</i><b id="curTickets">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
         <button class="cur-pill ticket std" id="pillStdTickets" type="button" title="🌌 상시 티켓 — 눌러서 은하옥 교환 · 🎟️ 충전 코드 입력">
-          <span class="cp-ic" aria-hidden="true">🌌</span>
+          <span class="cp-ic" aria-hidden="true"><i class="tick std" aria-hidden="true"></i></span>
           <span class="cp-tx"><i>상시 티켓</i><b id="curStdTickets">0</b></span>
+          <span class="cp-plus" aria-hidden="true">+</span>
+        </button>
+        <button class="cur-pill ember" id="pillEmbers" type="button" title="✨ 별빛 잔광 — 눌러서 🛍️ 상점에서 티켓 교환 (각 7장 · 15일 리셋)">
+          <span class="cp-ic" aria-hidden="true"><i class="embre" aria-hidden="true"></i></span>
+          <span class="cp-tx"><i>별빛 잔광</i><b id="curEmbers">0</b></span>
           <span class="cp-plus" aria-hidden="true">+</span>
         </button>
         <button class="cur-pill gem" id="pillGems" type="button" title="은하옥 — 눌러서 🎫 티켓 교환 · 🎟️ 충전 코드 입력">
@@ -242,18 +247,21 @@
       <!-- 하단 바: 왼쪽 📊 기록 · ? 확률표 / 오른쪽 1회 · 10회 뽑기 -->
       <div class="hero-actions">
         <div class="ha-left">
+          <button class="shop-btn" id="btnShop" type="button" title="🛍️ 상점 교환 — ✨ 별빛 잔광으로 티켓 교환 (각 7장 · 15일 리셋) · 은하옥 교환 · 충전 코드">
+            <span class="sb-ic" aria-hidden="true">🛍️</span><span class="sb-tx">상점 교환</span>
+          </button>
           <button class="mini-btn pullog" id="btnPullLog" type="button" title="📊 기록 — 누적 뽑기 횟수 · 현재 스택 · SSS+ 획득 회차">📊 기록</button>
           <button class="mini-btn ghost" data-open="rates" type="button" title="? 확률표 — 등급 확률 · 천장 규칙">? 확률표</button>
         </div>
         <div class="pull-row">
           <button class="pull-btn" id="btnPull1" type="button">
             <span class="pb-top">1회 뽑기</span>
-            <span class="pb-cost" id="costPull1">🎫 1</span>
+            <span class="pb-cost" id="costPull1"><i class="tick pick" aria-hidden="true"></i> 1</span>
           </button>
           <button class="pull-btn primary" id="btnPull10" type="button">
             <span class="pb-shine" aria-hidden="true"></span>
             <span class="pb-top">10회 뽑기</span>
-            <span class="pb-cost" id="costPull10">🎫 10</span>
+            <span class="pb-cost" id="costPull10"><i class="tick pick" aria-hidden="true"></i> 10</span>
           </button>
         </div>
       </div>
@@ -389,14 +397,14 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="data/pool.js?v=67"></script>
-<script src="data/skills.js?v=67"></script>
-<script src="js/gacha.js?v=67"></script>
-<script src="js/fb.js?v=67"></script>
-<script src="js/app.js?v=67"></script>
-<script src="js/onecard.js?v=67"></script>
-<script src="js/holdem.js?v=67"></script>
-<script src="js/seotda.js?v=67"></script>
-<script src="js/sound.js?v=67"></script>
+<script src="data/pool.js?v=68"></script>
+<script src="data/skills.js?v=68"></script>
+<script src="js/gacha.js?v=68"></script>
+<script src="js/fb.js?v=68"></script>
+<script src="js/app.js?v=68"></script>
+<script src="js/onecard.js?v=68"></script>
+<script src="js/holdem.js?v=68"></script>
+<script src="js/seotda.js?v=68"></script>
+<script src="js/sound.js?v=68"></script>
 </body>
 </html>

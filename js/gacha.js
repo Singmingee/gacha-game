@@ -177,6 +177,9 @@
       tickets: CFG.startTickets,                                // ⭐ 픽업 티켓
       stdTickets: (CFG.startStdTickets != null ? CFG.startStdTickets : 30), // 🌌 상시 티켓
       gems: CFG.startGems,
+      embers: 0,               // ✨ 별빛 잔광 — 뽑기마다 등급별로 쌓이는 환급 재화 (상점 교환용)
+      shopCycleStart: Date.now(),  // 🛍️ 상점 교환 15일 리셋 기준 시각
+      shopBought: { pickup: 0, standard: 0 },  // 이번 주기에 교환한 티켓 수 (각 최대 7)
       pity: 0,                 // [픽업 배너] 마지막 SSS+ 이후 쌓인 뽑기 수
       stdPity: 0,              // [상시 배너] 마지막 SSS+ 이후 쌓인 뽑기 수 (별도 관리)
       stdGotFirstSssPlus: false, // 상시 배너에서 SSS+ 를 한 번도 못 얻었으면 true 가 되기 전까지 초보 할인(10연차 7장)+50뽑 천장
@@ -233,6 +236,11 @@
     if (typeof state.stdTickets !== 'number' || !isFinite(state.stdTickets) || state.stdTickets < 0) state.stdTickets = 0;
     if (typeof state.tickets !== 'number' || !isFinite(state.tickets) || state.tickets < 0) state.tickets = 0;
     if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
+    if (typeof state.embers !== 'number' || !isFinite(state.embers) || state.embers < 0) state.embers = 0;
+    if (typeof state.shopCycleStart !== 'number' || !isFinite(state.shopCycleStart) || state.shopCycleStart <= 0) state.shopCycleStart = Date.now();
+    if (!state.shopBought || typeof state.shopBought !== 'object' || Array.isArray(state.shopBought)) state.shopBought = { pickup: 0, standard: 0 };
+    state.shopBought.pickup = Math.max(0, Math.floor(Number(state.shopBought.pickup) || 0));
+    state.shopBought.standard = Math.max(0, Math.floor(Number(state.shopBought.standard) || 0));
     if (typeof state.stdGotFirstSssPlus !== 'boolean') state.stdGotFirstSssPlus = false;
     if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;

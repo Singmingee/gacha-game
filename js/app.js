@@ -623,19 +623,20 @@
     $('#curTickets').textContent = fmt(state.tickets);
     var stEl = $('#curStdTickets'); if (stEl) stEl.textContent = fmt(state.stdTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
+    var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
     var c1 = $('#costPull1'), c10 = $('#costPull10');
-    if (c1) c1.textContent = isStd ? '🌌 ' + CFG.costSingle : '🎫 ' + CFG.costSingle;
+    if (c1) c1.innerHTML = (isStd ? '<i class="tick std" aria-hidden="true"></i>' : '<i class="tick pick" aria-hidden="true"></i>') + ' ' + CFG.costSingle;
     if (c10) {
       if (isStd && !state.stdGotFirstSssPlus) {
-        c10.textContent = '🌌 ' + (CFG.stdCostTenBeginner || 7) + '장 · 초보 할인!';
+        c10.innerHTML = '<i class="tick std" aria-hidden="true"></i> ' + (CFG.stdCostTenBeginner || 7) + '장 · 초보 할인!';
         c10.classList.add('is-discount');
       } else if (isStd) {
-        c10.textContent = '🌌 ' + CFG.costTen;
+        c10.innerHTML = '<i class="tick std" aria-hidden="true"></i> ' + CFG.costTen;
         c10.classList.remove('is-discount');
       } else {
-        c10.textContent = '🎫 ' + CFG.costTen;
+        c10.innerHTML = '<i class="tick pick" aria-hidden="true"></i> ' + CFG.costTen;
         c10.classList.remove('is-discount');
       }
     }
@@ -1523,7 +1524,8 @@
     $('#resultsTitle').textContent = isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과';
     var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
       .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
-    $('#resultsSummary').innerHTML = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '');
+    $('#resultsSummary').innerHTML = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
+      (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">✨ 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '');
 
     var grid = $('#resultsGrid');
     grid.className = 'results-grid' + (n === 1 ? ' single' : '');
@@ -1827,6 +1829,7 @@
 
   /* ── 뽑기 실행 ───────────────────────────────────────────────────────── */
   var pulling = false;
+  var lastEmberGain = 0;      // ✨ 이번 뽑기에서 얻은 별빛 잔광 (결과 창 표시용)
 
   function doPull(n) {
     if (pulling) return;
@@ -1913,6 +1916,12 @@
       state.history.forEach(function (h) { if (bitykIdx.indexOf(h.i) >= 0) h.bk = 1; });
       state.sssPlus.forEach(function (e) { if (bitykIdx.indexOf(e.index) >= 0) e.bk = 1; });
     }
+
+    /* ✨ 별빛 잔광 — 뽑기 1회마다 등급별로 적립 (10연차 약 100~150개) */
+    var emberGain = 0;
+    results.forEach(function (r) { emberGain += (EMBER_PER_GRADE[r.grade] || 10); });
+    state.embers = (state.embers || 0) + emberGain;
+    lastEmberGain = emberGain;
 
     saveState();
     renderStatus();
@@ -4094,13 +4103,131 @@
 
   /* ── 은하옥 → 티켓 교환 모달 (1장 / 10장 / 최대 교환) ── */
   var exKind = 'pickup';
+  /* ════════════════════════════════════════════════════════════════════
+   *  🛍️ 상점 교환 — ✨ 별빛 잔광 상점 · 🎫 은하옥→티켓 · 🎟️ 충전 코드
+   *   · 별빛 잔광으로 픽업/상시 티켓 교환 (각 주기 최대 7장 · 15일마다 리셋)
+   * ==================================================================== */
+  var shopTab = 'ember';
+  function shopCycleInfo() {
+    var now = Date.now();
+    var start = Number(state.shopCycleStart) || now;
+    if (!Number(state.shopCycleStart)) { state.shopCycleStart = now; start = now; }
+    if (now - start >= SHOP_CYCLE_MS) {
+      var cycles = Math.floor((now - start) / SHOP_CYCLE_MS);
+      state.shopCycleStart = start + cycles * SHOP_CYCLE_MS;
+      state.shopBought = { pickup: 0, standard: 0 };
+      saveState();
+    }
+    if (!state.shopBought || typeof state.shopBought !== 'object') state.shopBought = { pickup: 0, standard: 0 };
+    var remain = Math.max(0, (state.shopCycleStart + SHOP_CYCLE_MS) - now);
+    return { remain: remain, bought: state.shopBought };
+  }
+  function fmtCycle(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(t / 86400) + '일 ' + Math.floor((t % 86400) / 3600) + '시간 ' + Math.floor((t % 3600) / 60) + '분';
+  }
+  function openShop(tab) {
+    if (!auth.user) { showGate(); return; }
+    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember') ? tab : 'ember';
+    openModal('shop', '🛍️ 상점 교환 — 별빛 잔광 · 은하옥 · 충전 코드', renderShop);
+  }
+  function renderShop(body) {
+    if (!auth.user) return;
+    shopCycleInfo();
+    var isE = shopTab === 'ember', isG = shopTab === 'gem';
+    body.innerHTML =
+      '<div class="wal-box">' +
+        '<div class="wal-sum">' +
+          '<span class="ws-i">' + EMB_ICON + ' 별빛 잔광 <b>' + fmt(state.embers || 0) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">' + PICK_ICON + ' 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">' + STD_ICON + ' 상시 <b>' + fmt(state.stdTickets || 0) + '</b></span>' +
+          '<span class="ws-sep">·</span>' +
+          '<span class="ws-i">' + '<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
+        '</div>' +
+        '<div class="wal-tabs wal-tabs3" role="tablist" aria-label="상점 교환">' +
+          '<button class="wal-tab' + (isE ? ' is-on' : '') + '" role="tab" aria-selected="' + (isE ? 'true' : 'false') + '" data-shoptab="ember" type="button">✨ 별빛 상점</button>' +
+          '<button class="wal-tab' + (isG ? ' is-on' : '') + '" role="tab" aria-selected="' + (isG ? 'true' : 'false') + '" data-shoptab="gem" type="button">🎫 은하옥 교환</button>' +
+          '<button class="wal-tab' + (shopTab === 'code' ? ' is-on' : '') + '" role="tab" aria-selected="' + (shopTab === 'code' ? 'true' : 'false') + '" data-shoptab="code" type="button">🎟️ 충전 코드</button>' +
+        '</div>' +
+        '<div class="wal-pane" id="walPane"></div>' +
+      '</div>';
+    $$('[data-shoptab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.dataset.shoptab;
+        if (t === shopTab) return;
+        shopTab = t;
+        refreshModal();
+      });
+    });
+    var pane = $('#walPane', body);
+    if (!pane) return;
+    if (isE) renderEmberShop(pane);
+    else if (isG) renderExchange(pane);
+    else renderRedeem(pane);
+  }
+  function renderEmberShop(body) {
+    var info = shopCycleInfo();
+    var embers = state.embers || 0;
+    var rows = [
+      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: '⭐ 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup },
+      { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: '🌌 상시 배너 1회 뽑기', price: SHOP_PRICE.standard }
+    ];
+    body.innerHTML =
+      '<div class="shop-box">' +
+        '<div class="shop-head">' +
+          '<span class="shop-embers">' + EMB_ICON + ' 보유 <b>' + fmt(embers) + '</b></span>' +
+          '<span class="shop-reset">🔄 다음 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 각 최대 ' + SHOP_LIMIT + '장</span>' +
+        '</div>' +
+        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>✨ 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 모아서 티켓으로 교환하세요! (15일마다 교환 한도가 리셋됩니다)</p>' +
+        rows.map(function (r) {
+          var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[r.key]) || 0));
+          var left = SHOP_LIMIT - bought;
+          var can = left > 0 && embers >= r.price;
+          return '<div class="shop-row' + (left <= 0 ? ' is-sold' : '') + '">' +
+            '<span class="sr-ic">' + r.ico + '</span>' +
+            '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i>' +
+              '<span class="sr-gauge"><i style="width:' + Math.round(bought / SHOP_LIMIT * 100) + '%"></i></span></span>' +
+            '<span class="sr-cnt"><b>' + bought + '</b> / ' + SHOP_LIMIT + '</span>' +
+            '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
+            '<button class="solid-btn sm" data-ember="' + r.key + '" type="button"' + (can ? '' : ' disabled') + '>' +
+              (left <= 0 ? '한도 소진' : '교환') + '</button>' +
+          '</div>';
+        }).join('') +
+        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · 교환한 티켓은 계정에 바로 저장됩니다</p>' +
+      '</div>';
+    $$('[data-ember]', body).forEach(function (b) {
+      b.addEventListener('click', function () { buyEmberTicket(b.dataset.ember, body); });
+    });
+  }
+  function buyEmberTicket(kind, body) {
+    var info = shopCycleInfo();
+    var key = kind === 'standard' ? 'standard' : 'pickup';
+    var price = SHOP_PRICE[key];
+    var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
+    if (bought >= SHOP_LIMIT) { toast('이번 주기 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
+    if ((state.embers || 0) < price) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(price) + ')', 'warn'); return; }
+    state.embers = Math.max(0, (state.embers || 0) - price);
+    if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + 1;
+    else state.tickets = (state.tickets || 0) + 1;
+    if (!state.shopBought || typeof state.shopBought !== 'object') state.shopBought = { pickup: 0, standard: 0 };
+    state.shopBought[key] = bought + 1;
+    saveState({ immediate: true });
+    renderStatus();
+    logActivity('exchange', '🛍️ 별빛 잔광 상점 — ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 1장 교환 (✨ -' + fmt(price) + ')',
+      { tickets: key === 'standard' ? 0 : 1, stdTickets: key === 'standard' ? 1 : 0, kind: key });
+    toast('🛍️ 별빛 잔광 ' + fmt(price) + ' → ' + (key === 'standard' ? '상시' : '픽업') + ' 티켓 1장 교환 완료! (' + (bought + 1) + '/' + SHOP_LIMIT + ')', 'gold');
+    if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+    refreshModal();
+  }
+
   /* ── 💰 지갑 모달 — 은하옥→티켓 교환 + 충전 코드 입력 (재화 알약 클릭) ──── */
   var walletTab = 'exchange';
   function openWallet(tab, kind) {
     if (!auth.user) { showGate(); return; }
-    walletTab = (tab === 'code') ? 'code' : 'exchange';
     if (kind === 'standard' || kind === 'pickup') exKind = kind;
-    openModal('wallet', '🎫 티켓 · 은하옥 — 교환 & 충전 코드', renderWallet);
+    openShop(tab === 'code' ? 'code' : 'gem');   // 🛍️ 상점 모달의 탭으로 통합
   }
   function renderWallet(body) {
     if (!auth.user) return;
@@ -4108,9 +4235,9 @@
     body.innerHTML =
       '<div class="wal-box">' +
         '<div class="wal-sum">' +
-          '<span class="ws-i">🎫 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
+          '<span class="ws-i">' + PICK_ICON + ' 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
           '<span class="ws-sep">·</span>' +
-          '<span class="ws-i">🌌 상시 <b>' + fmt(state.stdTickets || 0) + '</b></span>' +
+          '<span class="ws-i">' + STD_ICON + ' 상시 <b>' + fmt(state.stdTickets || 0) + '</b></span>' +
           '<span class="ws-sep">·</span>' +
           '<span class="ws-i"><i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
         '</div>' +
@@ -4141,13 +4268,13 @@
     var isStd = exKind === 'standard';
     var cur = isStd ? (state.stdTickets || 0) : state.tickets;
     var tenCost = per * CFG.costTen;
-    var ico = isStd ? '🌌' : '🎫';
+    var ico = isStd ? STD_ICON : PICK_ICON;
     var nm = isStd ? '상시' : '픽업';
     body.innerHTML =
       '<div class="ex-box">' +
         '<div class="ex-kinds">' +
-          '<button class="ex-kind' + (!isStd ? ' is-on' : '') + '" data-exkind="pickup" type="button">🎫 픽업 티켓 교환</button>' +
-          '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">🌌 상시 티켓 교환</button>' +
+          '<button class="ex-kind' + (!isStd ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
+          '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">' + STD_ICON + ' 상시 티켓 교환</button>' +
         '</div>' +
         '<div class="ex-top">' +
           '<div class="ex-cur"><i>' + ico + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
@@ -6458,6 +6585,16 @@
   }
 
   /* ── 📋 패치노트 — 저장된 커스텀(/gacha/config/patchNotes)이 없으면 코드 기본값 표시 ── */
+  /* ✨ 별빛 잔광 · 🛍️ 상점 교환 설정 */
+  var EMBER_PER_GRADE = { 'E': 10, 'D': 10, 'C': 10, 'B': 10, 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
+  var SHOP_LIMIT = 7;                       // 주기당 티켓 교환 최대 (각각)
+  var SHOP_CYCLE_MS = 15 * 24 * 60 * 60 * 1000;   // 15일 리셋
+  var SHOP_PRICE = { pickup: 90, standard: 70 };  // 1장당 별빛 잔광
+  /* SVG 아이콘 (이모지 대체) */
+  var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
+  var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
+  var EMB_ICON = '<i class="embre" aria-hidden="true"></i>';
+
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
@@ -7643,6 +7780,10 @@
       if (!auth.user) { showGate(); return; }
       openWallet('exchange', exKind);
     });
+    var shopBtn = $('#btnShop');
+    if (shopBtn) shopBtn.addEventListener('click', function () { openShop('ember'); });
+    var pillEm = $('#pillEmbers');
+    if (pillEm) pillEm.addEventListener('click', function () { openShop('ember'); });
     /* 💰 재화 알약 클릭 — 은하옥→티켓 교환 + 충전 코드 입력 모달 */
     var pillT = $('#pillTickets');
     if (pillT) pillT.addEventListener('click', function () { openWallet('exchange', 'pickup'); });
