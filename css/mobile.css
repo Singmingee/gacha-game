@@ -80,15 +80,22 @@
   /* 메인 메뉴 카드 — 깨지던 0px 칸 문제 해결 (모든 카드가 자기 칸을 지킵니다) */
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
   .home-grid > .home-card { grid-column: span 1; min-width: 0; }
+  /* 메뉴 카드 순서가 2열 짝으로 바뀌었습니다 — 휴대폰에서는 한 칸씩 쌓아
+     어중간한 반쪽 칸(빈칸)이 생기지 않게 모두 한 줄을 다 씁니다
+     (카드별 .big/.earn 등 선택자가 더 세므로 전부 이름으로 지정) */
+  .home-grid > .home-card,
   .home-grid > .home-card.warp.big,
   .home-grid > .home-card.adventure.big,
   .home-grid > .home-card.share.big,
   .home-grid > .home-card.earn,
+  .home-grid > .home-card.party,
   .home-grid > .home-card.coll,
+  .home-grid > .home-card.rank,
   .home-grid > .home-card.shop,
+  .home-grid > .home-card.guide,
+  .home-grid > .home-card.attend,
+  .home-grid > .home-card.bpass,
   .home-grid > .home-card.comm { grid-column: 1 / -1; }
-  /* 🏆 리더보드 카드 — 다른 큰 카드처럼 한 줄을 다 써서 빈칸이 생기지 않게 */
-  .home-grid > .home-card.rank { grid-column: 1 / -1; }
   .home-grid > .home-card .hc-main { padding: 11px 10px; gap: 9px; min-height: 56px; }
   .hc-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 17px; }
   .hc-tx b { font-size: 13.5px; }
@@ -116,7 +123,8 @@
   .earn-bar { grid-column: 1 / -1; grid-row: 2; }
   .banner-rail { grid-column: 1 / -1; grid-row: 3; }
   .hero-stage { grid-column: 1 / -1; grid-row: 4; }
-  .hero-top { gap: 6px; flex-direction: column; align-items: stretch; }
+  /* column + wrap 이면 높이가 고정된 칸에서 옆 칸으로 넘어가 재화 줄과 도구가 겹쳤습니다 — nowrap 으로 세로 배치 고정 */
+  .hero-top { gap: 6px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .hero-tools { margin-left: 0; justify-content: space-between; }
   .hero-cur {
     display: grid !important;

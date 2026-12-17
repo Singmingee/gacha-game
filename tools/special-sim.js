@@ -3,6 +3,7 @@
  * -----------------------------------------------------------------------------
  *  · js/special.js 의 실제 엔진(rate5 · rollGrade · pullOnce)을 그대로 불러 씁니다.
  *  · 규칙: ★★★★★ 만 스페셜 캐릭터/파트너 풀 · 그 아래 등급(SSS~E)은 일반 카드 풀
+ *  · v4.02: ★5 기본 0.005% · 180뽑부터 확률 UP · 200뽑 확정 (극극극악)
  *  · node tools/special-sim.js            → 기본 200,000회
  *  · node tools/special-sim.js 500000     → 횟수 지정
  *  · (node 가 없는 환경에서는 같은 페이지에서 특수 엔진을 불러 스크립트로 돌려도 됩니다)
@@ -61,7 +62,7 @@ for (let i = 0; i < N; i++) {
     guaranteedCount += r.guaranteed ? 1 : 0;
     featuredCount += r.featured ? 1 : 0;
     offCount += r.featured ? 0 : 1;
-    const bucket = r.cycle >= 120 ? '120' : (r.cycle >= 110 ? '110-119' : (r.cycle >= 100 ? '100-109' : (r.cycle >= 74 ? '74-99' : '1-73')));
+    const bucket = r.cycle >= 200 ? '200' : (r.cycle >= 190 ? '190-199' : (r.cycle >= 180 ? '180-189' : '1-179'));
     pityHist[bucket] = (pityHist[bucket] || 0) + 1;
     if (sinceFive > maxGap) maxGap = sinceFive;
     sinceFive = 0;
@@ -90,7 +91,7 @@ console.log('  ★5 획득        : ' + stars5.toLocaleString('ko-KR') + '회');
 console.log('  평균 획득 간격  : ' + avgCycle.toFixed(2) + '뽑');
 console.log('  중간값(50%)     : ' + pct(0.5) + '뽑 · 90%: ' + pct(0.9) + '뽑 · 최악: ' + maxGap + '뽑');
 console.log('  최단            : ' + (sorted[0] || 0) + '뽑');
-console.log('  천장(120뽑) 비율: ' + fmtPct((fiveCycles.filter((c) => c >= 120).length) / (fiveCycles.length || 1)));
+console.log('  천장(200뽑) 비율: ' + fmtPct((fiveCycles.filter((c) => c >= 200).length) / (fiveCycles.length || 1)));
 console.log('  구간 분포       : ' + Object.keys(pityHist).sort().map((k) => k + '=' + pityHist[k]).join(' · '));
 console.log('');
 console.log('[50:50 픽업 규칙]');
@@ -102,18 +103,18 @@ console.log('[★5 아래 = 일반 카드]');
 console.log('  하위 등급 결과가 일반 카드가 아닌 경우 : ' + badNormal + '회');
 console.log('');
 console.log('[소프트 피티 곡선]');
-[95, 99, 100, 101, 105, 110, 115, 118, 119, 120].forEach((n) => {
+[178, 179, 180, 182, 185, 190, 195, 198, 199, 200].forEach((n) => {
   console.log('  ' + n + '뽑째 ★5 확률 : ' + SE.rate5(n - 1).toFixed(2) + '%');
 });
 console.log('');
 const sumNormal = NORMAL.reduce((a, g) => a + (counts[g] || 0), 0);
 const ok = badNormal === 0
-  && maxGap <= 120
-  && (fiveCycles.filter((c) => c >= 120).length === 0)
-  && SE.rate5(119) === 100
-  && Math.abs(SE.rate5(0) - 0.3) < 1e-9
+  && maxGap <= 200
+  && (fiveCycles.filter((c) => c >= 200).length === 0)
+  && SE.rate5(199) === 100
+  && Math.abs(SE.rate5(0) - 0.005) < 1e-9
   && NORMAL.every((g) => g === 'B' || (counts[g] || 0) > 0)
   && sumNormal + stars5 === N
   && Math.abs(featuredCount / (stars5 || 1) - 0.5) < 0.05;
-console.log(ok ? '✅ 검증 통과 — ★5 기본 0.05% · 120뽑 이내 확정 · 하위 등급은 전부 일반 카드 · 픽업 50% 근사' : '❌ 검증 실패 — 수치 확인 필요');
+console.log(ok ? '✅ 검증 통과 — ★5 기본 0.005% · 200뽑 이내 확정 · 하위 등급은 전부 일반 카드 · 픽업 50% 근사' : '❌ 검증 실패 — 수치 확인 필요');
 process.exit(ok ? 0 : 1);

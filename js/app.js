@@ -639,6 +639,18 @@
 
   /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
   var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0, special: 0, specialPartner: 0 };
+  /** 배너 → bannerEnds 키 (복각 파트너는 supporterRerun, 스페셜 파트너는 specialPartner) */
+  function bannerEndKey(b) {
+    if (b === 'supprerun') return 'supporterRerun';
+    if (b === 'specialpartner') return 'specialPartner';
+    return b;
+  }
+  function bannerEndMs(b) { return Number(bannerEnds[bannerEndKey(b)]) || 0; }
+  /** 종료 시각이 지났는가 (0 = 무기한 → 언제나 false) */
+  function bannerEnded(b) {
+    var e = bannerEndMs(b);
+    return e > 0 && Date.now() >= e;
+  }
   var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter', 'supporterRerun', 'special', 'specialPartner'];
   function applyBannerEnds(raw) {
     var o = (raw && typeof raw === 'object') ? raw : {};
@@ -646,7 +658,75 @@
       bannerEnds[k] = Math.max(0, Number(o[k]) || 0);
     });
     renderBannerTimer();
+    /* 새 종료 일시(미래 또는 무기한)가 반영되면 종료로 잠겼던 뽑기 버튼이 즉시 다시 열립니다 */
+    try { renderStatus(); } catch (e) {}
   }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🚀 새 버전 감지 — 배포된 에셋 버전(?v=) vs /config/clientVersion
+   *   · 60초마다 + 창 복귀(visibilitychange/focus) 시 확인
+   *   · 새 버전이면 새로고침 안내 팝업 (같은 버전은 닫으면 다시 안 뜸)
+   * ==================================================================== */
+  var LS_UPDATE_SEEN = 'ng_update_dismissed';
+  var updatePopVer = 0;
+  /** 지금 실행 중인 index.html 의 에셋 버전 */
+  function currentAssetVersion() {
+    var nums = [];
+    try {
+      $$('link[rel="stylesheet"], script[src]').forEach(function (el) {
+        var u = el.getAttribute('href') || el.getAttribute('src') || '';
+        var m = /[?&]v=(\d+)/.exec(u);
+        if (m) nums.push(Number(m[1]));
+      });
+    } catch (e) {}
+    return nums.length ? Math.max.apply(null, nums) : 0;
+  }
+  function updateDismissed(ver) {
+    try { return localStorage.getItem(LS_UPDATE_SEEN) === String(ver); } catch (e) { return false; }
+  }
+  function showUpdatePop(ver) {
+    var el = $('#updatePop');
+    if (!el || !ver || updateDismissed(ver)) return false;
+    updatePopVer = ver;
+    el.hidden = false;
+    document.body.classList.add('update-on');
+    return true;
+  }
+  function checkForUpdate() {
+    var cur = currentAssetVersion();
+    /* ① 관리자가 지정한 최신 버전 (/gacha/config/clientVersion) */
+    try {
+      var p = FB.get('/config/clientVersion');
+      if (p && p.then) p.then(function (v) {
+        var ver = Number(v && (v.v != null ? v.v : v)) || 0;
+        if (ver && cur && ver > cur) showUpdatePop(ver);
+      }, function () {});
+    } catch (e) {}
+    /* ② 배포된 index.html 의 ?v= (캐시 무시) */
+    try {
+      if (location.protocol === 'file:') return;      // 로컬 파일에서는 서버 버전 확인 불가
+      fetch('index.html?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
+        var m = /style\.css\?v=(\d+)/.exec(html || '');
+        var ver = m ? Number(m[1]) : 0;
+        if (ver && cur && ver > cur) showUpdatePop(ver);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function bindUpdateChecker() {
+    var now = $('#upNow'), later = $('#upLater');
+    if (now) now.addEventListener('click', function () {
+      try { location.replace(location.pathname + '?v=' + Date.now()); } catch (e) { location.reload(); }
+    });
+    if (later) later.addEventListener('click', function () {
+      try { localStorage.setItem(LS_UPDATE_SEEN, String(updatePopVer || 0)); } catch (e) {}
+      var el = $('#updatePop'); if (el) el.hidden = true;
+      document.body.classList.remove('update-on');
+    });
+    checkForUpdate();
+    setInterval(checkForUpdate, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForUpdate(); });
+    window.addEventListener('focus', checkForUpdate);
+  }
+
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function fmtRemain(ms) {
     var t = Math.max(0, Math.floor(ms / 1000));
@@ -667,7 +747,13 @@
     var end = Number(bannerEnds[endKey]) || 0;
     if (!end) { niText(el, '⏳ 상시 진행 중'); el.classList.remove('is-end'); return; }
     var left = end - Date.now();
-    if (left <= 0) { niText(el, '⏰ 종료됨'); el.classList.add('is-end'); return; }
+    if (left <= 0) {
+      niText(el, '⏰ 종료됨'); el.classList.add('is-end');
+      /* 종료 시각을 넘긴 순간 뽑기 버튼을 즉시 잠급니다 (한 번만) */
+      var b1 = $('#btnPull1');
+      if (b1 && !b1.disabled) { try { renderStatus(); } catch (e) {} }
+      return;
+    }
     el.classList.remove('is-end');
     niText(el, '⏳ ' + fmtRemain(left) + ' 후 종료');
   }
@@ -704,6 +790,13 @@
       curBanner = domB;
       try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
     }
+    /* ⏰ 픽업 기간이 끝난 배너는 어떤 경로로 와도 뽑을 수 없습니다 */
+    if (bannerEnded(curBanner)) {
+      toast('⏰ 이 배너의 픽업 기간이 종료되었습니다 — 관리자가 새 픽업을 열면 다시 뽑을 수 있어요.', 'warn');
+      try { if (window.Sound) window.Sound.ui('off'); } catch (e) {}
+      renderStatus();
+      return;
+    }
     if (isPartnerBanner(curBanner)) { doSupporterPull(n); return; }
     if (isSpecialBanner(curBanner)) { doSpecialPull(n); return; }
     doPull(n);
@@ -713,6 +806,7 @@
     if (window.Sound) window.Sound.ui('banner');
     curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter' || b === 'supprerun' || b === 'special' || b === 'specialpartner') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
+    syncMainBgm();     /* 🍋 탭을 바꾸면 곧바로 BGM 전환 (Special Warp ↔ 스페셜 파트너 ↔ 일반) */
     [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter'], ['#tabSuppRerun', 'supprerun'], ['#tabSpecial', 'special'], ['#tabSpecialPartner', 'specialpartner']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
@@ -1000,6 +1094,7 @@
     var lock = (isStd && !stdOpen()) || (isRerun && !rerunOpen())
       || (isSupP && !E.supportersOpen()) || (isSupR && (!E.supportersOpen() || !supRerunN))
       || (isSpecC && !specOpen('character')) || (isSpecP && !specOpen('partner'));
+    var ended = bannerEnded(curBanner);      /* ⏰ 픽업 기간 종료 → 뽑기 버튼 비활성 */
     var hard = isStd ? stdHardPity() : CFG.hardPity;
     /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📊 기록·통계에서만 확인 */
     var hintEl = $('#pityHint');
@@ -1021,7 +1116,7 @@
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) niText(plabel, isSpecMode
-      ? (isSpecP ? '스페셜 파트너 규칙 · 100뽑 UP' : 'Special Warp 규칙 · 100뽑 UP')
+      ? (isSpecP ? '스페셜 파트너 규칙 · 200뽑 확정' : 'Special Warp 규칙 · 200뽑 확정')
       : isSupMode
       ? (isSupR ? '파트너 복각 규칙 · 천장 공유' : '파트너 픽업 규칙 · SSS+ 한정')
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
@@ -1037,7 +1132,7 @@
       if (bSpec) {
         bSpec.hidden = false;
         bSpec.classList.toggle('is-on', !lock);
-        niText(bSpec, isSpecP ? '★5 최고 · 100뽑부터 확률 UP' : '★1~★5 별 등급 · 100뽑부터 확률 UP');
+        niText(bSpec, isSpecP ? '★5 최고 · 180뽑부터 확률 UP' : '★1~★5 별 등급 · 180뽑부터 확률 UP');
       }
     } else if (isSupMode) {
       var bfSup = $('#badgeFifty');
@@ -1107,16 +1202,24 @@
     if (pb10) pb10.classList.toggle('is-beginner-deal', isStd && !state.stdGotFirstSssPlus && !lock);
 
     var lm = $('#stdLockMsg'); if (lm) {
-      lm.hidden = !lock;
-      if (lock) niText(lm, isSpecMode ? (isSpecP ? '스페셜 파트너가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.' : '스페셜 캐릭터가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.')
+      lm.hidden = !(lock || ended);
+      if (ended) {
+        niText(lm, '⏰ 픽업 기간이 종료되었습니다 — 관리자가 새 픽업과 종료 일시를 저장하면 다시 뽑을 수 있어요.');
+      } else if (lock) niText(lm, isSpecMode ? (isSpecP ? '스페셜 파트너가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.' : '스페셜 캐릭터가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.')
         : isSupR ? '복각 파트너가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
         : (isSupP ? '등록된 파트너가 아직 없어요. 관리자가 등록하면 열립니다.'
           : '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.'));
     }
-    var pr = document.querySelector('.pull-row'); if (pr) pr.classList.toggle('is-locked', lock);
-    // 상시 배너가 잠겨 있으면 버튼 비활성(티켓 낭비 방지), 아니면 티켓 부족 시 은하옥 교환 후 뽑기 가능하도록 활성 유지
-    $('#btnPull1').disabled = lock;
-    $('#btnPull10').disabled = lock;
+    var pr = document.querySelector('.pull-row');
+    if (pr) { pr.classList.toggle('is-locked', lock || ended); pr.classList.toggle('is-ended', ended); }
+    // 잠긴 배너·종료된 픽업은 버튼 비활성(티켓 낭비 방지), 아니면 티켓 부족 시 은하옥 교환 후 뽑기 가능하도록 활성 유지
+    $('#btnPull1').disabled = lock || ended;
+    $('#btnPull10').disabled = lock || ended;
+    [$('#btnPull1'), $('#btnPull10')].forEach(function (b) {
+      if (!b) return;
+      if (ended) { b.setAttribute('aria-disabled', 'true'); b.title = '픽업 기간이 종료되었습니다'; }
+      else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
+    });
 
     if (typeof positionTutBubble === 'function') positionTutBubble();
 
@@ -3347,6 +3450,94 @@
     if (ev.target.closest('[data-close]')) closeModal();
   });
 
+  /* ── ⚙️ 설정 — 사운드 세부 볼륨 (js/sound.js 믹서) ───────────────────── */
+  var MIX_META = [
+    { k: 'master', ico: 'sound-on',   name: '전체 마스터 볼륨', sub: '모든 소리를 한 번에' },
+    { k: 'bgm',    ico: 'music',      name: '배경음악',        sub: '타이틀 · 홈 · 도약 · 스페셜 비트' },
+    { k: 'gacha',  ico: 'brightstar', name: '뽑기 · 공개 연출음', sub: '소환 팡파르 · SSS+ 촤라락 · 카드 뒤집기' },
+    { k: 'battle', ico: 'sword',      name: '전투 · 미니게임 효과음', sub: '타격 · 필살기 · 승패 · 카드 게임' },
+    { k: 'ui',     ico: 'tap',        name: 'UI 클릭음',       sub: '버튼 · 탭 · 알림' }
+  ];
+  function mixOf() {
+    if (window.Sound && window.Sound.mix) { try { return window.Sound.mix(); } catch (e) {} }
+    var o = {};
+    MIX_META.forEach(function (m) { o[m.k] = { on: true, v: 1 }; });
+    return o;
+  }
+  function renderSettings(body) {
+    var mix = mixOf();
+    var rows = MIX_META.map(function (m) {
+      var st = mix[m.k] || { on: true, v: 1 };
+      var pct = Math.round(st.v * 100);
+      return '<div class="mix-row' + (st.on ? '' : ' is-off') + '" data-mix-row="' + m.k + '">' +
+        '<span class="mix-ic" aria-hidden="true">' + ico(st.on ? m.ico : 'sound-off') + '</span>' +
+        '<span class="mix-tx"><b>' + m.name + '</b><small>' + m.sub + '</small></span>' +
+        '<button class="mix-sw' + (st.on ? ' is-on' : '') + '" type="button" data-mix-sw="' + m.k + '" aria-pressed="' + (st.on ? 'true' : 'false') + '" title="' + m.name + ' 켜기/끄기">' + (st.on ? 'ON' : 'OFF') + '</button>' +
+        '<input class="mix-range" type="range" min="0" max="100" step="1" value="' + pct + '" data-mix-range="' + m.k + '" aria-label="' + m.name + ' 볼륨" title="' + m.name + ' 볼륨 ' + pct + '%">' +
+        '<b class="mix-val" data-mix-val="' + m.k + '">' + pct + '%</b>' +
+        '</div>';
+    }).join('');
+    body.innerHTML =
+      '<div class="mixer-panel">' +
+        '<p class="sub-h">' + ico('sound-on') + ' 사운드 세부 조절</p>' +
+        '<p class="settings-note">종류별로 켜고 끄거나 볼륨을 따로 맞출 수 있어요 — 설정은 이 기기에 저장됩니다.</p>' +
+        '<div class="mix-rows">' + rows + '</div>' +
+        '<div class="mix-acts">' +
+          '<button class="solid-btn sm" id="mixTest" type="button">' + ico('sound-on') + ' 🔈 소리 테스트</button>' +
+          '<button class="ghost-btn sm" id="mixReset" type="button">' + ico('refresh') + ' 기본값 복원</button>' +
+        '</div>' +
+        '<p class="settings-note dim">' + ico('headphones') + ' 아이폰(iOS)에서는 <b>듣고 있던 음악(Apple Music · Spotify)을 멈추지 않고</b> 그 위에 게임 소리가 섞여 재생됩니다. 자기 노래를 들으면서 게임하려면 <b>배경음악만 OFF</b>로 두세요. 소리가 안 나면 <b>소리 테스트</b>를 한 번 눌러 주세요.</p>' +
+      '</div>';
+
+    body.querySelectorAll('[data-mix-range]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var k = el.getAttribute('data-mix-range');
+        var v = Number(el.value);
+        if (window.Sound && window.Sound.setMix) window.Sound.setMix(k, { v: v }, { percent: true, silent: true });
+        var val = body.querySelector('[data-mix-val="' + k + '"]');
+        if (val) val.textContent = v + '%';
+        el.title = (MIX_META.filter(function (m) { return m.k === k; })[0] || {}).name + ' 볼륨 ' + v + '%';
+      });
+      el.addEventListener('change', function () {
+        /* 슬라이더를 놓을 때 한 번만 들려 주기 (미리듣기) */
+        try { window.Sound.ui('tab'); } catch (e) {}
+      });
+    });
+    body.querySelectorAll('[data-mix-sw]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var k = el.getAttribute('data-mix-sw');
+        var cur = mixOf()[k] || { on: true, v: 1 };
+        var on = !cur.on;
+        if (window.Sound && window.Sound.setMix) window.Sound.setMix(k, { on: on }, { silent: true });
+        var row = body.querySelector('[data-mix-row="' + k + '"]');
+        if (row) row.classList.toggle('is-off', !on);
+        el.classList.toggle('is-on', on);
+        el.textContent = on ? 'ON' : 'OFF';
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var ic = row && row.querySelector('.mix-ic');
+        var meta = MIX_META.filter(function (m) { return m.k === k; })[0];
+        if (ic && meta) ic.innerHTML = ico(on ? meta.ico : 'sound-off');
+        if (on) { try { window.Sound.setMix(k, { v: Math.max(0.05, cur.v) }, { silent: true }); var r = body.querySelector('[data-mix-range="' + k + '"]'); if (r && Number(r.value) === 0) { r.value = 5; var vb = body.querySelector('[data-mix-val="' + k + '"]'); if (vb) vb.textContent = '5%'; } } catch (e) {} }
+        try { window.Sound.ui(on ? 'on' : 'off'); } catch (e) {}
+      });
+    });
+    var testBtn = body.querySelector('#mixTest');
+    if (testBtn) testBtn.addEventListener('click', function () {
+      if (window.Sound && window.Sound.testSound) window.Sound.testSound();
+      else if (window.Sound) window.Sound.ui('on');
+      toast('🔈 확인 차임을 재생했어요 — 안 들리면 전체 마스터 볼륨을 확인해 주세요.', 'gold');
+    });
+    var resetBtn = body.querySelector('#mixReset');
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      if (window.Sound && window.Sound.resetMix) window.Sound.resetMix({ silent: true });
+      refreshModal();
+      toast('사운드 설정을 기본값으로 되돌렸어요.', 'gold');
+    });
+  }
+  function openSettings() {
+    openModal('settings', ico('sound-on') + ' 설정', renderSettings);
+  }
+
   /* 확률표 */
   function renderRates(body) {
     var rows = E.rateTable().map(function (r) {
@@ -3379,7 +3570,7 @@
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
         '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★5 만 스페셜</em></h3><p>' +
           '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
-          '★5는 1~99뽑 기본 <b>0.05%</b> · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
+          '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
@@ -6261,7 +6452,7 @@
         '</div>' +
         '<div class="wal-tabs wal-tabs4" role="tablist" aria-label="상점 교환">' +
           '<button class="wal-tab' + (isE ? ' is-on' : '') + '" role="tab" aria-selected="' + (isE ? 'true' : 'false') + '" data-shoptab="ember" type="button">' + ico('sparkle') + ' 별빛 상점</button>' +
-          '<button class="wal-tab star' + (isS ? ' is-on' : '') + '" role="tab" aria-selected="' + (isS ? 'true' : 'false') + '" data-shoptab="star" type="button">' + STAR_ICON + ' 찬란한 별빛</button>' +
+          '<button class="wal-tab starlight' + (isS ? ' is-on' : '') + '" role="tab" aria-selected="' + (isS ? 'true' : 'false') + '" data-shoptab="star" type="button">' + STAR_ICON + ' 찬란한 별빛</button>' +
           '<button class="wal-tab' + (isG ? ' is-on' : '') + '" role="tab" aria-selected="' + (isG ? 'true' : 'false') + '" data-shoptab="gem" type="button">' + ico('ticket') + ' 은하옥 교환</button>' +
           '<button class="wal-tab' + (shopTab === 'code' ? ' is-on' : '') + '" role="tab" aria-selected="' + (shopTab === 'code' ? 'true' : 'false') + '" data-shoptab="code" type="button">' + ico('coupon') + ' 충전 코드</button>' +
         '</div>' +
@@ -7690,7 +7881,7 @@
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
         '<p class="ex-note">' + (isSpecX
-          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.05% · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
+          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.005% · <b>180뽑부터 확률 UP</b> · 200뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
           : isSupp
           ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
           : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
@@ -10919,10 +11110,10 @@
   /* ✨ 별빛 잔광 · 🛍️ 상점 교환 설정 */
   var EMBER_PER_GRADE = { 'E': 10, 'D': 10, 'C': 10, 'B': 10, 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
   var SHOP_LIMIT = 7;                       // 주기당 티켓 교환 최대 (각각)
-  var SHOP_LIMIT_SPEC = 5;                  // 🌟 스페셜 티켓은 더 귀하게 — 15일 주기 5장
+  var SHOP_LIMIT_SPEC = 2;                  // 🌟 스페셜 티켓은 더 귀하게 — 15일 주기 2장
   function shopLimitOf(key) { return key === 'spec_ticket' ? SHOP_LIMIT_SPEC : SHOP_LIMIT; }
   var SHOP_CYCLE_MS = 15 * 24 * 60 * 60 * 1000;   // 15일 리셋
-  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90, spec: 140 };  // 1장당 별빛 잔광 (스페셜은 더 귀하게)
+  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90, spec: 600 };  // 1장당 별빛 잔광 (스페셜은 훨씬 귀하게 — 600)
   /* SVG 아이콘 (이모지 대체) */
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
@@ -10935,12 +11126,25 @@
   var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';
   function suppTicketHtml() { return SUPP_ICON; }
   var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/파트너)
-  var STAR_PRICE_SPEC = 30;                 // 🌟 스페셜 티켓 1장당 찬란한 별빛
+  var STAR_PRICE_SPEC = 120;                // 🌟 스페셜 티켓 1장당 찬란한 별빛 (더 귀하게)
   function starPriceOf(key) { return key === 'spec_ticket' ? STAR_PRICE_SPEC : STAR_PRICE; }
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '⚙️ 사운드 세부 설정 · ✨ 찬란한 별빛 아이콘 정리 · 🍋 스페셜 비트 · ★5 극악 확률',
+      items: [
+        { title: '⚙️ 설정 창이 생겼습니다 — 소리를 종류별로 조절', text: '상단 메뉴의 설정을 누르면 전체 마스터, 배경음악, 뽑기·공개 연출음, 전투·미니게임 효과음, UI 클릭음 다섯 가지를 각각 켜고 끄거나 0~100%로 맞출 수 있습니다. 소리 테스트 버튼으로 바로 확인할 수 있고 기본값 복원도 있습니다. 설정은 이 기기에 저장되어 새로고침해도 그대로 유지됩니다.' },
+        { title: '✨ 찬란한 별빛 아이콘이 다른 재화를 덮던 문제를 고쳤습니다', text: '홈 로비와 도약 화면에서 찬란한 별빛 알약의 아이콘이 크게 튀어나와 글자와 옆의 은하옥 칸을 가리던 문제를 고쳤습니다. 이제 모든 재화 알약이 같은 높이와 정렬로 나오고, 아이패드 가로(1024)에서는 세 칸씩 가지런히 놓입니다. 상점의 찬란한 별빛 탭도 함께 고쳤습니다.' },
+        { title: '🍋 Special Warp·스페셜 파트너에 전용 비트가 흐릅니다', text: 'Special Warp 또는 스페셜 파트너 탭을 고르면 도약 배경음악 대신 132 BPM의 통통 튀는 트랩 비트(808 킥·클랩·하이햇·메탈릭 신스 리프)가 자연스럽게 이어집니다. 다른 탭이나 홈으로 나가면 원래 배경음악으로 돌아오고, 설정의 배경음악 볼륨과 음소거에도 함께 반응합니다.' },
+        { title: '🎧 듣고 있던 음악을 멈추지 않습니다', text: '아이폰에서 사이트에 들어가면 Apple Music이나 Spotify에서 듣던 노래가 멈추던 문제를 고쳤습니다. 이제 게임 소리는 백그라운드 음악과 섞여 재생되고, 노래를 들으면서 게임하려면 설정에서 배경음악만 끄면 됩니다.' },
+        { title: '★5는 이제 정말 극악입니다 — 200뽑 확정', text: 'Special Warp와 스페셜 파트너의 ★5 기본 확률을 0.005%로 낮췄습니다. 1~179뽑에서는 사실상 나오지 않고 180뽑째부터 1뽑마다 확률이 올라 200뽑째에 100% 확정됩니다. 확률표와 배너 안내, 기록 화면의 문구도 모두 새 수치로 바뀌었습니다.' },
+        { title: '🎫 스페셜 티켓이 훨씬 귀해졌습니다', text: '은하옥으로 바꿀 때 240개에서 800개, 별빛 잔광 상점에서는 140개에서 600개(15일 주기 2장까지), 찬란한 별빛으로는 30개에서 120개가 필요합니다. 스페셜 티켓 하나의 값어치가 확실히 올라갔습니다.' },
+        { title: '🏠 홈 로비 메뉴 정리', text: '배틀패스와 커뮤니티를 나란히 놓아 빈칸이 생기지 않게 정리했고, 친구에게 공유하기는 아래쪽 한 줄 바(제목·주소·공유·주소 복사)로 슬림하게 줄였습니다.' }
+      ]
+    },
+    {
+      tag: "이전 패치",
       title: '전체 유저 리더보드 · 버그 제보 · SSS+ 연출 2막 · 복각 3명 수정',
       items: [
         { title: '전체 유저 리더보드가 열렸습니다', text: '홈 로비의 리더보드 카드나 커뮤니티의 리더보드 칩을 누르면 가입한 모든 유저가 1등부터 꼴등까지 한 목록으로 보입니다. 순위는 가장 강한 카드의 전투력(등급·레벨·강화 반영)을 먼저 비교하고, 같으면 등급, 레벨, 강화, 도감 수 순서로 정합니다. 1·2·3위는 금·은·동 왕관으로 강조하고, 맨 위 요약 카드에 내 순위와 내 최고 카드가 바로 나옵니다.' },
@@ -12902,6 +13106,9 @@
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
+    bindUpdateChecker();
+    var setBtn = $('#btnSettings');
+    if (setBtn) setBtn.addEventListener('click', function (ev) { ev.preventDefault(); openSettings(); });
     bindHomeNav();
     bindTitleScreen();
     /* 📋 패치노트 저장/초기화 — 다시 그려져도 살아남는 위임 방식 */
@@ -12992,6 +13199,7 @@
     else { renderStatus(); renderBannerTimer(); }
     updateDealWidget();
     if (!(opts && opts.keepScroll)) { try { window.scrollTo(0, 0); } catch (e) {} }
+    syncMainBgm();     /* 화면 이동 시 BGM 전환 (홈 → 도약 특수 배너 포함) */
   }
   function showHome() { setScreen('home'); }
   function showWarp(banner) {
@@ -14362,6 +14570,38 @@
     starlight: function () { return state.starlight || 0; },
     setStarlight: function (n) { state.starlight = Math.max(0, Math.floor(Number(n) || 0)); saveState(); renderStatus(); return state.starlight; },
     openShop: function (tab) { openShop(tab || 'star'); },
+    /* ⚙️ 설정 · 🍋 스페셜 BGM 검증용 */
+    settings: function () { openSettings(); return true; },
+    /* 🔍 UI 검증용 임시 사용자 (메모리에만 — 서버 저장·계정 생성 없음, 네트워크 차단 상태에서만 사용) */
+    mockUser: function (id, nick) {
+      auth.user = { id: String(id || 'qa_preview'), nick: String(nick || '미리보기') };
+      try { hideGate(); } catch (e) {}
+      try { renderAccount(); } catch (e) {}
+      showHome();
+      return auth.user;
+    },
+    screen: function (name) { if (name) { if (name === 'warp') showWarp(); else showHome(); } return curScreen; },
+    banner: function (b) { if (b) setBanner(b); return curBanner; },
+    /* ⏰ 픽업 종료 · 🚀 업데이트 팝업 검증용 */
+    bannerEnd: function (key, ts) {
+      if (ts !== undefined) { bannerEnds[key] = Math.max(0, Number(ts) || 0); renderBannerTimer(); renderStatus(); }
+      return { ends: JSON.parse(JSON.stringify(bannerEnds)), ended: bannerEnded(curBanner) };
+    },
+    pullButtons: function () {
+      var b1 = $('#btnPull1'), b10 = $('#btnPull10'), lm = $('#stdLockMsg');
+      return { b1: b1 ? b1.disabled : null, b10: b10 ? b10.disabled : null, msg: lm ? (lm.hidden ? '' : lm.textContent.trim()) : '' };
+    },
+    assetVersion: function () { return currentAssetVersion(); },
+    showUpdate: function (ver) { return showUpdatePop(Number(ver) || (currentAssetVersion() + 1)); },
+    updateVisible: function () { var el = $('#updatePop'); return el ? !el.hidden : null; },
+    bgmPreview: function (on) { bgmPreview = !!on; syncMainBgm(); return bgmPreview; },
+    bgm: function () {
+      return {
+        warp: !!(window.Sound && Sound.mainBgm.isOn()), title: !!(window.Sound && Sound.titleBgm.isOn()),
+        special: !!(window.Sound && Sound.specialBgm && Sound.specialBgm.isOn()),
+        mix: (window.Sound && Sound.mix) ? Sound.mix() : null
+      };
+    },
     openAdmin: function (tab) { openAdmin(tab || 'supporters'); },
     /* 🔧 검증용 — 스페셜 데이터를 서버에서 다시 읽습니다 */
     specialReload: function () { return loadSpecial(); },
@@ -14635,16 +14875,18 @@
 
   /* ── 🌌 BGM — 타이틀 화면(큰 소리) / 도약 화면(잔잔) 자동 전환 ───────── */
   var bgmDuck = { modal: false, pull: false };
+  var bgmPreview = false;      // 검증용: 로그인 없이 BGM 전환을 시험할 때만 true (GachaDebug)
   function stopAllBgm() {
     try {
       if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.0);
       if (window.Sound && window.Sound.titleBgm) window.Sound.titleBgm.stop(1.0);
+      if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(1.0);
     } catch (e) {}
   }
   function syncMainBgm() {
     if (!window.Sound || !window.Sound.mainBgm) return;
     try {
-      if (!auth.user) { stopAllBgm(); return; }
+      if (!auth.user && !bgmPreview) { stopAllBgm(); return; }
       /* 🔊 덕킹 여부는 지금 화면 상태에서 다시 계산합니다 —
        *   플래그가 남아 BGM 이 계속 0.003(거의 무음)으로 죽어 있는 상태를 막습니다. */
       var pullOpen = false;
@@ -14661,6 +14903,15 @@
         return;
       }
       window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
+      /* 🍋 Special Warp · 스페셜 파트너 탭에서는 전용 비트로 크로스페이드 */
+      var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
+      if (specOn) {
+        window.Sound.mainBgm.stop(1.1);
+        if (duck) window.Sound.specialBgm.duck(true);
+        else window.Sound.specialBgm.start();
+        return;
+      }
+      window.Sound.specialBgm.stop(0.9);
       if (duck) window.Sound.mainBgm.duck(true);
       else window.Sound.mainBgm.start();           // 도약 BGM 은은하게
     } catch (e) {}
@@ -15384,7 +15635,7 @@
    *  · 왼쪽 WARP 레일: #tabSpecial(Special Warp) · #tabSpecialPartner(스페셜 파트너)
    *  · 일반/파트너(SSS+)와 완전히 분리: 전용 티켓(state.specialTickets) ·
    *    전용 스택(state.specialPity / state.spPartnerPity) · 전용 기록
-   *  · 100뽑째부터 확률 UP(소프트 피티) → 120뽑 확정 · ★5 50:50 픽업/픽뚫
+   *  · 180뽑째부터 확률 UP(소프트 피티) → 200뽑 확정 · ★5 50:50 픽업/픽뚫 (기본 0.005%)
    *  · 스페셜 캐릭터는 실제 카드로 지급 → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑
    *  · 스페셜 파트너는 광추처럼 카드에 장착 (HP · 공격 · 방어 보너스)
    * ================================================================== */
@@ -15404,7 +15655,8 @@
 
   function specKindOf(b) { return b === 'specialpartner' ? 'partner' : 'character'; }
   function isSpecialBanner(b) { return b === 'special' || b === 'specialpartner'; }
-  function specHard() { return (SPE && SPE.CONFIG ? SPE.CONFIG.hardPity : 120); }
+  function specHard() { return (SPE && SPE.CONFIG ? SPE.CONFIG.hardPity : 200); }
+  function specSoft() { return (SPE && SPE.CONFIG ? SPE.CONFIG.softStart : 180); }
   function specOpen(kind) { return kind === 'partner' ? !!(SPE && SPE.partnersOpen()) : !!(SPE && SPE.charactersOpen()); }
   function specRateTxt(r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; }
   function specStarsHtml(n, cls) {
@@ -15519,7 +15771,7 @@
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
       '<b>★★★★★만 스페셜 ' + (isPartner ? '파트너' : '캐릭터') + '</b> — 그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다 · ' +
       '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · ' +
-      '<b>100뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
+      '<b>' + specSoft() + '뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
       factsEl.innerHTML =
         '<li><b>★5</b><span>스페셜 등급</span></li>' +
@@ -15554,7 +15806,7 @@
     var pity = SPE.pityOf(state, kind);
     var rate = SPE.rate5(pity);
     return (SPE.guaranteedOf(state, kind) ? '✨ 확천 상태 · 다음 ★5 100% ' + (isPartner ? '픽업 파트너' : '픽업 캐릭터') + ' · ' : '') +
-      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · 100뽑부터 UP · ' + specHard() + '뽑 확정 · ★5 아래는 일반 카드';
+      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · ' + specSoft() + '뽑부터 UP · ' + specHard() + '뽑 확정 · ★5 아래는 일반 카드';
   }
 
   /* ── 뽑기 실행 (탭 정합 가드 — 다른 배너 티켓이 새지 않게) ─────────────── */
@@ -16119,9 +16371,9 @@
     var cp = cOpen ? SPE.charPickup() : null;
     var pp = pOpen ? SPE.partnerPickup() : null;
     if (sc) sc.textContent = !cOpen ? '준비 중 · 관리자 추가 대기'
-      : ((cp ? cp.name : (fmt((SPE.characters() || []).length) + '종')) + ' · 100뽑 UP');
+      : ((cp ? cp.name : (fmt((SPE.characters() || []).length) + '종')) + ' · 200뽑 확정');
     if (sp) sp.textContent = !pOpen ? '준비 중 · 관리자 추가 대기'
-      : ((pp ? pp.name : (fmt((SPE.partners() || []).length) + '종')) + ' · 100뽑 UP');
+      : ((pp ? pp.name : (fmt((SPE.partners() || []).length) + '종')) + ' · 200뽑 확정');
   }
 
   /** 도감 등급 목록 — ★5~★1(카드가 있을 때만) 뒤에 E~SSS+ */
@@ -16140,7 +16392,7 @@
         '<span class="plc-now">현재 <b>' + fmt(t.pity) + '</b>뽑째</span></div>' +
       '<div class="plc-bar special"><i style="width:' + Math.min(100, (t.pity / hard) * 100).toFixed(1) + '%"></i></div>' +
       '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
-        '<b>100뽑부터 UP · ' + hard + '뽑 확정</b>' +
+        '<b>' + specSoft() + '뽑부터 UP · ' + hard + '뽑 확정</b>' +
         (t.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 ★5 100% 픽업)</b>' : '') +
         ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · SSS ' + fmt(t.counts['SSS'] || 0) + ' · SS ' + fmt(t.counts['SS'] || 0) +
         ' · S ' + fmt(t.counts['S'] || 0) + ' · A ' + fmt(t.counts['A'] || 0) +

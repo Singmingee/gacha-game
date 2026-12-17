@@ -4567,7 +4567,7 @@ body.title-on { overflow: hidden; }
    ========================================================================== */
 
 /* ── 🌟 찬란한 별빛 아이콘 (S급 이상 뽑기 재화) ──────────────────────────── */
-.star {
+i.star {
   display: inline-block; width: 1em; height: 1em; vertical-align: -.16em;
   margin: 0 .08em; flex: 0 0 auto; background-position: center; background-repeat: no-repeat;
   background-size: contain;
@@ -4580,7 +4580,7 @@ body.title-on { overflow: hidden; }
 
 /* ── 🛍️ 상점 — 🌟 찬란한 별빛 탭 (4탭) ─────────────────────────────────── */
 .wal-tabs.wal-tabs4 { grid-template-columns: repeat(4, 1fr); }
-.wal-tab.star.is-on {
+.wal-tab.starlight.is-on {
   color: #fff; border-color: #8fc4ff;
   background: linear-gradient(135deg, rgba(110, 170, 255, .3), rgba(170, 120, 255, .28));
   box-shadow: 0 10px 24px -16px rgba(140, 190, 255, .95);
@@ -4936,12 +4936,12 @@ button.supporter-slot.is-on .ss-tag { color: #06131f; background: linear-gradien
 .topbar .sound-toggle { color: #dff3ff; border-color: rgba(150, 220, 255, .45); }
 
 /* 🌟 찬란한 별빛 알약 */
-.cur-pill.star {
+.cur-pill.starlight {
   border-color: rgba(150, 200, 255, .4);
   background: linear-gradient(140deg, rgba(40, 60, 110, .92), rgba(18, 22, 44, .95));
 }
-.cur-pill.star .cp-ic .star { width: 20px; height: 20px; }
-.cur-pill.star:hover { border-color: rgba(170, 215, 255, .75); }
+.cur-pill.starlight .cp-ic .star { width: 20px; height: 20px; }
+.cur-pill.starlight:hover { border-color: rgba(170, 215, 255, .75); }
 
 /* 재화 줄 — 어떤 폭에서도 알약이 잘리거나 가려지지 않게 */
 .hero-cur { row-gap: 6px; }
@@ -5657,3 +5657,92 @@ body.modal-open .layout * {
   .five-cinema.is-card .fc-skill { animation-duration: .01s !important; animation-delay: 0s !important; }
   .five-cinema.is-card .fc-cardwrap { animation: none; }
 }
+
+/* ==========================================================================
+   v4.02 — ⚙️ 설정 모달 · 사운드 세부 볼륨 믹서
+   ========================================================================== */
+.nav-btn.settings { border-color: rgba(180, 170, 255, .32); color: #dcd8ff; white-space: nowrap; }
+.nav-btn.settings:hover { border-color: rgba(190, 180, 255, .72); background: rgba(90, 80, 180, .2); }
+.nav-btn.settings em { font-style: normal; }
+
+.mixer-panel { display: flex; flex-direction: column; gap: 10px; }
+.settings-note { font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.settings-note.dim { color: var(--dim); }
+.settings-note b { color: #ffd9ef; }
+.mix-rows { display: flex; flex-direction: column; gap: 8px; }
+.mix-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 54px minmax(96px, 1.3fr) 44px;
+  align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, rgba(26, 30, 58, .82), rgba(14, 17, 36, .9));
+  transition: border-color .16s ease, opacity .16s ease;
+}
+.mix-row.is-off { opacity: .58; }
+.mix-ic {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border-radius: 11px; font-size: 17px; color: #cfe6ff;
+  background: rgba(120, 140, 255, .12); border: 1px solid rgba(150, 170, 255, .22);
+}
+.mix-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mix-tx b { font-size: 13px; font-weight: 800; color: #eef1ff; }
+.mix-tx small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mix-sw {
+  padding: 5px 0; border-radius: 999px; font-size: 10.5px; font-weight: 900; letter-spacing: .04em;
+  border: 1px solid rgba(255, 255, 255, .16); color: var(--dim);
+  background: rgba(18, 22, 42, .8);
+}
+.mix-sw.is-on { color: #0f2b1f; border-color: rgba(120, 240, 190, .7); background: linear-gradient(135deg, #9af5cd, #5ce1b9); }
+.mix-range { -webkit-appearance: none; appearance: none; width: 100%; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.mix-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: linear-gradient(135deg, #ffe9a8, #ffcf5c); border: 0;
+  box-shadow: 0 2px 8px -2px rgba(255, 207, 92, .9);
+}
+.mix-range::-moz-range-thumb {
+  width: 16px; height: 16px; border: 0; border-radius: 50%;
+  background: linear-gradient(135deg, #ffe9a8, #ffcf5c);
+}
+.mix-val { font-family: var(--font-disp); font-size: 12px; color: #fff; text-align: right; }
+.mix-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+@media (max-width: 560px) {
+  .mix-row {
+    grid-template-columns: 30px minmax(0, 1fr) 52px;
+    grid-template-areas: "ic tx sw" "rg rg val";
+    row-gap: 8px; padding: 10px;
+  }
+  .mix-ic { grid-area: ic; width: 30px; height: 30px; font-size: 15px; }
+  .mix-tx { grid-area: tx; }
+  .mix-sw { grid-area: sw; }
+  .mix-range { grid-area: rg; }
+  .mix-val { grid-area: val; }
+}
+
+/* ==========================================================================
+   v4.02 — 🚀 새 버전 업데이트 안내 · ⏰ 종료된 픽업 배너
+   ========================================================================== */
+.update-pop {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(680px, calc(100% - 24px));
+  padding: 12px 16px; border-radius: 16px;
+  border: 1px solid rgba(255, 209, 102, .55);
+  background: linear-gradient(135deg, rgba(46, 36, 70, .98), rgba(20, 22, 44, .98));
+  box-shadow: 0 22px 50px -22px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 209, 102, .18);
+  animation: upIn .32s ease;
+}
+.update-pop[hidden] { display: none; }
+@keyframes upIn { from { opacity: 0; transform: translateX(-50%) translateY(14px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.update-pop .up-ico { font-size: 20px; line-height: 1; }
+.update-pop .up-tx { font-size: 12.5px; line-height: 1.45; color: #fff4d6; font-weight: 600; }
+.update-pop .up-acts { display: flex; gap: 6px; flex: 0 0 auto; }
+.update-pop .up-acts .sm { padding: 6px 11px; font-size: 11.5px; }
+@media (max-width: 560px) {
+  .update-pop { flex-wrap: wrap; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 11px 12px; gap: 8px; }
+  .update-pop .up-tx { flex: 1 1 calc(100% - 34px); font-size: 12px; }
+  .update-pop .up-acts { flex: 1 1 100%; justify-content: flex-end; }
+}
+.pull-row.is-ended .pull-btn { filter: grayscale(.55); }

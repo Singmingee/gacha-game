@@ -126,11 +126,12 @@
   .hero-cur { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; flex: 1 1 100%; }
 }
 @media (max-width: 1024px) {
-  .home-cur { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .home-cur .cur-pill { width: 100%; }
+  /* home.css 의 .home-cur{display:flex} 보다 우선하도록 명시도 확보 — 알약이 한 줄씩 쌓이던 문제 */
+  .home .home-cur { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+  .home .home-cur .cur-pill { width: 100%; min-width: 0; height: 100%; }
 }
 @media (max-width: 560px) {
-  .home-cur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .home-cur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ── 서포터 장착 불가 슬롯 (S등급 미만 카드) ───────────────────────────── */
