@@ -238,14 +238,15 @@
     var list = window.GachaParty ? GachaParty.members(B().state, B()) : [];
     if (list.length) return list;
     var owned = B().state.owned || {};
-    var auto = (B().pool() || []).filter(function (c) { return c && !c.deleted && owned[c.id]; })
-      .sort(function (a, b) { return B().rank(b.grade) - B().rank(a.grade) || (owned[b.id] || 0) - (owned[a.id] || 0); })
+    var auto = (window.GachaParty && GachaParty.ownedList ? GachaParty.ownedList(B()) : [])
+      .filter(function (x) { return x && x.card && owned[x.id]; })
+      .sort(function (a, b) { return B().rank(b.card.grade) - B().rank(a.card.grade) || (owned[b.id] || 0) - (owned[a.id] || 0); })
       .slice(0, 4)
-      .map(function (c) {
+      .map(function (x) {
         return {
-          id: c.id, card: c, owned: owned[c.id] || 1, enh: B().enhLevel(c.id),
-          position: window.GachaParty ? GachaParty.of(c) : 'dealer',
-          stats: B().stats(c, owned[c.id] || 1, 1, B().enhLevel(c.id), c), auto: true
+          id: x.id, card: x.card, owned: x.owned || 1, enh: x.enh || B().enhLevel(x.id),
+          position: x.position || (window.GachaParty ? GachaParty.of(x.card) : 'dealer'),
+          stats: B().stats(x.card, x.owned || 1, 1, x.enh || B().enhLevel(x.id), x.card), auto: true
         };
       });
     return auto;

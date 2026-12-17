@@ -1155,13 +1155,21 @@
       });
     });
     qa('[data-dun]').forEach(function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', async function () {
         var d = DUNGEONS.filter(function (x) { return x.id === b.getAttribute('data-dun'); })[0];
         if (!d) return;
         var t = d.tiers.filter(function (x) { return x.key === b.getAttribute('data-tier'); })[0];
         if (!t) return;
         if (dungeonLeft() <= 0) { toast('오늘 던전 도전 횟수를 모두 썼어요. KST 00:00에 다시 채워져요!', 'warn'); return; }
-        if (!window.confirm(d.name + ' · ' + plainHtmlText(t.label) + '\n· 입장하면 오늘 도전 횟수가 1회 차감됩니다 (남은 ' + dungeonLeft() + '회 → ' + (dungeonLeft() - 1) + '회)\n· 승리해야 보상을 받아요. 도전할까요?')) return;
+        var dd = window.GachaDialog;
+        if (dd) {
+          var okGo = await dd.ask({
+            title: d.name + ' · ' + plainHtmlText(t.label), icon: ico('tower'), tone: 'gold',
+            message: '입장하면 오늘 도전 횟수가 1회 차감됩니다 (남은 ' + dungeonLeft() + '회 → ' + (dungeonLeft() - 1) + '회)\n· 승리해야 보상을 받아요. 도전할까요?',
+            confirmLabel: '도전', cancelLabel: '취소'
+          });
+          if (!okGo) return;
+        }
         playDungeon(d, t);
       });
     });

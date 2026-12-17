@@ -99,7 +99,9 @@
     var owned = (state && state.owned) || {};
     return ids(state).map(function (id) {
       var card = BR && BR.card ? BR.card(id) : null;
-      if (!card || card.deleted || !owned[id]) return null;
+      if (!owned[id] || owned[id] <= 0) return null;
+      if (!card) card = fallbackCard(id);
+      if (!card) return null;
       var enh = BR.enhLevel ? BR.enhLevel(id) : 0;
       var st = BR.stats ? BR.stats(card, owned[id] || 1, 1, enh, card) : { hp: 0, atk: 0, def: 0, level: 1 };
       return {
@@ -143,13 +145,42 @@
   /* ── 👥 파티 편성 화면 ──────────────────────────────────────────────── */
   var UI = { slot: 0, filter: 'all', view: 'slots' };
 
+  /** 🛠️ 현재 카드 풀(E.POOL)에 없거나 풀에서 사라진 보유 카드용 최소 카드 정보 */
+  function fallbackCard(id) {
+    if (typeof id !== 'string' || !id) return null;
+    return {
+      id: id, name: '알 수 없는 카드', title: '보유 중이지만 현재 카드 풀에 없는 카드',
+      grade: 'E', img: '', mediaType: 'image', custom: true, orphan: true, stats: null
+    };
+  }
+  /** 전용 파트너(광추) id 인지 — 파트너는 캐릭터 파티 편성에서 제외 */
+  function isSupporterId(BR, id) {
+    try {
+      if (BR && BR.E && BR.E.supporterById && BR.E.supporterById(id)) return true;
+      if (BR && BR.E && BR.E.supporterIds) return BR.E.supporterIds.indexOf(id) >= 0;
+    } catch (e) {}
+    return false;
+  }
+  /** 👥 파티 편성 후보 — 내가 보유한 모든 캐릭터 카드 (★5 스페셜 · 커스텀 · 영상 · 숨김 · 풀에서 사라진 카드까지 전부) */
   function ownedList(BR) {
     var state = BR.state;
     var owned = state.owned || {};
     var out = [];
-    (BR.pool() || []).forEach(function (c) {
-      if (!c || c.deleted || !owned[c.id]) return;
+    var seen = {};
+    function add(c) {
+      if (!c || !c.id || seen[c.id]) return;
+      if (!owned[c.id] || owned[c.id] <= 0) return;
+      if (isSupporterId(BR, c.id)) return;
+      seen[c.id] = 1;
       out.push({ card: c, id: c.id, owned: owned[c.id] || 1, enh: BR.enhLevel(c.id), position: of(c) });
+    }
+    (BR.pool() || []).forEach(add);
+    /* 🛠️ 풀에 없는 보유 카드(예: 풀에서 사라진 커스텀 카드 · 숨김 처리된 카드)도 빠짐없이 */
+    Object.keys(owned).forEach(function (id) {
+      if (seen[id] || !owned[id] || owned[id] <= 0) return;
+      if (isSupporterId(BR, id)) return;
+      var c = BR.card ? BR.card(id) : null;
+      add(c || fallbackCard(id));
     });
     out.sort(function (a, b) {
       var d = BR.rank(b.card.grade) - BR.rank(a.card.grade);
@@ -308,11 +339,13 @@
     var BR = window.GachaBattleBridge;
     if (!BR) return;
     UI.slot = 0;
+    UI.filter = 'all';     /* 열 때마다 전체 보기 — 이전 포지션 필터 때문에 카드가 빠져 보이지 않게 */
     BR.openModal('party', ico('users') + ' 4인 파티 편성', renderParty);
   }
 
   window.GachaParty = {
     POS: POS, KEYS: KEYS, MAX: MAX,
+    ownedList: ownedList, fallbackCard: fallbackCard,
     of: of, meta: meta, badge: badge, autoPosition: autoPosition, isManual: isManual,
     ids: ids, setIds: setIds, members: members, bonus: bonus, summaryHtml: summaryHtml,
     open: open, render: renderParty

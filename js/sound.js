@@ -1109,7 +1109,7 @@
 
 
   /* ═══════════════════════════════════════════════════════════════════════
-   *  🍋 SPECIAL BGM — Special Warp · 스페셜 파트너 전용 비트 (132 BPM)
+   *  🍋 SPECIAL BGM — Special Warp · Special Partner 전용 비트 (132 BPM)
    *  · 하이퍼팝/트랩 그루브: 싱코페이션 808 킥 + 서브 베이스(피치 드롭),
    *    2·4박 클랩/스네어, 16분 하이햇 + 3연음 롤, 톡 쏘는 메탈릭 신스 스탭
    *  · 4마디(약 7.3초) 루프 · 음정은 F# 마이너 계열 — 도약 BGM 과 확실히 다른 질감
@@ -1289,7 +1289,7 @@
     setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
   }
 
-  /* ── 🍋 스페셜 뽑기 BGM — Special Warp · 스페셜 파트너 전용 비트 ────────── */
+  /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 비트 ────────── */
   function specialBgmStart() {
     var b = BGM.special;
     b.want = true;
@@ -1990,7 +1990,7 @@
       isOn: function () { return !!BGM.warp.inst; },
       level: function () { return BGM.warp.inst ? BGM.warp.inst.level : 0; }
     },
-    /* 🍋 스페셜 뽑기 BGM — Special Warp · 스페셜 파트너 (132 BPM 트랩 비트) */
+    /* 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner (132 BPM 트랩 비트) */
     specialBgm: {
       start: function () { return specialBgmStart(); },
       duck: function (on) { var b = BGM.special; b.duck = !!on; if (b.inst) bgmRamp('special', on ? b.cfg.duck : b.cfg.gain, on ? 0.6 : 1.0); },

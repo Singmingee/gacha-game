@@ -1,5 +1,5 @@
 /* =============================================================================
- *  js/special.js  ·  🌟 Special Warp & 스페셜 파트너 엔진 (★★★★★ 만 스페셜)
+ *  js/special.js  ·  🌟 Special Warp & Special Partner 엔진 (★★★★★ 만 스페셜)
  * -----------------------------------------------------------------------------
  *  · 일반 뽑기와 완전히 분리된 전용 배너 · 전용 티켓(스페셜 티켓) · 전용 스택.
  *  · 파트너 뽑기와 같은 구조 — 최고 등급인 ★★★★★ 만 스페셜 캐릭터(또는 스페셜
@@ -7,10 +7,10 @@
  *    그대로 나옵니다 — SSS+ 카드도 픽뚫로 등장합니다 (게임에 있는 모든 SSS+ 카드).
  *  · 천장: 1~179뽑 ★5 0.005% → 180뽑째부터 1뽑마다 +4.76%p (소프트 피티)
  *          → 200뽑째 100% 확정 (하드 천장 · 199뽑 95.2%).
- *  · ★5 등장 시 50% 픽업 / 50% 픽뚫(offPool) — 픽뚫 뒤 다음 ★5는 100% 픽업(확천).
+ *  · ★5 등장 시 매번 50% 픽업 / 50% 픽뚫(offPool) — 픽뚫 뒤에도 확천 없이 다음 ★5도 항상 50:50.
  *  · Special Warp = 스페셜 캐릭터(/gacha/specialCharacters) → 보유 카드(state.owned)로 지급
  *    → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑 피드에 그대로 연결됩니다.
- *  · 스페셜 파트너 = /gacha/specialPartners → state.specialPartnerInv 로 보유
+ *  · Special Partner = /gacha/specialPartners → state.specialPartnerInv 로 보유
  *    → 광추(파트너)처럼 카드에 장착해 HP · 공격력 · 방어력 보너스를 줍니다.
  *  · 관리자가 1개 이상 추가하면 그 즉시 배너 활성화 (0개면 잠금/준비 중).
  * ========================================================================== */
@@ -134,7 +134,7 @@
   var CHAR_BY_ID = {};
   var CHAR_PICKUP_ID = null;
 
-  var PARTNERS = [];       // 스페셜 파트너 (광추 형태)
+  var PARTNERS = [];       // Special Partner (광추 형태)
   var PARTNER_BY_ID = {};
   var PARTNER_PICKUP_ID = null;
 
@@ -395,24 +395,21 @@
     var guaranteedUsed = false;
     var star = 0;
 
-    /* ★5 — 스페셜 풀에서 픽업/픽뚫 추첨 (파트너 뽑기와 같은 구조) */
+    /* ★5 — 스페셜 풀에서 픽업/픽뚫 추첨
+     * ⭐ Special Warp · Special Partner 는 픽뚫 뒤 확천이 없습니다.
+     *    매 ★5 가 나올 때마다 항상 50:50 (픽업 50% / 픽뚫 50%) — 예전에 저장된 guaranteed 값도 무시하고 지웁니다. */
     function drawFive() {
       star = 5;
       var pickup = isPartner ? partnerPickup() : charPickup();
       var offList = isPartner ? partnerOffList() : charOffList();
-      if (state[k.guar]) {
-        guaranteedUsed = true;
-        target = pickup || rngPick(pool, rng);
-        featured = !!pickup;
-        state[k.guar] = false;
-      } else if (offList.length && rng() >= CFG.fiftyFifty) {
+      state[k.guar] = false;
+      guaranteedUsed = false;
+      if (offList.length && rng() >= CFG.fiftyFifty) {
         target = rngPick(offList, rng);
         featured = false;
-        state[k.guar] = true;
       } else {
         target = pickup || rngPick(pool, rng);
         featured = !!pickup;
-        state[k.guar] = false;
       }
       state[k.pity] = 0;
     }
@@ -539,8 +536,9 @@
     ensureState(state, kind);
     return Math.max(0, Number(state[stateKeys(kind).pity]) || 0);
   }
+  /** ⭐ 스페셜 배너는 확천이 없다 — 매 ★5 마다 항상 50:50 (저장된 guar 값이 있어도 무시) */
   function guaranteedOf(state, kind) {
-    return !!(state && state[stateKeys(kind).guar]);
+    return false;
   }
   function totalsOf(state, kind) {
     ensureState(state, kind);

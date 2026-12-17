@@ -278,19 +278,19 @@
       supTotalPulls: 0,        // 🌠 파트너 뽑기 누적 횟수 (메인 픽업 기록과 섞이지 않음)
       supGradeCounts: { 'E': 0, 'D': 0, 'C': 0, 'B': 0, 'A': 0, 'S': 0, 'SS': 0, 'SSS': 0, 'SSS+': 0 },
       supGuaranteed: false,    // [🌠 파트너 배너] 확천 상태 (다음 최고 등급 100% 픽업 파트너)
-      /* 🌟 Special Warp · 스페셜 파트너 — 일반/파트너와 완전히 분리된 전용 티켓·스택·기록 */
+      /* 🌟 Special Warp · Special Partner — 일반/파트너와 완전히 분리된 전용 티켓·스택·기록 */
       specialTickets: (CFG.startSpecTickets != null ? CFG.startSpecTickets : 0), // 🌟 스페셜 티켓
       specialPity: 0,          // [Special Warp] 마지막 ★5 이후 쌓인 뽑기 수
       specialGuaranteed: false, // [Special Warp] 확천 (다음 ★5 100% 픽업)
       specialTotalPulls: 0,
       specialStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
       specialHistory: [],
-      spPartnerPity: 0,        // [스페셜 파트너] 마지막 ★5 이후 쌓인 뽑기 수
+      spPartnerPity: 0,        // [Special Partner] 마지막 ★5 이후 쌓인 뽑기 수
       spPartnerGuaranteed: false,
       spPartnerTotalPulls: 0,
       spPartnerStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
       spPartnerHistory: [],
-      specialPartnerInv: {},   // 🌟 보유 스페셜 파트너 { partnerId: 개수 }
+      specialPartnerInv: {},   // 🌟 보유 Special Partner { partnerId: 개수 }
       suppRerunPick: null,     // ♻️ 유저가 고른 복각 파트너 id (관리자가 설정한 복각 1~3명 중 선택)
       supHistory: [],          // 🌠 파트너 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
@@ -397,7 +397,7 @@
     if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
     ORDER.forEach(function (g) { if (typeof state.supGradeCounts[g] !== 'number') state.supGradeCounts[g] = 0; });
     if (typeof state.supGuaranteed !== 'boolean') state.supGuaranteed = !!state.supGuaranteed;
-    /* 🌟 Special Warp · 스페셜 파트너 — 전용 티켓/스택/기록/보유 검증 */
+    /* 🌟 Special Warp · Special Partner — 전용 티켓/스택/기록/보유 검증 */
     if (typeof state.specialTickets !== 'number' || !isFinite(state.specialTickets) || state.specialTickets < 0) state.specialTickets = 0;
     if (typeof state.specialPity !== 'number' || !isFinite(state.specialPity) || state.specialPity < 0) state.specialPity = 0;
     if (typeof state.specialGuaranteed !== 'boolean') state.specialGuaranteed = !!state.specialGuaranteed;
@@ -1052,7 +1052,7 @@
   }
 
   function supporters() { return SUPPORTERS; }
-  /* 🌟 스페셜 파트너 — /gacha/specialPartners (별 등급) · 장착은 일반 파트너와 같은 슬롯 */
+  /* 🌟 Special Partner — /gacha/specialPartners (별 등급) · 장착은 일반 파트너와 같은 슬롯 */
   var SPECIAL_SUPP = [];
   var SPECIAL_SUPP_BY_ID = {};
   function setSpecialPartners(list) {
