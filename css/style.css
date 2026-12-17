@@ -4346,6 +4346,132 @@ body.title-on { overflow: hidden; }
 /* 빌드업 동안 빛줄기는 살짝 가라앉아 실루엣에 시선이 모입니다 */
 .sssp-cinema.is-suspense .sc-rays { filter: brightness(.5) saturate(.9); transition: filter 1.1s ease; }
 .sssp-cinema.is-suspense .sc-spot { opacity: .35; transition: opacity 1s ease; }
+
+/* ==========================================================================
+   v3.98 — 💥 SSS+ 글씨 촤라락 (S → S → S → + / 0.16초 간격 스탬프 + 빛줄기 + 초신성)
+   · 각 배너 테마(픽업 금빛·핑크 / 상시 청록·보라 / 파트너 금빛·민트 / 복각 블루·핑크 / 스페셜 보라·시안)
+   · transform · opacity · filter 만 사용 → 아이폰·아이패드 60fps
+   ========================================================================== */
+.sssp-cinema {
+  --l1: #fff8e8; --l2: #ffd166; --l3: #ff8ad8;
+  --lglow: rgba(255, 214, 130, .95); --lglow2: rgba(255, 150, 220, .75);
+}
+.sssp-cinema.t-pickup  { --l1: #fff8e8; --l2: #ffd166; --l3: #ff8ad8; --lglow: rgba(255, 214, 130, .95); --lglow2: rgba(255, 150, 220, .75); }
+.sssp-cinema.t-rerun   { --l1: #eef4ff; --l2: #8fc4ff; --l3: #ff9ad5; --lglow: rgba(140, 190, 255, .95); --lglow2: rgba(255, 150, 220, .75); }
+.sssp-cinema.t-standard { --l1: #eafffb; --l2: #4fe0c8; --l3: #8d8bff; --lglow: rgba(90, 235, 210, .95); --lglow2: rgba(130, 140, 255, .8); }
+.sssp-cinema.t-partner { --l1: #fff6e0; --l2: #ffd166; --l3: #7cf0d0; --lglow: rgba(255, 214, 130, .95); --lglow2: rgba(110, 235, 210, .8); }
+.sssp-cinema.t-special { --l1: #ffffff; --l2: #c9a7ff; --l3: #6bd5ff; --lglow: rgba(190, 160, 255, .95); --lglow2: rgba(110, 210, 255, .8); }
+
+.sc-letters {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  display: grid; place-items: center;
+  opacity: 0; visibility: hidden;
+}
+.sc-word {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  gap: clamp(2px, 1.1vw, 12px); transform: translateY(-2vh);
+}
+.sc-l {
+  position: relative; display: inline-block;
+  font-family: var(--font-disp); font-weight: 900; line-height: .82; letter-spacing: 0;
+  font-size: clamp(78px, 22vw, 240px);
+  background: linear-gradient(180deg, var(--l1) 0%, var(--l2) 36%, var(--l3) 68%, var(--l1) 100%);
+  background-size: 100% 260%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 14px var(--lglow)) drop-shadow(0 0 46px var(--lglow2));
+  opacity: 0; transform: scale(2.6) rotate(-10deg);
+  will-change: transform, opacity, filter;
+}
+.sc-l.plus { font-size: clamp(58px, 16vw, 176px); padding-bottom: .08em; }
+.sc-l::before {           /* 스탬프 순간의 원형 섬광 */
+  content: ''; position: absolute; left: 50%; top: 50%; width: 1.5em; height: 1.5em;
+  margin: -.75em 0 0 -.75em; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, .96) 0%, var(--lglow) 24%, var(--lglow2) 44%, transparent 70%);
+  mix-blend-mode: screen;
+}
+.sc-l::after {            /* 글자를 가로지르는 한 줄기 섬광 */
+  content: ''; position: absolute; left: -35%; right: -35%; top: 50%; height: 12%;
+  transform: translateY(-50%) scaleX(0); transform-origin: 50% 50%; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .98) 35%, var(--l1) 50%, rgba(255, 255, 255, .98) 65%, transparent);
+  filter: blur(1px); mix-blend-mode: screen;
+}
+.sc-lines { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.sc-lines i {
+  position: absolute; left: 0; top: 0; width: 190vmax; height: 2.4px; margin: -1.2px 0 0 -95vmax;
+  transform-origin: 50% 50%; transform: rotate(var(--r, 0deg)) scaleX(0); opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--l2) 18%, #fff 50%, var(--l3) 82%, transparent);
+  filter: drop-shadow(0 0 6px var(--lglow));
+  mix-blend-mode: screen; pointer-events: none;
+}
+
+.sssp-cinema.is-letters .sc-letters { opacity: 1; visibility: visible; }
+.sssp-cinema.is-letters .sc-sil { opacity: 0 !important; }
+.sssp-cinema.is-letters .sc-l {
+  animation: scLetterStamp .52s cubic-bezier(.16, 1.05, .3, 1) both;
+  animation-delay: calc(var(--i) * .16s);
+}
+.sssp-cinema.is-letters .sc-l::before {
+  animation: scLetterFlash .46s ease-out both;
+  animation-delay: calc(var(--i) * .16s);
+}
+.sssp-cinema.is-letters .sc-l::after {
+  animation: scLetterSlash .4s cubic-bezier(.2, .8, .25, 1) both;
+  animation-delay: calc(var(--i) * .16s + .04s);
+}
+.sssp-cinema.is-letters .sc-lines i {
+  animation: scLineBurst .62s cubic-bezier(.12, .75, .25, 1) both;
+  animation-delay: calc(var(--i) * .16s);
+}
+@keyframes scLetterStamp {
+  0% { opacity: 0; transform: scale(2.9) rotate(-12deg) translateY(-10px); filter: brightness(3.2) blur(11px) drop-shadow(0 0 30px var(--lglow)); }
+  36% { opacity: 1; filter: brightness(2.6) blur(0) drop-shadow(0 0 28px var(--lglow)); }
+  60% { transform: scale(.9) rotate(2.5deg); opacity: 1; }
+  80% { transform: scale(1.07) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); filter: brightness(1) blur(0) drop-shadow(0 0 16px var(--lglow)) drop-shadow(0 0 46px var(--lglow2)); }
+}
+@keyframes scLetterFlash {
+  0% { opacity: 0; transform: scale(.2); }
+  16% { opacity: 1; }
+  100% { opacity: 0; transform: scale(2); }
+}
+@keyframes scLetterSlash {
+  0% { opacity: 0; transform: translateY(-50%) scaleX(0); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-50%) scaleX(1.25); }
+}
+@keyframes scLineBurst {
+  0% { opacity: 0; transform: rotate(var(--r, 0deg)) scaleX(0); }
+  18% { opacity: .95; }
+  100% { opacity: 0; transform: rotate(var(--r, 0deg)) scaleX(1); }
+}
+
+/* ✨ 글씨 완성 → 초신성: 글씨가 화면 밖으로 번쩍이며 퍼지고 카드가 등장 */
+.sssp-cinema.is-nova .sc-word { animation: scWordNova .62s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes scWordNova {
+  0% { transform: translateY(-2vh) scale(1); opacity: 1; filter: brightness(1); }
+  20% { transform: translateY(-2vh) scale(1.16); opacity: 1; filter: brightness(3.2); }
+  100% { transform: translateY(-2vh) scale(2.35); opacity: 0; filter: brightness(4.5); }
+}
+.sssp-cinema.is-nova .sc-lines i { animation: scLineNova .72s ease-out both; opacity: 1; }
+@keyframes scLineNova {
+  0% { opacity: .9; transform: rotate(var(--r, 0deg)) scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--r, 0deg)) scaleX(1.45); }
+}
+.sssp-cinema.is-letters .sc-spot { opacity: .4; transition: opacity .4s ease; }
+.sssp-cinema.is-card .sc-letters { display: none; }
+.sc-kicker .ni { width: 12px; height: 12px; vertical-align: -2px; margin-right: 2px; }
+
+@media (max-width: 640px) {
+  .sc-l { font-size: clamp(68px, 23vw, 150px); }
+  .sc-l.plus { font-size: clamp(52px, 17vw, 110px); }
+  .sc-word { gap: clamp(1px, .8vw, 8px); }
+}
+@media (max-height: 560px) {
+  .sc-l { font-size: clamp(56px, 16vh, 130px); }
+  .sc-l.plus { font-size: clamp(44px, 12vh, 96px); }
+  .sc-word { transform: none; }
+}
 =======
    v3.29 — 🌠 전용 서포터(광추) 개방 · 🌟 찬란한 별빛 · 🔁 복각 자물쇠 제거
    ========================================================================== */

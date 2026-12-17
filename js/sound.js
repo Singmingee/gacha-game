@@ -21,20 +21,36 @@
 (function () {
   'use strict';
 
-  var LS_MUTED = 'nebulaGacha.sound.muted.v1';
+  /* 🔇 음소거 키 v2 — 예전 v1 키는 버전업과 함께 1회 초기화합니다.
+     (이전 버전에서 남은 '1' 값 때문에 사이트 전체가 무음으로 굳는 문제 방지) */
+  var LS_MUTED = 'nebulaGacha.sound.muted.v2';
+  var LS_MUTED_OLD = 'nebulaGacha.sound.muted.v1';
 
   var ctx = null;
   var master = null, musicBus = null, sfxBus = null, reverb = null, noiseBuf = null;
   var analyser = null, meterData = null;
   var muted = readMuted();
-  var unlocked = false;
+  var unlocked = false;      // 오디오가 실제로 running 상태가 된 적이 있는가
   var score = null;          // 현재 뽑기 BGM 스코어
   var routeBus = null;       // 스케줄 중인 이벤트가 소리를 보낼 버스 (스코어/서스펜스 페이드용)
   var uiLast = 0;
+  var pending = [];          // 잠금 해제 직후로 미뤄 둔 소리들 — running 이 되면 바로 재생
+  var lastSoundError = '';
+  var wakeTimer = 0;
 
   /* ── 작은 유틸 ─────────────────────────────────────────────────────── */
   function ep(v) { return v > 0.0001 ? v : 0.0001; }
-  function readMuted() { try { return localStorage.getItem(LS_MUTED) === '1'; } catch (e) { return false; } }
+  function readMuted() {
+    try {
+      var v = localStorage.getItem(LS_MUTED);
+      if (v == null) {
+        /* v1 시절 값은 믿지 않고 정리 (기본은 소리 켜짐) */
+        try { localStorage.removeItem(LS_MUTED_OLD); } catch (e2) {}
+        return false;
+      }
+      return v === '1';
+    } catch (e) { return false; }
+  }
   function writeMuted(v) { try { localStorage.setItem(LS_MUTED, v ? '1' : '0'); } catch (e) {} }
   function gainNode(v) { var g = ctx.createGain(); g.gain.value = v == null ? 1 : v; return g; }
   function osc(type, f) { var o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.value = f; return o; }
@@ -45,6 +61,18 @@
     return b;
   }
   function busOf(o) { return (o && o.bus) || routeBus || sfxBus; }
+  function noteError(e) {
+    lastSoundError = String((e && e.message) || e);
+    try { if (window.console && console.warn) console.warn('[Sound]', e); } catch (e2) {}
+  }
+
+  /* iOS 17+ 오디오 세션 — 'playback' 이면 무음(매너) 스위치를 무시하고 BGM·효과음을 재생합니다 */
+  function ensureAudioSession() {
+    try {
+      var ses = navigator.audioSession;
+      if (ses && ses.type !== 'playback') ses.type = 'playback';
+    } catch (e) {}
+  }
 
   /* ADSR — attack → hold → exponential release */
   function ampEnv(g, t, peak, attack, hold, release) {
@@ -92,40 +120,90 @@
     return b;
   }
 
+  /* 대기 중인 소리 비우기 — AudioContext 가 running 이 된 순간 전부 실제 재생 */
+  function flushPending() {
+    if (!ctx || ctx.state !== 'running' || !pending.length) return;
+    var list = pending; pending = [];
+    for (var i = 0; i < list.length; i++) {
+      try { list[i](ctx.currentTime); } catch (e) { noteError(e); }
+    }
+  }
+
+  function onCtxState() {
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      if (!unlocked) { unlocked = true; updateToggle(); }
+      flushPending();
+      if (!muted) {
+        if (BGM.title.want && !BGM.title.inst) { try { titleBgmStart(); } catch (e) {} }
+        if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
+      }
+    }
+  }
+
+  /* resume 시도 — state 가 바뀌면 onCtxState 가 이어 받습니다 (iOS Safari 는 비동기로 풀림) */
+  function tryResume() {
+    if (!ctx) return;
+    ensureAudioSession();
+    if (ctx.state === 'running') { onCtxState(); return; }
+    if (ctx.state === 'closed') return;
+    try {
+      var p = ctx.resume();
+      if (p && p.then) { p.then(onCtxState).catch(function () {}); }
+    } catch (e) {}
+  }
+
   function ensure() {
+    ensureAudioSession();
+    /* iOS 가 메모리 압박 등으로 컨텍스트를 닫아 버린 경우 — 그래프를 새로 만들어 이어서 재생 */
+    if (ctx && ctx.state === 'closed') {
+      try {
+        if (score) score.ended = true;
+        if (amb) amb.ended = true;
+        if (BGM.warp.inst) BGM.warp.inst.ended = true;
+        if (BGM.title.inst) BGM.title.inst.ended = true;
+      } catch (e) {}
+      score = null; amb = null; suspBus = null;
+      BGM.warp.inst = null; BGM.title.inst = null;
+      ctx = null; master = null; musicBus = null; sfxBus = null; reverb = null; noiseBuf = null;
+      analyser = null; meterData = null; unlocked = false;
+    }
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      try { ctx = new AC(); } catch (e) { ctx = null; return null; }
+      try { ctx = new AC(); } catch (e) { ctx = null; noteError(e); return null; }
 
-      var comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 3.4;
-      comp.attack.value = 0.004; comp.release.value = 0.24;
+      try {
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 3.4;
+        comp.attack.value = 0.004; comp.release.value = 0.24;
 
-      master = gainNode(muted ? 0 : 0.9);
-      musicBus = gainNode(0.8);
-      sfxBus = gainNode(1);
-      reverb = ctx.createConvolver();
-      reverb.buffer = makeIR(2.6, 2.7);
-      var wet = gainNode(0.62);
+        master = gainNode(muted ? 0 : 1.0);
+        musicBus = gainNode(0.8);
+        sfxBus = gainNode(1);
+        reverb = ctx.createConvolver();
+        reverb.buffer = makeIR(2.6, 2.7);
+        var wet = gainNode(0.62);
 
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      meterData = new Float32Array(analyser.fftSize);
+        /* 📊 미터는 마스터(출력) 뒤에 둡니다 — destination 으로 나가는 실제 신호의 RMS */
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        meterData = new Float32Array(analyser.fftSize);
 
-      musicBus.connect(comp);
-      sfxBus.connect(comp);
-      reverb.connect(wet); wet.connect(comp);
-      comp.connect(analyser);
-      analyser.connect(master);
-      master.connect(ctx.destination);
+        musicBus.connect(comp);
+        sfxBus.connect(comp);
+        reverb.connect(wet); wet.connect(comp);
+        comp.connect(master);
+        master.connect(analyser);
+        analyser.connect(ctx.destination);
 
-      noiseBuf = makeNoise(2);
+        noiseBuf = makeNoise(2);
+
+        if ('onstatechange' in ctx) ctx.onstatechange = function () { try { onCtxState(); } catch (e) {} };
+      } catch (e) { noteError(e); }
     }
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
-    }
-    unlocked = true;
+    if (ctx.state !== 'running') tryResume();
+    else { if (!unlocked) unlocked = true; if (pending.length) flushPending(); }
     updateToggle();
     return ctx;
   }
@@ -133,37 +211,68 @@
   /** 첫 사용자 제스처에서 잠금 해제 — iOS/iPadOS Safari · PWA(standalone) 대응
    *  · 제스처 안에서 AudioContext 를 동기 생성하고 resume()
    *  · 무음 1샘플 버퍼를 재생해 "재생 허용" 상태로 확정
+   *  · resume() 는 iOS 에서 비동기로 풀리므로, 완료 후 대기 중인 소리/BGM 을 켭니다
    * ------------------------------------------------------------------ */
+  function wake() {
+    ensureAudioSession();
+    if (!ctx) return;
+    tryResume();
+  }
+
+  function afterGestureResume() {
+    if (!ctx || muted) return;
+    if (ctx.state !== 'running') return;
+    unlocked = true;
+    if (BGM.title.want && !BGM.title.inst) { try { titleBgmStart(); } catch (e) {} }
+    if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
+    flushPending();
+  }
+
   function unlock() {
+    if (muted) { ensure(); return; }
     var c = ensure();
     if (!c) return;
-    try { if (c.state === 'suspended' || c.state === 'interrupted') c.resume(); } catch (e) {}
-    if (muted) return;
+    ensureAudioSession();
+    /* 무음 1샘플 버퍼 재생 — iOS 에서 "이 페이지는 오디오 재생 허용" 확정 */
     try {
-      var b = c.createBuffer(1, 1, c.sampleRate || 22050);
+      var b = c.createBuffer(1, 1, c.sampleRate || 44100);
       var s = c.createBufferSource();
       s.buffer = b;
       s.connect(c.destination);
       s.start(0);
       if (s.stop) s.stop((c.currentTime || 0) + 0.001);
     } catch (e) {}
-    if (BGM.title.want && !BGM.title.inst) titleBgmStart();
-    if (BGM.warp.want && !BGM.warp.inst) mainBgmStart();
+    if (c.state === 'running') { afterGestureResume(); return; }
+    try {
+      var p = c.resume();
+      if (p && p.then) p.then(afterGestureResume).catch(function () {});
+    } catch (e) {}
+    /* statechange 이벤트가 오지 않는 경우를 대비해 짧게 몇 번 더 확인 */
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(function () {
+      if (!ctx) return;
+      if (ctx.state !== 'running') { tryResume(); }
+      afterGestureResume();
+      if (ctx.state !== 'running') wakeTimer = setTimeout(afterGestureResume, 180);
+    }, 60);
   }
   /* iOS 는 제스처 종류를 가리므로 손가락 시작·끝, 마우스, 키, 클릭을 모두 잡습니다 (capture) */
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
     try { window.addEventListener(ev, unlock, { capture: true, passive: true }); } catch (e) { window.addEventListener(ev, unlock, true); }
   });
-  /* 앱이 백그라운드에 있다 돌아오면 iOS 가 컨텍스트를 suspend 시킵니다 — 돌아오자마자 다시 깨웁니다 */
+  /* 앱이 백그라운드에 있다 돌아오면 iOS 가 컨텍스트를 suspend(interrupted) 시킵니다 — 돌아오자마자 다시 깨웁니다 */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
+    ensureAudioSession();
     if (!ctx) return;
-    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
+    if (ctx.state !== 'running') tryResume();
+    afterGestureResume();
   });
-  window.addEventListener('focus', function () {
-    if (!ctx) return;
-    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
-  });
+  window.addEventListener('focus', wake);
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('pointerdown', function () { ensureAudioSession(); if (ctx && ctx.state !== 'running') tryResume(); }, true);
+  /* 페이지 로드 시점에도 audioSession 타입을 미리 지정 */
+  ensureAudioSession();
 
   /* ── 기본 악기 ─────────────────────────────────────────────────────── */
   /* 단일 톤 — 글라이드 · 필터 · 비브라토 지원 */
@@ -731,6 +840,7 @@
   function ambienceStart(opts) {
     if (muted) return null;
     if (!ensure()) return null;
+    if (ctx.state !== 'running') tryResume();
     if (amb) { ambienceStop(0.5); amb = null; }
     try {
       amb = new Ambience(opts);
@@ -773,7 +883,7 @@
    *   · 두 곡은 같은 엔진(피아노/패드/별빛)을 쓰되 조성·멜로디·음량이 다릅니다
    * ======================================================================= */
   var WARP_CFG = {
-    key: 'warp', gain: 0.030, duck: 0.003, bar: 4.8, lp: 1700, wet: 0.62, arp: false,
+    key: 'warp', gain: 0.42, duck: 0.07, bar: 4.8, lp: 1900, wet: 0.62, arp: false,
     chords: [
       [220.00, 261.63, 329.63, 493.88],       // Am9   (A3 C4 E4 B4)
       [174.61, 220.00, 261.63, 392.00],       // Fmaj7 (F3 A3 C4 G4)
@@ -788,7 +898,7 @@
     ]
   };
   var TITLE_CFG = {
-    key: 'title', gain: 0.115, duck: 0.022, bar: 4.0, lp: 2600, wet: 0.52, arp: true,
+    key: 'title', gain: 0.55, duck: 0.1, bar: 4.0, lp: 2600, wet: 0.52, arp: true,
     chords: [
       [261.63, 329.63, 392.00, 493.88],       // Cmaj7 (C4 E4 G4 B4)
       [246.94, 293.66, 392.00, 493.88],       // G/B   (B3 D4 G4 B4)
@@ -841,9 +951,9 @@
     var ci = this.bar % cfg.chords.length;
     var ch = cfg.chords[ci];
     var full = cfg.key === 'title';
-    var padV = full ? 0.075 : 0.05;
-    var melV = full ? 0.062 : 0.026;
-    var bassV = full ? 0.055 : 0.032;
+    var padV = full ? 0.075 : 0.07;
+    var melV = full ? 0.062 : 0.046;
+    var bassV = full ? 0.055 : 0.046;
 
     /* ① 따뜻한 스트링 패드 */
     pad(t, [ch[1], ch[2], ch[3]], cfg.bar + 1.0, padV,
@@ -854,7 +964,7 @@
     cfg.melody[ci].forEach(function (n) { pianoNote(bus, t + n[1], n[0], melV, n[2]); });
     /* ④ 별빛 잔향 */
     [739.99, 880.00, 987.77].forEach(function (f, i) {
-      tone({ t: t + 2.1 + i * 0.5, f: f, dur: 2.6, gain: full ? 0.012 : 0.0045, type: 'sine', attack: 0.5, hold: 0.3, release: 2.2, lp: 2600, wet: 0.85, bus: bus });
+      tone({ t: t + 2.1 + i * 0.5, f: f, dur: 2.6, gain: full ? 0.012 : 0.008, type: 'sine', attack: 0.5, hold: 0.3, release: 2.2, lp: 2600, wet: 0.85, bus: bus });
     });
     /* ⑤ 타이틀만: 잔잔한 별빛 아르페지오 (8분음표) */
     if (cfg.arp) {
@@ -866,7 +976,7 @@
     }
     /* ⑥ 가끔 멀리 스치는 바람 */
     if (this.bar % 2 === 1) {
-      noise({ t: t + 1.4, dur: 3.2, gain: full ? 0.008 : 0.005, filter: 'lowpass', f: 1800, attack: 1.4, hold: 0.6, release: 2.4, wet: 0.8, bus: bus });
+      noise({ t: t + 1.4, dur: 3.2, gain: full ? 0.008 : 0.007, filter: 'lowpass', f: 1800, attack: 1.4, hold: 0.6, release: 2.4, wet: 0.8, bus: bus });
     }
     this.bar++;
   };
@@ -883,7 +993,7 @@
     b.want = true;
     if (muted) return null;
     if (!ensure()) return null;
-    if (!unlocked) return null;             // 첫 제스처 전 — unlock()에서 시작
+    if (ctx.state !== 'running') tryResume();   // 잠겨 있으면 깨우고, 스케줄은 running 이 되면 이어서 재생
     if (b.inst) {                           // 이미 재생 중이면 덕킹만 해제
       bgmRamp(key, b.duck ? b.cfg.duck : b.cfg.gain, 1.2);
       return b.inst;
@@ -950,42 +1060,59 @@
   function titleBgmStop(fade) { bgmStop('title', fade); }
 
   function play(fn) {
-    if (muted) return;                       // 음소거
+    if (muted) return;
+    ensureAudioSession();
     var c = ensure();                        // 컨텍스트 보장 + suspend/interrupted 면 resume 시도
     if (!c) return;                          // Web Audio 미지원
-    if (!unlocked) return;                   // 첫 제스처 전 — 자동재생 정책
-    if (c.state !== 'running') {
-      try { c.resume(); } catch (e) {}
-      if (c.state !== 'running') return;     // 아직 잠겨 있으면 소리를 쌓지 않음
+    if (c.state === 'running') {
+      try { fn(ctx.currentTime); } catch (e) { noteError(e); }
+      return;
     }
-    try { fn(ctx.currentTime); } catch (e) { if (window.__errors) window.__errors.push('sound:' + (e && e.message)); }
+    /* 🔓 아직 잠겨 있을 때(iOS 첫 터치 직후 · 백그라운드 복귀 직후 · resume 비동기)
+       — 소리를 버리지 않고 대기열에 넣어 두었다가 running 이 되는 순간 바로 재생합니다. */
+    pending.push(fn);
+    if (pending.length > 24) pending.shift();
+    tryResume();
+    setTimeout(function () {
+      var i = pending.indexOf(fn);
+      if (i < 0) return;                     // 그 사이 flushPending 으로 재생됨
+      if (ctx && ctx.state === 'running') { flushPending(); return; }
+      tryResume();
+      setTimeout(function () {
+        var j = pending.indexOf(fn);
+        if (j < 0) return;
+        if (ctx && ctx.state === 'running') flushPending();
+        else pending.splice(j, 1);           // 끝내 깨우지 못하면 정리 (다음 제스처에 새로 재생)
+      }, 420);
+    }, 120);
   }
 
   /* ── ⑤ UI 클릭감 ───────────────────────────────────────────────────── */
   function ui(kind) {
-    if (muted || !ctx) return;
+    if (muted) return;
+    if (!ctx && !ensure()) return;
     var now = ctx.currentTime;
     if (kind === 'tap' && now - uiLast < 0.035) return;
     uiLast = now;
     play(function () {
       var t = ctx.currentTime + 0.004;
       if (kind === 'banner') {
-        noise({ t: t, dur: 0.3, gain: 0.055, filter: 'bandpass', f: 620, f2: 2900, q: 1.1, attack: 0.02, hold: 0.02, release: 0.26, wet: 0.25 });
-        tone({ t: t + 0.02, f: 523.25, dur: 0.2, gain: 0.03, type: 'triangle', release: 0.18 });
+        noise({ t: t, dur: 0.3, gain: 0.08, filter: 'bandpass', f: 620, f2: 2900, q: 1.1, attack: 0.02, hold: 0.02, release: 0.26, wet: 0.25 });
+        tone({ t: t + 0.02, f: 523.25, dur: 0.2, gain: 0.05, type: 'triangle', release: 0.18 });
         return;
       }
       if (kind === 'tab') {
-        tone({ t: t, f: 740, dur: 0.09, gain: 0.03, type: 'triangle', release: 0.08 });
-        tone({ t: t + 0.045, f: 1108.73, dur: 0.11, gain: 0.024, type: 'triangle', release: 0.1 });
+        tone({ t: t, f: 740, dur: 0.09, gain: 0.05, type: 'triangle', release: 0.08 });
+        tone({ t: t + 0.045, f: 1108.73, dur: 0.11, gain: 0.04, type: 'triangle', release: 0.1 });
         return;
       }
       if (kind === 'open') {
-        tone({ t: t, f: 392, f2: 587.33, dur: 0.2, gain: 0.045, type: 'triangle', release: 0.18 });
-        noise({ t: t, dur: 0.14, gain: 0.02, filter: 'highpass', f: 2600, release: 0.12 });
+        tone({ t: t, f: 392, f2: 587.33, dur: 0.2, gain: 0.065, type: 'triangle', release: 0.18 });
+        noise({ t: t, dur: 0.14, gain: 0.03, filter: 'highpass', f: 2600, release: 0.12 });
         return;
       }
       if (kind === 'close') {
-        tone({ t: t, f: 523.25, f2: 349.23, dur: 0.18, gain: 0.038, type: 'triangle', release: 0.16 });
+        tone({ t: t, f: 523.25, f2: 349.23, dur: 0.18, gain: 0.055, type: 'triangle', release: 0.16 });
         return;
       }
       if (kind === 'on') {
@@ -999,8 +1126,8 @@
         return;
       }
       /* 기본 마이크로 클릭 */
-      noise({ t: t, dur: 0.03, gain: 0.045, filter: 'highpass', f: 3400, attack: 0.001, hold: 0.004, release: 0.025 });
-      tone({ t: t, f: 1180, dur: 0.05, gain: 0.022, type: 'sine', release: 0.045 });
+      noise({ t: t, dur: 0.03, gain: 0.06, filter: 'highpass', f: 3400, attack: 0.001, hold: 0.004, release: 0.025 });
+      tone({ t: t, f: 1180, dur: 0.05, gain: 0.04, type: 'sine', release: 0.045 });
     });
   }
 
@@ -1008,8 +1135,9 @@
   var suspBus = null;
 
   function suspense() {
-    if (muted || !unlocked) return;
+    if (muted) return;
     if (!ensure()) return;
+    if (ctx.state !== 'running') { tryResume(); }
     if (suspBus) { try { suspBus.disconnect(); } catch (e) {} suspBus = null; }
     suspBus = gainNode(1);
     suspBus.connect(sfxBus);
@@ -1090,8 +1218,9 @@
    *  4.1s~     감상용 은은한 프리즘 아르페지오
    * -------------------------------------------------------------------- */
   function revealCinematic() {
-    if (muted || !unlocked) return;
+    if (muted) return;
     if (!ensure()) return;
+    if (ctx.state !== 'running') { tryResume(); }
     suspenseStop();
     play(function () {
       var t = ctx.currentTime + 0.03;
@@ -1134,6 +1263,26 @@
     });
   }
 
+  /* ── ②-b SSS+ 글씨 촤라락 — S → S → S → + 0.16초 간격 스탬프 차임 ───────
+   *  app.js 가 글자마다 0.16초 간격으로 호출합니다. 마지막 '+' 는 살짝 더 크게. */
+  function revealLetter(i) {
+    if (muted) return;
+    if (!ensure()) return;
+    if (ctx.state !== 'running') tryResume();
+    i = Math.max(0, Math.min(3, i | 0));
+    play(function () {
+      var t = ctx.currentTime + 0.004;
+      var notes = [587.33, 739.99, 880.0, 1174.66];
+      var f = notes[i];
+      pluck(t, f, 0.085, 0.55, { lp: 5200 });
+      bell(t, f * 2, 0.055, 1.1, { ratio: 3.01, index: 0.9 });
+      metalPing(t, f * 3, 0.034, 0.16);
+      thump(t, 0.17 + i * 0.03, 150 + i * 10, 50, 0.22);
+      noise({ t: t, dur: 0.09, gain: 0.05 + i * 0.012, filter: 'bandpass', f: 2200 + i * 950, f2: 7200, q: 1.1, attack: 0.002, hold: 0.01, release: 0.08, wet: 0.3 });
+      if (i === 3) crash(t, 0.09, 0.9);
+    });
+  }
+
   /* ── ②-c ★5 풀스크린 시네마틱 (별 다섯 개 촤라락) ─────────────────────
    *  0.0~1.05s  별빛 수렴 — 은은한 패드 · 바람 · 상승 라이저
    *  1.10~2.40s  별 점등 — 맑은 차임 5연타 (0.24초 간격 · 한 옥타브씩 상승)
@@ -1142,8 +1291,9 @@
    * ------------------------------------------------------------------ */
   function revealFive(opts) {
     opts = opts || {};
-    if (muted || !unlocked) return;
+    if (muted) return;
     if (!ensure()) return;
+    if (ctx.state !== 'running') { tryResume(); }
     suspenseStop();
     play(function () {
       var t = ctx.currentTime + 0.03;
@@ -1441,28 +1591,31 @@
 
   /* ── 🔊/🔇 토글 ────────────────────────────────────────────────────── */
   function updateToggle() {
-    var btn = document.getElementById('btnSound');
-    if (!btn) return;
-    btn.classList.toggle('is-muted', muted);
-    btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
-    btn.title = muted ? '음소거 상태 — 눌러서 소리 켜기' : '사운드 켜짐 — 눌러서 음소거';
-    var icon = btn.querySelector('span');
-    if (icon) icon.innerHTML = ico(muted ? 'sound-off' : 'sound-on');
-    var label = btn.querySelector('[data-sound-label]');
-    if (label) label.textContent = muted ? '음소거' : '사운드';
+    try {
+      var btn = document.getElementById('btnSound');
+      if (!btn) return;
+      btn.classList.toggle('is-muted', muted);
+      btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+      btn.title = muted ? '음소거 상태 — 눌러서 소리 켜기' : '사운드 켜짐 — 눌러서 음소거';
+      var icon = btn.querySelector('span');
+      if (icon && typeof ico === 'function') icon.innerHTML = ico(muted ? 'sound-off' : 'sound-on');
+      var label = btn.querySelector('[data-sound-label]');
+      if (label) label.textContent = muted ? '음소거' : '사운드';
+    } catch (e) {}
   }
 
   function setMuted(v, silent) {
     muted = !!v;
     writeMuted(muted);
-    if (!muted) ensure();
+    ensureAudioSession();
+    if (!muted) { ensure(); tryResume(); }
     if (master && ctx) {
       var t = ctx.currentTime;
       try {
         master.gain.cancelScheduledValues(t);
         master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
-        master.gain.linearRampToValueAtTime(muted ? 0.0001 : 0.9, t + 0.18);
-      } catch (e) { master.gain.value = muted ? 0 : 0.9; }
+        master.gain.linearRampToValueAtTime(muted ? 0.0001 : 1.0, t + 0.18);
+      } catch (e) { master.gain.value = muted ? 0 : 1.0; }
     }
     if (muted && score) { score.stop(0.3); score = null; }
     if (muted) ambienceStop(0.12);
@@ -1512,10 +1665,11 @@
     summon: {
       start: function (opts) {
         opts = opts || {};
-        if (muted || !unlocked) return;
+        if (muted) return;
         if (!ensure()) return;
+        if (ctx.state !== 'running') tryResume();
         if (score) { score.stop(0.25); score = null; }
-        try { score = new Score(opts); } catch (e) { score = null; }
+        try { score = new Score(opts); } catch (e) { score = null; noteError(e); }
       },
       ready: function () { if (score) score.ready(); },
       open: function () { if (score) score.open(); },
@@ -1528,7 +1682,8 @@
       flip: revealFlip,
       card: revealCard,
       cinematic: revealCinematic,
-      five: revealFive
+      five: revealFive,
+      letter: revealLetter
     },
     /* 🌌 도약(뽑기) 화면 BGM — 들릴 듯 말 듯 */
     mainBgm: {
@@ -1555,7 +1710,8 @@
     battle: Battle,
     uno: Uno,
     ui: ui,
-    unlock: function () { ensure(); },
+    unlock: function () { try { unlock(); } catch (e) {} },
+    context: function () { return ctx; },
     isMuted: function () { return muted; },
     setMuted: function (v) { setMuted(v); },
     toggle: toggle,
@@ -1565,6 +1721,12 @@
         unlocked: unlocked,
         ctxState: ctx ? ctx.state : 'none',
         sampleRate: ctx ? ctx.sampleRate : 0,
+        audioSession: (function () { try { return (navigator.audioSession && navigator.audioSession.type) || 'unsupported'; } catch (e) { return 'unsupported'; } })(),
+        masterGain: master ? Math.round(master.gain.value * 1000) / 1000 : 0,
+        warpBgmGain: BGM.warp.cfg.gain,
+        titleBgmGain: BGM.title.cfg.gain,
+        pending: pending.length,
+        lastError: lastSoundError,
         summonPlaying: !!score && !score.ended,
         ambienceOn: !!amb,
         mainBgmOn: !!BGM.warp.inst,

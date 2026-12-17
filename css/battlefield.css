@@ -33,6 +33,7 @@
   display: flex; flex-direction: column;
 }
 .modal.is-battle .modal-body > .pkb { flex: 1 1 0; min-height: 0; height: 100%; }
+.modal.is-battle .modal-body > .earn-stamina { display: none; }   /* 전투 중에는 번개 에너지 큰 안내 박스도 숨김 — 상단 ⚡ 칩으로 충분 */
 .modal.is-battle .modal-body > .earn-switch { display: none; }   /* 전투 중에는 카드배틀/모험 탭 바를 숨겨 높이 확보 */
 .modal.is-battle .modal-body > .earn-tabs { display: none; }
 .modal.is-battle .modal-body > .sub-h,
