@@ -87,6 +87,8 @@
   .home-grid > .home-card.coll,
   .home-grid > .home-card.shop,
   .home-grid > .home-card.comm { grid-column: 1 / -1; }
+  /* 🏆 리더보드 카드 — 다른 큰 카드처럼 한 줄을 다 써서 빈칸이 생기지 않게 */
+  .home-grid > .home-card.rank { grid-column: 1 / -1; }
   .home-grid > .home-card .hc-main { padding: 11px 10px; gap: 9px; min-height: 56px; }
   .hc-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 17px; }
   .hc-tx b { font-size: 13.5px; }

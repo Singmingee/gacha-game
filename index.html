@@ -9,20 +9,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=169" />
-<link rel="stylesheet" href="css/icons.css?v=169" />
-<link rel="stylesheet" href="css/adventure.css?v=169" />
-<link rel="stylesheet" href="css/admin.css?v=169" />
-<link rel="stylesheet" href="css/battle2.css?v=169" />
-<link rel="stylesheet" href="css/battlefield.css?v=169" />
-<link rel="stylesheet" href="css/standalone.css?v=169" />
-<link rel="stylesheet" href="css/home.css?v=169" />
-  <link rel="stylesheet" href="css/special.css?v=169" />
-<link rel="stylesheet" href="css/mobile.css?v=169" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=169" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=169" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=169" />
-<link rel="manifest" href="manifest.webmanifest?v=169" />
+<link rel="stylesheet" href="css/style.css?v=170" />
+<link rel="stylesheet" href="css/icons.css?v=170" />
+<link rel="stylesheet" href="css/adventure.css?v=170" />
+<link rel="stylesheet" href="css/admin.css?v=170" />
+<link rel="stylesheet" href="css/battle2.css?v=170" />
+<link rel="stylesheet" href="css/battlefield.css?v=170" />
+<link rel="stylesheet" href="css/standalone.css?v=170" />
+<link rel="stylesheet" href="css/home.css?v=170" />
+  <link rel="stylesheet" href="css/special.css?v=170" />
+<link rel="stylesheet" href="css/mobile.css?v=170" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=170" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=170" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=170" />
+<link rel="manifest" href="manifest.webmanifest?v=170" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -263,6 +263,13 @@
         <button class="hc-chip" data-open="stats" type="button"><svg class="ni ni-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="5" rx="1" fill="currentColor" opacity=".2"/><rect x="7" y="12" width="3" height="5" rx="1"/><rect x="12" y="8" width="3" height="9" rx="1" fill="currentColor" opacity=".2"/><rect x="12" y="8" width="3" height="9" rx="1"/><rect x="17" y="10" width="3" height="7" rx="1" fill="currentColor" opacity=".2"/><rect x="17" y="10" width="3" height="7" rx="1"/></svg> 기록</button>
       </span>
     </div>
+    <div class="home-card rank">
+      <button class="hc-main" id="homeLeaderboard" data-open="leaderboard" type="button">
+        <span class="hc-ic" aria-hidden="true"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg></span>
+        <span class="hc-tx"><b>리더보드</b><small id="hLbSub">1등부터 꼴등까지 · 최고 카드 · 프로필 조회</small></span>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
+    </div>
     <div class="home-card shop">
       <button class="hc-main" id="homeShop" type="button">
         <span class="hc-ic" aria-hidden="true"><svg class="ni ni-shop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 8.5h14l-1 11.5H6z" fill="currentColor" opacity=".14"/><path d="M5 8.5h14l-1 11.5H6z"/><path d="M8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5"/></svg></span>
@@ -307,6 +314,8 @@
       <div class="comm-chips">
         <button class="comm-chip" data-open="ach" id="btnAchNav" type="button"><svg class="ni ni-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="15" r="5.2" fill="currentColor" opacity=".12"/><circle cx="12" cy="15" r="5.2"/><path d="M8 3l3.4 6.8M16 3l-3.4 6.8M8 3h2.2M13.8 3H16"/><path d="M12 12L13 14L15 15L13 16L12 18L11 16L9 15L11 14Z" fill="currentColor" stroke="none" opacity=".75"/></svg> 업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
         <button class="comm-chip" data-open="friends" type="button"><svg class="ni ni-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8.5" r="3.5" fill="currentColor" opacity=".14"/><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5c.7-3.5 3.2-5.7 6.5-5.7s5.8 2.2 6.5 5.7"/><circle cx="16.5" cy="9" r="2.8"/><path d="M16 13.8c2.8.2 4.8 2 5.5 5.7"/></svg> 친구·대결<i class="nav-dot" id="friendDot" hidden>0</i></button>
+        <button class="comm-chip" data-open="bug" type="button"><svg class="ni ni-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l9 15.5H3z" fill="currentColor" opacity=".14"/><path d="M12 3.5l9 15.5H3z"/><path d="M12 9.5v4.6M12 17v.1"/></svg> 버그 제보</button>
+        <button class="comm-chip" data-open="leaderboard" type="button"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg> 리더보드</button>
         <button class="comm-chip" data-open="brags" type="button"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg> 자랑 피드</button>
         <button class="comm-chip" data-open="profile" type="button"><svg class="ni ni-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" fill="currentColor" opacity=".14"/><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/></svg> 내 프로필</button>
       </div>
@@ -316,6 +325,7 @@
 
   <p class="home-foot">
     <button class="text-btn" id="btnGuide" type="button"><svg class="ni ni-graduation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 9.5L12 5l9.5 4.5L12 14z" fill="currentColor" opacity=".16"/><path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c0 1.6 2.6 2.8 5.5 2.8s5.5-1.2 5.5-2.8v-4.2M21.5 9.5v6"/></svg> 가이드 다시 보기</button>
+    <button class="text-btn" data-open="bug" type="button"><svg class="ni ni-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l9 15.5H3z" fill="currentColor" opacity=".14"/><path d="M12 3.5l9 15.5H3z"/><path d="M12 9.5v4.6M12 17v.1"/></svg> 버그 제보</button>
     <button class="text-btn" data-open="rates" type="button">? 확률 · 천장 규칙</button>
     <button class="text-btn" data-open="stats" type="button"><svg class="ni ni-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="5" rx="1" fill="currentColor" opacity=".2"/><rect x="7" y="12" width="3" height="5" rx="1"/><rect x="12" y="8" width="3" height="9" rx="1" fill="currentColor" opacity=".2"/><rect x="12" y="8" width="3" height="9" rx="1"/><rect x="17" y="10" width="3" height="7" rx="1" fill="currentColor" opacity=".2"/><rect x="17" y="10" width="3" height="7" rx="1"/></svg> 기록 · 통계</button>
   </p>
@@ -642,7 +652,10 @@
   <div class="sc-stage">
     <p class="sc-kicker" id="scKicker">LIMITED · PICK-UP</p>
     <h3 class="sc-grade" aria-label="SSS 플러스">SSS<span>+</span></h3>
-    <div class="sc-cardwrap"><div class="sc-card" id="scCard"></div></div>
+    <div class="sc-cardwrap"><div class="sc-flip" id="scFlip">
+      <div class="sc-back" id="scBack" aria-hidden="true"><i class="sc-back-halo"></i><b>SSS+</b><span>?</span></div>
+      <div class="sc-card" id="scCard"></div>
+    </div></div>
     <p class="sc-name" id="scName"></p>
     <p class="sc-skill" id="scSkill"></p>
     <button class="sc-go" id="scGo" type="button">✦ 감상 완료 · 계속</button>
@@ -699,20 +712,20 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/perf.js?v=169"></script>
-<script src="js/icons.js?v=169"></script>
-<script src="data/pool.js?v=169"></script>
-<script src="data/skills.js?v=169"></script>
-<script src="js/gacha.js?v=169"></script>
-  <script src="js/special.js?v=169"></script>
-<script src="js/fb.js?v=169"></script>
-<script src="js/app.js?v=169"></script>
-<script src="js/party.js?v=169"></script>
-<script src="js/roulette.js?v=169"></script>
-<script src="js/battlefx.js?v=169"></script>
-<script src="js/btteam.js?v=169"></script>
-<script src="js/pvp.js?v=169"></script>
-<script src="js/adventure.js?v=169"></script>
-<script src="js/sound.js?v=169"></script>
+<script src="js/perf.js?v=170"></script>
+<script src="js/icons.js?v=170"></script>
+<script src="data/pool.js?v=170"></script>
+<script src="data/skills.js?v=170"></script>
+<script src="js/gacha.js?v=170"></script>
+  <script src="js/special.js?v=170"></script>
+<script src="js/fb.js?v=170"></script>
+<script src="js/app.js?v=170"></script>
+<script src="js/party.js?v=170"></script>
+<script src="js/roulette.js?v=170"></script>
+<script src="js/battlefx.js?v=170"></script>
+<script src="js/btteam.js?v=170"></script>
+<script src="js/pvp.js?v=170"></script>
+<script src="js/adventure.js?v=170"></script>
+<script src="js/sound.js?v=170"></script>
 </body>
 </html>

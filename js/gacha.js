@@ -35,13 +35,15 @@
   /* 🔁 복각 캐릭터 — 관리자가 지정한 복각 SSS+ 카드 (최대 3명). 없으면 null → 복각 배너 잠김 */
   function rerunList() {
     var out = [];
+    /* 🔁 관리자가 '복각'으로 지정한 카드는 🎰 뽑기 OFF 여도 복각 배너에 그대로 등장합니다
+     *  · 예전에는 inGacha:false 카드가 조용히 빠져 '3명 설정 → 1명만 표시' 되던 원인 */
     RERUN_IDS.forEach(function (id) {
       var c = BY_ID[id];
-      if (c && !c.deleted && c.grade === 'SSS+' && c.inGacha !== false && out.indexOf(c) < 0) out.push(c);
+      if (c && !c.deleted && c.grade === 'SSS+' && out.indexOf(c) < 0) out.push(c);
     });
     if (!out.length) {
       var one = RERUN_ID && BY_ID[RERUN_ID];
-      if (one && !one.deleted && one.grade === 'SSS+' && one.inGacha !== false) out.push(one);
+      if (one && !one.deleted && one.grade === 'SSS+') out.push(one);
     }
     return out.slice(0, 3);
   }
@@ -118,6 +120,19 @@
    *  · 오버라이드에 명시적 false 가 있으면 제외, 값이 없으면 카드 기본값 유지
    * 비어 있으면 SSS+ 는 100% 현재 픽업 카드만 등장! */
   var OVERRIDE_LOOKUP = null;
+  /* 🎯 픽뚫(상시) 풀 — 관리자가 👑 편집에서 직접 체크한 SSS+ 카드 id 목록
+   *  · null  → 아직 설정 전 (카드 기본값 offBanner 로 동작 · 하위 호환)
+   *  · []    → 관리자가 '픽뚫 없음' 으로 저장 (SSS+ 는 100% 현재 픽업만 등장)
+   *  · [ids] → 이 카드들만 픽뚫로 등장 (그 밖의 카드는 메인 픽업에서 절대 나오지 않음) */
+  var OFFBANNER_IDS = null;
+  function setOffBannerIds(ids) {
+    if (ids == null) OFFBANNER_IDS = null;
+    else OFFBANNER_IDS = (Array.isArray(ids) ? ids : []).filter(function (id) {
+      return typeof id === 'string' && !!BY_ID[id];
+    }).slice(0, 100);
+    if (global.GachaEngine) global.GachaEngine.OFFBANNER_IDS = OFFBANNER_IDS;
+    return OFFBANNER_IDS;
+  }
 
   /** 관리자 오버라이드 조회 함수 등록 (app.js 가 /gacha/cardOverrides 를 연결) */
   function setOverrideLookup(fn) {
@@ -135,6 +150,9 @@
   /** 이 카드가 픽뚫(상시) 풀에 포함되는가 — 카드 기본값 + 관리자 오버라이드 */
   function offBannerFor(c) {
     if (!c) return false;
+    /* 🎯 관리자가 픽뚫 풀을 한 번이라도 저장했다면 **그 카드들만** 픽뚫로 등장합니다
+     *  (카드 기본값·오버라이드·동영상 예외 같은 다른 규칙이 끼어들지 못하게 엄격 적용) */
+    if (OFFBANNER_IDS !== null) return OFFBANNER_IDS.indexOf(c.id) >= 0;
     if (c.mediaType === 'video') return false;       // 🎬 동영상 카드(예: A2O Gay — sssp_vid_01)는 픽업 전용 · 픽뚫(상시) 풀 제외
     var o = overrideOf(c.id);
     if (o && o.offBanner === false) return false;   // 명시적 제외
@@ -145,7 +163,8 @@
   function offBannerList() {
     var pc = pickupCard();
     return (BY_GRADE['SSS+'] || []).filter(function (c) {
-      return offBannerFor(c) && pullable(c) && (!pc || c.id !== pc.id);
+      /* 🎯 관리자가 픽뚫으로 체크한 카드는 🎰 뽑기 OFF 여도 픽뚫 풀에 남깁니다 (지정이 우선) */
+      return offBannerFor(c) && !c.deleted && (!pc || c.id !== pc.id);
     });
   }
 
@@ -723,7 +742,9 @@
 
     if (grade === 'SSS+') {
       var pcRaw = pickupCard();
-      var pc = pullable(pcRaw) ? pcRaw : null;          // 🎰 뽑기 OFF 카드는 픽업으로도 나오지 않음
+      /* 👑 관리자가 지정한 '현재 픽업'은 🎰 뽑기 OFF 와 무관하게 픽업 슬롯에서 등장합니다
+       *  · 예전에는 픽업 카드가 inGacha:false 면 pc=null 이 되어 아무 SSS+나 '픽업'으로 나갔어요 */
+      var pc = (pcRaw && !pcRaw.deleted) ? pcRaw : null;
       var spList = gradeList('SSS+');
       var offList = offBannerList();
       if (isStd) {
@@ -1069,7 +1090,8 @@
 
   /** ♻️ 파트너 복각 목록 (최대 3명) */
   function supporterRerun() {
-    return SUPP_RERUN_IDS.map(function (id) { return SUPP_BY_ID[id]; }).filter(function (s) { return !!s && s.inGacha !== false; });
+    /* ♻️ 관리자가 복각으로 지정한 파트너도 🎰 뽑기 OFF 여도 복각 배너에 등장합니다 */
+    return SUPP_RERUN_IDS.map(function (id) { return SUPP_BY_ID[id]; }).filter(function (s) { return !!s; });
   }
   /** 관리자: 파트너 복각 목록 지정 */
   function setSupporterRerun(ids) {
@@ -1329,6 +1351,8 @@
     setRerunTarget: setRerunTarget,
     setRerun: setRerun,
     offBannerList: offBannerList,
+    setOffBannerIds: setOffBannerIds,
+    offBannerIds: function () { return OFFBANNER_IDS ? OFFBANNER_IDS.slice() : null; },
     stdHardPity: stdHardPity,
     pullCost: pullCost,
     ticketBalance: ticketBalance,

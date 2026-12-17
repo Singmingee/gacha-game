@@ -66,6 +66,48 @@
     try { if (window.console && console.warn) console.warn('[Sound]', e); } catch (e2) {}
   }
 
+  /* 🎧 iOS 사파리 미디어 채널 unlock — <audio> 로 아주 작은 무음 WAV 를 한 번 재생하면
+   *  Safari 가 이 페이지를 '미디어 재생' 채널로 올려, 무음 스위치·AirPods 전환 뒤에도
+   *  Web Audio 출력이 살아 있습니다 (audioSession 만으로는 부족한 경우가 있습니다). */
+  var unlockAudio = null, silentWavUrl = null;
+  function silentWav() {
+    if (silentWavUrl) return silentWavUrl;
+    try {
+      var rate = 8000, sec = 0.35, n = Math.floor(rate * sec);
+      var buf = new ArrayBuffer(44 + n * 2);
+      var dv = new DataView(buf);
+      var w2 = function (o, v) { dv.setUint16(o, v, true); };
+      var w4 = function (o, v) { dv.setUint32(o, v, true); };
+      var tag = function (o, t) { for (var i = 0; i < 4; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+      tag(0, 'RIFF'); w4(4, 36 + n * 2); tag(8, 'WAVE'); tag(12, 'fmt ');
+      w4(16, 16); w2(20, 1); w2(22, 1); w4(24, rate); w4(28, rate * 2); w2(32, 2); w2(34, 16);
+      tag(36, 'data'); w4(40, n * 2);
+      for (var i2 = 0; i2 < n; i2++) dv.setInt16(44 + i2 * 2, 0, true);
+      silentWavUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    } catch (e) { silentWavUrl = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA='; }
+    return silentWavUrl;
+  }
+  /** 제스처 안에서 한 번 호출 — <audio> 로 무음 재생 (iOS 미디어 채널 강제) */
+  function unlockMediaChannel() {
+    try {
+      if (!unlockAudio) {
+        unlockAudio = document.createElement('audio');
+        unlockAudio.setAttribute('playsinline', '');
+        unlockAudio.setAttribute('webkit-playsinline', '');
+        unlockAudio.setAttribute('x-webkit-airplay', 'deny');
+        unlockAudio.preload = 'auto';
+        unlockAudio.loop = true;
+        unlockAudio.volume = 0.001;          /* 완전 0 이면 세션이 다시 내려가므로 아주 작게 */
+        unlockAudio.src = silentWav();
+        unlockAudio.style.cssText = 'position:fixed;left:-2px;top:-2px;width:1px;height:1px;opacity:0;pointer-events:none';
+        (document.body || document.documentElement).appendChild(unlockAudio);
+      }
+      var p = unlockAudio.play();
+      if (p && p.catch) p.catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+
   /* iOS 17+ 오디오 세션 — 'playback' 이면 무음(매너) 스위치를 무시하고 BGM·효과음을 재생합니다 */
   function ensureAudioSession() {
     try {
@@ -229,6 +271,8 @@
   }
 
   function unlock() {
+    /* 제스처 안에서 <audio> 무음 재생 → iOS 미디어 채널 확보 (무음 스위치 무시) */
+    unlockMediaChannel();
     if (muted) { ensure(); return; }
     var c = ensure();
     if (!c) return;
@@ -990,14 +1034,18 @@
   function bgmStart(key) {
     var b = BGM[key];
     if (!b) return null;
-    b.want = true;
+    b.want = true;                              /* 🔒 잠겨 있어도 '켜고 싶다'만 기억 */
     if (muted) return null;
-    if (!ensure()) return null;
-    if (ctx.state !== 'running') tryResume();   // 잠겨 있으면 깨우고, 스케줄은 running 이 되면 이어서 재생
+    var c = ensure();
+    if (!c) return null;
     if (b.inst) {                           // 이미 재생 중이면 덕킹만 해제
       bgmRamp(key, b.duck ? b.cfg.duck : b.cfg.gain, 1.2);
       return b.inst;
     }
+    /* 🚫 잠긴(suspended) 컨텍스트에서 BgmLoop 를 먼저 만들어 두면 onCtxState 의
+     *    'want && !inst' 조건이 거짓이 되어 영영 BGM 이 켜지지 않습니다.
+     *    running 이 되는 순간(onCtxState · afterGestureResume)에서만 생성합니다. */
+    if (c.state !== 'running') { tryResume(); return null; }
     try {
       b.inst = new BgmLoop(b.cfg);
       var g = b.inst.gainNode.gain;
@@ -1631,7 +1679,23 @@
     if (!silent) ui(muted ? 'off' : 'on');
   }
 
-  function toggle() { setMuted(!muted); }
+  function toggle() {
+    /* 🔊 버튼은 그 자체가 제스처 — 누른 즉시 오디오 세션·미디어 채널을 깨우고 확인 차임을 냅니다 */
+    ensureAudioSession();
+    unlockMediaChannel();
+    if (!ctx) ensure();
+    if (!muted) {
+      /* 음소거로 가기 전에 '끄는 소리' 를 먼저 재생 */
+      try { ui('off'); } catch (e) {}
+      setMuted(true, true);
+      updateToggle();
+      return;
+    }
+    setMuted(false, true);                  // master gain 복구 + ensure/tryResume
+    if (ensure()) { tryResume(); }
+    try { ui('on'); } catch (e) {}          // 확인 차임 (잠겨 있으면 대기열 → running 즉시 재생)
+    updateToggle();
+  }
 
   function bindToggle() {
     var btn = document.getElementById('btnSound');
@@ -1729,6 +1793,8 @@
         lastError: lastSoundError,
         summonPlaying: !!score && !score.ended,
         ambienceOn: !!amb,
+        mediaUnlock: !!unlockAudio,
+        bgmInsts: (BGM.title.inst ? 1 : 0) + (BGM.warp.inst ? 1 : 0),
         mainBgmOn: !!BGM.warp.inst,
         mainBgmLevel: BGM.warp.inst ? BGM.warp.inst.level : 0,
         titleBgmOn: !!BGM.title.inst,
