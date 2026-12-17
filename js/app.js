@@ -5834,7 +5834,8 @@
   function bpStars(n) { return { type: 'starlight', n: n, ico: ico('brightstar'), name: '찬란한 별빛' }; }
   function bpPick(n)  { return { type: 'ticket',    n: n, ico: ico('ticket'), name: '픽업 티켓' }; }
   function bpStd(n)   { return { type: 'stdTicket', n: n, ico: ico('galaxy'), name: '상시 티켓' }; }
-  function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: SUPP_ICON, name: '파트너 티켓' }; }
+  /* SUPP_ICON 상수는 아래(상점 구역)에서 선언되므로, 트랙 생성 시점에는 마크업을 직접 씁니다 */
+  function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: '<i class="suppt" aria-hidden="true"></i>', name: '파트너 티켓' }; }
   function bpBox(min, n) {
     return { type: 'box', min: min || '', n: n, ico: ico('dice'),
       name: min === 'S' ? '랜덤 S급 카드 상자' : (min === 'A' ? '랜덤 A급 카드 상자' : '랜덤 카드 상자') };
