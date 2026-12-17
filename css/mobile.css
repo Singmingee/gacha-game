@@ -217,6 +217,12 @@
   .pkb-footer { padding-bottom: calc(8px + var(--safe-bottom)); }
   .pkb .tb-over { padding-bottom: calc(10px + var(--safe-bottom)); }
   .rrl { padding-bottom: calc(18px + var(--safe-bottom)); }
+  /* 전투 무대 — 아군 카드 이름이 잘리지 않게 조금 더 작게 */
+  .pkb-hero { width: clamp(58px, 15vw, 84px); }
+  .pkb-bench { width: clamp(30px, 8vw, 44px); }
+  .pkb-hero-plate { bottom: -13px; font-size: 8.5px; }
+  .pkb-allyzone, .pkb-foezone { padding-bottom: 16px; }
+  .pkb-order { max-height: none; }
 
   /* 연출 오버레이 */
   .skip-btn { top: calc(12px + var(--safe-top)); right: 12px; padding: 9px 14px; min-height: 40px; }
