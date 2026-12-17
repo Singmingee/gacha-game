@@ -911,6 +911,11 @@
     var raidReady = RAIDS.filter(function (r) { return raidLeft(r.id) <= 0; }).length;
     var partyN = 0;
     try { partyN = (window.GachaParty ? window.GachaParty.ids(BR.state) : []).length; } catch (e) { partyN = 0; }
+    var NC = window.NebulaNewContent;
+    var abyssOn = !!(NC && NC.isEnabled && NC.isEnabled('abyss'));
+    var wbOn = !!(NC && NC.isEnabled && NC.isEnabled('coopAndGift'));
+    if (!abyssOn && mode === 'abyss') mode = 'story';
+    if (!wbOn && mode === 'worldboss') mode = 'story';
     return '<div class="adv-head">' +
       '<div class="adv-head-tx">' +
         '<h3><span aria-hidden="true">' + ico('sword') + '</span> 모험 — 스토리 · 던전 · 보스 레이드</h3>' +
@@ -918,10 +923,12 @@
       '</div>' +
       '<button class="ghost-btn sm" id="advParty" type="button">' + ico('users') + ' 파티 편성' + (partyN ? ' <b>' + partyN + '/4</b>' : '') + '</button>' +
     '</div>' +
-    '<div class="adv-tabs" role="tablist">' +
+    '<div class="adv-tabs' + ((abyssOn || wbOn) ? ' has-nc' : '') + '" role="tablist">' +
       '<button class="adv-tab' + (mode === 'story' ? ' is-on' : '') + '" data-advtab="story" type="button" role="tab">' + ico('book') + ' 스토리<em>' + sp.done + '/' + sp.total + '</em></button>' +
       '<button class="adv-tab' + (mode === 'dungeon' ? ' is-on' : '') + '" data-advtab="dungeon" type="button" role="tab">' + ico('tower') + ' 던전<em>' + dl + '/' + DUNGEON_DAILY + '</em></button>' +
       '<button class="adv-tab' + (mode === 'raid' ? ' is-on' : '') + '" data-advtab="raid" type="button" role="tab">' + ico('dragon') + ' 보스 레이드<em>' + raidReady + '/' + RAIDS.length + '</em></button>' +
+      (abyssOn ? '<button class="adv-tab' + (mode === 'abyss' ? ' is-on' : '') + '" data-advtab="abyss" type="button" role="tab">' + ico('swirl') + ' 성운의 심연<em>' + (function () { try { return (BR.state.ncAbyss && BR.state.ncAbyss.bestFloor) || 0; } catch (e) { return 0; } })() + '/' + 12 + '</em></button>' : '') +
+      (wbOn ? '<button class="adv-tab' + (mode === 'worldboss' ? ' is-on' : '') + '" data-advtab="worldboss" type="button" role="tab">' + ico('dragon') + ' 협동 월드 보스<em>' + (NC.worldSeason && NC.worldSeason().weekend ? '주말' : '준비') + '</em></button>' : '') +
     '</div>';
   }
 
@@ -1105,11 +1112,19 @@
   function render() {
     if (!root) return;
     stopTick();
-    var body = mode === 'story' ? storyHtml() : (mode === 'dungeon' ? dungeonHtml() : raidHtml());
+    var NC = window.NebulaNewContent;
+    if (NC && NC.stopAdvTimers) NC.stopAdvTimers();
+    var body;
+    if (mode === 'abyss' && NC && NC.isEnabled('abyss')) body = NC.abyssHtml();
+    else if (mode === 'worldboss' && NC && NC.isEnabled('coopAndGift')) body = NC.worldBossHtml();
+    else body = mode === 'story' ? storyHtml() : (mode === 'dungeon' ? dungeonHtml() : raidHtml());
     root.innerHTML = '<div class="adv-wrap">' + headerHtml() + '<div class="adv-body">' + body + '</div>' +
       '<p class="adv-tip">' + ico('bulb') + ' 전투는 <b>카드 배틀과 같은 규칙</b>이에요 — ' + ico('sword') + '공격 · ' + ico('shield') + '막기 · ' + ico('swirl') + '고유 스킬 · ' + ico('sparkle') + '필살기, 적을 눌러 <b>타겟</b> 지정!</p>' +
     '</div>';
     bind();
+    if ((mode === 'abyss' && NC && NC.isEnabled('abyss')) || (mode === 'worldboss' && NC && NC.isEnabled('coopAndGift'))) {
+      if (NC && NC.bindAdventure) NC.bindAdventure(root, mode, function () { render(); });
+    }
     if (mode === 'raid') {
       /* 남은 카운트다운 실시간 갱신 */
       tickTimer = setInterval(function () {
@@ -1193,6 +1208,7 @@
   }
   function teardown() {
     stopTick();
+    if (window.NebulaNewContent && NebulaNewContent.stopAdvTimers) NebulaNewContent.stopAdvTimers();
     mounted = false;
     root = null;
   }

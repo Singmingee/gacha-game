@@ -66,6 +66,11 @@
       esc(m.name + ' · ' + m.synergy + (isManual(card) ? ' (관리자 지정)' : '')) + '">' +
       '<i aria-hidden="true">' + m.icon + '</i>' + m.name + '</span>';
   }
+  function elemBadge(card, extra) {
+    var NC = window.NebulaNewContent;
+    if (!NC || !NC.isEnabled || !NC.isEnabled('weaknessBreak')) return '';
+    return NC.elementBadge(card, extra);
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -205,7 +210,7 @@
       '<span class="pp-slot-no">' + (idx + 1) + (idx === 0 ? ' · 리더' : '') + '</span>' +
       '<span class="pp-slot-art" data-art="' + esc(member.id) + '"></span>' +
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
-      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + '</span>' +
+      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + elemBadge(member.card, 'sm') + '</span>' +
       '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';
@@ -240,6 +245,7 @@
         '<b class="pp-card-name">' + esc(x.card.name) + '</b>' +
         '<i class="pp-card-lv">' + esc(x.card.grade) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
         '<span class="pp-card-pos">' + m.icon + ' ' + m.name + '</span>' +
+        '<span class="pp-card-elem">' + elemBadge(x.card, 'sm') + '</span>' +
         '<span class="pp-card-stat">' + ico('heart') + fmt(st.hp) + ' ' + ico('sword') + fmt(st.atk) + '</span>' +
         (inParty[x.id] ? '<span class="pp-card-on">편성됨</span>' : '') +
         '</button>';

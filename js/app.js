@@ -4230,7 +4230,7 @@
     cap.innerHTML =
       '<div class="col-cap-head">' +
         '<b class="col-name"' + (cnt ? ' data-col-open="' + esc(c.id) + '"' : '') + '>' + (cnt ? esc(c.name) : '???') + '</b>' +
-        posBadgeHtml(c, 'sm') +
+        posBadgeHtml(c, 'sm') + elemBadgeHtml(c, 'sm') +
       '</div>' +
       '<div class="col-skill' + (cnt ? '' : ' is-locked') + '">' +
         (skC ? (cnt ? '<b title="' + esc(skC.detail || '') + '">' + skC.icon + ' ' + esc(skC.name) + '</b>' : '<b>' + ico('swirl') + ' ???</b>') : '') +
@@ -4795,7 +4795,7 @@
       thumbHtml(card) +
       '<div class="enh-main">' +
         '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
-          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv2">' + ico('growth') + ' Lv.' + cardLv(card.id) + '</span><span class="enh-lv">' + ico('bolt') + '+' + lv + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
+          '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv2">' + ico('growth') + ' Lv.' + cardLv(card.id) + '</span><span class="enh-lv">' + ico('bolt') + '+' + lv + '</span>' + posBadgeHtml(card, 'sm') + elemBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats">' +
           '<span>' + ico('heart') + ' ' + fmt(a.hp) + ' → <b>' + fmt(b.hp) + '</b>' + (b.hp > a.hp ? ' <em>+' + fmt(b.hp - a.hp) + '</em>' : '') + '</span>' +
           '<span>' + ico('sword') + ' ' + fmt(a.atk) + ' → <b>' + fmt(b.atk) + '</b>' + (b.atk > a.atk ? ' <em>+' + fmt(b.atk - a.atk) + '</em>' : '') + '</span>' +
@@ -5269,6 +5269,7 @@
                 '<div class="lv-name"><b>' + esc(c.name) + '</b>' +
                   '<span class="lv-chip' + (p.max ? ' max' : '') + '">Lv.' + p.lv + '</span>' +
                   (enhLevel(c.id) ? '<span class="enh-lv">' + ico('bolt') + '+' + enhLevel(c.id) + '</span>' : '') +
+                  elemBadgeHtml(c, 'sm') +
                   '<i class="enh-x">×' + fmt(ownedCount(c.id)) + '</i></div>' +
                 '<div class="lv-gauge">' + lvBarHtml(c.id) + '<span>' + (p.max ? 'MAX' : fmt(p.have) + ' / ' + fmt(p.need)) + '</span></div>' +
                 '<div class="enh-stats"><span>' + ico('heart') + ' ' + fmt(st.hp) + '</span><span>' + ico('sword') + ' ' + fmt(st.atk) + '</span><span>' + ico('shield') + ' ' + fmt(st.def) + '</span></div>' +
@@ -5624,7 +5625,8 @@
             '<p class="cd2-grade"><span class="cd-g">' + esc(card.grade) + '</span><span>' + esc(meta.label || '') + '</span></p>' +
             '<h3 class="cd2-name">' + esc(card.name) + '</h3>' +
             '<p class="cd2-title">' + esc(card.title || '') + '</p>' +
-            '<div class="cd2-tags">' + posBadgeHtml(card) + roleBadgeHtml(card) + '</div>' +
+            (ncOn('weaknessBreak') && window.NebulaNewContent ? '<p class="cd2-elem-line">' + window.NebulaNewContent.elementBadge(card) + ' <span>속성 — 적의 같은 약점 속성으로 공격하면 <b>강인성</b>이 감소하고 0이 되면 <b>약점 격파</b>!</span></p>' : '') +
+            '<div class="cd2-tags">' + posBadgeHtml(card) + elemBadgeHtml(card) + roleBadgeHtml(card) + '</div>' +
           '</div>' +
           '<div class="cd2-levelrow">' +
             '<span class="cd2-lvchip">' + ico('growth') + ' Lv.<b>' + cardLv(id) + '</b></span>' +
@@ -6037,6 +6039,12 @@
 
   function isOwnerId(id) { return String(id || '').toLowerCase() === 'singmingee'; }
   function isOwner() { return !!(auth.user && isOwnerId(auth.user.id)); }
+  /* 🧪 신규 4대 콘텐츠 — 관리자(Singmingee) 또는 공개 플래그가 true 일 때만 노출 */
+  function ncOn(key) { if (isOwner()) return true; return !!(window.NebulaNewContent && window.NebulaNewContent.flagOn(key)); }
+  function ncTitleBadge(uid, fallback) { if (!ncOn('titlesFrames') || !window.NebulaNewContent) return ''; var p = profileOf(uid, fallback); return window.NebulaNewContent.titleBadgeById(p && p.title); }
+  function ncTitleBadgeRaw(tid) { if (!ncOn('titlesFrames') || !window.NebulaNewContent) return ''; return window.NebulaNewContent.titleBadgeById(tid); }
+  function ncFrameOf(uid, fallback) { if (!ncOn('titlesFrames')) return ''; var p = profileOf(uid, fallback); return (p && p.frame) || ''; }
+  function elemBadgeHtml(card, extraCls) { if (!ncOn('weaknessBreak') || !window.NebulaNewContent) return ''; return window.NebulaNewContent.elementBadge(card, extraCls); }
   function normCode(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
 
   /* ════════════════════════════════════════════════════════════════════
@@ -6615,9 +6623,9 @@
         '<div class="profile-info">' +
           '<p class="p-eyebrow">MY PROFILE · 내 프로필</p>' +
           '<div class="p-id-row">' +
-            '<span class="p-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg') + '</span>' +
+            '<span class="p-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', myProfile().frame || '') + '</span>' +
             '<div class="p-id-tx">' +
-              '<h3 class="p-nick">' + esc(myNick()) + ' <i>@' + esc(me.id) + '</i></h3>' +
+              '<h3 class="p-nick">' + esc(myNick()) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' <i>@' + esc(me.id) + '</i></h3>' +
               '<p class="p-bio' + (myProfile().bio ? '' : ' is-empty') + '">' +
                 (myProfile().bio ? esc(myProfile().bio) : '한줄 소개를 넣어 나를 소개해 보세요 ✦') + '</p>' +
             '</div>' +
@@ -6826,9 +6834,10 @@
       return '<div class="friend-row">' +
         '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
           avatarHtml(f.id, f.rawNick) +
-          '<span class="friend-body"><b>' + esc(f.nick) + '</b><i>@' + esc(f.id) + '</i></span>' +
+          '<span class="friend-body"><b>' + esc(f.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(f.id, f.rawNick) : '') + '</b><i>@' + esc(f.id) + '</i></span>' +
           '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
         '</button>' +
+        (ncOn('coopAndGift') && window.NebulaNewContent ? window.NebulaNewContent.giftBtnHtml(f.id) : '') +
         '<button class="friend-duel" data-duel="' + esc(f.id) + '" data-duel-nick="' + esc(f.nick || f.id) + '" type="button" title="@' + esc(f.id) + ' 님과 1:1 실시간 카드 대결">' + ico('sword') + ' 대결</button>' +
         '</div>';
     }).join('') : '<p class="empty-note">아직 친구가 없어요. 위에서 @아이디로 친구 요청을 보내 보세요!</p>';
@@ -6843,6 +6852,7 @@
         '</form>' +
         '<p class="social-msg" id="socialMsg">' + esc(friendMsg) + '</p>' +
       '</div>' +
+      (ncOn('coopAndGift') && window.NebulaNewContent ? window.NebulaNewContent.giftInboxHtml() : '') +
       '<button class="lb-entry" type="button" id="friendsLbGo">' + ico('trophy') + ' <b>전체 리더보드</b><small>1등부터 꼴등까지 · 최고 카드 · 프로필 조회</small> →</button>' +
       '<h3 class="sub-h">받은 친구 요청 <span class="cnt-pill">' + inc.length + '</span></h3>' +
       '<div class="req-list">' + incHtml + '</div>' +
@@ -6853,6 +6863,19 @@
 
     var lbGo = $('#friendsLbGo', body);
     if (lbGo) lbGo.addEventListener('click', openLeaderboard);
+    /* 🤝 번개 선물함 + 친구별 번개 +5 보내기 */
+    if (ncOn('coopAndGift') && window.NebulaNewContent) {
+      if (window.NebulaNewContent.mountGiftBox) window.NebulaNewContent.mountGiftBox($('#ncGiftBox', body), function () { refreshModal(); });
+      $$('[data-ncgift]', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var fid = b.dataset.ncgift; if (!fid) return;
+          b.disabled = true;
+          window.NebulaNewContent.sendGift(fid, profileNick(fid, fid)).then(function (ok) {
+            if (ok) refreshModal(); else b.disabled = false;
+          });
+        });
+      });
+    }
     /* ⚔️ 받은 대결 초대 — 창을 닫았어도 여기서 다시 수락할 수 있어요 */
     if (window.GachaPvp && GachaPvp.renderInvitesInto) {
       GachaPvp.renderInvitesInto($('#friendInvites', body), function () { refreshModal(); });
@@ -6952,7 +6975,7 @@
           '<div class="p-id-row">' +
             '<span class="p-av">' + avatarHtml(friendView.id, rec.nick || friendView.id, 'lg') + '</span>' +
             '<div class="p-id-tx">' +
-              '<h3 class="p-nick">' + esc(profileNick(friendView.id, rec.nick || friendView.id)) + ' <i>@' + esc(rec.id || friendView.id) + '</i></h3>' +
+              '<h3 class="p-nick">' + esc(profileNick(friendView.id, rec.nick || friendView.id)) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(friendView.id, rec.nick || friendView.id) : '') + ' <i>@' + esc(rec.id || friendView.id) + '</i></h3>' +
               '<p class="p-bio' + (friendBio ? '' : ' is-empty') + '">' +
                 esc(friendBio || '아직 한줄 소개가 없어요') + '</p>' +
             '</div>' +
@@ -7093,7 +7116,7 @@
         '<div class="brag-main">' +
           '<div class="brag-head">' +
             avatarHtml(b.uid, b.nick) +
-            '<div class="brag-who"><b>' + esc(profileNick(b.uid, b.nick)) + '</b> <i>@' + esc(b.uid) + '</i></div>' +
+            '<div class="brag-who"><b>' + esc(profileNick(b.uid, b.nick)) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(b.uid, b.nick) : '') + '</b> <i>@' + esc(b.uid) + '</i></div>' +
             '<time>' + esc(fmtAgo(b.t)) + '</time>' +
           '</div>' +
           '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(b.grade) + '</span> ' +
@@ -9990,7 +10013,15 @@
     logActivity: logActivity,
     recordResult: recordPlayResult,
     playStatHtml: playStatHtml,
-    modeLabel: function (k) { return PLAY_MODE_LABEL[k] || k; }
+    modeLabel: function (k) { return PLAY_MODE_LABEL[k] || k; },
+    /* 🧪 신규 4대 콘텐츠 브리지 */
+    featureOn: ncOn,
+    isAdmin: function () { return isOwner(); },
+    addStamina: function (n) { return grantStamina(n, { immediate: true }); },
+    ncTitleBadge: ncTitleBadge,
+    ncTitleBadgeRaw: ncTitleBadgeRaw,
+    ncFrameOf: ncFrameOf,
+    ncAvatar: function (uid, fbk, cls) { var p = profileOf(uid, fbk); return avatarSpecHtml(profileNick(uid, fbk), (p && p.avatar) || null, cls, (p && p.frame) || ''); }
   };
   window.GachaBattleBridge = BattleBridge;
 
@@ -12267,7 +12298,8 @@
       ['mail', ico('mail'), '우편 보내기'],
       ['patchnotes', ico('clipboard'), '패치노트'],
       ['bugs', ico('warn'), '버그 제보'],
-      ['codes', ico('coupon'), '충전 코드']
+      ['codes', ico('coupon'), '충전 코드'],
+      ['flags', ico('potion'), '신규 기능 공개']
     ];
     body.innerHTML =
       '<div class="admin-head">' +
@@ -12312,6 +12344,10 @@
     }
     else if (adminTab === 'patchnotes') renderPatchNotesTab(box);
     else if (adminTab === 'bugs') renderBugReportsTab(box);
+    else if (adminTab === 'flags') {
+      if (window.NebulaNewContent && window.NebulaNewContent.renderAdminFlags) window.NebulaNewContent.renderAdminFlags(box, refreshModal);
+      else box.innerHTML = '<p class="empty-note">신규 기능 공개 설정 모듈을 불러오지 못했어요.</p>';
+    }
     else renderCardEdit(box);
   }
 
@@ -14279,7 +14315,7 @@
     return (p && p.nick) || fallback || uid || '?';
   }
   /** 아바타 HTML — 아바타 설정값(닉네임 · {type,cardId,color})으로 그림 */
-  function avatarSpecHtml(nick, av, extraCls) {
+  function avatarSpecHtml(nick, av, extraCls, frameId) {
     nick = String(nick || '?');
     av = av || {};
     var color = (av && av.color) || '';
@@ -14289,7 +14325,9 @@
       var srcs = artSources(card);
       src = (srcs && srcs[0]) || '';
     }
-    var cls = 'avatar' + (extraCls ? ' ' + extraCls : '') + (src ? ' has-art' : '');
+    var fr = '';
+    if (frameId && ncOn('titlesFrames') && window.NebulaNewContent) fr = window.NebulaNewContent.frameClass(frameId);
+    var cls = 'avatar' + (extraCls ? ' ' + extraCls : '') + (src ? ' has-art' : '') + (fr ? ' ' + fr : '');
     var style = '--ac:' + (color || (card ? META[card.grade].color : AVATAR_COLORS[0])) + ';';
     if (src) style += 'background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;);';
     return '<span class="' + cls + '" style="' + style + '" title="' + esc(nick) + '">' +
@@ -14298,7 +14336,7 @@
   }
   function avatarHtml(uid, fallbackNick, extraCls) {
     var p = profileOf(uid, fallbackNick);
-    return avatarSpecHtml(profileNick(uid, fallbackNick), (p && p.avatar) || null, extraCls);
+    return avatarSpecHtml(profileNick(uid, fallbackNick), (p && p.avatar) || null, extraCls, (p && p.frame) || '');
   }
   /** /gacha/profiles 전체를 한 번에 읽어 친구 · 자랑 피드에 최신 닉네임/아바타를 반영 */
   function loadProfiles(force) {
@@ -14314,7 +14352,7 @@
     if (!auth.user) return Promise.resolve();
     var p = myProfile();
     var nick = myNick();
-    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, bio: p.bio || '', t: Date.now(), lb: lbSummary(state) };
+    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, bio: p.bio || '', title: p.title || '', frame: p.frame || '', t: Date.now(), lb: lbSummary(state) };
     PROFILES[auth.user.id] = rec;
     var jobs = [FB.put('/profiles/' + encodeURIComponent(auth.user.id), rec).catch(function () {})];
     if (alsoAccount) jobs.push(FB.patchUser(auth.user.id, { nick: nick }).catch(function () {}));
@@ -14329,6 +14367,8 @@
     profDraft = {
       nick: myNick(),
       bio: p.bio || '',
+      title: p.title || '',
+      frame: p.frame || '',
       avatar: {
         type: (p.avatar && p.avatar.type === 'card') ? 'card' : 'initial',
         cardId: (p.avatar && p.avatar.cardId) || '',
@@ -14368,7 +14408,7 @@
     body.innerHTML =
       '<div class="pe-box">' +
         '<div class="pe-top" id="peTop">' +
-          '<span class="pe-av">' + avatarSpecHtml(d.nick || auth.user.id, d.avatar, 'lg') + '</span>' +
+          '<span class="pe-av">' + avatarSpecHtml(d.nick || auth.user.id, d.avatar, 'lg', d.frame || '') + '</span>' +
           '<div class="pe-top-tx">' +
             '<b id="pePrevNick">' + esc(d.nick || auth.user.id) + '</b>' +
             '<i>@' + esc(auth.user.id) + '</i>' +
@@ -14385,6 +14425,7 @@
           '<button class="pe-mode' + (isCard ? ' is-on' : '') + '" type="button" data-avmode="card">' + ico('image') + ' 보유 카드 일러스트</button>' +
         '</div>' +
         '<div class="pe-picker">' + cardHtml + '</div>' +
+        (ncOn('titlesFrames') && window.NebulaNewContent ? window.NebulaNewContent.profilePickerHtml(d, state) : '') +
         '<p class="social-msg" id="peMsg"></p>' +
         '<div class="p-actions">' +
           '<button class="solid-btn" id="peSave" type="button">' + ico('save') + ' 저장하기</button>' +
@@ -14396,9 +14437,14 @@
     var nickInp = $('#peNick', body), bioInp = $('#peBio', body);
     function repaintPreview() {
       var av = $('#peTop .pe-av', body);
-      if (av) av.innerHTML = avatarSpecHtml(profDraft.nick || auth.user.id, profDraft.avatar, 'lg');
+      if (av) av.innerHTML = avatarSpecHtml(profDraft.nick || auth.user.id, profDraft.avatar, 'lg', profDraft.frame || '');
       var pn = $('#pePrevNick', body); if (pn) pn.textContent = profDraft.nick || auth.user.id;
       var pb = $('#pePrevBio', body); if (pb) pb.textContent = profDraft.bio || '한줄 소개를 넣어 나를 소개해 보세요';
+      if (window.NebulaNewContent && ncOn('titlesFrames')) window.NebulaNewContent.applyProfilePreview($('#peTop', body), profDraft, auth.user.id);
+    }
+    if (window.NebulaNewContent && ncOn('titlesFrames')) {
+      window.NebulaNewContent.bindProfilePicker(body, profDraft, repaintPreview);
+      repaintPreview();
     }
     if (nickInp) nickInp.addEventListener('input', function () {
       profDraft.nick = nickInp.value;
@@ -14450,6 +14496,12 @@
     var p = myProfile();
     p.nick = nick;
     p.bio = bio;
+    if (ncOn('titlesFrames') && window.NebulaNewContent) {
+      var t = window.NebulaNewContent.titleById(profDraft.title || '');
+      var f = window.NebulaNewContent.frameById(profDraft.frame || '');
+      p.title = (t && window.NebulaNewContent.titleUnlocked(t, state)) ? t.id : '';
+      p.frame = (f && window.NebulaNewContent.frameUnlocked(f, state)) ? f.id : '';
+    }
     p.avatar = { type: av.type === 'card' ? 'card' : 'initial', cardId: av.type === 'card' ? av.cardId : '', color: av.color || AVATAR_COLORS[0] };
     p.updatedAt = Date.now();
     auth.user.nick = nick;
@@ -14587,6 +14639,8 @@
           nick: String(p.nick || (rec && rec.nick) || uid),
           avatar: p.avatar || null,
           bio: p.bio || '',
+          title: p.title || '',
+          frame: p.frame || '',
           lb: lb,
           best: best,
           me: !!(auth.user && uid === auth.user.id)
@@ -14671,8 +14725,8 @@
       var isTop3 = r.rank <= 3;
       return '<button class="lb-row' + (r.me ? ' is-me' : '') + (isTop3 ? ' top' + r.rank : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
         '<span class="lb-rank' + (isTop3 ? ' top' : '') + '">' + lbCrown(r.rank) + '<b>' + fmt(r.rank) + '</b></span>' +
-        avatarSpecHtml(r.nick, r.avatar, 'lb-av') +
-        '<span class="lb-id"><b>' + esc(r.nick) + (r.me ? ' <i class="lb-me">나</i>' : '') + '</b><i>@' + esc(r.id) + '</i></span>' +
+        avatarSpecHtml(r.nick, r.avatar, 'lb-av', r.frame) +
+        '<span class="lb-id"><b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + (r.me ? ' <i class="lb-me">나</i>' : '') + '</b><i>@' + esc(r.id) + '</i></span>' +
         '<span class="lb-best">' + lbMiniCard(r) +
           '<span class="lb-best-tx"><b>' + esc(r.best ? r.best.name : '아직 카드가 없어요') + '</b>' +
             '<i>' + lbGradeChip(lb.bestGrade) + (lb.bestLv ? ' <em>Lv.' + fmt(lb.bestLv) + '</em>' : '') +
@@ -14686,9 +14740,9 @@
       '<div class="lb-wrap">' +
         '<div class="lb-hero">' +
           '<div class="lb-hero-me">' +
-            '<span class="lb-hero-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg') + '</span>' +
+            '<span class="lb-hero-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', myProfile().frame || '') + '</span>' +
             '<div class="lb-hero-tx"><i>내 순위</i><b>' + (mine ? '#' + fmt(mine.rank) : '—') + ' <span>/ ' + fmt(totalAll) + '명</span></b>' +
-              '<small>' + esc(myNick()) + ' · @' + esc(auth.user.id) + '</small></div>' +
+              '<small>' + esc(myNick()) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' · @' + esc(auth.user.id) + '</small></div>' +
           '</div>' +
           '<div class="lb-hero-best">' +
             (myBest ? thumbHtml(myBest) : '') +
@@ -14709,8 +14763,8 @@
           ? '<div class="lb-podium">' + [top[1], top[0], top[2]].map(function (r) {
               if (!r) return '';
               return '<button class="lb-pod' + (r.rank === 1 ? ' first' : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
-                lbCrown(r.rank) + avatarSpecHtml(r.nick, r.avatar, 'pod-av') +
-                '<b>' + esc(r.nick) + '</b><i>' + (r.best ? esc(r.best.name) : '—') + '</i>' +
+                lbCrown(r.rank) + avatarSpecHtml(r.nick, r.avatar, 'pod-av', r.frame) +
+                '<b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + '</b><i>' + (r.best ? esc(r.best.name) : '—') + '</i>' +
                 '<span>' + lbPowerTxt(r.lb.bestPower) + '</span></button>';
             }).join('') + '</div>'
           : '') +
@@ -14771,10 +14825,10 @@
     body.innerHTML =
       '<div class="lb-prof">' +
         '<div class="lb-prof-top">' +
-          '<span class="lb-prof-av">' + avatarSpecHtml(p.nick || uid, p.avatar || null, 'lg') + '</span>' +
+          '<span class="lb-prof-av">' + avatarSpecHtml(p.nick || uid, p.avatar || null, 'lg', p.frame || '') + '</span>' +
           '<div class="lb-prof-id">' +
             '<p class="p-eyebrow">USER PROFILE · 유저 프로필' + (rankNo ? ' · 전체 ' + fmt(rankNo) + '위' : '') + '</p>' +
-            '<h3>' + esc(p.nick || uid) + ' <i>@' + esc(uid) + '</i></h3>' +
+            '<h3>' + esc(p.nick || uid) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(p.title) : '') + ' <i>@' + esc(uid) + '</i></h3>' +
             '<p class="lb-prof-bio' + (p.bio ? '' : ' is-empty') + '">' + esc(p.bio || '아직 한줄 소개가 없어요') + '</p>' +
           '</div>' +
         '</div>' +
@@ -16052,6 +16106,12 @@
     ensureMailState();
     startMailsForUser();
     if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
+    if (window.NebulaNewContent && window.NebulaNewContent.onUserReady) window.NebulaNewContent.onUserReady();
+    if (window.NebulaNewContent && window.NebulaNewContent.loadFlags) {
+      window.NebulaNewContent.loadFlags(true).then(function () {
+        if (currentModal && ['adventure', 'friends', 'profile', 'profileEdit', 'admin'].indexOf(currentModal.id) >= 0) refreshModal();
+      }, function () {});
+    }
     startScheduleWatch();                                  // ⏰ 픽업 자동 전환 예약 감시
     startPresence();                                       // 🟢 실시간 접속자 수
     startLiveAnnouncements();                              // 📢 실시간 대박 뽑기 알림

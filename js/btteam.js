@@ -233,6 +233,19 @@
   function fmt(n) { return B().fmt(n); }
   function rnd(a, b) { return a + Math.random() * (b - a); }
 
+  /* ── ⚡ 속성 & 약점 격파 (관리자/플래그 활성 시에만) ─────────────────── */
+  function NC() { return window.NebulaNewContent || null; }
+  function breakOn() { return !!(NC() && NC().isEnabled && NC().isEnabled('weaknessBreak')); }
+  function decorateBreak(u) {
+    if (!breakOn() || !u) return u;
+    var nc = NC();
+    u.weaknesses = nc.weaknessesFor(u.card, u.idx, 0, !!u.boss);
+    u.maxToughness = Math.max(40, Math.min(160, (u.boss ? 86 : 56) + Math.round((Number(u.maxHp) || 100) / 18)));
+    u.toughness = u.maxToughness;
+    u.broken = false;
+    return u;
+  }
+
   /* ── 파티 (편성된 파티 → 없으면 보유 카드 상위 4장으로 자동 출전) ──────── */
   function partyMembers() {
     var list = window.GachaParty ? GachaParty.members(B().state, B()) : [];
@@ -298,7 +311,7 @@
     var st = B().stats(card, 1, 1, 0, card, 1);   // 적은 내 카드 레벨의 영향을 받지 않습니다
     var hp = Math.max(1, Math.round(st.hp * (spec.hpMul || 1)));
     var atk = Math.max(1, Math.round(st.atk * (spec.atkMul || 1)));
-    return {
+    return decorateBreak({
       side: 'foe', uid: 'f' + phaseIdx + '_' + idx, idx: idx, card: card,
       name: spec.name || card.name, grade: spec.grade || card.grade,
       level: 1, hp: hp, maxHp: hp, atk: atk, def: Math.max(1, Math.round(st.def * (spec.defMul || 1))),
@@ -306,7 +319,7 @@
       atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: [],
       skill: B().skillOf(card, 0), boss: !!spec.boss, alive: true,
       spGain: spec.spGain || (spec.boss ? 16 : 12), skillCd: (spec.skillCd == null ? 1 : spec.skillCd)
-    };
+    });
   }
 
   /** 현재 페이즈의 적 목록 — 맞춤 모드(S.custom)면 정의된 적, 아니면 난이도 풀에서 무작위 */
@@ -332,14 +345,14 @@
     var st = B().stats(card, 1, 1, 0, card, 1);   // 적은 내 카드 레벨(📈)의 영향을 받지 않습니다
     var hp = Math.max(1, Math.round(st.hp * diff.hpMul * (isBoss ? diff.bossHp : 1) * (1 + phaseIdx * 0.12)));
     var atk = Math.max(1, Math.round(st.atk * diff.atkMul * (isBoss ? diff.bossAtk : 1) * (1 + phaseIdx * 0.08)));
-    return {
+    return decorateBreak({
       side: 'foe', uid: 'f' + phaseIdx + '_' + idx, idx: idx, card: card, name: card.name, grade: card.grade,
       level: 1, hp: hp, maxHp: hp, atk: atk, def: Math.round(st.def * (isBoss ? 1.15 : 1)),
       sp: 10, shield: 0, shieldT: 0, dodge: 0,
       atkUp: null, defUp: null, weak: null, vuln: null, counter: null, dots: [],
       skill: B().skillOf(card, 0), boss: !!isBoss, alive: true,
       spGain: 12 + phaseIdx * 2, skillCd: 1
-    };
+    });
   }
 
   /* ── 로그 · 연출 ─────────────────────────────────────────────────────── */
@@ -537,6 +550,10 @@
     if (opts.kind === 'crit' && res.dmg > 0) flash();
     shake(el);
     if (target.side === 'ally' && res.dmg > 0 && window.Sound && window.Sound.battle) { try { window.Sound.battle.hit(); } catch (e) {} }
+    /* ⚡ 약점 속성 공격 → 강인성 감소 → 0이면 약점 격파! */
+    if (breakOn() && target.side === 'foe' && target.alive && target.hp > 0 && opts.by && opts.by.side === 'ally' && !opts.noBreak) {
+      applyWeaknessHit(target, opts.by, opts);
+    }
     if (target.hp <= 0) { target.alive = false; }
     /* 반격 태세 */
     if (target.counter && target.alive && res.dmg > 0 && opts.by && opts.by.alive) {
@@ -546,6 +563,32 @@
     }
     refresh();
     return res;
+  }
+  function applyWeaknessHit(target, attacker, opts) {
+    if (!target || !target.alive || target.broken || !target.weaknesses || !target.weaknesses.length) return;
+    var nc = NC(); if (!nc) return;
+    var el = nc.elementOf(attacker && attacker.card).key;
+    if (target.weaknesses.indexOf(el) < 0) return;
+    var cut = (opts && opts.kind === 'crit') ? 18 : 13;
+    target.toughness = Math.max(0, (Number(target.toughness) || 0) - cut);
+    if (target.toughness <= 0) triggerBreak(target, attacker);
+  }
+  function triggerBreak(target, attacker) {
+    if (!target || !target.alive) return;
+    target.broken = true;
+    target.toughness = 0;
+    var extra = Math.max(1, Math.round(effAtk(attacker) * 0.9 + (Number(target.maxHp) || 100) * 0.08));
+    var res = absorb(target, extra);
+    target.hp = Math.max(0, target.hp - res.dmg);
+    if (target.hp <= 0) target.alive = false;
+    popup(foeEl(target), ico('impact') + ' 약점 격파!', 'crit');
+    banner(ico('bolt') + ' 약점 격파! ' + esc(target.name), 'special');
+    log(ico('impact') + ' <b>' + esc(target.name) + '</b> 약점 격파! — 1턴 행동 불가 · 추가 피해 <b>' + fmt(res.dmg) + '</b> · 강인성 0', 'crit');
+    flash(true); quake();
+    try {
+      if (window.Sound && window.Sound.battle) { if (window.Sound.battle.counter) window.Sound.battle.counter(); else if (window.Sound.battle.special) window.Sound.battle.special(); }
+      if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+    } catch (e) {}
   }
   function healUnit(u, n) {
     if (!u || !u.alive) return 0;
@@ -572,11 +615,23 @@
   function aliveFoes() { return S ? S.enemies.filter(function (e) { return e.alive; }) : []; }
   function aliveAllies() { return S ? S.allies.filter(function (a) { return a.alive; }) : []; }
 
+  function weakBadgesInner(u) {
+    if (!breakOn() || !u || !u.weaknesses) return '';
+    var nc = NC();
+    return u.weaknesses.map(function (k) { return nc.elementBadgeKey(k, 'sm'); }).join('') + (u.broken ? '<em class="tb-broken-tag">격파</em>' : '');
+  }
+  function foeWeakHtml(u) {
+    if (!breakOn() || !u || !u.weaknesses) return '';
+    var tr = Math.max(0, Math.min(100, ((Number(u.toughness) || 0) / Math.max(1, Number(u.maxToughness) || 1)) * 100));
+    return '<span class="tb-tough' + (u.broken ? ' is-broken' : '') + '" title="강인성 ' + Math.round(Number(u.toughness) || 0) + ' / ' + Math.round(Number(u.maxToughness) || 0) + '">' +
+        '<i style="width:' + tr + '%"></i></span>' +
+      '<span class="tb-weak">' + weakBadgesInner(u) + '</span>';
+  }
   function foeCardHtml(u) {
     var isT = S.target === indexOfFoe(u);
     var hpR = u.hp / Math.max(1, u.maxHp);
     var readySkill = !!(u.skill && u.skillCd <= 0 && u.sp >= u.skill.cost);
-    return '<button class="pkb-foe' + (u.alive ? '' : ' is-dead') + (u.boss ? ' is-boss' : '') + (isT ? ' is-target' : '') + '" data-foe="' + u.uid + '" type="button">' +
+    return '<button class="pkb-foe' + (u.alive ? '' : ' is-dead') + (u.boss ? ' is-boss' : '') + (u.broken ? ' is-broken' : '') + (isT ? ' is-target' : '') + '" data-foe="' + u.uid + '" type="button">' +
       '<span class="pkb-foe-card" data-art="' + esc(u.card.id) + '"></span>' +
       (u.boss ? '<span class="pkb-foe-crown">' + ico('crown') + '</span>' : '') +
       '<span class="pkb-target-mark">' + ico('target') + ' 조준</span>' +
@@ -584,6 +639,7 @@
       '<span class="pkb-foe-meta"><i>' + esc(u.grade) + '</i>' +
         '<span class="tb-hp"><i style="width:' + Math.max(0, hpR * 100) + '%" class="' + hpClass(hpR) + '"></i></span>' +
         '<em class="tb-foe-hp">' + fmt(Math.max(0, u.hp)) + '</em></span>' +
+      (breakOn() ? foeWeakHtml(u) : '') +
       '<span class="tb-foe-intent' + (readySkill ? ' is-skill' : '') + '">' +
         (readySkill ? ico('swirl') + ' 스킬 예고' : ico('sword') + ' 공격 예고') + '</span>' +
       '<span class="tb-foe-chips">' + statusChips(u) + '</span>' +
@@ -593,6 +649,7 @@
 
   function statusChips(u) {
     var out = '';
+    if (u.broken) out += '<span class="tb-chip broken">' + ico('bolt') + ' 격파</span>';
     if (u.shield > 0) out += '<span class="tb-chip shield">' + ico('shield') + u.shield + '</span>';
     if (u.atkUp) out += '<span class="tb-chip buff">' + ico('sword') + '+' + u.atkUp.p + '%</span>';
     if (u.defUp) out += '<span class="tb-chip buff">' + ico('wall') + '+' + u.defUp.p + '%</span>';
@@ -916,6 +973,7 @@
       '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
       '<div class="pkb-hp-num"><b>0</b><span>/ ' + fmt(t.maxHp) + '</span></div>' +
       '<div class="pkb-hud-intent"></div>' +
+      '<div class="pkb-hud-break"></div>' +
       '<div class="pkb-hud-chips"></div>' +
       '<p class="pkb-act-hint">' + ico('target') + ' <b>지목 중</b> — 다른 적 카드를 누르면 대상이 바뀌어요</p>' +
     '</div>';
@@ -936,6 +994,8 @@
       it.className = 'pkb-hud-intent' + (readySkill ? ' is-skill' : '');
       it.innerHTML = readySkill ? ico('swirl') + ' 다음 행동 · 스킬 예고' : ico('sword') + ' 다음 행동 · 공격 예고';
     }
+    var bk = host.querySelector('.pkb-hud-break');
+    if (bk) bk.innerHTML = breakOn() ? foeWeakHtml(t) : '';
     var ch = host.querySelector('.pkb-hud-chips');
     if (ch) ch.innerHTML = statusChips(t);
   }
@@ -965,6 +1025,15 @@
       if (hp) { hp.style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; hp.className = hpClass(u.hp / u.maxHp); }
       var tx = el.querySelector('.tb-foe-hp');
       if (tx) tx.textContent = fmt(Math.max(0, u.hp));
+      el.classList.toggle('is-broken', !!u.broken);
+      var tb = el.querySelector('.tb-tough');
+      if (tb) {
+        tb.classList.toggle('is-broken', !!u.broken);
+        var tbi = tb.querySelector('i');
+        if (tbi) tbi.style.width = Math.max(0, Math.min(100, ((Number(u.toughness) || 0) / Math.max(1, Number(u.maxToughness) || 1)) * 100)) + '%';
+      }
+      var tw = el.querySelector('.tb-weak');
+      if (tw && breakOn()) tw.innerHTML = weakBadgesInner(u);
       var ch = el.querySelector('.tb-foe-chips');
       if (ch) ch.innerHTML = statusChips(u);
       var intent = el.querySelector('.tb-foe-intent');
@@ -1480,6 +1549,17 @@
       ? allies.slice().sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0]
       : allies[Math.floor(Math.random() * allies.length)];
 
+    /* ⚡ 약점 격파 상태 — 이번 턴 행동 불가 후 강인성 재충전 */
+    if (f.broken) {
+      f.broken = false;
+      f.toughness = f.maxToughness || 0;
+      banner(ico('hourglass') + ' ' + esc(f.name) + ' 격파 — 행동 불가!', 'warn');
+      log(ico('bolt') + ' <b>' + esc(f.name) + '</b> 격파 상태 — 이번 턴 행동 불가 · 강인성 재충전 (' + Math.round(f.maxToughness || 0) + ')', 'warn');
+      popup(foeEl(f), ico('refresh') + ' 강인성 재충전', 'buff');
+      refresh();
+      T(function () { if (S && !S.over) foeTurn(i + 1); }, 680);
+      return;
+    }
     f.sp = Math.min(100, (f.sp || 0) + (f.spGain || 12));
     var useSkill = f.skill && f.skillCd <= 0 && f.sp >= f.skill.cost && Math.random() < 0.55;
 

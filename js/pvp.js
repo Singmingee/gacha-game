@@ -373,7 +373,7 @@
     return '<div class="pv-fighter' + (opts.cls ? ' ' + opts.cls : '') + '">' +
       '<span class="pv-f-art" data-art="' + esc(f.cardId) + '"></span>' +
       '<div class="pv-f-info">' +
-        '<div class="pv-f-name"><b>' + esc(f.nick || f.id) + '</b><span class="pv-f-card">' + esc(f.name) + '</span>' +
+        '<div class="pv-f-name"><b>' + esc(f.nick || f.id) + (B.ncTitleBadge ? ' ' + B.ncTitleBadge(f.id, f.nick) : '') + '</b><span class="pv-f-card">' + esc(f.name) + '</span>' +
           '<span class="pv-f-grade ' + B.gradeClass(f.grade) + '">' + esc(f.grade) + '</span>' +
           (f.enhance ? '<span class="pv-f-enh">' + ico('bolt') + '+' + f.enhance + '</span>' : '') + '</div>' +
         '<div class="pv-f-stats"><span>' + ico('heart') + ' ' + fmt(f.hp) + '</span><span>' + ico('sword') + ' ' + fmt(f.atk) + '</span><span>' + ico('shield') + ' ' + fmt(f.def) + '</span>' +
@@ -748,7 +748,7 @@
               '<div class="pkb-foes" id="pvFoeSide">' +
                 '<div class="pkb-hero" id="pvFoeHero">' +
                   '<span class="pkb-hero-card" data-art="' + esc(theirs ? theirs.cardId : '') + '"></span>' +
-                  '<span class="pkb-hero-plate">' + esc(theirs ? (theirs.nick || theirs.id) : '상대') + '</span>' +
+                  '<span class="pkb-hero-plate">' + esc(theirs ? (theirs.nick || theirs.id) : '상대') + (theirs && B.ncTitleBadge ? ' ' + B.ncTitleBadge(theirs.id, theirs.nick) : '') + '</span>' +
                 '</div>' +
               '</div>' +
               '<span class="pkb-platform foe" aria-hidden="true"></span>' +
@@ -757,7 +757,7 @@
               '<div class="pkb-active" id="pvMeSide">' +
                 '<div class="pkb-hero" id="pvMeHero">' +
                   '<span class="pkb-hero-card" data-art="' + esc(mine ? mine.cardId : '') + '"></span>' +
-                  '<span class="pkb-hero-plate">' + esc(mine ? (mine.nick || mine.id) : '나') + '</span>' +
+                  '<span class="pkb-hero-plate">' + esc(mine ? (mine.nick || mine.id) : '나') + (mine && B.ncTitleBadge ? ' ' + B.ncTitleBadge(mine.id, mine.nick) : '') + '</span>' +
                 '</div>' +
               '</div>' +
               '<span class="pkb-platform ally" aria-hidden="true"></span>' +
@@ -1280,8 +1280,8 @@
         '<div class="pv-invite-list">' + list.map(function (d) {
           var h = d.host || {};
           return '<div class="pv-invite-item">' +
-            '<span class="avatar">' + esc((d.hostNick || '?').slice(0, 1)) + '</span>' +
-            '<div class="pv-invite-body"><b>@' + esc(d.hostId) + '</b>' +
+            (B.ncAvatar ? B.ncAvatar(d.hostId, d.hostNick || d.hostId) : '<span class="avatar">' + esc((d.hostNick || "?").slice(0, 1)) + '</span>') +
+            '<div class="pv-invite-body"><b>@' + esc(d.hostId) + (B.ncTitleBadge ? ' ' + B.ncTitleBadge(d.hostId, d.hostNick) : '') + '</b>' +
               '<i>' + esc(h.grade || '') + ' ' + esc(h.name || '') + (h.enhance ? ' · ' + ico('bolt') + '+' + h.enhance : '') + '</i></div>' +
             '<button class="solid-btn sm" data-pv-accept="' + esc(d.id) + '" type="button">수락</button>' +
             '<button class="ghost-btn sm" data-pv-decline="' + esc(d.id) + '" type="button">거절</button>' +
