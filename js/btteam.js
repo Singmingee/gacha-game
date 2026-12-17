@@ -71,7 +71,7 @@
       a.guarding = true; a.guardedThisAction = true; a.guardCd = 1; a.guardCd = 1;
       [lowest, a].filter(function (v, i, arr) { return arr.indexOf(v) === i && v.alive; }).forEach(function (x) {
         x.defUp = { p: Math.max(30, x.defUp ? x.defUp.p : 0), t: 2 };
-        x.shield += Math.max(1, Math.round(x.maxHp * 0.10)); x.shieldT = Math.max(x.shieldT || 0, 2);
+        addShield(x, Math.max(1, Math.round(x.maxHp * 0.10))); x.shieldT = Math.max(x.shieldT || 0, 2);
       });
       spAll(1);
       banner(ico('target') + ' 전술 수비!', 'guard');
@@ -89,7 +89,7 @@
         if (!x.alive) return;
         x.atkUp = { p: Math.max(25, x.atkUp ? x.atkUp.p : 0), t: 2 };
         var v = Math.max(1, Math.round(x.maxHp * 0.18));
-        x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 2); sh += v;
+        addShield(x, v); x.shieldT = Math.max(x.shieldT || 0, 2); sh += v;
       });
       spAll(6);
       banner(ico('sparkle') + ' ' + esc(sk ? sk.name : '광휘의 축복'), 'skill');
@@ -107,7 +107,7 @@
         x.atkUp = { p: Math.max(40, x.atkUp ? x.atkUp.p : 0), t: 3 };
         x.defUp = { p: Math.max(20, x.defUp ? x.defUp.p : 0), t: 3 };
         var v = Math.max(1, Math.round(x.maxHp * 0.30));
-        x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 3); sh2 += v;
+        addShield(x, v); x.shieldT = Math.max(x.shieldT || 0, 3); sh2 += v;
       });
       spAll(25);
       banner(ico('brightstar') + ' 성운 축복!!', 'special');
@@ -123,7 +123,7 @@
       if (!x.alive) return;
       x.atkUp = { p: Math.max(8, x.atkUp ? x.atkUp.p : 0), t: 1 };
       var v = Math.max(1, Math.round(x.maxHp * 0.06));
-      x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 2); sh3 += v;
+      addShield(x, v); x.shieldT = Math.max(x.shieldT || 0, 2); sh3 += v;
     });
     spAll(1);
     banner(ico('shield') + ' 성운 수호');
@@ -196,7 +196,7 @@
       healed += healUnit(x, x.maxHp * pct / 100);
       if (opt && opt.cleanse) { x.weak = null; x.vuln = null; }
       if (opt && opt.shieldPct) {
-        x.shield += Math.max(1, Math.round(x.maxHp * opt.shieldPct / 100));
+        addShield(x, Math.max(1, Math.round(x.maxHp * opt.shieldPct / 100)));
         x.shieldT = Math.max(x.shieldT || 0, opt.shieldTurns || 2);
       }
     });
@@ -204,6 +204,14 @@
   }
   function buffAll(pct, turns) {
     S.allies.forEach(function (x) { if (x.alive) x.atkUp = { p: Math.max(pct, x.atkUp ? x.atkUp.p : 0), t: turns }; });
+  }
+  /** 🛡 보호막 상한 — 최대 HP의 30%까지만 쌓여, 매 턴 다시 차올라도 피해가 0 이 되지 않습니다 */
+  function shot(v, u) { return Math.min(Math.round(u.maxHp * 0.30), v); }
+  function addShield(u, v) {
+    if (!u) return 0;
+    var before = u.shield || 0;
+    u.shield = Math.min(Math.round(u.maxHp * 0.30), before + Math.max(0, Math.round(v)));
+    return u.shield - before;
   }
   function spAll(n) {
     S.allies.forEach(function (x) { if (x.alive) x.sp = Math.min(100, x.sp + n); });
@@ -1210,7 +1218,7 @@
       }
       if (fx.shieldPct) {
         var sv = Math.max(1, Math.round(a.maxHp * fx.shieldPct / 100));
-        a.shield += sv;
+        addShield(a, sv);
         a.shieldT = Math.max(a.shieldT || 0, fx.shieldTurns || 2);
         popup(allyEl(a), ico('shield') + ' +' + sv, 'shield');
         log(ico('shield') + ' <b>' + esc(a.name) + '</b> 보호막 ' + sv + ' 생성 (' + a.shieldT + '턴)', 'shield');
@@ -1230,7 +1238,7 @@
         S.allies.forEach(function (x) {
           if (!x.alive) return;
           var v = Math.max(1, Math.round(x.maxHp * 0.12));
-          x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 2); sh += v;
+          addShield(x, v); x.shieldT = Math.max(x.shieldT || 0, 2); sh += v;
           x.atkUp = { p: Math.max(15, x.atkUp ? x.atkUp.p : 0), t: 2 };
         });
         spAll(8);
@@ -1272,7 +1280,7 @@
         S.allies.forEach(function (x) {
           if (!x.alive) return;
           var v = Math.max(1, Math.round(x.maxHp * 0.25));
-          x.shield += v; x.shieldT = Math.max(x.shieldT || 0, 3); sh += v;
+          addShield(x, v); x.shieldT = Math.max(x.shieldT || 0, 3); sh += v;
           x.atkUp = { p: Math.max(25, x.atkUp ? x.atkUp.p : 0), t: 3 };
           x.defUp = { p: Math.max(15, x.defUp ? x.defUp.p : 0), t: 3 };
         });
@@ -1381,7 +1389,7 @@
         var sm = S.diff.skillMul || 1;
         if (fx.dmgPct) {
           var dmg = rollDmg(effAtk(f) * fx.dmgPct * sm / 100, effDef(tgt, fx.pierce || 0));
-          dmg = Math.max(dmg, Math.round(tgt.maxHp * (f.boss ? 0.12 : 0.06)));
+          dmg = Math.max(dmg, Math.round(tgt.maxHp * (f.boss ? 0.14 : 0.07)));
           hitFx(allyEl(tgt), fx.dot ? 'flame' : (fx.pierce ? 'beam' : 'slash2'));
           flash(true);
           var r = hurt(tgt, dmg, { kind: fx.pierce ? 'crit' : 'dmg', by: f });
@@ -1408,7 +1416,7 @@
       var guarded = tgt.guarding;
       var dmg = Math.round(rollDmg(effAtk(f), effDef(tgt)) * (S.foeMul || 1.15));
       /* 💥 어떤 경우에도 아군 HP가 실제로 깎이도록 최소 피해 보장 (보스는 더 강하게) */
-      var floorDmg = Math.round(tgt.maxHp * (f.boss ? 0.085 : 0.038));
+      var floorDmg = Math.round(tgt.maxHp * (f.boss ? 0.10 : 0.045));
       dmg = Math.max(dmg, floorDmg);
       if (guarded) dmg = Math.max(1, Math.round(dmg * 0.5));
       hitFx(allyEl(tgt), guarded ? 'shield' : 'slash2');
@@ -1670,7 +1678,7 @@
     S.allies.forEach(function (a) {
       if (a.dupe >= 1) { a.sp = Math.min(100, 25); a.shield = Math.max(1, Math.round(a.maxHp * 0.12)); a.shieldT = 99; }
       if (bonus.spStart) a.sp = Math.min(100, a.sp + bonus.spStart);
-      if (bonus.shieldPct) { a.shield += Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100)); a.shieldT = Math.max(a.shieldT, 3); }
+      if (bonus.shieldPct) { addShield(a, Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100))); a.shieldT = Math.max(a.shieldT, 3); }
     });
     S.enemies = buildPhaseFoes(0);
     renderArena();
@@ -1706,7 +1714,7 @@
     S.allies.forEach(function (a) {
       if (a.dupe >= 1) { a.sp = Math.min(100, 25); a.shield = Math.max(1, Math.round(a.maxHp * 0.12)); a.shieldT = 99; }
       if (bonus.spStart) a.sp = Math.min(100, a.sp + bonus.spStart);
-      if (bonus.shieldPct) { a.shield += Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100)); a.shieldT = Math.max(a.shieldT, 3); }
+      if (bonus.shieldPct) { addShield(a, Math.max(1, Math.round(a.maxHp * bonus.shieldPct / 100))); a.shieldT = Math.max(a.shieldT, 3); }
     });
     S.enemies = buildPhaseFoes(0);
     renderArena();
