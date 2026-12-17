@@ -210,3 +210,214 @@
   .topbar .nav { gap: 6px; }
   .nav-btn { padding: 8px 11px; font-size: 12.5px; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v181 — 🌟 홈 메인 콘텐츠 3종 강조 (도약 · 모험 · 돈 벌기)
+   · 각 카드에 고유한 오로라 그라데이션 + 은은히 흐르는 발광 테두리 + 밝은 메인 배지
+   · 보조 메뉴(파티 · 도감 · 리더보드 · 출석 …)와 한눈에 구분되게
+   ══════════════════════════════════════════════════════════════════════════ */
+@property --mc-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+#homeScreen .home-card.is-main {
+  border-width: 1.5px;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+#homeScreen .home-card.is-main::before {
+  height: 72%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .12), transparent 74%);
+}
+/* 은은히 흐르는 발광 테두리 */
+#homeScreen .hc-glow {
+  position: absolute; inset: 0; z-index: 1;
+  border-radius: inherit; padding: 1.6px;
+  pointer-events: none;
+  background: conic-gradient(from var(--mc-a),
+    transparent 0deg 292deg,
+    var(--mc3) 322deg, var(--mc1) 340deg, var(--mc2) 356deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: .9;
+  animation: mcRingSpin 6.5s linear infinite;
+}
+@keyframes mcRingSpin { to { --mc-a: 360deg; } }
+/* 밝은 포인트 배지 */
+#homeScreen .hc-hot {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin-left: 7px; padding: 1.5px 8px 1px;
+  border-radius: 999px; font-style: normal;
+  font-size: 9.5px; font-weight: 900; letter-spacing: .1em; line-height: 1.5;
+  vertical-align: 1.5px; white-space: nowrap; text-shadow: none;
+  color: #180a22;
+  background: linear-gradient(135deg, #ffffff 0%, var(--mc3, #7ff0ff) 46%, var(--mc1, #ff7ac8) 100%);
+  box-shadow: 0 0 14px -2px color-mix(in srgb, var(--mc1, #ff7ac8) 85%, transparent), inset 0 1px 0 #fff;
+}
+
+/* ── 🌠 도약 (뽑기) — 핑크·바이올렛 오로라 ─────────────────────────────── */
+#homeScreen .home-card.warp.big {
+  --mc1: #ff7ac8; --mc2: #a074ff; --mc3: #62e8ff;
+  border-color: rgba(255, 140, 210, .58);
+  background:
+    radial-gradient(125% 155% at 0% 0%, rgba(255, 110, 200, .30), transparent 58%),
+    radial-gradient(115% 145% at 100% 0%, rgba(125, 110, 255, .32), transparent 60%),
+    radial-gradient(130% 170% at 50% 120%, rgba(90, 230, 255, .14), transparent 62%),
+    linear-gradient(120deg, rgba(54, 20, 66, .96), rgba(20, 18, 52, .97));
+  box-shadow: 0 0 0 1px rgba(255, 143, 199, .16), 0 22px 56px -34px rgba(255, 110, 200, .85),
+              inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+#homeScreen .home-card.warp.big .hc-ic {
+  background: linear-gradient(140deg, rgba(255, 143, 199, .44), rgba(150, 116, 255, .34));
+  border-color: rgba(255, 180, 220, .72);
+  box-shadow: 0 0 22px -6px rgba(255, 120, 200, .95), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+#homeScreen .home-card.warp.big .hc-tx b { color: #fff; text-shadow: 0 0 16px rgba(255, 120, 200, .55); }
+
+/* ── 🗺️ 모험 (스토리 · 던전 · 보스 레이드) — 시안·인디고 오로라 ─────────── */
+#homeScreen .home-card.adventure.big {
+  --mc1: #66d9ff; --mc2: #8f7bff; --mc3: #7dffd0;
+  border-color: rgba(110, 200, 255, .58);
+  background:
+    radial-gradient(125% 155% at 100% 0%, rgba(90, 210, 255, .30), transparent 58%),
+    radial-gradient(120% 150% at 0% 10%, rgba(130, 118, 255, .30), transparent 60%),
+    radial-gradient(130% 170% at 50% 120%, rgba(90, 255, 210, .14), transparent 62%),
+    linear-gradient(120deg, rgba(18, 36, 66, .96), rgba(16, 20, 50, .97));
+  box-shadow: 0 0 0 1px rgba(120, 210, 255, .16), 0 22px 56px -34px rgba(80, 200, 255, .8),
+              inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+#homeScreen .home-card.adventure.big .hc-ic {
+  background: linear-gradient(140deg, rgba(110, 215, 255, .42), rgba(140, 125, 255, .34));
+  border-color: rgba(150, 225, 255, .7);
+  box-shadow: 0 0 22px -6px rgba(90, 200, 255, .95), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+#homeScreen .home-card.adventure.big .hc-tx b { color: #fff; text-shadow: 0 0 16px rgba(90, 200, 255, .55); }
+#homeScreen .home-card.adventure.big .hc-chip {
+  border-color: rgba(150, 210, 255, .34);
+  background: rgba(24, 44, 78, .62);
+  color: #e8f4ff;
+}
+#homeScreen .home-card.adventure.big .hc-chip:hover {
+  border-color: rgba(200, 240, 255, .7); background: rgba(40, 70, 112, .78); color: #fff;
+}
+
+/* ── 💰 돈 벌기 — 골드 오로라 ────────────────────────────────────────── */
+#homeScreen .home-card.earn {
+  --mc1: #ffd166; --mc2: #ff9f43; --mc3: #fff2bf;
+  border-color: rgba(255, 200, 90, .62);
+  background:
+    radial-gradient(125% 160% at 100% 0%, rgba(255, 196, 84, .30), transparent 58%),
+    radial-gradient(120% 150% at 0% 100%, rgba(255, 140, 60, .22), transparent 60%),
+    linear-gradient(120deg, rgba(58, 40, 12, .96), rgba(24, 20, 46, .97));
+  box-shadow: 0 0 0 1px rgba(255, 210, 110, .2), 0 22px 56px -32px rgba(255, 190, 70, .8),
+              inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+#homeScreen .home-card.earn .hc-ic {
+  background: linear-gradient(140deg, rgba(255, 214, 110, .42), rgba(255, 150, 60, .26));
+  border-color: rgba(255, 220, 140, .72);
+  box-shadow: 0 0 22px -6px rgba(255, 200, 90, .95), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+#homeScreen .home-card.earn .hc-tx b { color: #fff6dc; text-shadow: 0 0 16px rgba(255, 200, 90, .6); }
+
+/* hover — 살짝 더 밝게 */
+#homeScreen .home-card.is-main:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 26px 60px -30px rgba(0, 0, 0, .95),
+              inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+#homeScreen .home-card.is-main:hover .hc-glow { opacity: 1; }
+
+@media (max-width: 560px) {
+  #homeScreen .hc-hot { font-size: 8.5px; padding: 1px 6px; margin-left: 5px; letter-spacing: .06em; }
+  #homeScreen .home-card.is-main .hc-tx b { font-size: 15.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #homeScreen .hc-glow { animation: none; }
+}
+@media (forced-colors: active) {
+  #homeScreen .hc-glow { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v181 — 🏅 칭호 · 테두리 상점 (상점 모달 5번째 탭)
+   ══════════════════════════════════════════════════════════════════════════ */
+.wal-tabs.wal-tabs5 { grid-template-columns: repeat(5, 1fr); }
+.wal-tabs.wal-tabs5 .wal-tab { padding: 9px 6px; font-size: 11.5px; }
+.wal-tabs.wal-tabs5 .wal-tab .ni, .wal-tabs.wal-tabs5 .wal-tab svg { width: 14px; height: 14px; }
+@media (max-width: 760px) {
+  .wal-tabs.wal-tabs5 { grid-template-columns: 1fr 1fr; }
+  .wal-tabs.wal-tabs5 .wal-tab { font-size: 12px; padding: 10px 6px; }
+}
+.nc-tshop { display: flex; flex-direction: column; gap: 10px; }
+.nc-ts-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(255, 209, 102, .32);
+  background: linear-gradient(135deg, rgba(56, 38, 66, .8), rgba(14, 18, 38, .92));
+}
+.nc-ts-head b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #ffe9bd; }
+.nc-ts-head b .ni { width: 16px; height: 16px; }
+.nc-ts-head span { font-size: 11px; color: #b8c2e4; }
+.nc-ts-sum { display: inline-flex; align-items: center; gap: 10px; font-size: 11.5px; color: #cfd6f5; }
+.nc-ts-sum b { color: #fff; font-size: 13px; }
+.nc-ts-sub { margin: 2px 2px 0; font-size: 11.5px; color: #d6deff; display: flex; align-items: center; gap: 6px; }
+.nc-ts-sub .ni { width: 14px; height: 14px; }
+.nc-ts-note { margin: 2px 2px 6px; font-size: 10.5px; color: #8e99c4; line-height: 1.5; }
+.shop-row.nc-ts-row { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
+.shop-row.nc-ts-row .sr-ic { display: grid; place-items: center; }
+.nc-ts-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 8px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .02em;
+  color: #0e1226; background: linear-gradient(135deg, #d9e6ff, #9fb4ff);
+}
+.nc-ts-badge.on { background: linear-gradient(135deg, #ffe9a8, #ffc14d); box-shadow: 0 0 12px -3px rgba(255, 200, 90, .9); }
+.nc-ts-ring { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--fc, #8fa2d8); background: #10162c; }
+@media (max-width: 640px) {
+  .shop-row.nc-ts-row { grid-template-columns: 34px minmax(0, 1fr); row-gap: 8px; }
+  .shop-row.nc-ts-row .sr-price, .shop-row.nc-ts-row .solid-btn, .shop-row.nc-ts-row .nc-ts-badge { grid-column: 2; }
+  .shop-row.nc-ts-row .solid-btn { width: 100%; }
+}
+
+/* 상점 전용 프로필 테두리 */
+.avatar.nc-frame-shop-aurora, .nc-pick-ring.nc-frame-shop-aurora {
+  box-shadow: 0 0 0 2px #0b0f22, 0 0 0 4px #7ff0ff, 0 0 18px rgba(127, 240, 255, .8), inset 0 0 10px rgba(125, 255, 208, .35);
+}
+.avatar.nc-frame-shop-royal, .nc-pick-ring.nc-frame-shop-royal {
+  box-shadow: 0 0 0 2px #2a1d00, 0 0 0 4px #ffd166, 0 0 20px rgba(255, 209, 102, .85), inset 0 0 10px rgba(255, 240, 190, .4);
+}
+.avatar.nc-frame-shop-void, .nc-pick-ring.nc-frame-shop-void {
+  box-shadow: 0 0 0 2px #0b0f22, 0 0 0 4px #b48cff, 0 0 22px rgba(180, 140, 255, .9), inset 0 0 12px rgba(90, 40, 140, .6);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v181 — 📣 운영 통보 팝업 (중복 지급 회수 안내)
+   ══════════════════════════════════════════════════════════════════════════ */
+.sys-notice-amounts {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+}
+.sys-notice-amounts span {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  font-size: 11.5px; color: #e8eeff;
+  border: 1px solid rgba(255, 209, 102, .34);
+  background: rgba(255, 209, 102, .1);
+}
+.sys-notice-amounts b { color: #ffe9a8; font-size: 12.5px; }
+
+/* 지나가는 빛 스윕 — 카드 위로 은은한 빛이 한 번씩 흐릅니다 (transform 만 사용) */
+#homeScreen .hc-sweep {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .16) 48%, rgba(255, 255, 255, .04) 56%, transparent 64%);
+  transform: translateX(-120%);
+  animation: mcSweep 7.5s cubic-bezier(.4, 0, .2, 1) infinite;
+  mix-blend-mode: screen;
+}
+@keyframes mcSweep {
+  0%, 62% { transform: translateX(-120%); }
+  88%, 100% { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #homeScreen .hc-sweep { animation: none; display: none; }
+}

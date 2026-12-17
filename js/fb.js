@@ -45,7 +45,12 @@
       }
       return r.text().then(function (t) {
         if (!t) return null;
-        try { return JSON.parse(t); } catch (e) { return null; }
+        try { return JSON.parse(t); } catch (e) {
+          /* 🛡️ 빈 노드는 Firebase 가 'null' 을 돌려줍니다. 그 외 해석할 수 없는 본문(프록시·캡티브 포털
+           *  오류 페이지 등)은 '데이터 없음'이 아니라 **오류**로 올려 보냅니다 — 목록이 통째로 비는 문제 방지 */
+          if (t.trim() === 'null') return null;
+          throw new Error('firebase 응답을 해석하지 못했어요');
+        }
       });
     }, function (err) {
       done();
@@ -91,7 +96,10 @@
       }
       return r.text().then(function (t) {
         if (!t) return null;
-        try { return JSON.parse(t); } catch (e) { return null; }
+        try { return JSON.parse(t); } catch (e) {
+          if (t.trim() === 'null') return null;
+          throw new Error('firebase 응답을 해석하지 못했어요');
+        }
       });
     }, function (err) {
       clearTimeout(timer);
@@ -174,6 +182,18 @@
   function saveMail(id, rec) { return put('/mails/' + enc(id), rec); }
   function deleteMail(id) { return del('/mails/' + enc(id)); }
 
+  /* ── 📬 우편 수령 원장 (/users/{uid}/mailState) ──────────────────────
+   *  · 유저 state 는 통째로 PUT 되므로, 다른 기기의 오래된 state 가 덮어쓰면 우편 수령 기록이 사라져
+   *    같은 우편을 다시 받을 수 있었습니다. 수령·읽음·알림 기록을 **키 단위 노드**에 따로 남겨
+   *    통째 저장으로는 지워지지 않게 하고, 수령 전에 이 원장을 먼저 확인합니다. */
+  function loadMailLedger(uid) { return get('/users/' + enc(uid) + '/mailState'); }
+  function loadMailLedgerKey(uid, kind, id) { return get('/users/' + enc(uid) + '/mailState/' + enc(kind) + '/' + enc(id)); }
+  function patchMailLedger(uid, kind, map) { return patch('/users/' + enc(uid) + '/mailState/' + enc(kind), map || {}); }
+
+  /* ── 📣 운영 통보 (/notices/{uid}) — 관리자 → 특정 유저, 계정 state 밖에 저장 ── */
+  function loadNotices(uid) { return get('/notices/' + enc(uid)); }
+  function clearNotice(uid, id) { return del('/notices/' + enc(uid) + '/' + enc(id)); }
+
   /* ── customCards (관리자 새 카드 추가) ── */
   function loadCustomCards() { return get('/customCards'); }
   function saveCustomCard(id, rec) { return put('/customCards/' + enc(id), rec); }
@@ -197,6 +217,8 @@
     setReaction: setReaction, clearReaction: clearReaction,
     loadCodes: loadCodes, loadCode: loadCode, saveCode: saveCode, patchCode: patchCode, deleteCode: deleteCode,
     loadMails: loadMails, loadMail: loadMail, saveMail: saveMail, deleteMail: deleteMail,
+    loadMailLedger: loadMailLedger, loadMailLedgerKey: loadMailLedgerKey, patchMailLedger: patchMailLedger,
+    loadNotices: loadNotices, clearNotice: clearNotice,
     loadCustomCards: loadCustomCards, saveCustomCard: saveCustomCard, deleteCustomCard: deleteCustomCard
   };
 })();

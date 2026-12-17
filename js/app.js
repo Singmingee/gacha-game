@@ -222,6 +222,8 @@
     if (pushing) { pushAgain = true; return; }
     pushing = true;
     var uid = auth.user.id;
+    /* 🛡️ 저장 직전 우편 수령 원장을 state 에 다시 합침 — 통째 저장이 수령 기록을 지우지 않게 */
+    try { mergeMailLedger(mailLedger); } catch (e) {}
     var payload;
     try { payload = JSON.parse(JSON.stringify(state)); } catch (e) { payload = state; }
     FB.putState(uid, payload).then(function () {
@@ -7231,13 +7233,16 @@
   }
   function openShop(tab) {
     if (!auth.user) { showGate(); return; }
-    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember' || tab === 'star') ? tab : 'ember';
+    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember' || tab === 'star' || tab === 'title') ? tab : 'ember';
     openModal('shop', ico('shop') + ' 상점 교환 — 별빛 잔광 · 찬란한 별빛 · 은하옥 · 충전 코드', renderShop);
   }
   function renderShop(body) {
     if (!auth.user) return;
     shopCycleInfo();
-    var isE = shopTab === 'ember', isG = shopTab === 'gem', isS = shopTab === 'star';
+    /* 🏅 칭호·테두리 상점 — titlesFrames 가 켜진 경우(관리자 또는 전체 공개)에만 탭 자체가 보입니다 */
+    var titleShop = ncOn('titlesFrames') && !!window.NebulaNewContent;
+    if (!titleShop && shopTab === 'title') shopTab = 'ember';
+    var isE = shopTab === 'ember', isG = shopTab === 'gem', isS = shopTab === 'star', isT = shopTab === 'title';
     body.innerHTML =
       '<div class="wal-box">' +
         '<div class="wal-sum">' +
@@ -7251,9 +7256,10 @@
           '<span class="ws-sep">·</span>' +
           '<span class="ws-i">' + '<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
         '</div>' +
-        '<div class="wal-tabs wal-tabs4" role="tablist" aria-label="상점 교환">' +
+        '<div class="wal-tabs ' + (titleShop ? 'wal-tabs5' : 'wal-tabs4') + '" role="tablist" aria-label="상점 교환">' +
           '<button class="wal-tab' + (isE ? ' is-on' : '') + '" role="tab" aria-selected="' + (isE ? 'true' : 'false') + '" data-shoptab="ember" type="button">' + ico('sparkle') + ' 별빛 상점</button>' +
           '<button class="wal-tab starlight' + (isS ? ' is-on' : '') + '" role="tab" aria-selected="' + (isS ? 'true' : 'false') + '" data-shoptab="star" type="button">' + STAR_ICON + ' 찬란한 별빛</button>' +
+          (titleShop ? '<button class="wal-tab titles' + (isT ? ' is-on' : '') + '" role="tab" aria-selected="' + (isT ? 'true' : 'false') + '" data-shoptab="title" type="button">' + ico('medal') + ' 칭호 · 테두리</button>' : '') +
           '<button class="wal-tab' + (isG ? ' is-on' : '') + '" role="tab" aria-selected="' + (isG ? 'true' : 'false') + '" data-shoptab="gem" type="button">' + ico('ticket') + ' 은하옥 교환</button>' +
           '<button class="wal-tab' + (shopTab === 'code' ? ' is-on' : '') + '" role="tab" aria-selected="' + (shopTab === 'code' ? 'true' : 'false') + '" data-shoptab="code" type="button">' + ico('coupon') + ' 충전 코드</button>' +
         '</div>' +
@@ -7271,6 +7277,7 @@
     if (!pane) return;
     if (isE) renderEmberShop(pane);
     else if (isS) renderStarShop(pane);
+    else if (isT) window.NebulaNewContent.renderTitleShop(pane, refreshModal);
     else if (isG) renderExchange(pane);
     else renderRedeem(pane);
   }
@@ -9920,6 +9927,9 @@
       reward: Math.max(0, Math.floor(Number(info.reward) || 0)),
       ts: Date.now()
     };
+    /* 🔥 연승 기록 — 배틀 · 모험 · 친구 대전 모두 한 줄로 셉니다 (칭호 '연승' 조건용) */
+    st.streak = info.win ? Math.max(0, Math.floor(Number(st.streak) || 0)) + 1 : 0;
+    st.bestStreak = Math.max(0, Math.floor(Number(st.bestStreak) || 0), st.streak);
     /* 🏅 업적 — 모드(난이도)별 승리 수도 함께 집계 (배틀 쉬움/보통/어려움) */
     if (info.win) {
       st.byMode = st.byMode || {};
@@ -10361,6 +10371,70 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
+   *  📣 운영 통보 — /gacha/notices/{uid}
+   *  · 계정 state 밖에 저장되므로 state 를 통째로 덮어써도 사라지지 않습니다.
+   *  · 로그인 · 타이틀 닫기 · 창 복귀 때 확인해, 안 읽은 통보를 인앱 알림(appAlert)으로 띄우고
+   *    확인을 누르면 서버에서 지웁니다.
+   * ================================================================== */
+  var sysNotices = { list: [], loaded: false, loading: null, showing: false, timer: null };
+  function fmtNoticeAmounts(n) {
+    var a = (n && n.amounts) || null;
+    if (!a) return '';
+    var rows = [];
+    if (a.tickets) rows.push(ico('ticket') + ' 픽업 티켓 <b>' + fmt(a.tickets) + '장</b>');
+    if (a.stdTickets) rows.push(ico('galaxy') + ' 상시 티켓 <b>' + fmt(a.stdTickets) + '장</b>');
+    if (a.suppTickets) rows.push(SUPP_ICON + ' 파트너 티켓 <b>' + fmt(a.suppTickets) + '장</b>');
+    if (a.specialTickets) rows.push(SPEC_TICKET_ICON + ' 스페셜 티켓 <b>' + fmt(a.specialTickets) + '장</b>');
+    if (a.gems) rows.push('<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(a.gems) + '개</b>');
+    if (a.stamina) rows.push(ico('stamina') + ' 번개 에너지 <b>' + fmt(a.stamina) + '</b>');
+    if (!rows.length) return '';
+    return '<div class="sys-notice-amounts">' + rows.map(function (r) { return '<span>' + r + '</span>'; }).join('') + '</div>';
+  }
+  function loadSystemNotices(force) {
+    if (!auth.user || !window.GachaFB || !FB.loadNotices) return Promise.resolve([]);
+    if (sysNotices.loaded && !force) return Promise.resolve(sysNotices.list);
+    if (sysNotices.loading && !force) return sysNotices.loading;
+    var uid = auth.user.id;
+    sysNotices.loading = FB.loadNotices(uid).then(function (map) {
+      sysNotices.loading = null; sysNotices.loaded = true;
+      var list = [];
+      if (map && typeof map === 'object') {
+        Object.keys(map).forEach(function (k) {
+          var r = map[k];
+          if (!r || typeof r !== 'object' || Array.isArray(r)) return;
+          list.push({ id: String(r.id || k), ts: Number(r.ts) || 0, title: r.title || '안내', body: r.body || '', amounts: r.amounts || null });
+        });
+      }
+      list.sort(function (a, b) { return a.ts - b.ts; });
+      sysNotices.list = list;
+      if (list.length) showSystemNotices();
+      return list;
+    }, function () { sysNotices.loading = null; return []; });
+    return sysNotices.loading;
+  }
+  function showSystemNotices() {
+    if (!auth.user || sysNotices.showing || !sysNotices.list.length) return;
+    /* 타이틀 화면·다른 팝업과 겹치지 않게 잠시 미룹니다 */
+    if (titleOn || appDlgOpen()) {
+      clearTimeout(sysNotices.timer);
+      sysNotices.timer = setTimeout(showSystemNotices, 1500);
+      return;
+    }
+    var n = sysNotices.list[0];
+    sysNotices.showing = true;
+    var html = '<p class="adlg-msg">' + esc(String(n.body || '')).replace(/\n/g, '<br>') + '</p>' + fmtNoticeAmounts(n);
+    appAlert({ title: n.title || '안내', icon: ico('megaphone'), tone: 'warn', html: html, confirmLabel: '확인했습니다' }).then(function () {
+      if (window.GachaFB && FB.clearNotice) { try { FB.clearNotice(auth.user.id, n.id).catch(function () {}); } catch (e) {} }
+      sysNotices.list.shift();
+      sysNotices.showing = false;
+      if (sysNotices.list.length) sysNotices.timer = setTimeout(showSystemNotices, 420);
+    });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && auth.user) loadSystemNotices(true);
+  });
+
+  /* ════════════════════════════════════════════════════════════════════
    *  📬 우편함 — 관리자(Singmingee) 전체/개별 선물·메시지 발송 + 실시간 도착 알림
    *  · 저장: /gacha/mails/{mailId} = { id, ts, from, target, title, body, rewards{tickets,stdTickets,gems} }
    *  · target: 'all'(전체 유저) | '@아이디'(특정 유저) · rewards 전부 0 이면 일반 메시지 우편
@@ -10402,6 +10476,74 @@
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
       if (!state[k] || typeof state[k] !== 'object' || Array.isArray(state[k])) state[k] = {};
     });
+  }
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🛡️ 우편 수령 원장 — state 통짜 저장(PUT)과 분리된 /users/{uid}/mailState
+   * --------------------------------------------------------------------
+   *  · 유저 state 는 저장할 때마다 통째로 PUT 됩니다. 다른 기기·탭이 들고 있던
+   *    **오래된 state** 가 나중에 저장되면 그 안에 없던 수령 기록(claimedMails)이
+   *    통째로 사라져, 이미 받은 우편을 다시 받을 수 있었습니다(실제 재수령 사고).
+   *  · 그래서 수령·읽음·알림 기록을 **키 단위 노드**에도 남깁니다. 이 노드는 통째 저장으로
+   *    지워지지 않고, 수령 직전에 서버 원장을 먼저 확인해 이미 받은 우편은 지급하지 않습니다.
+   *  · 로그인하면 원장을 state 로 병합해, 화면의 수령 상태도 즉시 복구됩니다.
+   * ================================================================== */
+  var MAIL_LEDGER_MAP = { claimed: 'claimedMails', read: 'readMails', seen: 'seenMailNotifs' };
+  var mailLedger = { claimed: {}, read: {}, seen: {}, loaded: false, loading: null };
+  function resetMailLedger() { mailLedger = { claimed: {}, read: {}, seen: {}, loaded: false, loading: null }; }
+  /** 서버 원장 스냅샷 → 메모리 원장 + state 병합 (새로 추가된 기록 수를 돌려줍니다) */
+  function mergeMailLedger(raw) {
+    if (!raw || typeof raw !== 'object') return 0;
+    var changed = 0;
+    ensureMailState();
+    Object.keys(MAIL_LEDGER_MAP).forEach(function (kind) {
+      var m = raw[kind];
+      if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+      Object.keys(m).forEach(function (id) {
+        if (!m[id]) return;
+        mailLedger[kind][id] = 1;
+        if (!state[MAIL_LEDGER_MAP[kind]][id]) { state[MAIL_LEDGER_MAP[kind]][id] = true; changed += 1; }
+      });
+    });
+    return changed;
+  }
+  function loadMailLedger(force) {
+    if (!auth.user || !window.GachaFB || !FB.loadMailLedger) return Promise.resolve(mailLedger);
+    if (mailLedger.loaded && !force) return Promise.resolve(mailLedger);
+    if (mailLedger.loading && !force) return mailLedger.loading;
+    var uid = auth.user.id;
+    mailLedger.loading = FB.loadMailLedger(uid).then(function (raw) {
+      mailLedger.loading = null; mailLedger.loaded = true;
+      var changed = mergeMailLedger(raw);
+      if (changed) {
+        saveState({ immediate: true });
+        updateMailBadge();
+        if (currentModal && currentModal.id === 'mail') refreshModal();
+      }
+      return mailLedger;
+    }, function () { mailLedger.loading = null; return mailLedger; });
+    return mailLedger.loading;
+  }
+  /** 원장에 기록 추가 (실패해도 화면·state 는 유지 — 다음 수령 때 서버 확인이 막아 줍니다) */
+  function markMailLedger(kind, ids) {
+    if (!auth.user || !ids || !ids.length || !MAIL_LEDGER_MAP[kind]) return Promise.resolve();
+    var patch = {};
+    ids.forEach(function (id) { if (id) { mailLedger[kind][id] = 1; patch[id] = Date.now(); } });
+    if (!Object.keys(patch).length) return Promise.resolve();
+    if (!window.GachaFB || !FB.patchMailLedger) return Promise.resolve();
+    return FB.patchMailLedger(auth.user.id, kind, patch).catch(function () {});
+  }
+  /** 수령 전 서버 원장 확인 — 이미 받은 우편이면 true (다른 기기 수령 · 기록 유실 후 재수령 방지) */
+  function mailAlreadyClaimedOnServer(id) {
+    if (!auth.user || !window.GachaFB || !FB.loadMailLedgerKey) return Promise.resolve(false);
+    if (mailLedger.claimed[id] || (state.claimedMails && state.claimedMails[id])) return Promise.resolve(!!mailLedger.claimed[id]);
+    return FB.loadMailLedgerKey(auth.user.id, 'claimed', id).then(function (v) {
+      if (!v) return false;
+      mailLedger.claimed[id] = 1;
+      ensureMailState();
+      state.claimedMails[id] = true;
+      return true;
+    }, function () { return false; });
   }
 
   /** 선물 수량 정리 — 0/음수/NaN 은 버림 */
@@ -10572,6 +10714,7 @@
     mailState.view = null;
     mailState.err = '';
     mailState.loading = false;
+    resetMailLedger();
     hideMailNotif();
     updateMailBadge();
   }
@@ -10581,6 +10724,8 @@
     if (!auth.user) return;
     ensureMailState();
     updateMailBadge();
+    /* 🛡️ 수령 원장을 먼저 불러와 state 로 병합 — 기록이 덮어써졌어도 화면이 바로 복구됩니다 */
+    loadMailLedger(true);
     loadMails(true).then(function () {
       scanMailNotifications();
       subscribeMails();
@@ -10597,6 +10742,7 @@
     if (titleOn) { titlePending.mail = true; return; }   // 타이틀 화면에서는 게임 시작 후 알림
     fresh.forEach(function (m) { state.seenMailNotifs[m.id] = true; });
     saveState();
+    markMailLedger('seen', fresh.map(function (m) { return m.id; }));
     updateMailBadge();
     showMailNotif(fresh);
   }
@@ -10766,6 +10912,7 @@
     if (m && !mailIsRead(m)) {
       state.readMails[m.id] = true;
       saveState();
+      markMailLedger('read', [m.id]);
       updateMailBadge();
     }
     refreshMailbox();
@@ -10774,16 +10921,34 @@
   /** 🎁 선물 받기 — 즉시 지급 + Sound + 활동 로그 + saveState({immediate:true}) 로 중복 수령 방지 */
   function claimMail(id) {
     var m = findMail(id);
-    if (!m || !auth.user) return false;
+    if (!m || !auth.user) return Promise.resolve(false);
     ensureMailState();
-    if (mailIsClaimed(m)) { toast('이미 받은 우편이에요.', 'warn'); return false; }
+    if (mailIsClaimed(m)) { toast('이미 받은 우편이에요.', 'warn'); return Promise.resolve(false); }
     if (!mailHasGift(m)) {
       state.readMails[m.id] = true;
       saveState({ immediate: true });
+      markMailLedger('read', [m.id]);
       updateMailBadge();
       refreshMailbox();
-      return false;
+      return Promise.resolve(false);
     }
+    /* 🛡️ 서버 원장 확인 — 기록이 덮어써져 화면상 '미수령'이어도 이미 받은 우편은 지급하지 않습니다 */
+    return mailAlreadyClaimedOnServer(m.id).then(function (already) {
+      if (already) {
+        ensureMailState();
+        state.claimedMails[m.id] = true;
+        state.readMails[m.id] = true;
+        saveState({ immediate: true });
+        updateMailBadge();
+        refreshMailbox();
+        toast('이미 받은 우편이에요 — 수령 기록을 복구했어요. (중복 지급 방지)', 'warn');
+        return false;
+      }
+      return markMailLedger('claimed', [m.id]).then(function () { grantClaimedMail(m); return true; });
+    });
+  }
+  /** 선물 지급 + 수령 기록 저장 (claimMail · claimAllMails 공통) */
+  function grantClaimedMail(m) {
     MAIL_KEYS.forEach(function (k) {
       var n = m.rewards[k] || 0;
       if (!n) return;
@@ -10791,8 +10956,10 @@
       else if (k === 'gems') state.gems = (Number(state.gems) || 0) + n;
       else state[k] = (Number(state[k]) || 0) + n;
     });
+    ensureMailState();
     state.claimedMails[m.id] = true;
     state.readMails[m.id] = true;
+    markMailLedger('read', [m.id]);
     saveState({ immediate: true });
     renderStatus();
     updateMailBadge();
@@ -10804,25 +10971,41 @@
     return true;
   }
 
-  /** 📥 전체 받기 / 모두 읽음 */
+  /** 📥 전체 받기 / 모두 읽음 — 수령 전에 서버 원장을 먼저 확인해 중복 지급을 막습니다 */
   function claimAllMails() {
     if (!auth.user) return;
     ensureMailState();
+    var uid = auth.user.id;
+    var ready = (window.GachaFB && FB.loadMailLedger) ? FB.loadMailLedger(uid).then(function (raw) {
+      mailLedger.loaded = true; mergeMailLedger(raw);
+    }, function () {}) : Promise.resolve();
+    return ready.then(function () { return doClaimAllMails(); });
+  }
+  function doClaimAllMails() {
+    if (!auth.user) return;
+    ensureMailState();
     var got = { tickets: 0, stdTickets: 0, suppTickets: 0, specialTickets: 0, gems: 0, stamina: 0 };
-    var claimed = 0, readOnly = 0;
+    var claimed = 0, readOnly = 0, skipped = 0;
+    var claimedIds = [], readIds = [];
     myMails().forEach(function (m) {
       if (mailHasGift(m)) {
         if (mailIsClaimed(m)) return;
+        if (mailLedger.claimed[m.id]) { skipped += 1; state.claimedMails[m.id] = true; state.readMails[m.id] = true; return; }   // 🛡️ 원장상 이미 수령
         MAIL_KEYS.forEach(function (k) { got[k] += m.rewards[k] || 0; });
         state.claimedMails[m.id] = true;
         state.readMails[m.id] = true;
+        claimedIds.push(m.id); readIds.push(m.id);
         claimed += 1;
       } else if (!mailIsRead(m)) {
+        if (mailLedger.read[m.id]) { state.readMails[m.id] = true; return; }
         state.readMails[m.id] = true;
+        readIds.push(m.id);
         readOnly += 1;
       }
     });
-    if (!claimed && !readOnly) { toast('받을 우편이 없어요.'); return; }
+    if (!claimed && !readOnly && !skipped) { toast('받을 우편이 없어요.'); markMailLedger('read', readIds); return; }
+    markMailLedger('claimed', claimedIds);
+    markMailLedger('read', readIds);
     if (claimed) {
       state.tickets = (Number(state.tickets) || 0) + got.tickets;
       state.stdTickets = (Number(state.stdTickets) || 0) + got.stdTickets;
@@ -10842,6 +11025,7 @@
     var msg = [];
     if (claimed) msg.push('선물 ' + claimed + '통 수령 · ' + mailGiftText(got));
     if (readOnly) msg.push('메시지 ' + readOnly + '통 읽음');
+    if (skipped) msg.push('이미 받은 우편 ' + skipped + '통은 건너뜀');
     toast('📥 ' + msg.join(' · '), 'gold');
     refreshMailbox();
   }
@@ -15589,6 +15773,13 @@
     starlight: function () { return state.starlight || 0; },
     setStarlight: function (n) { state.starlight = Math.max(0, Math.floor(Number(n) || 0)); saveState(); renderStatus(); return state.starlight; },
     openShop: function (tab) { openShop(tab || 'star'); },
+    /* 📬 우편 검증용 — 수령 원장 · 운영 통보 */
+    mailLedger: function () { return JSON.parse(JSON.stringify(mailLedger)); },
+    mailClaim: function (id) { return claimMail(id); },
+    mailClaimAll: function () { return claimAllMails(); },
+    loadMailLedger: function (force) { return loadMailLedger(force !== false); },
+    notices: function () { return JSON.parse(JSON.stringify(sysNotices.list)); },
+    loadNotices: function () { return loadSystemNotices(true); },
     /* ⚙️ 설정 · 🍋 스페셜 BGM 검증용 */
     settings: function () { openSettings(); return true; },
     /* 🔍 UI 검증용 임시 사용자 (메모리에만 — 서버 저장·계정 생성 없음, 네트워크 차단 상태에서만 사용) */
@@ -15911,15 +16102,25 @@
        *   플래그가 남아 BGM 이 계속 0.003(거의 무음)으로 죽어 있는 상태를 막습니다. */
       var pullOpen = false;
       try {
-        pullOpen = (($('#results') && !$('#results').hidden) || ($('#summon') && !$('#summon').hidden) || !!cinemaNow);
+        /* 뽑기 연출 오버레이는 '도약' 화면 것입니다 — 홈으로 나오면 무시합니다(홈 BGM 이 멈지 않게) */
+        pullOpen = (curScreen === 'warp') && (($('#results') && !$('#results').hidden) || ($('#summon') && !$('#summon').hidden) || !!cinemaNow);
       } catch (e) { pullOpen = false; }
       var modalOpen = false;
       try { modalOpen = !!(modalRoot && !modalRoot.hidden); } catch (e) { modalOpen = false; }
+      /* 🧹 지나간 연출·모달의 덕킹 플래그 정리 — 남아 있으면 홈 BGM 이 0.1(거의 뮤음)로 굳습니다 */
+      if (!pullOpen) bgmDuck.pull = false;
+      if (!modalOpen) bgmDuck.modal = false;
       var duck = !!(bgmDuck.modal || bgmDuck.pull || pullOpen || modalOpen);
-      if (titleOn) {
+      /* 🏠 홈 = 메인 화면 — 타이틀에서 홈으로 넘어와도 같은 곡이 끊김 없이 이어집니다.
+       *   (이전에는 홈 진입 순간 타이틀 BGM 을 끄고 '들릴 듯 말 듯'한 도약 앰비언트로 바꿔
+       *    홈이 거의 무음처럼 들렸습니다. 홈은 이제 메인 테마가 계속 흐릅니다.) */
+      var homeBgmOn = titleOn || curScreen === 'home';
+      if (homeBgmOn) {
         window.Sound.mainBgm.stop(1.0);            // 도약 BGM 정지
+        /* 🎧 모달·연출 중이면 작게 시작합니다. (예전에는 'duck'만 걸고 인스턴스가 없으면
+         *   시작을 건너뛰어, 연출이 끝난 뒤에도 BGM 이 영영 뮤음으로 남았습니다.) */
         if (duck) window.Sound.titleBgm.duck(true);
-        else window.Sound.titleBgm.start();        // 타이틀 BGM 크게
+        window.Sound.titleBgm.start();             // 타이틀 = 홈 메인 테마 (재생 중이면 그대로 이어짐)
         return;
       }
       window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
@@ -15928,12 +16129,12 @@
       if (specOn) {
         window.Sound.mainBgm.stop(1.1);
         if (duck) window.Sound.specialBgm.duck(true);
-        else window.Sound.specialBgm.start();
+        window.Sound.specialBgm.start();
         return;
       }
       window.Sound.specialBgm.stop(0.9);
       if (duck) window.Sound.mainBgm.duck(true);
-      else window.Sound.mainBgm.start();           // 도약 BGM 은은하게
+      window.Sound.mainBgm.start();              // 도약 BGM 은은하게 (모달 중이면 더 작게)
     } catch (e) {}
   }
 
@@ -16481,6 +16682,7 @@
         titlePending.mail = false;
         scanMailNotifications();
       }
+      showSystemNotices();
     }, 420);
   }
   function bindTitleScreen() {
@@ -16515,6 +16717,8 @@
     brags = null;
     codesCache = null;
     friendMsg = '';
+    resetMailLedger();
+    sysNotices = { list: [], loaded: false, loading: null, showing: false, timer: null };
     writeSession();
     renderAccount();
     applyRoleUI();
@@ -16527,6 +16731,7 @@
     updateFriendDot();
     ensureMailState();
     startMailsForUser();
+    loadSystemNotices(true);   // 📣 운영 통보(회수·오류 안내) — 있으면 타이틀 뒤에 인앱 팝업으로
     if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
     if (window.NebulaNewContent && window.NebulaNewContent.onUserReady) window.NebulaNewContent.onUserReady();
     if (window.NebulaNewContent && window.NebulaNewContent.loadFlags) {

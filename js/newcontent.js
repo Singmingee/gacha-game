@@ -17,7 +17,7 @@
   var FLAG_META = {
     abyss: { name: '성운의 심연', sub: '격주 리셋 12층 엔드게임 · 별 평가 · 심연 리더보드', ico: function () { return ico('swirl'); } },
     weaknessBreak: { name: '속성 & 약점 격파', sub: '7속성 배지 · 적 약점 · 강인성 게이지 · 약점 격파', ico: function () { return ico('bolt'); } },
-    titlesFrames: { name: '칭호 & 프로필 테두리', sub: '해금형 칭호 10종 · 프로필 아바타 테두리 6종', ico: function () { return ico('medal'); } },
+    titlesFrames: { name: '칭호 & 프로필 테두리', sub: '해금형 칭호 43종 · 상점 칭호·테두리 11종 · 프로필 아바타 테두리', ico: function () { return ico('medal'); } },
     coopAndGift: { name: '번개 품앗이 + 주말 월드 보스', sub: '친구 번개 +5 선물 · 협동 월드 보스 누적 딜', ico: function () { return ico('stamina'); } }
   };
   var FLAGS = { abyss: false, weaknessBreak: false, titlesFrames: false, coopAndGift: false };
@@ -176,7 +176,47 @@
     { id: 'regular', name: '성운의 단골', color: '#66c2ff', desc: '누적 뽑기 300회', check: function (s) { return (s.totalPulls || 0) >= 300; } },
     { id: 'worldbreaker', name: '월드 브레이커', color: '#ff6b6b', desc: '월드 보스 누적 딜 10만 이상', check: function (s) { return worldTotalDamage(s) >= 100000; } },
     { id: 'messenger', name: '번개 메신저', color: '#ffe66d', desc: '친구에게 번개 선물 10회 보내기', check: function (s) { return giftSentTotal(s) >= 10; } },
-    { id: 'starhunter', name: '별의 사냥꾼', color: '#d0a6ff', desc: '심연 총 별 18개 이상', check: function (s) { return abyssTotalStars(s) >= 18; } }
+    { id: 'starhunter', name: '별의 사냥꾼', color: '#d0a6ff', desc: '심연 총 별 18개 이상', check: function (s) { return abyssTotalStars(s) >= 18; } },
+
+    /* ── ✨ v181 — 해금형 칭호 대폭 확장 (뽑기 · 수집 · 전투 · 모험 · 출석 · 경제) ── */
+    { id: 'firststep', name: '첫 도약', color: '#9ee7ff', desc: '누적 뽑기 10회', check: function (s) { return (s.totalPulls || 0) >= 10; } },
+    { id: 'tenspark', name: '십연차 장인', color: '#ffa8dc', desc: '10연차 5회 이상', check: function (s) { return Math.floor((s.totalPulls || 0) / 10) >= 5; } },
+    { id: 'thousand', name: '천 번의 도약', color: '#ffd98a', desc: '누적 뽑기 1,000회', check: function (s) { return (s.totalPulls || 0) >= 1000; } },
+    { id: 'sssp5', name: 'SSS+ 수집가', color: '#ffcf6b', desc: 'SSS+ 5종 보유', check: function (s) { return ssspKinds(s) >= 5; } },
+    { id: 'sssp10', name: '전설 수집가', color: '#ffe9a8', desc: 'SSS+ 10종 보유', check: function (s) { return ssspKinds(s) >= 10; } },
+    { id: 'sss20', name: 'SSS 사냥꾼', color: '#c9a4ff', desc: 'SSS 등급 20회 획득', check: function (s) { return Number((s.gradeCounts || {}).SSS) >= 20; } },
+    { id: 'dexeighty', name: '도감의 절반', color: '#7ff0ff', desc: '서로 다른 카드 80종 보유', check: function (s) { return ownedKinds(s) >= 80; } },
+    { id: 'dexall', name: '완전 도감', color: '#8affc1', desc: '도감 95% 이상 수집', check: function (s) { return ownedKinds(s) >= Math.ceil(poolKindCount() * 0.95); } },
+    { id: 'enhmax', name: '강화의 정점', color: '#ff9f6b', desc: '카드 1장 +10 강화', check: function (s) { return maxInMap(s.enhances) >= 10; } },
+    { id: 'enhmany', name: '강화 장인', color: '#ffc08a', desc: '누적 강화 100회', check: function (s) { return sumInMap(s.enhances) >= 100; } },
+    { id: 'lvmax', name: '레벨 60', color: '#a8ffd6', desc: '카드 1장 Lv.60 달성', check: function (s) { return maxInMap(s.cardLevels) >= 60; } },
+    { id: 'lvmany', name: '육성의 달인', color: '#9fe0ff', desc: '카드 레벨 누적 300', check: function (s) { return sumInMap(s.cardLevels) >= 300; } },
+    { id: 'streak10', name: '십연승', color: '#ffb3b3', desc: '배틀·모험 10연승', check: function (s) { return bestStreak(s) >= 10; } },
+    { id: 'streak30', name: '무패 행진', color: '#ff8f8f', desc: '배틀·모험 30연승', check: function (s) { return bestStreak(s) >= 30; } },
+    { id: 'hardwin', name: '어려움 정복자', color: '#ff7a5c', desc: '어려움 난이도 10승', check: function (s) { return hardWins(s) >= 10; } },
+    { id: 'pvp5', name: '대전의 승자', color: '#ff9ecd', desc: '친구 1:1 대전 5승', check: function (s) { return pvpWins(s) >= 5; } },
+    { id: 'pvpmaster', name: '결투의 지배자', color: '#ff6fb5', desc: '친구 1:1 대전 20승', check: function (s) { return pvpWins(s) >= 20; } },
+    { id: 'attend7', name: '7일 개근', color: '#7de8c0', desc: '연속 출석 7일', check: function (s) { return Number((s.attendance || {}).streak) >= 7; } },
+    { id: 'attend30', name: '한 달 개근', color: '#5ce1b9', desc: '연속 출석 30일', check: function (s) { return Number((s.attendance || {}).streak) >= 30; } },
+    { id: 'att100', name: '성운의 터줏대감', color: '#66e0b0', desc: '누적 출석 100일', check: function (s) { return Number((s.attendance || {}).total) >= 100; } },
+    { id: 'story12', name: '스토리의 독자', color: '#9fb4ff', desc: '스토리 12개 스테이지 클리어', check: function (s) { return storyClearedCount(s) >= 12; } },
+    { id: 'dungeon30', name: '던전 청소부', color: '#b0c4ff', desc: '던전 30회 클리어', check: function (s) { return Number(((s.adventure || {}).stats || {}).dungeonWins) >= 30; } },
+    { id: 'raid20', name: '레이드 사냥꾼', color: '#ffb0d0', desc: '보스 레이드 20회 격파', check: function (s) { return Number(((s.adventure || {}).stats || {}).raidWins) >= 20; } },
+    { id: 'pityvictim', name: '픽뚫 인생', color: '#8f9bb8', desc: '50:50 픽뚫 6회 이상 · 픽업 1회 이하', check: function (s) { var a = s.agg || {}; return Number(a.fiftyAttempts) >= 6 && Number(a.fiftyWins) <= 1; } },
+    { id: 'starlight500', name: '별을 캐는 사람', color: '#ffe066', desc: '찬란한 별빛 500개 보유', check: function (s) { return starlightOf(s) >= 500; } },
+    { id: 'bp40', name: '배틀패스 완주', color: '#ffcf9e', desc: '배틀패스 Lv.40 달성', check: function (s) { return bpLevelOf(s) >= 40; } },
+    { id: 'special10', name: '스페셜 워프', color: '#c48bff', desc: 'Special Warp 10회', check: function (s) { return Number(s.specialTotalPulls) >= 10; } },
+    { id: 'coopking', name: '번개 대장', color: '#9ef0ff', desc: '친구에게 번개 선물 30회', check: function (s) { return giftSentTotal(s) >= 30; } },
+
+    /* ── 🏅 상점 전용 칭호 — 별빛 잔광(✨) 또는 은하옥으로 구매해 해금 ───────── */
+    { id: 'shop_glimmer', name: '반짝이는 존재', color: '#9fe8ff', desc: '상점 구매 · ✨ 800', shop: { cur: 'embers', price: 800 }, check: function (s) { return shopOwned(s, 'shop_glimmer'); } },
+    { id: 'shop_trader', name: '성운의 상인', color: '#ffd98a', desc: '상점 구매 · ✨ 1,800', shop: { cur: 'embers', price: 1800 }, check: function (s) { return shopOwned(s, 'shop_trader'); } },
+    { id: 'shop_aurora', name: '오로라 수집가', color: '#7ff0ff', desc: '상점 구매 · ✨ 3,200', shop: { cur: 'embers', price: 3200 }, check: function (s) { return shopOwned(s, 'shop_aurora'); } },
+    { id: 'shop_moonlit', name: '달빛의 계승자', color: '#cbb8ff', desc: '상점 구매 · ✨ 5,000', shop: { cur: 'embers', price: 5000 }, check: function (s) { return shopOwned(s, 'shop_moonlit'); } },
+    { id: 'shop_luxe', name: '하이퍼 럭스', color: '#ffa8e8', desc: '상점 구매 · 은하옥 3,000', shop: { cur: 'gems', price: 3000 }, check: function (s) { return shopOwned(s, 'shop_luxe'); } },
+    { id: 'shop_eternal', name: '영원의 계약자', color: '#8fd4ff', desc: '상점 구매 · 은하옥 6,000', shop: { cur: 'gems', price: 6000 }, check: function (s) { return shopOwned(s, 'shop_eternal'); } },
+    { id: 'shop_crown', name: '황금 왕관의 주인', color: '#ffd166', desc: '상점 구매 · 은하옥 9,000', shop: { cur: 'gems', price: 9000 }, check: function (s) { return shopOwned(s, 'shop_crown'); } },
+    { id: 'shop_void', name: '심연의 목격자', color: '#b48cff', desc: '상점 구매 · 은하옥 12,000', shop: { cur: 'gems', price: 12000 }, check: function (s) { return shopOwned(s, 'shop_void'); } }
   ];
   var FRAMES = [
     { id: '',       name: '기본 테두리', cls: '', desc: '기본 프로필 아바타' },
@@ -184,8 +224,38 @@
     { id: 'abyss',  name: '심연의 오라', cls: 'nc-frame-abyss', color: '#b48cff', desc: '심연 6층 클리어', check: function (s) { return abyssClearedFloor(s, 6); } },
     { id: 'prism',  name: '별빛 프리즘', cls: 'nc-frame-prism', color: '#7ff0ff', desc: 'SSS+ 3종 보유', check: function (s) { return ssspKinds(s) >= 3; } },
     { id: 'flame',  name: '화염의 링', cls: 'nc-frame-flame', color: '#ff8f6f', desc: '월드 보스 누적 딜 1만 이상', check: function (s) { return worldTotalDamage(s) >= 10000; } },
-    { id: 'coop',   name: '협동의 인연', cls: 'nc-frame-coop', color: '#6cf2a4', desc: '번개 선물 5회 보내기', check: function (s) { return giftSentTotal(s) >= 5; } }
+    { id: 'coop',   name: '협동의 인연', cls: 'nc-frame-coop', color: '#6cf2a4', desc: '번개 선물 5회 보내기', check: function (s) { return giftSentTotal(s) >= 5; } },
+
+    /* ── 🏅 상점 전용 테두리 ───────────────────────────────────────────── */
+    { id: 'shop_aura',  name: '오로라 링', cls: 'nc-frame-shop-aurora', color: '#7ff0ff', desc: '상점 구매 · ✨ 3,000', shop: { cur: 'embers', price: 3000 }, check: function (s) { return shopOwned(s, 'shop_aura'); } },
+    { id: 'shop_royal', name: '황금 왕관', cls: 'nc-frame-shop-royal', color: '#ffd166', desc: '상점 구매 · 은하옥 4,500', shop: { cur: 'gems', price: 4500 }, check: function (s) { return shopOwned(s, 'shop_royal'); } },
+    { id: 'shop_voidring', name: '심연의 눈', cls: 'nc-frame-shop-void', color: '#b48cff', desc: '상점 구매 · 은하옥 8,000', shop: { cur: 'gems', price: 8000 }, check: function (s) { return shopOwned(s, 'shop_voidring'); } }
   ];
+  /* 상점에서 산 칭호 · 테두리 보관 — { id: 구매시각 } */
+  function shopOwned(s, id) {
+    if (!id) return false;
+    s = s || (BR() && BR().state) || {};
+    return !!((s.unlockedTitles && s.unlockedTitles[id]) || (s.unlockedFrames && s.unlockedFrames[id]));
+  }
+  function maxInMap(o) { var m = 0; Object.keys(o || {}).forEach(function (k) { var v = Number(o[k]) || 0; if (v > m) m = v; }); return m; }
+  function sumInMap(o) { var n = 0; Object.keys(o || {}).forEach(function (k) { n += Number(o[k]) || 0; }); return n; }
+  function poolKindCount() {
+    try { return poolCardsForBalance().filter(function (c) { return c && !c.deleted; }).length || 101; } catch (e) { return 101; }
+  }
+  function pvpWins(s) {
+    var n = 0, m = (s && s.pvpClaimed) || {};
+    Object.keys(m).forEach(function (k) { if (m[k] && m[k].win) n += 1; });
+    return n;
+  }
+  function hardWins(s) {
+    var m = (s && s.battleStats && s.battleStats.byMode) || {}, n = 0;
+    Object.keys(m).forEach(function (k) { if (String(k).indexOf('어려움') >= 0) n += Number(m[k]) || 0; });
+    return n;
+  }
+  function bestStreak(s) { return Math.max(0, Math.floor(Number(s && s.battleStats && s.battleStats.bestStreak) || 0)); }
+  function storyClearedCount(s) { return Object.keys((s && s.adventure && s.adventure.storyCleared) || {}).length; }
+  function starlightOf(s) { return Number(s && s.starlight) || 0; }
+  function bpLevelOf(s) { var xp = Number(s && s.battlePass && s.battlePass.xp) || 0; return Math.min(40, Math.floor(xp / 120) + 1); }
   function hasTenPullDoubleSssp(s) {
     var hist = Array.isArray(s.history) ? s.history : [];
     var groups = {};
@@ -276,6 +346,103 @@
       var t = titleById(d.title);
       if (t) nick.insertAdjacentHTML('beforeend', ' ' + titleBadgeById(t.id));
     }
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🏅 칭호 · 테두리 상점 — 별빛 잔광 / 은하옥으로 구매해 영구 해금
+   * --------------------------------------------------------------------
+   *  · 상점 상품은 TITLES/FRAMES 안의 shop:{cur,price} 항목에서 자동으로 모입니다.
+   *  · 구매하면 state.unlockedTitles / state.unlockedFrames 에 기록되고, 프로필 편집에서
+   *    바로 장착 → 리더보드 · 자랑 피드 · 친구 1:1 대전에 그대로 표시됩니다.
+   *  · titlesFrames 플래그가 꺼진 일반 유저에게는 이 탭/섹션 자체가 보이지 않습니다.
+   * ==================================================================== */
+  function shopProducts() {
+    var out = [];
+    TITLES.forEach(function (t) {
+      if (!t.shop) return;
+      out.push({ kind: 'title', id: t.id, name: t.name, color: t.color, cur: t.shop.cur, price: t.shop.price });
+    });
+    FRAMES.forEach(function (f) {
+      if (!f.shop) return;
+      out.push({ kind: 'frame', id: f.id, name: f.name, color: f.color, cls: f.cls, cur: f.shop.cur, price: f.shop.price });
+    });
+    return out;
+  }
+  function curLabel(cur) { return cur === 'gems' ? '<i class="jade" aria-hidden="true"></i> 은하옥' : ico('sparkle') + ' 별빛 잔광'; }
+  function buyTitleShopItem(kind, id) {
+    if (!isEnabled('titlesFrames')) return { error: '기능이 꺼져 있어요' };
+    var br = BR(), s = br && br.state;
+    if (!s) return { error: '상태를 읽지 못했어요' };
+    var item = (kind === 'title') ? titleById(id) : ((kind === 'frame') ? frameById(id) : null);
+    if (!item || !item.shop) return { error: '상품을 찾지 못했어요' };
+    if (shopOwned(s, id)) { if (br.toast) br.toast('이미 보유한 상품이에요.', 'warn'); return { error: 'owned' }; }
+    var cur = item.shop.cur, price = item.shop.price;
+    var have = cur === 'gems' ? (Number(s.gems) || 0) : (Number(s.embers) || 0);
+    if (have < price) {
+      if (br.toast) br.toast((cur === 'gems' ? '은하옥' : '별빛 잔광') + '이 부족해요. (필요 ' + fmt(price) + ' · 보유 ' + fmt(have) + ')', 'warn');
+      return { error: 'insufficient' };
+    }
+    if (cur === 'gems') { if (br.addGems) br.addGems(-price); else s.gems = Math.max(0, have - price); }
+    else s.embers = Math.max(0, have - price);
+    var key = (kind === 'title') ? 'unlockedTitles' : 'unlockedFrames';
+    if (!s[key] || typeof s[key] !== 'object' || Array.isArray(s[key])) s[key] = {};
+    s[key][id] = Date.now();
+    if (br.saveState) br.saveState({ immediate: true });
+    if (br.logActivity) br.logActivity('shop', '🏅 칭호 상점 — ' + item.name + (kind === 'title' ? ' 칭호' : ' 테두리') + ' 해금 (' + (cur === 'gems' ? '은하옥' : '별빛 잔광') + ' -' + fmt(price) + ')',
+      { item: item.name, shopKind: kind, currency: cur, price: price });
+    if (br.toast) br.toast('🏅 ' + item.name + ' 해금! 프로필 편집에서 장착할 수 있어요.', 'gold');
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
+    return { ok: true, item: item };
+  }
+  /** 상점 탭 — 내 보유 재화 · 상품 목록 · 구매 버튼 */
+  function renderTitleShop(body, refresh) {
+    if (!body) return;
+    if (!isEnabled('titlesFrames')) { body.innerHTML = '<p class="empty-note">지금은 이 상점을 사용할 수 없어요.</p>'; return; }
+    var br = BR(), s = (br && br.state) || {};
+    var prof = (s.profile || {});
+    var embers = Number(s.embers) || 0, gems = Number(s.gems) || 0;
+    var list = shopProducts();
+    function rowHtml(it) {
+      var owned = shopOwned(s, it.id);
+      var equipped = (it.kind === 'title' ? prof.title : prof.frame) === it.id;
+      var have = it.cur === 'gems' ? gems : embers;
+      var can = !owned && have >= it.price;
+      var ic = (it.kind === 'frame')
+        ? '<span class="nc-ts-ring ' + (it.cls || '') + '" style="--fc:' + (it.color || '#8fa2d8') + '"></span>'
+        : '<span style="display:inline-flex;width:20px;height:20px;color:' + (it.color || '#ffd166') + '">' + ico('medal') + '</span>';
+      return '<div class="shop-row nc-ts-row' + (owned ? ' is-owned' : '') + '" style="--fc:' + (it.color || '#8fa2d8') + '">' +
+        '<span class="sr-ic">' + ic + '</span>' +
+        '<span class="sr-tx"><b>' + esc(it.name) + ' <span class="nc-ts-badge' + (owned ? ' on' : '') + '">' + (equipped ? '장착 중' : (owned ? '보유' : '미보유')) + '</span></b>' +
+          '<i>' + (it.kind === 'title' ? '칭호' : '프로필 테두리') + ' · 구매 후 영구 보유</i></span>' +
+        '<span class="sr-price">' + curLabel(it.cur) + ' ' + fmt(it.price) + '</span>' +
+        '<button class="solid-btn sm" type="button" data-ntbuy="' + it.kind + ':' + esc(it.id) + '"' + (can ? '' : ' disabled') + '>' + (owned ? '보유 중' : '구매') + '</button>' +
+      '</div>';
+    }
+    var emberRows = list.filter(function (x) { return x.cur === 'embers'; }).map(rowHtml).join('');
+    var gemRows = list.filter(function (x) { return x.cur === 'gems'; }).map(rowHtml).join('');
+    var ownedCount = list.filter(function (x) { return shopOwned(s, x.id); }).length;
+    body.innerHTML =
+      '<div class="nc-tshop">' +
+        '<div class="nc-ts-head">' +
+          '<b>' + ico('medal') + ' 칭호 · 테두리 상점</b>' +
+          '<span class="nc-ts-sum">' + ico('sparkle') + ' <b>' + fmt(embers) + '</b> · <i class="jade" aria-hidden="true"></i> <b>' + fmt(gems) + '</b> · 보유 <b>' + ownedCount + '</b>/' + list.length + '</span>' +
+        '</div>' +
+        '<p class="nc-ts-note">' + ico('bulb') + ' 한 번 구매하면 영구 보유 — <b>내 프로필 편집</b>에서 장착하면 리더보드 · 자랑 피드 · 친구 1:1 대전에 바로 표시돼요.</p>' +
+        '<p class="nc-ts-sub">' + ico('sparkle') + ' 별빛 잔광 상품</p>' +
+        emberRows +
+        '<p class="nc-ts-sub"><i class="jade" aria-hidden="true"></i> 은하옥 상품</p>' +
+        gemRows +
+        '<p class="shop-foot">상점 칭호 · 테두리는 계정에 저장되며, 관리자가 기능을 공개하면 모든 유저가 같은 상품을 살 수 있어요.</p>' +
+      '</div>';
+    body.querySelectorAll('[data-ntbuy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var raw = b.getAttribute('data-ntbuy') || '';
+        var i = raw.indexOf(':');
+        if (i < 0) return;
+        var r = buyTitleShopItem(raw.slice(0, i), raw.slice(i + 1));
+        if (r && r.ok && refresh) refresh();
+      });
+    });
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -953,17 +1120,17 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '180';
+  var UPDATE_VER = '181';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-17',
-    title: '타이틀 · 홈 화면 새 단장',
-    sub: '시작 화면을 더 화려하게, 홈 메뉴는 여백 없이 깔끔하게 — 글자와 버튼도 한결 선명해졌어요.',
+    title: '메인 3종 강조 · 홈 BGM · 우편 수정',
+    sub: '도약 · 모험 · 돈 벌기가 한눈에 들어오고, 홈에서도 배경음악이 이어집니다.',
     items: [
-      { ico: 'sparkle', title: '시작 화면이 더 화려해졌어요', text: '보라 · 청록 · 금빛 빛줄기가 흐르고, 이중 궤도 링과 빛의 구체 · 십자 반짝이 별 · 유성 꼬리가 살아났어요. 픽업 카드는 둥실 떠오르며 홀로그램 빛이 지나가고, 시작 버튼에는 빛이 흘러요.' },
-      { ico: 'warp', title: '홈 메뉴가 깔끔해졌어요', text: '메뉴 카드가 내용 높이에 딱 맞게 줄어들어 카드 안팎의 빈 여백이 사라졌어요. 커뮤니티는 한 줄 전체로 넓게 펼쳐져 읽기 편합니다.' },
-      { ico: 'medal', title: '버튼 · 카드 · 창이 한결 정돈됐어요', text: '재화 바 · 버튼 · 목록 카드 · 팝업 창의 테두리와 색을 하나로 맞추고 글자 대비를 높였어요. 어두운 화면에서도 제목 · 보조 설명 · 아이콘이 또렷하게 읽힙니다.' },
-      { ico: 'clipboard', title: '업데이트 안내가 홈에서 떠요', text: '업데이트 안내 팝업이 시작 화면 위에 겹치지 않고, 홈에 들어온 뒤 한 번만 뜹니다.' },
+      { ico: 'fire', title: '메인 3종이 눈에 띄게', text: '도약 · 모험 · 돈 벌기 카드에 각자의 오로라 빛과 흐르는 발광 테두리, 메인 배지를 넣어 보조 메뉴와 확실히 구분했어요.' },
+      { ico: 'music', title: '홈에서도 배경음악이 이어져요', text: '시작 화면에서 홈으로 들어와도 배경음악이 끊기지 않고 그대로 흐릅니다. 설정의 배경음 볼륨 · 음소거도 그대로 동작해요.' },
+      { ico: 'mailbox', title: '우편 수령 기록이 사라지지 않아요', text: '수령 기록을 계정 저장과 별도로 한 번 더 보관해, 새로고침 · 기기 변경 후에도 이미 받은 우편이 다시 열리지 않습니다.' },
+      { ico: 'medal', flag: 'titlesFrames', title: '칭호 38종 + 칭호 상점', text: '뽑기 · 수집 · 전투 · 모험 · 출석까지 조건을 달성하면 칭호가 열려요. 상점의 「칭호 · 테두리」 탭에서 별빛 잔광 · 은하옥으로 전용 칭호와 테두리도 살 수 있습니다.' },
       { ico: 'sparkle', flag: 'weaknessBreak', title: '모든 카드에 7속성', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 — 도감 · 파티 편성 · 전투 카드와 우측 하단 HUD 에 속성 배지가 표시됩니다.' },
       { ico: 'shield', flag: 'weaknessBreak', title: '강인성 게이지가 확실히 보이게', text: '적의 약점 속성 배지와 강인성 게이지를 크게 키우고 「강인성 45 / 45」 수치를 붙였어요. 어두운 배경에서도 한눈에 읽힙니다.' },
       { ico: 'bolt', flag: 'weaknessBreak', title: '약점 일치 = 약점 공략!', text: '조준한 적의 약점이 지금 행동하는 내 카드 속성과 같으면, 적 카드와 강타 · 고유 스킬 버튼이 깜빡이며 「약점 공략!」 으로 알려줍니다.' },
@@ -1543,6 +1710,7 @@
     weaknessesFor: weaknessesFor,
     TITLES: TITLES, FRAMES: FRAMES, titleById: titleById, frameById: frameById, titleUnlocked: titleUnlocked, frameUnlocked: frameUnlocked,
     titleBadgeById: titleBadgeById, frameClass: frameClass,
+    renderTitleShop: renderTitleShop, buyTitleShopItem: buyTitleShopItem, shopProducts: shopProducts, shopOwned: shopOwned,
     profilePickerHtml: profilePickerHtml, bindProfilePicker: bindProfilePicker, applyProfilePreview: applyProfilePreview,
     abyssSeason: abyssSeason, abyssHtml: abyssHtml, bindAdventure: bindAdventure, stopAdvTimers: stopAdvTimers, abyssFloorDef: abyssFloorDef,
     worldSeason: worldSeason, worldBossHtml: worldBossHtml,
