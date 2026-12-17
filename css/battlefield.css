@@ -17,32 +17,47 @@
 .modal.is-battle .modal-head { padding: 6px 14px; }
 .modal.is-battle .modal-head h2 { font-size: 13px; }
 .modal.is-battle .close-btn { width: 28px; height: 28px; font-size: 12px; }
-.modal.is-battle .modal-body { padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.modal.is-battle .modal-head { flex: 0 0 auto; }
+.modal.is-battle .modal-body {
+  padding: 0; overflow: hidden; min-height: 0;
+  flex: 1 1 0; display: flex; flex-direction: column;
+}
 /* 전투 화면은 모달 본문 전체를 차지합니다 — 배틀·모험 모달의 패널(#earnPanel · #advPanel)과
-   친구 대전(.pkb) 모두 같은 규칙으로 늘어납니다. */
+   친구 대전(.pkb) 모두 같은 규칙으로 늘어납니다.
+   ⚠️ flex-basis 0 — 내용 높이 때문에 아레나가 커져 하단 대사창·버튼이 잘리는 일을 막습니다. */
 .modal.is-battle .modal-body > #earnPanel,
-.modal.is-battle .modal-body > #advPanel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.modal.is-battle .modal-body > .pkb { flex: 1 1 auto; min-height: 0; }
+.modal.is-battle .modal-body > #advPanel {
+  flex: 1 1 0; min-height: 0; height: 100%; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.modal.is-battle .modal-body > .pkb { flex: 1 1 0; min-height: 0; height: 100%; }
 .modal.is-battle .modal-body > .earn-tabs { display: none; }   /* 전투 중에는 탭 바를 숨겨 무대를 넓게 */
 .modal.is-battle .modal-body > .sub-h,
 .modal.is-battle .modal-body > p { flex: 0 0 auto; }
+/* 어떤 경우에도 하단 커맨드 독(대사창 + 2×2 패드)은 줄어들지 않게 */
+.pkb-footer { flex: 0 0 auto; }
+.pkb-party { flex: 0 0 auto; }
 
 /* ── 루트 그리드 ────────────────────────────────────────────────────────── */
 .pkb {
   --hp-hi: #5ef0a8;
   --hp-mid: #ffd166;
   --hp-low: #ff5a6e;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  /* 🧱 세로 flex — 무대만 늘어나고 하단 대사창·2×2 패드는 절대 잘리지 않습니다 */
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  flex: 1 1 auto;
+  max-height: 100%;
+  flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
   background: radial-gradient(120% 90% at 50% -10%, #131c3a 0%, #080b16 72%);
   color: var(--text);
 }
 
 /* ── 상단 바: 페이즈 · 라운드 · 보상 · AUTO · 나가기 ─────────────────────── */
 .pkb-bar {
+  flex: 0 0 auto;
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   padding: 6px 10px;
   border-bottom: 1px solid rgba(122, 148, 230, .16);
@@ -98,6 +113,7 @@
 /* ── 무대 ───────────────────────────────────────────────────────────────── */
 .pkb-stage {
   position: relative; min-height: 0; overflow: hidden;
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
