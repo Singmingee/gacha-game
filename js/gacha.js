@@ -1031,7 +1031,22 @@
   }
 
   function supporters() { return SUPPORTERS; }
-  function supporterById(id) { return (id && SUPP_BY_ID[id]) ? SUPP_BY_ID[id] : null; }
+  /* 🌟 스페셜 파트너 — /gacha/specialPartners (별 등급) · 장착은 일반 파트너와 같은 슬롯 */
+  var SPECIAL_SUPP = [];
+  var SPECIAL_SUPP_BY_ID = {};
+  function setSpecialPartners(list) {
+    SPECIAL_SUPP = Array.isArray(list) ? list.slice() : [];
+    SPECIAL_SUPP_BY_ID = {};
+    SPECIAL_SUPP.forEach(function (p) { if (p && p.id) SPECIAL_SUPP_BY_ID[p.id] = p; });
+    if (global.GachaEngine) global.GachaEngine.SPECIAL_SUPP = SPECIAL_SUPP;
+    return SPECIAL_SUPP;
+  }
+  function supporterById(id) {
+    if (!id) return null;
+    if (SUPP_BY_ID[id]) return SUPP_BY_ID[id];
+    return SPECIAL_SUPP_BY_ID[id] || null;
+  }
+  function specialPartners() { return SPECIAL_SUPP; }
   /** 등록된 파트너가 1개 이상이면 도약 배너 잠금 해제 */
   function supportersOpen() { return SUPPORTERS.length > 0; }
 
@@ -1289,7 +1304,7 @@
   var SUPPORTER_EQUIP_MIN = 'S';
   function canEquipSupporterOn(card) {
     if (!card) return false;
-    return ORDER.indexOf(card.grade) >= ORDER.indexOf(SUPPORTER_EQUIP_MIN);
+    return gradeRank(card.grade) >= gradeRank(SUPPORTER_EQUIP_MIN);   // 🌟 별 등급 카드도 장착 가능
   }
 
   global.GachaEngine = {
@@ -1325,6 +1340,8 @@
     pullMany: pullMany,
     /* 🌠 파트너(광추) */
     setSupporters: setSupporters,
+    setSpecialPartners: setSpecialPartners,
+    specialPartners: specialPartners,
     supporters: supporters,
     supporterById: supporterById,
     supportersOpen: supportersOpen,

@@ -9817,7 +9817,7 @@
   }
   function renderSupporterBox(body) {
     var ids = supOwnedIds();
-    var list = E.supporters ? E.supporters() : [];
+    var list = (E.supporters ? E.supporters() : []).concat(E.specialPartners ? E.specialPartners() : []);
     var head = '<div class="sb-head">' +
         '<p class="sb-sum">보유 <b>' + fmt(ids.length) + '</b>종 · 장착 <b>' + fmt(supEquippedCardsTotal()) + '</b>장 · ' +
         '등록 <b>' + fmt(list.length) + '</b>종 <span class="sb-ticket">' + ico('ticket') + ' ' + fmt(state.tickets) + '</span></p>' +
@@ -14141,6 +14141,7 @@
     if (SPE) {
       SPE.setPartners(specialPartnersMap);
       SPE.setPartnerPickup(specialPartnerPickupId);
+      if (E.setSpecialPartners) E.setSpecialPartners(SPE.partners());   // 카드 장착 슬롯 연결
     }
     renderBanner();
     renderStatus();
