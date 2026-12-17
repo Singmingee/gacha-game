@@ -498,3 +498,6 @@
   .sv-item .sv-art { width: 64px; height: 80px; }
   .sv-item .sv-acts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ⚡ 번개 에너지(스태미나) 전용 아이콘 — 골드 번개 + 스파크 */
+.ni-stamina { color: #ffd84d; }

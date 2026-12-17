@@ -44,6 +44,81 @@
     return nowDate(t);
   }
 
+  /* ── ⚡ 번개 에너지(스태미나) — 카드 배틀 제한 · 10분당 +1 자동 충전 (자동 상한 100 · 보상 최대 300) ── */
+  var STAMINA_MAX = (CFG.staminaMax != null ? CFG.staminaMax : 100);
+  var STAMINA_CAP = (CFG.staminaCap != null ? CFG.staminaCap : 300);
+  var STAMINA_INTERVAL = CFG.staminaIntervalMs || 600000;
+  var STAMINA_COST = CFG.staminaCost || { easy: 2, normal: 3, hard: 4 };
+
+  function staminaNum() { return Math.max(0, Math.floor(Number(state && state.stamina) || 0)); }
+  function staminaLabel() { return fmt(staminaNum()) + '/' + STAMINA_MAX; }
+  function staminaClock(ms) {
+    var t = Math.max(0, Math.ceil(ms / 1000));
+    return two(Math.floor(t / 60)) + ':' + two(t % 60);
+  }
+  function staminaTimerText(now) {
+    if (staminaNum() >= STAMINA_MAX) return '충전 정지(최대)';
+    return staminaClock(E.staminaNextMs(state, now)) + ' 후 +1';
+  }
+  /** ⏱ 자동 충전 정산 — 온라인 1초 타이머 · 로그인 · 전투 시작 전 공용. 실제로 채워진 개수 반환 */
+  function syncStamina(now, opts) {
+    if (!state) return 0;
+    now = (now == null) ? Date.now() : now;
+    var gained = E.staminaTick(state, now);
+    if (gained > 0 && auth.user && !(opts && opts.noSave)) saveState();
+    return gained;
+  }
+  /** 🎁 번개 에너지 지급 — 100 이상이어도 최대 300 까지 적립 (예: 123/100). 실제로 더해진 개수 반환 */
+  function grantStamina(n, opts) {
+    if (!state) return 0;
+    var got = E.staminaGain(state, n, Date.now());
+    if (got > 0 && auth.user && !(opts && opts.noSave)) saveState({ immediate: !!(opts && opts.immediate) });
+    return got;
+  }
+  /** ⚔️ 카드 배틀 진입 시 소모 — 부족하면 안내만 하고 false */
+  function spendStamina(cost, silent) {
+    if (!state) return false;
+    cost = Math.max(0, Math.floor(Number(cost) || 0));
+    syncStamina();
+    var cur = staminaNum();
+    if (cur < cost) {
+      if (!silent) toast(ico('stamina') + ' 번개 에너지가 부족해요 — 필요 ' + cost + '개 · 보유 ' + cur + '/' + STAMINA_MAX + ' (10분마다 1씩 자동 충전)', 'warn');
+      updateStaminaUI();
+      return false;
+    }
+    if (!E.staminaSpend(state, cost, Date.now())) { updateStaminaUI(); return false; }
+    if (auth.user) saveState({ immediate: true });
+    renderStatus();
+    return true;
+  }
+  /** 화면 곳곳의 번개 에너지 표시(현재/100 · 남은 시간 · 부족 표시)를 한 번에 갱신 */
+  function updateStaminaUI(now) {
+    now = (now == null) ? Date.now() : now;
+    var cur = staminaNum();
+    var num = fmt(cur) + '/' + STAMINA_MAX;
+    var timer = staminaTimerText(now);
+    var full = cur >= STAMINA_MAX;
+    $$('[data-stamina-cur]').forEach(function (el) { el.textContent = num; });
+    $$('[data-stamina-timer]').forEach(function (el) { el.textContent = timer; });
+    $$('[data-stamina-bar]').forEach(function (el) {
+      el.classList.toggle('is-full', full);
+      el.classList.toggle('is-stopped', full);
+    });
+    $$('[data-stamina-cost]').forEach(function (el) {
+      var need = Number(el.getAttribute('data-stamina-cost')) || 0;
+      el.classList.toggle('is-short', cur < need);
+    });
+    var pill = $('#pillStamina'); if (pill) pill.classList.toggle('is-full', full);
+    var hpill = $('#hPillStamina'); if (hpill) hpill.classList.toggle('is-full', full);
+  }
+  function staminaOnlineTick() {
+    if (!auth.user || !state) return;
+    var now = Date.now();
+    var gained = E.staminaTick(state, now);
+    if (gained > 0) saveState();
+    updateStaminaUI(now);
+  }
+
   /* ── 저장소 · 계정 세션 ──────────────────────────────────────────────── */
   var FB = window.GachaFB;
   var SESS_KEY = 'nebulaGacha.session.v2';
@@ -540,6 +615,11 @@
     if (document.hidden || document.body.classList.contains('modal-open')) return;
     renderBannerTimer();
   }, 1000);
+  /* ⚡ 번개 에너지 — 1초마다 자동 충전 정산 + 남은 시간/보유 표시 갱신 (모달이 열려 있어도 동작) */
+  setInterval(staminaOnlineTick, 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') staminaOnlineTick();
+  });
 
   /** 화면에서 실제로 선택된 배너 탭 (aria-selected) — 변수와 화면이 어긋나도 화면을 기준으로 판단 */
   function selectedBannerDom() {
@@ -908,6 +988,7 @@
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
     var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
     syncHomeMoney();
+    updateStaminaUI();
     updateAttDot();
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
@@ -2973,13 +3054,13 @@
     { id: 'pull10',   grp: '뽑기', ic: ico('coupon'), name: '10뽑 달성',      desc: '누적 10뽑 진행', goal: 10, gems: 20, key: 'pulls' },
     { id: 'pull30',   grp: '뽑기', ic: ico('page'), name: '30뽑 달성',      desc: '누적 30뽑 진행', goal: 30, gems: 25, key: 'pulls' },
     { id: 'pull50',   grp: '뽑기', ic: ico('scroll'), name: '50뽑 돌파',      desc: '누적 50뽑 진행', goal: 50, gems: 40, key: 'pulls' },
-    { id: 'pull100',  grp: '뽑기', ic: ico('book'), name: '100뽑 돌파',     desc: '누적 100뽑 진행', goal: 100, gems: 50, key: 'pulls' },
+    { id: 'pull100',  grp: '뽑기', ic: ico('book'), name: '100뽑 돌파',     desc: '누적 100뽑 진행', goal: 100, gems: 50, stamina: 5, key: 'pulls' },
     { id: 'pull160',  grp: '뽑기', ic: ico('book'), name: '160뽑 돌파',     desc: '누적 160뽑 진행 (천장 한 번분)', goal: 160, gems: 60, key: 'pulls' },
     { id: 'pull300',  grp: '뽑기', ic: ico('book'), name: '300뽑 돌파',     desc: '누적 300뽑 진행', goal: 300, gems: 70, key: 'pulls' },
     { id: 'pull500',  grp: '뽑기', ic: ico('book'), name: '500뽑 돌파',     desc: '누적 500뽑 진행', goal: 500, gems: 80, key: 'pulls' },
     { id: 'sssp1',    grp: '뽑기', ic: ico('sparkle'), name: '첫 SSS+',        desc: 'SSS+ 카드 1장 획득', goal: 1, gems: 60, key: 'sssPlus' },
     { id: 'sssp3',    grp: '뽑기', ic: ico('brightstar'), name: 'SSS+ 3장',       desc: 'SSS+ 카드를 누적 3장 획득', goal: 3, gems: 80, key: 'sssPlus' },
-    { id: 'bityk1',   grp: '뽑기', ic: ico('fire'), name: '비틱 달성',      desc: '비틱(15뽑 이내 SSS+ · 10연차 SSS+ 2장) 기록 세우기', goal: 1, gems: 80, key: 'bityk' },
+    { id: 'bityk1',   grp: '뽑기', ic: ico('fire'), name: '비틱 달성',      desc: '비틱(15뽑 이내 SSS+ · 10연차 SSS+ 2장) 기록 세우기', goal: 1, gems: 80, stamina: 10, key: 'bityk' },
 
     /* ── 수집 · 성장 (20) ─────────────────────────────────────── */
     { id: 'col10',    grp: '수집·성장', ic: ico('book'), name: '도감 10종',   desc: '서로 다른 카드 10종 모으기', goal: 10, gems: 20, key: 'collection' },
@@ -3006,17 +3087,19 @@
     /* ── 돈 벌기 (15) ─────────────────────────────────────────── */
     { id: 'battleEasy',   grp: '돈 벌기', ic: ico('sword'), name: '배틀 · 쉬움 승리', desc: ico('sword') + ' 카드 배틀 ' + ico('sprout') + ' 쉬움에서 1승', goal: 1, gems: 30, key: 'battleEasyWins' },
     { id: 'battleNormal', grp: '돈 벌기', ic: ico('sword'), name: '배틀 · 보통 승리', desc: ico('sword') + ' 카드 배틀 ' + ico('fire') + ' 보통에서 1승', goal: 1, gems: 40, key: 'battleNormalWins' },
-    { id: 'battleHard',   grp: '돈 벌기', ic: ico('trophy'), name: '배틀 · 어려움 승리', desc: ico('sword') + ' 카드 배틀 ' + ico('bolt') + ' 어려움에서 1승', goal: 1, gems: 100, key: 'battleHardWins' },
+    { id: 'battleHard',   grp: '돈 벌기', ic: ico('trophy'), name: '배틀 · 어려움 승리', desc: ico('sword') + ' 카드 배틀 ' + ico('bolt') + ' 어려움에서 1승', goal: 1, gems: 100, stamina: 15, key: 'battleHardWins' },
     { id: 'battle1',      grp: '돈 벌기', ic: ico('sword'), name: '카드 배틀 첫 승', desc: ico('sword') + ' 카드 배틀에서 1승', goal: 1, gems: 30, key: 'battleWins' },
-    { id: 'battle5',      grp: '돈 벌기', ic: ico('pass'), name: '배틀 5승',        desc: ico('sword') + ' 카드 배틀 누적 5승', goal: 5, gems: 50, key: 'battleWins' },
+    { id: 'battle5',      grp: '돈 벌기', ic: ico('pass'), name: '배틀 5승',        desc: ico('sword') + ' 카드 배틀 누적 5승', goal: 5, gems: 50, stamina: 5, key: 'battleWins' },
+    { id: 'battle10',     grp: '돈 벌기', ic: ico('stamina'), name: '배틀 10승',   desc: ico('sword') + ' 카드 배틀 누적 10승', goal: 10, gems: 60, stamina: 20, key: 'battleWins' },
+    { id: 'battle25',     grp: '돈 벌기', ic: ico('stamina'), name: '배틀 25승',   desc: ico('sword') + ' 카드 배틀 누적 25승', goal: 25, gems: 80, stamina: 30, key: 'battleWins' },
     { id: 'skillWin1',    grp: '돈 벌기', ic: ico('swirl'), name: '고유 스킬로 승리', desc: ico('swirl') + ' 카드 고유 스킬을 쓰고 배틀 승리', goal: 1, gems: 40, key: 'skillWins' },
     { id: 'story1',       grp: '돈 벌기', ic: ico('book'), name: '스토리 첫 클리어', desc: ico('book') + ' 스토리 스테이지 1개 첫 클리어', goal: 1, gems: 30, key: 'storyClears' },
     { id: 'story8',       grp: '돈 벌기', ic: ico('book'), name: '스토리 8스테이지', desc: ico('book') + ' 스토리 스테이지 누적 8개 클리어', goal: 8, gems: 70, key: 'storyClears' },
-    { id: 'story16',      grp: '돈 벌기', ic: ico('book'), name: '스토리 16스테이지', desc: ico('book') + ' 스토리 스테이지 누적 16개 클리어', goal: 16, gems: 120, key: 'storyClears' },
+    { id: 'story16',      grp: '돈 벌기', ic: ico('book'), name: '스토리 16스테이지', desc: ico('book') + ' 스토리 스테이지 누적 16개 클리어', goal: 16, gems: 120, stamina: 10, key: 'storyClears' },
     { id: 'story24',      grp: '돈 벌기', ic: ico('medal'), name: '성운의 끝까지', desc: ico('book') + ' 스토리 24스테이지 전부 클리어', goal: 24, gems: 200, key: 'storyClears' },
     { id: 'dungeon1',     grp: '돈 벌기', ic: ico('tower'), name: '던전 첫 클리어', desc: ico('tower') + ' 던전을 1회 클리어', goal: 1, gems: 30, key: 'dungeonWins' },
-    { id: 'dungeon10',    grp: '돈 벌기', ic: ico('tower'), name: '던전 10회', desc: ico('tower') + ' 던전 누적 10회 클리어', goal: 10, gems: 70, key: 'dungeonWins' },
-    { id: 'raid1',        grp: '돈 벌기', ic: ico('dragon'), name: '첫 보스 격파', desc: ico('dragon') + ' 보스 레이드를 1회 격파', goal: 1, gems: 80, key: 'raidWins' },
+    { id: 'dungeon10',    grp: '돈 벌기', ic: ico('tower'), name: '던전 10회', desc: ico('tower') + ' 던전 누적 10회 클리어', goal: 10, gems: 70, stamina: 5, key: 'dungeonWins' },
+    { id: 'raid1',        grp: '돈 벌기', ic: ico('dragon'), name: '첫 보스 격파', desc: ico('dragon') + ' 보스 레이드를 1회 격파', goal: 1, gems: 80, stamina: 10, key: 'raidWins' },
     { id: 'raid3',        grp: '돈 벌기', ic: ico('dragon'), name: '보스 3회 격파', desc: ico('dragon') + ' 보스 레이드 누적 3회 격파', goal: 3, gems: 120, key: 'raidWins' },
     { id: 'raidLevel5',   grp: '돈 벌기', ic: ico('crown'), name: '보스 Lv.5 격파', desc: ico('dragon') + ' 보스를 Lv.5 이상에서 격파', goal: 5, gems: 150, key: 'raidMaxLevel' },
 
@@ -3119,6 +3202,11 @@
     list.forEach(function (id) { var d = achById(id); if (d) total += d.gems; });
     return total;
   }
+  function achClaimableStamina(ids) {
+    var list = ids || achClaimableIds(), total = 0;
+    list.forEach(function (id) { var d = achById(id); if (d && d.stamina) total += d.stamina; });
+    return total;
+  }
   function updateAchDot() {
     var el = $('#achDot');
     if (!el) return;
@@ -3130,7 +3218,7 @@
   /** 업적 보상 지급 (1개 · 모두 받기 공통) — 저장 + 활동 로그 + 효과음 */
   function grantAchievements(ids) {
     ensureAchState();
-    var total = 0, names = [], now = Date.now();
+    var total = 0, totalStam = 0, names = [], now = Date.now();
     (ids || []).forEach(function (id) {
       var def = achById(id);
       if (!def) return;
@@ -3138,17 +3226,19 @@
       if (!r.done || r.claimed) return;
       state.claimedAchievements[id] = now;
       total += def.gems;
+      if (def.stamina) totalStam += def.stamina;
       names.push(def.name);
     });
-    if (!total) return 0;
-    state.gems = Math.max(0, (Number(state.gems) || 0) + total);
+    if (!total && !totalStam) return 0;
+    if (total) state.gems = Math.max(0, (Number(state.gems) || 0) + total);
+    var gotStam = totalStam ? E.staminaGain(state, totalStam, now) : 0;   // 🎁 번개 에너지 — 100 초과 적립 허용(최대 300)
     state.updatedAt = now;
     saveState({ immediate: true });
     if (window.Sound) window.Sound.ui('on');
     var label = (names.length === 1) ? names[0] : names.length + '개 업적 한 번에';
-    logActivity('ach', '🏅 업적 보상 — ' + label + ' · 은하옥 +' + fmt(total),
-      { ach: (ids || []).slice(0, 20), gems: total, count: names.length });
-    toast('🏅 업적 보상 은하옥 +' + fmt(total) + ' 지급!' + (names.length > 1 ? ' (' + names.length + '개)' : ''), 'gold');
+    logActivity('ach', '🏅 업적 보상 — ' + label + ' · 은하옥 +' + fmt(total) + (gotStam ? ' · 번개 +' + fmt(gotStam) : ''),
+      { ach: (ids || []).slice(0, 20), gems: total, stamina: gotStam, count: names.length });
+    toast('🏅 업적 보상 은하옥 +' + fmt(total) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + ' 지급!' + (names.length > 1 ? ' (' + names.length + '개)' : ''), 'gold');
     renderStatus();
     if (currentModal && currentModal.id === 'ach') refreshModal();
     return total;
@@ -3173,6 +3263,7 @@
     ACH_DEFS.forEach(function (d) { var r = achState(d, st); if (r.done) doneAll++; if (r.claimed) claimedAll++; });
     var claimIds = achClaimableIds();
     var claimGems = achClaimableGems(claimIds);
+    var claimStam = achClaimableStamina(claimIds);
     var html = ACH_GROUPS.map(function (g) {
       var list = ACH_DEFS.filter(function (d) { return d.grp === g; });
       var done = list.filter(function (d) { return achState(d, st).done; }).length;
@@ -3189,19 +3280,19 @@
             (r.claimed
               ? '<span class="ach-claimed">✓ 받음</span>'
               : (r.done
-                ? '<button class="ach-claim" type="button" data-ach="' + d.id + '">' + ico('gift') + ' +' + d.gems + '<i class="jade" aria-hidden="true"></i></button>'
-                : '<span class="ach-gems">+' + d.gems + '<i class="jade" aria-hidden="true"></i></span>')) +
+                ? '<button class="ach-claim" type="button" data-ach="' + d.id + '">' + ico('gift') + ' +' + d.gems + '<i class="jade" aria-hidden="true"></i>' + (d.stamina ? ' ' + ico('stamina') + '+' + d.stamina : '') + '</button>'
+                : '<span class="ach-gems">+' + d.gems + '<i class="jade" aria-hidden="true"></i>' + (d.stamina ? ' ' + ico('stamina') + '+' + d.stamina : '') + '</span>')) +
           '</div>';
         }).join('') +
       '</div>';
     }).join('');
 
     body.innerHTML =
-      '<p class="rate-note">업적을 달성하면 <b><i class="jade" aria-hidden="true"></i> 은하옥</b>을 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (개별 <b>+20<i class="jade" aria-hidden="true"></i> ~ +80<i class="jade" aria-hidden="true"></i></b> · 고난도만 <b>+100<i class="jade" aria-hidden="true"></i></b> — 너무 퍼주지 않게 책정)</p>' +
+      '<p class="rate-note">업적을 달성하면 <b><i class="jade" aria-hidden="true"></i> 은하옥</b>' + (claimStam ? '' : '') + '과 일부 업적은 <b>' + ico('stamina') + ' 번개 에너지</b>도 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (개별 <b>+20<i class="jade" aria-hidden="true"></i> ~ +80<i class="jade" aria-hidden="true"></i></b> · 고난도만 <b>+100<i class="jade" aria-hidden="true"></i></b> — 번개 에너지는 100을 넘겨도 최대 300까지 적립)</p>' +
       '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + claimIds.length + '</b>개</span></div>' +
       '<div class="ach-all">' +
         '<button class="ach-claim all" id="achClaimAll" type="button"' + (claimIds.length ? '' : ' disabled') + '>' +
-          ico('sparkle') + ' 모두 받기' + (claimIds.length ? ' · ' + claimIds.length + '개 · 은하옥 +' + fmt(claimGems) : ' · 받을 보상 없음') +
+          ico('sparkle') + ' 모두 받기' + (claimIds.length ? ' · ' + claimIds.length + '개 · 은하옥 +' + fmt(claimGems) + (claimStam ? ' · 번개 +' + fmt(claimStam) : '') : ' · 받을 보상 없음') +
         '</button>' +
         (claimIds.length ? '<span class="ach-all-note">수령 가능한 업적 <b>' + claimIds.length + '개</b>를 한 번에 받아요</span>' : '<span class="ach-all-note">새로 달성한 업적이 생기면 여기서 한 번에 받을 수 있어요</span>') +
       '</div>' +
@@ -5768,6 +5859,8 @@
    *   1일 +30 · 2일 +40 · 3일 +60 · 4일 +50 · 5일 +80 · 6일 +70 · 7일 +150
    * ==================================================================== */
   var ATT_REWARDS = [30, 40, 60, 50, 80, 70, 150];
+  /* ⚡ 출석 일차별 번개 에너지 보상 (100 초과 적립 허용 · 최대 300) */
+  var ATT_STAMINA = [2, 2, 3, 3, 4, 4, 8];
   function attInfo() {
     if (!state.attendance || typeof state.attendance !== 'object') state.attendance = { last: '', streak: 0, total: 0 };
     var a = state.attendance;
@@ -5780,7 +5873,8 @@
     else { dayIdx = (streak % 7) + 1; done = streak % 7; }
     return {
       claimedToday: claimedToday, streak: streak, dayIdx: dayIdx, done: done,
-      reward: ATT_REWARDS[dayIdx - 1], total: Math.max(0, Math.floor(a.total || 0))
+      reward: ATT_REWARDS[dayIdx - 1], stamina: ATT_STAMINA[dayIdx - 1],
+      total: Math.max(0, Math.floor(a.total || 0))
     };
   }
   function claimAttendance() {
@@ -5791,13 +5885,14 @@
     a.last = kstDayKey();
     a.total = (a.total || 0) + 1;
     state.gems = (state.gems || 0) + info.reward;
+    var gotStam = E.staminaGain(state, info.stamina || 0, Date.now());   // ⚡ 번개 에너지 출석 보상 (100 초과 적립 허용 · 최대 300)
     saveState({ immediate: true });
     renderStatus();
     updateAttDot();
     renderHomeBadges();
-    logActivity('attendance', '📅 은하옥 출석 ' + info.dayIdx + '일차 보상 · 은하옥 +' + info.reward + ' (연속 ' + a.streak + '일)',
-      { day: info.dayIdx, gems: info.reward, streak: a.streak });
-    toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
+    logActivity('attendance', '📅 은하옥 출석 ' + info.dayIdx + '일차 보상 · 은하옥 +' + info.reward + (gotStam ? ' · 번개 +' + gotStam : '') + ' (연속 ' + a.streak + '일)',
+      { day: info.dayIdx, gems: info.reward, stamina: gotStam, streak: a.streak });
+    toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     bpBump('att', 1);   // 🎖️ 배틀패스 일일 미션 — 출석 체크
     refreshModal();
@@ -5824,6 +5919,7 @@
     if (!auth.user) return;
     var info = attInfo();
     var totalAll = ATT_REWARDS.reduce(function (a, b) { return a + b; }, 0);
+    var totalStam = ATT_STAMINA.reduce(function (a, b) { return a + b; }, 0);
     var cells = ATT_REWARDS.map(function (g, i) {
       var day = i + 1;
       var isDone = day <= info.done;
@@ -5832,6 +5928,7 @@
         '<span class="ac-day">' + day + '일차</span>' +
         '<span class="ac-ic" aria-hidden="true">' + (isDone ? ico('check') : (day === 7 ? ico('gift') : '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
         '<span class="ac-gem">' + (isDone ? '수령 완료' : '+' + fmt(g)) + '</span>' +
+        (isDone ? '' : '<span class="ac-stam" title="번개 에너지 보상">' + ico('stamina') + ' +' + fmt(ATT_STAMINA[i]) + '</span>') +
         (isToday && !isDone ? '<span class="ac-now">오늘</span>' : '') +
       '</div>';
     }).join('');
@@ -5839,7 +5936,7 @@
       '<div class="att-box">' +
         '<div class="att-head">' +
           '<div class="ah-tx"><b>' + ico('calendar') + ' 은하옥 출석 보상</b>' +
-            '<p>한국 시간(KST) 기준 <b>하루 1회</b> — 7일마다 보드가 새로 돌고, 7일차엔 <b>+150 은하옥</b>이에요!</p></div>' +
+            '<p>한국 시간(KST) 기준 <b>하루 1회</b> — 7일마다 보드가 새로 돌고, 7일차엔 <b>+150 은하옥</b>과 <b>' + ico('stamina') + ' 번개 +8</b>이에요!</p></div>' +
           '<div class="ah-streak"><i>연속 출석</i><b>' + fmt(info.streak) + '일</b></div>' +
         '</div>' +
         '<div class="att-board">' + cells + '</div>' +
@@ -5847,10 +5944,10 @@
           (info.claimedToday
             ? '<button class="solid-btn" type="button" disabled>' + ico('check') + ' 오늘 출석 완료 · 내일 또 만나요</button>' +
               '<span class="af-next">' + ico('hourglass') + ' 다음 출석까지 <b id="attTimer">' + fmtHms(kstMidnightLeft()) + '</b></span>'
-            : '<button class="solid-btn att-claim" id="attClaim" type="button">' + ico('calendar') + ' ' + info.dayIdx + '일차 출석하기 · 은하옥 +' + fmt(info.reward) + '</button>') +
+            : '<button class="solid-btn att-claim" id="attClaim" type="button">' + ico('calendar') + ' ' + info.dayIdx + '일차 출석하기 · 은하옥 +' + fmt(info.reward) + ' · ' + ico('stamina') + ' 번개 +' + fmt(info.stamina) + '</button>') +
         '</div>' +
-        '<p class="att-note">출석은 <b>KST 자정</b>에 새로 열려요 · 하루를 건너뛰면 연속 출석이 <b>1일차</b>부터 다시 시작됩니다 · 현재 보유 <b><i class="jade" aria-hidden="true"></i> ' + fmt(state.gems || 0) + '</b>' +
-          ' · 일주일 모두 받으면 <b><i class="jade" aria-hidden="true"></i> ' + fmt(totalAll) + '</b></p>' +
+        '<p class="att-note">출석은 <b>KST 자정</b>에 새로 열려요 · 하루를 건너뛰면 연속 출석이 <b>1일차</b>부터 다시 시작됩니다 · 현재 보유 <b><i class="jade" aria-hidden="true"></i> ' + fmt(state.gems || 0) + '</b> · <b>' + ico('stamina') + ' ' + staminaLabel() + '</b>' +
+          ' · 일주일 모두 받으면 <b><i class="jade" aria-hidden="true"></i> ' + fmt(totalAll) + '</b> · <b>' + ico('stamina') + ' +' + fmt(totalStam) + '</b> (번개는 최대 300까지 적립)</p>' +
       '</div>';
     var btn = $('#attClaim', body);
     if (btn) btn.addEventListener('click', function () { claimAttendance(); });
@@ -5905,6 +6002,7 @@
   function bpStd(n)   { return { type: 'stdTicket', n: n, ico: ico('galaxy'), name: '상시 티켓' }; }
   /* SUPP_ICON 상수는 아래(상점 구역)에서 선언되므로, 트랙 생성 시점에는 마크업을 직접 씁니다 */
   function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: '<i class="suppt" aria-hidden="true"></i>', name: '파트너 티켓' }; }
+  function bpStamina(n) { return { type: 'stamina', n: n, ico: ico('stamina'), name: '번개 에너지' }; }
   function bpBox(min, n) {
     return { type: 'box', min: min || '', n: n, ico: ico('dice'),
       name: min === 'S' ? '랜덤 S급 카드 상자' : (min === 'A' ? '랜덤 A급 카드 상자' : '랜덤 카드 상자') };
@@ -5914,32 +6012,32 @@
     { free: [bpGems(30)],          prem: [bpEmbers(300)] },             // Lv.2
     { free: [bpBox('', 1)],        prem: [bpPot('lvup_m', 1)] },        // Lv.3
     { free: [bpPot('lvup_s', 2)],  prem: [bpGems(80)] },               // Lv.4
-    { free: [bpStd(1)],            prem: [bpBox('A', 1)] },             // Lv.5
+    { free: [bpStd(1), bpStamina(5)], prem: [bpBox('A', 1), bpStamina(5)] }, // Lv.5
     { free: [bpGems(40)],          prem: [bpEmbers(400)] },             // Lv.6
     { free: [bpPot('lvup_m', 1)],  prem: [bpPot('lvup_l', 1)] },        // Lv.7
     { free: [bpBox('', 1)],        prem: [bpStd(2)] },                  // Lv.8
     { free: [bpGems(50)],          prem: [bpStars(10)] },               // Lv.9
-    { free: [bpPick(1)],           prem: [bpBox('S', 1)] },             // Lv.10
+    { free: [bpPick(1), bpStamina(10)], prem: [bpBox('S', 1), bpStamina(10)] }, // Lv.10
     { free: [bpPot('lvup_s', 2)],  prem: [bpGems(100)] },               // Lv.11
     { free: [bpGems(60)],          prem: [bpEmbers(600)] },             // Lv.12
     { free: [bpBox('', 1)],        prem: [bpPot('lvup_l', 1)] },        // Lv.13
     { free: [bpPot('lvup_m', 1)],  prem: [bpPick(1)] },                 // Lv.14
-    { free: [bpStd(2)],            prem: [bpBox('S', 1)] },             // Lv.15
+    { free: [bpStd(2), bpStamina(5)], prem: [bpBox('S', 1)] },          // Lv.15
     { free: [bpGems(70)],          prem: [bpStars(15)] },               // Lv.16
     { free: [bpPot('lvup_s', 3)],  prem: [bpEmbers(800)] },             // Lv.17
     { free: [bpBox('', 1)],        prem: [bpPot('lvup_l', 2)] },        // Lv.18
     { free: [bpGems(80)],          prem: [bpGems(150)] },               // Lv.19
-    { free: [bpPick(1)],           prem: [bpPick(2)] },                 // Lv.20
+    { free: [bpPick(1), bpStamina(10)], prem: [bpPick(2), bpStamina(15)] }, // Lv.20
     { free: [bpPot('lvup_m', 2)],  prem: [bpEmbers(900)] },             // Lv.21
     { free: [bpGems(90)],          prem: [bpBox('A', 1)] },             // Lv.22
     { free: [bpBox('', 1)],        prem: [bpPot('lvup_x', 1)] },        // Lv.23
     { free: [bpPot('lvup_l', 1)],  prem: [bpStars(20)] },               // Lv.24
-    { free: [bpGems(100)],         prem: [bpGems(200)] },               // Lv.25
+    { free: [bpGems(100), bpStamina(10)], prem: [bpGems(200)] },        // Lv.25
     { free: [bpStd(2)],            prem: [bpBox('S', 1)] },             // Lv.26
     { free: [bpPot('lvup_l', 1)],  prem: [bpEmbers(1200)] },            // Lv.27
     { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 1)] },        // Lv.28
     { free: [bpGems(120)],         prem: [bpPick(2)] },                 // Lv.29
-    { free: [bpBox('S', 1), bpGems(150)], prem: [bpBox('S', 1), bpStars(30)] }, // Lv.30
+    { free: [bpBox('S', 1), bpGems(150), bpStamina(15)], prem: [bpBox('S', 1), bpStars(30), bpStamina(20)] }, // Lv.30
     { free: [bpPot('lvup_m', 2)],  prem: [bpEmbers(1400)] },            // Lv.31
     { free: [bpGems(130)],         prem: [bpBox('A', 1)] },             // Lv.32
     { free: [bpBox('', 1)],        prem: [bpPot('lvup_x', 1)] },        // Lv.33
@@ -5949,7 +6047,7 @@
     { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 2)] },        // Lv.37
     { free: [bpPot('lvup_l', 2)],  prem: [bpGems(250)] },               // Lv.38
     { free: [bpGems(180)],         prem: [bpPick(2)] },                 // Lv.39
-    { free: [bpBox('S', 1), bpGems(200)], prem: [bpBox('S', 1), bpStars(40), bpSupp(2), bpGems(800)] }  // Lv.40 (파트너 티켓 + 은하옥 800)
+    { free: [bpBox('S', 1), bpGems(200)], prem: [bpBox('S', 1), bpStars(40), bpSupp(2), bpGems(800), bpStamina(30)] }  // Lv.40 (파트너 티켓 + 은하옥 800 + 번개 30)
   ];
 
   /* ── 시즌 키 · 상태(시즌 변경 시 자동 초기화 · 일일/주간 리셋) ─────────── */
@@ -6091,6 +6189,10 @@
       return r.name + ' ×' + fmt(n);
     }
     if (r.type === 'gems') { state.gems = (state.gems || 0) + n; return '은하옥 +' + fmt(n); }
+    if (r.type === 'stamina') {
+      var gotStam = E.staminaGain(state, n, Date.now());   // ⚡ 번개 에너지 — 100 초과 적립 허용(최대 300)
+      return ico('stamina') + ' 번개 에너지 +' + fmt(gotStam) + (gotStam < n ? ' (최대 300)' : '');
+    }
     if (r.type === 'embers') { state.embers = (state.embers || 0) + n; return ico('sparkle') + ' 별빛 잔광 +' + fmt(n); }
     if (r.type === 'starlight') { state.starlight = (state.starlight || 0) + n; return ico('brightstar') + ' 찬란한 별빛 +' + fmt(n); }
     if (r.type === 'ticket') { state.tickets = (state.tickets || 0) + n; return ico('ticket') + ' 픽업 티켓 ×' + fmt(n); }
@@ -6268,7 +6370,7 @@
   }
   function bpRewardChip(r) {
     var n = Math.max(1, Math.floor(Number(r.n) || 1));
-    var label = r.name + (r.type === 'gems' || r.type === 'embers' || r.type === 'starlight' ? ' +' + fmt(n) : ' ×' + fmt(n));
+    var label = r.name + (r.type === 'gems' || r.type === 'embers' || r.type === 'starlight' || r.type === 'stamina' ? ' +' + fmt(n) : ' ×' + fmt(n));
     return '<span class="bp-rw">' + r.ico + ' ' + esc(label) + '</span>';
   }
   function bpMissionHtml(scope, m) {
@@ -6552,7 +6654,8 @@
     { key: 'box_card', kind: 'box', ico: ico('dice'), name: '랜덤 카드 상자', sub: 'A급 이상 45% · SSS+ 0.5%', price: 180, tint: '#ffd166' },
     { key: 'box_a', kind: 'box', minGrade: 'A', ico: ico('dice'), name: '랜덤 A급 카드 상자', sub: 'A급 확정 · S급 이상 21%', price: 520, limit: 2, tint: '#8ec7ff' },
     { key: 'box_s', kind: 'box', minGrade: 'S', ico: ico('dice'), name: '랜덤 S급 카드 상자', sub: 'S급 확정 · SS급 이상 9%', price: 1500, limit: 1, tint: '#c79bff' },
-    { key: 'gem_pouch', kind: 'gems', ico: ico('jade'), name: '은하옥 주머니', sub: '은하옥 +500 (소량)', price: 900, limit: 3, tint: '#5ce1b9' }
+    { key: 'gem_pouch', kind: 'gems', ico: ico('jade'), name: '은하옥 주머니', sub: '은하옥 +500 (소량)', price: 900, limit: 3, tint: '#5ce1b9' },
+    { key: 'stamina_5', kind: 'stamina', n: 5, ico: ico('stamina'), name: '번개 에너지 +5', sub: '카드 배틀 1~2회분 · 하루 2회 한도', price: 260, dailyLimit: 2, tint: '#ffd84d' }
   ];
   /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
@@ -6704,6 +6807,12 @@
       if (tLeft <= 0) { toast('이번 주기 티켓 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
       if (n > tLeft) n = tLeft;
     }
+    /* ⚡ 번개 에너지 — KST 하루 단위 한도 (일일 특가 한도 통에 함께 쌓이고 자정에 리셋) */
+    if (def.dailyLimit) {
+      var dLeft = Math.max(0, def.dailyLimit - dealBought(key));
+      if (dLeft <= 0) { toast(def.name + '은(는) 오늘 한도(' + def.dailyLimit + '회)를 다 썼어요. KST 자정에 다시 채워져요!', 'warn'); return; }
+      if (n > dLeft) n = dLeft;
+    }
     /* 🎲 확정 상자 · 💎 은하옥 주머니 · ⚡ 특급 물약 — 15일 주기 한도 */
     if (def.limit) {
       var left = itemLimitLeft(def);
@@ -6713,7 +6822,7 @@
     var total = price * n;
     if ((state.embers || 0) < total) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(state.embers || 0) + ')', 'warn'); return; }
     state.embers = Math.max(0, (state.embers || 0) - total);
-    if (isDeal) {
+    if (isDeal || def.dailyLimit) {
       var ds = dealState();
       ds.bought[key] = dealBought(key) + n;
     }
@@ -6749,6 +6858,12 @@
       msg = ico('jade') + ' 은하옥 +' + fmt(gemsGain) + ' 획득! (보유 ' + fmt(state.gems) + ')';
       logActivity('shop', '🛍️ 별빛 잔광 상점 — 은하옥 +' + fmt(gemsGain) + ' 교환 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
         { gems: gemsGain, embers: -total, deal: isDeal });
+    } else if (def.kind === 'stamina') {
+      var wantStam = (def.n || 5) * n;
+      var gotStam = E.staminaGain(state, wantStam, Date.now());
+      msg = ico('stamina') + ' 번개 에너지 +' + fmt(gotStam) + ' 충전 완료! (보유 ' + fmt(state.stamina) + '/' + STAMINA_MAX + ')' + (gotStam < wantStam ? ' · 최대 300까지 적립' : '');
+      logActivity('shop', '🛍️ 별빛 잔광 상점 — 번개 에너지 +' + fmt(gotStam) + ' 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { stamina: gotStam, embers: -total, deal: isDeal });
     } else if (def.kind === 'box') {
       saveState({ immediate: true });
       logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
@@ -6811,13 +6926,17 @@
     }).join('');
 
     var itemRows = EMBER_ITEMS.map(function (r) {
-      var left = r.limit ? itemLimitLeft(r) : Infinity;
+      var dayBought = r.dailyLimit ? dealBought(r.key) : 0;
+      var left = r.dailyLimit ? Math.max(0, r.dailyLimit - dayBought) : (r.limit ? itemLimitLeft(r) : Infinity);
       var out = left <= 0;
       var can = !out && embers >= r.price;
-      var have = (r.kind === 'potion') ? ' <span class="sr-have">보유 ' + fmt(itemCount(r.key)) + '</span>' : '';
-      var limTag = r.limit
-        ? '<span class="sr-limit' + (out ? ' is-out' : '') + '">' + ico('refresh') + ' 이번 주기 <b>' + itemCycleBought(r.key) + '</b>/' + r.limit + '</span>'
-        : '';
+      var have = (r.kind === 'potion') ? ' <span class="sr-have">보유 ' + fmt(itemCount(r.key)) + '</span>'
+        : (r.kind === 'stamina' ? ' <span class="sr-have">보유 ' + staminaLabel() + '</span>' : '');
+      var limTag = r.dailyLimit
+        ? '<span class="sr-limit' + (out ? ' is-out' : '') + '">' + ico('hourglass') + ' 오늘 <b>' + dayBought + '</b>/' + r.dailyLimit + ' · KST 자정 리셋</span>'
+        : (r.limit
+          ? '<span class="sr-limit' + (out ? ' is-out' : '') + '">' + ico('refresh') + ' 이번 주기 <b>' + itemCycleBought(r.key) + '</b>/' + r.limit + '</span>'
+          : '');
       return '<div class="shop-row item' + (r.kind === 'potion' ? ' potion' : '') + (out ? ' is-sold' : '') + '"' + (r.tint ? ' style="--ig:' + r.tint + '"' : '') + '>' +
         '<span class="sr-ic">' + r.ico + '</span>' +
         '<span class="sr-tx"><b>' + esc(r.name) + '</b><i>' + esc(r.sub || '') + have + '</i>' + limTag + '</span>' +
@@ -8262,6 +8381,16 @@
     },
     /* 🧪 아이템 · 🎲 카드 상자 · 📦 보유 수 (모험 보상용) */
     addItem: function (key, n) { return addItem(key, n); },
+    /* ⚡ 번개 에너지 — 카드 배틀 진입 제한 · 표시 갱신 */
+    stamina: function () { return staminaNum(); },
+    staminaNum: function () { return staminaLabel(); },
+    staminaMax: STAMINA_MAX,
+    staminaCap: STAMINA_CAP,
+    staminaCost: function (k) { return STAMINA_COST[k] || 0; },
+    staminaTimerMs: function () { return E.staminaNextMs(state, Date.now()); },
+    staminaTickNow: function () { syncStamina(); updateStaminaUI(); },
+    spendStamina: function (cost) { return spendStamina(cost); },
+    updateStaminaUI: function () { updateStaminaUI(); },
     itemCount: function (key) { return itemCount(key); },
     grantCardBox: function (n, label) { return grantCardBox(n, label); },
     ownedTotal: function () { return ownedTotal(); },
@@ -8279,6 +8408,12 @@
     if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
 
     body.innerHTML =
+      '<div class="earn-stamina" data-stamina-bar role="status" aria-label="번개 에너지">' +
+        '<span class="es-ic" aria-hidden="true">' + ico('stamina') + '</span>' +
+        '<span class="es-tx"><b>번개 에너지 <strong data-stamina-cur>' + staminaLabel() + '</strong></b>' +
+          '<i data-stamina-timer>' + staminaTimerText(Date.now()) + '</i></span>' +
+        '<span class="es-note">카드 배틀 시작 시 ' + ico('stamina') + ' -2 / -3 / -4 (쉬움·보통·어려움) · 10분마다 +1 자동 충전 (100 미만일 때) · 보상 최대 300</span>' +
+      '</div>' +
       '<div class="earn-switch earn-2" role="tablist" aria-label="배틀 · 모험 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
           '<span class="et-emoji">' + ico('sword') + '</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀 · 반복 보상</i></span></button>' +
@@ -8302,6 +8437,7 @@
       if (window.GachaTeamBattle && window.GachaBattleBridge) window.GachaTeamBattle.mount(panel, BattleBridge);
       else Battle.open(panel);
     }
+    updateStaminaUI();
   }
 
   /** 🗺️ 모험 — 홈 로비 · 돈 벌기 모달에서 바로 열기 */
@@ -8573,9 +8709,9 @@
    *  · target: 'all'(전체 유저) | '@아이디'(특정 유저) · rewards 전부 0 이면 일반 메시지 우편
    *  · 유저 상태: state.readMails[id] · state.claimedMails[id] · state.seenMailNotifs[id]
    * ================================================================== */
-  var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'gems'];
-  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, gems: '<i class="jade" aria-hidden="true"></i>' };
-  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', gems: '은하옥' };
+  var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'gems', 'stamina'];
+  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, gems: '<i class="jade" aria-hidden="true"></i>', stamina: ico('stamina') };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', gems: '은하옥', stamina: '번개 에너지' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
@@ -8586,7 +8722,7 @@
     src: null,           // SSE EventSource
     pollTimer: null
   };
-  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, msg: '', msgKind: '', busy: false };
+  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, stamina: 0, msg: '', msgKind: '', busy: false };
 
   function ensureMailState() {
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
@@ -8955,7 +9091,8 @@
     MAIL_KEYS.forEach(function (k) {
       var n = m.rewards[k] || 0;
       if (!n) return;
-      if (k === 'gems') state.gems = (Number(state.gems) || 0) + n;
+      if (k === 'stamina') E.staminaGain(state, n, Date.now());   // ⚡ 번개 에너지 — 100 초과 적립 허용(최대 300)
+      else if (k === 'gems') state.gems = (Number(state.gems) || 0) + n;
       else state[k] = (Number(state[k]) || 0) + n;
     });
     state.claimedMails[m.id] = true;
@@ -8965,7 +9102,7 @@
     updateMailBadge();
     if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
     logActivity('mailClaim', '📬 우편 선물 수령 · ' + m.title + ' · ' + mailGiftText(m.rewards),
-      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, suppTickets: m.rewards.suppTickets || 0, gems: m.rewards.gems || 0 });
+      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, suppTickets: m.rewards.suppTickets || 0, gems: m.rewards.gems || 0, stamina: m.rewards.stamina || 0 });
     toast('🎁 선물을 받았어요 · ' + mailGiftText(m.rewards), 'gold');
     refreshMailbox();
     return true;
@@ -8975,7 +9112,7 @@
   function claimAllMails() {
     if (!auth.user) return;
     ensureMailState();
-    var got = { tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0 };
+    var got = { tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, stamina: 0 };
     var claimed = 0, readOnly = 0;
     myMails().forEach(function (m) {
       if (mailHasGift(m)) {
@@ -8996,9 +9133,10 @@
       /* 🎫 파트너 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 파트너 티켓이 안 들어오던" 문제 수정 */
       state.suppTickets = (Number(state.suppTickets) || 0) + (got.suppTickets || 0);
       state.gems = (Number(state.gems) || 0) + got.gems;
+      if (got.stamina) E.staminaGain(state, got.stamina, Date.now());   // ⚡ 번개 에너지 — 100 초과 적립 허용(최대 300)
       if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
       logActivity('mailClaim', '📬 우편 ' + claimed + '통 선물 일괄 수령 · ' + mailGiftText(got),
-        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, suppTickets: got.suppTickets || 0, gems: got.gems });
+        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, suppTickets: got.suppTickets || 0, gems: got.gems, stamina: got.stamina || 0 });
     }
     saveState({ immediate: true });
     renderStatus();
@@ -9045,6 +9183,7 @@
           '<label>' + ico('galaxy') + ' 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
           '<label>' + SUPP_ICON + ' 파트너 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
           '<label><i class="jade" aria-hidden="true"></i> 은하옥<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
+          '<label>' + ico('stamina') + ' 번개 에너지<input id="mfStamina" type="number" min="0" max="300" value="' + (mailCompose.stamina || 0) + '" title="최대 300/100 까지 초과 적립됩니다" /></label>' +
         '</div>' +
         '<div class="mf-send">' +
           '<button type="button" class="solid-btn" id="mfSend">' + ico('send') + ' 우편 발송</button>' +
@@ -9101,6 +9240,7 @@
     mailCompose.stdTickets = n('#mfStd');
     mailCompose.suppTickets = n('#mfSupp');
     mailCompose.gems = n('#mfGems');
+    mailCompose.stamina = Math.min(STAMINA_CAP, n('#mfStamina'));
   }
 
   function doSendMail(box) {
@@ -9184,7 +9324,7 @@
       targetId: targetId || '',
       title: mailCompose.title.slice(0, 60),
       body: mailCompose.body.slice(0, 800),
-      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, gems: mailCompose.gems }
+      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, gems: mailCompose.gems, stamina: mailCompose.stamina }
     };
     FB.saveMail(id, rec).then(function () {
       mailCompose.busy = false;
@@ -9199,9 +9339,10 @@
       mailCompose.stdTickets = 0;
       mailCompose.suppTickets = 0;
       mailCompose.gems = 0;
+      mailCompose.stamina = 0;
       logActivity('mailSend', '✉️ 우편 발송 · ' + (target === 'all' ? '📢 전체 유저' : target) + ' · ' + rec.title +
         (mailHasGift({ rewards: mailRewards(rec.rewards) }) ? ' · ' + mailGiftText(rec.rewards) : ''),
-        { mailId: id, target: target, title: rec.title, tickets: rec.rewards.tickets, stdTickets: rec.rewards.stdTickets, suppTickets: rec.rewards.suppTickets, gems: rec.rewards.gems });
+        { mailId: id, target: target, title: rec.title, tickets: rec.rewards.tickets, stdTickets: rec.rewards.stdTickets, suppTickets: rec.rewards.suppTickets, gems: rec.rewards.gems, stamina: rec.rewards.stamina });
       toast('📬 우편을 보냈어요 — ' + (target === 'all' ? '전체 유저' : target), 'gold');
       loadMails(true).then(function () { refreshModal(); updateMailBadge(); });
     }, function () {
@@ -10040,6 +10181,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: ico('stamina') + ' 번개 에너지 — 카드 배틀 횟수 제한 · 10분마다 1 자동 충전 · 난이도 선택 카드 개편',
+      items: [
+        { title: ico('stamina') + ' 번개 에너지가 생겼어요 (자동 충전 최대 100 · 보상 최대 300)', text: '카드 배틀을 시작할 때마다 번개 에너지를 씁니다 · 자동 충전 상한은 100이고 화면에는 현재/100 으로 표시돼요 · 업적·출석·패스·상점·우편 같은 보상으로 받으면 100을 넘겨도 그대로 쌓여 123/100 처럼 보이고, 최대 300까지만 적립됩니다 · 상단 재화, 홈 로비, 돈 벌기와 카드 배틀 화면에서 보유량과 다음 충전까지 남은 시간을 볼 수 있어요' },
+        { title: '10분마다 1씩 자동 충전 — 온라인·오프라인 모두', text: '게임을 꺼 두어도 10분마다 번개가 1씩 저절로 차요 · 100 미만일 때만 충전되고 100에 닿으면 충전이 멈춥니다 · 100 이상으로 쌓여 있을 때는 지난 시간이 몰아서 채워지지 않도록 기준을 지금으로 맞춰 두어, 아래로 내려간 그 순간부터 새로 10분이 시작돼요 · 98에서 50분이 지나도 100에서 멈추고 더 오르지 않아요' },
+        { title: ico('sword') + ' 카드 배틀 난이도별 소모량', text: ico('sprout') + ' 쉬움 -2 · ' + ico('wave') + ' 보통 -3 · ' + ico('fire') + ' 어려움 -4 · 번개가 부족하면 전투를 시작하지 않고 필요한 개수와 보유량을 안내해요 · 난이도 버튼마다 소모 번개를 배지로 보여 주고, 모자란 난이도는 한눈에 구분됩니다' },
+        { title: ico('gift') + ' 번개 에너지로 받는 보상', text: '업적 보상(새 업적 배틀 10승·25승 포함)과 일일 출석 보상, 성운 패스 무료·프리미엄 트랙, 별빛 잔광 상점의 번개 에너지 +5(하루 2회 한도), 관리자 우편 선물에서 번개 에너지를 받을 수 있어요 · 신규·기존 계정 모두 100/100으로 시작해 바로 카드 배틀을 즐길 수 있습니다' },
+        { title: '🎯 난이도 선택 카드가 훨씬 잘 보여요', text: ico('sprout') + ' 쉬움은 에메랄드 · ' + ico('wave') + ' 보통은 블루 · ' + ico('fire') + ' 어려움은 레드·골드로 테두리와 배경이 뚜렷해졌어요 · 난이도 이름을 크게 키우고, 보상 은하옥(+12 / +110 / +300)은 금색 알약 배지로, 소모 번개(-2 / -3 / -4)는 전용 번개 배지로 맨 위에 딱 띄웠습니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⚔️ 카드 배틀 포켓몬식 대개편 · AUTO 자동전투 · 난이도 밸런스 · 우편함 정리',
       items: [
         { title: '카드 배틀이 완전히 새 화면으로', text: '적은 우상단 빛나는 플랫폼 위에, 내 파티는 좌하단 플랫폼 위에 서는 대각선 아레나로 바꿨어요 · 좌상단에는 적 이름 · 등급 · HP 바와 수치 · 보호막/약화 · 다음 행동 예고가 한눈에 들어오는 큼직한 상태창이, 우하단에는 내 HP 수치 · HP 바 · 기(SP) 게이지 · 보호막 상태창이 자리잡았어요 · 스토리 · 던전 · 보스 레이드 · 친구 대전까지 모두 같은 화면입니다' },
@@ -11971,6 +12123,12 @@
     if (pillSup) pillSup.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
     var pillG = $('#pillGems');
     if (pillG) pillG.addEventListener('click', function () { openWallet('exchange', exKind); });
+    var pillSt = $('#pillStamina');
+    if (pillSt) pillSt.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (window.Sound) window.Sound.ui('open');
+      openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn);
+    });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
     $('#summon').addEventListener('click', function (ev) {
@@ -12129,6 +12287,7 @@
     var nick = auth.user.nick || auth.user.id;
     var eNick = $('#hNick'); if (eNick) eNick.textContent = nick;
     syncHomeMoney();
+    updateStaminaUI();
 
     /* 🌠 도약 카드 — 현재 픽업 + 티켓 */
     var feat = null;
@@ -12142,7 +12301,7 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험(스토리·던전·레이드) — 은하옥 <b>' + fmt(state.gems || 0) + '</b> 보유';
+    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 — ' + ico('stamina') + ' 번개 <b>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
 
     /* 🗺️ 모험 */
     var advSub = $('#hAdvSub');
@@ -12191,7 +12350,7 @@
     var aSub = $('#hAttSub'), aInfo = attInfo();
     if (aSub) aSub.innerHTML = aInfo.claimedToday
       ? '오늘 완료 · 연속 <b>' + fmt(aInfo.streak) + '일</b> · 내일 또 만나요'
-      : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> 받기';
+      : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> · <b>' + ico('stamina') + ' +' + fmt(aInfo.stamina) + '</b> 받기';
     updateAttDot();
 
     /* 🎖️ 배틀패스 */
@@ -12262,6 +12421,11 @@
     var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
     var hs = $('#hPillSuppTickets'); if (hs) hs.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
+    var hst = $('#hPillStamina'); if (hst) hst.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (window.Sound) window.Sound.ui('open');
+      openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn);
+    });
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
     var tour = $('#homeTour'); if (tour) tour.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); startTour({ force: true }); });
@@ -13387,6 +13551,8 @@
     state = E.normalize(st);
     if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
+    E.staminaTick(state, Date.now());   // ⚡ 오프라인 경과 자동 충전 정산 (100 미만일 때만 · 100 이상이면 기준 시각만 갱신)
+    saveState();                        // ⚡ 번개 에너지 등 신규 필드 · 오프라인 충전분 저장
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
     codesCache = null;

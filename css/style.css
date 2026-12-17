@@ -4859,3 +4859,159 @@ body.modal-open .layout * {
 @media (max-width: 720px) {
   .enh-sup-dock .esp-list { grid-template-columns: 1fr; max-height: 320px; }
 }
+
+/* =============================================================================
+   ⚡ v3.86 — 번개 에너지(스태미나) UI · 난이도 선택 카드 시인성 개선
+   ============================================================================= */
+
+/* ── ⚡ 상단/홈 번개 에너지 알약 ── */
+.cur-pill.stamina {
+  border-color: rgba(255, 205, 90, .55);
+  background: linear-gradient(140deg, rgba(84, 62, 18, .92), rgba(22, 18, 36, .95));
+}
+.cur-pill.stamina:hover, .cur-pill.stamina:focus-visible { border-color: rgba(255, 225, 120, .9); }
+.cur-pill.stamina .cp-ic .ni-stamina { width: 20px; height: 20px; vertical-align: 0; color: #ffd84d; }
+.cur-pill .cp-tx .cp-timer {
+  font-style: normal; font-size: 9px; font-weight: 700; line-height: 1.2;
+  color: #ffe08a; letter-spacing: .01em; white-space: nowrap;
+}
+.cur-pill.stamina.is-full { border-color: rgba(160, 175, 255, .36); }
+.cur-pill.stamina.is-full .cp-tx .cp-timer { color: #a9b6e6; }
+
+/* ── 🎮 돈 벌기 모달 상단 번개 에너지 바 ── */
+.earn-stamina {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 9px 13px; border-radius: 13px;
+  border: 1px solid rgba(255, 205, 90, .45);
+  background: linear-gradient(135deg, rgba(74, 56, 20, .8), rgba(20, 20, 42, .9));
+}
+.earn-stamina .es-ic {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px;
+  background: rgba(255, 205, 90, .12); border: 1px solid rgba(255, 205, 90, .35);
+}
+.earn-stamina .es-ic .ni { width: 20px; height: 20px; color: #ffd84d; }
+.earn-stamina .es-tx { display: flex; flex-direction: column; line-height: 1.25; }
+.earn-stamina .es-tx b { font-size: 12.5px; color: #fff; font-weight: 800; }
+.earn-stamina .es-tx strong { font-family: var(--font-disp); font-size: 16px; color: #ffe37a; margin-left: 4px; }
+.earn-stamina .es-tx i { font-style: normal; font-size: 10.5px; font-weight: 700; color: #ffe08a; }
+.earn-stamina.is-full .es-tx i { color: #a9b6e6; }
+.earn-stamina .es-note { margin-left: auto; font-size: 10.5px; color: var(--dim); line-height: 1.4; text-align: right; }
+@media (max-width: 560px) { .earn-stamina .es-note { margin-left: 0; text-align: left; } }
+
+/* ── ⚔️ 카드 배틀 준비 화면 번개 에너지 패널 ── */
+.tb-stamina {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 13px; border-radius: 14px;
+  border: 1px solid rgba(255, 205, 90, .48);
+  background: linear-gradient(135deg, rgba(78, 58, 18, .82), rgba(20, 20, 42, .92));
+}
+.tb-stamina .tbs-ic {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
+  background: rgba(255, 205, 90, .14); border: 1px solid rgba(255, 205, 90, .4);
+}
+.tb-stamina .tbs-ic .ni { width: 22px; height: 22px; color: #ffd84d; }
+.tb-stamina .tbs-tx { display: flex; flex-direction: column; line-height: 1.25; }
+.tb-stamina .tbs-tx b { font-size: 13px; font-weight: 800; color: #fff; }
+.tb-stamina .tbs-tx strong { font-family: var(--font-disp); font-size: 18px; color: #ffe37a; margin-left: 5px; }
+.tb-stamina .tbs-tx i { font-style: normal; font-size: 11px; font-weight: 700; color: #ffe08a; }
+.tb-stamina.is-full .tbs-tx i { color: #a9b6e6; }
+.tb-stamina .tbs-rule { margin-left: auto; font-size: 10.5px; color: #d9c58f; line-height: 1.4; text-align: right; }
+
+/* ── 🎯 난이도 선택 카드 — 뚜렷한 색 · 큰 제목 · 금색 보상 알약 · 번개 배지 ── */
+.diff-grid { gap: 11px; }
+.diff-btn {
+  gap: 7px !important;
+  padding: 15px 14px 13px !important;
+  border-width: 2px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(165deg, rgba(30, 38, 66, .95), rgba(12, 16, 32, .97)) !important;
+  box-shadow: 0 10px 24px -18px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .06);
+  overflow: hidden;
+}
+.diff-btn::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+  background: var(--dc, #8fa0d0); opacity: .95;
+}
+.diff-btn.easy {
+  --dc: #34e3a0; --dc-soft: rgba(52, 227, 160, .14);
+  border-color: rgba(52, 227, 160, .62) !important;
+  background: linear-gradient(165deg, rgba(16, 72, 58, .92), rgba(10, 24, 30, .97)) !important;
+}
+.diff-btn.normal {
+  --dc: #38c8ff; --dc-soft: rgba(56, 200, 255, .15);
+  border-color: rgba(56, 200, 255, .64) !important;
+  background: linear-gradient(165deg, rgba(16, 52, 96, .92), rgba(10, 20, 40, .97)) !important;
+}
+.diff-btn.hard {
+  --dc: #ff5d73; --dc-soft: rgba(255, 93, 115, .16);
+  border-color: rgba(255, 110, 120, .7) !important;
+  background: linear-gradient(165deg, rgba(84, 24, 34, .92), rgba(34, 14, 24, .97)) !important;
+}
+.diff-btn.easy:hover, .diff-btn.easy.is-on {
+  border-color: #5cf5bd !important;
+  background: linear-gradient(165deg, rgba(22, 104, 82, .96), rgba(12, 34, 40, .98)) !important;
+  box-shadow: 0 14px 30px -18px rgba(52, 227, 160, .8);
+}
+.diff-btn.normal:hover, .diff-btn.normal.is-on {
+  border-color: #7fdcff !important;
+  background: linear-gradient(165deg, rgba(20, 74, 130, .96), rgba(12, 26, 52, .98)) !important;
+  box-shadow: 0 14px 30px -18px rgba(56, 200, 255, .8);
+}
+.diff-btn.hard:hover, .diff-btn.hard.is-on {
+  border-color: #ffb347 !important;
+  background: linear-gradient(165deg, rgba(112, 30, 44, .96), rgba(44, 18, 30, .98)) !important;
+  box-shadow: 0 14px 30px -18px rgba(255, 93, 115, .85);
+}
+.diff-btn:hover { transform: translateY(-2px); }
+.diff-btn .diff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.diff-btn .diff-name {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 18px !important; font-weight: 900 !important; line-height: 1.15; letter-spacing: -.01em;
+  color: #fff !important; text-shadow: 0 2px 12px rgba(0, 0, 0, .55); white-space: nowrap;
+}
+.diff-btn .diff-name .ni { width: 1.08em; height: 1.08em; color: var(--dc, #ffd166); }
+.diff-btn .diff-reward {
+  display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
+  padding: 5px 10px 5px 11px; border-radius: 999px;
+  font-style: normal; font-family: var(--font-disp);
+  font-size: 17px !important; font-weight: 900 !important; line-height: 1;
+  color: #3a2600 !important;
+  background: linear-gradient(135deg, #fff0b0, #ffd24d 55%, #ffb53d);
+  border: 1px solid rgba(255, 240, 180, .9);
+  box-shadow: 0 0 0 2px rgba(255, 205, 90, .18), 0 6px 16px -8px rgba(255, 190, 70, .9);
+  white-space: nowrap;
+}
+.diff-btn .diff-reward small { font-family: inherit; font-size: 9.5px; font-weight: 800; opacity: .78; margin-left: 1px; }
+.diff-btn .diff-reward .jade { width: .95em; height: .95em; vertical-align: -.12em; }
+.diff-btn .diff-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%; }
+.diff-btn .diff-cost {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 900; line-height: 1.15; letter-spacing: .01em;
+  color: #fff3c4; background: rgba(255, 205, 90, .16);
+  border: 1px solid rgba(255, 210, 95, .68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.diff-btn .diff-cost .ni { width: 1.05em; height: 1.05em; color: #ffd84d; }
+.diff-btn .diff-cost b { font-family: var(--font-disp); font-size: 14px; font-weight: 900; color: #ffe37a; }
+.diff-btn .diff-cost small { font-size: 9.5px; font-weight: 700; color: #e6cf95; }
+.diff-btn .diff-foe { font-size: 10px; font-weight: 700; letter-spacing: .02em; color: #c3cdef; }
+.diff-btn .diff-tip { font-style: normal; font-size: 11px; line-height: 1.45; color: #aeb9dc; }
+.diff-btn.is-short { border-style: dashed !important; }
+.diff-btn.is-short .diff-cost { color: #ffc4cc; background: rgba(255, 80, 100, .16); border-color: rgba(255, 100, 120, .7); }
+.diff-btn.is-short .diff-cost b, .diff-btn.is-short .diff-cost .ni { color: #ff8f9c; }
+.diff-btn.is-short .diff-reward { filter: saturate(.55) brightness(.9); }
+
+/* ── 전투 아레나 · 출석 · 업적 · 우편의 번개 에너지 표시 ── */
+.pkb-bar .tb-stam {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid rgba(255, 205, 90, .45); background: rgba(255, 205, 90, .1);
+  font-size: 11px; color: #ffe08a; white-space: nowrap;
+}
+.pkb-bar .tb-stam .ni { width: 1.05em; height: 1.05em; color: #ffd84d; }
+.pkb-bar .tb-stam b { font-family: var(--font-disp); font-size: 12px; color: #ffe37a; }
+.att-cell .ac-stam { display: inline-flex; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 800; color: #ffe08a; }
+.att-cell .ac-stam .ni { width: 1em; height: 1em; color: #ffd84d; }
+.mg-chip.stamina { border-color: rgba(255, 209, 102, .55); background: rgba(255, 209, 102, .12); color: #fff0c0; }
+.ach-claim .ni, .ach-gems .ni { width: 1.05em; height: 1.05em; vertical-align: -.2em; }
+.ach-claim .ni { color: #ffe37a; }

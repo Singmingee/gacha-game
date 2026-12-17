@@ -216,6 +216,8 @@
       stdTickets: (CFG.startStdTickets != null ? CFG.startStdTickets : 30), // 🌌 상시 티켓
       suppTickets: (CFG.startSuppTickets != null ? CFG.startSuppTickets : 0), // 🌠 파트너(광휘) 뽑기 티켓
       gems: CFG.startGems,
+      stamina: (CFG.staminaMax != null ? CFG.staminaMax : 100), // ⚡ 번개 에너지 — 카드 배틀 소모 · 10분마다 1 자동 충전 (자동 상한 100 · 보상 최대 300)
+      staminaUpdatedAt: Date.now(),   // ⚡ 번개 에너지 자동 충전 기준 시각 (ms) — 100 이상이면 현재 시각으로 갱신해 충전 정지
       embers: 0,               // ✨ 별빛 잔광 — 뽑기마다 등급별로 쌓이는 환급 재화 (상점 교환용)
       starlight: 0,            // 🌟 찬란한 별빛 — S급 이상 뽑기에서만 쌓이는 영구 재화 (20개 = 티켓 1장 무제한)
       shopCycleStart: Date.now(),  // 🛍️ 상점 교환 15일 리셋 기준 시각
@@ -318,6 +320,12 @@
     if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
     if (typeof state.embers !== 'number' || !isFinite(state.embers) || state.embers < 0) state.embers = 0;
     if (typeof state.starlight !== 'number' || !isFinite(state.starlight) || state.starlight < 0) state.starlight = 0;
+    /* ⚡ 번개 에너지 — 신규/기존 계정 모두 기본 100 으로 시작, 보상 적립 포함 최대 300 */
+    var stMax = (CFG.staminaMax != null ? CFG.staminaMax : 100);
+    var stCap = (CFG.staminaCap != null ? CFG.staminaCap : 300);
+    if (typeof state.stamina !== 'number' || !isFinite(state.stamina) || state.stamina < 0) state.stamina = stMax;
+    state.stamina = Math.max(0, Math.min(stCap, Math.floor(state.stamina)));
+    if (typeof state.staminaUpdatedAt !== 'number' || !isFinite(state.staminaUpdatedAt) || state.staminaUpdatedAt <= 0) state.staminaUpdatedAt = Date.now();
     if (typeof state.shopCycleStart !== 'number' || !isFinite(state.shopCycleStart) || state.shopCycleStart <= 0) state.shopCycleStart = Date.now();
     if (!state.shopBought || typeof state.shopBought !== 'object' || Array.isArray(state.shopBought)) state.shopBought = { pickup: 0, standard: 0 };
     state.shopBought.pickup = Math.max(0, Math.floor(Number(state.shopBought.pickup) || 0));
@@ -469,6 +477,101 @@
       state.agg = a;
     }
     return state;
+  }
+
+
+  /* ── ⚡ 번개 에너지(스태미나) — 카드 배틀 제한 · 10분당 +1 자동 충전 ─────────
+   *  · 자동 충전 상한 100: 100 이상이면 온라인·오프라인 모두 충전 정지, staminaUpdatedAt 을 현재 시각으로 갱신
+   *  · 100 미만일 때만 (now - staminaUpdatedAt) / 10분 만큼 충전하되 100 을 넘기지 않고,
+   *    남은 나머지 ms 는 staminaUpdatedAt 에 보존해 10분 주기가 어긋나지 않게 합니다.
+   *  · 보상 적립(staminaGain)은 100 을 넘겨도 최대 300 까지 그대로 더해집니다 (예: 123/100).
+   * ========================================================================== */
+  function staminaMax() { return CFG.staminaMax != null ? CFG.staminaMax : 100; }
+  function staminaCap() { return CFG.staminaCap != null ? CFG.staminaCap : 300; }
+  function staminaInterval() { return CFG.staminaIntervalMs || 600000; }
+
+  /** ⏱ 자동 충전 진행 — 지난 시간만큼(+10분당 1) 채우고 기준 시각을 조정. 채운 개수를 반환 */
+  function staminaTick(state, now) {
+    if (!state) return 0;
+    now = (now == null) ? Date.now() : Number(now);
+    if (!isFinite(now)) now = Date.now();
+    var max = staminaMax(), cap = staminaCap(), iv = staminaInterval();
+    var cur = Number(state.stamina);
+    if (!isFinite(cur)) cur = max;
+    cur = Math.max(0, Math.min(cap, Math.floor(cur)));
+    var anchor = Number(state.staminaUpdatedAt);
+    if (!isFinite(anchor) || anchor <= 0) anchor = now;
+    if (cur >= max) {
+      /* 100 이상 — 온라인·오프라인 모두 충전 정지. 기준 시각을 지금으로 갱신해
+       *  나중에 100 미만으로 내려갔을 때 그 시점부터 새로 10분이 시작되게 합니다. */
+      state.stamina = cur;
+      state.staminaUpdatedAt = now;
+      return 0;
+    }
+    if (anchor > now) anchor = now;                 // 기기 시계가 뒤로 갔을 때 보호
+    var steps = Math.floor((now - anchor) / iv);
+    var gained = 0;
+    if (steps > 0) {
+      gained = Math.min(steps, max - cur);          // 자동 충전은 최대 100 까지만
+      cur += gained;
+      if (cur >= max) {
+        state.stamina = max;
+        state.staminaUpdatedAt = now;               // 상한 도달 → 정지, 새 기준 시각
+      } else {
+        state.stamina = cur;
+        state.staminaUpdatedAt = anchor + steps * iv; // 남은 나머지 ms 보존 (10분 주기 유지)
+      }
+    } else {
+      state.stamina = cur;
+      state.staminaUpdatedAt = anchor;
+    }
+    return gained;
+  }
+
+  /** 🎁 보상 적립 — 자동 충전을 먼저 정산한 뒤 100 을 넘겨도 최대 300 까지 더함. 실제 증가량 반환 */
+  function staminaGain(state, n, now) {
+    if (!state) return 0;
+    now = (now == null) ? Date.now() : Number(now);
+    if (!isFinite(now)) now = Date.now();
+    staminaTick(state, now);
+    n = Math.max(0, Math.floor(Number(n) || 0));
+    if (!n) return 0;
+    var max = staminaMax(), cap = staminaCap();
+    var before = Math.max(0, Math.min(cap, Math.floor(Number(state.stamina) || 0)));
+    var after = Math.min(cap, before + n);
+    state.stamina = after;
+    if (after >= max) state.staminaUpdatedAt = now;   // 100 이상이면 충전 정지 · 기준 시각 갱신
+    return after - before;
+  }
+
+  /** ⚔️ 카드 배틀 진입 시 소모 — 부족하면 false. 100 이상에서 내려오면 그 시점부터 새로 10분 카운트 */
+  function staminaSpend(state, n, now) {
+    if (!state) return false;
+    now = (now == null) ? Date.now() : Number(now);
+    if (!isFinite(now)) now = Date.now();
+    staminaTick(state, now);
+    n = Math.max(0, Math.ceil(Number(n) || 0));
+    if (!n) return true;
+    var max = staminaMax();
+    var cur = Math.max(0, Math.floor(Number(state.stamina) || 0));
+    if (cur < n) return false;
+    var wasFull = cur >= max;
+    state.stamina = cur - n;
+    if (wasFull || state.stamina >= max) state.staminaUpdatedAt = now;
+    return true;
+  }
+
+  /** ⏳ 다음 +1 충전까지 남은 ms (100 이상이면 0) */
+  function staminaNextMs(state, now) {
+    if (!state) return 0;
+    now = (now == null) ? Date.now() : Number(now);
+    if (!isFinite(now)) now = Date.now();
+    var max = staminaMax(), iv = staminaInterval();
+    var cur = Math.max(0, Math.floor(Number(state.stamina) || 0));
+    if (cur >= max) return 0;
+    var anchor = Number(state.staminaUpdatedAt);
+    if (!isFinite(anchor) || anchor <= 0 || anchor > now) anchor = now;
+    return Math.max(0, Math.min(iv, anchor + iv - now));
   }
 
   /* ── 뽑기 ────────────────────────────────────────────────────────────── */
@@ -1185,6 +1288,10 @@
     SUPPORTER_EQUIP_MIN: SUPPORTER_EQUIP_MIN,
     SUPPORTER_MATCH_MUL: SUPPORTER_MATCH_MUL,
     SUPPORTER_GRADE_MIN: SUPPORTER_GRADE_MIN,
+    staminaTick: staminaTick,
+    staminaGain: staminaGain,
+    staminaSpend: staminaSpend,
+    staminaNextMs: staminaNextMs,
     freeCharge: freeCharge,
     exchange: exchange,
     computeStats: computeStats,

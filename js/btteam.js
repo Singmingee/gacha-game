@@ -19,21 +19,21 @@
   var DIFFS = {
     /* 🌱 쉬움 — 너무 빨리 끝나지 않게 적 체력을 올리고, 스킬·막기를 써 볼 여유는 남깁니다 */
     easy: {
-      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 12,
+      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 12, cost: 2,
       phases: [{ n: 2, grades: ['E', 'D', 'C'] }],
       hpMul: 1.30, atkMul: 1.00, bossHp: 1, bossAtk: 1, skillMul: 1.05, foeMul: 1.12,
       tip: '입문용 · 적 2명 · 2~3라운드는 싸워야 이겨요 (스킬·막기 연습)'
     },
     /* 🔥 보통 — 표준 난이도 · 2페이즈(2명 → 보스+부하 3명), 전략을 쓰면 무리 없이 클리어 */
     normal: {
-      key: 'normal', label: ico('fire') + ' 보통', icon: ico('fire'), reward: 110,
+      key: 'normal', label: ico('wave') + ' 보통', icon: ico('wave'), reward: 110, cost: 3,
       phases: [{ n: 2, grades: ['C', 'A', 'S'] }, { n: 3, grades: ['S', 'SS', 'SSS'] }],
       hpMul: 1.35, atkMul: 1.12, bossHp: 1.45, bossAtk: 1.18, skillMul: 1.15, foeMul: 1.10,
       tip: '표준 난이도 · Phase 2/2 에서 보스 + 부하가 등장해요 — 힐·막기 타이밍이 핵심'
     },
     /* ⚡ 어려움 — 도전 난이도 · 4페이즈 13명(예전 5페이즈 17명에서 완화) */
     hard: {
-      key: 'hard', label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 300,
+      key: 'hard', label: ico('fire') + ' 어려움', icon: ico('fire'), reward: 300, cost: 4,
       phases: [
         { n: 3, grades: ['S', 'SS'] },
         { n: 3, grades: ['SS', 'SSS'] },
@@ -587,6 +587,7 @@
           '<span class="tb-phase ' + diff.key + '">' + ico('bolt') + ' PHASE ' + (S.phase + 1) + ' / ' + diff.phases.length + '</span>' +
           '<span class="tb-round">라운드 <b>' + S.round + '</b></span>' +
           '<span class="tb-reward">' + (S.custom ? (S.custom.rewardText || '') : ('승리 +' + fmt(diff.reward) + '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
+          (S.custom ? '' : ('<span class="tb-stam" title="번개 에너지">' + ico('stamina') + ' <b data-stamina-cur>' + fmt(B().stamina ? B().stamina() : 0) + '/' + (B().staminaMax || 100) + '</b></span>')) +
           '<span class="pkb-bar-gap"></span>' +
           '<button class="pkb-auto' + (autoOn ? ' is-on' : '') + '" id="tbAuto" type="button" aria-pressed="' + (autoOn ? 'true' : 'false') + '" title="자동전투 켜기/끄기">' +
             '<i>AUTO</i><em>자동전투</em></button>' +
@@ -650,6 +651,7 @@
     renderNow();
     renderLog();
     refresh();
+    if (B().updateStaminaUI) B().updateStaminaUI();
   }
 
   /** 🧯 하단 커맨드 독(대사창 + 2×2 패드) 보장 — 어떤 경우에도 절대 사라지지 않게 */
@@ -1656,6 +1658,18 @@
     mounted = true;
     var list = partyMembers();
     var bonus = partyBonus();
+    var stamCur = B().stamina ? B().stamina() : 0;
+    var stamMax = B().staminaMax || 100;
+    var stamTimer = '10분마다 +1';
+    if (B().staminaTimerMs) {
+      var nextMs = B().staminaTimerMs();
+      if (nextMs > 0) {
+        var stT = Math.max(0, Math.ceil(nextMs / 1000));
+        var stP = function (n) { return (n < 10 ? '0' : '') + n; };
+        stamTimer = stP(Math.floor(stT / 60)) + ':' + stP(stT % 60) + ' 후 +1';
+      } else { stamTimer = '충전 정지(최대)'; }
+    } else if (stamCur >= stamMax) stamTimer = '충전 정지(최대)';
+    var stamTxt = (B().staminaNum ? B().staminaNum() : (stamCur + '/' + stamMax));
     var cards = list.map(function (m, i) {
       var md = window.GachaParty ? GachaParty.meta(m.position) : { icon: ico('sword'), name: '딜러', color: '#ff9aa8' };
       var st = m.stats || B().stats(m.card, m.owned, 1, m.enh, m.card);
@@ -1669,10 +1683,16 @@
 
     var diffs = Object.keys(DIFFS).map(function (k) {
       var d = DIFFS[k];
-      return '<button class="diff-btn ' + k + (pickDiff === k ? ' is-on' : '') + '" data-diff="' + k + '" type="button">' +
-        '<b>' + d.label + '</b><em>+' + d.reward + '<i class="jade" aria-hidden="true"></i></em>' +
-        '<i>' + d.tip + '</i>' +
-        '<span class="diff-foe">' + d.phases.length + '페이즈 · 적 ' + d.phases.map(function (p) { return p.n; }).join(' → ') + '명</span>' +
+      return '<button class="diff-btn ' + k + (pickDiff === k ? ' is-on' : '') + (stamCur < d.cost ? ' is-short' : '') + '" data-diff="' + k + '" data-stamina-cost="' + d.cost + '" type="button">' +
+        '<span class="diff-head">' +
+          '<b class="diff-name">' + d.label + '</b>' +
+          '<em class="diff-reward">+' + fmt(d.reward) + '<i class="jade" aria-hidden="true"></i><small>은하옥</small></em>' +
+        '</span>' +
+        '<span class="diff-badges">' +
+          '<span class="diff-cost">' + ico('stamina') + ' <b>-' + d.cost + '</b><small>번개</small></span>' +
+          '<span class="diff-foe">' + d.phases.length + '페이즈 · 적 ' + d.phases.map(function (p) { return p.n; }).join(' → ') + '명</span>' +
+        '</span>' +
+        '<i class="diff-tip">' + d.tip + '</i>' +
         '</button>';
     }).join('');
 
@@ -1682,6 +1702,12 @@
           '<span class="tb-pick-icon">' + ico('sword') + '</span>' +
           '<div><h3>4인 파티로 카드 배틀</h3>' +
           '<p>' + ico('users') + ' 편성한 파티로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>페이즈</b>가 늘어납니다.</p></div>' +
+        '</div>' +
+        '<div class="tb-stamina' + (stamCur >= stamMax ? ' is-full' : '') + '" data-stamina-bar role="status" aria-label="번개 에너지">' +
+          '<span class="tbs-ic" aria-hidden="true">' + ico('stamina') + '</span>' +
+          '<span class="tbs-tx"><b>번개 에너지 <strong data-stamina-cur>' + stamTxt + '</strong></b>' +
+            '<i data-stamina-timer>' + stamTimer + '</i></span>' +
+          '<span class="tbs-rule">쉬움 -2 · 보통 -3 · 어려움 -4 · 10분마다 +1 (자동 최대 100 · 보상 최대 300)</span>' +
         '</div>' +
         B().playStatHtml('battle') +
         '<div class="tb-pick-partyhead">' +
@@ -1707,6 +1733,8 @@
     });
     var po = q('#tbPartyOpen');
     if (po) po.addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
+    if (B().staminaTickNow) B().staminaTickNow();
+    if (B().updateStaminaUI) B().updateStaminaUI();
   }
 
   /* ── 전투 시작 ───────────────────────────────────────────────────────── */
@@ -1714,6 +1742,14 @@
     var diff = DIFFS[diffKey] || DIFFS.easy;
     var list = partyMembers();
     if (!list.length) { B().toast('출전할 카드가 없어요. 뽑기로 카드를 먼저 모아 주세요!', 'warn'); return; }
+    /* ⚡ 번개 에너지 소모 — 실제 전투 돌입 시점에 쉬움 2 · 보통 3 · 어려움 4 (부족하면 시작하지 않고 안내) */
+    var cost = diff.cost || 0;
+    if (cost > 0 && B().spendStamina) {
+      if (!B().spendStamina(cost)) {
+        if (B().updateStaminaUI) B().updateStaminaUI();
+        return;
+      }
+    }
     var bonus = partyBonus();
     clearAuto();
     S = {
