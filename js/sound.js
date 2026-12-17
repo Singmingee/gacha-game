@@ -15,6 +15,7 @@
  *    Sound.reveal.card(grade)              일반 카드 공개 — 등급별 차임
  *    Sound.battle.attack/guard/counter/special/charge/wall/damage/win/lose/start
  *    Sound.uno.play(card)/draw/shout/win/lose/result(isHumanWin)
+ *    Sound.pv.start/cue/stop              신규 픽업 PV — 드론 · 라이저 · 임팩트 · 크리스탈 화음
  *    Sound.ui(kind)                        tap · banner · tab · open · close · on · off
  *    Sound.setMuted(bool) · Sound.toggle() · Sound.isMuted() · Sound.status()
  * ========================================================================== */
@@ -386,6 +387,7 @@
   function suspendAll() {
     try { if (score) { score.stop(0.1); } } catch (e) {}
     try { ambienceStop(0.1); } catch (e) {}
+    try { pvStop(0.08); } catch (e) {}
     var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
     try { mainBgmStop(0.1); } catch (e) {}
     try { titleBgmStop(0.1); } catch (e) {}
@@ -1898,6 +1900,7 @@
       } catch (e) { master.gain.value = Math.max(0.0001, mixGainOf('master')); }
     }
     if (muted && score) { score.stop(0.3); score = null; }
+    if (muted) pvStop(0.18);
     if (muted) ambienceStop(0.12);
     if (muted) {
       var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want;
@@ -1957,6 +1960,214 @@
     }, true);
   }
 
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🎬 신규 픽업 PV 전용 사운드 — 서브 드론 + 라이저 + 임팩트 붐 + 크리스탈 화음
+   *  ---------------------------------------------------------------------
+   *  · js/pv.js 가 각 막을 지나는 순간 Sound.pv.cue('cut1' | 'charge' | …) 를
+   *    호출합니다 — 화면과 소리가 같은 프레임에서 출발합니다 (별도 타임라인 없음)
+   *  · 전용 게인 버스(pvBus) 하나로 묶어 SKIP · 종료 때 한 번에 페이드아웃
+   *  · 🔇 음소거 · ⚙️ 오디오 믹서(뽑기 연출) · 🎧 앰비언트와 배경음악의 볼륨을
+   *    그대로 존중합니다 (PV 동안 앰비언트·홈 BGM 은 잠시 눌러 두었다가 되돌림)
+   * ===================================================================== */
+  var pvVo = null;
+
+  function pvDrone(t, dur, v) {
+    var g = gainNode(0);
+    var a = osc('sine', 36.71);
+    var b = osc('sine', 55); b.detune.setValueAtTime(6, t);
+    var c = osc('triangle', 73.42); c.detune.setValueAtTime(-7, t);
+    var lp = bq('lowpass', 200, 0.9);
+    a.connect(g); b.connect(g); c.connect(lp); lp.connect(g);
+    var peak = v == null ? 0.20 : v;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak * 0.55, t + 1.4);
+    g.gain.linearRampToValueAtTime(peak, t + dur * 0.72);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    lp.frequency.setValueAtTime(170, t);
+    try { lp.frequency.exponentialRampToValueAtTime(820, t + dur * 0.8); } catch (e) {}
+    out(g, { wet: 0.28 });
+    [a, b, c].forEach(function (o) { o.start(t); o.stop(t + dur + 0.2); });
+  }
+
+  function pvStart(opts) {
+    opts = opts || {};
+    if (muted) return null;
+    if (!ensure()) return null;
+    if (ctx.state !== 'running') tryResume();
+    if (pvVo) pvStop(0.12);
+    var v = { g: gainNode(0), ended: false, t0: ctx.currentTime + 0.02, ambDuck: false, bgmDuck: false };
+    v.g.__cat = 'gacha';
+    v.g.connect(catBus('gacha'));
+    v.g.gain.setValueAtTime(0.0001, v.t0);
+    v.g.gain.linearRampToValueAtTime(1, v.t0 + 0.22);
+    pvVo = v;
+    var t = v.t0;
+    routeBus = v.g;
+    try {
+      pvDrone(t, 5.9, 0.2);
+      /* 아주 옅은 공기 — 성운의 숨결 */
+      noise({ t: t + 0.1, dur: 5.4, gain: 0.028, filter: 'highpass', f: 2600, attack: 1.6, hold: 2.2, release: 1.8, wet: 0.65 });
+      /* 첫 티저 전 상승 준비음 */
+      tone({ t: t + 0.02, f: 73.42, f2: 110, dur: 0.5, gain: 0.1, type: 'sawtooth', lp: 420, lp2: 900, attack: 0.06, hold: 0.1, release: 0.4, wet: 0.2 });
+    } catch (e) { noteError(e); } finally { routeBus = null; }
+    /* 🎧 앰비언트 · 🏠 홈 배경음악은 PV 동안만 살짝 눌러 둡니다 (음소거 아님) */
+    try {
+      if (amb && amb.gainNode) {
+        var ag = amb.gainNode.gain, now = ctx.currentTime;
+        ag.cancelScheduledValues(now);
+        ag.setValueAtTime(Math.max(0.0001, ag.value), now);
+        ag.linearRampToValueAtTime(0.18, now + 0.6);
+        v.ambDuck = true;
+      }
+    } catch (e) {}
+    try {
+      if (BGM.title.inst) { BGM.title.duck = true; bgmRamp('title', BGM.title.cfg.duck, 0.9); v.bgmDuck = true; }
+    } catch (e) {}
+    return v;
+  }
+
+  function pvCut(t, i) {
+    /* 하드 컷 — 짧은 휘슬 + 서브 타격 (컷마다 조금씩 다르게) */
+    var f1 = [780, 1180, 640][i] || 900;
+    var f2 = [3400, 4600, 2600][i] || 3200;
+    noise({ t: t, dur: 0.26, gain: 0.085, filter: 'bandpass', f: f1, f2: f2, q: 1.15, attack: 0.035, hold: 0.02, release: 0.22, wet: 0.35 });
+    thump(t, 0.105, 150 - i * 14, 50, 0.2);
+    tone({ t: t + 0.005, f: 2200 + i * 380, dur: 0.05, gain: 0.022, type: 'square', lp: 7000, attack: 0.002, hold: 0.006, release: 0.05, wet: 0.2 });
+    if (i === 2) noise({ t: t + 0.02, dur: 0.3, gain: 0.035, filter: 'highpass', f: 5200, attack: 0.01, hold: 0.02, release: 0.28 });
+  }
+
+  function pvCharge(t, late) {
+    if (!late) {
+      riser(t, 1.2, 0.082, 200, 7800);
+      thump(t, 0.16, 92, 34, 0.9);
+      heartbeat(t + 0.08, 0.09, true);
+      tone({ t: t, f: 587.33, f2: 1174.66, dur: 1.15, gain: 0.028, type: 'sawtooth', lp: 1800, lp2: 5200, attack: 0.6, hold: 0.2, release: 0.35, wet: 0.45, vib: { rate: 8, depth: 6 } });
+      return;
+    }
+    /* 임계점 직전 — 심장 박동이 빨라지고 라이저가 한 겹 더 */
+    riser(t, 0.46, 0.075, 600, 9000);
+    heartbeat(t, 0.13, true);
+    heartbeat(t + 0.3, 0.15, true);
+    heartbeat(t + 0.56, 0.17, true);
+    noise({ t: t + 0.1, dur: 0.5, gain: 0.05, filter: 'bandpass', f: 2600, f2: 1200, q: 1.4, attack: 0.2, hold: 0.05, release: 0.28 });
+  }
+
+  function pvRupture(t) {
+    /* 균열 — 빛이 응축됐다가 터지기 직전의 역방향 스웰 */
+    noise({ t: t, dur: 0.19, gain: 0.11, filter: 'bandpass', f: 6800, f2: 380, q: 1.5, attack: 0.03, hold: 0.01, release: 0.15, wet: 0.35 });
+    thump(t, 0.2, 130, 40, 0.28);
+    tone({ t: t, f: 1760, f2: 3520, dur: 0.18, gain: 0.03, type: 'sawtooth', lp: 5200, attack: 0.01, hold: 0.02, release: 0.16, wet: 0.3 });
+  }
+
+  function pvImpact(t) {
+    /* 클라이맥스 — 서브 붐 + 심벌 + 금관 화음 + 합창 + 차임 폭포 */
+    thump(t, 0.62, 176, 24, 1.25);
+    thump(t + 0.02, 0.3, 120, 34, 0.6);
+    crash(t, 0.26, 2.7);
+    var ch = [146.83, 220, 293.66, 440, 587.33];
+    brass(t + 0.01, ch, 2.1, 0.19, { attack: 0.015, hold: 0.5, release: 1.7, lp: 3800, sweep: 1500 });
+    brass(t + 0.01, [1174.66, 1568], 1.4, 0.055, { attack: 0.03, hold: 0.3, release: 1.1, lp: 6200 });
+    choir(t + 0.05, [293.66, 440, 587.33], 3.0, 0.055, { attack: 0.28 });
+    [1046.5, 1318.51, 1568, 2093, 2637.02].forEach(function (f, i) {
+      bell(t + 0.06 + i * 0.062, f, 0.05, 2.6);
+    });
+    noise({ t: t + 0.02, dur: 0.9, gain: 0.07, filter: 'bandpass', f: 2600, f2: 9800, q: 0.55, attack: 0.01, hold: 0.08, release: 0.8, wet: 0.6 });
+    tone({ t: t, f: 58.27, f2: 29.14, dur: 1.5, gain: 0.16, type: 'sine', attack: 0.004, hold: 0.2, release: 1.3, wet: 0.2 });
+  }
+
+  function pvShimmer(t) {
+    /* 크리스탈린 화음 — 카드가 안착한 뒤 반짝이는 유리 같은 화음 */
+    [1046.5, 1318.51, 1568, 2093, 2637.02, 3135.96].forEach(function (f, i) {
+      bell(t + i * 0.068, f, 0.036 - i * 0.003, 2.4, { ratio: 2.01, index: 1.2 });
+    });
+    noise({ t: t, dur: 1.1, gain: 0.024, filter: 'highpass', f: 6200, attack: 0.14, hold: 0.1, release: 0.95, wet: 0.7 });
+    pad(t, [293.66, 440, 587.33], 2.6, 0.05, { attack: 0.5, hold: 1.0, release: 1.6, lp: 1600, wet: 0.55 });
+  }
+
+  function pvGrade(t) {
+    thump(t, 0.2, 128, 48, 0.34);
+    metalPing(t + 0.01, 1568, 0.05, 0.34);
+    tone({ t: t, f: 880, dur: 0.22, gain: 0.035, type: 'triangle', lp: 5200, attack: 0.004, hold: 0.03, release: 0.2, wet: 0.4 });
+  }
+
+  function pvName(t) {
+    thump(t, 0.26, 140, 38, 0.5);
+    brass(t + 0.01, [293.66, 440, 587.33], 0.9, 0.1, { attack: 0.012, hold: 0.18, release: 0.8, lp: 4200, sweep: 2600 });
+    noise({ t: t, dur: 0.3, gain: 0.045, filter: 'highpass', f: 4200, attack: 0.006, hold: 0.02, release: 0.26, wet: 0.45 });
+  }
+
+  function pvSoft(t, f) {
+    pluck(t, f, 0.045, 0.5, { wet: 0.5 });
+    bell(t + 0.03, f * 2, 0.022, 1.8);
+  }
+
+  function pvCta(t) {
+    [659.25, 880, 1174.66].forEach(function (f, i) { bell(t + i * 0.07, f, 0.045, 2.0); });
+    noise({ t: t, dur: 0.6, gain: 0.022, filter: 'highpass', f: 5600, attack: 0.16, hold: 0.06, release: 0.45, wet: 0.6 });
+  }
+
+  function pvCue(name) {
+    var v = pvVo;
+    if (!v || v.ended || !ctx || muted) return;
+    var t = ctx.currentTime + 0.012;
+    routeBus = v.g;
+    try {
+      switch (name) {
+        case 'open': break;
+        case 'cut1': pvCut(t, 0); break;
+        case 'cut2': pvCut(t, 1); break;
+        case 'cut3': pvCut(t, 2); break;
+        case 'charge': pvCharge(t, false); break;
+        case 'charge2': pvCharge(t, true); break;
+        case 'rupture': pvRupture(t); break;
+        case 'impact': pvImpact(t); break;
+        case 'poster': pvShimmer(t); break;
+        case 'grade': pvGrade(t); break;
+        case 'name': pvName(t); break;
+        case 'sub': pvSoft(t, 587.33); break;
+        case 'skill': pvSoft(t, 783.99); break;
+        case 'cta': pvCta(t); break;
+        case 'skip':
+          bell(t, 1046.5, 0.05, 1.6);
+          bell(t + 0.07, 1568, 0.04, 1.5);
+          break;
+        default: break;
+      }
+    } catch (e) { noteError(e); } finally { routeBus = null; }
+  }
+
+  function pvStop(fade) {
+    var v = pvVo;
+    if (!v) return;
+    pvVo = null;
+    v.ended = true;
+    var f = fade == null ? 0.5 : fade;
+    var t = ctx ? ctx.currentTime : 0;
+    try {
+      var g = v.g.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
+    } catch (e) {}
+    setTimeout(function () { try { v.g.disconnect(); } catch (e) {} }, (f + 0.5) * 1000);
+    /* 눌러 두었던 앰비언트 · 홈 BGM 을 원래대로 */
+    if (v.ambDuck) {
+      try {
+        if (amb && amb.gainNode) {
+          var ag = amb.gainNode.gain, now = ctx.currentTime;
+          ag.cancelScheduledValues(now);
+          ag.setValueAtTime(Math.max(0.0001, ag.value), now);
+          ag.linearRampToValueAtTime(0.9, now + 0.9);
+        }
+      } catch (e) {}
+    }
+    if (v.bgmDuck) {
+      try {
+        if (BGM.title.inst) { BGM.title.duck = false; bgmRamp('title', BGM.title.cfg.gain, 1.2); }
+      } catch (e) {}
+    }
+  }
+
   /* ── 공개 API ──────────────────────────────────────────────────────── */
   var Sound = {
     summon: {
@@ -2014,6 +2225,13 @@
     },
     battle: Battle,
     uno: Uno,
+    /* 🎬 신규 픽업 PV 전용 사운드 — js/pv.js 가 막마다 cue() 를 호출 */
+    pv: {
+      start: pvStart,
+      cue: pvCue,
+      stop: pvStop,
+      isOn: function () { return !!pvVo; }
+    },
     ui: ui,
     /* 🎚️ 세부 볼륨 믹서 */
     mixCats: function () { return MIX_CATS.slice(); },
@@ -2139,6 +2357,7 @@
     }
     wrapGroup(Sound.summon, 'gacha');
     wrapGroup(Sound.reveal, 'gacha');
+    wrapGroup(Sound.pv, 'gacha');
     wrapGroup(Sound.battle, 'battle');
     wrapGroup(Sound.uno, 'battle');
     var rawUi = Sound.ui;

@@ -1,0 +1,268 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   🃏 v183 — 보유 카드 · 육성 / 카드 육성 「전체화면」 전환 + 시인성 개선
+   · 중앙 팝업(여백 + 어두운 배경) 대신 100vw × 100dvh 전체화면 페이지로
+   · iPad 1024×768 · 모바일 390×844 에서 글자 크기 · 대비 · 여백을 키웠습니다
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 공통: 전체화면 모달 ─────────────────────────────────────────────── */
+.modal-root.is-full { padding: 0; }
+.modal.modal-full {
+  width: 100vw; max-width: none; height: 100dvh; max-height: none;
+  border-radius: 0; border: 0;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(96, 84, 200, .28), transparent 62%),
+    linear-gradient(170deg, #0a0e22 0%, #070913 52%, #04050c 100%);
+  box-shadow: none;
+  animation: none;
+  overflow: hidden;
+}
+.modal.modal-full .modal-head {
+  flex: 0 0 auto; position: relative; z-index: 6;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 12px;
+  border-bottom: 1px solid rgba(150, 170, 255, .2);
+  background: linear-gradient(180deg, rgba(12, 15, 33, .96), rgba(9, 11, 24, .86));
+  backdrop-filter: blur(8px);
+}
+.modal.modal-full .modal-head h2 {
+  display: flex; align-items: center; gap: 9px;
+  font-size: clamp(16px, 1.6vw, 20px); font-weight: 900; letter-spacing: -.01em; color: #fff;
+}
+.modal.modal-full .modal-head h2 .ni { width: 1.15em; height: 1.15em; color: #b9a8ff; }
+.modal.modal-full .modal-head .close-btn {
+  width: 40px; height: 40px; border-radius: 12px; font-size: 15px;
+  color: #e6ebff; border-color: rgba(160, 180, 255, .35); background: rgba(255, 255, 255, .07);
+}
+.modal.modal-full .modal-body {
+  flex: 1 1 auto; min-height: 0;
+  padding: 16px clamp(14px, 2.2vw, 30px) calc(30px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   🎴 보유 카드 · 육성
+   ══════════════════════════════════════════════════════════════════════ */
+.is-roster .rost-head {
+  position: sticky; top: 0; z-index: 4; margin: -16px 0 14px;
+  padding: 14px 0 10px;
+  background: linear-gradient(180deg, rgba(8, 10, 24, .97) 62%, rgba(8, 10, 24, 0));
+}
+.is-roster .rost-sum { display: flex; flex-wrap: wrap; gap: 10px; }
+.is-roster .rost-sum span {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px; border-radius: 14px;
+  font-size: 13px; font-weight: 700; color: #cfd8ff;
+  border: 1px solid rgba(140, 160, 255, .3);
+  background: linear-gradient(160deg, rgba(46, 52, 100, .55), rgba(18, 22, 44, .7));
+  box-shadow: 0 8px 22px -18px #000;
+}
+.is-roster .rost-sum span b { font-family: var(--font-disp); font-size: 17px; color: #ffd166; letter-spacing: .01em; }
+.is-roster .rost-sum span i { display: inline-flex; color: #a8bcff; }
+.is-roster .rost-sum span i svg { width: 16px; height: 16px; }
+.is-roster .rost-sum .rost-enh { border-color: rgba(120, 240, 196, .38); background: linear-gradient(160deg, rgba(20, 70, 60, .5), rgba(12, 30, 28, .7)); color: #b8ffe4; }
+.is-roster .rost-sum .rost-enh b { color: #7bf0c4; }
+.is-roster .rost-sum .rost-enh i { color: #7bf0c4; }
+.is-roster .rost-hint { margin: 10px 0 0; font-size: 12px; color: #9fb0dd; line-height: 1.55; }
+.is-roster .rost-hint b { color: #dfe6ff; }
+.is-roster .rost-hint .ni { color: #b9a8ff; }
+
+/* 티어 빠른 이동 */
+.is-roster .rost-jump {
+  display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 6px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.is-roster .rost-jump::-webkit-scrollbar { display: none; }
+.is-roster .rost-jump-chip {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--g, #8b7dff) 55%, transparent);
+  background: color-mix(in srgb, var(--g, #8b7dff) 16%, rgba(12, 14, 30, .9));
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.is-roster .rost-jump-chip b { font-family: var(--font-disp); font-size: 14px; font-weight: 900; color: #fff; letter-spacing: .02em; }
+.is-roster .rost-jump-chip i {
+  font-style: normal; font-family: var(--font-disp); font-size: 11px; font-weight: 800;
+  padding: 1px 7px; border-radius: 999px; color: #0a0d1c; background: var(--g, #8b7dff);
+}
+.is-roster .rost-jump-chip:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -18px var(--g, #8b7dff); }
+
+/* 티어 섹션 */
+.is-roster .rost-tier { margin-top: 22px; scroll-margin-top: 120px; }
+.is-roster .rost-tier:first-of-type { margin-top: 8px; }
+.is-roster .rost-tier-head {
+  display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px;
+  padding-left: 14px; border-left: 4px solid var(--g, #8b7dff);
+}
+.is-roster .rost-tier-head b { font-family: var(--font-disp); font-size: 19px; font-weight: 900; color: #fff; letter-spacing: .02em; text-shadow: 0 0 22px color-mix(in srgb, var(--g, #8b7dff) 70%, transparent); }
+.is-roster .rost-tier-head span { font-size: 12px; font-weight: 700; color: #a9b6df; }
+
+/* 카드 타일 */
+.is-roster .rost-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: clamp(10px, 1.3vw, 16px);
+}
+.is-roster .rost-tile {
+  position: relative; display: flex; flex-direction: column; gap: 7px; text-align: left;
+  padding: 10px; border-radius: 16px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--g, #8b7dff) 30%, rgba(140, 160, 255, .16));
+  background: linear-gradient(170deg, rgba(30, 34, 68, .82), rgba(12, 14, 30, .92));
+  transition: transform .16s ease, box-shadow .18s ease, border-color .16s ease;
+}
+.is-roster .rost-tile:hover,
+.is-roster .rost-tile:focus-visible {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--g, #8fd4ff) 70%, transparent);
+  box-shadow: 0 18px 34px -22px var(--g, #8fd4ff), 0 0 0 1px color-mix(in srgb, var(--g, #8fd4ff) 45%, transparent) inset;
+}
+.is-roster .rost-art {
+  position: relative; display: block; width: 100%; aspect-ratio: 3 / 4;
+  border-radius: 12px; overflow: hidden; background: #0a0c18;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .07) inset;
+}
+.is-roster .rost-art img, .is-roster .rost-art video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.is-roster .rost-art.contain-art img { object-fit: contain; }
+.is-roster .rost-grade {
+  position: absolute; top: 16px; left: 16px; z-index: 2;
+  padding: 3px 9px; border-radius: 8px;
+  font-family: var(--font-disp); font-size: 11px; font-weight: 900; letter-spacing: .03em;
+  color: #08080f; background: var(--g, #8b7dff);
+  box-shadow: 0 4px 14px -6px #000;
+}
+.is-roster .rost-cnt {
+  position: absolute; top: 16px; right: 16px; z-index: 2;
+  padding: 3px 9px; border-radius: 8px;
+  font-family: var(--font-disp); font-size: 11.5px; font-weight: 900;
+  color: #fff; background: rgba(6, 8, 18, .82);
+  border: 1px solid rgba(255, 255, 255, .22);
+}
+.is-roster .rost-name {
+  font-size: 13.5px; font-weight: 800; color: #fff; line-height: 1.32; letter-spacing: -.01em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 2.6em;
+}
+.is-roster .rost-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.is-roster .rost-lvbadge, .is-roster .rost-enhbadge {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 8px; border-radius: 999px;
+  font-family: var(--font-disp); font-size: 11.5px; font-weight: 800; letter-spacing: .01em;
+}
+.is-roster .rost-lvbadge { color: #b6ffe4; border: 1px solid rgba(124, 245, 196, .42); background: rgba(24, 92, 74, .35); }
+.is-roster .rost-enhbadge { color: #ffe3a0; border: 1px solid rgba(255, 209, 102, .42); background: rgba(92, 68, 14, .35); }
+.is-roster .rost-enhbadge.is-max {
+  color: #1a1206; border-color: transparent;
+  background: linear-gradient(135deg, #ffe9a8, #ffc46b);
+}
+.is-roster .rost-can {
+  font-style: normal; font-size: 10.5px; font-weight: 900; letter-spacing: .04em;
+  padding: 3px 8px; border-radius: 999px; color: #2a1000;
+  background: linear-gradient(135deg, #ffd166, #ff9ad8);
+  box-shadow: 0 0 14px -4px rgba(255, 200, 120, .9);
+}
+.is-roster .rost-sup {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-style: normal; font-size: 10.5px; font-weight: 800;
+  padding: 3px 8px; border-radius: 999px;
+  color: #bfe9ff; border: 1px solid rgba(130, 200, 255, .42); background: rgba(24, 60, 96, .4);
+}
+.is-roster .rost-sup .ni, .is-roster .rost-sup svg { width: 11px; height: 11px; }
+
+@media (max-width: 720px) {
+  .is-roster .rost-sum { gap: 8px; }
+  .is-roster .rost-sum span { padding: 8px 12px; font-size: 12px; }
+  .is-roster .rost-sum span b { font-size: 15px; }
+  .is-roster .rost-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .is-roster .rost-tile { padding: 8px; border-radius: 14px; gap: 6px; }
+  .is-roster .rost-name { font-size: 12.5px; min-height: 2.6em; }
+  .is-roster .rost-grade, .is-roster .rost-cnt { top: 13px; padding: 2px 7px; font-size: 10px; }
+  .is-roster .rost-grade { left: 13px; }
+  .is-roster .rost-cnt { right: 13px; }
+  .is-roster .rost-lvbadge, .is-roster .rost-enhbadge { font-size: 10.5px; padding: 2px 7px; }
+  .is-roster .rost-can, .is-roster .rost-sup { font-size: 9.5px; padding: 2px 7px; }
+  .is-roster .rost-tier { scroll-margin-top: 150px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   🃏 카드 육성 (좌: 프리뷰 · 우: 4탭)
+   ══════════════════════════════════════════════════════════════════════ */
+.is-carddetail .modal-body { padding-top: 14px; }
+.is-carddetail .cd2 { gap: 18px; align-items: start; }
+.is-carddetail .cd2-side { padding: 16px; gap: 12px; border-radius: 18px; }
+.is-carddetail .cd2-art { width: min(230px, 62%); }
+.is-carddetail .cd2-name { font-size: 21px; line-height: 1.22; }
+.is-carddetail .cd2-title { font-size: 12.5px; color: #c3cdf0; }
+.is-carddetail .cd2-grade { font-size: 12px; }
+.is-carddetail .cd2-grade .cd-g { font-size: 12px; padding: 2px 9px; border-radius: 8px; }
+.is-carddetail .cd2-levelrow { gap: 7px; }
+.is-carddetail .cd2-lvchip, .is-carddetail .cd2-enhchip, .is-carddetail .cd2-ownchip { font-size: 12px; padding: 5px 11px; }
+.is-carddetail .cd2-lvchip b, .is-carddetail .cd2-enhchip b, .is-carddetail .cd2-ownchip b { font-size: 14.5px; }
+.is-carddetail .cd2-stats { gap: 8px; }
+.is-carddetail .cd2-stat { padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, .06); }
+.is-carddetail .cd2-stat i { font-size: 11px; color: #a9b6df; }
+.is-carddetail .cd2-stat b { font-size: 19px; }
+.is-carddetail .cd2-stat em { font-size: 12px; }
+.is-carddetail .cd2-sm-tx b { font-size: 12.5px; }
+.is-carddetail .cd2-sm-tx i { font-size: 10px; }
+.is-carddetail .cd2-side-actions button { padding: 11px 8px; font-size: 12.5px; border-radius: 12px; }
+
+/* 탭 */
+.is-carddetail .cd2-main { gap: 12px; }
+.is-carddetail .cd2-tabs { gap: 8px; }
+.is-carddetail .cd2-tab {
+  padding: 13px 16px; border-radius: 14px; font-size: 14px; gap: 7px;
+  color: #c7d0f2; border-color: rgba(140, 160, 255, .22); background: rgba(255, 255, 255, .05);
+}
+.is-carddetail .cd2-tab.is-on {
+  color: #fff; border-color: rgba(190, 170, 255, .8);
+  background: linear-gradient(135deg, rgba(120, 96, 240, .45), rgba(200, 110, 220, .3));
+  box-shadow: 0 12px 30px -20px rgba(170, 130, 255, .9);
+}
+.is-carddetail .cd2-tab i { font-size: 11px; padding: 2px 8px; }
+
+/* 강화 — 비교 카드 · 버튼 */
+.is-carddetail .cd2-cmp { padding: 14px; border-radius: 16px; }
+.is-carddetail .cd2-cmp-head { gap: 10px; }
+.is-carddetail .cd2-cmp-lv { font-size: 17px; padding: 4px 12px; border-radius: 10px; }
+.is-carddetail .cd2-cmp-head small { font-size: 12px; }
+.is-carddetail .cd2-cmp-grid { gap: 8px; }
+.is-carddetail .cd2-actions { gap: 10px; margin-top: 4px; }
+.is-carddetail .cd2-actions .cd2-btn {
+  padding: 16px 20px; border-radius: 15px; font-size: 15.5px; font-weight: 900; gap: 8px;
+}
+.is-carddetail .cd2-actions .cd2-btn small { font-size: 11.5px; }
+.is-carddetail .cd2-note { font-size: 12px; line-height: 1.6; color: #b9c4e6; }
+
+/* 레벨업 · 파트너 · 분해 패널 공통 가독성 */
+.is-carddetail .cd2-pane { gap: 12px; }
+.is-carddetail .cd2-lv-head b, .is-carddetail .cd2-sec-h b { font-size: 14px; }
+.is-carddetail .cd2-note b { color: #fff; }
+.is-carddetail .cd2-pt-name { font-size: 13.5px; }
+.is-carddetail .cd2-pt-sub { font-size: 11.5px; }
+.is-carddetail .cd2-dis-card b { font-size: 14px; }
+.is-carddetail .cd2-dis-card p { font-size: 12px; }
+.is-carddetail .cd2-dsum i { font-size: 11px; }
+.is-carddetail .cd2-dsum b { font-size: 15px; }
+
+@media (min-width: 980px) {
+  /* 좌우 2단이 각자 스크롤 — 아래쪽 버튼(대표 · 보유 카드로)이 화면 밖으로 사라지지 않게 */
+  .is-carddetail .modal-body { overflow: hidden; display: flex; flex-direction: column; }
+  .is-carddetail .cd2 { grid-template-columns: minmax(320px, 30%) minmax(0, 1fr); gap: 22px; flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .is-carddetail .cd2-side { position: static; overflow-y: auto; max-height: 100%; overscroll-behavior: contain; }
+  .is-carddetail .cd2-main { overflow-y: auto; max-height: 100%; padding-right: 6px; overscroll-behavior: contain; }
+  .is-carddetail .cd2-art { width: min(250px, 74%); }
+}
+@media (max-width: 979px) {
+  .is-carddetail .cd2-art { width: min(210px, 44%); }
+  .is-carddetail .cd2-side { align-items: stretch; }
+}
+@media (max-width: 859px) {
+  /* 모바일 — 컴팩트 요약이지만 카드 · 수치는 큼직하게 (2×2) */
+  .is-carddetail .cd2-side { grid-template-columns: 120px minmax(0, 1fr); column-gap: 13px; row-gap: 11px; padding: 12px; }
+  .is-carddetail .cd2-art { width: 120px; }
+  .is-carddetail .cd2-name { font-size: 17px; }
+  .is-carddetail .cd2-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .is-carddetail .cd2-stat { padding: 9px 11px; }
+  .is-carddetail .cd2-stat b { font-size: 18px; }
+  .is-carddetail .cd2-stat i { font-size: 10.5px; }
+  .is-carddetail .cd2-tab { padding: 11px 12px; font-size: 12.5px; }
+  .is-carddetail .cd2-actions .cd2-btn { padding: 14px 14px; font-size: 14px; }
+}

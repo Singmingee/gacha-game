@@ -3770,10 +3770,18 @@
   var modalTitle = $('#modalTitle');
   var currentModal = null;
 
-  function openModal(id, title, render) {
+  function openModal(id, title, render, opts) {
     if (window.Sound) window.Sound.ui('open');
     currentModal = { id: id, render: render };
     niText(modalTitle, title);
+    var mEl = modalRoot.querySelector('.modal');
+    var full = !!(opts && opts.full);
+    modalRoot.classList.toggle('is-full', full);
+    if (mEl) {
+      mEl.classList.toggle('modal-full', full);
+      mEl.classList.toggle('is-roster', full && id === 'roster');
+      mEl.classList.toggle('is-carddetail', full && id === 'carddetail');
+    }
     modalRoot.hidden = false;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
@@ -3801,6 +3809,9 @@
     if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
+    var mEl2 = modalRoot.querySelector('.modal');
+    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail');
+    modalRoot.classList.remove('is-full');
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     currentModal = null;
@@ -4444,6 +4455,8 @@
       groups.push({ g: g, list: arr });
     });
 
+    var enhMap = {};
+    list.forEach(function (c) { if (canEnhance(c.id)) enhMap[c.id] = 1; });
     body.innerHTML =
       '<div class="rost-head">' +
         '<div class="rost-sum">' +
@@ -4452,12 +4465,16 @@
           '<span><i>' + ico('growth') + '</i> 최고 Lv.<b>' + fmt(maxLv || 1) + '</b></span>' +
           '<span class="rost-enh"><i>' + ico('bolt') + '</i> 강화 대기 <b>' + fmt(enhN) + '</b>종</span>' +
         '</div>' +
-        '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 파트너 · 분해</b> 육성 장이 열립니다 — 티어가 높은 순서로 모아 두었어요.</p>' +
+        '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 파트너 · 분해</b> 육성 장이 열립니다.</p>' +
+        (groups.length ? '<div class="rost-jump" role="tablist" aria-label="티어 빠른 이동">' + groups.map(function (grp) {
+          var meta0 = META[grp.g] || META['E'];
+          return '<button class="rost-jump-chip ' + gradeClass(grp.g) + '" type="button" data-jump="' + esc(grp.g) + '" style="--g:' + meta0.color + '"><b>' + esc(grp.g) + '</b><i>' + fmt(grp.list.length) + '</i></button>';
+        }).join('') + '</div>' : '') +
       '</div>' +
       (groups.length
         ? groups.map(function (grp) {
             var meta = META[grp.g] || META['E'];
-            return '<section class="rost-tier" style="--g:' + meta.color + '">' +
+            return '<section class="rost-tier" data-tier="' + esc(grp.g) + '" style="--g:' + meta.color + '">' +
               '<h3 class="rost-tier-head ' + gradeClass(grp.g) + '"><b>' + esc(grp.g) + '</b><span>' + fmt(grp.list.length) + '종</span></h3>' +
               '<div class="rost-grid">' + grp.list.map(function (c) {
                 var lv = cardLv(c.id), en = enhLevel(c.id);
@@ -4467,9 +4484,12 @@
                   '<span class="rost-grade">' + esc(c.grade) + '</span>' +
                   (ownedCount(c.id) > 1 ? '<span class="rost-cnt">×' + fmt(ownedCount(c.id)) + '</span>' : '') +
                   '<b class="rost-name">' + esc(c.name) + '</b>' +
-                  '<span class="rost-lv">' + ico('growth') + ' Lv.' + lv + ' <em>' + (en >= ENH_MAX ? 'MAX' : '+' + en) + '</em>' +
-                    (sup ? ' <i class="rost-sup" title="' + esc(sup.name) + ' 장착">' + ico('warp') + '</i>' : '') + '</span>' +
-                  '<span class="rost-acts">' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업 · ' + ico('warp') + ' 파트너</span>' +
+                  '<span class="rost-meta">' +
+                    '<em class="rost-lvbadge">Lv.' + lv + '</em>' +
+                    '<em class="rost-enhbadge' + (en >= ENH_MAX ? ' is-max' : '') + '">' + (en >= ENH_MAX ? 'MAX' : '+' + en) + '</em>' +
+                    (enhMap[c.id] ? '<i class="rost-can">강화</i>' : '') +
+                    (sup ? '<i class="rost-sup" title="' + esc(sup.name) + ' 장착">' + ico('warp') + ' 파트너</i>' : '') +
+                  '</span>' +
                 '</button>';
               }).join('') + '</div>' +
             '</section>';
@@ -4482,12 +4502,21 @@
       var c = E.BY_ID[host.getAttribute('data-rost-art')];
       if (c) mountArt(host, c);
     });
+    $$('[data-jump]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-jump');
+        var sec = body.querySelector('[data-tier="' + g + '"]');
+        if (!sec) return;
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tab');
+        try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { sec.scrollIntoView(); }
+      });
+    });
     $$('[data-rost]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-rost');
         if (!id) return;
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
-        openCardDetail(id, 'enhance');
+        openCardDetail(id, 'enhance', 'roster');
       });
     });
     var warpBtn = $('[data-rost-warp]', body);
@@ -5563,12 +5592,14 @@
     ['partner', 'warp', '파트너'],
     ['dismantle', 'recycle', '분해']
   ];
-  function openCardDetail(id, tab) {
+  var cardDetailFrom = 'collection';   // 'roster' | 'collection' — 뒤로가기 목적지
+  function openCardDetail(id, tab, from) {
     if (!id || !E.BY_ID[id] || !ownedCount(id)) return;
     if (!auth.user) { showGate(); return; }
+    cardDetailFrom = from === 'roster' ? 'roster' : 'collection';
     cardDetailId = id;
     cardTab = (tab === 'enhance' || tab === 'level' || tab === 'partner' || tab === 'dismantle') ? tab : 'enhance';
-    openModal('carddetail', ico('card') + ' 카드 육성', renderCardDetail);
+    openModal('carddetail', ico('card') + ' 카드 육성', renderCardDetail, { full: true });
   }
   function cd2Refresh() {
     if (!currentModal || currentModal.id !== 'carddetail') return;
@@ -5873,7 +5904,7 @@
           skillHtml +
           '<div class="cd2-side-actions">' +
             '<button class="ghost-btn' + (isRep ? ' gold' : '') + '" id="cd2Rep" type="button">' + (isRep ? '★ 대표 해제' : '☆ 대표로 지정') + '</button>' +
-            '<button class="ghost-btn" id="cd2Back" type="button">← 도감으로</button>' +
+            '<button class="ghost-btn" id="cd2Back" type="button">' + (cardDetailFrom === 'roster' ? '← 보유 카드로' : '← 도감으로') + '</button>' +
           '</div>' +
         '</aside>' +
         '<section class="cd2-main">' + tabsHtml + '<div class="cd2-panel" role="tabpanel">' + panelHtml + '</div></section>' +
@@ -5881,6 +5912,10 @@
 
     var artHost = $('#cd2Art', body);
     if (artHost) artHost.appendChild(buildCard(card, {}));
+    /* 좌우 2단이 각자 스크롤 — 새로 그릴 때마다 맨 위에서 시작 */
+    try {
+      $$('.cd2-side, .cd2-main', body).forEach(function (el) { el.scrollTop = 0; });
+    } catch (e) {}
     bindLevelUpButtons(body);
 
     /* 탭 전환 */
@@ -5914,7 +5949,10 @@
       cd2Refresh();
     });
     var backBtn = $('#cd2Back', body);
-    if (backBtn) backBtn.addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+    if (backBtn) backBtn.addEventListener('click', function () {
+      if (cardDetailFrom === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
+      else openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+    });
 
     /* ⚡ 강화 탭 바인딩 */
     var enh1 = $('#cd2Enh1', body);
@@ -12446,6 +12484,20 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎬 신규 픽업 PV 대개편 — 카메라 무빙 · 다층 파티클 · 전용 사운드',
+      items: [
+        { title: '🎬 픽업 PV가 트레일러처럼 바뀌었습니다', text: '홈에 들어오면 재생되는 신규 픽업 쇼케이스가 4막 구성의 시네마틱으로 새로 만들어졌어요. 카드 아트의 서로 다른 부분을 빠르게 훑는 티저 컷 3연타 → 빛이 중앙으로 응축되는 차원 균열 → 스냅 줌아웃과 충격파 → 카드 공개와 이름이 꽂히는 타이포그래피 순서로 약 5.6초 동안 이어집니다.' },
+        { title: '🎥 카메라가 실제로 움직입니다', text: '화면 전체를 하나의 카메라로 묶어 패닝 · 틸트 · 더치 앵글 회전 · 강한 줌인 · 순간 줌아웃 · 임팩트 진동을 넣었고, 카드가 공개된 뒤에는 숨 쉬듯 천천히 떠다닙니다. 배경 성운과 마법진 링은 원근이 살아 있는 채로 서로 다른 속도로 돌아 깊이감을 만듭니다.' },
+        { title: '✨ 불티 · 유성 · 스피드라인 · 충격파', text: '뒤쪽에는 별과 유성 · 스피드라인이, 앞쪽에는 임팩트 불티와 퍼져 나가는 충격파 링 · 떠오르는 별가루가 그려집니다. 그림 해상도를 1.5배까지만 쓰고 가벼운 움직임만 사용해 휴대폰과 아이패드에서도 부드럽게 재생됩니다.' },
+        { title: '🔊 PV 전용 사운드가 붙었습니다', text: '낮게 깔리는 저음 드론 위로 상승 라이저가 올라가고, 카드가 공개되는 순간 임팩트 붐과 크리스탈 화음이 터집니다. 설정의 뽑기 연출 볼륨과 음소거를 그대로 따르고, PV가 도는 동안에는 배경음악이 살짝 작아졌다가 끝나면 원래대로 돌아옵니다.' },
+        { title: '⏭️ 건너뛰기 · 다시 보기 그대로', text: '오른쪽 위 [건너뛰기]를 누르면 바로 최종 화면으로 넘어가고, [지금 도약 하러 가기] 버튼으로 그 픽업으로 이동합니다. 픽업마다 한 번만 재생되고, 관리자 설정에서 끌 수 있는 것도 그대로예요.' },
+        { title: '🖥️ 보유 카드 · 육성이 전체화면으로 바뀌었습니다', text: '가운데 작은 팝업이 아니라 화면 전체를 채우는 페이지로 열립니다. 아이패드 · 휴대폰에서 카드가 훨씬 크게 보이고 한 줄에 더 많이 담깁니다. 위쪽 요약(보유 종수 · 총 장수 · 최고 레벨 · 강화 대기)과 티어 점프 칩으로 ★5 · SSS+ · SS 구간을 바로 찾아갈 수 있어요.' },
+        { title: '🎴 카드 타일은 핵심 정보만 크게', text: '카드마다 작은 회색 안내 문구를 없애고 이름 · 레벨 · 강화 · 보유 수량 · 장착 파트너 · 강화 가능 표시만 또렷하게 남겼습니다. 강화할 수 있는 카드에는 금빛 「강화」 배지가 붙습니다.' },
+        { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 파트너, 오른쪽에는 강화 · 레벨업 · 파트너 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⭐⭐ 더블 픽업 · 🎬 픽업 쇼케이스 · 🎴 보유 카드 육성',
       items: [
         { title: '⭐⭐ 더블 픽업 — 메인 픽업 최대 2명', text: '도약 화면에서 메인 픽업 두 캐릭터를 나란히 보여 주고, 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 됩니다. SSS+ 등장 시 선택한 캐릭터 50%(픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정) · 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
@@ -14695,7 +14747,7 @@
         var id = b.dataset.open;
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
         else if (id === 'collection') openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
-        else if (id === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster);
+        else if (id === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
         else if (id === 'stats') openModal('stats', ico('chart') + ' 뽑기 기록 · 통계', renderStats);
         else if (id === 'ach') openModal('ach', ico('medal') + ' 업적', renderAchievements);
         else if (id === 'profile') openModal('profile', ico('user') + ' 내 프로필', renderProfile);
@@ -17140,7 +17192,7 @@
    *  · What's New 팝업 · 튜토리얼과는 겹치지 않게 PV 가 끝난 뒤에 이어집니다
    * ================================================================= */
   var pvOpen = false;
-  var pvTimers = [];
+  var pvCtrl = null;
   var pvKeyNow = '';
   var pvSeenOnClose = false;
   function pickupPvCards() { try { return (E.pickupList ? E.pickupList() : []).slice(0, 2); } catch (e) { return []; } }
@@ -17163,30 +17215,23 @@
       return sk.name + ' · ' + (sk.detail || sk.tag || '');
     } catch (e) { return ''; }
   }
-  function pvCardCell(c) {
-    var cell = document.createElement('div');
-    cell.className = 'pv-cell';
-    var teaser = document.createElement('span');
-    teaser.className = 'pv-teaser';
-    if (c.mediaType === 'video' && c.img) {
-      teaser.innerHTML = '<video src="' + esc(c.img) + '" autoplay loop muted playsinline></video>';
-    } else if (c.img) {
-      teaser.innerHTML = '<img src="' + esc(c.img) + '" alt="' + esc(c.name) + '" />';
-    } else {
-      teaser.innerHTML = '<i class="pv-teaser-fill"></i>';
-    }
-    var full = document.createElement('span');
-    full.className = 'pv-full';
-    full.appendChild(buildCard(c, {}));
-    cell.appendChild(teaser);
-    cell.appendChild(full);
-    return cell;
+  var PV_POS_LABEL = { dealer: '딜러', sub: '섭딜', support: '서포터', healer: '힐러' };
+  /** PV 엔진(js/pv.js)에 넘길 카드 정보 — 이름 · 등급 · 속성 · 포지션 · 아트 */
+  function pvCardData(c, withSkill) {
+    var meta = (typeof META !== 'undefined' && META[c.grade]) || {};
+    var elem = '';
+    try { elem = ELEM_LABEL[elemOf(c)] || ''; } catch (e) { elem = ''; }
+    return {
+      id: c.id, name: c.name || '', title: c.title || '', grade: c.grade || '',
+      gradeColor: meta.color || '', img: c.img || '', mediaType: c.mediaType || 'image',
+      elementLabel: elem, positionLabel: PV_POS_LABEL[c.position] || '',
+      skill: withSkill ? pvSkillLine(c) : ''
+    };
   }
-  function pvClearTimers() { pvTimers.forEach(function (t) { clearTimeout(t); }); pvTimers = []; }
   function closePickupPv(opts) {
     if (!pvOpen) return;
     pvOpen = false;
-    pvClearTimers();
+    if (pvCtrl) { try { pvCtrl.destroy(); } catch (e) {} pvCtrl = null; }
     var root = document.getElementById('pickupPvRoot');
     if (root && root.parentNode) root.parentNode.removeChild(root);
     document.body.classList.remove('pv-on');
@@ -17222,13 +17267,16 @@
       }
     } });
   }
-  /** 신규 픽업 PV 재생 — opts.preview 면 관리자 미리보기(시청 기록 X) */
+  /** 신규 픽업 PV 재생 — opts.preview 면 관리자 미리보기(시청 기록 X)
+   *  화면 연출은 js/pv.js (카메라 무빙 · 파티클 · 시네마틱) 가 맡고,
+   *  이 함수는 열림/닫힘 · 시청 기록 · [도약으로 이동] 라우팅만 담당합니다. */
   function showPickupPv(opts) {
     opts = opts || {};
     var list = pickupPvCards();
     if (!list.length) return false;
     if (pvOpen) return false;
     if (!opts.preview && !pickupPvWanted()) return false;
+    if (!window.NebulaPv || !window.NebulaPv.play) return false;
     pvOpen = true;
     pvKeyNow = pickupPvKeyOf(list);
     pvSeenOnClose = !opts.preview;
@@ -17236,79 +17284,36 @@
     var root = document.createElement('div');
     root.id = 'pickupPvRoot';
     root.className = 'pv-root' + (isDouble ? ' is-double' : '') + (opts.preview ? ' is-preview' : '');
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', '신규 픽업 쇼케이스');
-    root.innerHTML =
-      '<div class="pv-bg" aria-hidden="true">' +
-        '<i class="pv-aurora"></i><i class="pv-aurora b"></i>' +
-        '<i class="pv-rays"></i><i class="pv-stars"></i><i class="pv-vignette"></i>' +
-      '</div>' +
-      (opts.preview ? '<p class="pv-preview-tag">관리자 미리보기</p>' : '') +
-      '<button class="pv-skip" type="button" data-pv="skip">건너뛰기 ▶▶</button>' +
-      '<div class="pv-stage">' +
-        '<p class="pv-eyebrow"><i></i> NEW PICK-UP · 신규 픽업 등장</p>' +
-        '<div class="pv-cards"></div>' +
-      '</div>' +
-      '<div class="pv-flash" aria-hidden="true"></div>' +
-      '<div class="pv-actions" hidden>' +
-        '<button class="solid-btn pv-go" type="button" data-pv="warp">' + ico('warp') + ' 지금 도약(워프)하러 가기 →</button>' +
-        '<button class="ghost-btn" type="button" data-pv="home">홈으로</button>' +
-      '</div>';
     document.body.appendChild(root);
     document.body.classList.add('pv-on');
-    var cardsBox = root.querySelector('.pv-cards');
-    list.forEach(function (c) {
-      var col = document.createElement('div');
-      col.className = 'pv-col';
-      col.appendChild(pvCardCell(c));
-      var line = pvSkillLine(c);
-      var copyEl = document.createElement('div');
-      copyEl.className = 'pv-copy';
-      copyEl.innerHTML = '<b class="pv-name">' + esc(c.name) + '</b>' +
-        '<span class="pv-sub">' + esc(c.title || '') + '</span>' +
-        (line ? '<em class="pv-skill">' + ico('sparkle') + ' ' + esc(line) + '</em>' : '');
-      col.appendChild(copyEl);
-      cardsBox.appendChild(col);
+    var cards = list.map(function (c, i) { return pvCardData(c, !isDouble || i === 0); });
+    pvCtrl = window.NebulaPv.play({
+      root: root,
+      cards: cards,
+      double: isDouble,
+      preview: !!opts.preview,
+      renderCard: function (card, i) {
+        var el = buildCard(list[i] || list[0], {});
+        el.classList.add('pv-card');
+        return el;
+      },
+      onWarp: pvGoWarp,
+      onHome: function () { closePickupPv(); }
     });
-    root.querySelectorAll('[data-pv]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-pv');
-        if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
-        if (k === 'warp') { pvGoWarp(); return; }
-        if (k === 'home') { closePickupPv(); return; }
-        if (k === 'skip') { pvRevealNow(root, true); return; }
-      });
-    });
-    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
-    /* 연출 타임라인 — 빌드업(부분 공개 · 문구 순차) → 클라이맥스 → 버튼 */
-    pvTimers.push(setTimeout(function () { root.classList.add('pv-l1'); }, 500));
-    pvTimers.push(setTimeout(function () { root.classList.add('pv-l2'); }, 1300));
-    pvTimers.push(setTimeout(function () { root.classList.add('pv-l3'); }, 2100));
-    pvTimers.push(setTimeout(function () { pvRevealNow(root, false); }, 3000));
-    return true;
-  }
-  /** 클라이맥스 — 카드 전체 공개 + 빛 폭발 + 버튼 활성 */
-  function pvRevealNow(root, skipped) {
-    if (!root || root.classList.contains('is-reveal')) {
-      if (root && skipped) { root.classList.add('pv-l1', 'pv-l2', 'pv-l3'); pvShowActions(root); }
-      return;
+    if (!pvCtrl) {
+      pvOpen = false;
+      pvSeenOnClose = false;
+      if (root && root.parentNode) root.parentNode.removeChild(root);
+      document.body.classList.remove('pv-on');
+      return false;
     }
-    pvClearTimers();
-    root.classList.add('pv-l1', 'pv-l2', 'pv-l3', 'is-reveal');
-    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
-    pvTimers.push(setTimeout(function () { pvShowActions(root); }, skipped ? 380 : 900));
-  }
-  function pvShowActions(root) {
-    var acts = root.querySelector('.pv-actions');
-    if (!acts) return;
-    acts.hidden = false;
-    acts.classList.add('is-on');
+    return true;
   }
   window.NebulaPickupPv = {
     isOpen: function () { return pvOpen; },
     show: showPickupPv,
     close: closePickupPv,
+    skip: function () { if (pvCtrl && pvCtrl.skip) { try { pvCtrl.skip(); } catch (e) {} } },
     wanted: pickupPvWanted,
     enabled: function () { return !!pickupPvEnabled; },
     key: function () { return pickupPvKeyOf(pickupPvCards()); },
