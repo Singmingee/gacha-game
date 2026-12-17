@@ -949,20 +949,25 @@
    *  · 버전당 유저 1회 — localStorage 에 본 버전을 기록해 다시 뜨지 않습니다.
    *  · ⚠️ 아직 공개되지 않은(featureFlags=false) 기능은 일반 유저 팝업에 절대
    *    나오지 않습니다. 관리자(Singmingee)는 프리뷰로 전부 확인할 수 있어요.
+   *  · 👑 관리자 기능(편집 · 속성 지정 · 공개 설정 · 유저 로그 등)은 플레이어가
+   *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '179';
+  var UPDATE_VER = '180';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-17',
-    title: '속성 & 약점 격파 — 전투가 확 달라졌어요',
-    sub: '내 카드에도 속성이 생기고, 적 약점을 맞히면 강인성이 깎여 약점 격파가 터집니다.',
+    title: '타이틀 · 홈 화면 새 단장',
+    sub: '시작 화면을 더 화려하게, 홈 메뉴는 여백 없이 깔끔하게 — 글자와 버튼도 한결 선명해졌어요.',
     items: [
+      { ico: 'sparkle', title: '시작 화면이 더 화려해졌어요', text: '보라 · 청록 · 금빛 빛줄기가 흐르고, 이중 궤도 링과 빛의 구체 · 십자 반짝이 별 · 유성 꼬리가 살아났어요. 픽업 카드는 둥실 떠오르며 홀로그램 빛이 지나가고, 시작 버튼에는 빛이 흘러요.' },
+      { ico: 'warp', title: '홈 메뉴가 깔끔해졌어요', text: '메뉴 카드가 내용 높이에 딱 맞게 줄어들어 카드 안팎의 빈 여백이 사라졌어요. 커뮤니티는 한 줄 전체로 넓게 펼쳐져 읽기 편합니다.' },
+      { ico: 'medal', title: '버튼 · 카드 · 창이 한결 정돈됐어요', text: '재화 바 · 버튼 · 목록 카드 · 팝업 창의 테두리와 색을 하나로 맞추고 글자 대비를 높였어요. 어두운 화면에서도 제목 · 보조 설명 · 아이콘이 또렷하게 읽힙니다.' },
+      { ico: 'clipboard', title: '업데이트 안내가 홈에서 떠요', text: '업데이트 안내 팝업이 시작 화면 위에 겹치지 않고, 홈에 들어온 뒤 한 번만 뜹니다.' },
       { ico: 'sparkle', flag: 'weaknessBreak', title: '모든 카드에 7속성', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 — 도감 · 파티 편성 · 전투 카드와 우측 하단 HUD 에 속성 배지가 표시됩니다.' },
       { ico: 'shield', flag: 'weaknessBreak', title: '강인성 게이지가 확실히 보이게', text: '적의 약점 속성 배지와 강인성 게이지를 크게 키우고 「강인성 45 / 45」 수치를 붙였어요. 어두운 배경에서도 한눈에 읽힙니다.' },
-      { ico: 'bolt', flag: 'weaknessBreak', title: '약점 일치 = 약점 공략!', text: '조준한 적의 약점이 지금 행동하는 내 카드 속성과 같으면, 적 카드와 강타 · 고유 스킬 버튼이 깜빡이며 「약점 공략!」 으로 알려줍니다. 다른 적을 누르면 바로 갱신돼요.' },
-      { ico: 'graduation', flag: 'weaknessBreak', title: '튜토리얼이 실제 전투 화면 그대로', text: '약점 격파 튜토리얼이 별도 팝업이 아니라 진짜 전투 화면에서 진행됩니다. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려 보세요.' },
-      { ico: 'crown', flag: 'weaknessBreak', adminOnly: true, title: '👑 관리자 카드 속성 편집', text: '관리자는 👑 편집에서 카드 · 새 카드 · 스페셜 ★5 카드의 속성을 직접 골라 저장할 수 있어요.' }
+      { ico: 'bolt', flag: 'weaknessBreak', title: '약점 일치 = 약점 공략!', text: '조준한 적의 약점이 지금 행동하는 내 카드 속성과 같으면, 적 카드와 강타 · 고유 스킬 버튼이 깜빡이며 「약점 공략!」 으로 알려줍니다.' },
+      { ico: 'graduation', flag: 'weaknessBreak', title: '튜토리얼이 실제 전투 화면 그대로', text: '약점 격파 튜토리얼이 별도 팝업이 아니라 진짜 전투 화면에서 진행됩니다. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려 보세요.' }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)
@@ -976,7 +981,13 @@
   function wnDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
   function wnVisibleToMe(it) {
     if (!it) return true;
-    if (it.adminOnly) return isAdmin();                     // 관리자 전용 안내는 일반 유저에게 절대 노출 금지
+    if (it.adminOnly) return isAdmin();                     // 👑 편집 안내판에서만 쓰는 표시 (팝업에는 쓰지 않음)
+    return isAdmin() || !it.flag || FLAGS[it.flag] === true;
+  }
+  /** 플레이어용 업데이트 팝업 항목인지 — 👑 관리자 전용 항목은 관리자에게도 팝업에 띄우지 않습니다 */
+  function wnPlayerItem(it) {
+    if (!it) return false;
+    if (it.adminOnly) return false;
     return isAdmin() || !it.flag || FLAGS[it.flag] === true;
   }
   function loadUpdateNotice(force) {
@@ -992,12 +1003,12 @@
   function noticeForMe() {
     var pub = updateNotice;
     if (pub && Array.isArray(pub.items) && pub.items.length) {
-      var items = pub.items.filter(function (it) { return wnVisibleToMe(it); });
+      var items = pub.items.filter(function (it) { return wnPlayerItem(it); });
       if (!items.length) return null;
       var ver = String(pub.version || ('pub' + (pub.publishedAt || '')));
       return { version: ver, display: ver.replace(/-[0-9a-z]+$/i, ''), date: pub.date || '', title: pub.title || WHATS_NEW.title, sub: pub.sub || '', items: items, published: true };
     }
-    var mine = WHATS_NEW.items.filter(function (it) { return wnVisibleToMe(it); });
+    var mine = WHATS_NEW.items.filter(function (it) { return wnPlayerItem(it); });
     if (!mine.length) return null;
     return { version: WHATS_NEW.version, display: WHATS_NEW.version, date: WHATS_NEW.date, title: WHATS_NEW.title, sub: WHATS_NEW.sub, items: mine, published: false };
   }
@@ -1121,9 +1132,11 @@
         setTimeout(tryShow, 1600);
         return;
       }
-      /* 타이틀 화면이 떠 있는 동안은 기다렸다가, 홈에 들어온 뒤에 보여 줍니다 */
+      /* 타이틀 화면이 떠 있는 동안은 기다렸다가, 홈에 들어온 뒤에 보여 줍니다
+       *  (title-screen 은 position:fixed 라 offsetParent 가 null — 화면에 보이는지는
+       *   hidden 속성 + 실제 그려진 사각형으로 판단해야 합니다) */
       var ts = document.getElementById('titleScreen');
-      if (ts && !ts.hidden && ts.offsetParent !== null) {
+      if (ts && !ts.hidden && ts.getClientRects().length > 0 && getComputedStyle(ts).display !== 'none') {
         wnRetry += 1;
         if (wnRetry > 60) return;
         setTimeout(tryShow, 1200);

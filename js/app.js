@@ -11997,9 +11997,23 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '✨ 타이틀 · 홈 화면 새 단장 — 화려해진 시작 화면 · 여백 없는 홈 메뉴 · 선명한 UI',
+      items: [
+        { title: '🌌 타이틀 화면 — 더 화려해진 성운과 궤도', text: '시작 화면에 보라 · 청록 · 금빛 빛줄기가 층층이 흘러요. 아스트롤라베 궤도 링을 이중으로 키우고 그 위를 빛의 구체가 돌며, 밝은 별에는 4각 십자 반짝임이 켜지고 유성은 꼬리를 더 길게 끌고 지나갑니다.' },
+        { title: '🃏 픽업 카드 · 로고 · 시작 버튼 연출', text: '지금 픽업 카드가 부드럽게 떠오르며 홀로그램 빛이 카드 위를 지나가요. 카드 뒤에는 은은한 오라가 번지고, NEBULA GACHA 로고에는 네온 헤일로와 광택이 흐르며, [클릭하여 게임 시작] 버튼에는 쉬머 빛이 지나갑니다. 휴대폰 · 아이패드에서는 움직임을 줄여 부드럽게 유지합니다.' },
+        { title: '🏠 홈 메뉴 카드가 내용 높이에 딱 맞게', text: '옆 카드 높이에 맞춰 늘어나거나 아래에 비어 있던 공간을 없앴어요. 이제 카드는 내용만큼만 차지하고, 남는 자리는 다음 카드가 바로 이어 받습니다.' },
+        { title: '🧩 커뮤니티는 한 줄 전체로', text: '업적 · 친구·대결 · 버그 제보 · 리더보드 · 자랑 피드 · 내 프로필 칩이 한 줄에 펼쳐지고, 마지막 줄에 큰 빈 칸이 남지 않습니다.' },
+        { title: '🎨 버튼 · 카드 · 창 표면 통일', text: '상단 재화 바 · 홈 메뉴 · 버튼 · 목록 카드 · 팝업 창의 테두리와 색을 하나로 맞추고, 어둡고 탁했던 색감을 차분한 우주색으로 정돈했어요.' },
+        { title: '🔆 글자 · 아이콘 대비 상향', text: '제목은 더 밝게, 보조 설명 · 라벨 · 버튼 글씨도 충분한 명도로 올려 어두운 화면에서도 또렷하게 읽힙니다. 버튼 경계도 뚜렷해져 누를 곳이 바로 보입니다.' },
+        { title: '📣 업데이트 안내 팝업이 홈에서 떠요', text: '업데이트 안내 팝업이 시작 화면 위에 겹치지 않고, 홈에 들어온 뒤 한 번만 뜹니다.' },
+        { title: '📋 패치노트 · 업데이트 안내 정리', text: '게임을 즐길 때 쓰지 않는 운영 도구 설명은 패치노트와 업데이트 안내에서 빼고, 달라진 것만 남겼어요. 이제 패치노트는 플레이에 관계된 내용만 보여 줍니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⚡ 7속성 · 약점 격파 전면 개편 — 내 카드 속성 · 약점 일치 깜빡임 · 실전 튜토리얼',
       items: [
-        { title: '⚡ 모든 카드에 7속성 — 내 캐릭터도 약점을 노린다', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 7속성이 게임의 모든 카드(기본 · 스페셜 ★5 · 관리자 추가 카드)에 7분의 1씩 고르게 배정됐어요. 도감 · 파티 편성 · 전투의 내 카드와 우측 하단 행동 HUD 에 속성 배지가 표시됩니다.' },
+        { title: '⚡ 모든 카드에 7속성 — 내 캐릭터도 약점을 노린다', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 7속성이 게임의 모든 카드(기본 · 스페셜 ★5 · 커스텀 카드)에 7분의 1씩 고르게 배정됐어요. 도감 · 파티 편성 · 전투의 내 카드와 우측 하단 행동 HUD 에 속성 배지가 표시됩니다.' },
         { title: '🛡️ 강인성 게이지 · 약점 배지가 확실히 보이게', text: '적 카드/HUD 의 흰색 강인성 게이지를 두껍고 밝은 발광 바로 키우고 「강인성 45 / 45」 수치를 붙였어요. 약점 속성 배지도 크기와 대비를 올려 어두운 배경에서도 한눈에 읽힙니다.' },
         { title: '⚡ 약점 일치 = 약점 공략! 깜빡임', text: '지금 행동 차례인 내 카드의 속성이 조준 중인 적의 약점과 같으면, 그 적 카드와 HUD · 일치하는 약점 배지 · 강타/고유 스킬 버튼이 금빛으로 깜빡이며 「약점 공략!」 을 알려줘요. 다른 적을 누르면 즉시 새 타겟 기준으로 갱신됩니다.' },
         { title: '🎓 약점 격파 튜토리얼이 실제 전투 화면 그대로', text: '별도 팝업이 아니라 진짜 전투 아레나(내 파티 · 적 카드 · 강인성 게이지 · 2×2 커맨드) 위에서 4단계로 진행돼요. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려야 다음 단계로 넘어갑니다 (건너뛰기 · 닫기 없음).' },
@@ -12007,8 +12021,7 @@
         { title: '🌀 성운의 심연 — 바로 다음 층으로', text: '층 클리어 승리 팝업에 「다음 N층 도전」 버튼이 가장 큰 버튼으로 생겼어요. 1~11층에서 누르면 바로 다음 층 전투로 이어집니다 (12층은 마지막 층).' },
         { title: '🔆 배틀 · 모험 탭 시인성 개선', text: '카드 배틀 / 모험 전환 버튼과 스토리 · 던전 · 보스 레이드 · 성운의 심연 · 협동 월드 보스 탭을 밝은 글씨 · 선명한 테두리 · 큰 아이콘 배지 · 모드별 포인트 컬러로 다시 만들었어요. 선택된 탭은 그라데이션과 발광 테두리로 바로 구분됩니다.' },
         { title: '✨ 타이틀 화면 연출 강화', text: '다중 아스트롤라베 궤도 링 · 별똥별 · 오로라 커튼 · 로고 호흡 글로우 · 손가락을 따라오는 별가루가 추가됐어요. 60fps 를 목표로 하되 기기가 느리면 자동으로 완화되고, 타이틀을 닫으면 애니메이션이 즉시 멈춥니다.' },
-        { title: '🎤 WE ARE THE Aespa 파트너 — 산타 카리나 전용', text: 'WE ARE THE Aespa 파트너는 이제 산타 카리나 카드에만 장착할 수 있어요. 다른 카드에서는 「산타 카리나 전용」 배지와 함께 잠기고, 잘못 저장된 장착은 자동으로 해제됩니다.' },
-        { title: '👑 관리자 — 카드 속성 직접 지정', text: '👑 편집의 카드 편집 · 새 카드 추가 · 스페셜 ★5 편집에서 7속성 중 하나를 골라 저장할 수 있어요. 저장하면 전투 · 도감 · 파티에 즉시 반영되고, 비워 두면 7속성이 자동으로 고르게 배정됩니다.' }
+        { title: '🎤 WE ARE THE Aespa 파트너 — 산타 카리나 전용', text: 'WE ARE THE Aespa 파트너는 이제 산타 카리나 카드에만 장착할 수 있어요. 다른 카드에서는 「산타 카리나 전용」 배지와 함께 잠기고, 잘못 저장된 장착은 자동으로 해제됩니다.' }
       ]
     },
     {
@@ -12023,7 +12036,7 @@
         { title: '🏠 홈 「도감 · 강화 · 레벨업」 카드', text: '이제 도감 화면이 먼저 열리고, 도감 상단의 카드 강화 / 중복 일괄 분해 버튼으로 기존 목록식 강화 · 레벨업 · 분해 창도 그대로 사용할 수 있어요. 강화 · 레벨업 · 파트너 장착 · 분해 로직과 저장은 이전과 100% 동일합니다.' },
         { title: '💬 브라우저 기본 확인창 → 게임 내 팝업', text: '티켓이 부족해 은하옥으로 교환할지 묻는 창을 포함해, 브라우저 기본 confirm/alert/prompt 로 뜨던 모든 확인창을 게임 UI 안의 자체 팝업(부족한 티켓 수 · 필요한 은하옥 · [취소] / [교환 후 뽑기])으로 바꿨어요. 팝업이 떠도 포커스를 빼앗지 않아 BGM 과 흐름이 끊기지 않습니다.' },
         { title: '⭐ Special Warp · Special Partner — 확천 없이 매 ★5마다 50:50', text: '★5가 픽뚫으로 나와도 다음 ★5를 100% 픽업으로 확정하지 않아요. 이제 매 ★5 등장 시마다 항상 50:50 확률로 픽업 / 픽뚫이 결정됩니다. (기존에 저장된 확천 상태도 스페셜 배너에서는 항상 50:50 적용) · 규칙 카드 · 확률표 · 뽑기 기록 문구도 모두 새 규칙으로 바뀌었어요.' },
-        { title: '🛠️ 파티 편성에서 보유 카드가 빠지던 문제 수정', text: '보스 레이드 · 모험 · 일반 파티 편성 목록이 이제 내가 보유한 캐릭터 카드를 전부 보여 줘요. ★5 스페셜 캐릭터 · 관리자 추가(커스텀) 카드 · 영상 카드 · 숨김 처리된 보유 카드 · 풀에서 사라진 카드까지 빠짐없이 편성할 수 있고, 파티 편성 창을 열 때마다 포지션 필터도 전체로 초기화돼요. (전용 파트너(광추)만 제외)' },
+        { title: '🛠️ 파티 편성에서 보유 카드가 빠지던 문제 수정', text: '보스 레이드 · 모험 · 일반 파티 편성 목록이 이제 내가 보유한 캐릭터 카드를 전부 보여 줘요. ★5 스페셜 캐릭터 · 커스텀 카드 · 영상 카드 · 숨김 처리된 보유 카드 · 풀에서 사라진 카드까지 빠짐없이 편성할 수 있고, 파티 편성 창을 열 때마다 포지션 필터도 전체로 초기화돼요. (전용 파트너(광추)만 제외)' },
         { title: '🆕 업데이트 배지 (NEW / UP)', text: '홈 로비와 주요 버튼 위에 이번 업데이트에서 바뀐 기능을 작은 NEW · UP 배지로 표시했어요. 도감 · 강화 · 레벨업, 모험(스토리), 설정, 뽑기(Special Warp · Special Partner) 버튼에 떠 있고, 눌러서 창을 열면 그 버튼의 배지가 사라지며 다음 새 버전이 올라오면 새로 바뀐 버튼에 다시 표시됩니다.' },
         { title: '🌐 Special Partner — 영문 표기 통일', text: 'Special Warp 와 짝을 맞춰 사이드바 배너 탭 · 메인 배너 제목 · 규칙 카드 · 확률표 · 기록 패널의 파트너 배너 이름을 모두 Special Partner 로 통일했어요.' }
       ]
@@ -12057,12 +12070,12 @@
       items: [
         { title: '전체 유저 리더보드가 열렸습니다', text: '홈 로비의 리더보드 카드나 커뮤니티의 리더보드 칩을 누르면 가입한 모든 유저가 1등부터 꼴등까지 한 목록으로 보입니다. 순위는 가장 강한 카드의 전투력(등급·레벨·강화 반영)을 먼저 비교하고, 같으면 등급, 레벨, 강화, 도감 수 순서로 정합니다. 1·2·3위는 금·은·동 왕관으로 강조하고, 맨 위 요약 카드에 내 순위와 내 최고 카드가 바로 나옵니다.' },
         { title: '각 유저의 가장 좋은 카드와 프로필', text: '목록마다 닉네임과 아이디, 순위, 그 사람이 가진 가장 좋은 카드의 미니 그림과 이름, 등급, 레벨, 강화, 전투력이 한 줄에 보입니다. 유저를 누르면 프로필 창이 열려 아바타와 한줄 소개, 가장 좋은 카드 크게 보기, 보유 카드 종류와 장수, 도감 달성률, 총 뽑기, SSS+ 획득, 카드 배틀 전적을 확인하고 친구 추가나 1대1 대결도 바로 걸 수 있습니다. 최고 카드 순과 보유 카드 수 순으로 정렬을 바꿀 수 있고 친구만 보기로 좁힐 수도 있습니다.' },
-        { title: '복각 픽업에서 3명을 설정해도 1명만 보이던 문제를 고쳤습니다', text: '편집에서 복각 캐릭터를 3명까지 지정해도 뽑기 등장을 꺼 둔 카드가 조용히 빠져 1명만 보이던 문제를 고쳤습니다. 이제 복각으로 지정한 카드는 뽑기 등장 설정과 관계없이 복각 배너에 모두 나오고, 각 캐릭터를 직접 골라 뽑을 수 있습니다. 파트너 복각도 같은 방식으로 고쳤습니다.' },
-        { title: '메인 픽업의 픽뚫 카드를 직접 정합니다', text: '편집의 픽업·복각 화면에 픽뚫 풀 설정을 새로 넣었습니다. SSS+ 카드 중에서 픽뚫로 나올 카드를 직접 체크해 저장하면, 체크한 카드만 메인 픽업에서 픽뚫로 등장합니다. 하나도 체크하지 않으면 픽뚫 없이 현재 픽업만 나옵니다. 지정한 픽업 카드는 뽑기 등장을 꺼 두어도 픽업으로는 계속 등장합니다.' },
+        { title: '복각 픽업에서 3명을 설정해도 1명만 보이던 문제를 고쳤습니다', text: '복각 픽업에 캐릭터를 3명까지 지정해도 뽑기 등장이 꺼진 카드가 조용히 빠져 1명만 보이던 문제를 고쳤습니다. 이제 복각으로 지정한 카드는 뽑기 등장 설정과 관계없이 복각 배너에 모두 나오고, 각 캐릭터를 직접 골라 뽑을 수 있습니다. 파트너 복각도 같은 방식으로 고쳤습니다.' },
+        { title: '🎯 메인 픽업의 픽뚫 카드가 정해집니다', text: '메인 픽업에서 픽뚫로 나올 SSS+ 카드가 정해져 있어요. 정해진 카드만 픽뚫로 등장하고, 하나도 없으면 픽뚫 없이 현재 픽업만 나옵니다. 지정된 픽업 카드는 뽑기 등장이 꺼져 있어도 픽업으로는 계속 등장합니다.' },
         { title: 'SSS+ 연출이 두 막으로 바뀌었습니다', text: 'SSS+가 나오면 먼저 S, S, S, 더하기 글자가 촤라락 새겨지고 초신성처럼 터집니다. 그다음 곧바로 카드가 나오지 않고, 물음표가 새겨진 카드 뒷면이 나타나 1초 동안 점점 세게 떨리며 빛나 긴장을 끌어올린 뒤 3D로 휙 뒤집히면서 실제 카드가 공개됩니다. 연출 도중 SKIP을 누르면 바로 결과로 넘어갑니다.' },
         { title: '자랑 피드는 SSS+ 만 보입니다', text: '자랑 피드에는 SSS+ 등급 카드만 올라가고 보입니다. 예전에 올라온 SSS·SS·S 등급 항목은 피드에서 자동으로 걸러지고, SSS+ 아래 등급으로는 자랑을 올릴 수 없습니다.' },
         { title: '아이패드·아이폰 무음 스위치에서도 소리가 납니다', text: '무음 스위치를 켜 두거나 AirPods를 바꿔 끼워도 소리가 나도록 iOS 미디어 재생 채널을 함께 사용합니다. 잠겨 있던 오디오가 풀리는 순간 배경음악이 켜지지 않던 문제도 고쳤고, 상단 사운드 버튼을 누르면 즉시 소리가 깨어나며 확인음이 울립니다.' },
-        { title: '버그 제보를 보낼 수 있습니다', text: '홈 로비 커뮤니티의 버그 제보를 누르면 뽑기, 전투, 우편과 쿠폰, 화면, 기타 중 하나를 골라 내용을 적어 보낼 수 있습니다. 보낼 때 아이디와 닉네임, 보낸 시각, 화면 크기와 버전이 함께 기록되어 관리자가 상황을 확인하기 쉽습니다. 접수된 제보는 관리자 편집의 버그 제보 탭에서 최신순으로 보고, 해결 완료 표시나 삭제를 할 수 있습니다.' },
+        { title: '버그 제보를 보낼 수 있습니다', text: '홈 로비 커뮤니티의 버그 제보를 누르면 뽑기, 전투, 우편과 쿠폰, 화면, 기타 중 하나를 골라 내용을 적어 보낼 수 있습니다. 보낼 때 아이디와 닉네임, 보낸 시각, 화면 크기와 버전이 함께 기록돼서 상황을 확인하기 쉬워요.' },
         { title: '홈 화면 픽업이 깜빡이던 문제를 고쳤습니다', text: '앱을 켤 때 지난 픽업이 잠깐 떴다가 실제 픽업으로 바뀌던 깜빡임을 없앴습니다. 마지막으로 받은 픽업 설정을 기억해 두었다가 첫 화면부터 실제 픽업을 보여 주고, 처음 접속한 기기에서는 기본 픽업 그림 대신 불러오는 중 표시를 보여 준 뒤 한 번에 실제 픽업을 그립니다.' }
       ]
     },
@@ -12075,8 +12088,7 @@
         { title: "📱 아이폰 매너모드에서도 소리가 나요", text: "아이폰 · 아이패드(iOS 17 이상)에서는 게임 소리가 재생 모드로 동작하도록 설정해, 무음 스위치가 켜져 있어도 배경음악과 효과음이 정상적으로 나옵니다 · 다른 앱에 다녀오거나 화면을 껐다 켜도 소리가 자동으로 되살아납니다 · 타이틀 · 도약 배경음악과 버튼 · 전투 효과음 볼륨도 폰 스피커에서 또렷하게 들리도록 조정했어요" },
         { title: "💥 SSS+ 등장 연출 — S → S → S → + 글씨가 촤라락", text: "SSS+가 나오면 차원 균열과 실루엣 떨림에 이어, 거대한 S · S · S · + 네 글씨가 0.16초 간격으로 섬광과 함께 하나씩 새겨지며 빛줄기가 퍼집니다 · 글씨가 완성되는 순간 초신성 폭발과 함께 카드가 화려하게 등장해요 · 픽업은 황금 · 핑크, 상시는 청록 · 보라, 파트너는 황금 · 민트, 스페셜은 보라 · 시안 빛으로 배너마다 색이 달라집니다 · 오른쪽 위 SKIP은 그대로 동작해요" },
         { title: "⚔ 핸드폰 전투 화면을 깔끔하게 정리했습니다", text: "전투가 시작되면 맨 위의 번개 에너지 안내 상자를 숨겨 세로 공간을 넓혔어요(상단 ⚡ 현재 수량은 그대로 보입니다) · 행동 순서(NOW)는 잘리지 않는 한 줄로 분리해 옆으로 넘겨 볼 수 있고, 아군 카드의 SSS · SSS+ 등급 표시가 두 줄로 꺾이지 않습니다 · 내 파티 선공! 같은 중앙 안내도 적 진영 배지 · 카드와 겹치지 않는 자리에 띄웁니다" },
-        { title: "📜 패치노트를 읽기 편하게 다시 정리했습니다", text: "패치노트에 깨진 아이콘 코드와 개발용 문구가 보이던 문제를 모두 정리했어요 · 이제 모든 업데이트가 깔끔한 문장과 아이콘으로 보입니다" },
-        { title: "🧹 불필요한 테스트 계정 정리", text: "지난 검증 과정에서 남아 있던 테스트 계정들을 서버에서 삭제해 유저 목록과 접속자 수가 깔끔해졌어요 · 실제 유저 계정과 기록은 건드리지 않았습니다" }
+        { title: "📜 패치노트를 읽기 편하게 다시 정리했습니다", text: "패치노트에 깨진 아이콘 코드와 개발용 문구가 보이던 문제를 모두 정리했어요 · 이제 모든 업데이트가 깔끔한 문장과 아이콘으로 보입니다" }
       ]
     },
     {
@@ -12086,8 +12098,7 @@
         { title: "🎮 핸드폰(390×844) 레이아웃을 처음부터 다시 잡았습니다", text: "홈 로비 재화 7종이 한 줄에 하나씩 쌓여 화면을 다 먹던 문제, 메뉴 카드가 2px로 찌그러져 눌리지 않던 문제를 근본부터 고쳤어요 · 재화는 3열 납작 알약, 메뉴 카드는 2열 그리드로 바뀌었습니다 · 도약 화면은 배너 7탭을 4열 그리드로 펼치고, 1회 · 10회 뽑기 버튼을 배너 바로 아래로 올려 엄지로 바로 닿게 했어요 · 상점 · 우편함 · 강화 모달은 화면을 거의 다 쓰는 시트로 열리고, 상단 메뉴가 화면 밖으로 넘치지 않게 정리했습니다" },
         { title: "⚡ 버벅임 · 배터리 — 화면 그림을 절반만 그립니다", text: "휴대폰에서는 모든 화면 그림의 해상도를 1.5배까지만 쓰고, 탭이 가려지거나 모달 · 연출이 뜨면 그리기를 완전히 멈춥니다 · 타이틀 화면은 성운을 미리 그려 둔 조각으로 바꾸고 별 개수를 줄여 화면이 훨씬 부드러워졌어요 · 무거운 무지개 테두리 · 다중 흐림 그림자 · 흐린 배경 효과는 휴대폰에서 끄고, 미보유 카드의 흐림 효과도 제거했습니다 · 도감은 20장씩 나눠 그려 첫 화면이 즉시 뜨고, 긴 목록 사진은 필요할 때만 불러옵니다" },
         { title: "💾 저장이 안 되던 진짜 원인 — 7MB 사진", text: "서버에 7MB짜리 사진 한 장이 그대로 저장돼 있었어요 · 스페셜 탭을 열 때마다 7MB를 받아야 해서 휴대폰 회선에서는 시간 초과로 실패했고, 그 항목을 저장할 때는 15초 안에 7MB를 다시 보내야 해서 반드시 실패했습니다 · 그 사진을 720px JPEG(0.07MB)로 다시 저장해 7.03MB → 0.09MB(98.7% 감소)로 줄였습니다 · Special Partner 사진도 2.3MB → 0.12MB로 함께 정리했어요" },
-        { title: "💾 다시는 저장 문제가 생기지 않게 — 5중 안전장치", text: "① 이미 서버에 있던 대용량 사진도 저장하는 순간 자동으로 다시 압축해 250KB 이하로 줄입니다 ② 스페셜 · 파트너 · 카드 편집 · 새 카드 · 쿠폰 · 우편 모두 해당 항목 한 건만 저장해 다른 큰 항목 때문에 전체가 실패하지 않아요 ③ 전송량이 크면 기다리는 시간을 자동으로 늘리고(최대 60초), 끊긴 저장은 한 번 더 자동으로 다시 시도합니다 ④ 실패하면 정확한 원인(시간 초과 · 권한 · 용량 · 서버 · 네트워크)과 이미지 용량을 그대로 보여 줍니다 ⑤ 저장 버튼은 성공 · 실패 어느 쪽이든 반드시 다시 눌릴 수 있게 풀립니다" },
-        { title: "✨ 새 SSS+ 카드 「문성민 × 이로하 융합형」", text: "새 SSS+ 카드가 추가됐어요 · 혜성 흑랑: 일광의 인연 — 슈퍼 히어로 융합체 · 포지션 딜러, 고유 스킬 혜성 흑랑 · 일광의 인연(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 100% 성능이며, 관리자 편집의 픽업 · 복각에서 바로 지정할 수 있습니다" },
+        { title: "✨ 새 SSS+ 카드 「문성민 × 이로하 융합형」", text: "새 SSS+ 카드가 추가됐어요 · 혜성 흑랑: 일광의 인연 — 슈퍼 히어로 융합체 · 포지션 딜러, 고유 스킬 혜성 흑랑 · 일광의 인연(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 100% 성능이에요" },
         { title: "🌟 스페셜 워프 ★5 확률을 더 극악하게", text: "1~99뽑 ★5 기본 확률을 0.3% → 0.05%로 낮췄어요 (1~99뽑 안에 ★5가 한 번이라도 나올 확률 약 4.8%) · 100뽑째부터 1뽑마다 확률 UP이 시작되어 119뽑 95.3%, 120뽑째 100% 확정은 그대로입니다 · 확률표 · 기록 · 도움말 문구도 모두 새 수치로 바뀌었습니다" },
         { title: "🎟 쿠폰 · 우편함 표시 오류 수정", text: "쿠폰을 만들 때 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제, 우편함이 \"불러오는 중\"에서 멈추던 문제를 고쳤습니다 · 우편 선물에 파트너 · 스페셜 티켓이 빈 값으로 보이던 표시 오류와 전체 받기로 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤어요" }
       ]
@@ -12113,8 +12124,6 @@
         { title: "⏳ 더 귀해진 스페셜 — ★5 기본 0.3%", text: "1~99뽑 ★5 기본 확률을 0.6% → 0.3%로 낮췄어요 · 100뽑째부터 1뽑마다 확률이 올라 120뽑째 100% 확정, ★5 등장 시 50% 픽업 / 50% 픽뚫(픽뚫 뒤 확천)은 그대로입니다 · 확률표 · 기록 · 안내 문구도 새 수치로 바뀌었습니다" },
         { title: "🎫 스페셜 티켓 가격 조정", text: "은하옥 240개 = 스페셜 티켓 1장 · ✨ 별빛 잔광 상점 140 별빛(15일 5장 한도) · 🌟 찬란한 별빛 30개 = 1장 · 무료 충전(스페셜 +20) · 우편 · 쿠폰은 그대로예요 — 스페셜은 진짜 귀한 뽑기가 되었습니다" },
         { title: "📖 스토리 장 구간 탭 — 내리기 편하게", text: "🗺️ 모험 → 📖 스토리에서 8장(24스테이지)이 한꺼번에 길게 나오지 않습니다 · 위의 장 탭(1장 ~ 8장)에 장마다 클리어 수(3/3)가 표시되고, 한 번에 그 장만 보여 줘요 · 열면 아직 안 깬 다음 장이 자동으로 선택됩니다" },
-        { title: "⏳ 배너 종료 시간 저장 수정", text: "👑 편집에서 픽업 · 복각 · 파트너 · 스페셜 종료 시간을 저장할 때 다른 배너의 종료 시간이 지워지던 문제를 고쳤어요 · 이제 저장한 값이 그대로 남고 배너 카운트다운에 즉시 반영되며, 저장 실패 시 실제 원인을 함께 보여 줍니다" },
-        { title: "🖼️ 관리자 사진 업로드 자동 압축", text: "👑 편집에서 사진을 올리면 최대 720px · JPEG(품질 0.82)로 자동 압축합니다 — 아이패드 고해상도 사진(수 MB)도 100~200KB로 줄어 저장이 실패하지 않아요 · 저장이 오래 걸려도 끊기지 않게 요청 대기 시간도 늘렸고, 실패하면 실제 원인과 이미지 용량을 함께 표시합니다" }
       ]
     },
     {
@@ -14249,7 +14258,48 @@
     /* 🔥 오늘의 특가 로테이션 위젯 · 🟢 접속자 */
     updateDealWidget();
     renderPresenceBadge();
+    scheduleHomeGridLayout();
   }
+
+  /* 🧱 홈 로비 메이슨리 배치 -------------------------------------------------
+   *  2열 그리드에서 옆카드 높이에 맞춰 늘어나거나 아래에 텅 빈 칸이 남던 문제를
+   *  없애기 위해, 카드마다 자기 내용 높이만큼(8px 격자)만 차지하도록 행 범위를 잡고
+   *  빈 칸에는 다음 카드가 채워지게(dense) 배치합니다. 1열(휴대폰)에서는 그대로 둡니다. */
+  var homeGridRAF = 0;
+  function layoutHomeGrid() {
+    var grid = document.querySelector('#homeScreen .home-grid');
+    if (!grid || !grid.getClientRects().length) return;      // 홈이 가려져 있으면 건너뜀
+    var cards = grid.querySelectorAll('.home-card');
+    if (!cards.length) return;
+    var cs = getComputedStyle(grid);
+    var cols = (cs.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
+    var twoCol = cols.length > 1;
+    var gap = parseFloat(cs.rowGap) || 12;
+    if (!twoCol) {
+      grid.style.gridAutoRows = ''; grid.style.gridAutoFlow = ''; grid.style.rowGap = '';
+      cards.forEach(function (c) { c.style.gridRowEnd = ''; c.style.marginBottom = ''; });
+      return;
+    }
+    var unit = 8;
+    /* 행 간격은 gap 대신 카드 아래 여백으로 줍니다 (행 단위를 작게 유지해 빈 칸을 최소화) */
+    grid.style.gridAutoRows = unit + 'px';
+    grid.style.gridAutoFlow = 'row dense';
+    grid.style.rowGap = '0px';
+    cards.forEach(function (c) {
+      c.style.gridRowEnd = '';
+      c.style.marginBottom = gap + 'px';
+      var h = c.getBoundingClientRect().height;
+      if (!h) return;
+      c.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((h + gap) / unit));
+    });
+  }
+  function scheduleHomeGridLayout() {
+    if (homeGridRAF) return;
+    homeGridRAF = requestAnimationFrame(function () { homeGridRAF = 0; layoutHomeGrid(); });
+  }
+  window.addEventListener('resize', function () { if (curScreen === 'home') scheduleHomeGridLayout(); });
+  window.addEventListener('load', function () { scheduleHomeGridLayout(); });
+  if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(scheduleHomeGridLayout); } catch (e) {} }
   /** 홈 로비 재화 알약 동기화 */
   function syncHomeMoney() {
     var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hSuppTickets', state.suppTickets || 0], ['#hEmbers', state.embers || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
@@ -15924,7 +15974,8 @@
   var titleFx = {
     raf: 0, cv: null, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0,
     reduced: false, paused: false, last: 0, lite: false, sprites: null, buckets: null,
-    rings: [], aurora: [], ptr: [], gap: 16, slow: 0, fps: 0, fpsT: 0, fpsN: 0
+    rings: [], aurora: [], ribbons: [], orbs: [], crosses: [],
+    ptr: [], gap: 16, slow: 0, fps: 0, fpsT: 0, fpsN: 0
   };
   var titlePausedByHidden = false;
   function titleFxStop() {
@@ -15956,6 +16007,23 @@
     titleFx.sprites[key] = s;
     return s;
   }
+  /** ✦ 4각 반짝이 십자 별 — 채우기 두 번으로 그리는 가벼운 스파클 (그라디언트 없음) */
+  function titleSparkle(cx, x, y, r, a) {
+    var q = r * 0.17;
+    cx.globalAlpha = Math.max(0, Math.min(1, a));
+    cx.fillStyle = 'rgba(255,255,255,.96)';
+    cx.beginPath();
+    cx.moveTo(x, y - r);
+    cx.quadraticCurveTo(x + q, y - q, x + r, y);
+    cx.quadraticCurveTo(x + q, y + q, x, y + r);
+    cx.quadraticCurveTo(x - q, y + q, x - r, y);
+    cx.quadraticCurveTo(x - q, y - q, x, y - r);
+    cx.fill();
+    cx.globalAlpha *= 0.55;
+    cx.fillStyle = 'rgba(205,228,255,.9)';
+    cx.beginPath(); cx.arc(x, y, Math.max(0.8, r * 0.2), 0, Math.PI * 2); cx.fill();
+    cx.globalAlpha = 1;
+  }
   function titleFxResize(cv) {
     var dpr = window.NebulaPerf ? window.NebulaPerf.dpr() : Math.min(window.devicePixelRatio || 1, 1.5);
     var w = cv.clientWidth || window.innerWidth || 800;
@@ -15975,8 +16043,15 @@
       titleFx.stars.push({
         x: Math.random() * w, y: Math.random() * h,
         r: layer === 0 ? 0.6 + Math.random() * 0.5 : (layer === 1 ? 1 + Math.random() * 0.8 : 1.5 + Math.random() * 1.1),
-        sp: (layer + 1) * 0.06, ph: Math.random() * Math.PI * 2, tw: 0.6 + Math.random() * 1.6
+        sp: (layer + 1) * 0.06, ph: Math.random() * Math.PI * 2, tw: 0.6 + Math.random() * 1.6,
+        cross: i % 11 === 3
       });
+    }
+    /* ✦ 십자 별은 밝은 별 일부만 (그리는 개수를 미리 묶어 둡니다) */
+    titleFx.crosses = [];
+    var crossMax = titleFx.lite ? 9 : 22;
+    for (var ci0 = 0; ci0 < titleFx.stars.length && titleFx.crosses.length < crossMax; ci0++) {
+      if (titleFx.stars[ci0].cross) titleFx.crosses.push(titleFx.stars[ci0]);
     }
     titleFx.puffs = [];
     var nPuff = titleFx.lite ? 4 : 7;
@@ -15992,9 +16067,9 @@
     /* 🌠 아스트롤라베 — 서로 다른 기울기/속도로 도는 다중 궤도 링 */
     var base = Math.min(w, h);
     var ringDefs = [
-      { radius: base * 0.30, flat: 0.34, tilt: -0.22, spin: 0.0016, alpha: 0.20, rgb: '170,205,255', lw: 1.3, ticks: 0, nodes: null },
-      { radius: base * 0.40, flat: 0.24, tilt: 0.34, spin: -0.0011, alpha: 0.16, rgb: '200,170,255', lw: 1.1, ticks: titleFx.lite ? 0 : 36, nodes: [0, 0.9, 2.1, 3.0, 4.2, 5.3] },
-      { radius: base * 0.50, flat: 0.18, tilt: 0.06, spin: 0.0008, alpha: 0.12, rgb: '255,190,230', lw: 1.0, ticks: 0, nodes: [0.4, 1.8, 3.4, 4.9], comet: true }
+      { radius: base * 0.34, flat: 0.32, tilt: -0.22, spin: 0.0016, alpha: 0.32, rgb: '170,205,255', lw: 1.6, ticks: 0, nodes: null },
+      { radius: base * 0.44, flat: 0.23, tilt: 0.34, spin: -0.0011, alpha: 0.26, rgb: '205,175,255', lw: 1.4, ticks: titleFx.lite ? 0 : 36, nodes: [0, 0.9, 2.1, 3.0, 4.2, 5.3] },
+      { radius: base * 0.54, flat: 0.17, tilt: 0.06, spin: 0.0008, alpha: 0.2, rgb: '255,195,235', lw: 1.2, ticks: 0, nodes: [0.4, 1.8, 3.4, 4.9], comet: true }
     ];
     titleFx.rings = ringDefs.map(function (d, i) {
       return {
@@ -16003,6 +16078,12 @@
         comet: d.comet ? { ang: 0, sp: 0.0042 } : null
       };
     });
+    /* 💠 궤도를 도는 빛의 구체(플레어) — 링마다 다른 색으로 하나씩 */
+    titleFx.orbs = [
+      { ring: 0, ang: 0.5, sp: 0.0092, size: 17, hue: '190,225,255' },
+      { ring: 1, ang: 2.7, sp: -0.0061, size: 14, hue: '255,214,160' },
+      { ring: 2, ang: 4.3, sp: 0.0049, size: 12, hue: '255,170,235' }
+    ];
     /* 오로라 띠 — 화면 위쪽을 천천히 흐르는 빛의 커튼 */
     titleFx.aurora = [];
     var nAur = titleFx.lite ? 2 : 3;
@@ -16013,6 +16094,18 @@
         drift: (ai % 2 ? -0.16 : 0.12), hue: [195, 285, 325][ai % 3],
         a: 0.16 + ai * 0.03, ph: ai * 2.1
       });
+    }
+    /* 🌈 다층 네불라 빛줄기 — 보라 · 청록 · 금빛이 화면을 느리게 가로지릅니다 */
+    titleFx.ribbons = [];
+    var ribDefs = [
+      { hue: '160,120,255', y: 0.30, amp: 0.052, sp: 0.00021, th: 0.085, a: 0.24, ph: 0.0, x0: -0.1 },
+      { hue: '90,235,235', y: 0.56, amp: 0.042, sp: -0.00016, th: 0.066, a: 0.19, ph: 2.1, x0: 0.12 },
+      { hue: '255,205,120', y: 0.74, amp: 0.032, sp: 0.00011, th: 0.048, a: 0.15, ph: 4.3, x0: -0.05 }
+    ];
+    var nRib = titleFx.lite ? 2 : 3;
+    for (var rb = 0; rb < nRib; rb++) {
+      var rd = ribDefs[rb];
+      titleFx.ribbons.push({ hue: rd.hue, y: rd.y, amp: rd.amp, sp: rd.sp, th: rd.th, a: rd.a, ph: rd.ph, x0: rd.x0 });
     }
     titleFx.ptr = [];
     titleFx.gap = 16;
@@ -16034,6 +16127,13 @@
     }
     cx.globalCompositeOperation = 'lighter';
 
+    /* ① 중심 성운 글로우 — 로고 뒤로 은은하게 번지는 빛 (깊이감) */
+    var cg2 = cx.createRadialGradient(cxp, cyp, 0, cxp, cyp, Math.min(w, h) * 0.62);
+    cg2.addColorStop(0, 'rgba(150,120,255,' + (0.2 + 0.05 * Math.sin(t * 0.008)).toFixed(3) + ')');
+    cg2.addColorStop(0.45, 'rgba(110,160,255,.07)');
+    cg2.addColorStop(1, 'rgba(90,120,255,0)');
+    cx.fillStyle = cg2;
+    cx.fillRect(0, 0, w, h);
     /* ① 성운 덩어리 — 스프라이트 확대 + 느린 맥동 (오로라) */
     var pulse = 0.75 + 0.25 * Math.sin(t * 0.011);
     titleFx.puffs.forEach(function (p, i) {
@@ -16044,6 +16144,28 @@
       cx.globalAlpha = p.a * (0.72 + 0.38 * Math.sin(t * 0.013 + i * 1.7)) * pulse;
       cx.drawImage(sprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     });
+    /* ①-2 다층 네불라 빛줄기 — 넓은 발광 띠 + 흰 심지 (그라디언트 없이 lighter 합성으로 빛을 냅니다) */
+    var ribs = titleFx.ribbons || [];
+    for (var ri = 0; ri < ribs.length; ri++) {
+      var RB = ribs[ri];
+      var rSteps = lite ? 6 : 10;
+      var rBaseY = h * RB.y, rAmp = h * RB.amp;
+      cx.beginPath();
+      for (var rs = 0; rs <= rSteps; rs++) {
+        var rx = (rs / rSteps) * (w + 200) - 100;
+        var ry = rBaseY + Math.sin(rx * 0.0017 + t * 0.006 + RB.ph) * rAmp + Math.sin(rx * 0.0039 - t * 0.0042 + RB.ph) * rAmp * 0.34;
+        if (rs === 0) cx.moveTo(rx, ry); else cx.lineTo(rx, ry);
+      }
+      cx.lineCap = 'round'; cx.lineJoin = 'round';
+      cx.globalAlpha = RB.a * (0.62 + 0.38 * Math.sin(t * 0.0065 + RB.ph));
+      cx.strokeStyle = 'rgba(' + RB.hue + ',1)';
+      cx.lineWidth = Math.max(18, h * RB.th);
+      cx.stroke();
+      cx.globalAlpha *= 0.55;
+      cx.strokeStyle = 'rgba(255,255,255,.8)';
+      cx.lineWidth = Math.max(1.4, h * RB.th * 0.14);
+      cx.stroke();
+    }
     /* 오로라 띠 — 위쪽을 가로지르는 부드러운 빛의 커튼 */
     if (titleFx.aurora) {
       var aur = titleFx.aurora;
@@ -16067,11 +16189,21 @@
       cx.rotate(R.tilt);
       cx.scale(1, R.flat);
       cx.rotate(ang);
-      /* 링 본체 */
+      /* 링 본체 — 넓은 발광 헤일로 + 이중 실선으로 빛나는 궤도 */
       cx.beginPath();
       cx.arc(0, 0, R.radius, 0, Math.PI * 2);
+      cx.strokeStyle = 'rgba(' + R.rgb + ',' + (R.alpha * 0.24).toFixed(3) + ')';
+      cx.lineWidth = R.lw * 7.5;
+      cx.stroke();
+      cx.beginPath();
+      cx.arc(0, 0, R.radius * 1.016, 0, Math.PI * 2);
+      cx.strokeStyle = 'rgba(' + R.rgb + ',' + (R.alpha * 0.72).toFixed(3) + ')';
+      cx.lineWidth = Math.max(0.7, R.lw * 0.7);
+      cx.stroke();
       cx.strokeStyle = 'rgba(' + R.rgb + ',' + R.alpha.toFixed(3) + ')';
       cx.lineWidth = R.lw;
+      cx.beginPath();
+      cx.arc(0, 0, R.radius, 0, Math.PI * 2);
       cx.stroke();
       /* 눈금 (가장 바깥 링만) */
       if (R.ticks && !lite) {
@@ -16119,6 +16251,21 @@
         cx.fillStyle = cg;
         cx.beginPath(); cx.arc(cxx, cyy, 26, 0, Math.PI * 2); cx.fill();
       }
+      /* 💠 궤도를 도는 빛의 구체 — 밝은 플레어 + 잔광 */
+      var orbs = titleFx.orbs || [];
+      for (var oi = 0; oi < orbs.length; oi++) {
+        var O = orbs[oi];
+        if (O.ring !== r) continue;
+        var oan = O.ang + t * O.sp;
+        var oxp = Math.cos(oan) * R.radius, oyp = Math.sin(oan) * R.radius;
+        var oR = O.size * 3.6;
+        var ogr = cx.createRadialGradient(oxp, oyp, 0, oxp, oyp, oR);
+        ogr.addColorStop(0, 'rgba(255,255,255,.98)');
+        ogr.addColorStop(0.24, 'rgba(' + O.hue + ',.7)');
+        ogr.addColorStop(1, 'rgba(' + O.hue + ',0)');
+        cx.fillStyle = ogr;
+        cx.beginPath(); cx.arc(oxp, oyp, oR, 0, Math.PI * 2); cx.fill();
+      }
       cx.restore();
     }
 
@@ -16161,6 +16308,16 @@
       });
     }
 
+    /* ③-2 ✦ 십자 반짝이 별 — 밝은 별 몇 개만 4각으로 반짝입니다 */
+    var crosses = titleFx.crosses || [];
+    for (var ci = 0; ci < crosses.length; ci++) {
+      var cs = crosses[ci];
+      if (cs.y < -12 || cs.y > h + 12) continue;
+      var cA = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(cs.ph));
+      var cR = (cs.r + 2.6) * (0.68 + 0.5 * (0.5 + 0.5 * Math.sin(cs.ph * 0.72)));
+      titleSparkle(cx, cs.x, cs.y, cR, cA);
+    }
+
     /* ④ 별똥별 — 더 자주, 더 길게, 밝은 머리 + 부드러운 꼬리 */
     var shootChance = lite ? 0.012 : 0.02;
     var shootMax = lite ? 2 : 4;
@@ -16177,18 +16334,22 @@
     titleFx.meteors = titleFx.meteors.filter(function (m) {
       m.life += 1; m.x += m.vx; m.y += m.vy;
       var fade = Math.max(0, 1 - m.life / m.max);
-      var tail = 16;
+      var tail = lite ? 22 : 36;
       var lg = cx.createLinearGradient(m.x, m.y, m.x - m.vx * tail, m.y - m.vy * tail);
-      lg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * fade).toFixed(3) + ')');
-      lg.addColorStop(0.25, 'rgba(' + m.hue + ',' + (0.55 * fade).toFixed(3) + ')');
+      lg.addColorStop(0, 'rgba(255,255,255,' + (0.98 * fade).toFixed(3) + ')');
+      lg.addColorStop(0.18, 'rgba(' + m.hue + ',' + (0.68 * fade).toFixed(3) + ')');
       lg.addColorStop(1, 'rgba(' + m.hue + ',0)');
-      cx.strokeStyle = lg; cx.lineWidth = 2.1; cx.lineCap = 'round';
+      cx.strokeStyle = lg; cx.lineWidth = 2.4; cx.lineCap = 'round';
       cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(m.x - m.vx * tail, m.y - m.vy * tail); cx.stroke();
-      var hg = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9);
-      hg.addColorStop(0, 'rgba(255,255,255,' + (0.9 * fade).toFixed(3) + ')');
+      /* 유성 꼬리 심지 — 머리에서 가까운 구간만 더 밝게 */
+      cx.strokeStyle = 'rgba(255,255,255,' + (0.8 * fade).toFixed(3) + ')'; cx.lineWidth = 1.1;
+      cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(m.x - m.vx * tail * 0.42, m.y - m.vy * tail * 0.42); cx.stroke();
+      var hg = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 12);
+      hg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * fade).toFixed(3) + ')');
+      hg.addColorStop(0.4, 'rgba(' + m.hue + ',' + (0.4 * fade).toFixed(3) + ')');
       hg.addColorStop(1, 'rgba(200,228,255,0)');
       cx.fillStyle = hg;
-      cx.beginPath(); cx.arc(m.x, m.y, 9, 0, Math.PI * 2); cx.fill();
+      cx.beginPath(); cx.arc(m.x, m.y, 12, 0, Math.PI * 2); cx.fill();
       return m.life < m.max && m.x > -160 && m.x < w + 160 && m.y < h + 120;
     });
 
@@ -16283,7 +16444,7 @@
 
   /* 검증용 — 타이틀 FX 상태(프레임 수 · rAF · fps · 파티클) 확인 */
   window.__titleFxDebug = function () {
-    return { raf: titleFx.raf, t: titleFx.t, fps: titleFx.fps, drawMs: titleFx.drawMs, gap: titleFx.gap, rings: (titleFx.rings || []).length, ptr: (titleFx.ptr || []).length, meteors: titleFx.meteors.length, lite: titleFx.lite };
+    return { raf: titleFx.raf, t: titleFx.t, fps: titleFx.fps, drawMs: titleFx.drawMs, gap: titleFx.gap, rings: (titleFx.rings || []).length, ptr: (titleFx.ptr || []).length, meteors: titleFx.meteors.length, lite: titleFx.lite, ribbons: (titleFx.ribbons || []).length, orbs: (titleFx.orbs || []).length, crosses: (titleFx.crosses || []).length };
   };
 
   function showTitle() {

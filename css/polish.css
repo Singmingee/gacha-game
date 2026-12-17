@@ -1,0 +1,212 @@
+/* v180 — 전역 UI 폴리시 (마지막에 로드되어 표면/경계/대비를 통일합니다) */
+/* =============================================================================
+   v180 — ✨ UI 폴리시: 표면 · 경계 · 타이포 계층 통일 (고대비 · 붕괴: 스타레일풍)
+   -----------------------------------------------------------------------------
+   · 카드/패널은 같은 유리 표면(짙은 네이비 그라데이션 + 흰 헤어라인 + 상단 하이라이트)
+   · 색은 아이콘 · 배지 · 강조 수치에만 쓰고, 면은 차분하게
+   · 본문 대비 상향 (제목 순백 / 보조 텍스트 충분한 명도 / 버튼 경계 명확)
+   ========================================================================== */
+:root {
+  --hair: rgba(255, 255, 255, .10);
+  --hair-strong: rgba(255, 255, 255, .18);
+  --surface-1: linear-gradient(180deg, rgba(25, 30, 58, .92) 0%, rgba(11, 14, 28, .95) 100%);
+  --text-hi: #f8faff;
+  --muted: #aab4d6;
+  --dim: #8b95bb;
+}
+
+/* ── 상단바 ───────────────────────────────────────────────────────────── */
+.topbar { background: linear-gradient(180deg, rgba(6, 7, 15, .98), rgba(6, 7, 15, .84) 72%, transparent); }
+.topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .13), transparent);
+  pointer-events: none;
+}
+.brand-text i { color: #a7b1d4; }
+.nav-btn {
+  border-color: var(--hair); background: rgba(255, 255, 255, .045); color: #e6ebff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.nav-btn:hover { border-color: var(--hair-strong); background: rgba(255, 255, 255, .09); color: #fff; }
+.nav-btn span { opacity: 1; }
+
+/* ── 버튼 ─────────────────────────────────────────────────────────────── */
+.ghost-btn {
+  border: 1px solid var(--hair-strong); background: rgba(255, 255, 255, .06); color: #f0f3ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.ghost-btn:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .3); color: #fff; }
+.solid-btn {
+  border: 1px solid rgba(255, 255, 255, .62);
+  background: linear-gradient(135deg, #f75aa8 0%, #8a63f2 100%);
+  color: #fff; font-weight: 800; text-shadow: 0 1px 2px rgba(40, 12, 60, .55);
+  box-shadow: 0 12px 28px -15px rgba(240, 90, 170, .95), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.solid-btn:hover { box-shadow: 0 16px 32px -15px rgba(255, 111, 181, 1), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.text-btn { color: #a9b3d6; }
+.text-btn:hover { color: #fff; }
+
+/* ── 홈 로비 카드 — 한 가지 표면으로 통일 ───────────────────────────────── */
+#homeScreen .home-card {
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  background: var(--surface-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 16px 36px -30px rgba(0, 0, 0, .95);
+}
+#homeScreen .home-card::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 58%; pointer-events: none;
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent);
+}
+#homeScreen .home-card:hover {
+  border-color: var(--hair-strong); transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 22px 44px -30px rgba(0, 0, 0, 1);
+}
+/* 나타날 때 강조가 필요한 카드는 금빛 테두리만 남깁니다 */
+#homeScreen .home-card.attend.is-ready,
+#homeScreen .home-card.bpass.is-ready {
+  border-color: rgba(255, 209, 102, .58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px rgba(255, 209, 102, .16), 0 16px 36px -28px rgba(255, 190, 90, .5);
+}
+#homeScreen .hc-main { padding: 15px 16px; gap: 13px; }
+#homeScreen .home-card .hc-ic { border-radius: 13px; border: 1px solid rgba(255, 255, 255, .14); }
+#homeScreen .hc-tx b { color: var(--text-hi); letter-spacing: -.012em; }
+#homeScreen .hc-tx small { color: #b8c2e4; }
+#homeScreen .hc-tx small b { color: #ffd9ef; }
+#homeScreen .hc-go { color: #c3cdf0; }
+#homeScreen .hc-chip, #homeScreen .comm-chip {
+  border-color: var(--hair); background: rgba(255, 255, 255, .04); color: #e0e7fd;
+}
+#homeScreen .hc-chip:hover, #homeScreen .comm-chip:hover {
+  border-color: var(--hair-strong); background: rgba(255, 255, 255, .1); color: #fff;
+}
+#homeScreen .comm-sub { color: #aab4d6; }
+#homeScreen .hc-head b { color: var(--text-hi); }
+
+/* 오늘의 특가 — 붉은 기운을 덜고 금빛 포인트로 정돈 */
+.home-deal {
+  border: 1px solid rgba(255, 209, 102, .34);
+  background: linear-gradient(140deg, rgba(48, 34, 22, .82), rgba(16, 14, 28, .94));
+  box-shadow: 0 16px 34px -28px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.hd-top b { color: #ffe4b0; }
+.deal-box { border-color: rgba(255, 209, 102, .3); background: linear-gradient(180deg, rgba(48, 34, 22, .6), rgba(18, 16, 30, .78)); }
+.deal-head b { color: #ffe4b0; }
+.deal-note { color: #d6c3a8; }
+.deal-row { border-color: rgba(255, 209, 102, .2); background: rgba(24, 20, 30, .78); }
+.deal-row .dr-left { color: #cbb79f; }
+
+/* ── 재화 알약 — 같은 유리 표면 + 값은 순백 ─────────────────────────────── */
+.cur-pill {
+  border-color: var(--hair);
+  background: linear-gradient(140deg, rgba(30, 35, 66, .88), rgba(12, 15, 30, .94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.cur-pill:hover, .cur-pill:focus-visible {
+  border-color: rgba(255, 209, 102, .55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 12px 26px -18px rgba(255, 209, 102, .8);
+}
+.cur-pill .cp-tx i { color: #9ea8cc; }
+.cur-pill .cp-tx b { color: #fff; }
+
+/* ── 모달 · 패널 ──────────────────────────────────────────────────────── */
+.modal {
+  border: 1px solid var(--hair-strong);
+  background: linear-gradient(165deg, rgba(24, 29, 56, .985), rgba(8, 10, 22, .99));
+  box-shadow: 0 26px 70px -34px #000, inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.modal-head { border-bottom: 1px solid var(--hair); }
+.modal-head h2 { color: var(--text-hi); font-weight: 800; }
+.close-btn { border-color: var(--hair); background: rgba(255, 255, 255, .06); color: #c9d2f2; }
+.close-btn:hover { border-color: var(--hair-strong); background: rgba(255, 255, 255, .13); color: #fff; }
+
+/* ── 리스트 카드 · 패치노트 ────────────────────────────────────────────── */
+.pn-card {
+  border-color: var(--hair);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015));
+}
+.pn-card.pn-latest {
+  border-color: rgba(255, 209, 102, .3);
+  background: linear-gradient(160deg, rgba(255, 209, 102, .1), rgba(139, 125, 255, .07) 58%, rgba(255, 255, 255, .02));
+}
+.pn-card > summary b { color: #f3f6ff; }
+.pn-head h2 { color: #eef2ff; }
+.pn-head span { color: #9ea8cc; }
+
+/* ── 💰 돈 벌기 · 🔥 오늘의 특가 — 강조는 남기고 색은 정돈 ─────────────── */
+#homeScreen .home-card.earn {
+  border-color: rgba(255, 196, 84, .34);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 196, 84, .12), transparent 55%),
+    linear-gradient(180deg, rgba(28, 30, 54, .94) 0%, rgba(12, 14, 28, .96) 100%);
+}
+#homeScreen .home-card.earn .hc-tx b { color: #ffe9c0; }
+#homeScreen .home-card.earn .hc-tx small { color: #d9c8a8; }
+#homeScreen .home-card.earn .hc-tx small b,
+#homeScreen .home-card.earn .hc-tx small .embre { color: #ffd166; }
+
+.home-deal,
+.deal-box {
+  border: 1px solid rgba(255, 209, 102, .30);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(255, 196, 84, .08), transparent 55%),
+    linear-gradient(180deg, rgba(26, 29, 52, .95) 0%, rgba(13, 15, 30, .97) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 16px 34px -30px rgba(0, 0, 0, .95);
+}
+.hd-top b, .deal-head b { color: #ffe4b0; }
+.deal-note { color: #d8c6a9; }
+.deal-row {
+  border-color: rgba(255, 255, 255, .10);
+  background: linear-gradient(120deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02));
+}
+.deal-row .dr-left { color: #cbb79f; }
+.deal-row .dr-badge { background: linear-gradient(135deg, #ffb066, #ff7ab8); box-shadow: 0 4px 14px -6px rgba(255, 150, 120, .8); }
+
+/* ── 카드 안 보조 라벨 · 배지 대비 상향 ─────────────────────────────────── */
+.tag, .chip, .pill { color: #dbe2f8; }
+.shop-sub-head { color: #d6deff; }
+.shop-sub-head span { color: #a3adcf; }
+
+/* ── 커뮤니티 카드 — 마지막 줄 전체 폭으로 (옆 칸에 큰 빈 여백이 남지 않게) ── */
+@media (min-width: 761px) {
+  #homeScreen .home-grid > .home-card.comm { grid-column: 1 / -1; }
+  #homeScreen .home-card.comm .comm-chips { padding-bottom: 4px; }
+  #homeScreen .home-card.comm .comm-sub { padding-top: 4px; }
+}
+/* 준비된 카드의 금빛 헤일로는 살짝만 */
+#homeScreen .home-card.bpass.is-ready { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(255,209,102,.14), 0 10px 26px -22px rgba(255,190,90,.45); }
+
+/* ── 🎮 돈 벌기 바 · 🧭 도약 배너 레일 — 같은 유리 표면으로 ─────────────── */
+.earn-bar {
+  border: 1px solid rgba(255, 209, 102, .42);
+  background:
+    radial-gradient(90% 150% at 0% 0%, rgba(255, 196, 84, .14), transparent 52%),
+    linear-gradient(110deg, rgba(34, 30, 34, .94) 0%, rgba(24, 26, 48, .95) 42%, rgba(16, 18, 38, .96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 16px 40px -30px rgba(255, 190, 90, .7);
+}
+.earn-bar:hover, .earn-bar:focus-visible {
+  border-color: rgba(255, 233, 168, .85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 20px 44px -26px rgba(255, 200, 92, .85);
+}
+.earn-bar .eb-tx b { color: #fff; text-shadow: 0 2px 12px rgba(255, 190, 90, .3); }
+.earn-bar .eb-tx small { color: #ffe2ad; }
+
+.banner-rail {
+  border: 1px solid var(--hair);
+  background: linear-gradient(180deg, rgba(24, 28, 52, .94), rgba(10, 12, 24, .96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 18px 44px -34px #000;
+}
+.rail-head { border-bottom: 1px solid var(--hair); }
+.rail-head span { color: #9ea8cc; }
+.rail-foot { border-top: 1px solid var(--hair); color: #9ea8cc; }
+.banner-rail .banner-tab { border-color: var(--hair); }
+.banner-rail .banner-tab:hover { border-color: var(--hair-strong); background: rgba(255, 255, 255, .07); }
+.banner-rail .banner-tab small { color: #9ea8cc; }
+.banner-rail .banner-tab.is-on small { color: #f0e9ff; }
+
+/* ── 휴대폰 상단 내비 — 배지가 옆 버튼을 가리지 않게 정리 ─────────────────── */
+@media (max-width: 640px) {
+  .topbar .upd-badge.on-nav { display: none; }
+  .topbar .nav { gap: 6px; }
+  .nav-btn { padding: 8px 11px; font-size: 12.5px; }
+}

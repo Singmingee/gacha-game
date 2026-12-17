@@ -120,10 +120,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-top: 14px;
+  /* 카드가 옆 칸 높이에 맞춰 늘어나지 않게 — 각 카드는 자기 내용 높이만 씁니다 */
+  align-items: start;
+  align-content: start;
 }
 .home-card {
   position: relative;
   display: flex; flex-direction: column;
+  align-self: start;
   border-radius: 20px;
   border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(22, 26, 52, .9), rgba(12, 15, 31, .92));
