@@ -137,6 +137,10 @@
     { id: 'sssp_off_08', name: '북부대공의 반려늑대', title: '북부대공의 반려늑대가 되었습니다', grade: 'SSS+', element: 'ice', featured: false, offBanner: false, bannerRole: 'standard', img: 'assets/cards/sssp_off_08.jpg' },
     /* 🆕 문성민 × 이로하 융합형 — 관리자 👑 편집에서 픽업·복각으로 바로 지정할 수 있습니다 (offBanner:false → 픽뚫 풀 미포함, 한정과 같은 100% 스탯) */
     { id: 'sssp_fusion_01', name: '문성민 × 이로하 융합형', title: '혜성 흑랑: 일광의 인연 — 슈퍼 ㄹㅈㄷ 히어로 융합체', grade: 'SSS+', element: 'wind', featured: false, offBanner: false, bannerRole: 'standard', position: 'dealer', img: 'assets/cards/sssp_fusion_01.jpg', fit: 'contain' },
+    /* 🎀 교정의 마법소녀 — 기본 비공개(hidden) · 👑 편집에서만 보이고, 공개를 켜거나 픽업/복각으로 지정하면 정상 등장
+     *  · hidden: true → 뽑기 풀 · 미보유 도감 · 일반 배너에 절대 나오지 않습니다 (픽뚫(상시) 풀도 제외)
+     *  · 고유 스킬 「크로스 하트 가드」 — data/skills.js 참고 (보호막 + 반격 태세 + 방어 강화) */
+    { id: 'sssp_magical_01', name: '교정의 마법소녀', title: '[한정] 크로스 하트 Ver. · No.0417', grade: 'SSS+', element: 'imaginary', featured: false, offBanner: false, hidden: true, position: 'support', img: 'assets/cards/sssp_magical_01.jpg' },
 
     /* SSS · 2장 */
     { id: 'sss_01', name: '황태자 전하', title: '왜 거기서 그러고 계십니까?', grade: 'SSS', element: 'ice', featured: false, img: 'assets/cards/sss_01.jpg' },

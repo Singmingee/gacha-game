@@ -9,22 +9,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=181" />
-<link rel="stylesheet" href="css/icons.css?v=181" />
-<link rel="stylesheet" href="css/adventure.css?v=181" />
-<link rel="stylesheet" href="css/admin.css?v=181" />
-<link rel="stylesheet" href="css/battle2.css?v=181" />
-<link rel="stylesheet" href="css/battlefield.css?v=181" />
-<link rel="stylesheet" href="css/standalone.css?v=181" />
-<link rel="stylesheet" href="css/home.css?v=181" />
-  <link rel="stylesheet" href="css/special.css?v=181" />
-<link rel="stylesheet" href="css/mobile.css?v=181" />
-<link rel="stylesheet" href="css/newcontent.css?v=181" />
-<link rel="stylesheet" href="css/polish.css?v=181" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=181" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=181" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=181" />
-<link rel="manifest" href="manifest.webmanifest?v=181" />
+<link rel="stylesheet" href="css/style.css?v=182" />
+<link rel="stylesheet" href="css/icons.css?v=182" />
+<link rel="stylesheet" href="css/adventure.css?v=182" />
+<link rel="stylesheet" href="css/admin.css?v=182" />
+<link rel="stylesheet" href="css/battle2.css?v=182" />
+<link rel="stylesheet" href="css/battlefield.css?v=182" />
+<link rel="stylesheet" href="css/standalone.css?v=182" />
+<link rel="stylesheet" href="css/home.css?v=182" />
+  <link rel="stylesheet" href="css/special.css?v=182" />
+<link rel="stylesheet" href="css/mobile.css?v=182" />
+<link rel="stylesheet" href="css/newcontent.css?v=182" />
+<link rel="stylesheet" href="css/polish.css?v=182" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=182" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=182" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=182" />
+<link rel="manifest" href="manifest.webmanifest?v=182" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -269,6 +269,13 @@
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
+    <div class="home-card roster">
+      <button class="hc-main" id="homeRoster" data-open="roster" type="button">
+        <span class="hc-ic" aria-hidden="true"><svg class="ni ni-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5.5" y="3.5" width="13" height="17" rx="2.4" transform="rotate(6 12 12)" fill="currentColor" opacity=".14"/><rect x="5.5" y="3.5" width="13" height="17" rx="2.4" transform="rotate(6 12 12)"/><path d="M12 7.4l2.6 4-2.6 4.3-2.6-4.3z" fill="currentColor" stroke="none" opacity=".75"/><path d="M9.4 18.4h5.2" opacity=".6"/></svg></span>
+        <span class="hc-tx"><b>보유 카드 · 육성<em class="hc-hot">티어</em></b><small id="hRosterSub">보유 0종 · 티어별 레벨업 · 강화 · 파트너</small></span>
+        <span class="hc-go" aria-hidden="true">→</span>
+      </button>
+    </div>
     <div class="home-card coll">
       <button class="hc-main" id="btnEnhance" type="button">
         <span class="hc-ic" aria-hidden="true"><svg class="ni ni-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10 4.5 6.8 4.2 3.5 5v13c3.3-.8 6.5-.5 8.5 1.5 2-2 5.2-2.3 8.5-1.5V5c-3.3-.8-6.5-.5-8.5 1.5z" fill="currentColor" opacity=".14"/><path d="M12 6.5C10 4.5 6.8 4.2 3.5 5v13c3.3-.8 6.5-.5 8.5 1.5 2-2 5.2-2.3 8.5-1.5V5c-3.3-.8-6.5-.5-8.5 1.5z"/><path d="M12 6.5v13M6.5 9c1.4-.1 2.6.1 3.5.5M6.5 12.5c1.4-.1 2.6.1 3.5.5M14 9.5c.9-.4 2.1-.6 3.5-.5M14 13c.9-.4 2.1-.6 3.5-.5"/></svg></span>
@@ -313,7 +320,7 @@
       <button class="hc-main" id="btnHomeAttend" type="button">
         <span class="hc-ic" aria-hidden="true"><svg class="ni ni-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="currentColor" opacity=".12"/><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M12 13.5h2M16 13.5h.01M8 17h2M12 17h2M16 17h.01"/></svg></span>
         <span class="hc-tx"><b>출석 보상</b><small id="hAttSub">KST 하루 1회 은하옥</small></span>
-        <i class="nav-dot gold att-dot" hidden>NEW</i>
+        <i class="nav-dot reward att-dot" hidden>NEW</i>
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
@@ -321,7 +328,7 @@
       <button class="hc-main" id="btnHomeBpass" type="button">
         <span class="hc-ic" aria-hidden="true"><svg class="ni ni-pass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="15" r="5.2" fill="currentColor" opacity=".14"/><circle cx="12" cy="15" r="5.2"/><path d="M9 2.8l2.4 5.6M15 2.8l-2.4 5.6"/><path d="M12 11.9L13.1 13.9L15.1 15L13.1 16.1L12 18.1L10.9 16.1L8.9 15L10.9 13.9Z" fill="currentColor" stroke="none" opacity=".8"/></svg></span>
         <span class="hc-tx"><b>배틀패스</b><small id="hBpSub">Lv.1 / 30 · 미션으로 EXP 모으기</small></span>
-        <i class="nav-dot gold bp-dot" hidden>NEW</i>
+        <i class="nav-dot reward bp-dot" hidden>NEW</i>
         <span class="hc-go" aria-hidden="true">→</span>
       </button>
     </div>
@@ -439,7 +446,7 @@
       <span class="eb-go" aria-hidden="true">바로 가기 →</span>
     </button>
 
-    <!-- 🌠 왼쪽 세로 배너 리스트 (붕괴: 스타레일 도약 화면 스타일) -->
+    <!-- 🌠 왼쪽 세로 배너 리스트 (성운 뽑기 도약 화면 스타일) -->
     <aside class="banner-tabs banner-rail" role="tablist" aria-label="뽑기 배너 선택">
       <p class="rail-head"><b>WARP</b><span>도약 · 배너 선택</span></p>
       <button class="banner-tab is-on" id="tabPickup" data-banner="pickup" role="tab" aria-selected="true" type="button">
@@ -449,11 +456,6 @@
       <button class="banner-tab" id="tabRerun" data-banner="rerun" role="tab" aria-selected="false" type="button">
         <span class="bt-ic"><svg class="ni ni-rerun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 11a7.5 7.5 0 0 1 12.8-5.3L19.5 8"/><path d="M19.5 3.5V8H15M19.5 13a7.5 7.5 0 0 1-12.8 5.3L4.5 16"/><path d="M4.5 20.5V16H9"/></svg></span>
         <span class="bt-tx"><b>복각 픽업</b><small>지난 SSS+ 복각 · 천장 공유</small></span>
-      </button>
-      <button class="banner-tab" id="tabStandard" data-banner="standard" role="tab" aria-selected="false" type="button">
-        <span class="bt-ic"><svg class="ni ni-galaxy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-24 12 12)"/><ellipse cx="12" cy="12" rx="4.2" ry="2" transform="rotate(-24 12 12)" fill="currentColor" opacity=".25"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M18.8 2.8L19.5 4.3L21 5L19.5 5.7L18.8 7.2L18.1 5.7L16.6 5L18.1 4.3Z" fill="currentColor" stroke="none" opacity=".85"/></svg></span>
-        <span class="bt-tx"><b>상시 뽑기</b><small>픽뚫 풀 전용 · 최대 90뽑</small></span>
-        <i class="bt-lock" id="tabStdLock" hidden><svg class="ni ni-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor" opacity=".14"/><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.3v2.6"/></svg></i>
       </button>
       <button class="banner-tab supporter" id="tabSupporter" data-banner="supporter" role="tab" aria-selected="false" type="button">
         <span class="bt-ic"><svg class="ni ni-warp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z" fill="currentColor" opacity=".24"/><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z"/><path d="M10.8 13.8L3.2 21M12.4 16.6L7.4 21.6M8 12L2.6 17.4"/></svg></span>
@@ -474,6 +476,11 @@
         <span class="bt-ic"><svg class="ni ni-warp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z" fill="currentColor" opacity=".24"/><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z"/><path d="M10.8 13.8L3.2 21M12.4 16.6L7.4 21.6M8 12L2.6 17.4"/></svg></span>
         <span class="bt-tx"><b>Special Partner</b><small id="tabSpecPartnerSub">★5 최고 · 200뽑 확정</small></span>
         <i class="bt-lock" id="tabSpecPartnerLock" hidden><svg class="ni ni-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor" opacity=".14"/><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.3v2.6"/></svg></i>
+      </button>
+      <button class="banner-tab" id="tabStandard" data-banner="standard" role="tab" aria-selected="false" type="button">
+        <span class="bt-ic"><svg class="ni ni-galaxy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-24 12 12)"/><ellipse cx="12" cy="12" rx="4.2" ry="2" transform="rotate(-24 12 12)" fill="currentColor" opacity=".25"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M18.8 2.8L19.5 4.3L21 5L19.5 5.7L18.8 7.2L18.1 5.7L16.6 5L18.1 4.3Z" fill="currentColor" stroke="none" opacity=".85"/></svg></span>
+        <span class="bt-tx"><b>상시 뽑기</b><small>픽뚫 풀 전용 · 최대 90뽑</small></span>
+        <i class="bt-lock" id="tabStdLock" hidden><svg class="ni ni-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor" opacity=".14"/><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.3v2.6"/></svg></i>
       </button>
       <p class="rail-foot" id="railFoot"><svg class="ni ni-warp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z" fill="currentColor" opacity=".24"/><path d="M14.8 3.1L16.74 6.86L20.5 8.8L16.74 10.74L14.8 14.5L12.86 10.74L9.1 8.8L12.86 6.86Z"/><path d="M10.8 13.8L3.2 21M12.4 16.6L7.4 21.6M8 12L2.6 17.4"/></svg> 파트너는 추후 업데이트 예정</p>
     </aside>
@@ -738,21 +745,21 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/perf.js?v=181"></script>
-<script src="js/icons.js?v=181"></script>
-<script src="data/pool.js?v=181"></script>
-<script src="data/skills.js?v=181"></script>
-<script src="js/gacha.js?v=181"></script>
-  <script src="js/special.js?v=181"></script>
-<script src="js/fb.js?v=181"></script>
-<script src="js/app.js?v=181"></script>
-<script src="js/party.js?v=181"></script>
-<script src="js/roulette.js?v=181"></script>
-<script src="js/battlefx.js?v=181"></script>
-<script src="js/btteam.js?v=181"></script>
-<script src="js/pvp.js?v=181"></script>
-<script src="js/adventure.js?v=181"></script>
-<script src="js/newcontent.js?v=181"></script>
-<script src="js/sound.js?v=181"></script>
+<script src="js/perf.js?v=182"></script>
+<script src="js/icons.js?v=182"></script>
+<script src="data/pool.js?v=182"></script>
+<script src="data/skills.js?v=182"></script>
+<script src="js/gacha.js?v=182"></script>
+  <script src="js/special.js?v=182"></script>
+<script src="js/fb.js?v=182"></script>
+<script src="js/app.js?v=182"></script>
+<script src="js/party.js?v=182"></script>
+<script src="js/roulette.js?v=182"></script>
+<script src="js/battlefx.js?v=182"></script>
+<script src="js/btteam.js?v=182"></script>
+<script src="js/pvp.js?v=182"></script>
+<script src="js/adventure.js?v=182"></script>
+<script src="js/newcontent.js?v=182"></script>
+<script src="js/sound.js?v=182"></script>
 </body>
 </html>

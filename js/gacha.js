@@ -18,18 +18,37 @@
   var BY_ID = {};
   var BY_GRADE = {};
   var PICKUP_ID = null;      // 현재 픽업 카드 id (SSS+ 카드만 유효, /gacha/config/pickupCardId)
+  var PICKUP_IDS = [];       // ⭐⭐ 더블 픽업 — 메인 픽업 최대 2명 (/gacha/config/pickupCardIds)
+  var PICKUP_TARGET = null;  // 유저가 배너에서 고른 메인 픽업 대상 id (state.pickupPick)
   var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (기존 단일 설정 · 하위 호환)
   var RERUN_IDS = [];        // 🔁 복각 캐릭터 최대 3명 (/gacha/config/rerunCardIds)
   var RERUN_TARGET = null;   // 유저가 복각 배너에서 고른 대상 카드 id (state.rerunPick)
   var SUPPORTERS = [];       // 🌠 파트너(광추) 목록 (/gacha/supporters)
   var SUPP_PICKUP_ID = null; // 🌠 현재 파트너 픽업 id (/gacha/config/supporterPickupId)
 
-  /* 현재 픽업 카드: 설정값이 (숨김 아닌) SSS+ 카드면 그 카드, 아니면 featured SSS+ → SSS+ 첫 카드 */
-  function pickupCard() {
+  /* ⭐⭐ 메인 픽업 목록 — 관리자가 지정한 1~2명 (pickupCardIds), 없으면 단일 pickupCardId → featured → 첫 SSS+
+   *  · 비공개(hidden) 카드라도 관리자가 픽업으로 직접 지정했다면 그대로 등장합니다 (지정이 우선) */
+  function pickupList() {
+    var out = [];
+    PICKUP_IDS.forEach(function (id) {
+      var c = BY_ID[id];
+      if (c && !c.deleted && c.grade === 'SSS+' && out.indexOf(c) < 0) out.push(c);
+    });
+    if (out.length) return out.slice(0, 2);
+    var one = PICKUP_ID && BY_ID[PICKUP_ID];
+    if (one && !one.deleted && one.grade === 'SSS+') return [one];
     var ss = BY_GRADE['SSS+'] || [];
-    if (PICKUP_ID && BY_ID[PICKUP_ID] && !BY_ID[PICKUP_ID].deleted && BY_ID[PICKUP_ID].grade === 'SSS+') return BY_ID[PICKUP_ID];
     var f = ss.filter(function (c) { return c.featured; });
-    return f.length ? f[0] : (ss[0] || null);
+    return f.length ? [f[0]] : (ss[0] ? [ss[0]] : []);
+  }
+  /* 현재 픽업 카드 — 유저가 고른 대상(state.pickupPick)이 목록에 있으면 그 카드, 없으면 첫 번째 */
+  function pickupCard() {
+    var list = pickupList();
+    if (!list.length) return null;
+    if (PICKUP_TARGET) {
+      for (var i = 0; i < list.length; i++) { if (list[i].id === PICKUP_TARGET) return list[i]; }
+    }
+    return list[0];
   }
 
   /* 🔁 복각 캐릭터 — 관리자가 지정한 복각 SSS+ 카드 (최대 3명). 없으면 null → 복각 배너 잠김 */
@@ -94,7 +113,7 @@
     BY_ID = {};
     POOL.forEach(function (c) { BY_ID[c.id] = c; });
     BY_GRADE = {};
-    var act = POOL.filter(function (c) { return !c.deleted; });
+    var act = POOL.filter(function (c) { return !c.deleted && !c.hidden; });
     ORDER.forEach(function (g) { BY_GRADE[g] = act.filter(function (c) { return c.grade === g; }); });
     /* 🌟 별 등급(★1~★5) 카드도 등급별로 묶어 둡니다 — 도감/강화/파티가 그대로 찾을 수 있게
      *   (ORDER 는 건드리지 않아 일반 뽑기 확률/천장 계산은 완전히 그대로입니다) */
@@ -103,13 +122,17 @@
       if (!BY_GRADE[c.grade]) BY_GRADE[c.grade] = [];
       BY_GRADE[c.grade].push(c);
     });
+    var plist = pickupList();
+    var pids = plist.map(function (c) { return c.id; });
     var pc = pickupCard();
     PICKUP_ID = pc ? pc.id : null;
-    POOL.forEach(function (c) { c.featured = !!(pc && c.id === pc.id); });
+    POOL.forEach(function (c) { c.featured = pids.indexOf(c.id) >= 0; });
     if (global.GachaEngine) {
       global.GachaEngine.BY_ID = BY_ID;
       global.GachaEngine.BY_GRADE = BY_GRADE;
       global.GachaEngine.PICKUP_ID = PICKUP_ID;
+      global.GachaEngine.PICKUP_IDS = PICKUP_IDS.slice();
+      global.GachaEngine.PICKUP_TARGET = PICKUP_TARGET;
     }
     return true;
   }
@@ -161,17 +184,37 @@
   }
 
   function offBannerList() {
-    var pc = pickupCard();
+    /* ⭐⭐ 더블 픽업 — 메인 픽업 두 명 모두 픽뚫(상시) 풀에서 제외합니다 */
+    var pids = pickupList().map(function (c) { return c.id; });
     return (BY_GRADE['SSS+'] || []).filter(function (c) {
       /* 🎯 관리자가 픽뚫으로 체크한 카드는 🎰 뽑기 OFF 여도 픽뚫 풀에 남깁니다 (지정이 우선) */
-      return offBannerFor(c) && !c.deleted && (!pc || c.id !== pc.id);
+      return offBannerFor(c) && !c.deleted && pids.indexOf(c.id) < 0;
     });
   }
 
-  /** 현재 픽업 변경 (null 이면 풀의 featured 기본값으로) */
+  /** 현재 픽업 변경 (null 이면 풀의 featured 기본값으로) — 단일 지정 (기존 API 호환) */
   function setPickup(id) {
-    PICKUP_ID = id || null;
+    return setPickupList(id ? [id] : [], null);
+  }
+  /** ⭐⭐ 메인 픽업 1~2명 설정 — 관리자 저장값(pickupCardIds)을 엔진에 반영 */
+  function setPickupList(ids, target) {
+    var arr = [];
+    (Array.isArray(ids) ? ids : (ids ? [ids] : [])).forEach(function (id) {
+      var c = (typeof id === 'string') ? BY_ID[id] : null;
+      if (c && !c.deleted && c.grade === 'SSS+' && arr.indexOf(id) < 0) arr.push(id);
+    });
+    PICKUP_IDS = arr.slice(0, 2);
+    PICKUP_ID = PICKUP_IDS[0] || null;
+    PICKUP_TARGET = (typeof target === 'string' && PICKUP_IDS.indexOf(target) >= 0) ? target : (PICKUP_IDS[0] || null);
     rebuild();
+    return pickupList();
+  }
+  /** 유저: 더블 픽업 배너에서 대상 선택 (state.pickupPick) */
+  function setPickupTarget(id) {
+    var list = pickupList();
+    var ok = typeof id === 'string' && list.some(function (c) { return c.id === id; });
+    PICKUP_TARGET = ok ? id : ((list[0] && list[0].id) || null);
+    if (global.GachaEngine) global.GachaEngine.PICKUP_TARGET = PICKUP_TARGET;
     return pickupCard();
   }
   rebuild();
@@ -326,6 +369,10 @@
       profile: { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 },
       /* 🔁 유저가 복각 배너에서 고른 복각 대상 카드 id (복각 캐릭터 1~3명 중 선택) */
       rerunPick: null,
+      /* ⭐⭐ 유저가 더블 픽업 배너에서 고른 메인 픽업 대상 카드 id (픽업 1~2명 중 선택) */
+      pickupPick: null,
+      /* 🎬 신규 픽업 등장 PV 를 본 픽업 조합 키 (유저당 픽업당 1회) */
+      pickupPvSeen: null,
       charges: 0,              // 무료 충전 횟수
       pullByBanner: { pickup: 0, standard: 0, rerun: 0 },  // 배너별 누적 뽑기 횟수 (📊 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
@@ -511,6 +558,8 @@
       });
     });
     if (typeof state.rerunPick !== 'string' || !BY_ID[state.rerunPick]) state.rerunPick = null;
+    if (typeof state.pickupPick !== 'string' || !BY_ID[state.pickupPick]) state.pickupPick = null;
+    if (typeof state.pickupPvSeen !== 'string') state.pickupPvSeen = null;
     if (typeof state.suppRerunPick !== 'string') state.suppRerunPick = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
@@ -1368,6 +1417,9 @@
     setOverrideLookup: setOverrideLookup,
     offBannerFor: offBannerFor,
     pickupCard: pickupCard,
+    pickupList: pickupList,
+    setPickupList: setPickupList,
+    setPickupTarget: setPickupTarget,
     rerunCard: rerunCard,
     rerunList: rerunList,
     gachaCount: gachaCount,

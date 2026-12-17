@@ -72,6 +72,8 @@
     sssp_off_07: { name: '자정의 유리구두',             type: 'pierce', p: 300,      extras: { counter: { p: 60, t: 2 } } },
     sssp_off_08: { name: '반려늑대의 추격',             type: 'strike', p: 280,      extras: { dot: { k: 'bleed', p: 45, t: 3 } } },
     sssp_fusion_01: { name: '혜성 흑랑 · 일광의 인연',   type: 'pierce', p: 320,      extras: { dot: { k: 'burn', p: 40, t: 3 }, buff: { k: 'atk', p: 30, t: 3 }, vuln: { p: 18, t: 2 } } },
+    /* 🎀 교정의 마법소녀 — 모든 시선을 한 몸에 끌어모으는 수호형 (보호막 + 반격 태세 + 방어 강화) */
+    sssp_magical_01: { name: '크로스 하트 가드',        type: 'shield', p: 46, t: 3, extras: { counter: { p: 105, t: 3 }, heal: 18, buff: { k: 'def', p: 30, t: 3 } } },
 
     /* ═══════════ SSS · 2장 ═══════════ */
     sss_01:   { name: '황태자의 명령',                  type: 'strike', p: 215,      extras: { weaken: { p: 22, t: 3 } } },

@@ -689,6 +689,9 @@
    * ==================================================================== */
   var LS_FEAT_SEEN = 'ng_feature_seen';
   var UPDATED_FEATURES = {
+    182: [
+      { key: 'doublepickup', sel: '#homeWarp', alts: ['#hFeatureGo', '#bannerTitle'], label: 'UPDATE', title: '더블 픽업 — 메인 픽업 최대 2명 · 뽑을 캐릭터를 직접 선택' }
+    ],
     175: [
       { key: 'collection', sel: '#btnEnhance', alts: ['[data-open="collection"]', '#btnEnhanceWide', '#btnCapEnhance'], label: 'NEW', title: '도감 · 강화 · 레벨업 — 2단 4탭 육성 UI로 개편' },
       { key: 'adventure', sel: '#homeAdventure', alts: ['[data-adv-go]'], label: 'NEW', title: '모험 — 스토리 챕터 1 · 2 · 3 (72스테이지)' },
@@ -716,7 +719,7 @@
     var fver = latestFeatureVer(ver || currentAssetVersion());
     if (!fver) return [];
     return (UPDATED_FEATURES[fver] || []).map(function (f) {
-      return { ver: fver, key: f.key, sel: f.sel, label: f.label || 'NEW', title: f.title || '', seen: featSeenHas(fver, f.key) };
+      return { ver: fver, key: f.key, sel: f.sel, label: 'UPDATE', title: f.title || '', seen: featSeenHas(fver, f.key) };
     });
   }
   function applyUpdateBadges() {
@@ -931,6 +934,15 @@
       heroStageEl.classList.toggle('is-partner-mode', curBanner === 'supporter' || curBanner === 'supprerun');
       heroStageEl.classList.toggle('is-special-mode', isSpecialBanner(curBanner));
     }
+    /* ⭐⭐ 더블 픽업 표식 — 메인 픽업 배너에서만 유지 */
+    var heroArtEl = $('#heroArt');
+    if (heroArtEl) {
+      heroArtEl.classList.remove('is-double');
+      /* ✨ 피처드 카드 부유 · 오로라 (👑 편집에서 끌 수 있음) */
+      heroArtEl.classList.toggle('aura-on', !!bannerAuraEnabled);
+    }
+    var heroLeftEl = document.querySelector('.hero .hero-left');
+    if (heroLeftEl) heroLeftEl.classList.remove('has-double');
     /* 🌟 Special Warp · Special Partner — 전용 무대 */
     if (isSpecialBanner(curBanner)) { renderSpecialBanner(curBanner === 'specialpartner'); renderSpecTabState(); return; }
     renderSpecTabState();
@@ -1037,20 +1049,111 @@
     }
     var featured = (E.pickupCard && E.pickupCard()) ||
       E.POOL.filter(function (c) { return !c.deleted && c.id === BANNER.featuredId; })[0] ||
-      E.POOL.filter(function (c) { return !c.deleted; })[0] || null;
-    var title = featured ? featured.name : BANNER.title;
-    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> LIMITED PICK-UP';
+      E.POOL.filter(function (c) { return !c.deleted && !c.hidden; })[0] || null;
+    /* ⭐⭐ 더블 픽업 — 메인 픽업이 2명이면 두 캐릭터를 나란히 보여 주고, 유저가 대상을 고릅니다 */
+    var plist = (E.pickupList ? E.pickupList() : []).filter(Boolean);
+    if (!plist.length && featured) plist = [featured];
+    var isDouble = plist.length > 1;
+    var title = isDouble ? plist.map(function (c) { return c.name; }).join(' & ') : (featured ? featured.name : BANNER.title);
+    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isDouble ? 'DOUBLE PICK-UP · 더블 픽업' : 'LIMITED PICK-UP');
     titleEl.textContent = title;
     titleEl.classList.toggle('long', title.length > 8);
-    $('#bannerSub').textContent = featured ? (featured.title + ' — ' + featured.grade + ' PICK UP') : BANNER.subtitle;
+    $('#bannerSub').textContent = isDouble
+      ? (plist.map(function (c) { return c.title; }).filter(Boolean).join(' · ') + ' — SSS+ DOUBLE PICK UP')
+      : (featured ? (featured.title + ' — ' + featured.grade + ' PICK UP') : BANNER.subtitle);
     var hasOff = stdOpen();
-    $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
-    if (factsEl) factsEl.innerHTML = hasOff
-      ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>'
-      : '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
+    if (isDouble) {
+      var sel = featured ? featured.name : '';
+      $('#bannerNote').textContent = hasOff
+        ? ('지금 선택 — ' + sel + ' · SSS+ 등장 시 선택한 캐릭터 50% · 픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정 (두 픽업이 74뽑 UP · ' + CFG.hardPity + '뽑 확정 천장을 함께 써요)')
+        : ('지금 선택 — ' + sel + ' · SSS+ 등장 시 100% 선택한 캐릭터 확정! (픽뚫 캐릭터는 추후 공개)');
+    } else {
+      $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
+    }
+    if (factsEl) {
+      if (isDouble) {
+        factsEl.innerHTML = '<li><b>74</b><span>뽑부터 확률 UP</span></li>' +
+          '<li><b>' + (hasOff ? '50' : '100') + '<span>%</span></b><span>선택 픽업 확률</span></li>' +
+          '<li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>' +
+          '<li><b>2</b><span>명 픽업</span></li>';
+      } else {
+        factsEl.innerHTML = hasOff
+          ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>'
+          : '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
+      }
+    }
     hero.innerHTML = '';
-    if (featured) hero.appendChild(buildCard(featured, {}));
+    hero.classList.toggle('is-double', isDouble);
+    if (heroLeftEl) heroLeftEl.classList.toggle('has-double', isDouble);
+    if (isDouble) {
+      var wrap = document.createElement('div');
+      wrap.className = 'dh-wrap';
+      plist.forEach(function (c) {
+        var on = !!(featured && featured.id === c.id);
+        var cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'dh-card' + (on ? ' is-on' : '');
+        cell.setAttribute('data-dpick', c.id);
+        cell.setAttribute('aria-pressed', on ? 'true' : 'false');
+        cell.setAttribute('title', c.name + ' — 이 캐릭터로 뽑기');
+        cell.appendChild(buildCard(c, {}));
+        var tag = document.createElement('b');
+        tag.className = 'dh-tag';
+        niText(tag, on ? '✓ 선택됨 · 확률 UP' : '누르면 선택');
+        cell.appendChild(tag);
+        cell.addEventListener('click', function () {
+          pickMainPickup(c.id);
+          if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+          toast('⭐⭐ ' + c.name + ' 선택 — SSS+ 등장 시 이 캐릭터 50% (픽뚫 시 다음은 100%)', 'gold');
+          renderBanner(); renderStatus();
+        });
+        wrap.appendChild(cell);
+      });
+      hero.appendChild(wrap);
+    } else if (featured) {
+      hero.appendChild(buildCard(featured, {}));
+    }
+    renderPickupPickRow(isDouble, plist, featured);
+    addAuraStars(hero);
     if (titleOn) renderTitleScreen();
+  }
+
+  /** ✨ 카드 주변 별빛 스파클 — 부유 · 오로라 ON 일 때만 */
+  function addAuraStars(hero) {
+    if (!hero || !bannerAuraEnabled) return;
+    var sp = document.createElement('span');
+    sp.className = 'aura-stars';
+    sp.setAttribute('aria-hidden', 'true');
+    hero.appendChild(sp);
+  }
+
+  /* ⭐⭐ 더블 픽업 — 뽑을 캐릭터 선택 줄 (복각 선택 줄과 같은 모양) */
+  function renderPickupPickRow(show, list, cur) {
+    var row = $('#rerunPickRow');
+    if (!row) return;
+    if (!show || !list || !list.length) { return; }   // 단일 픽업이면 아래 renderRerunPickRow(false) 가 숨김
+    row.hidden = false;
+    row.innerHTML =
+      '<div class="rp-head"><b>' + ico('pickup') + ' 더블 픽업 — 뽑을 캐릭터 선택</b>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>50%</b> · 픽뚫 시 다음은 <b>확천</b> · 천장(' + CFG.hardPity + '뽑)은 두 픽업이 <b>공유</b></span></div>' +
+      '<div class="rp-row">' + list.map(function (c) {
+        var on = !!(cur && cur.id === c.id);
+        return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-ppick="' + esc(c.id) + '">' +
+          '<span class="rp-art">' + thumbHtml(c) + '</span>' +
+          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i></span>' +
+        '</button>';
+      }).join('') + '</div>';
+    $$('[data-ppick]', row).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ppick;
+        if (!id) return;
+        pickMainPickup(id);
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        var c = E.BY_ID[id];
+        toast('⭐⭐ ' + (c ? c.name : id) + ' 선택 — SSS+ 등장 시 50% 확률로 이 캐릭터!', 'gold');
+        renderBanner(); renderStatus();
+      });
+    });
   }
 
   /* ═════════════════════════════════════════════════════════════════
@@ -1118,6 +1221,7 @@
       wrapS.innerHTML = supArtHtml(pick, 'sup-hero-art') +
         '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</b>';
       hero.appendChild(wrapS);
+      addAuraStars(hero);
     }
     renderSupporterPickRow(isRerun ? rerunList : [], pick);
     if (!isRerun) { var rpX = $('#rerunPickRow'); if (rpX) { rpX.hidden = true; rpX.innerHTML = ''; } }
@@ -4267,6 +4371,87 @@
           '</span>' +
         '</button>';
       }).join('') + '</div></div>';
+  }
+
+  /* ── 🎴 보유 카드 · 육성 ────────────────────────────────────────────────────
+   *  보유 카드만 티어(★5 → SSS+ → … → E) 순으로 섹션을 나눠 보여 주고,
+   *  카드를 누르면 바로 강화 · 레벨업 · 파트너 · 분해 육성 창이 열립니다. */
+  var ROSTER_TIERS = ['★5', '★4', '★3', '★2', '★1', 'SSS+', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E'];
+  function rosterOwned() {
+    return (E.POOL || []).filter(function (c) { return c && !c.deleted && ownedCount(c.id) > 0; });
+  }
+  function rosterSubText() {
+    var n = rosterOwned().length;
+    if (!n) return '아직 보유 카드가 없어요 · 도약에서 뽑아 보세요';
+    var enh = 0;
+    rosterOwned().forEach(function (c) { if (canEnhance(c.id)) enh += 1; });
+    return '보유 <b>' + fmt(n) + '종</b> · 티어별 육성 · 강화 대기 <b>' + fmt(enh) + '</b>종';
+  }
+  function renderRoster(body) {
+    var list = rosterOwned();
+    var enhN = 0, maxLv = 0, totalCards = ownedTotal();
+    list.forEach(function (c) { if (canEnhance(c.id)) enhN += 1; if (cardLv(c.id) > maxLv) maxLv = cardLv(c.id); });
+    var groups = [];
+    ROSTER_TIERS.forEach(function (g) {
+      var arr = list.filter(function (c) { return c.grade === g; });
+      if (!arr.length) return;
+      arr.sort(function (a, b) {
+        return (cardLv(b.id) - cardLv(a.id)) || (enhLevel(b.id) - enhLevel(a.id)) || a.name.localeCompare(b.name);
+      });
+      groups.push({ g: g, list: arr });
+    });
+
+    body.innerHTML =
+      '<div class="rost-head">' +
+        '<div class="rost-sum">' +
+          '<span><i>' + ico('card') + '</i> 보유 <b>' + fmt(list.length) + '종</b></span>' +
+          '<span><i>' + ico('book') + '</i> 총 <b>' + fmt(totalCards) + '장</b></span>' +
+          '<span><i>' + ico('growth') + '</i> 최고 Lv.<b>' + fmt(maxLv || 1) + '</b></span>' +
+          '<span class="rost-enh"><i>' + ico('bolt') + '</i> 강화 대기 <b>' + fmt(enhN) + '</b>종</span>' +
+        '</div>' +
+        '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 파트너 · 분해</b> 육성 장이 열립니다 — 티어가 높은 순서로 모아 두었어요.</p>' +
+      '</div>' +
+      (groups.length
+        ? groups.map(function (grp) {
+            var meta = META[grp.g] || META['E'];
+            return '<section class="rost-tier" style="--g:' + meta.color + '">' +
+              '<h3 class="rost-tier-head ' + gradeClass(grp.g) + '"><b>' + esc(grp.g) + '</b><span>' + fmt(grp.list.length) + '종</span></h3>' +
+              '<div class="rost-grid">' + grp.list.map(function (c) {
+                var lv = cardLv(c.id), en = enhLevel(c.id);
+                var sup = (window.GachaEngine && E.equippedSupporter) ? E.equippedSupporter(state, c.id) : null;
+                return '<button class="rost-tile" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '">' +
+                  '<span class="rost-art" data-rost-art="' + esc(c.id) + '"></span>' +
+                  '<span class="rost-grade">' + esc(c.grade) + '</span>' +
+                  (ownedCount(c.id) > 1 ? '<span class="rost-cnt">×' + fmt(ownedCount(c.id)) + '</span>' : '') +
+                  '<b class="rost-name">' + esc(c.name) + '</b>' +
+                  '<span class="rost-lv">' + ico('growth') + ' Lv.' + lv + ' <em>' + (en >= ENH_MAX ? 'MAX' : '+' + en) + '</em>' +
+                    (sup ? ' <i class="rost-sup" title="' + esc(sup.name) + ' 장착">' + ico('warp') + '</i>' : '') + '</span>' +
+                  '<span class="rost-acts">' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업 · ' + ico('warp') + ' 파트너</span>' +
+                '</button>';
+              }).join('') + '</div>' +
+            '</section>';
+          }).join('')
+        : '<div class="enh-empty"><b>' + ico('card') + ' 아직 보유한 카드가 없어요</b>' +
+          '<p>도약에서 카드를 뽑으면 여기에 <b>티어 순서</b>로 모여요. 뽑은 카드를 눌러 바로 <b>레벨업 · 강화 · 파트너 장착</b>을 할 수 있습니다.</p>' +
+          '<button class="solid-btn" type="button" data-rost-warp="1">' + ico('warp') + ' 도약하러 가기</button></div>');
+
+    $$('[data-rost-art]', body).forEach(function (host) {
+      var c = E.BY_ID[host.getAttribute('data-rost-art')];
+      if (c) mountArt(host, c);
+    });
+    $$('[data-rost]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-rost');
+        if (!id) return;
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        openCardDetail(id, 'enhance');
+      });
+    });
+    var warpBtn = $('[data-rost-warp]', body);
+    if (warpBtn) warpBtn.addEventListener('click', function () {
+      closeModal();
+      showWarp('pickup');
+    });
   }
 
   function renderCollection(body) {
@@ -7518,7 +7703,7 @@
     var show = auth.user && !info.claimedToday;
     $$('.att-dot').forEach(function (el) {
       el.hidden = !show;
-      el.textContent = 'NEW';
+      el.textContent = '보상';
     });
     var card = $('#homeAttend');
     if (card) card.classList.toggle('is-ready', !!show);
@@ -7783,9 +7968,10 @@
   function updateBpDot() {
     if (!auth.user) return;
     var n = bpBadgeCount();
+    /* 🎁 받을 보상/할 일 수량은 「보상 N」 (골드·에메랄드) — 🆕 신규 기능 배지는 「UPDATE」 로 완전히 구분합니다 */
     $$('.bp-dot').forEach(function (el) {
       el.hidden = !n;
-      el.textContent = n > 99 ? '99+' : ('NEW' + (n > 1 ? ' ' + n : ''));
+      el.textContent = n > 99 ? '보상 99+' : ('보상 ' + n);
     });
     var card = $('#homeBpass');
     if (card) card.classList.toggle('is-ready', !!(n || bpState().premium));
@@ -11856,7 +12042,7 @@
   var BASE_POOL = E.POOL.slice();
   var CARD_DEFAULTS = {};
   BASE_POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner, position: c.position || null, element: c.element || null };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner, hidden: !!c.hidden, position: c.position || null, element: c.element || null };
   });
   var cardOverrides = {};
   var customCards = {};
@@ -11868,6 +12054,9 @@
   var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
   var supporterRerunIds = [];        // ♻️ /gacha/config/supporterRerunIds (최대 3명)
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
+  var pickupIds = [];            // ⭐⭐ /gacha/config/pickupCardIds — 메인 픽업 최대 2명 (더블 픽업)
+  var pickupPvEnabled = true;    // 🎬 /gacha/config/pickupPvEnabled — 신규 픽업 PV 노출 (미설정 → ON)
+  var bannerAuraEnabled = true;  // ✨ /gacha/config/bannerAuraEnabled — 도약 피처드 카드 부유 · 오로라 (미설정 → ON)
   /* 💾 마지막 픽업 설정 캐시 — 앱을 켜자마자 '기본 픽업 카드'가 잠깐 떴다가 실제 픽업으로
    *    바뀌던 깜빡임을 없앱니다 (localStorage · 12시간 안의 값만 사용) */
   var CFG_CACHE_KEY = 'nebulaGacha.pickupCfg.v1';
@@ -11980,6 +12169,8 @@
       var o = cardOverrides[c.id];
       if (o && typeof o === 'object' && !Array.isArray(o)) {
         c.deleted = (o.deleted === true);
+        /* 🙈 비공개 — 기본값이 hidden 인 카드(교정의 마법소녀)는 관리자가 공개로 바꾸기 전까지 뽑기·도감에 나오지 않아요 */
+        c.hidden = (typeof o.hidden === 'boolean') ? o.hidden : !!d.hidden;
         /* 🎰 뽑기 등장 ON/OFF — 기본 true (관리자가 false 로 끈 카드만 제외) */
         c.inGacha = (o.inGacha === false) ? false : true;
         // offBanner: 명시적 true/false 가 있으면 그것을, 없으면 카드 자체 기본값 유지
@@ -12000,6 +12191,7 @@
         c.element = ELEM_KEY_OK[o.element] ? o.element : (d.element || null);
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
+        c.hidden = !!d.hidden;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         c.stats = d.stats || null;
         c.position = POS_KEYS[d.position] ? d.position : null;
@@ -12010,7 +12202,11 @@
 
     // 3) 엔진 재구축 (픽업 카드 포함) + 화면 갱신
     if (E.setOverrideLookup) E.setOverrideLookup(function (id) { return cardOverrides[id] || null; });
-    if (E.setPickup) E.setPickup(pickupId || defaultPickupId());
+    /* ⭐⭐ 더블 픽업 — 메인 픽업 1~2명을 그대로 엔진에 반영 (없으면 기본 픽업) */
+    var plist = (pickupIds && pickupIds.length) ? pickupIds.slice(0, 2) : (pickupId ? [pickupId] : []);
+    var pTarget = (state && state.pickupPick) || null;
+    if (E.setPickupList) E.setPickupList(plist.length ? plist : [defaultPickupId()], pTarget);
+    else if (E.setPickup) E.setPickup(plist[0] || defaultPickupId());
     else if (E.rebuild) E.rebuild();
     renderBanner();
     renderStatus();
@@ -12105,8 +12301,12 @@
   }
 
   /* ── 현재 픽업 설정 (/gacha/config/pickupCardId) + 📋 패치노트 (/gacha/config/patchNotes) ── */
-  function applyPickupConfig(id) {
-    pickupId = (typeof id === 'string' && CARD_DEFAULTS[id]) ? id : null;
+  function applyPickupConfig(ids) {
+    /* ⭐⭐ 더블 픽업 — 배열(pickupCardIds) 또는 문자열(pickupCardId · 옛 형식) 모두 받습니다 */
+    var arr = Array.isArray(ids) ? ids.slice() : ((typeof ids === 'string' && ids) ? [ids] : []);
+    arr = arr.filter(function (id) { return typeof id === 'string' && CARD_DEFAULTS[id]; }).slice(0, 2);
+    pickupIds = arr;
+    pickupId = arr[0] || null;
     PICKUP_READY = true;
     refreshPool();
     if (typeof curScreen !== 'undefined' && curScreen === 'home') renderHome();
@@ -12118,6 +12318,9 @@
     try {
       localStorage.setItem(CFG_CACHE_KEY, JSON.stringify({
         pickupCardId: pickupId || null,
+        pickupCardIds: (pickupIds || []).slice(0, 2),
+        pickupPvEnabled: pickupPvEnabled !== false,
+        bannerAuraEnabled: bannerAuraEnabled !== false,
         rerunCardIds: (rerunIds || []).slice(0, 3),
         supporterPickupId: supporterPickupId || null,
         supporterRerunIds: (supporterRerunIds || []).slice(0, 3),
@@ -12142,7 +12345,10 @@
     if (!c || typeof c !== 'object') return false;
     if (!(Number(c.at) > 0) || (Date.now() - Number(c.at)) > CFG_CACHE_TTL) return false;
     try {
-      if (typeof c.pickupCardId === 'string' && CARD_DEFAULTS[c.pickupCardId]) applyPickupConfig(c.pickupCardId);
+      if (Array.isArray(c.pickupCardIds) && c.pickupCardIds.length) applyPickupConfig(c.pickupCardIds);
+      else if (typeof c.pickupCardId === 'string' && CARD_DEFAULTS[c.pickupCardId]) applyPickupConfig(c.pickupCardId);
+      if (typeof c.pickupPvEnabled === 'boolean') pickupPvEnabled = c.pickupPvEnabled;
+      if (typeof c.bannerAuraEnabled === 'boolean') bannerAuraEnabled = c.bannerAuraEnabled;
       if (Array.isArray(c.rerunCardIds)) {
         rerunIds = c.rerunCardIds.filter(function (id) { return typeof id === 'string' && E.BY_ID[id]; }).slice(0, 3);
         rerunTarget = rerunIds[0] || null;
@@ -12193,6 +12399,18 @@
   function starPriceOf(key) { return key === 'spec_ticket' ? STAR_PRICE_SPEC : STAR_PRICE; }
 
   var DEFAULT_PATCH_NOTES = [
+    {
+      tag: '최신 패치',
+      title: '⭐⭐ 더블 픽업 · 🎬 픽업 쇼케이스 · 🎴 보유 카드 육성',
+      items: [
+        { title: '⭐⭐ 더블 픽업 — 메인 픽업 최대 2명', text: '도약 화면에서 메인 픽업 두 캐릭터를 나란히 보여 주고, 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 됩니다. SSS+ 등장 시 선택한 캐릭터 50%(픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정) · 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
+        { title: '🏠 홈 · 타이틀 화면도 두 캐릭터를 함께', text: '더블 픽업일 때 홈 로비의 도약 카드와 시작 화면 배너에도 두 캐릭터가 나란히 표시됩니다.' },
+        { title: '🎬 신규 픽업 등장 쇼케이스 — 홈에 들어오면 풀스크린으로', text: '새 픽업이 걸리면 홈 진입 직후 픽업 캐릭터가 조금씩 모습을 드러내는 빌드업 연출이 재생되고, 마지막에 전체 모습이 공개됩니다. 끝나면 [지금 도약(워프)하러 가기] 버튼으로 그 픽업에 바로 이동해요. 픽업마다 한 번만 재생됩니다(관리자 설정으로 끌 수 있어요).' },
+        { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → SSS+ → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 파트너 장착 · 분해 육성 창이 바로 열립니다.' },
+        { title: '✨ 도약 카드가 살짝 떠다니고 오로라가 감싸요', text: '도약 화면의 픽업 카드가 상하좌우로 부드럽게 떠다니고, 카드 주변을 도는 오로라 빛과 별빛 반짝임이 더해집니다. 다른 화면으로 가면 움직임이 멈춥니다.' },
+        { title: '🎁 받을 보상 = 「보상 N」 · 새 기능 = 「UPDATE」', text: '배틀패스 · 출석처럼 지금 받을 보상이 있으면 금빛 · 에메랄드 「보상 N」 알약이, 새로 바뀐 기능에는 보라 · 핑크 「UPDATE」 배지가 뜹니다. 색과 글자가 완전히 달라져 헷갈리지 않습니다.' }
+      ]
+    },
     {
       tag: '최신 패치',
       title: '✨ 타이틀 · 홈 화면 새 단장 — 화려해진 시작 화면 · 여백 없는 홈 메뉴 · 선명한 UI',
@@ -12479,7 +12697,19 @@
 
   function loadCardConfig() {
     return FB.get('/config').then(function (cfg) {
-      applyPickupConfig(cfg && typeof cfg.pickupCardId === 'string' ? cfg.pickupCardId : null);
+      /* ⭐⭐ 더블 픽업 — pickupCardIds(1~2명) 우선, 없으면 옛 단일 pickupCardId */
+      var pidArr = [];
+      if (cfg) {
+        var pidRaw = cfg.pickupCardIds;
+        if (Array.isArray(pidRaw)) pidArr = pidRaw.slice();
+        else if (pidRaw && typeof pidRaw === 'object') pidArr = Object.keys(pidRaw).filter(function (k) { return !!pidRaw[k]; });
+        if (!pidArr.length && typeof cfg.pickupCardId === 'string' && cfg.pickupCardId) pidArr = [cfg.pickupCardId];
+      }
+      applyPickupConfig(pidArr);
+      /* 🎬 신규 픽업 PV 노출 여부 — 관리자가 끄지 않았으면 보여 줍니다 */
+      pickupPvEnabled = !(cfg && cfg.pickupPvEnabled === false);
+      /* ✨ 도약 피처드 카드 부유 · 오로라 */
+      bannerAuraEnabled = !(cfg && cfg.bannerAuraEnabled === false);
       /* 🔁 복각 캐릭터 — 최대 3명 (새 형식 rerunCardIds 우선 · 옛 단일 rerunCardId 하위 호환) */
       var idsRaw = cfg ? cfg.rerunCardIds : null;
       var rArr = [];
@@ -12663,8 +12893,7 @@
         '<input type="datetime-local" id="end-' + r[0] + '" value="' + toLocalInput(bannerEnds[r[0]]) + '">' +
         '<button class="mini-btn" type="button" data-endclear="' + r[0] + '">비우기</button></label>';
     }).join('');
-    return '<h3 class="sub-h" style="margin-top:20px">' + ico('rerun') + ' 복각 캐릭터 (최대 3명) <span class="cnt-pill" id="rerunCount">' + rerunDraft.length + ' / 3명</span></h3>' +
-      '<div class="codes-note">' + ico('rerun') + ' <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 <b>최대 3명</b>까지 고르세요 (누르면 선택/해제). 유저는 복각 배너에서 이 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하고, 뽑기 규칙은 ' + ico('pickup') + '픽업과 같은 <b>50% 픽뚫 · 실패 시 다음 SSS+ 확천</b>입니다 (픽업 티켓 · 천장 공유). 하나도 고르지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardIds</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+    return '<h3 class="sub-h" style="margin-top:20px">' + ico('rerun') + ' 복각 캐릭터 (최대 3명) <span class="cnt-pill" id="rerunCount">' + rerunDraft.length + ' / 3명</span></h3>' +      '<div class="codes-note">' + ico('rerun') + ' <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 <b>최대 3명</b>까지 고르세요 (누르면 선택/해제). 유저는 복각 배너에서 이 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하고, 뽑기 규칙은 ' + ico('pickup') + '픽업과 같은 <b>50% 픽뚫 · 실패 시 다음 SSS+ 확천</b>입니다 (픽업 티켓 · 천장 공유). 하나도 고르지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardIds</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-grid" id="rerunGrid"></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="btnRerunSave" type="button">' + ico('rerun') + ' 복각 저장</button><button class="ghost-btn sm" id="btnRerunClear" type="button">' + ico('rerun') + ' 복각 전체 해제</button></div>' +
       '<h3 class="sub-h" style="margin-top:22px">' + ico('galaxy') + ' 픽뚫(상시) 풀 — 메인 픽업 SSS+ 픽뚫 카드 <span class="cnt-pill" id="offPoolCount">' + offPoolDraft.length + ' / ' + ss.length + '</span></h3>' +
@@ -12675,6 +12904,13 @@
       '<div class="codes-note">배너 제목 위에 <b>' + ico('hourglass') + ' OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>' + ico('alarm') + ' 종료됨</b>. <code>/gacha/config/bannerEnds</code></div>' +
       '<div class="end-grid">' + rows + '</div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="btnEndSave" type="button">' + ico('hourglass') + ' 종료 시간 저장</button><button class="ghost-btn sm" id="btnEndClear" type="button">초기화(전체)</button></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('warp') + ' 신규 픽업 등장 애니메이션 (PV) <span class="cnt-pill" id="pvStatePill">' + (pickupPvEnabled ? 'ON' : 'OFF') + '</span></h3>' +
+      '<div class="codes-note">' + ico('warp') + ' 타이틀 화면을 터치해 <b>홈에 들어온 직후</b>, 지금 메인 픽업 캐릭터를 <b>풀스크린 빌드업 → 공개</b> 로 보여 주는 쇼케이스입니다. 끝나면 <b>[지금 도약(워프)하러 가기]</b> 버튼이 떠 바로 그 픽업으로 이동해요. <b>유저당 픽업마다 1회</b>만 재생되고, 픽업이 바뀌면 새로 1회 재생됩니다. 끄면 아예 나오지 않아요. <code>/gacha/config/pickupPvEnabled</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="p-actions"><button class="' + (pickupPvEnabled ? 'solid-btn' : 'ghost-btn') + ' sm" id="btnPvToggle" type="button">' + ico('warp') + ' PV ' + (pickupPvEnabled ? 'ON — 누르면 끄기' : 'OFF — 누르면 켜기') + '</button>' +
+        '<button class="ghost-btn sm" id="btnPvPreview" type="button">' + ico('image') + ' 테스트 미리보기</button></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('sparkle') + ' 피처드 카드 부유 · 오로라 <span class="cnt-pill" id="auraStatePill">' + (bannerAuraEnabled ? 'ON' : 'OFF') + '</span></h3>' +
+      '<div class="codes-note">' + ico('sparkle') + ' 도약 화면 오른쪽 픽업 카드가 살짝씩 떠다니고, 주변을 도는 <b>오로라 빛 ↔ 별빛 반짝임</b>이 감싸요. 끄면 카드가 정지하고 오로라도 사라집니다 (다른 배너 화면은 영향 없음). <code>/gacha/config/bannerAuraEnabled</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="p-actions"><button class="' + (bannerAuraEnabled ? 'solid-btn' : 'ghost-btn') + ' sm" id="btnAuraToggle" type="button">' + ico('sparkle') + ' 부유 · 오로라 ' + (bannerAuraEnabled ? 'ON — 누르면 끄기' : 'OFF — 누르면 켜기') + '</button></div>' +
       scheduleAdminHtml(ss) +
       '<p class="social-msg" id="bannerMsg"></p>';
   }
@@ -12788,6 +13024,42 @@
       });
     }
     paintOffPool();
+    /* 🎬 신규 픽업 PV ON/OFF + 테스트 미리보기 */
+    var pvToggle = $('#btnPvToggle', box);
+    if (pvToggle) pvToggle.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      var next = !pickupPvEnabled;
+      pvToggle.disabled = true;
+      FB.put('/config/pickupPvEnabled', next).then(function () {
+        pickupPvEnabled = next;
+        saveConfigCache();
+        toast(next ? '🎬 신규 픽업 PV 를 켰어요 — 다음 접속(홈 진입) 때부터 보여 줍니다.' : '🎬 신규 픽업 PV 를 껐어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { pvToggle.disabled = false; if (msg) msg.textContent = 'PV 설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
+    var pvPreview = $('#btnPvPreview', box);
+    if (pvPreview) pvPreview.addEventListener('click', function () {
+      if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+      var started = showPickupPv({ preview: true });
+      if (!started) {
+        var m = $('#bannerMsg', box);
+        if (m) m.textContent = '지금은 미리보기를 열 수 없어요 — 메인 픽업이 지정되어 있는지 확인해 주세요.';
+      }
+    });
+    /* ✨ 피처드 카드 부유 · 오로라 ON/OFF */
+    var auraToggle = $('#btnAuraToggle', box);
+    if (auraToggle) auraToggle.addEventListener('click', function () {
+      var msg = $('#bannerMsg', box);
+      var next = !bannerAuraEnabled;
+      auraToggle.disabled = true;
+      FB.put('/config/bannerAuraEnabled', next).then(function () {
+        bannerAuraEnabled = next;
+        saveConfigCache();
+        renderBanner();
+        toast(next ? '✨ 피처드 카드 부유 · 오로라를 켰어요.' : '✨ 피처드 카드 부유 · 오로라를 끄고 정지했어요.', 'gold');
+        refreshAdminKeepScroll();
+      }, function () { auraToggle.disabled = false; if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    });
     var obSave = $('#btnOffPoolSave', box);
     if (obSave) obSave.addEventListener('click', function () {
       var msg = $('#bannerMsg', box);
@@ -12920,37 +13192,67 @@
   function renderPickupTab(box) {
     var cur = E.pickupCard ? E.pickupCard() : null;
     var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
+    /* 🙈 비공개 카드(교정의 마법소녀)도 관리자 그리드에는 보여야 설정할 수 있어요 */
+    var ssAll = (E.POOL || []).filter(function (c) { return c && !c.deleted && c.grade === 'SSS+'; });
+    if (ssAll.length) ss = ssAll;
+    var curList = (E.pickupList ? E.pickupList() : (cur ? [cur] : [])).slice(0, 2);
     rerunDraft = (rerunIds || []).slice(0, 3);
     offPoolDraft = offBannerIds ? offBannerIds.slice() : offPoolEffective();
     box.innerHTML =
-      '<div class="codes-note">메인 배너에 크게 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>90뽑 확정</b>의 대상이 되며, Firebase <code>/gacha/config/pickupCardId</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="codes-note">메인 배너에 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. <b>최대 2명</b>까지 고를 수 있고, 2명을 고르면 <b>더블 픽업</b>이 돼요 — 유저는 배너에서 <b>뽑고 싶은 캐릭터를 직접 선택</b>한 뒤 1회/10회 뽑기를 진행합니다. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>74뽑 UP · 90뽑 확정</b>의 대상이며(두 픽업이 <b>천장 공유</b> · 픽뚫 시 <b>선택한 캐릭터 100% 확정</b>), Firebase <code>/gacha/config/pickupCardIds</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-current">' +
         '<div class="pickup-now" id="pickupNowCard"></div>' +
         '<div class="pickup-now-info">' +
-          '<p class="p-eyebrow">CURRENT PICK-UP · 현재 픽업</p>' +
-          '<h3 class="p-nick">' + (cur ? esc(cur.name) + ' <i>' + esc(cur.grade) + '</i>' : '픽업 없음') + '</h3>' +
-          '<p class="p-rep-name">' + (cur ? esc(cur.title) : '') + '</p>' +
-          '<p class="pickup-hint">SSS+ 등급 카드만 픽업으로 설정할 수 있어요. 다른 카드를 픽업으로 쓰려면 먼저 [' + ico('crown') + ' 카드 편집]에서 그 카드의 등급을 SSS+로 바꾸거나 [' + ico('plus') + ' 새 카드 추가]에서 SSS+로 만들어 주세요.</p>' +
+          '<p class="p-eyebrow">CURRENT PICK-UP · 현재 픽업 <span class="cnt-pill" id="pickupCnt">' + curList.length + ' / 2명</span></p>' +
+          '<h3 class="p-nick">' + (curList.length ? curList.map(function (c) { return esc(c.name) + ' <i>' + esc(c.grade) + '</i>'; }).join(' <span class="pickup-plus">+</span> ') : '픽업 없음') + '</h3>' +
+          '<p class="p-rep-name">' + (curList.length ? curList.map(function (c) { return esc(c.title || ''); }).join(' · ') : '') + '</p>' +
+          '<p class="pickup-hint">SSS+ 등급 카드만 픽업으로 설정할 수 있어요. 2명을 고르면 <b>더블 픽업</b>이 되고, 한 명만 고르면 기존과 같은 단일 픽업이에요. (한 번 더 누르면 선택 해제)</p>' +
           '<div class="p-actions"><button class="ghost-btn sm" id="btnPickupDefault" type="button">기본값(SSS+ 픽업 카드)으로 되돌리기</button></div>' +
         '</div>' +
       '</div>' +
-      '<h3 class="sub-h">SSS+ 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span></h3>' +
+      '<h3 class="sub-h">SSS+ 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span> <span class="cnt-pill" id="pickupSelCnt">' + curList.length + ' / 2명</span></h3>' +
       '<div class="pickup-grid" id="pickupGrid"></div>' +
       '<p class="social-msg" id="pickupMsg"></p>' +
       bannerAdminHtml(ss);
-    if (cur) $('#pickupNowCard', box).appendChild(buildCard(cur, {}));
+    curList.forEach(function (c) { $('#pickupNowCard', box).appendChild(buildCard(c, {})); });
+    var pnBox = $('#pickupNowCard', box);
+    if (pnBox) pnBox.classList.toggle('is-double', curList.length > 1);
     var grid = $('#pickupGrid', box);
     ss.forEach(function (c) {
-      var on = !!(cur && cur.id === c.id);
+      var idx = -1;
+      curList.forEach(function (x, i) { if (x.id === c.id) idx = i; });
+      var on = idx >= 0;
       var item = document.createElement('div');
       item.className = 'pickup-item' + (on ? ' is-on' : '');
       item.appendChild(buildCard(c, {}));
+      var tags = document.createElement('p');
+      tags.className = 'pickup-tags';
+      tags.innerHTML = (c.hidden ? '<i class="ptag off">비공개</i>' : '') +
+        (on ? '<i class="ptag pick">픽업 ' + (idx + 1) + '</i>' : '');
+      if (tags.innerHTML) item.appendChild(tags);
       var b = document.createElement('button');
       b.type = 'button';
       b.className = (on ? 'ghost-btn sm' : 'solid-btn sm') + ' pickup-btn';
-      niText(b, on ? '✓ 현재 픽업 중' : '⭐ 현재 픽업으로 설정');
-      b.disabled = on;
-      b.addEventListener('click', function () { changePickup(c.id, $('#pickupMsg', box)); });
+      niText(b, on ? '✓ 메인 픽업 ' + (idx + 1) + ' — 누르면 해제'
+        : (curList.length >= 2 ? '＋ 2명까지 선택됨 (먼저 해제)' : '⭐ 메인 픽업으로 선택'));
+      b.disabled = !on && curList.length >= 2;
+      b.addEventListener('click', function () {
+        var next = curList.map(function (x) { return x.id; });
+        var at = next.indexOf(c.id);
+        if (at >= 0) next.splice(at, 1);
+        else if (next.length >= 2) { var m = $('#pickupMsg', box); if (m) m.textContent = '메인 픽업은 최대 2명까지 선택할 수 있어요. (더블 픽업)'; return; }
+        else next.push(c.id);
+        var msgEl = $('#pickupMsg', box);
+        if (msgEl) msgEl.textContent = '';
+        savePickupConfig(next).then(function (arr) {
+          toast(arr.length > 1
+            ? ('⭐⭐ 더블 픽업 저장 — ' + arr.map(function (id) { return (E.BY_ID[id] || {}).name || id; }).join(' + '))
+            : (arr.length ? ('⭐ 현재 픽업 — ' + ((E.BY_ID[arr[0]] || {}).name || arr[0])) : '⭐ 픽업을 비웠어요 (기본값 사용)'), 'gold');
+          refreshAdminKeepScroll();
+        }, function () {
+          if (msgEl) msgEl.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+        });
+      });
       item.appendChild(b);
       grid.appendChild(item);
     });
@@ -12958,7 +13260,8 @@
     $('#btnPickupDefault', box).addEventListener('click', function () {
       var def = defaultPickupId();
       var msgEl = $('#pickupMsg', box);
-      FB.del('/config/pickupCardId').then(function () {
+      pickupIds = [];
+      savePickupConfig([]).then(function () {
         pickupId = null;
         refreshPool();
         var defCard = E.BY_ID[def];
@@ -12976,14 +13279,45 @@
       return;
     }
     if (msgEl) msgEl.textContent = '';
-    FB.put('/config/pickupCardId', id).then(function () {
-      pickupId = id;
-      refreshPool();
+    savePickupConfig([id]).then(function () {
       toast('⭐ 현재 픽업을 "' + card.name + '"(으)로 변경했어요. 모든 사용자에게 적용됩니다.', 'gold');
       refreshAdminKeepScroll();
     }, function () {
       if (msgEl) msgEl.textContent = '변경하지 못했어요. 서버 연결을 확인해 주세요.';
     });
+  }
+
+  /** ⭐⭐ 메인 픽업 1~2명 저장 — pickupCardIds(배열) + pickupCardId(호환 · 첫 번째) 동시 기록
+   *  · 옛 단일 경로(/config/pickupCardId)를 쓰는 화면(자동 전환 예약 · 새 카드 픽업 체크)도 함께 정리합니다 */
+  function savePickupConfig(ids) {
+    var arr = (Array.isArray(ids) ? ids : [ids]).filter(function (id) {
+      return typeof id === 'string' && CARD_DEFAULTS[id] && CARD_DEFAULTS[id].grade === 'SSS+';
+    });
+    arr = arr.filter(function (id, i) { return arr.indexOf(id) === i; }).slice(0, 2);
+    var jobs;
+    if (arr.length) {
+      jobs = [FB.put('/config/pickupCardIds', arr), FB.put('/config/pickupCardId', arr[0])];
+    } else {
+      jobs = [FB.del('/config/pickupCardIds'), FB.del('/config/pickupCardId')];
+    }
+    return Promise.all(jobs).then(function () {
+      pickupIds = arr.slice();
+      pickupId = arr[0] || null;
+      if (state && arr.indexOf(state.pickupPick) < 0) state.pickupPick = arr[0] || null;
+      refreshPool();
+      saveConfigCache();
+      return arr;
+    });
+  }
+
+  /** ⭐⭐ 유저: 더블 픽업 대상 선택 (state.pickupPick 저장 + 엔진 반영) */
+  function pickMainPickup(id) {
+    var list = E.pickupList ? E.pickupList() : [];
+    if (!list.some(function (c) { return c.id === id; })) return null;
+    state.pickupPick = id;
+    if (E.setPickupTarget) E.setPickupTarget(id);
+    saveState();
+    return id;
   }
 
   /* ── 탭 3: ➕ 새 카드 추가 (/gacha/customCards) ── */
@@ -13171,7 +13505,7 @@
         return FB.saveCustomCard(id, rec);
       }).then(function () {
         if (wantPickup) {
-          return FB.put('/config/pickupCardId', id).then(function () { pickupId = id; });
+          return savePickupConfig([id]);
         }
       }).then(function () {
         return loadCustomCards();
@@ -13204,7 +13538,11 @@
     var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
     cardOverrides[id] = cur;
     FB.put('/cardOverrides/' + encodeURIComponent(id), cur).then(function () {
-      if (pickupId === id) { pickupId = null; FB.del('/config/pickupCardId').catch(function () {}); }
+      if (pickupId === id || (pickupIds || []).indexOf(id) >= 0) {
+        pickupIds = (pickupIds || []).filter(function (x) { return x !== id; });
+        pickupId = pickupIds[0] || null;
+        savePickupConfig(pickupIds).catch(function () {});
+      }
       refreshPool();
       toast('🗑 "' + c.name + '" 카드를 숨겼어요. [👑 편집 > 숨김된 카드]에서 복원할 수 있어요.', 'gold');
       refreshAdminKeepScroll();
@@ -13269,6 +13607,10 @@
             '<span class="ce-elem-tag" data-ce-elemtag="' + esc(c.id) + '">' + elemTagHtml(c) + '</span>' +
             posTag +
             (c.custom ? '<span class="ce-owner">' + ico('plus') + ' 새 카드' + (c.mediaType === 'video' ? ' · 동영상' : '') + '</span>' : '') +
+            (c.hidden ? '<span class="ce-owner ce-private">' + ico('lock') + ' 비공개 — 관리자만 보임</span>' : '') +
+            (CARD_DEFAULTS[c.id] && CARD_DEFAULTS[c.id].hidden
+              ? '<button class="ghost-btn sm ce-vis' + (c.hidden ? '' : ' is-on') + '" data-ce-vis="' + esc(c.id) + '" type="button" title="비공개면 뽑기 풀 · 미보유 도감 · 일반 배너에 나오지 않아요. 공개로 바꾸면 모든 유저 화면에 바로 등장합니다.">' + ico(c.hidden ? 'unlock' : 'lock') + ' ' + (c.hidden ? '비공개 → 공개하기' : '공개 중 (누르면 비공개)') + '</button>'
+              : '') +
             (isPick
               ? '<span class="ce-pick is-on">' + ico('pickup') + ' 현재 픽업</span>'
               : '<button class="ghost-btn sm ce-pick" data-ce-pick="' + esc(c.id) + '" type="button">' + ico('pickup') + ' 현재 픽업으로 설정</button>') +
@@ -13358,6 +13700,9 @@
       var img = opts && opts.img !== undefined ? opts.img : ((typeof cur.img === 'string' && cur.img) ? cur.img : null);
       var fit = opts && opts.fit !== undefined ? opts.fit : ((typeof cur.img === 'string' && cur.img && cur.fit === 'contain') ? 'contain' : null);
       var defOff = !!(CARD_DEFAULTS[id] && CARD_DEFAULTS[id].offBanner);
+      var defHidden = !!(CARD_DEFAULTS[id] && CARD_DEFAULTS[id].hidden);
+      var hidden = (opts && opts.hidden !== undefined) ? !!opts.hidden
+        : ((typeof cur.hidden === 'boolean') ? cur.hidden : defHidden);
       var offBanner = (opts && opts.offBanner !== undefined)
         ? !!opts.offBanner
         : ((cur.offBanner === true) ? true : ((cur.offBanner === false) ? false : defOff));
@@ -13382,13 +13727,15 @@
       // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
       if (grade === 'SSS+' && offBanner !== defOff) rec.offBanner = offBanner;
       if (inGacha !== defInGacha) rec.inGacha = inGacha;
+      /* 🙈 비공개/공개 — 카드 기본값과 다를 때만 기록 */
+      if (hidden !== defHidden) rec.hidden = hidden;
       return rec;
     }
 
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && !rec.stats && !rec.position && rec.element === undefined);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && rec.hidden === undefined && !rec.stats && !rec.position && rec.element === undefined);
       /* 🗜️ 저장 직전에 data:image 가 250KB 를 넘으면 자동 재압축 (예전 7MB 문자열 포함) */
       return compactRecordImage(rec).then(function (compact) {
         rec = compact || rec;
@@ -13465,6 +13812,19 @@
         commitOverride(id, buildRecord(id, { inGacha: next }), next
           ? ico('slot') + ' "' + c.name + '" 카드를 다시 뽑기에 등장시켰어요.'
           : ico('slot') + ' "' + c.name + '" 카드를 뽑기에서 제외했어요 (도감 · 보유 카드는 그대로).');
+      });
+    });
+    /* 🙈 비공개 / 공개 토글 — 기본 비공개 카드(교정의 마법소녀 등)를 모든 유저에게 공개 */
+    $$('[data-ce-vis]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.ceVis;
+        var c = E.BY_ID[id];
+        if (!c) return;
+        var next = !!c.hidden;      // 비공개 → 공개 / 공개 → 비공개
+        b.disabled = true;
+        commitOverride(id, buildRecord(id, { hidden: !next }), next
+          ? (ico('unlock') + ' "' + c.name + '" 카드를 공개했어요 — 뽑기 풀 · 미보유 도감 · 배너에 정상 등장합니다.')
+          : (ico('lock') + ' "' + c.name + '" 카드를 비공개로 돌렸어요 — 관리자만 볼 수 있습니다.'));
       });
     });
     $$('[data-ce-offb]', body).forEach(function (b) {
@@ -14275,6 +14635,7 @@
         var id = b.dataset.open;
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
         else if (id === 'collection') openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+        else if (id === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster);
         else if (id === 'stats') openModal('stats', ico('chart') + ' 뽑기 기록 · 통계', renderStats);
         else if (id === 'ach') openModal('ach', ico('medal') + ' 업적', renderAchievements);
         else if (id === 'profile') openModal('profile', ico('user') + ' 내 프로필', renderProfile);
@@ -14361,9 +14722,14 @@
     syncHomeMoney();
     updateStaminaUI();
 
-    /* 🌠 도약 카드 — 현재 픽업 + 티켓 */
+    /* 🌠 도약 카드 — 현재 픽업(더블 픽업이면 2명) + 티켓 */
     var feat = null;
     try { feat = E.pickupCard(); } catch (e) { feat = null; }
+    var featList = [];
+    try { featList = (E.pickupList ? E.pickupList() : []).filter(Boolean); } catch (e) { featList = []; }
+    if (!featList.length && feat) featList = [feat];
+    var isDoubleHome = featList.length > 1;
+    if (isDoubleHome) feat = featList[0];
     /* ⏳ 실제 픽업 설정을 아직 못 받았으면 기본 픽업 카드(안경 쓴 천재 마법사)를 그리지 않고
      *    스켈레톤을 보여 준 뒤, 설정이 오면 한 번에 실제 픽업으로 그립니다 (깜빡임 제거) */
     var lbPending = !PICKUP_READY;
@@ -14372,14 +14738,26 @@
     if (fBox) fBox.classList.toggle('is-loading', lbPending);
     if (fArt) {
       fArt.innerHTML = '';
+      fArt.classList.toggle('is-double', isDoubleHome);
       if (lbPending) fArt.innerHTML = '<span class="hf-skel" aria-hidden="true"><i></i><b></b></span>';
-      else if (feat) fArt.appendChild(buildCard(feat, { locked: false }));
+      else if (isDoubleHome) {
+        featList.forEach(function (c) {
+          var mini = document.createElement('span');
+          mini.className = 'hf-duo' + ((feat && feat.id === c.id) ? ' is-on' : '');
+          mini.appendChild(buildCard(c, { locked: false }));
+          fArt.appendChild(mini);
+        });
+      } else if (feat) fArt.appendChild(buildCard(feat, { locked: false }));
     }
-    if (fName) fName.textContent = lbPending ? '픽업 불러오는 중…' : (feat ? feat.name : '진행 중인 픽업이 없어요');
+    if (fName) fName.textContent = lbPending ? '픽업 불러오는 중…'
+      : (isDoubleHome ? featList.map(function (c) { return c.name; }).join(' & ') : (feat ? feat.name : '진행 중인 픽업이 없어요'));
     if (fSub) fSub.textContent = lbPending ? '지금 열려 있는 픽업을 확인하고 있어요'
-      : (feat ? ((feat.title || '') + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정') : '관리자가 픽업 캐릭터를 지정하면 여기에 보여요');
+      : (isDoubleHome
+        ? '⭐⭐ 더블 픽업 · 도약에서 뽑을 캐릭터 선택 · 74뽑 UP · ' + CFG.hardPity + '뽑 확정'
+        : (feat ? ((feat.title || '') + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정') : '관리자가 픽업 캐릭터를 지정하면 여기에 보여요'));
     var wSub = $('#hWarpSub');
-    if (wSub) wSub.innerHTML = ico('pickup') + ' ' + esc(lbPending ? '픽업 확인 중…' : (feat ? feat.name : '메인 픽업')) + ' · ' + PICK_ICON + ' ' + fmt(state.tickets) + ' / ' + STD_ICON + ' ' + fmt(state.stdTickets || 0);
+    if (wSub) wSub.innerHTML = ico('pickup') + ' ' + esc(lbPending ? '픽업 확인 중…'
+      : (isDoubleHome ? (featList.map(function (c) { return c.name; }).join(' & ')) : (feat ? feat.name : '메인 픽업'))) + ' · ' + PICK_ICON + ' ' + fmt(state.tickets) + ' / ' + STD_ICON + ' ' + fmt(state.stdTickets || 0);
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
@@ -14412,6 +14790,10 @@
       var lead = ids.length ? E.BY_ID[ids[0]] : null;
       pSub.innerHTML = ids.length ? '리더 <b>' + esc(lead ? lead.name : '-') + '</b> · ' + ids.length + '/4 편성' : '아직 비어 있어요 · ' + ico('sparkle') + ' 자동 편성으로 시작';
     }
+
+    /* 🎴 보유 카드 · 육성 */
+    var rSub = $('#hRosterSub');
+    if (rSub) rSub.innerHTML = rosterSubText();
 
     /* 📖 도감 · 강화 */
     var cSub = $('#hCollSub');
@@ -15694,7 +16076,7 @@
     var ends = { pickup: Number(sc.pickupEndsAt) || null, rerun: Number(bannerEnds.rerun) || null, standard: Number(bannerEnds.standard) || null };
     var jobs = [];
     if (sc.pickupId && E.BY_ID[sc.pickupId]) {
-      jobs.push(FB.put('/config/pickupCardId', sc.pickupId).then(function () { applyPickupConfig(sc.pickupId); }));
+      jobs.push(savePickupConfig([sc.pickupId]));
     }
     jobs.push(FB.patch('/config/bannerEnds', ends).then(function () {
       ['pickup', 'rerun', 'standard'].forEach(function (k) { bannerEnds[k] = Number(ends[k]) || 0; });
@@ -15892,6 +16274,15 @@
     dealWidget: function () { var b = $('#dealFloat'); return { hidden: b ? b.hidden : null, text: $('#dfSlide') ? $('#dfSlide').textContent.replace(/\s+/g, ' ').trim() : '' }; },
     rerun: function () { return { ids: rerunIds, target: rerunTarget, list: (E.rerunList ? E.rerunList() : []).map(function (c) { return c.id; }), card: (E.rerunCard() || {}).id || null }; },
     pickRerun: function (id) { state.rerunPick = id; if (E.setRerunTarget) E.setRerunTarget(id); saveState(); renderBanner(); return (E.rerunCard() || {}).id || null; },
+    /* ⭐⭐ 더블 픽업 검증용 */
+    pickupList: function () { return (E.pickupList ? E.pickupList() : []).map(function (c) { return c.id; }); },
+    pickupIds: function () { return (pickupIds || []).slice(); },
+    setPickupIds: function (ids) { return savePickupConfig(ids || []); },
+    pickMain: function (id) { pickMainPickup(id); renderBanner(); renderStatus(); return state.pickupPick; },
+    pickupPick: function () { return state.pickupPick || null; },
+    hiddenIds: function () { return (E.POOL || []).filter(function (c) { return c && c.hidden && !c.deleted; }).map(function (c) { return c.id; }); },
+    overrides: function () { return cardOverrides; },
+    refreshPool: function () { refreshPool(); return true; },
     schedule: function () { return pickupSchedule; },
     checkSchedule: function () { checkPickupSchedule(); },
     /* 🌀 고유 스킬 검증용 */
@@ -16153,7 +16544,7 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
-   *  ✨ 타이틀 화면 — 붕괴: 스타레일 시작 화면 스타일
+   *  ✨ 타이틀 화면 — 성운 뽑기 시작 화면 스타일
    *   · 로그인/자동로그인 직후 타이틀 화면이 뜨고, 클릭하면 도약 화면으로 진입
    *   · 초보 튜토리얼/우편 도착 알림은 타이틀을 닫은 뒤에 뜨도록 미뤄요
    * ==================================================================== */
@@ -16165,14 +16556,24 @@
     var foot = $('#tsFoot');
     if (foot) foot.textContent = (auth.user ? '@' + auth.user.id + ' · ' : '') + '실제 결제가 없는 시뮬레이션 게임 · 진행도는 계정에 자동 저장';
     var pc = pickupBaselineCard();
-    if (sub) sub.textContent = pc ? '지금 도약 — ' + pc.name : '성운 너머, 나의 첫 뽑기';
+    var plist = [];
+    try { plist = (E.pickupList ? E.pickupList() : []).filter(Boolean); } catch (e) { plist = []; }
+    if (!plist.length && pc) plist = [pc];
+    var isDuo = plist.length > 1;
+    if (sub) sub.textContent = plist.length
+      ? ('지금 도약 — ' + plist.map(function (c) { return c.name; }).join(' & '))
+      : '성운 너머, 나의 첫 뽑기';
     if (!host) return;
     host.innerHTML = '';
-    if (!pc) { host.hidden = true; return; }
+    if (!plist.length) { host.hidden = true; return; }
     host.hidden = false;
-    var art = document.createElement('span');
-    art.className = 'ts-card';
-    art.appendChild(buildCard(pc, {}));
+    host.classList.toggle('is-duo', isDuo);
+    plist.forEach(function (c) {
+      var art = document.createElement('span');
+      art.className = 'ts-card';
+      art.appendChild(buildCard(c, {}));
+      host.appendChild(art);
+    });
     var meta = document.createElement('span');
     meta.className = 'ts-meta';
     var leftTxt = '';
@@ -16181,8 +16582,11 @@
       var left = Number(bannerEnds[curBanner]) - Date.now();
       leftTxt = left > 0 ? (ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료') : ico('alarm') + ' 종료됨';
     }
-    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정</em><span class="ts-left">' + leftTxt + '</span>';
-    host.appendChild(art);
+    meta.innerHTML = '<i>' + (isDuo ? 'DOUBLE PICK-UP' : 'LIMITED PICK-UP') + '</i>' +
+      '<b>' + plist.map(function (c) { return esc(c.name); }).join(' & ') + '</b>' +
+      '<span>' + esc(plist.map(function (c) { return c.title || ''; }).filter(Boolean).join(' · ')) + '</span>' +
+      '<em>' + (isDuo ? '2명 픽업 · 선택한 캐릭터 50% · ' : '') + esc(plist[0].grade) + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정</em>' +
+      '<span class="ts-left">' + leftTxt + '</span>';
     host.appendChild(meta);
   }
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
@@ -16667,6 +17071,188 @@
     return { raf: titleFx.raf, t: titleFx.t, fps: titleFx.fps, drawMs: titleFx.drawMs, gap: titleFx.gap, rings: (titleFx.rings || []).length, ptr: (titleFx.ptr || []).length, meteors: titleFx.meteors.length, lite: titleFx.lite, ribbons: (titleFx.ribbons || []).length, orbs: (titleFx.orbs || []).length, crosses: (titleFx.crosses || []).length };
   };
 
+  /* ═══════════════════════════════════════════════════════════════════
+   *  🎬 신규 픽업 등장 PV — 타이틀 → 홈 진입 직후 풀스크린 쇼케이스
+   *  · 👑 편집 → 픽업 탭에서 ON/OFF + 테스트 미리보기 (/gacha/config/pickupPvEnabled)
+   *  · 픽업 조합(1~2명)마다 유저당 1회 (state.pickupPvSeen) — 새 픽업으로 바뀌면 다시 1회
+   *  · What's New 팝업 · 튜토리얼과는 겹치지 않게 PV 가 끝난 뒤에 이어집니다
+   * ================================================================= */
+  var pvOpen = false;
+  var pvTimers = [];
+  var pvKeyNow = '';
+  var pvSeenOnClose = false;
+  function pickupPvCards() { try { return (E.pickupList ? E.pickupList() : []).slice(0, 2); } catch (e) { return []; } }
+  function pickupPvKeyOf(list) { return (list || []).map(function (c) { return c.id; }).slice().sort().join('|'); }
+  function pickupPvWanted() {
+    if (!auth.user) return false;
+    if (!pickupPvEnabled) return false;
+    if (pvOpen) return false;
+    var list = pickupPvCards();
+    if (!list.length) return false;
+    var key = pickupPvKeyOf(list);
+    if (!key) return false;
+    if (state && state.pickupPvSeen === key) return false;
+    return true;
+  }
+  function pvSkillLine(c) {
+    try {
+      var sk = window.GachaSkills && GachaSkills.info ? GachaSkills.info(c, 0, 1) : null;
+      if (!sk) return '';
+      return sk.name + ' · ' + (sk.detail || sk.tag || '');
+    } catch (e) { return ''; }
+  }
+  function pvCardCell(c) {
+    var cell = document.createElement('div');
+    cell.className = 'pv-cell';
+    var teaser = document.createElement('span');
+    teaser.className = 'pv-teaser';
+    if (c.mediaType === 'video' && c.img) {
+      teaser.innerHTML = '<video src="' + esc(c.img) + '" autoplay loop muted playsinline></video>';
+    } else if (c.img) {
+      teaser.innerHTML = '<img src="' + esc(c.img) + '" alt="' + esc(c.name) + '" />';
+    } else {
+      teaser.innerHTML = '<i class="pv-teaser-fill"></i>';
+    }
+    var full = document.createElement('span');
+    full.className = 'pv-full';
+    full.appendChild(buildCard(c, {}));
+    cell.appendChild(teaser);
+    cell.appendChild(full);
+    return cell;
+  }
+  function pvClearTimers() { pvTimers.forEach(function (t) { clearTimeout(t); }); pvTimers = []; }
+  function closePickupPv(opts) {
+    if (!pvOpen) return;
+    pvOpen = false;
+    pvClearTimers();
+    var root = document.getElementById('pickupPvRoot');
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    document.body.classList.remove('pv-on');
+    if (pvSeenOnClose && auth.user && pvKeyNow) {
+      state.pickupPvSeen = pvKeyNow;
+      saveState({ immediate: true });
+    }
+    pvSeenOnClose = false;
+    if (window.Sound && window.Sound.bgmStart) { try { window.Sound.bgmStart('home'); } catch (e) {} }
+    var after = (opts && typeof opts.after === 'function') ? opts.after : null;
+    if (after) { try { after(); } catch (e) {} }
+    /* PV 뒤에 미뤄 둔 안내(튜토리얼 · 우편)가 있으면 이어서 */
+    if (typeof titlePending !== 'undefined' && typeof titlePending.pvDeferred === 'function') {
+      var _pvNext = titlePending.pvDeferred;
+      titlePending.pvDeferred = null;
+      setTimeout(_pvNext, 350);
+    }
+    /* What's New · 튜토리얼은 PV 가 끝난 뒤에 이어서 */
+    setTimeout(function () {
+      if (window.NebulaNewContent && window.NebulaNewContent.maybeShowWhatsNew) {
+        try { window.NebulaNewContent.maybeShowWhatsNew(); } catch (e) {}
+      }
+    }, 700);
+  }
+  function pvGoWarp() {
+    var list = pickupPvCards();
+    closePickupPv({ after: function () {
+      try { setBanner('pickup'); } catch (e) {}
+      showWarp('pickup');
+      if (list.length) {
+        pickMainPickup((E.pickupCard && E.pickupCard() || list[0]).id);
+        renderBanner(); renderStatus();
+      }
+    } });
+  }
+  /** 신규 픽업 PV 재생 — opts.preview 면 관리자 미리보기(시청 기록 X) */
+  function showPickupPv(opts) {
+    opts = opts || {};
+    var list = pickupPvCards();
+    if (!list.length) return false;
+    if (pvOpen) return false;
+    if (!opts.preview && !pickupPvWanted()) return false;
+    pvOpen = true;
+    pvKeyNow = pickupPvKeyOf(list);
+    pvSeenOnClose = !opts.preview;
+    var isDouble = list.length > 1;
+    var root = document.createElement('div');
+    root.id = 'pickupPvRoot';
+    root.className = 'pv-root' + (isDouble ? ' is-double' : '') + (opts.preview ? ' is-preview' : '');
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', '신규 픽업 쇼케이스');
+    root.innerHTML =
+      '<div class="pv-bg" aria-hidden="true">' +
+        '<i class="pv-aurora"></i><i class="pv-aurora b"></i>' +
+        '<i class="pv-rays"></i><i class="pv-stars"></i><i class="pv-vignette"></i>' +
+      '</div>' +
+      (opts.preview ? '<p class="pv-preview-tag">관리자 미리보기</p>' : '') +
+      '<button class="pv-skip" type="button" data-pv="skip">건너뛰기 ▶▶</button>' +
+      '<div class="pv-stage">' +
+        '<p class="pv-eyebrow"><i></i> NEW PICK-UP · 신규 픽업 등장</p>' +
+        '<div class="pv-cards"></div>' +
+      '</div>' +
+      '<div class="pv-flash" aria-hidden="true"></div>' +
+      '<div class="pv-actions" hidden>' +
+        '<button class="solid-btn pv-go" type="button" data-pv="warp">' + ico('warp') + ' 지금 도약(워프)하러 가기 →</button>' +
+        '<button class="ghost-btn" type="button" data-pv="home">홈으로</button>' +
+      '</div>';
+    document.body.appendChild(root);
+    document.body.classList.add('pv-on');
+    var cardsBox = root.querySelector('.pv-cards');
+    list.forEach(function (c) {
+      var col = document.createElement('div');
+      col.className = 'pv-col';
+      col.appendChild(pvCardCell(c));
+      var line = pvSkillLine(c);
+      var copyEl = document.createElement('div');
+      copyEl.className = 'pv-copy';
+      copyEl.innerHTML = '<b class="pv-name">' + esc(c.name) + '</b>' +
+        '<span class="pv-sub">' + esc(c.title || '') + '</span>' +
+        (line ? '<em class="pv-skill">' + ico('sparkle') + ' ' + esc(line) + '</em>' : '');
+      col.appendChild(copyEl);
+      cardsBox.appendChild(col);
+    });
+    root.querySelectorAll('[data-pv]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-pv');
+        if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
+        if (k === 'warp') { pvGoWarp(); return; }
+        if (k === 'home') { closePickupPv(); return; }
+        if (k === 'skip') { pvRevealNow(root, true); return; }
+      });
+    });
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
+    /* 연출 타임라인 — 빌드업(부분 공개 · 문구 순차) → 클라이맥스 → 버튼 */
+    pvTimers.push(setTimeout(function () { root.classList.add('pv-l1'); }, 500));
+    pvTimers.push(setTimeout(function () { root.classList.add('pv-l2'); }, 1300));
+    pvTimers.push(setTimeout(function () { root.classList.add('pv-l3'); }, 2100));
+    pvTimers.push(setTimeout(function () { pvRevealNow(root, false); }, 3000));
+    return true;
+  }
+  /** 클라이맥스 — 카드 전체 공개 + 빛 폭발 + 버튼 활성 */
+  function pvRevealNow(root, skipped) {
+    if (!root || root.classList.contains('is-reveal')) {
+      if (root && skipped) { root.classList.add('pv-l1', 'pv-l2', 'pv-l3'); pvShowActions(root); }
+      return;
+    }
+    pvClearTimers();
+    root.classList.add('pv-l1', 'pv-l2', 'pv-l3', 'is-reveal');
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
+    pvTimers.push(setTimeout(function () { pvShowActions(root); }, skipped ? 380 : 900));
+  }
+  function pvShowActions(root) {
+    var acts = root.querySelector('.pv-actions');
+    if (!acts) return;
+    acts.hidden = false;
+    acts.classList.add('is-on');
+  }
+  window.NebulaPickupPv = {
+    isOpen: function () { return pvOpen; },
+    show: showPickupPv,
+    close: closePickupPv,
+    wanted: pickupPvWanted,
+    enabled: function () { return !!pickupPvEnabled; },
+    key: function () { return pickupPvKeyOf(pickupPvCards()); },
+    seen: function () { return state ? state.pickupPvSeen : null; }
+  };
+
   function showTitle() {
     var el = $('#titleScreen');
     if (!el) return;
@@ -16686,17 +17272,27 @@
     document.body.classList.remove('title-on');
     titleFxStop();
     syncMainBgm();
-    /* 타이틀을 닫은 뒤 미뤄 둔 안내(튜토리얼 · 우편) 실행 */
+    /* 타이틀을 닫은 뒤 미뤄 둔 안내(튜토리얼 · 우편) 실행 — 신규 픽업 PV 가 있으면 그것을 먼저 */
     setTimeout(function () {
-      if (titlePending.tutorial) {
-        titlePending.tutorial = false;
-        if (state.totalPulls === 0 && !state.tutorialDone && !tutActive) startTutorial();
+      function runDeferred() {
+        if (titlePending.tutorial) {
+          titlePending.tutorial = false;
+          if (state.totalPulls === 0 && !state.tutorialDone && !tutActive) startTutorial();
+        }
+        if (titlePending.mail) {
+          titlePending.mail = false;
+          scanMailNotifications();
+        }
+        showSystemNotices();
       }
-      if (titlePending.mail) {
-        titlePending.mail = false;
-        scanMailNotifications();
-      }
-      showSystemNotices();
+      try {
+        if (window.NebulaPickupPv && window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) {
+          titlePending.pvDeferred = runDeferred;
+          if (window.NebulaPickupPv.show({})) return;
+          titlePending.pvDeferred = null;
+        }
+      } catch (e) { titlePending.pvDeferred = null; }
+      runDeferred();
     }, 420);
   }
   function bindTitleScreen() {
@@ -17326,6 +17922,7 @@
         wrap.appendChild(rib);
       }
       hero.appendChild(wrap);
+      addAuraStars(hero);
     }
     var rp = $('#rerunPickRow');
     if (rp) { rp.hidden = true; rp.innerHTML = ''; }
