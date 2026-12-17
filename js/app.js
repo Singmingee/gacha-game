@@ -51,7 +51,7 @@
   var STAMINA_MAX = (CFG.staminaMax != null ? CFG.staminaMax : 100);
   var STAMINA_CAP = (CFG.staminaCap != null ? CFG.staminaCap : 300);
   var STAMINA_INTERVAL = CFG.staminaIntervalMs || 600000;
-  var STAMINA_COST = CFG.staminaCost || { easy: 2, normal: 3, hard: 4 };
+  var STAMINA_COST = CFG.staminaCost || { easy: 10, normal: 15, hard: 20 };
 
   function staminaNum() { return Math.max(0, Math.floor(Number(state && state.stamina) || 0)); }
   /** 👑 관리자(Singmingee) — 번개 에너지 무한 (소모 없음 · ∞ 표시) */
@@ -8508,7 +8508,7 @@
         '<span class="es-ic" aria-hidden="true">' + ico('stamina') + '</span>' +
         '<span class="es-tx"><b>번개 에너지 <strong data-stamina-cur>' + staminaLabel() + '</strong></b>' +
           '<i data-stamina-timer>' + staminaTimerText(Date.now()) + '</i></span>' +
-        '<span class="es-note">카드 배틀 시작 시 ' + ico('stamina') + ' -2 / -3 / -4 (쉬움·보통·어려움) · 10분마다 +1 자동 충전 (100 미만일 때) · 보상 최대 300</span>' +
+        '<span class="es-note">카드 배틀 시작 시 ' + ico('stamina') + ' -10 / -15 / -20 (쉬움·보통·어려움) · 10분마다 +1 자동 충전 (100 미만일 때) · 보상 최대 300</span>' +
       '</div>' +
       '<div class="earn-switch earn-2" role="tablist" aria-label="배틀 · 모험 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
@@ -10301,6 +10301,14 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: ico('stamina') + ' 번개 소모 밸런스 조정 — 쉬움 10 · 보통 15 · 어려움 20',
+      items: [
+        { title: ico('stamina') + ' 카드 배틀 번개 소모량을 다시 맞췄어요', text: '자동 충전이 하루 144개(10분당 1)인 점에 맞춰 ' + ico('sprout') + ' 쉬움 -10 · ' + ico('wave') + ' 보통 -15 · ' + ico('fire') + ' 어려움 -20 으로 조정했어요 · 너무 적게 소모해 무한 반복이 되지도, 너무 많이 소모해 하루에 몇 판 못 하지도 않게 잡았습니다 · 난이도 버튼의 번개 배지, 부족 안내, 상단 설명까지 모두 새 수치로 바뀌었습니다' },
+        { title: ico('gift') + ' 보상으로 받는 번개는 그대로', text: '업적 · 출석 · 패스 · 상점 · 우편으로 받는 번개 에너지는 그대로예요 · 자동 충전 최대 100, 보상 적립 최대 300 규칙도 바뀌지 않았습니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: ico('dice') + ' 배틀 시작 선공 룰렛 · 적 수·보스 강화 · 필살기 풀스크린 컷인',
       items: [
         { title: ico('dice') + ' 모든 배틀 시작 전 선공/후공 룰렛', text: '카드 배틀 · 모험(스토리 · 던전 · 주간 보스) · 친구 1:1 대전까지, 싸움이 시작되기 직전에 무대 가운데 룰렛이 1.5~2.2초 빙글 돌며 감속하고 ' + ico('users') + ' 내 파티 선공 / ' + ico('ogre') + ' 적 진영 선공 중 하나를 정해요 · 회전 틱과 당첨 순간에 효과음이 터지고, 결과 칸이 밝게 빛납니다' },
@@ -10328,9 +10336,9 @@
       items: [
         { title: ico('stamina') + ' 번개 에너지가 생겼어요 (자동 충전 최대 100 · 보상 최대 300)', text: '카드 배틀을 시작할 때마다 번개 에너지를 씁니다 · 자동 충전 상한은 100이고 화면에는 현재/100 으로 표시돼요 · 업적·출석·패스·상점·우편 같은 보상으로 받으면 100을 넘겨도 그대로 쌓여 123/100 처럼 보이고, 최대 300까지만 적립됩니다 · 상단 재화, 홈 로비, 돈 벌기와 카드 배틀 화면에서 보유량과 다음 충전까지 남은 시간을 볼 수 있어요' },
         { title: '10분마다 1씩 자동 충전 — 온라인·오프라인 모두', text: '게임을 꺼 두어도 10분마다 번개가 1씩 저절로 차요 · 100 미만일 때만 충전되고 100에 닿으면 충전이 멈춥니다 · 100 이상으로 쌓여 있을 때는 지난 시간이 몰아서 채워지지 않도록 기준을 지금으로 맞춰 두어, 아래로 내려간 그 순간부터 새로 10분이 시작돼요 · 98에서 50분이 지나도 100에서 멈추고 더 오르지 않아요' },
-        { title: ico('sword') + ' 카드 배틀 난이도별 소모량', text: ico('sprout') + ' 쉬움 -2 · ' + ico('wave') + ' 보통 -3 · ' + ico('fire') + ' 어려움 -4 · 번개가 부족하면 전투를 시작하지 않고 필요한 개수와 보유량을 안내해요 · 난이도 버튼마다 소모 번개를 배지로 보여 주고, 모자란 난이도는 한눈에 구분됩니다' },
+        { title: ico('sword') + ' 카드 배틀 난이도별 소모량', text: ico('sprout') + ' 쉬움 -10 · ' + ico('wave') + ' 보통 -15 · ' + ico('fire') + ' 어려움 -20 · 번개가 부족하면 전투를 시작하지 않고 필요한 개수와 보유량을 안내해요 · 난이도 버튼마다 소모 번개를 배지로 보여 주고, 모자란 난이도는 한눈에 구분됩니다' },
         { title: ico('gift') + ' 번개 에너지로 받는 보상 · 관리자는 무한', text: '업적 보상(새 업적 배틀 10승·25승 포함)과 일일 출석 보상, 성운 패스 무료·프리미엄 트랙, 별빛 잔광 상점의 번개 에너지 +5(하루 2회 한도), 관리자 우편 선물에서 번개 에너지를 받을 수 있어요 · 신규·기존 계정 모두 100/100으로 시작하고, 관리자 계정은 번개 에너지가 무한(∞)이라 소모 없이 바로 카드 배틀에 입장합니다' },
-        { title: '🎯 난이도 선택 카드가 훨씬 잘 보여요', text: ico('sprout') + ' 쉬움은 에메랄드 · ' + ico('wave') + ' 보통은 블루 · ' + ico('fire') + ' 어려움은 레드·골드로 테두리와 배경이 뚜렷해졌어요 · 난이도 이름을 크게 키우고, 보상 은하옥(+12 / +110 / +300)은 금색 알약 배지로, 소모 번개(-2 / -3 / -4)는 전용 번개 배지로 맨 위에 딱 띄웠습니다' }
+        { title: '🎯 난이도 선택 카드가 훨씬 잘 보여요', text: ico('sprout') + ' 쉬움은 에메랄드 · ' + ico('wave') + ' 보통은 블루 · ' + ico('fire') + ' 어려움은 레드·골드로 테두리와 배경이 뚜렷해졌어요 · 난이도 이름을 크게 키우고, 보상 은하옥(+12 / +110 / +300)은 금색 알약 배지로, 소모 번개(-10 / -15 / -20)는 전용 번개 배지로 맨 위에 딱 띄웠습니다' }
       ]
     },
     {

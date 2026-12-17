@@ -19,21 +19,21 @@
   var DIFFS = {
     /* 🌱 쉬움 — 너무 빨리 끝나지 않게 적 체력을 올리고, 스킬·막기를 써 볼 여유는 남깁니다 */
     easy: {
-      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 12, cost: 2,
+      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 12, cost: 10,
       phases: [{ n: 2, grades: ['E', 'D', 'C'] }],
       hpMul: 1.30, atkMul: 1.00, bossHp: 1, bossAtk: 1, skillMul: 1.05, foeMul: 1.12,
       tip: '입문용 · 적 2명 · 2~3라운드는 싸워야 이겨요 (스킬·막기 연습)'
     },
     /* 🔥 보통 — 표준 난이도 · 2페이즈(3명 → 보스+호위 4명) · 적이 더 많이 몰려옵니다 */
     normal: {
-      key: 'normal', label: ico('wave') + ' 보통', icon: ico('wave'), reward: 110, cost: 3,
+      key: 'normal', label: ico('wave') + ' 보통', icon: ico('wave'), reward: 110, cost: 15,
       phases: [{ n: 3, grades: ['C', 'A', 'S'] }, { n: 4, grades: ['S', 'SS', 'SSS'] }],
       hpMul: 1.15, atkMul: 1.00, bossHp: 1.65, bossAtk: 1.25, skillMul: 1.15, foeMul: 1.05,
       tip: '표준 난이도 · Phase 1 적 3명 → Phase 2 보스 + 호위 4명 — 힐·막기 타이밍이 핵심'
     },
     /* ⚡ 어려움 — 도전 난이도 · 4페이즈 18명(4 → 4 → 5 → 보스+호위 5) */
     hard: {
-      key: 'hard', label: ico('fire') + ' 어려움', icon: ico('fire'), reward: 300, cost: 4,
+      key: 'hard', label: ico('fire') + ' 어려움', icon: ico('fire'), reward: 300, cost: 20,
       phases: [
         { n: 4, grades: ['S', 'SS'] },
         { n: 4, grades: ['SS', 'SSS'] },
@@ -1803,7 +1803,7 @@
           '<span class="tbs-ic" aria-hidden="true">' + ico('stamina') + '</span>' +
           '<span class="tbs-tx"><b>번개 에너지 <strong data-stamina-cur>' + stamTxt + '</strong></b>' +
             '<i data-stamina-timer>' + stamTimer + '</i></span>' +
-          '<span class="tbs-rule">쉬움 -2 · 보통 -3 · 어려움 -4 · 10분마다 +1 (자동 최대 100 · 보상 최대 300)</span>' +
+          '<span class="tbs-rule">쉬움 -10 · 보통 -15 · 어려움 -20 · 10분마다 +1 (자동 최대 100 · 보상 최대 300)</span>' +
         '</div>' +
         B().playStatHtml('battle') +
         '<div class="tb-pick-partyhead">' +

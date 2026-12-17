@@ -81,7 +81,7 @@
     staminaMax: 100,       // ⚡ 번개 에너지 자동 충전 상한 (100 미만일 때만 10분마다 +1 충전)
     staminaCap: 300,       // ⚡ 번개 에너지 보유 상한 — 보상 적립은 300/100 을 넘지 않음
     staminaIntervalMs: 600000, // ⚡ 번개 에너지 자동 충전 간격 10분
-    staminaCost: { easy: 2, normal: 3, hard: 4 }, // ⚡ 카드 배틀 난이도별 소모량 (쉬움 2 · 보통 3 · 어려움 4)
+    staminaCost: { easy: 10, normal: 15, hard: 20 }, // ⚡ 카드 배틀 난이도별 소모량 (쉬움 10 · 보통 15 · 어려움 20)
     gemPerSuppTicket: 160, // 은하옥 160개 = 파트너(광휘) 티켓 1장 (1,600개 = 10장)
     startSuppTickets: 0,   // 🌠 파트너 뽑기 전용 티켓 지급량 (신규 계정)
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
