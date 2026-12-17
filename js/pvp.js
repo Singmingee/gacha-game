@@ -64,7 +64,7 @@
   function newId() { return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function otherSide(s) { return s === 'host' ? 'guest' : 'host'; }
 
-  /* ── 출전 카드 정의 (강화 · 스킬 · SSS+ 중첩 · 파트너 · 파티 시너지) ──── */
+  /* ── 출전 카드 정의 (강화 · 스킬 · SSS+ 중첩 · 전용 파트너 · 파티 시너지) ──── */
   function fighterOf(cardId) {
     var st = B.state;
     var card = B.card(cardId);
@@ -337,8 +337,8 @@
       self.hp = Math.min(self.maxHp, self.hp + Math.round(self.maxHp * pb.healPct / 100));
       if (self.hp > bh) add(ico('heal') + ' 힐러 시너지 — HP <b>' + (self.hp - bh) + '</b> 회복', 'heal');
     }
-    /* ✨ 파트너 시너지 — 매 턴 기 충전 */
-    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add(ico('sparkle') + ' 파트너 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
+    /* ✨ 서포터 시너지 — 매 턴 기 충전 */
+    if (pb.spPerTurn) { self.sp = Math.min(100, self.sp + pb.spPerTurn); add(ico('sparkle') + ' 서포터 시너지 — 기 +' + pb.spPerTurn, 'buff'); }
 
     /* 턴 종료 — 도트 · 지속 효과 */
     tickUnit(foe, foeF, out);

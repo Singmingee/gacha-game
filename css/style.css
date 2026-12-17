@@ -4825,3 +4825,36 @@ body.modal-open .layout * {
     radial-gradient(circle at 50% 52%, rgba(150, 110, 235, .2), #08060f 60%),
     radial-gradient(circle at 50% 50%, #0a0716 0%, #04030a 72%);
 }
+
+/* 🌠 강화 창 파트너 장착 도크 — 보유 카드마다 파트너 장착 칸 */
+.enh-sup-dock {
+  margin: 10px 0 6px; padding: 11px 12px; border-radius: 14px;
+  border: 1px solid rgba(150, 165, 220, .26);
+  background: linear-gradient(160deg, rgba(20, 24, 46, .82), rgba(12, 14, 28, .86));
+}
+.enh-sup-dock .esp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.enh-sup-dock .esp-head b { font-size: 12.5px; color: #e7edff; display: inline-flex; align-items: center; gap: 4px; }
+.enh-sup-dock .esp-head span { font-size: 10.5px; color: #9aa3c7; flex: 1 1 auto; min-width: 150px; }
+.enh-sup-dock .esp-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 7px;
+  max-height: 264px; overflow-y: auto; padding-right: 2px;
+}
+.enh-sup-dock .esp-row {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 11px;
+  border: 1px solid rgba(150, 165, 220, .2); background: rgba(8, 10, 22, .55); min-width: 0;
+}
+.enh-sup-dock .esp-row.is-locked { opacity: .9; }
+.enh-sup-dock .esp-card { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.enh-sup-dock .esp-card .enh-art { flex: 0 0 auto; width: 34px; height: 42px; border-radius: 7px; }
+.enh-sup-dock .esp-cmain { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.enh-sup-dock .esp-cname { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.enh-sup-dock .esp-cname b { font-size: 11px; color: #eef1ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enh-sup-dock .esp-cmeta { font-size: 9.5px; color: #9aa3c7; display: inline-flex; align-items: center; gap: 3px; }
+.enh-sup-dock .supporter-slot.esp-slot { width: 100%; padding: 7px 9px; border-radius: 10px; text-align: left; }
+.enh-sup-dock .supporter-slot.esp-slot .ss-ico { width: 26px; height: 26px; font-size: 13px; border-radius: 8px; }
+.enh-sup-dock .supporter-slot.esp-slot .ss-tx b { font-size: 10.5px; }
+.enh-sup-dock .supporter-slot.esp-slot .ss-tx span { font-size: 9.5px; }
+.enh-sup-dock .supporter-slot.esp-slot .ss-tag { display: none; }
+@media (max-width: 720px) {
+  .enh-sup-dock .esp-list { grid-template-columns: 1fr; max-height: 320px; }
+}

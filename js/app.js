@@ -486,6 +486,12 @@
       if (b.dataset.supBound) return;
       b.dataset.supBound = '1';
       b.addEventListener('click', function () {
+        var lockedId = b.dataset.supLocked;
+        if (lockedId) {
+          var lc = E.BY_ID[lockedId];
+          toast('S등급 이상 카드에만 파트너를 장착할 수 있어요. (이 카드: ' + (lc ? lc.grade : '?') + ')', 'warn');
+          return;
+        }
         var cid = b.dataset.supSlot;
         if (cid) openSupporterPicker(cid);
         else openSupporterBox();
@@ -3224,7 +3230,7 @@
             : '<b>' + ico('swirl') + ' ???</b>';
           item.appendChild(sks);
         }
-        /* 🛡️ 포지션 배지 (딜러 · 섭딜 · 파트너 · 힐러) */
+        /* 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) */
         var posC = document.createElement('span');
         posC.className = 'col-pos';
         posC.innerHTML = posBadgeHtml(c, 'sm');
@@ -3346,7 +3352,7 @@
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
     return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
   }
-  /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 파트너 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
+  /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
   function posBadgeHtml(card, extraCls) {
     if (!card || !window.GachaParty) return '';
     return GachaParty.badge(card, extraCls);
@@ -3691,6 +3697,34 @@
     '</div>';
   }
 
+  /** 🌠 강화 창 파트너 장착 도크 — 보유한 모든 카드에 파트너 장착 칸 (S등급 이상 장착 · E~A 잠금 표시) */
+  function enhPartnerDockHtml() {
+    var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
+      .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); });
+    var supN = supOwnedIds().length;
+    var head = '<div class="esp-head">' +
+        '<b>' + ico('warp') + ' 파트너 장착</b>' +
+        '<span>보유 카드마다 1칸 · <b>S · SS · SSS · SSS+</b> 카드에만 장착할 수 있어요 · 보유 파트너 <b>' + fmt(supN) + '종</b></span>' +
+        '<button class="ghost-btn sm" id="espBoxBtn" type="button">' + ico('warp') + ' 내 파트너</button>' +
+      '</div>';
+    if (!owned.length) {
+      return '<div class="enh-sup-dock">' + head +
+        '<p class="empty-note">보유 카드가 없어요 — 뽑기로 카드를 모으면 여기서 파트너를 장착할 수 있어요.</p></div>';
+    }
+    return '<div class="enh-sup-dock">' + head +
+      '<div class="esp-list">' + owned.map(function (c) {
+        var can = E.canEquipSupporterOn ? E.canEquipSupporterOn(c) : true;
+        return '<div class="esp-row' + (can ? '' : ' is-locked') + ' ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '" data-esp-card="' + esc(c.id) + '">' +
+          '<span class="esp-card">' + thumbHtml(c) +
+            '<span class="esp-cmain"><span class="esp-cname"><span class="enh-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b></span>' +
+              '<span class="esp-cmeta">Lv.' + cardLv(c.id) + (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + ' · ×' + fmt(ownedCount(c.id)) + '</span>' +
+            '</span>' +
+          '</span>' +
+          supporterSlotHtml({ cardId: c.id, cls: 'esp-slot' }) +
+        '</div>';
+      }).join('') + '</div></div>';
+  }
+
   function renderEnhance(body) {
     if (!auth.user) { body.innerHTML = '<p class="empty-note">로그인하면 카드 강화·분해를 쓸 수 있어요.</p>'; return; }
     var tot = ownedTotal();
@@ -3776,7 +3810,7 @@
     body.innerHTML =
       '<div class="enh-top">' + capBarHtml(tot) + '<span class="enh-gems">보유 <i class="jade" aria-hidden="true"></i> <b>' + fmt(state.gems || 0) + '</b></span></div>' +
       tabs +
-      supporterSlotHtml({ cls: 'enh-sup' }) +
+      enhPartnerDockHtml() +
       panel;
 
     var bulkBtn = $('#enhBulk', body);
@@ -3807,6 +3841,8 @@
     if (allBtn) allBtn.addEventListener('click', doDismantleDupes);
     var colBtn = $('[data-ecol]', body);
     if (colBtn) colBtn.addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+    var espBox = $('#espBoxBtn', body);
+    if (espBox) espBox.addEventListener('click', function () { openSupporterBox(); });
     bindLevelUpButtons(body);
   }
 
@@ -9761,7 +9797,7 @@
           c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         }
         c.stats = normStats(o.stats) || d.stats || null;
-        /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·파트너·힐러)이 있으면 자동 배정을 덮어씁니다 */
+        /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·서포터·힐러)이 있으면 자동 배정을 덮어씁니다 */
         c.position = POS_KEYS[o.position] ? o.position : null;
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
@@ -9920,6 +9956,9 @@
       tag: '최신 패치',
       title: '파트너 티켓 · 파트너 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
       items: [
+        { title: '메인 픽업과 파트너 티켓이 섞이던 문제를 고쳤어요', text: '메인 픽업을 눌렀는데 파트너 티켓이 부족하다고 막히던 티켓 혼선을 고쳤어요 · 메인 픽업 · 복각 픽업은 픽업 티켓, 상시 뽑기는 상시 티켓, 파트너 픽업 · 파트너 복각은 파트너 티켓을 각각 정확히 쓰고 스택 · 확천 · 기록도 서로 섞이지 않아요' },
+        { title: '파트너와 일반 카드의 이름을 정리했어요', text: '파티 포지션 이름이 다시 서포터로 돌아왔어요 · 딜러 · 섭딜 · 서포터 · 힐러는 일반 카드의 역할이고, 파트너는 파트너 뽑기에서 나오는 SSS+ 파트너만 뜻해요 · 일반 카드가 파트너로 표시되던 혼동을 없앴어요' },
+        { title: '카드 강화 창에서 바로 파트너 장착', text: '카드 강화 창에 파트너 장착 칸이 생겼어요 · 보유한 모든 카드가 한눈에 보이고, S · SS · SSS · SSS+ 카드는 바로 보유 파트너를 골라 장착 · 교체 · 해제할 수 있어요 · A등급 이하 카드는 S등급 이상만 장착할 수 있다는 잠금 안내가 표시돼요' },
         { title: '파트너 픽업 확천 버그를 고쳤어요', text: '파트너 픽업에서 픽뚫이 나온 뒤 다음 SSS+ 를 뽑았을 때 픽업 파트너 대신 복각 파트너가 나오던 문제를 고쳤어요 · 이제 파트너 픽업의 확천은 100% 현재 픽업 파트너로 확정되고, 74뽑 이후에도 픽뚫 확률은 25% 그대로예요 · 파트너 배너의 반천장 표기도 75 : 25 로 바뀌었어요' },
         { title: '성운 패스 Lv.40에 은하옥 800개 추가', text: '마지막 40레벨 보상에 은하옥 800개를 더 넣었습니다 · 파트너 티켓 2장 · 찬란한 별빛 · S급 상자와 함께 한 번에 받을 수 있어요' },
         { title: '주간 미션이 더 빡세졌어요', text: '성운 패스 주간 미션에서 던전은 9회, 주간 보스는 5회 처치로 목표가 올라갔습니다 · 늘어난 만큼 보상 경험치도 함께 올렸어요' },
@@ -9957,7 +9996,7 @@
         { title: ico('broom') + ' 돈 벌기 정리 — 카드 배틀 · 모험 중심으로', text: '게임과 어울리지 않던 <b>' + ico('card') + ' 원카드 · ' + ico('card') + ' 홀덤 · ' + ico('card') + ' 섯다</b>를 정리했습니다 · <b>' + ico('gamepad') + ' 돈 벌기</b>는 <b>' + ico('sword') + ' 카드 배틀</b>과 <b>' + ico('map') + ' 모험</b> 두 갈래로 깔끔해졌고, 기존 <b>' + ico('sword') + ' 친구 1:1 대결</b>은 그대로 남아 있어요 · 관련 화면 · 카드 스킨 설정도 모두 사라져 메뉴가 한결 단순해졌습니다' },
         { title: ico('crown') + ' 관리자 편집 — 파트너 설정 확장 · 화면 개편', text: '<b>' + ico('crown') + ' 편집 → ' + ico('warp') + ' 파트너</b>에서 파트너마다 <b>' + ico('slot') + ' 뽑기 등장 ON/OFF</b> · <b>' + ico('target') + ' 픽뚫(상시) 풀 포함 ON/OFF</b>를 바로 켜고 끌 수 있어요 · <b>' + ico('recycle') + ' 복각</b>을 <b>최대 3명</b>까지 지정하면, 유저는 <b>' + ico('warp') + ' 도약 → 파트너</b> 화면에서 <b>뽑고 싶은 복각 파트너를 직접 선택</b>해 뽑을 수 있습니다(최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b> 규칙 그대로) · 관리자 편집 화면도 <b>대시보드형</b>으로 새로 정리해 탭 · 구역 · 입력칸이 한눈에 들어옵니다' },
         { title: ico('link') + ' 친구에게 공유하기 — 서버 주소 복사', text: ico('home') + ' 홈 로비에 <b>' + ico('link') + ' 친구에게 공유하기</b> 카드가 생겼어요 · <b>' + ico('clipboard') + ' 서버 주소 복사하기</b>를 누르면 게임 주소가 복사되고 <b>' + ico('check') + ' 서버 주소가 복사되었습니다!</b> 안내가 떠요 · 휴대폰에서는 <b>공유 창</b>으로 카카오톡 · 메시지 등에 바로 보낼 수 있습니다' },
-        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 네 명의 역할이 달라졌어요', text: '<b>딜러</b>는 방어를 뚫는 단일 강타, <b>섭딜</b>은 2연타와 적 방어 감소, <b>파트너</b>는 <b>아군 전체 보호막·공격 버프·기 지원</b>, <b>힐러</b>는 <b>집중 회복·전체 회복·부활</b>을 맡습니다 · 이제 모두가 공격만 하지 않고 <b>각자의 역할</b>로 싸워요 · 전투 화면에는 지금 누구 차례인지, 적이 다음에 무엇을 할지(<b>' + ico('sword') + ' 공격 예고 / ' + ico('swirl') + ' 스킬 예고</b>), 버튼마다 무슨 일이 일어나는지 한 줄로 표시됩니다' },
+        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 네 명의 역할이 달라졌어요', text: '<b>딜러</b>는 방어를 뚫는 단일 강타, <b>섭딜</b>은 2연타와 적 방어 감소, <b>서포터</b>는 <b>아군 전체 보호막·공격 버프·기 지원</b>, <b>힐러</b>는 <b>집중 회복·전체 회복·부활</b>을 맡습니다 · 이제 모두가 공격만 하지 않고 <b>각자의 역할</b>로 싸워요 · 전투 화면에는 지금 누구 차례인지, 적이 다음에 무엇을 할지(<b>' + ico('sword') + ' 공격 예고 / ' + ico('swirl') + ' 스킬 예고</b>), 버튼마다 무슨 일이 일어나는지 한 줄로 표시됩니다' },
         { title: ico('dragon') + ' 보스가 각성합니다 — 2페이즈 · 3페이즈', text: '주간 보스는 <b>호위 웨이브 → 보스 → 각성</b> 순서로 이어지고, 상위·최종 보스(8~10번)는 <b>' + ico('fire') + ' PHASE 3 각성</b>까지 있습니다 · 페이즈가 넘어갈 때마다 <b>호위가 다시 몰려오고 보스가 더 강해져요</b>' },
         { title: ico('users') + ' 적이 훨씬 많아지고 강해졌습니다', text: '4인 파티에 맞춰 적의 <b>체력과 공격력</b>을 올리고 <b>수도 늘렸습니다</b> · 카드 배틀 <b>' + ico('bolt') + ' 어려움</b>은 <b>5웨이브 · 총 17명</b>과 싸우는 <b>약 5분 장기전</b>, 던전 보통·어려움은 <b>3~4명</b>이 함께 몰려옵니다 · <b>보호막·회복·버프 없이는 버티기 어려워요</b>' },
         { title: ico('target') + ' 성운 패스 미션 추가', text: '일일 미션에 <b>던전 1회 도전 · 모험 1회 승리 · 카드 10회 뽑기</b>, 주간 미션에 <b>주간 보스 1회 처치 · 던전 5회 클리어 · 카드 강화 5회</b>가 추가됐어요' },
@@ -10016,14 +10055,14 @@
     },
     {
       tag: '이전 패치',
-      title: ico('sword') + ' 친구 1:1 실시간 대결 · ' + ico('shield') + ' 4인 파티(딜러·섭딜·파트너·힐러) · ' + ico('ogre') + ' 다수 적 & 멀티 페이즈 배틀',
+      title: ico('sword') + ' 친구 1:1 실시간 대결 · ' + ico('shield') + ' 4인 파티(딜러·섭딜·서포터·힐러) · ' + ico('ogre') + ' 다수 적 & 멀티 페이즈 배틀',
       items: [
         { title: ico('sword') + ' 친구끼리 1:1 실시간 카드 대결 (PvP)', text: ico('users') + ' 친구 목록의 각 행에 「' + ico('sword') + ' 대결」 버튼이 생겼어요 · 출전 카드를 1장 고르면(강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 파트너까지 그대로 반영) 상대 화면에 바로 초대 배지와 알림 창이 뜨고, 수락하면 상대도 카드를 골라 곧바로 턴제 배틀이 시작됩니다 · 거절 · 신청 취소 · 15분 자동 만료 지원' },
         { title: ico('refresh') + ' 진짜 실시간 턴제 — 공격 · 막기 · 고유 스킬 · 필살기', text: ico('sword') + '공격 · ' + ico('shield') + '막기 · ' + ico('swirl') + '고유 스킬 · ' + ico('sparkle') + '필살기와 화상 · 출혈 · 중독 · 보호막 · 반격 · 기(SP) · SSS+ 무적/반사/부활까지 기존 배틀 규칙 그대로! 내 턴이 끝나면 Firebase에 올리고 상대 화면에는 자동으로 반영돼요 · 깔끔한 전투 로그와 가벼운 애니메이션' },
         { title: ico('trophy') + ' 대결 보상 — 승리 +60 · 참가 +15 은하옥', text: '승리하면 60 은하옥, 패배해도 참가 보상 15 은하옥을 받아요 · 결과 창에서 「한 판 더」로 같은 친구와 연속 대결, 「나가기」로 종료 · 모든 대결은 activityLogs와 전적에 기록됩니다 · 중간에 나가면 기권(상대 승리) 처리' },
         { title: ico('shield') + ' 4인 파티 편성 — 스타레일처럼', text: '상단 메뉴의 「' + ico('shield') + ' 파티 편성」 버튼에서 언제든 4인 파티를 꾸밀 수 있어요(state.party, 서버 저장) · 슬롯을 고르고 카드를 누르면 배치, ✕로 빼기 · ' + ico('sparkle') + '자동 편성으로 포지션을 골고루 채우고, 1번 슬롯 카드가 리더(출전)예요 · 내 프로필에도 「' + ico('shield') + ' 4인 파티 편성」 버튼 추가' },
-        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 4대 포지션 자동 배정 + 역할 시너지', text: '전 카드에 포지션이 붙었어요 — 고유 스킬 타입에 맞춰 자동 배정(E~SS)되고, 도감 · 카드 상세 · 강화 창 · 파티 편성에 배지로 표시됩니다 · ' + ico('sword') + '딜러 = 파티 피해 +15% · ' + ico('target') + '섭딜 = 추격타 +12% & 적 방어 -8% · ' + ico('sparkle') + '파트너 = 아군 기 충전 + 보호막 · ' + ico('heal') + '힐러 = 턴마다 아군 회복 — 실제 카드 배틀·친구 대결에 적용!' },
-        { title: ico('crown') + ' SSS · SSS+ 포지션은 관리자가 직접 지정', text: ico('crown') + ' 편집 → 카드 편집의 각 카드에 「포지션」 드롭다운을 추가했어요 · SSS · SSS+ 는 임시 기본 포지션이 있고, 관리자가 딜러 · 섭딜 · 파트너 · 힐러 중 하나로 지정하면 /gacha/cardOverrides(·customCards).position 에 저장되어 모든 사용자에게 실시간(SSE) 반영됩니다 · 「자동」으로 되돌리기도 가능' },
+        { title: ico('sword') + ico('target') + ico('sparkle') + ico('heal') + ' 4대 포지션 자동 배정 + 역할 시너지', text: '전 카드에 포지션이 붙었어요 — 고유 스킬 타입에 맞춰 자동 배정(E~SS)되고, 도감 · 카드 상세 · 강화 창 · 파티 편성에 배지로 표시됩니다 · ' + ico('sword') + '딜러 = 파티 피해 +15% · ' + ico('target') + '섭딜 = 추격타 +12% & 적 방어 -8% · ' + ico('sparkle') + '서포터 = 아군 기 충전 + 보호막 · ' + ico('heal') + '힐러 = 턴마다 아군 회복 — 실제 카드 배틀·친구 대결에 적용!' },
+        { title: ico('crown') + ' SSS · SSS+ 포지션은 관리자가 직접 지정', text: ico('crown') + ' 편집 → 카드 편집의 각 카드에 「포지션」 드롭다운을 추가했어요 · SSS · SSS+ 는 임시 기본 포지션이 있고, 관리자가 딜러 · 섭딜 · 서포터 · 힐러 중 하나로 지정하면 /gacha/cardOverrides(·customCards).position 에 저장되어 모든 사용자에게 실시간(SSE) 반영됩니다 · 「자동」으로 되돌리기도 가능' },
         { title: ico('ogre') + ' 다수 적 + 난이도별 멀티 페이즈', text: ico('sprout') + '쉬움 = 1페이즈(적 2명, 잡으면 바로 승리) · ' + ico('fire') + '보통 = 2페이즈(2명 → 보스+부하 3명) · ' + ico('bolt') + '어려움 = 3페이즈(정예 3명 → 정예 3명 → 최종 보스+호위 4명) · 상단에 ' + ico('bolt') + ' Phase X / Y 표시와 「Phase 2 돌입!」 전환 배너가 뜨고, 아군 4인 파티가 함께 싸웁니다' },
         { title: ico('target') + ' 적을 눌러 타겟 지정 · 광역 스킬', text: '적 카드를 누르면 그 적을 집중 공격해요 · ' + ico('fire') + '화상 ' + ico('droplet') + '출혈 ' + ico('poison') + '중독 계열 고유 스킬은 적 전체에게 광역 피해 + 지속 피해! · 아군 4명의 체력·기·상태이상을 한 줄씩 보여 주고, 행동 중인 파티원이 강조됩니다' },
         { title: ico('coin') + ' 배틀 보상 상향 · 쾌적한 UI', text: '페이즈가 늘어난 만큼 보상을 올렸어요 — ' + ico('sprout') + '쉬움 +50 · ' + ico('fire') + '보통 +110 · ' + ico('bolt') + '어려움 +300 은하옥 · 무거운 blur/그림자 없이 transform·opacity 연출만 사용해 휴대폰에서도 가볍게 동작합니다' },

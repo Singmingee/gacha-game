@@ -1,12 +1,12 @@
 /* =============================================================================
- *  js/party.js  ·  👥 4인 파티 편성 + 4대 포지션 (⚔️ 딜러 · 🎯 섭딜 · ✨ 파트너 · 💚 힐러)
+ *  js/party.js  ·  👥 4인 파티 편성 + 4대 포지션 (⚔️ 딜러 · 🎯 섭딜 · ✨ 서포터 · 💚 힐러)
  * -----------------------------------------------------------------------------
- *  · E ~ SS 등급 카드: 고유 스킬 타입에 맞춰 포지션 자동 배정 (딜러·섭딜·파트너·힐러)
+ *  · E ~ SS 등급 카드: 고유 스킬 타입에 맞춰 포지션 자동 배정 (딜러·섭딜·서포터·힐러)
  *  · SSS ~ SSS+ 등급 카드: 같은 규칙의 임시 기본 포지션 + 👑 관리자 편집에서 직접 지정
  *      (/gacha/cardOverrides/{id}.position · /gacha/customCards/{id}.position, SSE 실시간 반영)
  *  · 파티는 최대 4인 (state.party = [cardId, ...]) — 1번 슬롯이 출전 리더 카드
  *  · 포지션 시너지: 딜러 = 파티 피해 +15% · 섭딜 = 추격타 +12% & 적 방어 -8%
- *                   파트너 = 기 충전 · 보호막 · 힐러 = 턴마다 아군 회복
+ *                   서포터 = 기 충전 · 보호막 · 힐러 = 턴마다 아군 회복
  *
  *  의존: window.GachaBattleBridge (js/app.js 가 주입) · window.GachaSkills (data/skills.js)
  * ========================================================================== */
@@ -17,7 +17,7 @@
   var POS = {
     dealer:  { key: 'dealer',  name: '딜러',   icon: ico('sword'), color: '#ff9aa8', tag: '주력 피해', synergy: '파티 피해 +15%' },
     sub:     { key: 'sub',     name: '섭딜',   icon: ico('target'), color: '#ffcf6b', tag: '추격 · 약화', synergy: '추격타 +12% · 적 방어 -8%' },
-    support: { key: 'support', name: '파트너', icon: ico('sparkle'), color: '#8fd4ff', tag: '기 · 보호막', synergy: '아군 기 충전 · 보호막' },
+    support: { key: 'support', name: '서포터', icon: ico('sparkle'), color: '#8fd4ff', tag: '기 · 보호막', synergy: '아군 기 충전 · 보호막' },
     healer:  { key: 'healer',  name: '힐러',   icon: ico('heal'), color: '#7ff0b0', tag: '회복', synergy: '턴마다 아군 회복' }
   };
   var KEYS = ['dealer', 'sub', 'support', 'healer'];
@@ -41,7 +41,7 @@
     if (!SK || !SK.spec || !card) return null;
     try { return SK.spec(card); } catch (e) { return null; }
   }
-  /** 카드의 자동 포지션 — 스킬 타입 기준, 강타·관통·흡혈은 id 해시로 딜러/섭딜/파트너에 고르게 분배 */
+  /** 카드의 자동 포지션 — 스킬 타입 기준, 강타·관통·흡혈은 id 해시로 딜러/섭딜/서포터에 고르게 분배 */
   function autoPosition(card) {
     if (!card) return 'dealer';
     var sp = specOf(card);
@@ -231,7 +231,7 @@
         summaryHtml(b) +
         '<div class="pp-tabs">' + tabs + '</div>' +
         '<div class="pp-grid">' + grid + '</div>' +
-        '<p class="pp-note">' + ico('sword') + ' <b>딜러</b> 주력 피해 +15% · ' + ico('target') + ' <b>섭딜</b> 추격타 +12% · 적 방어 -8% · ' + ico('sparkle') + ' <b>파트너</b> 기 충전·보호막 · ' + ico('heal') + ' <b>힐러</b> 턴마다 아군 회복<br>' +
+        '<p class="pp-note">' + ico('sword') + ' <b>딜러</b> 주력 피해 +15% · ' + ico('target') + ' <b>섭딜</b> 추격타 +12% · 적 방어 -8% · ' + ico('sparkle') + ' <b>서포터</b> 기 충전·보호막 · ' + ico('heal') + ' <b>힐러</b> 턴마다 아군 회복<br>' +
         '포지션은 카드의 고유 스킬에 맞춰 자동 배정되며, <b>SSS · SSS+</b> 카드는 ' + ico('crown') + ' 관리자 편집에서 직접 지정할 수 있어요.</p>' +
       '</div>';
 
