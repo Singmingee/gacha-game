@@ -16157,13 +16157,18 @@
         if (rs === 0) cx.moveTo(rx, ry); else cx.lineTo(rx, ry);
       }
       cx.lineCap = 'round'; cx.lineJoin = 'round';
-      cx.globalAlpha = RB.a * (0.62 + 0.38 * Math.sin(t * 0.0065 + RB.ph));
-      cx.strokeStyle = 'rgba(' + RB.hue + ',1)';
-      cx.lineWidth = Math.max(18, h * RB.th);
-      cx.stroke();
-      cx.globalAlpha *= 0.55;
-      cx.strokeStyle = 'rgba(255,255,255,.8)';
-      cx.lineWidth = Math.max(1.4, h * RB.th * 0.14);
+      var rA = RB.a * (0.62 + 0.38 * Math.sin(t * 0.0065 + RB.ph));
+      /* 넓은 띠 → 중간 → 심지 순서로 겹쳐 그려 가장자리를 부드럽게 퍼지게 합니다 */
+      var passes = [[1, 0.5], [0.62, 0.62], [0.3, 0.7]];
+      for (var rp = 0; rp < passes.length; rp++) {
+        cx.globalAlpha = rA * passes[rp][1];
+        cx.strokeStyle = 'rgba(' + RB.hue + ',1)';
+        cx.lineWidth = Math.max(14, h * RB.th * passes[rp][0]);
+        cx.stroke();
+      }
+      cx.globalAlpha = rA * 0.42;
+      cx.strokeStyle = 'rgba(255,255,255,.9)';
+      cx.lineWidth = Math.max(1.2, h * RB.th * 0.1);
       cx.stroke();
     }
     /* 오로라 띠 — 위쪽을 가로지르는 부드러운 빛의 커튼 */
