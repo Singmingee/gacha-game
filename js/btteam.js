@@ -450,7 +450,11 @@
   /** 🛡 보호막 흡수 — 한 번의 피해 중 70%까지만 막고, 최소 1은 반드시 통과합니다.
    *  (보호막이 매 턴 다시 차올라 피해가 0이 되던 문제 방지) */
   function absorb(u, dmg) {
-    var raw = Math.max(1, Math.round(dmg));
+    /* 🧯 피해가 NaN/무한대여도 적 HP 가 멈추지 않게 항상 유한한 최소 피해로 보정
+       (스탯·배율이 어떤 이유로 비어도 '상대 HP 가 안 닳는' 상태가 생기지 않습니다) */
+    var n = Math.round(Number(dmg));
+    if (!isFinite(n)) n = 1;
+    var raw = Math.max(1, n);
     if (u.shield > 0) {
       var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.4)));
       u.shield -= a;
@@ -484,6 +488,10 @@
       refresh();
       return { dmg: res.dmg, absorbed: res.absorbed, revived: true };
     }
+    var dmgOut = Math.round(Number(res.dmg));
+    if (!isFinite(dmgOut)) dmgOut = 1;
+    res.dmg = Math.max(0, dmgOut);
+    if (!isFinite(Number(target.hp))) target.hp = Math.max(1, Math.round(target.maxHp) || 1);
     target.hp = Math.max(0, target.hp - res.dmg);
     var el = target.side === 'foe' ? foeEl(target) : allyEl(target);
     if (res.absorbed) popup(el, ico('shield') + ' ' + res.absorbed, 'block');

@@ -1,15 +1,25 @@
 /* =============================================================================
  *  css/standalone.css  ·  📱 iOS / iPadOS 「홈 화면에 추가」 독립 실행(standalone)
  * -----------------------------------------------------------------------------
- *  · iPad 홈 화면에서 앱처럼 열면 시스템 상태바(시계·날짜·배터리)가 웹 화면 위에
- *    겹쳐 그려져 상단 바가 잘려 보이던 문제를 막습니다.
- *  · meta(apple-mobile-web-app-status-bar-style=black) 로 상태바 영역을 확보하고,
- *    CSS 에서는 env(safe-area-inset-*) 기반 여백만 더해 Safari 일반 창에서는
- *    불필요한 여백이 생기지 않도록 했습니다.
+ *  · iPad 홈 화면에서 앱처럼 열면 상태바(시계·날짜·배터리) 아래 상단 바가
+ *    **하얀 띠**로 덮여 메뉴(홈·타이틀·사운드·우편함)가 안 보이던 문제를 고쳤습니다.
+ *    → 상단 바의 반투명 블러를 없애고, 상태바 영역까지 본문과 같은 어두운 색(#070914)으로
+ *      이어지게 했습니다. (black-translucent 상태바 + 안전 여백 확보)
  * ========================================================================== */
+
+/* 상단 바 — 흰 배경·그라데이션·블러 제거, 항상 어두운 톤 (본문과 자연스럽게 연결) */
+.topbar {
+  background: #070914 !important;          /* 상태바 아래까지 같은 색으로 이어짐 */
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(122, 142, 220, .16);
+}
 
 /* 안전 영역을 지원하는 기기에서만 — 일반 브라우저는 max() 결과가 기존 값과 같습니다 */
 @supports (padding: env(safe-area-inset-top)) {
+  html { background-color: #05060d; }
+  body { background-color: #05060d; }
   .topbar {
     padding-top: max(10px, env(safe-area-inset-top));
     padding-left: max(clamp(10px, 2.4vw, 26px), env(safe-area-inset-left));
@@ -21,11 +31,13 @@
   }
 }
 
-/* 홈 화면 앱(standalone) — 상태바 높이 + 여유를 확실히 확보 */
+/* 홈 화면 앱(standalone) — 상태바 높이 + 여유를 확실히 확보하고, 그 영역도 어둡게 */
 @media (display-mode: standalone) {
+  html, body { background-color: #05060d; }
   .topbar {
     padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
     padding-bottom: 10px;
+    background: #070914 !important;
   }
   .title-screen {
     padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
@@ -39,7 +51,35 @@
   }
 }
 
-/* iOS standalone 에서는 상태바를 검게 확보하므로, 흰 배경 위에서도 글자가 사라지지 않게 */
-@media (display-mode: standalone) and (prefers-color-scheme: light) {
-  .topbar { background-color: rgba(8, 10, 20, .92); }
+/* ── 왼쪽 배너 레일 — 탭이 늘어나도 잘리지 않고 스크롤되게 ─────────────────── */
+.banner-rail {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 150px);
+}
+.banner-rail::-webkit-scrollbar { width: 6px; }
+.banner-rail::-webkit-scrollbar-thumb { background: rgba(160, 175, 255, .32); border-radius: 4px; }
+.banner-rail::-webkit-scrollbar-track { background: transparent; }
+
+/* 세로가 짧은 화면(아이패드 가로)에서는 탭을 조금 조밀하게 — 7개 탭이 모두 보이도록 */
+@media (max-height: 820px) {
+  .banner-rail { gap: 5px; padding: 8px 7px 9px; }
+  .banner-rail .banner-tab { padding: 6px 9px; }
+  .banner-rail .banner-tab .bt-tx b { font-size: 12px; }
+  .banner-rail .banner-tab .bt-tx small { font-size: 9px; }
+  .rail-head { padding: 0 6px 6px; }
+  .rail-head b { font-size: 13px; }
+}
+
+/* 📜 유저 로그 — 내 로그 포함 토글 */
+.alog-mine {
+  margin-left: 8px;
+  border-color: rgba(150, 172, 255, .4) !important;
+}
+.alog-mine.is-on {
+  color: #0a1020 !important;
+  background: linear-gradient(100deg, #bfe0ff, #8fb6ff) !important;
+  border-color: rgba(200, 225, 255, .8) !important;
 }

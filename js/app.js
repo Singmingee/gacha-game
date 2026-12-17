@@ -4870,9 +4870,26 @@
       return;
     }
     renderUserFilter(box);
+    var tl = box.querySelector('#alogMineToggle');
+    var selUser = box.querySelector('#alogUser');
+    if (!tl && selUser) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'alogMineToggle';
+      btn.className = 'ghost-btn sm alog-mine' + (actState.hideMine ? '' : ' is-on');
+      btn.title = '내(@singmingee) 활동 로그를 목록에 포함하거나 숨깁니다';
+      btn.textContent = actState.hideMine ? '👤 내 로그 보기' : '👤 내 로그 숨기기';
+      btn.addEventListener('click', function () {
+        actState.hideMine = !actState.hideMine;
+        fillActList(box);
+      });
+      if (selUser.parentNode) selUser.parentNode.insertBefore(btn, selUser.nextSibling);
+    }
     var q = (actState.q || '').toLowerCase();
     var list = actState.logs.filter(function (r) {
-      if (isAdminLogId(r.uid)) return false;
+      /* 📜 최신 로그가 항상 맨 위에 보이도록 — 내 계정(singmingee) 로그도 기본 포함.
+         검증 계정만 숨기고, 내 로그는 타임라인 상단 토글로 숨길 수 있습니다. */
+      if (actState.hideMine && isAdminLogId(r.uid)) return false;
       if (isTestUserName(r.name)) return false;
       if (actState.uid && r.uid !== actState.uid) return false;
       if (actState.kind !== 'all' && (ACT_KIND_OF[r.type] || 'social') !== actState.kind) return false;
