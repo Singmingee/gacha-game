@@ -15596,15 +15596,31 @@
   bind();
   setBanner(curBanner);
   bindAuth();
-  loadCardOverrides();
-  subscribeCardOverrides();
-  loadCustomCards();
-  subscribeCustomCards();
-  loadSupporters();
-  subscribeSupporters();
-  loadSpecial();
-  subscribeSpecial();
-  loadCardConfig();
-  subscribePickupConfig();
+  /* 📡 부팅 로드 — 6개를 동시에 던지면 브라우저/회선 연결이 몰려 뒤따르는
+   *    저장 요청이 줄을 설 수 있어, **한 줄로 차례대로** 읽습니다 (총 1~2초). */
+  (function bootLoads() {
+    var jobs = [
+      function () { return loadCardOverrides(); },
+      function () { return loadCustomCards(); },
+      function () { return loadSupporters(); },
+      function () { return loadSpecial(); },
+      function () { return loadCardConfig(); }
+    ];
+    var i = 0;
+    function next() {
+      if (i >= jobs.length) return;
+      var job = jobs[i++];
+      var p;
+      try { p = job(); } catch (e) { p = null; }
+      if (p && p.then) p.then(next, next);
+      else next();
+    }
+    next();
+    subscribeCardOverrides();
+    subscribeCustomCards();
+    subscribeSupporters();
+    subscribeSpecial();
+    subscribePickupConfig();
+  })();
   autoLogin();
 })();

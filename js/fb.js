@@ -21,7 +21,7 @@
    *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게
    *  · v3.97: 본문이 큰 쓰기(사진)는 전송량에 비례해 타임아웃을 늘리고(최대 60초),
    *          끊긴 PUT/PATCH 는 같은 값이라 한 번 더 보냅니다(서버가 두 번 받아도 결과가 같음) */
-  function request(path, opts, retry) {
+  function request(path, opts, retry, bust) {
     opts = opts || {};
     opts.cache = 'no-store';
     var ctl = null;
@@ -35,7 +35,8 @@
     var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, budget);
     var done = function () { clearTimeout(timer); };
     var timedOut = false;
-    return fetch(url(path), opts).then(function (r) {
+    var full = url(path) + (bust ? '?_r=' + Date.now().toString(36) : '');
+    return fetch(full, opts).then(function (r) {
       done();
       if (!r.ok) {
         return r.text().then(function (t) {
@@ -50,13 +51,15 @@
       done();
       var aborted = err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || '')));
       if (aborted) timedOut = true;
-      /* 읽기는 한 번, PUT/PATCH(같은 값을 다시 써도 결과가 같은 쓰기)도 한 번만 다시 시도 */
+      /* 읽기는 한 번, PUT/PATCH(같은 값을 다시 써도 결과가 같은 쓰기)도 한 번만 다시 시도
+       *  · 재시도는 **주소에 시간표를 붙여** 브라우저가 끊긴 연결을 재사용하지 않고
+       *    새 연결로 보내게 합니다 (멈춘 소켓을 그대로 쓰면 또 타임아웃됩니다) */
       var idem = !isWrite || opts.method === 'PUT' || opts.method === 'PATCH';
       if (idem && !retry) {
         return new Promise(function (res) { setTimeout(res, 400); }).then(function () {
           var o = {};
           Object.keys(opts).forEach(function (k) { if (k !== 'signal') o[k] = opts[k]; });
-          return request(path, o, true);
+          return request(path, o, true, true);
         });
       }
       if (timedOut) {
