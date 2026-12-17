@@ -81,6 +81,37 @@
 }
 .adv-tip b { color: #cfd6f5; }
 
+/* ── 📖 스토리 장(챕터) 구간 탭 — 8장이 한꺼번에 길게 늘어서지 않게 ─────── */
+.adv-chap-tabs {
+  display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+  padding: 5px; border-radius: 15px; -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(140, 160, 255, .16);
+  background: linear-gradient(160deg, rgba(30, 36, 70, .55), rgba(10, 13, 28, .6));
+  scrollbar-width: none;
+}
+.adv-chap-tabs::-webkit-scrollbar { display: none; }
+.adv-chap-tab {
+  flex: 1 0 auto; min-width: 62px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 10px; border-radius: 11px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font: inherit;
+  transition: background .2s, border-color .2s, color .2s;
+}
+.adv-chap-tab b { font-size: 12px; font-weight: 800; letter-spacing: -.01em; }
+.adv-chap-tab em {
+  font-style: normal; font-family: var(--font-disp);
+  font-size: 10.5px; font-weight: 700; color: var(--dim);
+}
+.adv-chap-tab:hover { background: rgba(255, 255, 255, .04); }
+.adv-chap-tab.is-on {
+  border-color: rgba(255, 209, 102, .5);
+  background: linear-gradient(140deg, rgba(255, 209, 102, .18), rgba(139, 125, 255, .16));
+  color: #fff5da;
+}
+.adv-chap-tab.is-on em { color: #ffe6a8; }
+.adv-chap-tab.is-done em { color: #7ff0b0; }
+.adv-chap-tab.is-done.is-on em { color: #b9ffd9; }
+
 /* ── 📖 스토리 ───────────────────────────────────────────────────────── */
 .adv-chap {
   display: flex; flex-direction: column; gap: 7px;

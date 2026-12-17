@@ -286,6 +286,18 @@
     CHAPTERS.forEach(function (ch) { ch.stages.forEach(function (s) { out.push(s); }); });
     return out;
   }
+  /** 📖 장(챕터) 구간 탭 — 한 번에 한 장만 보여 줌 (8장이 세로로 길게 늘어서지 않게) */
+  var storyCh = null;
+  /** 아직 안 깬 다음 스테이지가 속한 장 — 전부 깼으면 마지막 장 */
+  function nextStoryChapterIndex() {
+    for (var i = 0; i < CHAPTERS.length; i++) {
+      var ch = CHAPTERS[i];
+      for (var j = 0; j < ch.stages.length; j++) {
+        if (!storyCleared(ch.stages[j].id)) return i;
+      }
+    }
+    return CHAPTERS.length - 1;
+  }
   /** 🔁 이미 클리어한 스테이지 재도전 보상 — 소소하게 */
   var REPLAY_REWARD = { gems: 8, embers: 10 };
   function storyProgress() {
@@ -630,28 +642,36 @@
   }
 
   function storyHtml() {
-    return CHAPTERS.map(function (ch) {
+    if (storyCh == null || storyCh < 0 || storyCh >= CHAPTERS.length) storyCh = nextStoryChapterIndex();
+    var tabs = CHAPTERS.map(function (ch, i) {
       var done = ch.stages.filter(function (s) { return storyCleared(s.id); }).length;
-      var rows = ch.stages.map(function (s, i) {
-        var cleared = storyCleared(s.id);
-        return '<div class="adv-stage' + (cleared ? ' is-cleared' : '') + '">' +
-          '<div class="adv-stage-no">' + ch.no + '-' + (i + 1) + '</div>' +
-          '<div class="adv-stage-tx">' +
-            '<b>' + (s.boss ? ico('crown') + ' ' : '') + esc(s.name) + (cleared ? ' <i class="adv-done">' + ico('check') + ' 클리어 완료</i>' : '') + '</b>' +
-            '<span class="adv-stage-foes">' + foeChips(s.foes) + '</span>' +
-            '<span class="adv-stage-rw">' + (cleared
-              ? '<i class="adv-rw-first">' + ico('gift') + ' 첫 클리어: 수령 완료</i><i class="adv-rw-replay">' + ico('rerun') + ' 재도전: ' + rewardTextShort(REPLAY_REWARD) + '</i>'
-              : '<i class="adv-rw-first">' + ico('gift') + ' 첫 클리어:</i>' + rewardHtml(s.reward) + '<i class="adv-rw-replay">' + ico('rerun') + ' 재도전: ' + rewardTextShort(REPLAY_REWARD) + '</i>') + '</span>' +
-          '</div>' +
-          '<button class="' + (cleared ? 'ghost-btn' : 'solid-btn') + ' sm adv-go" data-stage="' + esc(s.id) + '" type="button">' + (cleared ? '재도전' : '도전') + '</button>' +
-        '</div>';
-      }).join('');
-      return '<section class="adv-chap' + (done === ch.stages.length ? ' is-done' : '') + '">' +
+      var all = done === ch.stages.length;
+      return '<button class="adv-chap-tab' + (i === storyCh ? ' is-on' : '') + (all ? ' is-done' : '') + '" data-storych="' + (i + 1) + '" type="button" role="tab" aria-selected="' + (i === storyCh ? 'true' : 'false') + '">' +
+        '<b>' + ch.no + '장</b><em>' + done + '/' + ch.stages.length + '</em>' +
+      '</button>';
+    }).join('');
+    var ch = CHAPTERS[storyCh];
+    var done = ch.stages.filter(function (s) { return storyCleared(s.id); }).length;
+    var rows = ch.stages.map(function (s, i) {
+      var cleared = storyCleared(s.id);
+      return '<div class="adv-stage' + (cleared ? ' is-cleared' : '') + '">' +
+        '<div class="adv-stage-no">' + ch.no + '-' + (i + 1) + '</div>' +
+        '<div class="adv-stage-tx">' +
+          '<b>' + (s.boss ? ico('crown') + ' ' : '') + esc(s.name) + (cleared ? ' <i class="adv-done">' + ico('check') + ' 클리어 완료</i>' : '') + '</b>' +
+          '<span class="adv-stage-foes">' + foeChips(s.foes) + '</span>' +
+          '<span class="adv-stage-rw">' + (cleared
+            ? '<i class="adv-rw-first">' + ico('gift') + ' 첫 클리어: 수령 완료</i><i class="adv-rw-replay">' + ico('rerun') + ' 재도전: ' + rewardTextShort(REPLAY_REWARD) + '</i>'
+            : '<i class="adv-rw-first">' + ico('gift') + ' 첫 클리어:</i>' + rewardHtml(s.reward) + '<i class="adv-rw-replay">' + ico('rerun') + ' 재도전: ' + rewardTextShort(REPLAY_REWARD) + '</i>') + '</span>' +
+        '</div>' +
+        '<button class="' + (cleared ? 'ghost-btn' : 'solid-btn') + ' sm adv-go" data-stage="' + esc(s.id) + '" type="button">' + (cleared ? '재도전' : '도전') + '</button>' +
+      '</div>';
+    }).join('');
+    return '<div class="adv-chap-tabs" role="tablist" aria-label="스토리 장 선택">' + tabs + '</div>' +
+      '<section class="adv-chap' + (done === ch.stages.length ? ' is-done' : '') + '">' +
         '<div class="adv-chap-head"><b>' + ico('book') + ' ' + esc(ch.name) + '</b><span>' + done + '/' + ch.stages.length + '</span></div>' +
         '<p class="adv-chap-sub">' + esc(ch.sub) + '</p>' +
         rows +
-      '</section>';
-    }).join('') +
+      '</section>' +
       '<div class="adv-next">' +
         '<b>' + ico('galaxy') + ' TO BE CONTINUED</b>' +
         '<p>추후 업데이트를 통해 <b>더 많은 스토리와 새로운 장</b>이 계속 추가됩니다!</p>' +
@@ -741,6 +761,14 @@
     qa('[data-advtab]').forEach(function (b) {
       b.addEventListener('click', function () { mode = b.getAttribute('data-advtab'); if (window.Sound) window.Sound.ui('tap'); render(); });
     });
+    qa('[data-storych]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var n = Number(b.getAttribute('data-storych')) || 1;
+        storyCh = Math.max(0, Math.min(CHAPTERS.length - 1, n - 1));
+        if (window.Sound) window.Sound.ui('tap');
+        render();
+      });
+    });
     var p = q('#advParty');
     if (p) p.addEventListener('click', function () { if (window.GachaParty) window.GachaParty.open(); });
     qa('[data-stage]').forEach(function (b) {
@@ -776,6 +804,7 @@
     BR = bridge;
     root = panel;
     mounted = true;
+    storyCh = null;                 // 열 때마다 '아직 안 깬 다음 장'이 자동 선택
     if (opts && opts.mode) mode = opts.mode;
     render();
   }

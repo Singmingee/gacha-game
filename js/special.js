@@ -1,9 +1,11 @@
 /* =============================================================================
- *  js/special.js  ·  🌟 Special Warp & 스페셜 파트너 엔진 (별 등급 ★1 ~ ★5)
+ *  js/special.js  ·  🌟 Special Warp & 스페셜 파트너 엔진 (★★★★★ 만 스페셜)
  * -----------------------------------------------------------------------------
  *  · 일반 뽑기와 완전히 분리된 전용 배너 · 전용 티켓(스페셜 티켓) · 전용 스택.
- *  · 등급은 E~SSS+ 대신 ★1 ~ ★5 (★★★★★ = 최고 등급).
- *  · 천장: 1~99뽑 기본 0.6% → 100뽑째부터 1뽑마다 +5%p (소프트 피티)
+ *  · 파트너 뽑기와 같은 구조 — 최고 등급인 ★★★★★ 만 스페셜 캐릭터(또는 스페셜
+ *    파트너) 풀에서 나오고, 그 아래 등급은 일반 카드 풀(SSS, SS, S, A, B, C, D, E)이
+ *    일반 뽑기와 같은 비율로 그대로 나옵니다.
+ *  · 천장: 1~99뽑 ★5 0.3% → 100뽑째부터 1뽑마다 +4.75%p (소프트 피티)
  *          → 120뽑째 100% 확정 (하드 천장 · 119뽑 95.3%).
  *  · ★5 등장 시 50% 픽업 / 50% 픽뚫(offPool) — 픽뚫 뒤 다음 ★5는 100% 픽업(확천).
  *  · Special Warp = 스페셜 캐릭터(/gacha/specialCharacters) → 보유 카드(state.owned)로 지급
@@ -16,17 +18,71 @@
   'use strict';
 
   var CFG = {
-    baseRate5: 0.6,       // ★5 기본 확률 (%)
+    baseRate5: 0.3,       // ★5 기본 확률 (%) — 일반 뽑기보다 귀하게
     softStart: 100,       // 100뽑째부터 확률 UP 시작
-    softStepPct: 4.7333,  // 소프트 피티 1뽑당 상승폭 (%p) — 100뽑 5.3% → 120뽑 100%
+    softStepPct: 4.7476,  // 소프트 피티 1뽑당 상승폭 (%p) — 100뽑 5.05% → 120뽑 100%
     hardPity: 120,        // 120뽑 확정 (하드 천장)
     fiftyFifty: 0.5,      // ★5 등장 시 픽업 확률
     costSingle: 1,        // 1회 뽑기 스페셜 티켓
-    costTen: 10,          // 10회 뽑기 스페셜 티켓
-    starSplit: { 4: 5.4, 3: 20, 2: 34, 1: 40 }   // ★5 제외 나머지 99.4% 배분
+    costTen: 10           // 10회 뽑기 스페셜 티켓
   };
 
-  var STARS = [5, 4, 3, 2, 1];
+  /* ★5 아래 등급은 일반 카드 풀 — data/pool.js 의 RATES(SSS+ 제외)를 그대로 씁니다 */
+  var NORMAL_FALLBACK = { 'SSS': 0.4, 'SS': 0.9, 'S': 2.0, 'A': 10.4, 'B': 0, 'C': 24.0, 'D': 30.0, 'E': 32.29 };
+  var NORMAL_CACHE = null;
+
+  /** 일반 등급 확률표 (높은 등급 → 낮은 등급) — ★5 제외 */
+  function normalWeights() {
+    if (NORMAL_CACHE) return NORMAL_CACHE;
+    var rateMap = {};
+    if (Array.isArray(global.RATES)) {
+      global.RATES.forEach(function (r) { if (r && r.grade) rateMap[r.grade] = Number(r.rate) || 0; });
+    }
+    var order = Array.isArray(global.GRADE_ORDER)
+      ? global.GRADE_ORDER.slice().reverse()
+      : ['SSS+', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E'];
+    var out = [];
+    order.forEach(function (g) {
+      if (g === 'SSS+') return;
+      var rate = rateMap.hasOwnProperty(g) ? rateMap[g] : (NORMAL_FALLBACK[g] || 0);
+      if (rate > 0) out.push({ grade: g, rate: rate });
+    });
+    if (!out.length) {
+      ['SSS', 'SS', 'S', 'A', 'C', 'D', 'E'].forEach(function (g) {
+        if (NORMAL_FALLBACK[g] > 0) out.push({ grade: g, rate: NORMAL_FALLBACK[g] });
+      });
+    }
+    NORMAL_CACHE = out;
+    return out;
+  }
+
+  function isPullable(c) { return !!(c && !c.deleted && c.inGacha !== false); }
+  function normalCardsOf(grade) {
+    var E = global.GachaEngine;
+    if (!E || typeof E.cardsByGrade !== 'function') return [];
+    return (E.cardsByGrade(grade) || []).filter(isPullable);
+  }
+  /** 일반 카드 풀에서 해당 등급 뽑기 — 카드가 없으면 가까운 활성 등급 → 전체 일반 풀 순서로 대체
+   *  · ★5 스페셜 카드는 절대로 이 대체에 쓰지 않습니다 (예전 '산타 카리나 10장' 버그 방지) */
+  function pickNormal(grade, rng) {
+    var list = normalCardsOf(grade);
+    if (list.length) return rngPick(list, rng);
+    var w = normalWeights();
+    var idx = -1;
+    for (var i = 0; i < w.length; i++) { if (w[i].grade === grade) { idx = i; break; } }
+    /* 가까운 등급부터 (한 단계 위 → 한 단계 아래 → …) */
+    for (var d = 1; d < w.length; d++) {
+      var up = idx - d, dn = idx + d;
+      if (up >= 0) { list = normalCardsOf(w[up].grade); if (list.length) return rngPick(list, rng); }
+      if (dn >= 0 && dn < w.length) { list = normalCardsOf(w[dn].grade); if (list.length) return rngPick(list, rng); }
+    }
+    /* 마지막 안전망 — 원본 카드 풀에서 일반 등급(SSS+ · 별 등급 제외) 아무거나 */
+    var pool = Array.isArray(global.CARD_POOL) ? global.CARD_POOL : [];
+    list = pool.filter(function (c) {
+      return isPullable(c) && c.grade && c.grade !== 'SSS+' && !/^★/.test(String(c.grade));
+    });
+    return list.length ? rngPick(list, rng) : null;
+  }
 
   /* ── 별 등급 메타 — GRADE_META 에 그대로 합쳐서 카드 컴포넌트가 인식합니다 ── */
   var STAR_META = {
@@ -185,6 +241,17 @@
 
   function charPool() { return CHARS.filter(function (c) { return c.inGacha !== false; }); }
   function partnerPool() { return PARTNERS.filter(function (p) { return p.inGacha !== false; }); }
+  /** 뽑기 대상 풀 — 등록된 ★5 가 있으면 ★5 만 (그 아래 별은 도감·보관함 표시용) */
+  function charDropPool() {
+    var p = charPool();
+    var five = p.filter(function (c) { return c.stars === 5; });
+    return five.length ? five : p;
+  }
+  function partnerDropPool() {
+    var p = partnerPool();
+    var five = p.filter(function (x) { return x.stars === 5; });
+    return five.length ? five : p;
+  }
   function charactersOpen() { return CHARS.length > 0; }
   function partnersOpen() { return PARTNERS.length > 0; }
 
@@ -248,39 +315,29 @@
     return out;
   }
 
-  /** 이번 뽑기의 별 등급 추첨 */
-  function rollStar(pity, rng) {
+  /** 이번 뽑기의 등급 추첨 — '★5'(스페셜 풀) 또는 일반 등급('SSS'~'E') 문자열 */
+  function rollGrade(pity, rng) {
     rng = rng || Math.random;
     var p5 = rate5(pity);
     var r = rng() * 100;
-    if (r < p5) return 5;
+    if (r < p5) return '★5';
     var rest = 100 - p5;
-    if (rest <= 0) return 5;
-    var w = CFG.starSplit;
-    var totalW = w[4] + w[3] + w[2] + w[1];
+    if (rest <= 0) return '★5';
+    var w = normalWeights();
+    var totalW = 0;
+    for (var i = 0; i < w.length; i++) totalW += w[i].rate;
     var u = (r - p5) / rest * totalW;
     var acc = 0;
-    for (var i = 0; i < STARS.length - 1; i++) {
-      var s = STARS[i + 1];           // 4, 3, 2, 1
-      acc += w[s];
-      if (u < acc) return s;
+    for (var j = 0; j < w.length; j++) {
+      acc += w[j].rate;
+      if (u < acc) return w[j].grade;
     }
-    return 1;
+    return w.length ? w[w.length - 1].grade : '★5';
   }
-
-  /** 해당 별 등급의 뽑기 풀 (없으면 가까운 별로 안전 대체) */
-  function pickOfStar(pool, star, rng) {
-    var list = pool.filter(function (x) { return x.stars === star; });
-    if (list.length) return rngPick(list, rng);
-    for (var s = star - 1; s >= 1; s--) {
-      list = pool.filter(function (x) { return x.stars === s; });
-      if (list.length) return rngPick(list, rng);
-    }
-    for (var s2 = star + 1; s2 <= 5; s2++) {
-      list = pool.filter(function (x) { return x.stars === s2; });
-      if (list.length) return rngPick(list, rng);
-    }
-    return null;
+  /** (하위 호환) 예전 별 등급 추첨 — ★5 만 숫자 5, 그 아래는 일반 등급 문자열 */
+  function rollStar(pity, rng) {
+    var g = rollGrade(pity, rng);
+    return g === '★5' ? 5 : g;
   }
 
   function hardOf() { return CFG.hardPity; }
@@ -310,7 +367,7 @@
   function pullOnce(state, rng, kind, prepaid) {
     rng = rng || Math.random;
     var isPartner = kind === 'partner';
-    var pool = isPartner ? partnerPool() : charPool();
+    var pool = isPartner ? partnerDropPool() : charDropPool();
     if (!pool.length) return { error: isPartner ? 'SPECIAL_PARTNER_LOCKED' : 'SPECIAL_LOCKED' };
     if (!state) return { error: 'NO_TICKET' };
     ensureState(state, kind);
@@ -323,13 +380,16 @@
     state[k.pity] += 1;
     var pityBefore = state[k.pity] - 1;
     var forced = (pityBefore + 1) >= CFG.hardPity;
-    var star = forced ? 5 : rollStar(pityBefore, rng);
+    var grade = forced ? '★5' : rollGrade(pityBefore, rng);
 
     var target = null;
     var featured = false;
     var guaranteedUsed = false;
+    var star = 0;
 
-    if (star === 5) {
+    /* ★5 — 스페셜 풀에서 픽업/픽뚫 추첨 (파트너 뽑기와 같은 구조) */
+    function drawFive() {
+      star = 5;
       var pickup = isPartner ? partnerPickup() : charPickup();
       var offList = isPartner ? partnerOffList() : charOffList();
       if (state[k.guar]) {
@@ -347,15 +407,22 @@
         state[k.guar] = false;
       }
       state[k.pity] = 0;
+    }
+
+    if (grade === '★5') {
+      drawFive();
     } else {
-      target = pickOfStar(pool, star, rng);
-      if (!target) { star = 5; target = pickOfStar(pool, 5, rng) || rngPick(pool, rng); }
+      /* ★5 아래 — 반드시 일반 카드 풀(SSS · SS · S · A · C · D · E)에서만 뽑습니다 */
+      target = pickNormal(grade, rng);
+      if (!target) return { error: 'NO_NORMAL_POOL' };   // ★5 스페셜로 대체하지 않음
     }
     if (!target) return { error: isPartner ? 'SPECIAL_PARTNER_LOCKED' : 'SPECIAL_LOCKED' };
 
+    var gradeStr = star === 5 ? '★5' : (target.grade || grade);
     var cycle = star === 5 ? (pityBefore + 1) : 0;
     state[k.total] += 1;
-    state[k.counts][star] = (Number(state[k.counts][star]) || 0) + 1;
+    var cntKey = star === 5 ? 5 : gradeStr;
+    state[k.counts][cntKey] = (Number(state[k.counts][cntKey]) || 0) + 1;
 
     var isNew = false;
     if (isPartner) {
@@ -376,7 +443,7 @@
       i: state[k.total],
       id: target.id,
       name: target.name,
-      g: starGrade(star),
+      g: gradeStr,
       st: star,
       f: !!featured,
       gtd: !!guaranteedUsed,
@@ -390,12 +457,13 @@
     if (state[k.hist].length > 300) state[k.hist] = state[k.hist].slice(-300);
     state.updatedAt = Date.now();
 
+    var isPartnerFive = isPartner && star === 5;
     return {
       kind: isPartner ? 'partner' : 'character',
       banner: isPartner ? 'specialpartner' : 'special',
-      card: isPartner ? null : target,
+      card: isPartnerFive ? null : target,
       cardId: target.id,
-      partner: isPartner ? target : null,
+      partner: isPartnerFive ? target : null,
       name: target.name,
       grade: entry.g,
       stars: star,
@@ -407,6 +475,8 @@
       index: entry.i,
       t: entry.t
     };
+    /* 파트너 배너에서도 ★5 만 파트너 — 그 아래 등급은 일반 카드로 지급 */
+
   }
 
   /** n회 뽑기 — 스페셜 티켓 1회 1장 · 10회 10장 · 200장 상한은 캐릭터만 적용 */
@@ -491,12 +561,14 @@
 
   global.SpecialEngine = {
     CONFIG: CFG,
-    STARS: STARS,
+    NORMAL_FALLBACK: NORMAL_FALLBACK,
+    normalWeights: normalWeights,
     STAR_META: STAR_META,
     starGrade: starGrade,
     starOf: starOf,
     rate5: rate5,
     rateCurve: rateCurve,
+    rollGrade: rollGrade,
     rollStar: rollStar,
     hardOf: hardOf,
     ticketBalance: ticketBalance,
@@ -504,6 +576,8 @@
     characters: characters,
     charById: charById,
     charPool: charPool,
+    charDropPool: charDropPool,
+    partnerDropPool: partnerDropPool,
     charactersOpen: charactersOpen,
     charPickup: charPickup,
     setCharPickup: setCharPickup,

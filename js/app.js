@@ -1153,7 +1153,7 @@
     var canvas, ctx, raf = null, running = false, finishFn = null, timer = null, openTimer = null;
     var particles = [], stars = [], meteors = [], rifts = [], orbiters = [];
     var t0 = 0, dpr = 1, W = 0, H = 0;
-    var sssPlus = false, reduceMotion = false, skipped = false;
+    var sssPlus = false, reduceMotion = false, skipped = false, five = false;
     var STAGE2_AT = 1400, STAGE3_AT = 4000, CLIMAX_AT = 9000;   // 9.0초에 클라이맥스
     var READY_AT = CLIMAX_AT;                                    // 클라이맥스 = 터치 대기 진입
     var OPEN_MS = 900;                                           // 터치 후 열리는 연출 길이 (성운 줌인 → 화이트아웃)
@@ -1194,6 +1194,19 @@
         ssspCap: ['✦ 범상치 않은 무지개빛 별자리가 뒤틀린다… ✦', '2 / 4 · 무지개 오로라가 타오른다', '3 / 4 · 무지개 별빛이 폭주한다'],
         readyCap: '✦ 별자리 문이 활짝 열렸다 ✦',
         readyTitle: '✦ 별자리 임계점 · 오로라 균열이 열렸다 ✦'
+      },
+      /* 🌟 Special Warp 전용 — 성단 · 초신성 별자리 게이트 (황금 · 보랏빛 · 시안) */
+      special: {
+        sc: '#ffd166', particleHues: [44, 274], nebula: [46, 282],
+        ring1: '255,220,150', ring2: '190,150,255', orbit: '255,200,120',
+        core2: '255,235,180', core3: '110,60,190',
+        invite: '255,226,160', openA: '255,232,170', openB: '120,80,220',
+        cap: ['1 / 4 · 성단의 문이 열린다', '2 / 4 · 일곱 별이 별자리를 잇는다', '3 / 4 · 초신성 코어가 타오른다', '4 / 4 · 성단 게이트가 열렸다'],
+        ssspCap: ['✦ 성단이 뒤틀린다… 다섯 개의 빛이 모인다 ✦', '2 / 4 · 황금빛 별 다섯이 궤도를 돈다', '3 / 4 · 초신성 — 무지개빛이 터지기 직전'],
+        fiveCap: ['✦ 성단이 뒤틀린다… 다섯 개의 빛이 모인다 ✦', '2 / 4 · 황금빛 별 다섯이 궤도를 돈다', '3 / 4 · 초신성 — 무지개빛이 터지기 직전'],
+        readyCap: '✦ 성단의 문이 활짝 열렸다 ✦',
+        readyTitle: '★★★★★ 다섯 개의 별이 쏟아졌다 — 터치해서 열기!',
+        fiveTitle: '★★★★★ 촤라락 — 다섯 개의 별이 쏟아졌다'
       }
     };
     function th() { return THEMES[theme] || THEMES.pickup; }
@@ -1296,14 +1309,18 @@
 
     function stageCaption(t) {
       var c = th().cap;
-      var p = th().ssspCap;
+      var p = (five && th().fiveCap) ? th().fiveCap : th().ssspCap;
       if (reduceMotion) return sssPlus ? '✦ 범상치 않은 황금빛 기운… ✦' : '소환 준비 완료';
-      // SSS+ 는 1단계(0초)부터 일반 뽑기와 다른 문구로 알려 줍니다
+      // SSS+ · ★5 는 1단계(0초)부터 일반 뽑기와 다른 문구로 알려 줍니다
       if (t < STAGE2_AT) return sssPlus ? p[0] : c[0];
       if (t < STAGE3_AT) return sssPlus ? p[1] : c[1];
       if (t < CLIMAX_AT) return sssPlus ? p[2] : c[2];
-      if (sssPlus) return theme === 'standard' ? '4 / 4 · 오로라 임계점 돌파 — 별자리 균열 개방!' : '4 / 4 · 임계점 돌파 — 차원 균열 개방!';
+      if (sssPlus) return theme === 'special' ? '4 / 4 · 초신성 — 별 다섯 개가 쏟아진다!' : (theme === 'standard' ? '4 / 4 · 오로라 임계점 돌파 — 별자리 균열 개방!' : '4 / 4 · 임계점 돌파 — 차원 균열 개방!');
       return c[3];
+    }
+    function readyCaption() {
+      if (five && theme === 'special') return th().fiveTitle || th().readyTitle;
+      return sssPlus ? th().readyTitle : th().readyCap;
     }
 
     /* 클라이맥스 도달 — 자동 진행하지 않고 사용자의 터치를 기다립니다 */
@@ -1315,7 +1332,7 @@
       var touch = $('#summonTouch');
       if (touch) touch.hidden = false;
       var cap = $('#summonCaption');
-      if (cap) cap.textContent = sssPlus ? th().readyTitle : th().readyCap;
+      if (cap) cap.textContent = readyCaption();
       if (window.Sound) window.Sound.summon.ready();
     }
 
@@ -1377,7 +1394,7 @@
       var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
 
       // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만 · 대기 중엔 잦아든다)
-      var cap = opening ? '' : (phase === 'ready' ? (sssPlus ? th().readyTitle : th().readyCap) : stageCaption(t));
+      var cap = opening ? '' : (phase === 'ready' ? readyCaption() : stageCaption(t));
       if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
       var shakeMag = 0;
       if (inClimax && flashT < 4300) shakeMag = Math.max(0, 1 - flashT / 4300) * 8 + 2.5;
@@ -1466,6 +1483,46 @@
           ctx.lineTo(cx + Math.cos(wa) * r1, cy + Math.sin(wa) * r1);
           ctx.stroke();
         }
+      }
+
+      // 1-c) 🌟 Special 전용: 성단 · 초신성 별자리 게이트 (일곱 별 헥사·헵타그램 + 초신성 펄스)
+      if (theme === 'special' && !reduceMotion) {
+        var spT = Math.min(1, t / 5200);
+        var gR = minD * (0.2 + 0.17 * spT) * (phase === 'ready' ? 1.06 : 1);
+        var nodes = 7, npts = [];
+        for (var ni = 0; ni < nodes; ni++) {
+          var na = -Math.PI / 2 + (ni / nodes) * Math.PI * 2 + t * 0.00009 * (ni % 2 ? 1 : -1);
+          var nr = gR * (ni % 2 ? 0.6 : 1);
+          npts.push({ x: cx + Math.cos(na) * nr, y: cy + Math.sin(na) * nr });
+        }
+        /* 일곱 별을 세 칸씩 이어 별 모양(헵타그램) 별자리 */
+        ctx.lineWidth = 1.15;
+        for (var ei = 0; ei < nodes; ei++) {
+          var na1 = npts[ei], nb1 = npts[(ei + 3) % nodes];
+          var ngr = ctx.createLinearGradient(na1.x, na1.y, nb1.x, nb1.y);
+          ngr.addColorStop(0, 'rgba(255,209,102,' + (0.18 + 0.24 * spT).toFixed(3) + ')');
+          ngr.addColorStop(1, 'rgba(150,120,255,' + (0.14 + 0.22 * spT).toFixed(3) + ')');
+          ctx.strokeStyle = ngr;
+          ctx.beginPath(); ctx.moveTo(na1.x, na1.y); ctx.lineTo(nb1.x, nb1.y); ctx.stroke();
+        }
+        /* 별 노드 — 황금 · 시안 교대, 숨쉬는 빛 */
+        for (var npI = 0; npI < nodes; npI++) {
+          var npn = npts[npI];
+          var ntw = 0.55 + 0.45 * Math.sin(t * 0.003 + npI * 1.3);
+          ctx.fillStyle = npI % 2
+            ? 'rgba(123,232,255,' + (0.32 + 0.5 * ntw).toFixed(3) + ')'
+            : 'rgba(255,214,120,' + (0.38 + 0.55 * ntw).toFixed(3) + ')';
+          ctx.shadowColor = npI % 2 ? 'rgba(120,220,255,.9)' : 'rgba(255,205,110,.95)';
+          ctx.shadowBlur = 13 + 11 * ntw;
+          ctx.beginPath(); ctx.arc(npn.x, npn.y, 2.1 + 2.3 * ntw, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+        /* 초신성 펄스 */
+        var snp = (t % 2600) / 2600;
+        var snR = minD * (0.04 + 0.5 * easeOutCubic(snp));
+        ctx.strokeStyle = 'rgba(255,210,130,' + ((1 - snp) * 0.34).toFixed(3) + ')';
+        ctx.lineWidth = 2.4 * (1 - snp) + 0.6;
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, snR), 0, Math.PI * 2); ctx.stroke();
       }
 
       // 2) 성운 구름 (2단계부터 점점 짙어짐)
@@ -1836,24 +1893,32 @@
     function start(opts) {
       opts = opts || {};
       sssPlus = !!opts.sssPlus;
-      theme = (opts.theme === 'standard') ? 'standard' : (opts.theme === 'supporter' ? 'supporter' : 'pickup');
+      five = !!opts.five;
+      theme = (opts.theme === 'standard') ? 'standard'
+        : (opts.theme === 'supporter' ? 'supporter' : (opts.theme === 'special' ? 'special' : 'pickup'));
       var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       reduceMotion = reduce;
       skipped = false;                       // SKIP 으로 닫혔는지 — 결과 화면 분기에 사용
       var preOn = sssPlus && !reduce;        // SSS+ 전조 연출 (0초부터)
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
-      fx.innerHTML = '<div class="fx-vignette"></div>' + (preOn ? '<div class="fx-prism"></div>' : '');
+      fx.innerHTML = '<div class="fx-vignette"></div>' + (preOn ? '<div class="fx-prism"></div>' : '') +
+        (five ? '<div class="fx-five" aria-hidden="true"><span class="f5-stars">' +
+          '<i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></span><span class="f5-sweep"></span><b class="f5-label">★★★★★</b></div>' : '');
       wrap.hidden = false;
       wrap.setAttribute('aria-hidden', 'false');
-      wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening', 'is-sssp');
+      wrap.classList.remove('skip', 'shake', 'climax', 'ready', 'opening', 'is-sssp', 'is-special', 'is-five');
       wrap.classList.toggle('is-standard', theme === 'standard');
       wrap.classList.toggle('is-supporter', theme === 'supporter');
+      wrap.classList.toggle('is-special', theme === 'special');
+      wrap.classList.toggle('is-five', five);
       wrap.classList.toggle('is-sssp', preOn);
       wrap.style.setProperty('--sc', preOn ? '#c9b4ff' : th().sc);
       $('#summonCaption').textContent = preOn
-        ? th().ssspCap[0]
-        : (theme === 'supporter' ? '성좌의 고리를 여는 중…' : (theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…'));
+        ? ((five && th().fiveCap) ? th().fiveCap[0] : th().ssspCap[0])
+        : (theme === 'supporter' ? '성좌의 고리를 여는 중…'
+          : (theme === 'standard' ? '별자리를 여는 중…'
+            : (theme === 'special' ? '성단의 문을 여는 중…' : '차원문을 여는 중…')));
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
@@ -1880,7 +1945,7 @@
           clearTimeout(openTimer);
           wrap.hidden = true;
           wrap.setAttribute('aria-hidden', 'true');
-          wrap.classList.remove('shake', 'climax', 'ready', 'opening', 'is-sssp');
+          wrap.classList.remove('shake', 'climax', 'ready', 'opening', 'is-sssp', 'is-special', 'is-five');
           var te = $('#summonTouch'); if (te) te.hidden = true;
           var rs = $('#results');
           if (rs) { rs.classList.add('is-warping'); setTimeout(function () { rs.classList.remove('is-warping'); }, 1100); }
@@ -2986,9 +3051,9 @@
         '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 SSS+ 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
-        '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★1 ~ ★5</em></h3><p>' +
-          '스페셜 배너는 <b>별 등급 ★1~★5</b>(★★★★★ 최고)를 씁니다 — 1~99뽑 ★5 0.6% · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b>. ' +
-          '★5 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고, 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
+        '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★5 만 스페셜</em></h3><p>' +
+          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
+          '★5는 1~99뽑 기본 0.3% · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
@@ -4520,29 +4585,45 @@
     });
   }
 
-  function readImage(file, cb) {
+  /** 🖼️ 관리자 이미지 업로드 공통 — 캔버스로 최대 maxDim(기본 720px) · JPEG 0.82 자동 압축
+   *  · iPad 사진(3~10MB)을 그대로 base64 로 보내면 12초 타임아웃/용량 초과로 저장이 실패합니다 */
+  function compressImageFile(file, cb, opts) {
+    opts = opts || {};
+    var maxDim = Math.max(160, Math.min(1600, Number(opts.maxDim) || 720));
+    var quality = Math.max(0.4, Math.min(0.95, Number(opts.quality) || 0.82));
+    var bg = opts.bg || '#0a0c18';
+    if (!file) return;
     var reader = new FileReader();
     reader.onload = function () {
       var img = new Image();
       img.onload = function () {
-        var maxW = 560, maxH = 760;
-        var scale = Math.min(1, maxW / img.width, maxH / img.height);
-        var w = Math.max(1, Math.round(img.width * scale));
-        var h = Math.max(1, Math.round(img.height * scale));
-        var c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        var cx = c.getContext('2d');
-        cx.fillStyle = '#0a0c18';
-        cx.fillRect(0, 0, w, h);
-        cx.drawImage(img, 0, 0, w, h);
-        try { cb(c.toDataURL('image/jpeg', 0.82), { w: w, h: h }); }
-        catch (e) { cb(reader.result, { w: w, h: h }); }
+        try {
+          var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+          var scale = Math.min(1, maxDim / iw, maxDim / ih);
+          var w = Math.max(1, Math.round(iw * scale));
+          var h = Math.max(1, Math.round(ih * scale));
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var cx = c.getContext('2d');
+          cx.fillStyle = bg;
+          cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          var out;
+          try { out = c.toDataURL('image/jpeg', quality); } catch (e) { out = String(reader.result || ''); }
+          cb(out, { w: w, h: h, bytes: Math.round(String(out).length * 0.75), before: file.size || 0 });
+        } catch (e) {
+          cb(String(reader.result || ''), { w: img.width, h: img.height, bytes: Math.round(String(reader.result || '').length * 0.75), before: file.size || 0 });
+        }
       };
-      img.onerror = function () { toast('이미지를 읽지 못했습니다.', 'warn'); };
+      img.onerror = function () { if (opts.onError) opts.onError('이미지를 읽지 못했습니다.'); else toast('이미지를 읽지 못했습니다.', 'warn'); };
       img.src = reader.result;
     };
-    reader.onerror = function () { toast('파일을 읽지 못했습니다.', 'warn'); };
+    reader.onerror = function () { if (opts.onError) opts.onError('파일을 읽지 못했습니다.'); else toast('파일을 읽지 못했습니다.', 'warn'); };
     reader.readAsDataURL(file);
+  }
+
+  function readImage(file, cb) {
+    compressImageFile(file, cb, { maxDim: 720, quality: 0.82 });
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -5774,7 +5855,7 @@
           '<span class="shop-reset star-reset">' + ico('infinity') + ' <b>무제한</b> 교환 · 15일 리셋 없음</span>' +
         '</div>' +
         '<p class="shop-note">뽑기에서 <b>S급 이상</b>이 나올 때만 쌓이는 <b>' + ico('brightstar') + ' 찬란한 별빛</b>이에요 — <b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>. ' +
-          '모아서 <b>' + STAR_PRICE + '개 = 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (카드 · 파트너 뽑기 모두 해당)</p>' +
+          '모아서 <b>' + STAR_PRICE + '개 = 일반 티켓 1장</b> · <b>' + STAR_PRICE_SPEC + '개 = 스페셜 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (스페셜은 더 귀하게)</p>' +
         '<div class="bp-prem-shop">' +
           '<div class="bps-head"><span class="bps-ic" aria-hidden="true">' + ico('crown') + '</span>' +
             '<span class="bps-tx"><b>성운 프리미엄 패스 해금권</b>' +
@@ -5791,12 +5872,13 @@
           '</div>' +
         '</div>' +
         rows.map(function (r) {
-          var can1 = stars >= STAR_PRICE;
-          var can10 = stars >= STAR_PRICE * 10;
-          return '<div class="shop-row star-row">' +
+          var unit = starPriceOf(r.key);
+          var can1 = stars >= unit;
+          var can10 = stars >= unit * 10;
+          return '<div class="shop-row star-row' + (r.key === 'spec_ticket' ? ' spec' : '') + '">' +
             '<span class="sr-ic">' + r.ico + '</span>' +
             '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i></span>' +
-            '<span class="sr-price">' + STAR_ICON + ' ' + fmt(STAR_PRICE) + '</span>' +
+            '<span class="sr-price">' + STAR_ICON + ' ' + fmt(unit) + '</span>' +
             '<span class="sr-btns">' +
               '<button class="solid-btn sm" data-star="' + r.key + '" data-n="1" type="button"' + (can1 ? '' : ' disabled') + '>1장 교환</button>' +
               '<button class="ghost-btn sm gold" data-star="' + r.key + '" data-n="10" type="button"' + (can10 ? '' : ' disabled') + '>10장</button>' +
@@ -5901,7 +5983,7 @@
   function buyStarTicket(kind, n) {
     var key = kind === 'spec_ticket' ? 'spec_ticket' : (kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup'));
     var count = Math.max(1, Math.floor(n || 1));
-    var need = STAR_PRICE * count;
+    var need = starPriceOf(key) * count;
     if ((state.starlight || 0) < need) { toast('찬란한 별빛이 부족해요. (필요 ' + fmt(need) + ' · 보유 ' + fmt(state.starlight || 0) + ')', 'warn'); return; }
     state.starlight = Math.max(0, (state.starlight || 0) - need);
     if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + count;
@@ -6891,8 +6973,9 @@
     var n = Math.max(1, Math.floor(opts.n || 1));
     /* 🎫 티켓은 특가로 사도 15일 주기 한도(각 7장)를 함께 씁니다 — 한도 우회 방지 */
     if (def.kind === 'ticket') {
-      var tLeft = Math.max(0, SHOP_LIMIT - itemCycleBought(key));
-      if (tLeft <= 0) { toast('이번 주기 티켓 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
+      var tLim = shopLimitOf(key);
+      var tLeft = Math.max(0, tLim - itemCycleBought(key));
+      if (tLeft <= 0) { toast('이번 주기 ' + (key === 'spec_ticket' ? '스페셜 티켓 ' : '티켓 ') + '교환 한도(' + tLim + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
       if (n > tLeft) n = tLeft;
     }
     /* ⚡ 번개 에너지 — KST 하루 단위 한도 (일일 특가 한도 통에 함께 쌓이고 자정에 리셋) */
@@ -6982,11 +7065,11 @@
       var price = dealPrice(def.price, d.disc);
       var bought = dealBought(d.key);
       var left = Math.max(0, DEAL_LIMIT - bought);
-      var cycLeft = def.limit ? itemLimitLeft(def) : (def.kind === 'ticket' ? Math.max(0, SHOP_LIMIT - itemCycleBought(def.key)) : Infinity);
+      var cycLeft = def.limit ? itemLimitLeft(def) : (def.kind === 'ticket' ? Math.max(0, shopLimitOf(def.key) - itemCycleBought(def.key)) : Infinity);
       if (cycLeft <= 0) left = 0;
       var can = left > 0 && embers >= price;
       var cycTag = (def.limit || def.kind === 'ticket')
-        ? '<span class="dr-cycle">' + (def.limit ? '이번 주기 ' + itemCycleBought(def.key) + '/' + def.limit : '티켓 ' + itemCycleBought(def.key) + '/' + SHOP_LIMIT) + '</span>'
+        ? '<span class="dr-cycle">' + (def.limit ? '이번 주기 ' + itemCycleBought(def.key) + '/' + def.limit : '티켓 ' + itemCycleBought(def.key) + '/' + shopLimitOf(def.key)) + '</span>'
         : '';
       return '<div class="deal-row' + (left <= 0 ? ' is-sold' : '') + '" style="--dg:' + (def.tint || '#ffd166') + '">' +
         '<span class="dr-badge">-' + d.disc + '%</span>' +
@@ -7001,14 +7084,15 @@
 
     var ticketRows = ['pickup', 'standard', 'supp_ticket', 'spec_ticket'].map(function (key) {
       var r = emberItemDef(key);
-      var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
-      var left = SHOP_LIMIT - bought;
+      var lim = shopLimitOf(key);
+      var bought = Math.min(lim, Math.max(0, Number(info.bought[key]) || 0));
+      var left = lim - bought;
       var can = left > 0 && embers >= r.price;
-      return '<div class="shop-row' + (left <= 0 ? ' is-sold' : '') + '">' +
+      return '<div class="shop-row' + (left <= 0 ? ' is-sold' : '') + (key === 'spec_ticket' ? ' spec' : '') + '">' +
         '<span class="sr-ic">' + r.ico + '</span>' +
         '<span class="sr-tx"><b>' + r.name + '</b><i>' + r.sub + '</i>' +
-          '<span class="sr-gauge"><i style="width:' + Math.round(bought / SHOP_LIMIT * 100) + '%"></i></span></span>' +
-        '<span class="sr-cnt"><b>' + bought + '</b> / ' + SHOP_LIMIT + '</span>' +
+          '<span class="sr-gauge"><i style="width:' + Math.round(bought / lim * 100) + '%"></i></span></span>' +
+        '<span class="sr-cnt"><b>' + bought + '</b> / ' + lim + '</span>' +
         '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
         '<button class="solid-btn sm" data-ember="' + key + '" type="button"' + (can ? '' : ' disabled') + '>' +
           (left <= 0 ? '한도 소진' : '교환') + '</button>' +
@@ -7039,7 +7123,7 @@
       '<div class="shop-box">' +
         '<div class="shop-head">' +
           '<span class="shop-embers">' + EMB_ICON + ' 보유 <b>' + fmt(embers) + '</b></span>' +
-          '<span class="shop-reset">' + ico('refresh') + ' 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 각 최대 ' + SHOP_LIMIT + '장</span>' +
+          '<span class="shop-reset">' + ico('refresh') + ' 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 픽업/상시/파트너 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장</span>' +
         '</div>' +
         '<div class="deal-box">' +
           '<div class="deal-head"><b>' + ico('fire') + ' 오늘의 특가</b>' +
@@ -7048,7 +7132,7 @@
           dealHtml +
         '</div>' +
         '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니로 교환하세요! <span class="shop-note-dim">' + ico('sparkle') + ' 찬란한 별빛은 S급 이상 뽑기로만 획득할 수 있어요.</span></p>' +
-        '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 각 ' + SHOP_LIMIT + '장)</span></p>' +
+        '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 픽업/상시/파트너 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장)</span></p>' +
         ticketRows +
         '<p class="shop-sub-head">' + ico('potion') + ' 아이템 <span>· 별빛 잔광으로 바로 구매</span></p>' +
         itemRows +
@@ -7070,7 +7154,7 @@
     var info = shopCycleInfo();
     var key = kind === 'spec_ticket' ? 'spec_ticket' : (kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup'));
     var price = SHOP_PRICE[key];
-    var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
+    var bought = Math.min(shopLimitOf(key), Math.max(0, Number(info.bought[key]) || 0));
     if (bought >= SHOP_LIMIT) { toast('이번 주기 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
     if ((state.embers || 0) < price) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(price) + ')', 'warn'); return; }
     state.embers = Math.max(0, (state.embers || 0) - price);
@@ -7160,7 +7244,7 @@
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
         '<p class="ex-note">' + (isSpecX
-          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — 별 등급 ★1~★5 · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
+          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.3% · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
           : isSupp
           ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
           : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
@@ -10283,8 +10367,10 @@
   /* ✨ 별빛 잔광 · 🛍️ 상점 교환 설정 */
   var EMBER_PER_GRADE = { 'E': 10, 'D': 10, 'C': 10, 'B': 10, 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
   var SHOP_LIMIT = 7;                       // 주기당 티켓 교환 최대 (각각)
+  var SHOP_LIMIT_SPEC = 5;                  // 🌟 스페셜 티켓은 더 귀하게 — 15일 주기 5장
+  function shopLimitOf(key) { return key === 'spec_ticket' ? SHOP_LIMIT_SPEC : SHOP_LIMIT; }
   var SHOP_CYCLE_MS = 15 * 24 * 60 * 60 * 1000;   // 15일 리셋
-  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90, spec: 90 };  // 1장당 별빛 잔광
+  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90, spec: 140 };  // 1장당 별빛 잔광 (스페셜은 더 귀하게)
   /* SVG 아이콘 (이모지 대체) */
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
@@ -10296,11 +10382,26 @@
   var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
   var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';
   function suppTicketHtml() { return SUPP_ICON; }
-  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (무제한 · 15일 리셋 없음)
+  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/파트너)
+  var STAR_PRICE_SPEC = 30;                 // 🌟 스페셜 티켓 1장당 찬란한 별빛
+  function starPriceOf(key) { return key === 'spec_ticket' ? STAR_PRICE_SPEC : STAR_PRICE; }
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: ico('brightstar') + ' Special Warp — ★5만 스페셜 · 전용 소환 연출 · 더 귀해진 확률과 티켓',
+      items: [
+        { title: '★★★★★ 만 스페셜 — 그 아래는 일반 카드', text: '이제 Special Warp · 스페셜 파트너에서 ★5가 나올 때만 스페셜 캐릭터 · 스페셜 파트너가 등장하고, 그 아래 등급(SSS · SS · S · A · C · D · E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다 · 파트너 뽑기에서 SSS+만 파트너인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)' },
+        { title: ico('warp') + ' 성단 · 초신성 전용 소환 연출 + ★5 촤라락', text: '일반(⭐) · 상시(🌌) · 파트너(🌠)와 확실히 다른 <b>보랏빛 성단 · 초신성 별자리 게이트</b>가 열리고 일곱 별이 별자리를 잇습니다 · ★5가 나오면 클라이맥스에서 <b>황금 · 무지개 별 다섯 개가 순서대로 촤라락</b> 터지며 다섯 별 배너가 뜹니다 · transform · opacity 중심이라 아이패드에서도 부드럽습니다' },
+        { title: ico('hourglass') + ' 더 귀해진 스페셜 — ★5 기본 0.3%', text: '1~99뽑 ★5 기본 확률을 <b>0.6% → 0.3%</b>로 낮췄어요 · 100뽑째부터 1뽑마다 확률이 올라 <b>120뽑째 100% 확정</b>, ★5 등장 시 50% 픽업 / 50% 픽뚫(픽뚫 뒤 확천)은 그대로입니다 · 확률표 · 기록 · 안내 문구도 새 수치로 바뀌었습니다' },
+        { title: ico('ticket') + ' 스페셜 티켓 가격 조정', text: '은하옥 <b>240개 = 스페셜 티켓 1장</b> · ' + ico('sparkle') + ' 별빛 잔광 상점 <b>140 별빛</b>(15일 <b>5장</b> 한도) · ' + ico('brightstar') + ' 찬란한 별빛 <b>30개 = 1장</b> · 무료 충전(스페셜 +20) · 우편 · 쿠폰은 그대로예요 — 스페셜은 진짜 귀한 뽑기가 되었습니다' },
+        { title: ico('book') + ' 스토리 장 구간 탭 — 내리기 편하게', text: ico('map') + ' 모험 → ' + ico('book') + ' 스토리에서 8장(24스테이지)이 한꺼번에 길게 나오지 않습니다 · 위의 <b>장 탭(1장 ~ 8장)</b>에 장마다 클리어 수(3/3)가 표시되고, 한 번에 그 장만 보여 줘요 · 열면 <b>아직 안 깬 다음 장이 자동으로 선택</b>됩니다' },
+        { title: ico('hourglass') + ' 배너 종료 시간 저장 수정', text: ico('crown') + ' 편집에서 픽업 · 복각 · 파트너 · 스페셜 종료 시간을 저장할 때 <b>다른 배너의 종료 시간이 지워지던 문제</b>를 고쳤어요 · 이제 저장한 값이 그대로 남고 배너 카운트다운에 즉시 반영되며, 저장 실패 시 실제 원인을 함께 보여 줍니다' },
+        { title: ico('image') + ' 관리자 사진 업로드 자동 압축', text: ico('crown') + ' 편집에서 사진을 올리면 <b>최대 720px · JPEG(품질 0.82)</b>로 자동 압축합니다 — 아이패드 고해상도 사진(수 MB)도 100~200KB로 줄어 저장이 실패하지 않아요 · 실패하면 실제 원인과 이미지 용량을 함께 표시합니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: ico('stamina') + ' 번개 소모 밸런스 조정 — 쉬움 10 · 보통 15 · 어려움 20',
       items: [
         { title: ico('online') + ' 실시간 접속자 수가 더 정확해졌어요', text: '앱을 다시 열거나 다른 탭에서 돌아오면 즉시 접속 상태를 다시 보내고, 20초마다 자동으로 갱신해요 · 65초 안에 신호가 있는 사람만 접속 중으로 세고, 검증용 계정은 제외합니다 · 화면을 끄거나 앱을 닫으면 바로 목록에서 빠집니다' },
@@ -11054,12 +11155,19 @@
         var v = inp && inp.value ? parseLocalDateTime(inp.value) : 0;
         val[k] = isFinite(v) && v > 0 ? v : 0;
       });
-      FB.put('/config/bannerEnds', val).then(function () {
-        applyBannerEnds(val);
+      /* 🩹 PATCH — 픽업·복각·상시만 바꾸고 파트너 · 스페셜 종료 시간은 그대로 둡니다.
+       *    (예전 PUT 은 다른 배너 값을 통째로 지워서 '저장이 안 되는' 것처럼 보였습니다) */
+      var patch = {};
+      ['pickup', 'rerun', 'standard'].forEach(function (k) { patch[k] = val[k] || null; });
+      FB.patch('/config/bannerEnds', patch).then(function () {
+        ['pickup', 'rerun', 'standard'].forEach(function (k) { bannerEnds[k] = val[k] || 0; });
         renderBannerTimer();
         if (msg) niText(msg, '⏳ 배너 종료 시간을 저장했어요. 모든 사용자 화면에 바로 반영됩니다.');
         toast('⏳ 배너 종료 시간 저장 완료', 'gold');
-      }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+        refreshAdminKeepScroll();
+      }, function (err) {
+        if (msg) msg.textContent = '저장하지 못했어요 — ' + ((err && err.message) || '서버 연결을 확인해 주세요.');
+      });
     });
     var clearAll = $('#btnEndClear', box);
     if (clearAll) clearAll.addEventListener('click', function () {
@@ -13148,12 +13256,15 @@
     var now = Date.now();
     if (now < Number(sc.at)) return;
     if (Number(bannerEnds.pickup) !== Number(sc.at)) return;    // 이미 전환됐거나 다른 이유로 바뀜
-    var ends = { pickup: Number(sc.pickupEndsAt) || 0, rerun: Number(bannerEnds.rerun) || 0, standard: Number(bannerEnds.standard) || 0 };
+    var ends = { pickup: Number(sc.pickupEndsAt) || null, rerun: Number(bannerEnds.rerun) || null, standard: Number(bannerEnds.standard) || null };
     var jobs = [];
     if (sc.pickupId && E.BY_ID[sc.pickupId]) {
       jobs.push(FB.put('/config/pickupCardId', sc.pickupId).then(function () { applyPickupConfig(sc.pickupId); }));
     }
-    jobs.push(FB.put('/config/bannerEnds', ends).then(function () { applyBannerEnds(ends); }));
+    jobs.push(FB.patch('/config/bannerEnds', ends).then(function () {
+      ['pickup', 'rerun', 'standard'].forEach(function (k) { bannerEnds[k] = Number(ends[k]) || 0; });
+      renderBannerTimer();
+    }));
     if (sc.rerunId && E.BY_ID[sc.rerunId]) jobs.push(FB.put('/config/rerunCardId', sc.rerunId).then(function () { rerunId = sc.rerunId; if (E.setRerun) E.setRerun(sc.rerunId); }));
     Promise.all(jobs).then(function () {
       pickupSchedule = null;
@@ -14166,6 +14277,8 @@
   var specialCharsSource = null;
   var specialPartnersSource = null;
   var SPEC_EMBER = { 5: 100, 4: 50, 3: 30, 2: 15, 1: 10 };
+  /* ★5 아래는 일반 등급 — 일반 뽑기와 같은 감각의 별빛 잔광 */
+  var SPEC_GRADE_EMBER = { 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50 };
   var SPEC_STAR = { 5: 40, 4: 16, 3: 8, 2: 0, 1: 0 };
 
   function specKindOf(b) { return b === 'specialpartner' ? 'partner' : 'character'; }
@@ -14298,11 +14411,12 @@
     $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
       (line.length ? esc(line.join(' · ')) + ' — ' : '') +
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
+      '<b>★★★★★만 스페셜 ' + (isPartner ? '파트너' : '캐릭터') + '</b> — 그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다 · ' +
       '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · ' +
       '<b>100뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
       factsEl.innerHTML =
-        '<li><b>★5</b><span>최고 등급</span></li>' +
+        '<li><b>★5</b><span>스페셜 등급</span></li>' +
         '<li><b>50<span>%</span></b><span>픽업 확률</span></li>' +
         '<li><b>' + specHard() + '</b><span>뽑 확정</span></li>';
     }
@@ -14334,7 +14448,7 @@
     var pity = SPE.pityOf(state, kind);
     var rate = SPE.rate5(pity);
     return (SPE.guaranteedOf(state, kind) ? '✨ 확천 상태 · 다음 ★5 100% ' + (isPartner ? '픽업 파트너' : '픽업 캐릭터') + ' · ' : '') +
-      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · 100뽑부터 UP · ' + specHard() + '뽑 확정';
+      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · 100뽑부터 UP · ' + specHard() + '뽑 확정 · ★5 아래는 일반 카드';
   }
 
   /* ── 뽑기 실행 (탭 정합 가드 — 다른 배너 티켓이 새지 않게) ─────────────── */
@@ -14359,7 +14473,7 @@
     var bal = Math.max(0, Number(state.specialTickets) || 0);
     if (bal < cost) {
       var shortfall = cost - bal;
-      var gemNeed = shortfall * (CFG.gemPerSpecTicket || CFG.gemPerTicket || 160);
+      var gemNeed = shortfall * (CFG.gemPerSpecTicket || CFG.gemPerTicket || 240);
       if ((state.gems || 0) >= gemNeed) {
         var ok = window.confirm('스페셜 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
           '부족한 ' + shortfall + '장을 은하옥 ' + fmt(gemNeed) + '개로 교환해서 바로 뽑기를 진행할까요?\n' +
@@ -14394,7 +14508,7 @@
     }
     var emberGain = 0, starGain = 0;
     res.results.forEach(function (r) {
-      emberGain += SPEC_EMBER[r.stars] || 10;
+      emberGain += (r.stars === 5 ? SPEC_EMBER[5] : (SPEC_GRADE_EMBER[r.grade] || SPEC_EMBER[1]));
       starGain += SPEC_STAR[r.stars] || 0;
     });
     state.embers = (state.embers || 0) + emberGain;
@@ -14415,7 +14529,7 @@
     bgmDuck.pull = true; syncMainBgm();
     var hasFive = res.results.some(function (r) { return r.stars === 5; });
     var reveal = res.results.map(function (r) {
-      if (r.kind !== 'partner') return r;
+      if (!r.partner) return r;          // ★5 아래 등급은 일반 카드 그대로
       return {
         kind: 'partner',
         cardId: r.cardId,
@@ -14431,7 +14545,7 @@
         t: r.t
       };
     });
-    Summon.start({ count: count, sssPlus: hasFive, theme: 'special' }).then(function (skipped) {
+    Summon.start({ count: count, sssPlus: hasFive, theme: 'special', five: hasFive }).then(function (skipped) {
       showResults(reveal, { skip: !!skipped });
       specPulling = false;
     });
@@ -14457,7 +14571,7 @@
         bestCardId: rep ? rep.id : null,
         bestGrade: rep ? rep.grade : null,
         auto: true,
-        kind: r.kind === 'partner' ? 'specialPartner' : 'special',
+        kind: r.partner ? 'specialPartner' : 'special',
         t: Date.now()
       };
       FB.addBrag(rec).then(function () { brags = null; }, function () {});
@@ -14581,8 +14695,9 @@
         '</div>';
 
     box.innerHTML =
-      '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · 스페셜 파트너</b>는 <b>별 등급 ★1~★5</b>(★★★★★ 최고)로 표시되고, ' +
-        '일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
+      '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · 스페셜 파트너</b>는 <b>★★★★★ 만 스페셜 캐릭터 · 스페셜 파트너</b>로 나오고, ' +
+        '그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다. 일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
+        '별 등급 ★1~★4로 등록한 캐릭터 · 파트너는 도감 · 보관함 표시용이라 이 배너에서는 나오지 않아요. ' +
         '저장 위치 <code>/gacha/specialCharacters</code> · <code>/gacha/specialPartners</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="spc-active-row">' +
         '<span>' + ico('brightstar') + ' Special Warp : <b class="' + (SPE.charactersOpen() ? 'on' : 'off') + '">' + (SPE.charactersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.characters() || []).length) + '종</span>' +
@@ -14666,18 +14781,47 @@
     if (fileInput) fileInput.addEventListener('change', function () {
       var f = fileInput.files && fileInput.files[0];
       if (!f) return;
-      var isImg = /^image\//.test(f.type);
-      var isVid = /^video\//.test(f.type);
+      var fname = (f.name || '').toLowerCase();
+      var isImg = /^image\//.test(f.type) || /\.(gif|png|jpe?g|webp|bmp|avif|heic|heif)$/.test(fname);
+      var isGif = f.type === 'image/gif' || /\.gif$/.test(fname);
+      var isVid = /^video\//.test(f.type) || /\.(mp4|webm)$/.test(fname);
       if (!isImg && !isVid) { if (msg) msg.textContent = '이미지 또는 mp4/webm 동영상만 올릴 수 있어요.'; return; }
-      if (isVid && f.size > VIDEO_MAX_BYTES) { if (msg) msg.textContent = '동영상은 3MB 이하만 올릴 수 있어요.'; return; }
-      var fr = new FileReader();
-      fr.onload = function () {
-        specForm.img = String(fr.result || '');
+      if (isVid) {
+        if (f.size > VIDEO_MAX_BYTES) { if (msg) msg.textContent = '동영상은 3MB 이하만 올릴 수 있어요 (현재 ' + (f.size / 1024 / 1024).toFixed(1) + 'MB). 더 큰 영상은 동영상 URL로 입력해 주세요.'; fileInput.value = ''; return; }
+        var vr = new FileReader();
+        vr.onload = function () {
+          specForm.img = String(vr.result || '');
+          if (urlInput) urlInput.value = '';
+          drawPreview();
+          if (msg) niText(msg, '🎬 동영상을 불러왔어요 (' + Math.round(f.size / 1024) + 'KB) — 저장을 누르면 적용됩니다.');
+        };
+        vr.onerror = function () { if (msg) msg.textContent = '동영상 파일을 읽지 못했어요.'; };
+        vr.readAsDataURL(f);
+        fileInput.value = '';
+        return;
+      }
+      if (isGif && f.size <= VIDEO_MAX_BYTES) {          // 움직이는 GIF는 원본 유지
+        var gr = new FileReader();
+        gr.onload = function () {
+          specForm.img = String(gr.result || '');
+          if (urlInput) urlInput.value = '';
+          drawPreview();
+          if (msg) niText(msg, '🖼️ GIF를 불러왔어요 (' + Math.round(f.size / 1024) + 'KB) — 저장을 누르면 적용됩니다.');
+        };
+        gr.onerror = function () { if (msg) msg.textContent = 'GIF 파일을 읽지 못했어요.'; };
+        gr.readAsDataURL(f);
+        fileInput.value = '';
+        return;
+      }
+      /* 📐 iPad 고해상도 사진 → 최대 720px · JPEG 0.82 로 자동 압축 (저장 실패 방지) */
+      if (msg) niText(msg, '🖼️ 사진을 720px · JPEG로 압축하는 중…');
+      compressImageFile(f, function (dataUrl, info) {
+        specForm.img = dataUrl;
         if (urlInput) urlInput.value = '';
         drawPreview();
-        if (msg) niText(msg, '🖼️ 파일을 불러왔어요 — 저장을 누르면 적용됩니다.');
-      };
-      fr.readAsDataURL(f);
+        if (msg) niText(msg, '🖼️ 사진을 자동 압축했어요 (' + Math.round((info.before || f.size) / 1024) + 'KB → ' +
+          Math.round((info.bytes || 0) / 1024) + 'KB · ' + info.w + '×' + info.h + ') — 저장을 누르면 적용됩니다.');
+      }, { maxDim: 720, quality: 0.82, onError: function (t) { if (msg) msg.textContent = t; } });
       fileInput.value = '';
     });
     var reset = $('#spcReset', box);
@@ -14723,9 +14867,15 @@
         payload.inGacha = old.inGacha !== false;
         payload.offBanner = old.offBanner !== false;
       }
+      /* 📦 너무 큰 이미지는 서버가 받기 전에 미리 안내 (iPad 원본 사진 방지) */
+      var imgLen = payload.img ? payload.img.length : 0;
+      if (imgLen > 2.4 * 1024 * 1024) {
+        if (msg) msg.textContent = '이미지가 너무 커요 (약 ' + Math.round(imgLen * 0.75 / 1024) + 'KB). 파일을 다시 선택하면 720px · JPEG로 자동 압축됩니다 — 또는 이미지 URL을 입력해 주세요.';
+        return;
+      }
       var saveBtn = $('#spcSave', box);
       if (saveBtn) saveBtn.disabled = true;
-      if (msg) msg.textContent = '저장 중…';
+      if (msg) msg.textContent = '저장 중… (' + Math.round(imgLen * 0.75 / 1024) + 'KB)';
       var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
       FB.put(path, payload).then(function () {
         return isP ? FB.get('/specialPartners') : FB.get('/specialCharacters');
@@ -14735,9 +14885,10 @@
         toast((isP ? '🌟 "' : '🌟 "') + name + '" ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') +
           (old ? '를 수정했어요.' : '를 추가했어요 — 배너가 열렸습니다!'), 'gold');
         refreshAdminKeepScroll();
-      }, function () {
+      }, function (err) {
         if (saveBtn) saveBtn.disabled = false;
-        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+        var why = (err && err.message) ? String(err.message) : '서버에 연결할 수 없어요';
+        if (msg) msg.textContent = '저장하지 못했어요 — ' + why + ' · 이미지 ' + Math.round(imgLen * 0.75 / 1024) + 'KB · 다시 시도해 주세요.';
       });
     });
 
@@ -14879,8 +15030,9 @@
       '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
         '<b>100뽑부터 UP · ' + hard + '뽑 확정</b>' +
         (t.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 ★5 100% 픽업)</b>' : '') +
-        ' · ★1 ' + fmt(t.counts['1'] || 0) + ' · ★2 ' + fmt(t.counts['2'] || 0) + ' · ★3 ' + fmt(t.counts['3'] || 0) +
-        ' · ★4 ' + fmt(t.counts['4'] || 0) + ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b></p>' +
+        ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · SSS ' + fmt(t.counts['SSS'] || 0) + ' · SS ' + fmt(t.counts['SS'] || 0) +
+        ' · S ' + fmt(t.counts['S'] || 0) + ' · A ' + fmt(t.counts['A'] || 0) +
+        ' · 그 아래 ' + fmt((Number(t.counts['C']) || 0) + (Number(t.counts['D']) || 0) + (Number(t.counts['E']) || 0)) + '</p>' +
       '</div>';
   }
 
