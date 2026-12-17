@@ -439,14 +439,17 @@
     var v = atk * rnd(0.9, 1.1) * (100 / (100 + Math.max(0, def)));
     return Math.max(1, Math.round(v));
   }
+  /** 🛡 보호막 흡수 — 한 번의 피해 중 70%까지만 막고, 최소 1은 반드시 통과합니다.
+   *  (보호막이 매 턴 다시 차올라 피해가 0이 되던 문제 방지) */
   function absorb(u, dmg) {
+    var raw = Math.max(1, Math.round(dmg));
     if (u.shield > 0) {
-      var a = Math.min(u.shield, dmg);
-      u.shield -= a; dmg -= a;
+      var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.7)));
+      u.shield -= a;
       if (u.shield <= 0) { u.shield = 0; u.shieldT = 0; }
-      return { dmg: Math.max(0, dmg), absorbed: a };
+      return { dmg: Math.max(1, raw - a), absorbed: a };
     }
-    return { dmg: Math.max(0, dmg), absorbed: 0 };
+    return { dmg: raw, absorbed: 0 };
   }
   /** 대상에게 피해 적용 (보호막 → 받피해 증가 → HP) */
   function hurt(target, raw, opts) {
@@ -1374,6 +1377,7 @@
         var sm = S.diff.skillMul || 1;
         if (fx.dmgPct) {
           var dmg = rollDmg(effAtk(f) * fx.dmgPct * sm / 100, effDef(tgt, fx.pierce || 0));
+          dmg = Math.max(dmg, Math.round(tgt.maxHp * (f.boss ? 0.12 : 0.06)));
           hitFx(allyEl(tgt), fx.dot ? 'flame' : (fx.pierce ? 'beam' : 'slash2'));
           flash(true);
           var r = hurt(tgt, dmg, { kind: fx.pierce ? 'crit' : 'dmg', by: f });
@@ -1399,6 +1403,9 @@
       if (!tgt) { lose(); return; }
       var guarded = tgt.guarding;
       var dmg = Math.round(rollDmg(effAtk(f), effDef(tgt)) * (S.foeMul || 1.15));
+      /* 💥 어떤 경우에도 아군 HP가 실제로 깎이도록 최소 피해 보장 (보스는 더 강하게) */
+      var floorDmg = Math.round(tgt.maxHp * (f.boss ? 0.085 : 0.038));
+      dmg = Math.max(dmg, floorDmg);
       if (guarded) dmg = Math.max(1, Math.round(dmg * 0.5));
       hitFx(allyEl(tgt), guarded ? 'shield' : 'slash2');
       if (!guarded) flash();
