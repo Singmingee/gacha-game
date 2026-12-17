@@ -19,7 +19,7 @@
   var DIFFS = {
     /* 🌱 쉬움 — 너무 빨리 끝나지 않게 적 체력을 올리고, 스킬·막기를 써 볼 여유는 남깁니다 */
     easy: {
-      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 50,
+      key: 'easy', label: ico('sprout') + ' 쉬움', icon: ico('sprout'), reward: 12,
       phases: [{ n: 2, grades: ['E', 'D', 'C'] }],
       hpMul: 1.30, atkMul: 1.00, bossHp: 1, bossAtk: 1, skillMul: 1.05, foeMul: 1.12,
       tip: '입문용 · 적 2명 · 2~3라운드는 싸워야 이겨요 (스킬·막기 연습)'
@@ -338,6 +338,7 @@
   var autoTimer = null;
   var hudUid = null;                // 우하단 아군 HUD 가 그리는 유닛
   var foeHudUid = null;             // 좌상단 적 HUD 가 그리는 유닛
+  var benchUid = '';                // 좌하단 파티 벤치가 그리는 구성
 
   function log(txt, kind) {
     if (!S) return;
@@ -588,10 +589,14 @@
             '<span class="pkb-platform foe" aria-hidden="true"></span>' +
           '</div>' +
           '<div class="pkb-allyzone">' +
-            '<div class="pkb-active" id="tbActive"></div>' +
+            '<div class="pkb-allies">' +
+              '<div class="pkb-active" id="tbActive"></div>' +
+              '<div class="pkb-benchs" id="tbBench"></div>' +
+            '</div>' +
             '<span class="pkb-platform ally" aria-hidden="true"></span>' +
           '</div>' +
           '<div class="pkb-allyhud" id="tbNow"></div>' +
+          '<div class="pkb-order" id="tbOrder"></div>' +
           '<div class="tb-banner" id="tbBanner"></div>' +
           '<div class="pkb-help" id="tbHelp" hidden>' +
             '<b>조작</b> — 적 카드를 눌러 <b>타겟</b>을 바꾸고, 오른쪽 큰 버튼으로 행동해요.<br>' +
@@ -601,7 +606,6 @@
             '<b>AUTO</b> 를 켜면 포지션에 맞춰 알아서 싸워요.'
           '</div>' +
         '</div>' +
-        '<div class="pkb-party" id="tbParty"></div>' +
         '<div class="pkb-footer">' +
           '<div class="pkb-dialog">' +
             '<span class="pkb-dlg-who" id="tbWho"></span>' +
@@ -628,7 +632,7 @@
     });
     bindActions();
     renderFoes();
-    renderParty();
+    renderBench();
     renderNow();
     renderLog();
     refresh();
@@ -656,10 +660,69 @@
     renderFoeHud();
   }
 
-  function renderParty() {
-    var host = q('#tbParty');
+  /** 좌하단 — 지금 행동하는 아군은 크게, 나머지 파티원은 옆에 전부 (이름·포지션·HP·기) */
+  function renderBench() {
+    var host = q('#tbBench');
     if (!host || !S) return;
-    host.innerHTML = S.allies.map(allyRowHtml).join('');
+    var active = S.allies[S.active];
+    var rest = S.allies.filter(function (x) { return x !== active; });
+    host.innerHTML = rest.map(benchHtml).join('');
+    qa('.pkb-bench').forEach(function (el) {
+      var uid = el.getAttribute('data-ally');
+      var u = S.allies.filter(function (x) { return x.uid === uid; })[0];
+      if (!u) return;
+      var art = el.querySelector('[data-bench-art]');
+      if (art && !art.firstChild) art.appendChild(B().buildCard(u.card, { enhance: u.enhance }));
+      el.addEventListener('click', function () {
+        if (!S || S.over) return;
+        try {
+          if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        } catch (e) {}
+        banner(ico('users') + ' ' + esc(u.name) + ' · ' + posLabel(u) + ' <span class="pkb-mini-hp">HP ' + fmt(Math.max(0, u.hp)) + '/' + fmt(u.maxHp) + '</span>', 'guard');
+      });
+    });
+    renderOrder();
+  }
+
+  function benchHtml(u) {
+    var m = window.GachaParty ? GachaParty.meta(posOf(u)) : { icon: ico('sword'), name: '딜러', color: '#ff9aa8' };
+    return '<button class="pkb-bench' + (u.alive ? '' : ' is-dead') + '" data-ally="' + u.uid + '" type="button" style="--p:' + m.color + '" title="' + esc(m.name) + ' · ' + esc(u.name) + '">' +
+      '<span class="pkb-bench-art" data-bench-art="' + esc(u.card.id) + '"></span>' +
+      '<b class="pkb-bench-name">' + esc(u.name) + '</b>' +
+      '<span class="pkb-bench-pos">' + m.icon + ' ' + esc(m.name) + '</span>' +
+      '<span class="tb-hp"><i style="width:' + Math.max(0, u.hp / Math.max(1, u.maxHp) * 100) + '%" class="' + hpClass(u.hp / Math.max(1, u.maxHp)) + '"></i></span>' +
+      '<span class="pkb-bench-sp"><i style="width:' + Math.max(0, Math.min(100, u.sp)) + '%"></i></span>' +
+      '</button>';
+  }
+
+  /** 행동 순서 — 지금 턴부터 아군(금빛) · 적(붉은빛)을 순서대로 */
+  function renderOrder() {
+    var host = q('#tbOrder');
+    if (!host || !S) return;
+    var rows = [];
+    var active = S.allies[S.active];
+    if (active) rows.push({ side: 'ally', now: true, name: active.name, pos: posOf(active) });
+    S.allies.forEach(function (x, i) {
+      if (!x.alive || x.acted) return;
+      if (active && i <= S.active) return;
+      rows.push({ side: 'ally', name: x.name, pos: posOf(x) });
+    });
+    if (!active) {
+      /* 적 턴 — 지금 공격 중인 적을 표시 */
+      aliveFoes().forEach(function (f, i) {
+        rows.push({ side: 'foe', now: (S.foeIdx || 0) === i, name: f.name });
+      });
+    } else {
+      aliveFoes().forEach(function (f) { rows.push({ side: 'foe', name: f.name }); });
+    }
+    var shown = rows.slice(0, 6);
+    host.innerHTML = '<span class="pkb-order-tag">' + ico('next') + ' 행동 순서</span>' +
+      '<div class="pkb-order-list">' + shown.map(function (r, i) {
+        var m = r.side === 'ally' && window.GachaParty ? GachaParty.meta(r.pos) : null;
+        return '<span class="pkb-oc ' + r.side + (r.now ? ' now' : '') + '">' +
+          (r.now ? '▶ ' : '') + (m ? m.icon + ' ' : (r.side === 'foe' ? ico('ogre') + ' ' : '')) +
+          esc(r.name) + '</span>';
+      }).join('') + (rows.length > shown.length ? '<span class="pkb-oc more">+' + (rows.length - shown.length) + '</span>' : '') + '</div>';
   }
 
   /** 좌하단 플랫폼 위의 현재 아군 카드 (크게) */
@@ -774,19 +837,18 @@
   /** 체력바 · 기 · 버튼 상태만 갱신 (전체 재렌더 없이 가볍게) */
   function refresh() {
     if (!S || !root) return;
-    qa('.pkb-party .tb-ally').forEach(function (el) {
+    if (benchUid !== (S.allies[S.active] ? S.allies[S.active].uid : '')) { benchUid = S.allies[S.active] ? S.allies[S.active].uid : ''; renderBench(); }
+    qa('.pkb-bench').forEach(function (el) {
       var uid = el.getAttribute('data-ally');
       var u = S.allies.filter(function (x) { return x.uid === uid; })[0];
       if (!u) return;
       el.classList.toggle('is-dead', !u.alive);
-      el.classList.toggle('is-active', S.allies[S.active] === u);
       var hp = el.querySelector('.tb-hp > i');
       if (hp) { hp.style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; hp.className = hpClass(u.hp / u.maxHp); }
-      var sp = el.querySelector('.tb-ally-sp > i');
+      var sp = el.querySelector('.pkb-bench-sp > i');
       if (sp) sp.style.width = Math.max(0, Math.min(100, u.sp)) + '%';
-      var tx = el.querySelector('.tb-ally-hp');
-      if (tx) tx.innerHTML = u.alive ? fmt(u.hp) : ico('skull');
     });
+    renderOrder();
     qa('.pkb-foe').forEach(function (el) {
       var uid = el.getAttribute('data-foe');
       var u = S.enemies.filter(function (x) { return x.uid === uid; })[0];
@@ -1286,6 +1348,7 @@
     if (!S || S.over) return;
     var alive = aliveFoes();
     if (i >= alive.length) { endRound(); return; }
+    S.foeIdx = i;
     var f = alive[i];
     var allies = aliveAllies();
     if (!allies.length) { lose(); return; }

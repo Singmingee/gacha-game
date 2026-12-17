@@ -2858,7 +2858,7 @@
         '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 <b>1뽑마다 +6%</b> — 74뽑 6% · 80뽑 42% · 85뽑 72% · 89뽑 96% · <b>90뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +40<i class="jade" aria-hidden="true"></i> · 보통 +60<i class="jade" aria-hidden="true"></i> · 어려움 +200<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
@@ -8646,8 +8646,9 @@
 
   function mailTargetsMe(m) {
     if (!auth.user) return false;
-    var t = String(m.target || 'all').trim().toLowerCase().replace(/^@+/, '');
-    return !t || t === 'all' || t === String(auth.user.id).toLowerCase();
+    if (m && m.targetId) return normId(m.targetId) === normId(auth.user.id);
+    var t = normId(m && m.target ? m.target : 'all');
+    return !t || t === 'all' || t === normId(auth.user.id);
   }
   function allMails() { return mailState.list || []; }
   function myMails() { return allMails().filter(mailTargetsMe); }
@@ -9112,22 +9113,75 @@
       toast(t, 'warn');
     };
     if (!mailCompose.title) return fail('제목을 입력해 주세요.');
-    var target = 'all';
-    if (mailCompose.target === 'one') {
-      var to = normId(mailCompose.to);
-      if (!validId(to)) return fail('아이디는 영문 소문자·숫자·밑줄 3~16자예요. (@아이디)');
-      target = '@' + to;
-    }
     if (mailCompose.busy) return;
+    var target = 'all';
+    if (mailCompose.target !== 'one') { writeMail('all', ''); return; }
+
+    /* 🎯 특정 유저 — @붙임/대소문자/닉네임 입력을 모두 받아 실제 계정을 찾아 보냅니다.
+       (없는 아이디로 보내면 아무도 받지 못한 채 조용히 사라지던 문제 방지) */
+    var typed = String(mailCompose.to || '').trim();
+    if (!typed) return fail('보낼 유저의 @아이디(또는 닉네임)를 입력해 주세요.');
     mailCompose.busy = true;
     var btn = $('#mfSend', box);
     if (btn) { btn.disabled = true; btn.textContent = '발송 중…'; }
+    resolveMailTarget(typed).then(function (hit) {
+      if (!hit) {
+        mailCompose.busy = false;
+        if (btn) { btn.disabled = false; niText(btn, '우편 발송'); }
+        fail('「' + typed + '」 유저를 찾을 수 없어요 — @아이디 또는 닉네임을 다시 확인해 주세요.');
+        return;
+      }
+      writeMail('@' + hit.id, hit.id);
+    }, function () {
+      mailCompose.busy = false;
+      if (btn) { btn.disabled = false; niText(btn, '우편 발송'); }
+      fail('유저 정보를 확인하지 못했어요. 서버 연결을 확인해 주세요.');
+    });
+  }
+
+  /** 입력값(@아이디 · 아이디 · 닉네임 · 대소문자 혼용) → 실제 유저 { id, nick } */
+  function resolveMailTarget(typed) {
+    var want = normId(typed);
+    if (!want) return Promise.resolve(null);
+    if (validId(want)) {
+      return FB.loadUser(want).then(function (u) {
+        if (u && typeof u === 'object' && (u.id || u.nick)) return { id: String(u.id || want).toLowerCase(), nick: u.nick || '' };
+        return lookupByNick(want);
+      }, function () { return lookupByNick(want); });
+    }
+    return lookupByNick(want);
+  }
+  function lookupByNick(want) {
+    return FB.loadUsers().then(function (users) {
+      if (!users || typeof users !== 'object') return null;
+      var keys = Object.keys(users).filter(function (k) { return users[k] && typeof users[k] === 'object'; });
+      var exact = keys.filter(function (k) { return String(k).toLowerCase() === want; })[0];
+      if (exact) return { id: exact.toLowerCase(), nick: users[exact].nick || '' };
+      var byNick = keys.filter(function (k) {
+        return String(users[k].nick || '').trim().toLowerCase() === want;
+      })[0];
+      if (byNick) return { id: byNick.toLowerCase(), nick: users[byNick].nick || '' };
+      return null;
+    }, function () { return null; });
+  }
+
+  /** 실제 저장 — target '@아이디' 또는 'all' */
+  function writeMail(target, targetId) {
+    var box = document.getElementById('modalBody');
+    var btn = box ? $('#mfSend', box) : null;
+    var msgEl = box ? $('#mfMsg', box) : null;
+    var fail = function (t) {
+      mailCompose.msg = t; mailCompose.msgKind = 'err';
+      if (msgEl) { msgEl.textContent = t; msgEl.className = 'mf-msg err'; }
+      toast(t, 'warn');
+    };
     var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     var rec = {
       id: id,
       ts: Date.now(),
       from: 'Singmingee',
       target: target,
+      targetId: targetId || '',
       title: mailCompose.title.slice(0, 60),
       body: mailCompose.body.slice(0, 800),
       rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, gems: mailCompose.gems }
@@ -9996,6 +10050,9 @@
         { title: '쉬움 · 보통 · 어려움 난이도를 다시 맞췄어요', text: '쉬움은 너무 빨리 끝나지 않도록 적을 조금 더 단단하게, 보통은 표준 난이도로 숨통을 트이게, 어려움은 5웨이브 17명에서 4웨이브 13명으로 줄이고 적 공격력을 낮춰 도전은 되지만 불합리하지 않게 바꿨어요 · 쉬움 → 보통 → 어려움이 계단처럼 이어집니다' },
         { title: '📬 우편함을 상단 바에 크게', text: '홈 맨 아래에 숨어 있던 우편함 버튼을 상단 바(홈 · 타이틀 · 사운드 · 우편함)로 옮겼어요 · 미수령 · 안 읽은 우편이 있으면 금색 숫자 배지가 바로 뜨고, 새 우편이 오면 버튼이 살짝 빛납니다' },
         { title: '우편 선물이 안 들어오던 문제 수정', text: '우편을 일괄로 받을 때 파트너 티켓이 지급되지 않던 문제를 고쳤어요 · 이제 개별 받기 · 전체 받기 모두 은하옥 · 픽업 · 상시 · 파트너 티켓이 한 번에 정확히 들어오고, 수령 상태도 저장돼 새로고침해도 다시 받을 수 없어요 · 우편 발송 후 파트너 티켓 수량이 입력창에 남던 것도 정리했어요' },
+        { title: '👥 파티 전원이 한눈에 · 행동 순서 표시', text: '왼쪽 아래에 지금 행동하는 카드만이 아니라 내 파티 4명이 모두 서 있어요 — 지금 차례인 카드는 크게 빛나고, 나머지는 이름 · 포지션 · 체력 · 기와 함께 옆에 나란히 섭니다 · 그 옆에는 지금 턴부터 다음 차례까지 아군(금빛)과 적(붉은빛)이 순서대로 표시돼 누가 언제 움직이는지 바로 알 수 있어요' },
+        { title: '⚖️ 쉬움 난이도 보상 조정', text: '카드 배틀 쉬움 난이도는 입문용인 만큼 은하옥 보상을 크게 줄였어요 · 보통 · 어려움 보상은 그대로이고, 난이도 버튼과 결과 화면에도 바뀐 보상이 바로 표시됩니다' },
+        { title: '✉️ 특정 유저 우편 발송 안정화', text: '특정 유저에게 보낼 때 @아이디는 물론 닉네임 · 대소문자 · @ 유무까지 모두 인식하고, 실제 계정을 찾은 뒤에만 발송해요 · 없는 아이디면 "유저를 찾을 수 없어요" 안내가 떠서, 우편이 조용히 사라지던 일이 없어졌습니다' },
         { title: '📱 홈 화면 앱 상단 겹침 수정', text: 'iPad 홈 화면에 추가해 앱처럼 열었을 때 시스템 상태바가 상단 바를 덮어 잘려 보이던 문제를 고쳤어요 · 상태바 영역을 확보하고 안전 여백을 적용해 시계 · 날짜 · 배터리와 메뉴가 겹치지 않습니다' }
       ]
     },
