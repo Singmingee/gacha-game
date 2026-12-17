@@ -784,8 +784,8 @@
               '<button class="pkb-key sp" id="pvSp" type="button" disabled>' + ico('sparkle') + ' 필살기</button>' +
             '</div>' +
           '</div>' +
-        '</div>' +
-        '<div class="tb-over" id="pvOver" hidden></div>';
+        '<div class="tb-over" id="pvOver" hidden></div>' +
+        '</div>';
       fillArt();
       q('#pvAtk').addEventListener('click', function () { act('attack'); });
       q('#pvGuard').addEventListener('click', function () { act('guard'); });

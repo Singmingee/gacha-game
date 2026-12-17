@@ -623,8 +623,8 @@
             '<button class="pkb-key sp" id="tbSp" type="button"></button>' +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="tb-over" id="tbOver" hidden></div>';
+      '<div class="tb-over" id="tbOver" hidden></div>' +
+      '</div>';
 
     var quit = q('#tbQuit');
     if (quit) quit.addEventListener('click', function () { leave(); });
