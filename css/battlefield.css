@@ -122,7 +122,7 @@
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "foehud foes" "ally allyhud";
   gap: 6px 10px;
-  padding: 9px 13px 6px;
+  padding: 9px 13px 6px 68px;   /* 왼쪽 레인(행동 순서) 확보 */
   background:
     radial-gradient(90% 70% at 82% 12%, rgba(120, 90, 255, .22), transparent 62%),
     radial-gradient(80% 60% at 16% 88%, rgba(80, 180, 255, .16), transparent 66%),
@@ -266,7 +266,7 @@
 .pkb .tb-chip { font-size: 8.5px; padding: 0 4px; }
 
 /* ── 적 상태창 (좌상단) ─────────────────────────────────────────────────── */
-.pkb-foehud { grid-area: foehud; align-self: start; justify-self: start; width: min(360px, 100%); min-width: 0; margin-left: 62px; }
+.pkb-foehud { grid-area: foehud; align-self: start; justify-self: start; width: min(360px, 100%); min-width: 0; }
 .pkb-allyhud { grid-area: allyhud; align-self: end; justify-self: end; width: min(340px, 100%); min-width: 0; }
 
 .pkb-hud {
@@ -356,7 +356,7 @@
 /* ── 행동 순서 (아군 금빛 · 적 붉은빛) ──────────────────────────────────── */
 /* 행동 순서 — 아레나 왼쪽에 세로로 세운 초상화 열 (지금 턴이 맨 위) */
 .pkb-order {
-  position: absolute; left: 8px; top: 62%; transform: translateY(-50%); z-index: 4;
+  position: absolute; left: 6px; top: 50%; transform: translateY(-50%); z-index: 4;
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   padding: 6px 6px 7px; border-radius: 14px; pointer-events: none;
   border: 1px solid rgba(140, 170, 255, .26);
@@ -689,7 +689,6 @@
     grid-template-areas: "foehud" "foes" "ally" "order" "allyhud";
     gap: 4px; padding: 6px 8px 4px;
   }
-  .pkb-foehud { margin-left: 0; }
   .pkb-order {
     position: static; transform: none; grid-area: order; width: auto; max-height: none;
     flex-direction: row; align-items: center; gap: 6px; padding: 3px 7px; overflow-x: auto;
