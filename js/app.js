@@ -5816,8 +5816,8 @@
     { id: 'wpull', ico: ico('ticket'), name: '뽑기 30회',              goal: 30, xp: 180 },
     { id: 'wwin',  ico: ico('trophy'), name: '돈 벌기 5회 승리',       goal: 5,  xp: 160 },
     { id: 'wshop', ico: ico('shop'), name: '상점 교환 2회',          goal: 2,  xp: 60 },
-    { id: 'wraid', ico: ico('dragon'), name: '주간 보스 1회 처치',       goal: 1,  xp: 160 },
-    { id: 'wdun',  ico: ico('jade'), name: '던전 5회 클리어',          goal: 5,  xp: 120 },
+    { id: 'wraid', ico: ico('dragon'), name: '주간 보스 5회 처치',       goal: 5,  xp: 260 },
+    { id: 'wdun',  ico: ico('jade'), name: '던전 9회 클리어',          goal: 9,  xp: 200 },
     { id: 'wgrow', ico: ico('bolt'), name: '카드 강화·레벨업 5회',     goal: 5,  xp: 80 }
   ];
   function bpFindMission(scope, id) {
@@ -9910,6 +9910,7 @@
       tag: '최신 패치',
       title: '파트너 티켓 · 파트너 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
       items: [
+        { title: '주간 미션이 더 빡세졌어요', text: '성운 패스 주간 미션에서 던전은 9회, 주간 보스는 5회 처치로 목표가 올라갔습니다 · 늘어난 만큼 보상 경험치도 함께 올렸어요' },
         { title: '성운 패스가 Lv.40까지 늘어났어요', text: '최대 레벨이 30에서 40으로 확장됐습니다 · 31~40레벨에도 무료 · 성운 프리미엄 보상이 새로 들어갔고, 마지막 40레벨은 파트너 티켓까지 들어 있는 특별 보상이에요' },
         { title: '10레벨 단위는 핵심 보상으로 표시', text: '성운 패스 트랙에서 10 · 20 · 30 · 40레벨은 금빛 테두리와 핵심 보상 배지로 눈에 띄게 표시했어요 · 일반 레벨 보상과 한눈에 구분됩니다' },
         { title: '확률 UP이 74뽑부터 시작돼요', text: '80뽑이 아니라 74뽑째부터 SSS+ 확률이 오르기 시작합니다 · 160뽑 확정 · 50:50 픽뚫 · 확천 규칙은 그대로예요 · 도약 화면과 확률표 안내도 74뽑으로 바뀌었어요' },
