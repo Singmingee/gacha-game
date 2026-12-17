@@ -408,33 +408,27 @@
     opts = opts || {};
     var meta = META[sup.grade] || META['SSS+'];
     var el = document.createElement('article');
-    el.className = 'card supporter-card ' + gradeClass(sup.grade) + (meta.holo ? ' holo' : '') + (opts.showNew ? ' has-new' : '');
+    el.className = 'partner-rcard ' + gradeClass(sup.grade) + (opts.showNew ? ' has-new' : '');
     el.dataset.id = sup.id || '';
     el.dataset.grade = sup.grade || 'SSS+';
-    var art = document.createElement('div');
-    art.className = 'card-art supporter-art';
-    art.innerHTML = '<img class="sa-img" src="' + esc(sup.img || '') + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />';
-    el.appendChild(art);
-    var veil = document.createElement('div');
-    veil.className = 'card-veil';
-    el.appendChild(veil);
-    if (opts.showNew) {
-      var nb = document.createElement('span');
-      nb.className = 'card-new';
-      nb.textContent = 'NEW';
-      el.appendChild(nb);
-    }
-    var tag = document.createElement('span');
-    tag.className = 'supporter-card-tag';
-    tag.innerHTML = ico('warp') + ' 파트너';
-    el.appendChild(tag);
-    var body = document.createElement('div');
-    body.className = 'card-body supporter-body';
-    body.innerHTML =
-      '<div class="card-title"><span class="card-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name || '') + '</b></div>' +
-      '<p class="card-sub">' + esc(sup.sub || '') + '</p>' +
-      supBonusChips(sup.bonus, 'sm');
-    el.appendChild(body);
+    el.style.setProperty('--g', meta.color);
+    var b = sup.bonus || {};
+    var chips = '';
+    if (b.hp) chips += '<span class="prc-st hp">' + ico('heart') + ' HP +' + fmt(b.hp) + '</span>';
+    if (b.atk) chips += '<span class="prc-st atk">' + ico('sword') + ' 공격 +' + fmt(b.atk) + '</span>';
+    if (b.def) chips += '<span class="prc-st def">' + ico('shield') + ' 방어 +' + fmt(b.def) + '</span>';
+    el.innerHTML =
+      '<div class="prc-art">' + (sup.img
+        ? '<img class="prc-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
+        : '<span class="prc-fallback">' + ico('warp') + '</span>') + '</div>' +
+      '<span class="prc-badge">' + ico('warp') + ' 파트너</span>' +
+      '<span class="prc-grade">' + esc(sup.grade || 'SSS+') + '</span>' +
+      (opts.showNew ? '<span class="prc-new">NEW</span>' : '') +
+      '<div class="prc-info">' +
+        '<b class="prc-name">' + esc(sup.name || '') + '</b>' +
+        '<p class="prc-sub">' + esc(sup.sub || '') + '</p>' +
+        (chips ? '<div class="prc-stats">' + chips + '</div>' : '') +
+      '</div>';
     return el;
   }
 
@@ -1019,7 +1013,7 @@
         core2: '165,190,255', core3: '90,110,255',
         invite: '198,216,255', openA: '175,200,255', openB: '90,110,255',
         cap: ['1 / 4 · 차원문이 열린다', '2 / 4 · 성운과 별빛이 모인다', '3 / 4 · 코어 회전 가속', '4 / 4 · 차원문이 열렸다'],
-        ssspCap: ['✦ 범상치 않은 황금빛 균열이 열린다… ✦', '2 / 4 · 황금빛 성운이 무지개로 타오른다', '3 / 4 · 금빛 코어가 미친 듯이 회전한다'],
+        ssspCap: ['✦ 범상치 않은 무지개빛 균열이 열린다… ✦', '2 / 4 · 무지개 성운이 온 화면으로 타오른다', '3 / 4 · 무지개 코어가 미친 듯이 회전한다'],
         readyCap: '✦ 차원문이 활짝 열렸다 ✦',
         readyTitle: '✦ 임계점 돌파 · 차원 균열이 열렸다 ✦'
       },
@@ -1029,7 +1023,7 @@
         core2: '220,200,255', core3: '120,80,220',
         invite: '230,215,255', openA: '225,205,255', openB: '130,90,230',
         cap: ['1 / 4 · 성좌의 고리가 회전한다', '2 / 4 · 프리즘 궤도가 공명한다', '3 / 4 · 광휘의 별빛이 모인다', '4 / 4 · 성좌의 문이 열렸다'],
-        ssspCap: ['✦ 성좌가 뒤틀리며 황금빛 프리즘이 솟는다… ✦', '2 / 4 · 무지개 프리즘 궤도가 폭주한다', '3 / 4 · 성좌 코어가 미친 듯이 공명한다'],
+        ssspCap: ['✦ 성좌가 뒤틀리며 무지개 프리즘이 솟는다… ✦', '2 / 4 · 무지개 프리즘 궤도가 폭주한다', '3 / 4 · 성좌 코어가 무지개로 공명한다'],
         readyCap: '✦ 성좌의 문이 활짝 열렸다 ✦',
         readyTitle: '✦ 성좌 공명 · 프리즘 문이 열렸다 ✦'
       },
@@ -1039,7 +1033,7 @@
         core2: '140,255,225', core3: '40,150,210',
         invite: '150,255,235', openA: '140,255,225', openB: '40,160,210',
         cap: ['1 / 4 · 별자리가 깨어난다', '2 / 4 · 오로라가 소용돌이친다', '3 / 4 · 상시 별빛이 가속한다', '4 / 4 · 별자리 문이 열렸다'],
-        ssspCap: ['✦ 범상치 않은 황금빛 별자리가 뒤틀린다… ✦', '2 / 4 · 무지개 오로라가 타오른다', '3 / 4 · 금빛 별빛이 폭주한다'],
+        ssspCap: ['✦ 범상치 않은 무지개빛 별자리가 뒤틀린다… ✦', '2 / 4 · 무지개 오로라가 타오른다', '3 / 4 · 무지개 별빛이 폭주한다'],
         readyCap: '✦ 별자리 문이 활짝 열렸다 ✦',
         readyTitle: '✦ 별자리 임계점 · 오로라 균열이 열렸다 ✦'
       }
@@ -2239,8 +2233,10 @@
       ft.className = 'sc-tag'; ft.textContent = '픽업';
       nameEl.appendChild(ft);
     }
-    var sk = skillOf(r.card, enhLevel(r.cardId));
-    $('#scSkill').innerHTML = sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || '');
+    var sk = (r.card && r.card.__supporter) ? null : skillOf(r.card, enhLevel(r.cardId));
+    $('#scSkill').innerHTML = (r.card && r.card.__supporter)
+      ? (ico('warp') + ' ' + esc(r.card.effect || '파트너 전용 효과'))
+      : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
     $('#scKicker').textContent =
       (r.banner === 'standard' ? 'STANDARD WARP' : (r.banner === 'rerun' ? 'RERUN WARP' : 'LIMITED WARP')) +
       (r.guaranteed ? ' · GUARANTEED' : (r.featured ? ' · PICK-UP' : ''));
@@ -11240,7 +11236,9 @@
               supArtHtml(x, 'sv-art') +
               '<div class="sv-main">' +
                 '<div class="sv-name"><span class="sv-g">' + esc(x.grade) + '</span><b>' + esc(x.name) + '</b>' +
-                  (on ? '<i class="sv-pick">' + ico('pickup') + ' 픽업</i>' : '') + (isRerun ? '<i class="sv-pick rerun">' + ico('recycle') + ' 복각</i>' : '') +
+                  (on ? '<i class="sv-pick">' + ico('pickup') + ' 현재 픽업</i>' : '') +
+                  (isRerun ? '<i class="sv-pick rerun">' + ico('recycle') + ' 복각 중</i>' : '') +
+                  (offPool ? '<i class="sv-pick offpool">' + ico('target') + ' 픽뚫 풀</i>' : '<i class="sv-off">' + ico('target') + ' 픽뚫 제외</i>') +
                   (inG ? '' : '<i class="sv-off">' + ico('slot') + ' 뽑기 OFF</i>') + '</div>' +
                 '<p class="sv-sub">' + esc(x.sub || '—') + '</p>' +
                 supBonusChips(x.bonus, 'sm') +
@@ -11422,7 +11420,7 @@
       job.then(function () {
         bannerEnds.supporterRerun = ts;
         rerunEndSave.disabled = false;
-        if (curBanner === 'supporter') renderSupporterStage();
+        renderBanner(); renderBannerTimer();
         toast(ts ? '♻️ 파트너 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 파트너 복각을 상시로 되돌렸어요.', 'gold');
         refreshAdminKeepScroll();
       }, function () { rerunEndSave.disabled = false; if (msg) msg.textContent = '복각 종료 일시를 저장하지 못했어요.'; });
@@ -11440,7 +11438,7 @@
         return FB.get('/supporters');
       }).then(function (data) {
         applySupporters(data || {});
-        if (curBanner === 'supporter') renderSupporterStage();
+        renderBanner(); renderStatus();
         toast(okMsg, 'gold');
         refreshAdminKeepScroll();
       }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
@@ -11481,7 +11479,7 @@
         job.then(function () {
           supporterRerunIds = arr;
           if (E.setSupporterRerun) E.setSupporterRerun(arr);
-          if (curBanner === 'supporter') renderSupporterStage();
+          renderBanner(); renderStatus();
           toast(i >= 0 ? '♻️ 복각에서 ' + sup.name + ' 제외' : '♻️ ' + sup.name + ' 복각 지정 (' + arr.length + '/3)', 'gold');
           refreshAdminKeepScroll();
         }, function () { b.disabled = false; if (msg) msg.textContent = '복각 설정을 저장하지 못했어요.'; });
@@ -11494,7 +11492,7 @@
         FB.put('/config/supporterPickupId', id).then(function () {
           supporterPickupId = id;
           if (E.setSupporterPickup) E.setSupporterPickup(id);
-          renderSupporterStage();
+          renderBanner(); renderStatus();
           toast('🌠 파트너 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요. 서버 연결을 확인해 주세요.'; });

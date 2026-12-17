@@ -4805,3 +4805,23 @@ body.modal-open .layout * {
   .hero-stage { padding-top: clamp(14px, 2vw, 20px); }
   .hero-stage .hero-left { flex-direction: row; flex-wrap: nowrap; }
 }
+
+/* 🌌 소환 오버레이 — 뒤 페이지가 비치지 않도록 완전 불투명 우주 배경 */
+.summon {
+  background-color: #05040d;
+  background-image: radial-gradient(circle at 50% 48%, #0d0a1e 0%, #07050f 58%, #04030a 100%);
+}
+.summon.is-sssp {
+  background-color: #05040d;
+  background-image:
+    radial-gradient(circle at 50% 56%, rgba(150, 120, 255, .16), #08050a 62%),
+    radial-gradient(circle at 22% 16%, rgba(255, 120, 220, .16), transparent 46%),
+    radial-gradient(circle at 80% 82%, rgba(120, 235, 255, .14), transparent 48%),
+    radial-gradient(circle at 50% 50%, #0b0818 0%, #05040d 70%);
+}
+.summon.is-supporter {
+  background-color: #05040d;
+  background-image:
+    radial-gradient(circle at 50% 52%, rgba(150, 110, 235, .2), #08060f 60%),
+    radial-gradient(circle at 50% 50%, #0a0716 0%, #04030a 72%);
+}
