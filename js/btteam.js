@@ -139,7 +139,7 @@
     if (kind === 'guard') {
       a.guarding = true; a.guardedThisAction = true; a.guardCd = 1;
       S.allies.forEach(function (x) { if (x.alive) { x.defUp = { p: Math.max(25, x.defUp ? x.defUp.p : 0), t: 1 }; } });
-      var hg = healAll(8, { cleanse: false });
+      var hg = healAll(5, { cleanse: false });
       banner(ico('heal') + ' 수호 기도', 'guard');
       log(ico('heal') + ' <b>' + esc(a.name) + '</b> 수호 기도 — 아군 전체 피해 25% 감소(1턴) · 회복 <b>' + fmt(hg) + '</b>', 'heal');
       sfx('heal');
@@ -150,8 +150,8 @@
     if (kind === 'skill') {
       var sk = a.skill;
       a.sp = Math.max(0, a.sp - (sk ? sk.cost : 40));
-      var h1 = healUnit(lowest, lowest.maxHp * 0.30);
-      var h2 = healAll(16, { cleanse: true });
+      var h1 = healUnit(lowest, lowest.maxHp * 0.16);
+      var h2 = healAll(7, { cleanse: true });
       banner(ico('leaf') + ' ' + esc(sk ? sk.name : '집중 회복'), 'skill');
       log(ico('leaf') + ' <b>' + esc(a.name) + '</b> 집중 회복 — <b>' + esc(lowest.name) + '</b> +' + fmt(h1) + ' · 아군 전체 +' + fmt(h2) + ' · 약화 해제', 'heal');
       sfx('heal');
@@ -167,7 +167,7 @@
         dead.revived = true;
         log(ico('sparkle') + ' <b>' + esc(a.name) + '</b> 생명의 기적 — <b>' + esc(dead.name) + '</b> 부활! (HP 35%)', 'heal');
       }
-      var hv = healAll(30, { cleanse: true, shieldPct: 12, shieldTurns: 2 });
+      var hv = healAll(12, { cleanse: true, shieldPct: 8, shieldTurns: 2 });
       banner(ico('sparkle') + ' 생명의 기적!!', 'special');
       log(ico('sparkle') + ' 생명의 기적 — 아군 전체 <b>' + fmt(hv) + '</b> 회복 · 약화 해제 · 보호막 12%', 'heal');
       sfx('special');
@@ -176,7 +176,7 @@
       return;
     }
     /* 기본 — 응급 치료 */
-    var h0 = healUnit(lowest, lowest.maxHp * (lowest === a ? 0.14 : 0.18));
+    var h0 = healUnit(lowest, lowest.maxHp * (lowest === a ? 0.08 : 0.10));
     spAll(1);
     banner(ico('heal') + ' 응급 치료');
     log(ico('heal') + ' <b>' + esc(a.name) + '</b> 응급 치료 — <b>' + esc(lowest.name) + '</b> +' + fmt(h0) + ' · 기 +1', 'heal');
@@ -206,11 +206,11 @@
     S.allies.forEach(function (x) { if (x.alive) x.atkUp = { p: Math.max(pct, x.atkUp ? x.atkUp.p : 0), t: turns }; });
   }
   /** 🛡 보호막 상한 — 최대 HP의 30%까지만 쌓여, 매 턴 다시 차올라도 피해가 0 이 되지 않습니다 */
-  function shot(v, u) { return Math.min(Math.round(u.maxHp * 0.18), v); }
+  function shot(v, u) { return Math.min(Math.round(u.maxHp * 0.12), v); }
   function addShield(u, v) {
     if (!u) return 0;
     var before = u.shield || 0;
-    u.shield = Math.min(Math.round(u.maxHp * 0.18), before + Math.max(0, Math.round(v)));
+    u.shield = Math.min(Math.round(u.maxHp * 0.12), before + Math.max(0, Math.round(v)));
     return u.shield - before;
   }
   function spAll(n) {
@@ -452,7 +452,7 @@
   function absorb(u, dmg) {
     var raw = Math.max(1, Math.round(dmg));
     if (u.shield > 0) {
-      var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.5)));
+      var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.4)));
       u.shield -= a;
       if (u.shield <= 0) { u.shield = 0; u.shieldT = 0; }
       return { dmg: Math.max(1, raw - a), absorbed: a };
@@ -1278,7 +1278,7 @@
         spAll(8);
         log(ico('shield') + ' <b>' + esc(a.name) + '</b> 지원 — 아군 전체 보호막 <b>' + fmt(sh) + '</b> · 공격력 +15% (2턴) · 기 +8', 'shield');
       } else if (posS === 'healer') {
-        var hv2 = healAll(14, { cleanse: true });
+        var hv2 = healAll(7, { cleanse: true });
         if (hv2) log(ico('heal') + ' <b>' + esc(a.name) + '</b> 전체 회복 <b>' + fmt(hv2) + '</b> · 약화 해제', 'heal');
       } else if (posS === 'sub') {
         var t2 = tgts[0];
@@ -1322,7 +1322,7 @@
         log(ico('sparkle') + ' <b>' + esc(a.name) + '</b> 지원 — 아군 보호막 <b>' + fmt(sh) + '</b> · 공격력 +25% · 방어 +15% (3턴) · 기 +20', 'shield');
       } else if (pos === 'healer') {
         hitFx(allyEl(a), 'aura');
-        var hv = healAll(24, { cleanse: true, shieldPct: 10, shieldTurns: 2 });
+        var hv = healAll(12, { cleanse: true, shieldPct: 8, shieldTurns: 2 });
         log(ico('sparkle') + ' <b>' + esc(a.name) + '</b> 대회복 — 아군 전체 <b>' + fmt(hv) + '</b> 회복 · 약화 해제 · 보호막 10%', 'heal');
       } else {
         var tg = targetsFor('special');
@@ -1423,7 +1423,7 @@
         var sm = S.diff.skillMul || 1;
         if (fx.dmgPct) {
           var dmg = rollDmg(effAtk(f) * fx.dmgPct * sm / 100, effDef(tgt, fx.pierce || 0));
-          dmg = Math.max(dmg, Math.round(tgt.maxHp * (f.boss ? 0.14 : 0.07)));
+          dmg = Math.max(dmg, Math.round(tgt.maxHp * (f.boss ? 0.20 : 0.13)));
           hitFx(allyEl(tgt), fx.dot ? 'flame' : (fx.pierce ? 'beam' : 'slash2'));
           flash(true);
           var r = hurt(tgt, dmg, { kind: fx.pierce ? 'crit' : 'dmg', by: f });
@@ -1450,7 +1450,7 @@
       var guarded = tgt.guarding;
       var dmg = Math.round(rollDmg(effAtk(f), effDef(tgt)) * (S.foeMul || 1.15));
       /* 💥 어떤 경우에도 아군 HP가 실제로 깎이도록 최소 피해 보장 (보스는 더 강하게) */
-      var floorDmg = Math.round(tgt.maxHp * (f.boss ? 0.10 : 0.045));
+      var floorDmg = Math.round(tgt.maxHp * (f.boss ? 0.15 : 0.09));
       dmg = Math.max(dmg, floorDmg);
       if (guarded) dmg = Math.max(1, Math.round(dmg * 0.5));
       hitFx(allyEl(tgt), guarded ? 'shield' : 'slash2');
@@ -1458,7 +1458,7 @@
       var r = hurt(tgt, dmg, { kind: guarded ? 'block' : 'dmg', by: f });
       if (!r || !r.dmg) {
         /* 🧯 어떤 경로로도 피해가 0 이면 직접 HP 를 깎아 '안 아픈 적'을 막습니다 */
-        var forced = Math.max(1, Math.round(tgt.maxHp * (f.boss ? 0.10 : 0.05)));
+        var forced = Math.max(1, Math.round(tgt.maxHp * (f.boss ? 0.15 : 0.09)));
         tgt.hp = Math.max(0, tgt.hp - forced);
         if (tgt.hp <= 0) tgt.alive = false;
         popup(allyEl(tgt), '-' + forced, 'dmg');
