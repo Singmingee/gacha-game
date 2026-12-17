@@ -673,6 +673,13 @@
         '</div>';
       shell.appendChild(dock);
     }
+    if (!shell.querySelector('#tbOver')) {
+      var ov = document.createElement('div');
+      ov.className = 'tb-over';
+      ov.id = 'tbOver';
+      ov.hidden = true;
+      shell.appendChild(ov);
+    }
     if (!q('#tbAtk')) {
       var pad = document.createElement('div');
       pad.className = 'pkb-pad';
