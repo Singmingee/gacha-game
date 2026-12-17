@@ -700,33 +700,37 @@
       '</button>';
   }
 
-  /** 행동 순서 — 지금 턴부터 아군(금빛) · 적(붉은빛)을 순서대로 */
+  /** 행동 순서 — 아레나 왼쪽에 세로 초상화 열 (지금 턴 NOW 가 맨 위) */
+  function orderArt(card) {
+    var img = card && card.img ? String(card.img) : '';
+    if (!img || /\.(mp4|webm|mov)$/i.test(img)) return '<span class="ph">' + esc(String((card && card.name) || '?').slice(0, 1)) + '</span>';
+    return '<img src="' + esc(img) + '" alt="" loading="lazy" />';
+  }
   function renderOrder() {
     var host = q('#tbOrder');
     if (!host || !S) return;
     var rows = [];
     var active = S.allies[S.active];
-    if (active) rows.push({ side: 'ally', now: true, name: active.name, pos: posOf(active) });
+    if (active) rows.push({ side: 'ally', now: true, name: active.name, card: active.card });
     S.allies.forEach(function (x, i) {
       if (!x.alive || x.acted) return;
       if (active && i <= S.active) return;
-      rows.push({ side: 'ally', name: x.name, pos: posOf(x) });
+      rows.push({ side: 'ally', name: x.name, card: x.card });
     });
     if (!active) {
-      /* 적 턴 — 지금 공격 중인 적을 표시 */
       aliveFoes().forEach(function (f, i) {
-        rows.push({ side: 'foe', now: (S.foeIdx || 0) === i, name: f.name });
+        rows.push({ side: 'foe', now: (S.foeIdx || 0) === i, name: f.name, card: f.card });
       });
     } else {
-      aliveFoes().forEach(function (f) { rows.push({ side: 'foe', name: f.name }); });
+      aliveFoes().forEach(function (f) { rows.push({ side: 'foe', name: f.name, card: f.card }); });
     }
     var shown = rows.slice(0, 6);
-    host.innerHTML = '<span class="pkb-order-tag">' + ico('next') + ' 행동 순서</span>' +
-      '<div class="pkb-order-list">' + shown.map(function (r, i) {
-        var m = r.side === 'ally' && window.GachaParty ? GachaParty.meta(r.pos) : null;
-        return '<span class="pkb-oc ' + r.side + (r.now ? ' now' : '') + '">' +
-          (r.now ? '▶ ' : '') + (m ? m.icon + ' ' : (r.side === 'foe' ? ico('ogre') + ' ' : '')) +
-          esc(r.name) + '</span>';
+    host.innerHTML = '<span class="pkb-order-tag">' + ico('next') + ' NOW</span>' +
+      '<div class="pkb-order-col">' + shown.map(function (r, i) {
+        return '<span class="pkb-oc ' + r.side + (r.now ? ' now' : '') + '" title="' + esc(r.name) + (r.side === 'foe' ? ' (적)' : ' (아군)') + '">' +
+          '<span class="pkb-oc-art">' + orderArt(r.card) + '</span>' +
+          (r.now ? '<i class="pkb-oc-arrow">▶</i>' : '<i class="pkb-oc-num">' + (i + 1) + '</i>') +
+        '</span>';
       }).join('') + (rows.length > shown.length ? '<span class="pkb-oc more">+' + (rows.length - shown.length) + '</span>' : '') + '</div>';
   }
 

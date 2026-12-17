@@ -11,10 +11,12 @@
 /* ── 전투 중 모달을 크게 — 한 화면에 전투가 다 들어오도록 ───────────────── */
 .modal.is-battle {
   width: min(1160px, 100%);
-  height: min(96vh, 920px);
-  max-height: 96vh;
+  height: calc(100dvh - 12px);
+  max-height: calc(100dvh - 12px);
+  display: flex; flex-direction: column; overflow: hidden;
 }
-.modal.is-battle .modal-head { padding: 6px 14px; }
+.modal-root:has(.modal.is-battle) { padding: 6px; }
+.modal.is-battle .modal-head { display: none; }   /* 전투 중에는 제목 바도 숨겨 높이 확보 */
 .modal.is-battle .modal-head h2 { font-size: 13px; }
 .modal.is-battle .close-btn { width: 28px; height: 28px; font-size: 12px; }
 .modal.is-battle .modal-head { flex: 0 0 auto; }
@@ -31,7 +33,8 @@
   display: flex; flex-direction: column;
 }
 .modal.is-battle .modal-body > .pkb { flex: 1 1 0; min-height: 0; height: 100%; }
-.modal.is-battle .modal-body > .earn-tabs { display: none; }   /* 전투 중에는 탭 바를 숨겨 무대를 넓게 */
+.modal.is-battle .modal-body > .earn-switch { display: none; }   /* 전투 중에는 카드배틀/모험 탭 바를 숨겨 높이 확보 */
+.modal.is-battle .modal-body > .earn-tabs { display: none; }
 .modal.is-battle .modal-body > .sub-h,
 .modal.is-battle .modal-body > p { flex: 0 0 auto; }
 /* 어떤 경우에도 하단 커맨드 독(대사창 + 2×2 패드)은 줄어들지 않게 */
@@ -351,34 +354,58 @@
 .pkb-bench.is-dead { opacity: .34; filter: grayscale(1); }
 
 /* ── 행동 순서 (아군 금빛 · 적 붉은빛) ──────────────────────────────────── */
+/* 행동 순서 — 아레나 왼쪽에 세로로 세운 초상화 열 (지금 턴이 맨 위) */
 .pkb-order {
-  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); z-index: 4;
-  display: flex; flex-direction: column; gap: 4px; max-width: 46%;
-  padding: 6px 9px; border-radius: 12px; pointer-events: none;
+  position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 6px 6px 7px; border-radius: 14px; pointer-events: none;
   border: 1px solid rgba(140, 170, 255, .26);
-  background: rgba(8, 12, 26, .8);
+  background: linear-gradient(180deg, rgba(10, 15, 30, .9), rgba(6, 9, 18, .86));
+  max-height: 92%; overflow: hidden; width: 58px;
 }
 .pkb-order-tag {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 9.5px; font-weight: 900; color: #9fb0d8; letter-spacing: .03em;
-}
-.pkb-order-tag .ni { width: 11px; height: 11px; }
-.pkb-order-list { display: flex; flex-wrap: wrap; gap: 3px; }
-.pkb-oc {
   display: inline-flex; align-items: center; gap: 3px;
-  font-size: 9.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
-  white-space: nowrap; max-width: 132px; overflow: hidden; text-overflow: ellipsis;
+  font-size: 8.5px; font-weight: 900; color: #9fb0d8; letter-spacing: .06em;
 }
-.pkb-oc .ni { width: 10px; height: 10px; }
-.pkb-oc.ally { color: #ffe0a3; border: 1px solid rgba(255, 209, 102, .45); background: rgba(255, 209, 102, .12); }
-.pkb-oc.foe { color: #ffb3bf; border: 1px solid rgba(255, 120, 150, .45); background: rgba(255, 90, 120, .14); }
-.pkb-oc.now { color: #fff6dc; border-color: rgba(255, 226, 128, .95); background: rgba(255, 205, 90, .26); }
-.pkb-oc.now.ally { animation: pkbOcPulse 1.5s ease-in-out infinite; }
-@keyframes pkbOcPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 226, 128, 0); }
-  50% { box-shadow: 0 0 11px 0 rgba(255, 226, 128, .65); }
+.pkb-order-tag .ni { width: 9px; height: 9px; }
+.pkb-order-col {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  overflow: hidden; min-height: 0;
 }
-.pkb-oc.more { color: #9fb0d8; border: 1px dashed rgba(150, 170, 255, .4); }
+.pkb-oc {
+  position: relative; display: block; width: 44px; height: 44px; flex: 0 0 auto;
+  border-radius: 10px; overflow: hidden; background: #10162c;
+  border: 2px solid rgba(150, 170, 255, .35);
+}
+.pkb-oc-art { display: block; width: 100%; height: 100%; }
+.pkb-oc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pkb-oc-art .ph {
+  display: grid; place-items: center; width: 100%; height: 100%;
+  font-size: 15px; font-weight: 900; color: #dfe8ff;
+  background: linear-gradient(150deg, #2a3560, #131a33);
+}
+.pkb-oc.ally { border-color: rgba(120, 205, 255, .8); box-shadow: 0 0 10px -4px rgba(110, 200, 255, .9); }
+.pkb-oc.foe { border-color: rgba(255, 105, 135, .85); box-shadow: 0 0 10px -4px rgba(255, 90, 120, .9); }
+.pkb-oc.now { width: 50px; height: 50px; border-width: 3px; }
+.pkb-oc.now.ally { border-color: #ffe08a; box-shadow: 0 0 14px -2px rgba(255, 220, 130, .95); }
+.pkb-oc.now.foe { border-color: #ff8fa4; box-shadow: 0 0 14px -2px rgba(255, 110, 140, .95); }
+.pkb-oc-arrow {
+  position: absolute; left: -1px; bottom: -1px; z-index: 2;
+  font-size: 9px; font-weight: 900; line-height: 1;
+  padding: 1px 3px; border-radius: 5px; color: #241a00;
+  background: linear-gradient(135deg, #ffe9a8, #ffc14d);
+}
+.pkb-oc.foe .pkb-oc-arrow { color: #fff; background: linear-gradient(135deg, #ff8fa4, #d6304f); }
+.pkb-oc-num {
+  position: absolute; right: 1px; top: 1px; z-index: 2;
+  font-size: 8px; font-weight: 900; color: #dfe8ff; font-family: var(--font-disp);
+  background: rgba(6, 10, 22, .8); border-radius: 4px; padding: 0 2px;
+}
+.pkb-oc.more {
+  width: 44px; height: 22px; display: grid; place-items: center;
+  font-size: 9px; font-weight: 800; color: #9fb0d8;
+  border: 1px dashed rgba(150, 170, 255, .4); background: none;
+}
 .pkb-mini-hp { font-size: 11px; color: #dbe4ff; font-family: var(--font-disp); }
 
 /* ── 아군 히어로 카드 (좌하단 플랫폼) ───────────────────────────────────── */
@@ -663,11 +690,13 @@
     gap: 4px; padding: 6px 8px 4px;
   }
   .pkb-order {
-    position: static; transform: none; max-width: none; grid-area: order;
-    flex-direction: row; align-items: center; gap: 6px; padding: 2px 7px;
+    position: static; transform: none; grid-area: order; width: auto; max-height: none;
+    flex-direction: row; align-items: center; gap: 6px; padding: 3px 7px; overflow-x: auto;
   }
-  .pkb-order-list { flex-wrap: nowrap; overflow: hidden; }
-  .pkb-order-tag { flex: 0 0 auto; }
+  .pkb-order-col { flex-direction: row; overflow-x: auto; }
+  .pkb-oc { width: 32px; height: 32px; border-radius: 8px; }
+  .pkb-oc.now { width: 36px; height: 36px; }
+  .pkb-oc-arrow { display: none; }
   .pkb-foehud, .pkb-allyhud { width: 100%; justify-self: stretch; }
   .pkb-foezone { justify-self: stretch; justify-content: flex-end; padding-bottom: 18px; }
   .pkb-allyzone { justify-self: start; padding-bottom: 18px; }
@@ -747,4 +776,31 @@
 @media (max-width: 520px) {
   .tb-over .bt-over-box { padding: 20px 16px 16px; }
   .tb-over .bt-over-emoji { font-size: 42px; }
+}
+
+
+/* ── 낮은 화면(iPad Safari ≈640px) 압축 — 하단 패드는 절대 잘리지 않게 ───── */
+@media (max-height: 760px) {
+  .pkb-bar { padding: 4px 8px; gap: 5px; }
+  .pkb-stage { padding: 4px 10px 2px; gap: 3px 8px; }
+  .pkb-hud { padding: 5px 9px 6px; border-radius: 12px; }
+  .pkb-hud-head b { font-size: 13px; }
+  .pkb-hpbar { height: 11px; margin-top: 3px; }
+  .pkb-hp-num b { font-size: 17px; }
+  .pkb-act-hint { display: none; }
+  .pkb-foe { width: clamp(52px, 7.4vw, 84px); }
+  .pkb-hero { width: clamp(66px, 9.6vw, 108px); }
+  .pkb-bench { width: clamp(34px, 4.6vw, 56px); }
+  .pkb-footer { padding: 6px 8px 8px; gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); }
+  .pkb-dialog { min-height: 92px; padding: 6px 11px 7px; }
+  .pkb-key { min-height: 46px; border-radius: 12px; }
+  .pkb-key small { font-size: 9px; }
+  .pkb-order { top: 46%; }
+  .pkb-oc-art { width: 40px; height: 40px; }
+}
+@media (max-height: 680px) {
+  .pkb-dialog { min-height: 78px; }
+  .pkb-key { min-height: 42px; font-size: 13.5px; }
+  .pkb-key small { display: none; }
+  .pkb .tb-banner { font-size: clamp(15px, 2vw, 22px); }
 }
