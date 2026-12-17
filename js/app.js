@@ -17,8 +17,11 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  function gradeClass(g) { return 'g-' + (g === 'SSS+' ? 'SSSplus' : g); }
-  function rank(g) { return ORDER.indexOf(g); }
+  function isStarGrade(g) { return /^★[1-5]$/.test(String(g == null ? '' : g)); }
+  function gradeClass(g) { return 'g-' + (g === 'SSS+' ? 'SSSplus' : (isStarGrade(g) ? 'star' + String(g).charAt(1) : g)); }
+  /* 🌟 별 등급(★1~★5)은 SSS+ 보다 위 — 같은 화면에서 최고 등급 판정이 자연스럽게 이어집니다 */
+  function rank(g) { var i = ORDER.indexOf(g); if (i >= 0) return i; var m = /^★([1-5])$/.exec(String(g == null ? '' : g)); return m ? (ORDER.length + Number(m[1]) - 1) : -1; }
+  function isTopG(g) { return g === 'SSS+' || isStarGrade(g); }
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function nowTime(t) {
     var d = new Date(t);
@@ -589,8 +592,8 @@
   var RERUN_LOCK_MSG = '복각 캐릭터가 아직 지정되지 않았어요. 관리자가 ' + ico('rerun') + ' 복각 캐릭터를 지정하면 열립니다.';
 
   /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
-  var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0 };
-  var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter', 'supporterRerun'];
+  var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0, special: 0, specialPartner: 0 };
+  var BANNER_END_KEYS = ['pickup', 'rerun', 'standard', 'supporter', 'supporterRerun', 'special', 'specialPartner'];
   function applyBannerEnds(raw) {
     var o = (raw && typeof raw === 'object') ? raw : {};
     BANNER_END_KEYS.forEach(function (k) {
@@ -614,7 +617,7 @@
     }
     var el = $('#bannerTimer');
     if (!el) return;
-    var endKey = curBanner === 'supprerun' ? 'supporterRerun' : curBanner;
+    var endKey = curBanner === 'supprerun' ? 'supporterRerun' : (curBanner === 'specialpartner' ? 'specialPartner' : curBanner);
     var end = Number(bannerEnds[endKey]) || 0;
     if (!end) { niText(el, '⏳ 상시 진행 중'); el.classList.remove('is-end'); return; }
     var left = end - Date.now();
@@ -636,7 +639,8 @@
   /** 화면에서 실제로 선택된 배너 탭 (aria-selected) — 변수와 화면이 어긋나도 화면을 기준으로 판단 */
   function selectedBannerDom() {
     var map = [['tabPickup', 'pickup'], ['tabRerun', 'rerun'], ['tabStandard', 'standard'],
-               ['tabSupporter', 'supporter'], ['tabSuppRerun', 'supprerun']];
+               ['tabSupporter', 'supporter'], ['tabSuppRerun', 'supprerun'],
+               ['tabSpecial', 'special'], ['tabSpecialPartner', 'specialpartner']];
     for (var i = 0; i < map.length; i++) {
       var el = document.getElementById(map[i][0]);
       if (el && el.getAttribute('aria-selected') === 'true') return map[i][1];
@@ -655,14 +659,15 @@
       try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
     }
     if (isPartnerBanner(curBanner)) { doSupporterPull(n); return; }
+    if (isSpecialBanner(curBanner)) { doSpecialPull(n); return; }
     doPull(n);
   }
 
   function setBanner(b) {
     if (window.Sound) window.Sound.ui('banner');
-    curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter' || b === 'supprerun') ? b : 'pickup';
+    curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter' || b === 'supprerun' || b === 'special' || b === 'specialpartner') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
-    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter'], ['#tabSuppRerun', 'supprerun']].forEach(function (t) {
+    [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter'], ['#tabSuppRerun', 'supprerun'], ['#tabSpecial', 'special'], ['#tabSpecialPartner', 'specialpartner']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
       el.classList.toggle('is-on', curBanner === t[1]);
@@ -698,7 +703,13 @@
   function renderBanner() {
     /* 🌠 파트너 무대 표식 — 파트너 배너일 때만 유지 (다른 배너로 넘어가면 반드시 해제) */
     var heroStageEl = $('#heroStage');
-    if (heroStageEl) heroStageEl.classList.toggle('is-partner-mode', curBanner === 'supporter' || curBanner === 'supprerun');
+    if (heroStageEl) {
+      heroStageEl.classList.toggle('is-partner-mode', curBanner === 'supporter' || curBanner === 'supprerun');
+      heroStageEl.classList.toggle('is-special-mode', isSpecialBanner(curBanner));
+    }
+    /* 🌟 Special Warp · 스페셜 파트너 — 전용 무대 */
+    if (isSpecialBanner(curBanner)) { renderSpecialBanner(curBanner === 'specialpartner'); renderSpecTabState(); return; }
+    renderSpecTabState();
     var hero = $('#heroArt');
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
@@ -936,14 +947,19 @@
     var isSupP = curBanner === 'supporter';
     var isSupR = curBanner === 'supprerun';
     var isSupMode = isSupP || isSupR;
+    var isSpecC = curBanner === 'special';
+    var isSpecP = curBanner === 'specialpartner';
+    var isSpecMode = isSpecC || isSpecP;
     var supRerunN = (E.supporterRerun ? E.supporterRerun().length : 0);
     var lock = (isStd && !stdOpen()) || (isRerun && !rerunOpen())
-      || (isSupP && !E.supportersOpen()) || (isSupR && (!E.supportersOpen() || !supRerunN));
+      || (isSupP && !E.supportersOpen()) || (isSupR && (!E.supportersOpen() || !supRerunN))
+      || (isSpecC && !specOpen('character')) || (isSpecP && !specOpen('partner'));
     var hard = isStd ? stdHardPity() : CFG.hardPity;
     /* 🚫 메인 화면 천장 게이지 삭제 — 현재 스택(몇 뽑째)은 📊 기록·통계에서만 확인 */
     var hintEl = $('#pityHint');
     if (hintEl) {
-      niText(hintEl, isSupMode
+      niText(hintEl, isSpecMode ? specHintText(lock, isSpecP)
+        : isSupMode
         ? (lock ? (isSupR ? '복각 파트너 지정 대기 중' : '파트너 등록 대기 중')
           : (state.supGuaranteed
             ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 파트너' : '픽업 파트너') + ' (스택은 📊 기록)'
@@ -958,11 +974,26 @@
             : '74뽑부터 1뽑마다 +6% · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록'))));
     }
     var plabel = document.querySelector('.pity-label');
-    if (plabel) niText(plabel, isSupMode
+    if (plabel) niText(plabel, isSpecMode
+      ? (isSpecP ? '스페셜 파트너 규칙 · 100뽑 UP' : 'Special Warp 규칙 · 100뽑 UP')
+      : isSupMode
       ? (isSupR ? '파트너 복각 규칙 · 천장 공유' : '파트너 픽업 규칙 · SSS+ 한정')
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
         : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
-    if (isSupMode) {
+    if (isSpecMode) {
+      var kindS = isSpecP ? 'partner' : 'character';
+      var guarS = SPE.guaranteedOf(state, kindS);
+      var bfSpec = $('#badgeFifty');
+      if (bfSpec) { bfSpec.textContent = '반천장 50 : 50'; bfSpec.classList.toggle('is-on', !guarS); }
+      $('#badgeGuarantee').classList.toggle('is-on', !!guarS);
+      $('.badge-row').classList.toggle('is-guaranteed', !!guarS);
+      var bSpec = $('#badgeStd');
+      if (bSpec) {
+        bSpec.hidden = false;
+        bSpec.classList.toggle('is-on', !lock);
+        niText(bSpec, isSpecP ? '★5 최고 · 100뽑부터 확률 UP' : '★1~★5 별 등급 · 100뽑부터 확률 UP');
+      }
+    } else if (isSupMode) {
       var bfSup = $('#badgeFifty');
       if (bfSup) { bfSup.classList.toggle('is-on', !state.supGuaranteed); bfSup.textContent = '반천장 75 : 25'; }
       $('#badgeGuarantee').classList.toggle('is-on', !!state.supGuaranteed);
@@ -996,6 +1027,7 @@
     $('#curTickets').textContent = fmt(state.tickets);
     var stEl = $('#curStdTickets'); if (stEl) stEl.textContent = fmt(state.stdTickets || 0);
     var supEl = $('#curSuppTickets'); if (supEl) supEl.textContent = fmt(state.suppTickets || 0);
+    var specEl = $('#curSpecTickets'); if (specEl) specEl.textContent = fmt(state.specialTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
     var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
@@ -1005,9 +1037,12 @@
 
     // 뽑기 버튼 비용 표시 (상시 배너 초보 할인: 7장 · 초보 할인!)
     var c1 = $('#costPull1'), c10 = $('#costPull10');
-    var tkCostIco = isSupMode ? SUPP_ICON : (isStd ? '<i class="tick std" aria-hidden="true"></i>' : '<i class="tick pick" aria-hidden="true"></i>');
+    var tkCostIco = isSpecMode ? SPEC_ICON : (isSupMode ? SUPP_ICON : (isStd ? '<i class="tick std" aria-hidden="true"></i>' : '<i class="tick pick" aria-hidden="true"></i>'));
     if (c1) c1.innerHTML = tkCostIco + ' ' + CFG.costSingle;
-    if (c10 && isSupMode) {
+    if (c10 && isSpecMode) {
+      c10.innerHTML = SPEC_ICON + ' ' + SPE.CONFIG.costTen;
+      c10.classList.remove('is-discount');
+    } else if (c10 && isSupMode) {
       c10.innerHTML = SUPP_ICON + ' ' + CFG.costTen;
       c10.classList.remove('is-discount');
     } else if (c10) {
@@ -1027,7 +1062,8 @@
 
     var lm = $('#stdLockMsg'); if (lm) {
       lm.hidden = !lock;
-      if (lock) niText(lm, isSupR ? '복각 파트너가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
+      if (lock) niText(lm, isSpecMode ? (isSpecP ? '스페셜 파트너가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.' : '스페셜 캐릭터가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.')
+        : isSupR ? '복각 파트너가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
         : (isSupP ? '등록된 파트너가 아직 없어요. 관리자가 등록하면 열립니다.'
           : '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.'));
     }
@@ -1893,7 +1929,8 @@
   var cinemaNow = null;        // { r, wrap } — 열려 있는 SSS+ 시네마틱
   var soloState = null;        // { index, flipped, flipAt } — 한 장씩 단독 공개 단계
 
-  var AURA_CLASS = { A: 'aura-a', S: 'aura-s', SS: 'aura-ss', SSS: 'aura-sss', 'SSS+': 'aura-sssp' };
+  var AURA_CLASS = { A: 'aura-a', S: 'aura-s', SS: 'aura-ss', SSS: 'aura-sss', 'SSS+': 'aura-sssp',
+                      '★5': 'aura-sssp', '★4': 'aura-sss', '★3': 'aura-ss', '★2': 'aura-s', '★1': 'aura-a' };
   function hasAura(grade) { return !!AURA_CLASS[grade]; }
   function reducedMotion() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1929,7 +1966,7 @@
   function buildResultCard(r, i) {
     var wrap = document.createElement('div');
     wrap.className = 'rcard face-down' + (hasAura(r.grade) ? ' has-aura ' + AURA_CLASS[r.grade] : '') +
-      (r.grade === 'SSS+' ? ' sssp-special' : '');
+      (isTopG(r.grade) ? ' sssp-special' : '');
     wrap.dataset.i = i;
     wrap.dataset.grade = r.grade;
     wrap.setAttribute('role', 'button');
@@ -1955,7 +1992,7 @@
     back.innerHTML = '<span>✦</span><b class="rcard-tap">TAP</b>';
 
     var front = document.createElement('div');
-    front.className = 'rcard-face rcard-front ' + gradeClass(r.grade) + (r.grade === 'SSS+' ? ' sssp-front' : '');
+    front.className = 'rcard-face rcard-front ' + gradeClass(r.grade) + (isTopG(r.grade) ? ' sssp-front' : '');
     front.setAttribute('aria-hidden', 'true');   // 뒷면 상태에서는 정체를 읽을 수 없게
     front.style.setProperty('--g', META[r.grade].color);
     front.style.setProperty('--glow', META[r.grade].glow);
@@ -1974,12 +2011,13 @@
     inner.appendChild(front);
     wrap.appendChild(inner);
 
-    // ✦ SSS+ 지속 이펙트 (앞면이 열린 뒤에만 보입니다 — .sssp-fx opacity)
-    if (r.grade === 'SSS+') {
+    // ✦ SSS+ / ★5 지속 이펙트 (앞면이 열린 뒤에만 보입니다 — .sssp-fx opacity)
+    if (isTopG(r.grade)) {
       var fx = document.createElement('div');
       fx.className = 'sssp-fx';
       fx.setAttribute('aria-hidden', 'true');
       var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i>';
+      if (isStarGrade(r.grade)) fxHtml += '<i class="spec5-fx"><i></i></i>';
       for (var k = 0; k < 14; k++) {
         fxHtml += '<span class="sp-spark" style="--x:' + Math.round(6 + Math.random() * 88) + '%;--y:' + Math.round(6 + Math.random() * 88) + '%;--d:' + (Math.random() * 1.8).toFixed(2) + 's;--s:' + (0.65 + Math.random() * 0.8).toFixed(2) + '">✦</span>';
       }
@@ -1987,8 +2025,9 @@
       wrap.appendChild(fx);
       /* ✦ SSS+ 배지 — 카드(z-index 1) 위에 겹치지 않게 별도 레이어로 올립니다 */
       var sTag = document.createElement('b');
-      sTag.className = 'sssp-tag';
-      sTag.textContent = '✦ SSS+ ✦';
+      sTag.className = isStarGrade(r.grade) ? 'spec5-tag' : 'sssp-tag';
+      sTag.textContent = isStarGrade(r.grade) ? ('★★★★★') : '✦ SSS+ ✦';
+      if (isStarGrade(r.grade)) sTag.textContent = '★★★★★';
       wrap.appendChild(sTag);
     }
     return wrap;
@@ -2027,14 +2066,14 @@
     if (window.Sound && window.Sound.ambience) {
       window.Sound.ambience.start({
         theme: (results[0] && results[0].banner === 'standard') ? 'standard' : 'pickup',
-        sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }),
+        sssPlus: results.some(function (r) { return isTopG(r.grade); }),
         fade: 2.6
       });
     }
 
     /* 머리말 · 집계는 '모두 공개한 뒤'에만 보여 줍니다 (뒷면 상태에서 정체가 새지 않도록) */
     var isHigh = rank(best.grade) >= rank('SSS');
-    var tally = ORDER.slice().reverse().filter(function (g) { return counts[g]; })
+    var tally = ['★5', '★4', '★3', '★2', '★1'].concat(ORDER.slice().reverse()).filter(function (g) { return counts[g]; })
       .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
     var summaryHtml = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
       (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
@@ -2145,7 +2184,7 @@
     if (wrap.classList.contains('flip') || wrap.classList.contains('is-locked')) return;
     var r = rs.results[+wrap.dataset.i];
     if (!r) return;
-    if (r.grade === 'SSS+') { openSsspCinema(r, wrap); return; }
+    if (isTopG(r.grade)) { openSsspCinema(r, wrap); return; }
     markCardOpen(wrap, false);
   }
 
@@ -2245,7 +2284,7 @@
 
     /* 🎬 넘어오자마자 잠깐의 뜸(뒷면 · 등급빛) 뒤 자동으로 3D 플립 —
        SSS+ 는 추가 클릭 없이 곧바로 전용 풀스크린 연출이 터집니다 */
-    var wait = reducedMotion() ? 60 : (r.grade === 'SSS+' ? 430 : 480);
+    var wait = reducedMotion() ? 60 : (isTopG(r.grade) ? 430 : 480);
     revealTimers.push(setTimeout(function () {
       if (!soloState || soloState.index !== i || soloState.flipped) return;
       soloFlip();
@@ -2270,7 +2309,7 @@
     var r = rs.results[st.index];
     var n = rs.total;
     var banner = $('#soloBanner');
-    banner.className = 'solo-banner ' + (r.grade === 'SSS+' ? 'is-sssp' : r.grade === 'SSS' ? 'is-sss' : r.grade === 'SS' ? 'is-ss' : 'is-normal');
+    banner.className = 'solo-banner ' + (isTopG(r.grade) ? 'is-sssp' : r.grade === 'SSS' ? 'is-sss' : r.grade === 'SS' ? 'is-ss' : 'is-normal') + (isStarGrade(r.grade) ? ' is-star' : '');
     banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
     var sk = skillOf(r.card, enhLevel(r.cardId));
     if (sk) {
@@ -2318,7 +2357,7 @@
     if (!rs) return;
     hideSolo();
     var pending = closedCards().filter(function (w) { return !rs.opened[+w.dataset.i]; });
-    var sssp = pending.filter(function (w) { return rs.results[+w.dataset.i].grade === 'SSS+'; });
+    var sssp = pending.filter(function (w) { return isTopG(rs.results[+w.dataset.i].grade); });
     rs.summaryAfterCinema = true;
     if (!sssp.length) { revealAllNow(true); return; }
     cinemaQueue = sssp.map(function (w) { return +w.dataset.i; });
@@ -2365,7 +2404,10 @@
       ? (ico('warp') + ' ' + esc(r.card.effect || '파트너 전용 효과'))
       : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
     $('#scKicker').textContent =
-      (r.banner === 'standard' ? 'STANDARD WARP' : (r.banner === 'rerun' ? 'RERUN WARP' : 'LIMITED WARP')) +
+      (r.banner === 'standard' ? 'STANDARD WARP'
+        : (r.banner === 'rerun' ? 'RERUN WARP'
+          : (r.banner === 'special' ? 'SPECIAL WARP'
+            : (r.banner === 'specialpartner' ? 'SPECIAL PARTNER WARP' : 'LIMITED WARP')))) +
       (r.guaranteed ? ' · GUARANTEED' : (r.featured ? ' · PICK-UP' : ''));
 
     box.hidden = false;
@@ -2944,6 +2986,9 @@
         '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 SSS+ 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
+        '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★1 ~ ★5</em></h3><p>' +
+          '스페셜 배너는 <b>별 등급 ★1~★5</b>(★★★★★ 최고)를 씁니다 — 1~99뽑 ★5 0.6% · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b>. ' +
+          '★5 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고, 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
@@ -2957,6 +3002,8 @@
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
   var pullLogTab = 'all';
   function bannerTag(b) {
+    if (b === 'special') return ico('brightstar') + ' 스페셜';
+    if (b === 'specialpartner') return ico('warp') + ' 스페셜 파트너';
     if (b === 'supporter') return ico('warp') + ' 파트너';
     return b === 'standard' ? ico('galaxy') + ' 상시' : (b === 'rerun' ? ico('rerun') + ' 복각' : ico('pickup') + ' 픽업');
   }
@@ -2981,22 +3028,24 @@
     var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0), cntR = Math.max(0, Number(pb.rerun) || 0);
     var rateTxt = function (r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; };
     var pbNote = pb.estimated ? ' <span style="font-size:10.5px;color:#8b93b8">(배너별 누적은 남아 있는 최근 기록 기준)</span>' : '';
-    var tabs = [['all', '전체'], ['pickup', ico('pickup') + ' 픽업'], ['rerun', ico('rerun') + ' 복각'], ['standard', ico('galaxy') + ' 상시'], ['partner', ico('warp') + ' 파트너']].map(function (t) {
+    var tabs = [['all', '전체'], ['pickup', ico('pickup') + ' 픽업'], ['rerun', ico('rerun') + ' 복각'], ['standard', ico('galaxy') + ' 상시'], ['partner', ico('warp') + ' 파트너'], ['special', ico('brightstar') + ' Special Warp'], ['specialpartner', ico('warp') + ' 스페셜 파트너']].map(function (t) {
       return '<button class="chip ' + (pullLogTab === t[0] ? 'is-on' : '') + '" data-pltab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
 
-    var hist = (pullLogTab === 'partner'
-      ? (state.supHistory || []).slice().reverse()
-      : (state.history || []).slice().reverse().filter(function (h) {
-          return pullLogTab === 'all' || (h.b || 'pickup') === pullLogTab;
-        }));
+    var hist = (pullLogTab === 'special' || pullLogTab === 'specialpartner')
+      ? SPE.historyOf(state, pullLogTab === 'specialpartner' ? 'partner' : 'character').slice().reverse()
+      : (pullLogTab === 'partner'
+        ? (state.supHistory || []).slice().reverse()
+        : (state.history || []).slice().reverse().filter(function (h) {
+            return pullLogTab === 'all' || (h.b || 'pickup') === pullLogTab;
+          }));
     var shown = hist.slice(0, 150);
     var rows = shown.map(function (h) {
       var card = E.BY_ID[h.id];
       var name = h.name || (card ? card.name : h.id);
-      var isS = h.g === 'SSS+';
+      var isS = isTopG(h.g);
       var hasP = h.p != null || h.s != null;
-      var c = isS ? Math.max(1, Number(h.s) || Number(h.p) || 1) : Number(h.p) || 0;
+      var c = isS ? Math.max(1, Number(h.cyc) || Number(h.s) || Number(h.p) || 1) : Number(h.p) || 0;
       return '<div class="plog-row ' + gradeClass(h.g) + (isS ? ' is-sss' : '') + '">' +
         '<span class="pl-i">#' + fmt(h.i) + '</span>' +
         '<span class="pl-b">' + bannerTag(h.b) + '</span>' +
@@ -3007,9 +3056,11 @@
       '</div>';
     }).join('');
 
-    var sssSrc = (pullLogTab === 'partner')
-      ? (state.supHistory || []).filter(function (h) { return h.g === 'SSS+'; })
-      : (state.sssPlus || []).filter(function (e) { return pullLogTab === 'all' || (e.banner || 'pickup') === pullLogTab; });
+    var sssSrc = (pullLogTab === 'special' || pullLogTab === 'specialpartner')
+      ? SPE.historyOf(state, pullLogTab === 'specialpartner' ? 'partner' : 'character').filter(function (h) { return h.st === 5 || h.g === '★5'; })
+      : (pullLogTab === 'partner'
+        ? (state.supHistory || []).filter(function (h) { return h.g === 'SSS+'; })
+        : (state.sssPlus || []).filter(function (e) { return pullLogTab === 'all' || (e.banner || 'pickup') === pullLogTab; }));
     var sssRows = sssSrc.slice().reverse().slice(0, 40).map(function (e) {
       return '<div class="plog-row is-sss sss">' +
         '<span class="pl-i">#' + fmt(e.index) + '</span>' +
@@ -3030,6 +3081,8 @@
           '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateP) + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
             (state.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 SSS+ 100% 픽업)</b>' : '') + '</p>' +
         '</div>' +
+        specStackCard('character') +
+        specStackCard('partner') +
         '<div class="plog-card partner">' +
           '<div class="plc-head"><b>' + ico('warp') + ' 파트너 뽑기 (메인 픽업과 별도)</b><span class="plc-now">현재 <b>' + fmt(pityParten) + '</b>뽑째</span></div>' +
           '<div class="plc-bar partner"><i style="width:' + Math.min(100, (pityParten / hardPart) * 100).toFixed(1) + '%"></i></div>' +
@@ -3323,14 +3376,14 @@
     var s = E.computeStats(state);
     if (colFilter !== 'all' && (!s.perGrade[colFilter] || !s.perGrade[colFilter].total)) colFilter = 'all';
     var chips = '<button class="chip ' + (colFilter === 'all' ? 'is-on' : '') + '" data-f="all">전체 <span class="cnt">' + s.ownedCount + '/' + s.totalCards + '</span></button>';
-    ORDER.slice().reverse().forEach(function (g) {
+    allGradeList().forEach(function (g) {
       var pg = s.perGrade[g];
       if (!pg || !pg.total) return;   // 카드가 0장인 등급은 필터에서 제외
       chips += '<button class="chip ' + gradeClass(g) + ' ' + (colFilter === g ? 'is-on' : '') + '" data-f="' + g + '" style="--g:' + META[g].color + '">' +
         '<span style="color:' + META[g].color + ';font-family:var(--font-disp);font-weight:900">' + g + '</span> <span class="cnt">' + pg.owned + '/' + pg.total + '</span></button>';
     });
 
-    var grades = colFilter === 'all' ? ORDER.slice().reverse() : [colFilter];
+    var grades = colFilter === 'all' ? allGradeList() : [colFilter];
     var rep = E.representativeCard(state);
     var repId = rep ? rep.id : null;
     var grid = '';
@@ -3444,18 +3497,18 @@
   }
   function gemsFor(card) { return (card && DISMANTLE_GEMS[card.grade]) || 0; }
 
-  /* ── 📈 카드 레벨 (Lv.1 ~ Lv.80) ────────────────────────────────────────
+  /* ── 📈 카드 레벨 (Lv.1 ~ Lv.60) ────────────────────────────────────────
    *  · 상점 ✨ 별빛 잔광에서 산 🧪 레벨업 물약으로 카드마다 경험치를 쌓아 레벨을 올립니다
    *  · 레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0% (기존 ⚡중복 강화 +0~+10 과 따로 더해짐)
    *  · state.cardLevels / state.cardExp 에 서버 저장 · 배틀·파티·친구 대전 스탯에 그대로 반영 */
-  var CARD_LV_MAX = CFG.cardLevelMax || 80;
+  var CARD_LV_MAX = CFG.cardLevelMax || 60;   // 📈 카드 레벨 최대 Lv.60
   var LV_GAIN = { hp: 0.015, atk: 0.012, def: 0.010 };   // 레벨 1당 상승률 (기본값 대비)
   function cardLv(id) {
     var v = Math.floor(Number((state.cardLevels || {})[id]) || 0);
     return Math.max(1, Math.min(CARD_LV_MAX, v || 1));
   }
   function cardExp(id) { return Math.max(0, Math.floor(Number((state.cardExp || {})[id]) || 0)); }
-  /** 다음 레벨까지 필요한 경험치 — 앞 구간은 가볍고 뒤로 갈수록 무거워짐 (1→80 총 10,112) */
+  /** 다음 레벨까지 필요한 경험치 — 앞 구간은 가볍고 뒤로 갈수록 무거워짐 (1→60 총 6,372) */
   function lvNeed(lv) { return lv >= CARD_LV_MAX ? 0 : 50 + 2 * Math.max(0, lv - 1); }
   function lvProgress(id) {
     var lv = cardLv(id), need = lvNeed(lv), have = cardExp(id);
@@ -4002,7 +4055,7 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
-   *  🧪 레벨업 물약 · 📈 카드 레벨 (Lv.1 ~ Lv.80)
+   *  🧪 레벨업 물약 · 📈 카드 레벨 (Lv.1 ~ Lv.60)
    *   · 상점 ✨ 별빛 잔광에서 산 물약을 카드에 사용해 경험치를 쌓고 레벨을 올립니다
    *   · 레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0% (⚡ 중복 강화와 별개로 더해짐)
    * ==================================================================== */
@@ -4021,7 +4074,7 @@
     return v;
   }
 
-  /** 카드에 경험치를 더하고, 넘치는 만큼 레벨을 올립니다 (최대 80) */
+  /** 카드에 경험치를 더하고, 넘치는 만큼 레벨을 올립니다 (최대 60) */
   function grantCardExp(id, amount) {
     if (!ownedCount(id)) return null;
     var lv = cardLv(id), exp = cardExp(id) + Math.max(0, Math.floor(amount || 0)), ups = 0;
@@ -5565,6 +5618,9 @@
       var cid = box.dataset.bragCardId;
       var card = cid ? E.BY_ID[cid] : null;
       if (card) { box.appendChild(buildCard(card, {})); return; }
+      /* 🌟 스페셜 파트너 자랑 — 광추 아트로 표시 */
+      var spPartner = (cid && SPE && SPE.partnerById) ? SPE.partnerById(cid) : null;
+      if (spPartner) { box.innerHTML = specArtHtml(spPartner, 'brag-sup-art'); return; }
       /* 카드 정보가 없는 옛 기록은 이름 · 등급 텍스트 카드로 표시 */
       var ph = document.createElement('span');
       ph.className = 'brag-ph ' + gradeClass(box.dataset.bragGrade || 'S');
@@ -5691,7 +5747,8 @@
     var rows = [
       { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 파트너 1회 뽑기' },
       { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' },
-      { key: 'supp_ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기 · SSS+ 등장 시 파트너' }
+      { key: 'supp_ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기 · SSS+ 등장 시 파트너' },
+      { key: 'spec_ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · 스페셜 파트너 1회 뽑기 · ★5 최고 등급' }
     ];
     body.innerHTML =
       '<div class="shop-box star-shop">' +
@@ -5825,12 +5882,13 @@
     });
   }
   function buyStarTicket(kind, n) {
-    var key = kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup');
+    var key = kind === 'spec_ticket' ? 'spec_ticket' : (kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup'));
     var count = Math.max(1, Math.floor(n || 1));
     var need = STAR_PRICE * count;
     if ((state.starlight || 0) < need) { toast('찬란한 별빛이 부족해요. (필요 ' + fmt(need) + ' · 보유 ' + fmt(state.starlight || 0) + ')', 'warn'); return; }
     state.starlight = Math.max(0, (state.starlight || 0) - need);
     if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + count;
+    else if (key === 'spec_ticket') state.specialTickets = (state.specialTickets || 0) + count;
     else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + count;
     else state.tickets = (state.tickets || 0) + count;
     saveState({ immediate: true });
@@ -6671,9 +6729,9 @@
   ];
   /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
-  var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
+  var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'spec_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
   /** 티켓 종류 한글 이름 */
-  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '파트너' : (k === 'standard' ? '상시' : '픽업'); }
+  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '파트너' : (k === 'spec_ticket' ? '스페셜' : (k === 'standard' ? '상시' : '픽업')); }
   var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
 
   /** 상점 아이템(티켓 포함) 정의 조회 */
@@ -6681,6 +6739,7 @@
     if (key === 'pickup') return { key: 'pickup', kind: 'ticket', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup };
     if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
     if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기', price: SHOP_PRICE.supporter };
+    if (key === 'spec_ticket' || key === 'special') return { key: 'spec_ticket', kind: 'ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · 스페셜 파트너 1회 뽑기', price: SHOP_PRICE.spec };
     for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
     return null;
   }
@@ -6847,12 +6906,14 @@
     var msg = '';
     if (def.kind === 'ticket') {
       if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + n;
+      else if (key === 'spec_ticket') state.specialTickets = (state.specialTickets || 0) + n;
       else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
       else state.tickets = (state.tickets || 0) + n;
-      if (key === 'supp_ticket') msg = SUPP_ICON + ' 파트너 티켓 ' + fmt(n) + '장 교환 완료!';
+      if (key === 'spec_ticket') msg = SPEC_TICKET_ICON + ' 스페셜 티켓 ' + fmt(n) + '장 교환 완료!';
+      else if (key === 'supp_ticket') msg = SUPP_ICON + ' 파트너 티켓 ' + fmt(n) + '장 교환 완료!';
       else msg = (key === 'standard' ? ico('galaxy') + ' 상시' : ico('ticket') + ' 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
       logActivity('shop', '🔥 오늘의 특가 — ' + ticketKindName(key) + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
-        { tickets: key === 'pickup' ? n : 0, stdTickets: key === 'standard' ? n : 0, suppTickets: key === 'supp_ticket' ? n : 0, kind: key, embers: -total, deal: true });
+        { tickets: key === 'pickup' ? n : 0, stdTickets: key === 'standard' ? n : 0, suppTickets: key === 'supp_ticket' ? n : 0, specialTickets: key === 'spec_ticket' ? n : 0, kind: key, embers: -total, deal: true });
     } else if (def.kind === 'potion') {
       addItem(key, n);
       msg = def.ico + ' ' + def.name + ' ' + fmt(n) + '개 구입! (보유 ' + fmt(itemCount(key)) + '개) — ' + ico('bolt') + ' 강화·분해 → ' + ico('growth') + ' 레벨업에서 사용';
@@ -6921,7 +6982,7 @@
       '</div>';
     }).join('');
 
-    var ticketRows = ['pickup', 'standard', 'supp_ticket'].map(function (key) {
+    var ticketRows = ['pickup', 'standard', 'supp_ticket', 'spec_ticket'].map(function (key) {
       var r = emberItemDef(key);
       var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
       var left = SHOP_LIMIT - bought;
@@ -6990,13 +7051,14 @@
   }
   function buyEmberTicket(kind, body) {
     var info = shopCycleInfo();
-    var key = kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup');
+    var key = kind === 'spec_ticket' ? 'spec_ticket' : (kind === 'supp_ticket' ? 'supp_ticket' : (kind === 'standard' ? 'standard' : 'pickup'));
     var price = SHOP_PRICE[key];
     var bought = Math.min(SHOP_LIMIT, Math.max(0, Number(info.bought[key]) || 0));
     if (bought >= SHOP_LIMIT) { toast('이번 주기 교환 한도(' + SHOP_LIMIT + '장)를 다 썼어요. 15일 뒤에 다시 채워져요!', 'warn'); return; }
     if ((state.embers || 0) < price) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(price) + ')', 'warn'); return; }
     state.embers = Math.max(0, (state.embers || 0) - price);
     if (key === 'supp_ticket') state.suppTickets = (state.suppTickets || 0) + 1;
+    else if (key === 'spec_ticket') state.specialTickets = (state.specialTickets || 0) + 1;
     else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + 1;
     else state.tickets = (state.tickets || 0) + 1;
     if (!state.shopBought || typeof state.shopBought !== 'object') state.shopBought = { pickup: 0, standard: 0 };
@@ -7014,7 +7076,7 @@
   var walletTab = 'exchange';
   function openWallet(tab, kind) {
     if (!auth.user) { showGate(); return; }
-    if (kind === 'standard' || kind === 'pickup' || kind === 'supporter') exKind = kind;
+    if (kind === 'standard' || kind === 'pickup' || kind === 'supporter' || kind === 'special') exKind = kind;
     openShop(tab === 'code' ? 'code' : 'gem');   // 🛍️ 상점 모달의 탭으로 통합
   }
   function renderWallet(body) {
@@ -7051,20 +7113,22 @@
 
   function renderExchange(body) {
     var isSupp = exKind === 'supporter';
+    var isSpecX = exKind === 'special';
     var isStd = exKind === 'standard';
-    var per = isSupp ? (CFG.gemPerSuppTicket || CFG.gemPerTicket) : CFG.gemPerTicket;
+    var per = isSpecX ? (CFG.gemPerSpecTicket || CFG.gemPerTicket) : (isSupp ? (CFG.gemPerSuppTicket || CFG.gemPerTicket) : CFG.gemPerTicket);
     var gems = state.gems || 0;
     var maxT = Math.floor(gems / per);
-    var cur = isSupp ? (state.suppTickets || 0) : (isStd ? (state.stdTickets || 0) : state.tickets);
+    var cur = isSpecX ? (state.specialTickets || 0) : (isSupp ? (state.suppTickets || 0) : (isStd ? (state.stdTickets || 0) : state.tickets));
     var tenCost = per * CFG.costTen;
-    var tkIco = isSupp ? SUPP_ICON : (isStd ? STD_ICON : PICK_ICON);
-    var nm = isSupp ? '파트너' : (isStd ? '상시' : '픽업');
+    var tkIco = isSpecX ? SPEC_TICKET_ICON : (isSupp ? SUPP_ICON : (isStd ? STD_ICON : PICK_ICON));
+    var nm = isSpecX ? '스페셜' : (isSupp ? '파트너' : (isStd ? '상시' : '픽업'));
     body.innerHTML =
       '<div class="ex-box">' +
         '<div class="ex-kinds">' +
-          '<button class="ex-kind' + (!isStd && !isSupp ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
+          '<button class="ex-kind' + (!isStd && !isSupp && !isSpecX ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
           '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">' + STD_ICON + ' 상시 티켓 교환</button>' +
           '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 파트너 티켓 교환</button>' +
+          '<button class="ex-kind spec' + (isSpecX ? ' is-on' : '') + '" data-exkind="special" type="button">' + SPEC_TICKET_ICON + ' 스페셜 티켓 교환</button>' +
         '</div>' +
         '<div class="ex-top">' +
           '<div class="ex-cur"><i>' + tkIco + ' 보유 ' + nm + ' 티켓</i><b>' + fmt(cur) + '</b></div>' +
@@ -7078,7 +7142,9 @@
           '<button class="ex-opt wide" data-ex="max" type="button"' + (maxT < 1 ? ' disabled' : '') + '><b>최대 교환</b><span>보유 은하옥으로 ' + tkIco + ' ' + fmt(maxT) + '장 · <i class="jade" aria-hidden="true"></i> ' + fmt(maxT * per) + '</span></button>' +
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
-        '<p class="ex-note">' + (isSupp
+        '<p class="ex-note">' + (isSpecX
+          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — 별 등급 ★1~★5 · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
+          : isSupp
           ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
           : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
         '</p>' +
@@ -7086,7 +7152,7 @@
     $$('[data-exkind]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var t = b.dataset.exkind;
-        exKind = (t === 'standard' || t === 'supporter') ? t : 'pickup';
+        exKind = (t === 'standard' || t === 'supporter' || t === 'special') ? t : 'pickup';
         refreshModal();
       });
     });
@@ -7096,13 +7162,13 @@
         var msg = $('#exMsg', body);
         if (!n || n < 1) { msg.textContent = '은하옥이 부족해요.'; return; }
         var kind = exKind;
-        var r = E.exchange(state, n, kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supporter' : 'pickup'));
+        var r = E.exchange(state, n, kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supporter' : (kind === 'special' ? 'special' : 'pickup')));
         if (r.error) { msg.textContent = '은하옥이 부족합니다. (티켓 1장 = 은하옥 ' + fmt(per) + ')'; return; }
         saveState();
         renderStatus();
-        var kindKey = kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supp_ticket' : 'pickup');
+        var kindKey = kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supp_ticket' : (kind === 'special' ? 'spec_ticket' : 'pickup'));
         logActivity('exchange', '🎫 ' + ticketKindName(kindKey) + ' 티켓 ' + fmt(n) + '장 교환 (은하옥 -' + fmt(n * per) + ')',
-          { tickets: kindKey === 'pickup' ? n : 0, stdTickets: kindKey === 'standard' ? n : 0, suppTickets: kindKey === 'supp_ticket' ? n : 0, spent: n * per, kind: kindKey });
+          { tickets: kindKey === 'pickup' ? n : 0, stdTickets: kindKey === 'standard' ? n : 0, suppTickets: kindKey === 'supp_ticket' ? n : 0, specialTickets: kindKey === 'spec_ticket' ? n : 0, spent: n * per, kind: kindKey });
         toast('은하옥 ' + fmt(n * per) + ' → ' + ticketKindName(kindKey) + ' 티켓 ' + fmt(n) + '장 교환 완료!', 'gold');
         refreshModal();
       });
@@ -7119,8 +7185,8 @@
   /* SSS+ 는 한 단계 더 벌어지는 '신화 보정'을 더해, 픽뚫(×0.88)이어도 SSS·SS·S 보다 확실히 강합니다 */
   var TOP_GRADE_BONUS = { hp: 96, atk: 20, def: 10 };
   function gradeBaseStats(grade) {
-    var gi = Math.max(0, ORDER.indexOf(grade));
-    var top = (grade === 'SSS+');
+    var gi = Math.max(0, rank(grade));
+    var top = (grade === 'SSS+' || rank(grade) >= rank('SSS+'));
     return {
       hp: Math.round(92 + gi * 30 + (top ? TOP_GRADE_BONUS.hp : 0)),
       atk: Math.round(15 + gi * 6 + (top ? TOP_GRADE_BONUS.atk : 0)),
@@ -7240,7 +7306,7 @@
     function q(sel) { return body ? body.querySelector(sel) : null; }
     function qa(sel) { return body ? Array.prototype.slice.call(body.querySelectorAll(sel)) : []; }
 
-    function gradeIdx(g) { var i = ORDER.indexOf(g); return i < 0 ? 0 : i; }
+    function gradeIdx(g) { var i = rank(g); return i < 0 ? 0 : i; }
 
   /** 카드 등급 + 보유 중복 수(레벨) + ⚡ 강화 레벨 + SSS+ 배너 역할 → HP · 공격력 · 방어력
      *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
@@ -8492,8 +8558,9 @@
       var tickets = Math.max(0, Math.floor(Number(rec.tickets) || 0));
       var stdTickets = Math.max(0, Math.floor(Number(rec.stdTickets) || 0));
       var suppTickets = Math.max(0, Math.floor(Number(rec.suppTickets) || 0));
+      var specialTickets = Math.max(0, Math.floor(Number(rec.specialTickets) || 0));
       var gems = Math.max(0, Math.floor(Number(rec.gems) || 0));
-      if (!tickets && !stdTickets && !suppTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
+      if (!tickets && !stdTickets && !suppTickets && !specialTickets && !gems) throw '이 코드에는 충전할 보상이 없어요.';
       var now = Date.now();
       /* 서버에 '내가 받았다'를 먼저 남겨 두 기기 동시 사용을 막습니다 (실패해도 오프라인 관용) */
       var markUsed = fromDb ? (function () {
@@ -8505,14 +8572,15 @@
       state.tickets = (state.tickets || 0) + tickets;
       state.stdTickets = (state.stdTickets || 0) + stdTickets;
       state.suppTickets = (state.suppTickets || 0) + suppTickets;
+      state.specialTickets = (state.specialTickets || 0) + specialTickets;
       state.gems = (state.gems || 0) + gems;
       if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object') state.redeemedCodes = {};
-      state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems };
+      state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
-      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '파트너 +' + suppTickets : '') + ' · 은하옥 +' + gems,
-        { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' });
-      return { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, label: rec.label || '' };
+      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '파트너 +' + suppTickets : '') + (specialTickets ? ' · 스페셜 +' + specialTickets : '') + ' · 은하옥 +' + gems,
+        { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems, label: rec.label || '' });
+      return { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems, label: rec.label || '' };
       });
     });
   }
@@ -8642,6 +8710,7 @@
         '<label>' + ico('ticket') + ' 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>' + ico('galaxy') + ' 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>' + SUPP_ICON + ' 파트너 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
+        '<label>' + SPEC_TICKET_ICON + ' 스페셜 티켓 <input id="genSpecTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
         '<label><i class="jade" aria-hidden="true"></i> 은하옥 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
         '<label class="code-exp-f">' + ico('hourglass') + ' 유효기간 <input id="genExpires" type="datetime-local" /><small>비우면 무기한</small></label>' +
         '<button class="solid-btn" id="genBtn" type="submit">+ 새 코드 생성</button>' +
@@ -8657,10 +8726,11 @@
       var tickets = Math.floor(Number($('#genTickets', body).value));
       var stdTickets = Math.floor(Number(($('#genStdTickets', body) || {}).value || 0));
       var suppTickets = Math.floor(Number(($('#genSuppTickets', body) || {}).value || 0));
+      var specialTickets = Math.floor(Number(($('#genSpecTickets', body) || {}).value || 0));
       var gems = Math.floor(Number($('#genGems', body).value));
       var msg = $('#codeMsg', body), btn = $('#genBtn', body);
       msg.textContent = '';
-      if (!(tickets >= 0) || !(stdTickets >= 0) || !(suppTickets >= 0) || !(gems >= 0) || (tickets + stdTickets + suppTickets + gems <= 0)) { msg.textContent = '픽업 티켓 · 상시 티켓 · 은하옥을 0 이상으로 입력해 주세요. (셋 다 0은 안 돼요)'; return; }
+      if (!(tickets >= 0) || !(stdTickets >= 0) || !(suppTickets >= 0) || !(specialTickets >= 0) || !(gems >= 0) || (tickets + stdTickets + suppTickets + specialTickets + gems <= 0)) { msg.textContent = '티켓 · 은하옥을 0 이상으로 입력해 주세요. (모두 0은 안 돼요)'; return; }
       if (tickets > 100000 || stdTickets > 100000 || gems > 1000000) { msg.textContent = '한 번에 너무 큰 값이에요. (티켓 각 100,000 / 은하옥 1,000,000 이하)'; return; }
       btn.disabled = true;
       var code = genCodeStr();
@@ -8670,7 +8740,7 @@
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
           var expRaw = ($('#genExpires', body) || {}).value || '';
           var expTs = expRaw ? parseLocalDateTime(expRaw) : 0;
-      var rec = { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
+      var rec = { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems, createdBy: auth.user.id, created: Date.now(), active: true };
       if (expTs && isFinite(expTs)) rec.expiresAt = expTs;
           return FB.saveCode(code, rec).then(function () {
             codesCache = null;
@@ -8722,9 +8792,9 @@
    *  · target: 'all'(전체 유저) | '@아이디'(특정 유저) · rewards 전부 0 이면 일반 메시지 우편
    *  · 유저 상태: state.readMails[id] · state.claimedMails[id] · state.seenMailNotifs[id]
    * ================================================================== */
-  var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'gems', 'stamina'];
-  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, gems: '<i class="jade" aria-hidden="true"></i>', stamina: ico('stamina') };
-  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', gems: '은하옥', stamina: '번개 에너지' };
+  var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'specialTickets', 'gems', 'stamina'];
+  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, specialTickets: SPEC_TICKET_ICON, gems: '<i class="jade" aria-hidden="true"></i>', stamina: ico('stamina') };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', specialTickets: '스페셜 티켓', gems: '은하옥', stamina: '번개 에너지' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
@@ -8735,7 +8805,7 @@
     src: null,           // SSE EventSource
     pollTimer: null
   };
-  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, stamina: 0, msg: '', msgKind: '', busy: false };
+  var mailCompose = { target: 'all', to: '', title: '', body: '', tickets: 0, stdTickets: 0, suppTickets: 0, specialTickets: 0, gems: 0, stamina: 0, msg: '', msgKind: '', busy: false };
 
   function ensureMailState() {
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
@@ -9115,7 +9185,7 @@
     updateMailBadge();
     if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
     logActivity('mailClaim', '📬 우편 선물 수령 · ' + m.title + ' · ' + mailGiftText(m.rewards),
-      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, suppTickets: m.rewards.suppTickets || 0, gems: m.rewards.gems || 0, stamina: m.rewards.stamina || 0 });
+      { mailId: m.id, tickets: m.rewards.tickets || 0, stdTickets: m.rewards.stdTickets || 0, suppTickets: m.rewards.suppTickets || 0, specialTickets: m.rewards.specialTickets || 0, gems: m.rewards.gems || 0, stamina: m.rewards.stamina || 0 });
     toast('🎁 선물을 받았어요 · ' + mailGiftText(m.rewards), 'gold');
     refreshMailbox();
     return true;
@@ -9195,6 +9265,7 @@
           '<label>' + ico('ticket') + ' 픽업 티켓<input id="mfTickets" type="number" min="0" max="99999" value="' + (mailCompose.tickets || 0) + '" /></label>' +
           '<label>' + ico('galaxy') + ' 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
           '<label>' + SUPP_ICON + ' 파트너 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
+          '<label>' + SPEC_TICKET_ICON + ' 스페셜 티켓<input id="mfSpecTickets" type="number" min="0" max="99999" value="' + (mailCompose.specialTickets || 0) + '" /></label>' +
           '<label><i class="jade" aria-hidden="true"></i> 은하옥<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
           '<label>' + ico('stamina') + ' 번개 에너지<input id="mfStamina" type="number" min="0" max="300" value="' + (mailCompose.stamina || 0) + '" title="최대 300/100 까지 초과 적립됩니다" /></label>' +
         '</div>' +
@@ -9252,6 +9323,7 @@
     mailCompose.tickets = n('#mfTickets');
     mailCompose.stdTickets = n('#mfStd');
     mailCompose.suppTickets = n('#mfSupp');
+    mailCompose.specialTickets = n('#mfSpecTickets');
     mailCompose.gems = n('#mfGems');
     mailCompose.stamina = Math.min(STAMINA_CAP, n('#mfStamina'));
   }
@@ -9337,7 +9409,7 @@
       targetId: targetId || '',
       title: mailCompose.title.slice(0, 60),
       body: mailCompose.body.slice(0, 800),
-      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, gems: mailCompose.gems, stamina: mailCompose.stamina }
+      rewards: { tickets: mailCompose.tickets, stdTickets: mailCompose.stdTickets, suppTickets: mailCompose.suppTickets, specialTickets: mailCompose.specialTickets, gems: mailCompose.gems, stamina: mailCompose.stamina }
     };
     FB.saveMail(id, rec).then(function () {
       mailCompose.busy = false;
@@ -9351,6 +9423,7 @@
       mailCompose.tickets = 0;
       mailCompose.stdTickets = 0;
       mailCompose.suppTickets = 0;
+      mailCompose.specialTickets = 0;
       mailCompose.gems = 0;
       mailCompose.stamina = 0;
       logActivity('mailSend', '✉️ 우편 발송 · ' + (target === 'all' ? '📢 전체 유저' : target) + ' · ' + rec.title +
@@ -10011,7 +10084,22 @@
       list.push(card);
       CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, position: card.position || null, stats: normStats(card.stats) };
     });
-    Object.keys(CARD_DEFAULTS).forEach(function (id) { if (CARD_DEFAULTS[id].custom && !customCards[id]) delete CARD_DEFAULTS[id]; });
+    /* 🌟 Special Warp 캐릭터 — 별 등급 카드로 카드 풀에 합칩니다 (도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑 공용) */
+    if (window.SpecialEngine) {
+      window.SpecialEngine.characters().forEach(function (sp) {
+        if (!sp || !sp.id) return;
+        list.push(sp);
+        CARD_DEFAULTS[sp.id] = {
+          grade: sp.grade, name: sp.name, title: sp.title, featured: false, img: sp.img,
+          mediaType: sp.mediaType, fit: sp.fit, special: true, offBanner: false,
+          position: sp.position || null, stats: normStats(sp.stats)
+        };
+      });
+    }
+    Object.keys(CARD_DEFAULTS).forEach(function (id) {
+      if (CARD_DEFAULTS[id].custom && !customCards[id]) delete CARD_DEFAULTS[id];
+      if (CARD_DEFAULTS[id].special && !(window.SpecialEngine && window.SpecialEngine.charById(id))) delete CARD_DEFAULTS[id];
+    });
     var pool = E.POOL;
     pool.length = 0;
     Array.prototype.push.apply(pool, list);
@@ -10020,6 +10108,7 @@
     E.POOL.forEach(function (c) {
       var d = CARD_DEFAULTS[c.id];
       if (!d) return;
+      if (d.special) return;   // 🌟 스페셜 카드는 전용 관리(👑 편집 → 스페셜)에서만 바꿉니다
       var o = cardOverrides[c.id];
       if (o && typeof o === 'object' && !Array.isArray(o)) {
         c.deleted = (o.deleted === true);
@@ -10178,7 +10267,7 @@
   var EMBER_PER_GRADE = { 'E': 10, 'D': 10, 'C': 10, 'B': 10, 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
   var SHOP_LIMIT = 7;                       // 주기당 티켓 교환 최대 (각각)
   var SHOP_CYCLE_MS = 15 * 24 * 60 * 60 * 1000;   // 15일 리셋
-  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90 };  // 1장당 별빛 잔광
+  var SHOP_PRICE = { pickup: 90, standard: 70, supporter: 90, spec: 90 };  // 1장당 별빛 잔광
   /* SVG 아이콘 (이모지 대체) */
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
@@ -10188,12 +10277,24 @@
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
   /* 🌠 파트너(광휘) 티켓 — 파트너 뽑기 재화 */
   var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
+  var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';
   function suppTicketHtml() { return SUPP_ICON; }
   var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (무제한 · 15일 리셋 없음)
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🌟 Special Warp · 스페셜 파트너 — ★1~★5 별 등급 · 100뽑 확률 UP · 스페셜 티켓',
+      items: [
+        { title: '🌟 도약 화면 왼쪽에 Special Warp · 스페셜 파트너 칸', text: '파트너 복각 아래에 두 칸이 새로 생겼어요 · 관리자가 스페셜 캐릭터나 스페셜 파트너를 1명 이상 추가하면 그 즉시 잠금이 풀리고, 아무도 없을 때는 준비 중으로 표시됩니다' },
+        { title: '★★★★★ 별 등급 — 5성이 최고', text: '이 두 배너는 기존 E~SSS+ 대신 별 등급 ★1~★5를 씁니다 · ★5가 최고 등급이고, 뽑기 결과 · 도감 · 자랑 피드 · 전투 스탯과 스킬까지 별 등급 그대로 이어져요 · ★5가 나오면 무지개 별빛 클라이맥스 연출이 터집니다' },
+        { title: '⏳ 100뽑부터 확률 UP · 120뽑 확정', text: '일반 뽑기(74뽑 UP)와 다르게 100뽑째부터 ★5 확률이 크게 올라가고 120뽑째에는 무조건 ★5가 나와요 · ★5 등장 시 50% 확률로 픽업, 픽뚫이면 다음 ★5는 100% 픽업(확천)입니다 · 스택과 기록은 일반 · 파트너 뽑기와 완전히 따로 쌓입니다' },
+        { title: '🎫 전용 스페셜 티켓', text: '스페셜 티켓이 새로 생겼어요 · 상단 재화와 도약 화면에 표시되고, 별빛 잔광 상점 · 찬란한 별빛 상점 · 은하옥 교환 · 무료 충전 · 충전 코드 · 우편 선물로 얻을 수 있습니다 · 일반 · 파트너 티켓과는 절대 섞이지 않아요' },
+        { title: '👑 편집 → 🌟 스페셜 관리', text: '관리자 편집에 스페셜 탭이 생겼어요 · 캐릭터 · 파트너를 사진이나 동영상, 이름, 설명, 별 등급(★1~★5), 포지션 · 스탯 · 스킬로 추가 · 수정 · 삭제하고, 현재 픽업 지정과 픽뚫 풀 포함 여부, 뽑기 등장 ON/OFF, 배너 종료 시간을 한 화면에서 관리합니다' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: ico('stamina') + ' 번개 에너지 — 카드 배틀 횟수 제한 · 10분마다 1 자동 충전 · 난이도 선택 카드 개편',
       items: [
         { title: ico('stamina') + ' 번개 에너지가 생겼어요 (자동 충전 최대 100 · 보상 최대 300)', text: '카드 배틀을 시작할 때마다 번개 에너지를 씁니다 · 자동 충전 상한은 100이고 화면에는 현재/100 으로 표시돼요 · 업적·출석·패스·상점·우편 같은 보상으로 받으면 100을 넘겨도 그대로 쌓여 123/100 처럼 보이고, 최대 300까지만 적립됩니다 · 상단 재화, 홈 로비, 돈 벌기와 카드 배틀 화면에서 보유량과 다음 충전까지 남은 시간을 볼 수 있어요' },
@@ -10316,7 +10417,7 @@
         { title: ico('brightstar') + ' 찬란한 별빛 1,600개 → 상시(픽뚫) SSS+ 직접 선택', text: '상점 교환 → ' + ico('brightstar') + ' 찬란한 별빛 탭에 <b>픽뚫 SSS+ 캐릭터 선택 교환</b> 코너가 추가됐어요 · 기존 <b>20개 = 티켓 1장(무제한)</b>과 함께, <b>1,600개</b>로 원하는 <b>상시(픽뚫) SSS+ 1명을 직접 골라</b> 즉시 보유 카드로 지급(서버 저장) · 이미 보유 중이면 <b>중복 1장</b>이 되어 ' + ico('bolt') + ' 강화 재료로 쓸 수 있어요' },
         { title: ico('sparkle') + ' 별빛 잔광 상점 확장 — ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 카드 상자 · ' + ico('sparkle') + ' 별빛', text: '티켓(15일 리셋 각 7장) 외에 잔광으로 살 수 있는 아이템이 늘었어요 · <b>' + ico('potion') + ' 하급/중급/상급 레벨업 물약</b>(카드 경험치 +100 / +400 / +1,400) · <b>' + ico('dice') + ' 랜덤 카드 상자</b>(A급 이상 45% · SSS+ 0.5%) · <b>' + ico('sparkle') + ' 찬란한 별빛 5개</b> 교환 · 구매한 물약은 인벤토리(state.items)에 쌓이고 바로 저장됩니다' },
         { title: ico('fire') + ' 오늘의 특가 — 매일 바뀌는 랜덤 할인', text: '상점의 ' + ico('sparkle') + ' 별빛 잔광 탭 맨 위에 <b>오늘의 특가</b> 코너가 생겼어요 · 매일 <b>KST 날짜 시드</b>로 상점 아이템 중 <b>1~2종</b>이 <b>20~50%</b> 랜덤 할인(같은 날 모두에게 동일) · 1종당 <b>하루 2개 한도</b>, <b>남은 시간 카운트다운</b>과 원가 취소선 표시 · 자정이 지나면 새 특가로 교체됩니다' },
-        { title: ico('growth') + ' 카드 레벨업 — Lv.1 ~ Lv.80', text: '카드마다 <b>' + ico('growth') + ' 레벨</b>이 생겼어요 · <b>' + ico('bolt') + ' 강화·분해</b> 창의 <b>' + ico('growth') + ' 레벨업</b> 탭이나 <b>카드 상세</b>에서 물약을 써서 경험치를 채우면 레벨이 오르고, <b>레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 올라갑니다 · 레벨은 <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>·고유 스킬·파트너와 <b>함께 합산</b>되어 카드 배틀 · 4인 파티 · 친구 1:1 대전 스탯에 그대로 반영되고, 카드 UI에 <b>Lv.N</b> 배지로 표시됩니다 · 레벨업 탭에서 <b>' + ico('bolt') + ' 전부 사용</b>으로 한 번에 올릴 수도 있어요' },
+        { title: ico('growth') + ' 카드 레벨업 — Lv.1 ~ Lv.60', text: '카드마다 <b>' + ico('growth') + ' 레벨</b>이 생겼어요 · <b>' + ico('bolt') + ' 강화·분해</b> 창의 <b>' + ico('growth') + ' 레벨업</b> 탭이나 <b>카드 상세</b>에서 물약을 써서 경험치를 채우면 레벨이 오르고, <b>레벨 1당 HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 올라갑니다 · 레벨은 <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>·고유 스킬·파트너와 <b>함께 합산</b>되어 카드 배틀 · 4인 파티 · 친구 1:1 대전 스탯에 그대로 반영되고, 카드 UI에 <b>Lv.N</b> 배지로 표시됩니다 · 레벨업 탭에서 <b>' + ico('bolt') + ' 전부 사용</b>으로 한 번에 올릴 수도 있어요' },
         { title: ico('sparkle') + ' 뽑기 결과 전용 무대 배경', text: '1장씩 공개되는 화면에는 <b>등급빛으로 은은하게 물드는 성운·별빛 무대</b>, 10장 전체 요약 화면에는 <b>은하수 빛줄기와 별빛 프레임</b>을 넣었어요 · 무거운 blur 없이 그라데이션과 transform/opacity만 사용해 휴대폰에서도 가볍습니다' },
         { title: ico('warn') + ' 카드 배틀 화면이 흐려지며 터치가 안 되던 버그 수정', text: '전투 결과 오버레이(.tb-over)가 <b>숨김 상태에서도 화면 전체를 덮고</b> 있었어요 — 그래서 배틀 화면이 어둡게 깔리고 <b>공격 · 막기 · 스킬 버튼이 눌리지 않았습니다</b> · 숨김일 때 확실히 display:none 처리해 <b>배틀 버튼이 즉시 터치</b>되도록 고쳤고, 모바일 터치(has_touch) 환경에서 실제 클릭으로 검증했습니다' },
         { title: ico('graduation') + ' 가이드도 홈 로비 → 도약 흐름으로', text: '가이드 투어가 <b>' + ico('home') + ' 홈 로비 소개(도약·출석·도감·상점·커뮤니티)</b> → <b>' + ico('warp') + ' 도약 화면(WARP·카드 공개·재화·돈 벌기)</b> 순서로 자연스럽게 이어지도록 다시 썼어요 · 마지막에는 그대로 ' + ico('galaxy') + ' 상시 10연차로 안내합니다' },
@@ -10613,6 +10714,10 @@
       if (E.setRerunList) E.setRerunList(rerunIds, rerunTarget);
       else if (E.setRerun) E.setRerun(rerunTarget);
       supporterPickupId = (cfg && typeof cfg.supporterPickupId === 'string' && cfg.supporterPickupId) ? cfg.supporterPickupId : null;
+      /* 🌟 스페셜 픽업 지정 */
+      specialPickupId = (cfg && typeof cfg.specialPickupId === 'string' && cfg.specialPickupId) ? cfg.specialPickupId : null;
+      specialPartnerPickupId = (cfg && typeof cfg.specialPartnerPickupId === 'string' && cfg.specialPartnerPickupId) ? cfg.specialPartnerPickupId : null;
+      if (SPE) { SPE.setCharPickup(specialPickupId); SPE.setPartnerPickup(specialPartnerPickupId); }
       if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
       /* ♻️ 파트너 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
       var srrRaw = cfg ? cfg.supporterRerunIds : null;
@@ -10681,6 +10786,7 @@
     var tabs = [
       ['cards', ico('crown'), '카드 편집'],
       ['supporters', ico('warp'), '파트너'],
+      ['special', ico('brightstar'), '스페셜'],
       ['pickup', ico('pickup'), '픽업 · 복각 · 종료'],
       ['battlepass', ico('pass'), '배틀패스'],
       ['add', ico('plus'), '새 카드 추가'],
@@ -10717,6 +10823,7 @@
     var box = $('#adminTabBody', body);
     if (adminTab === 'codes') renderCodes(box);
     else if (adminTab === 'supporters') renderSupportersTab(box);
+    else if (adminTab === 'special') renderSpecialTab(box);
     else if (adminTab === 'pickup') renderPickupTab(box);
     else if (adminTab === 'battlepass') renderBpAdminTab(box);
     else if (adminTab === 'add') renderAddCardTab(box);
@@ -12089,14 +12196,18 @@
     if (tabSup) tabSup.addEventListener('click', function () { setBanner('supporter'); });
     var tabSupR = $('#tabSuppRerun');
     if (tabSupR) tabSupR.addEventListener('click', function () { setBanner('supprerun'); });
+    var tabSpec = $('#tabSpecial');
+    if (tabSpec) tabSpec.addEventListener('click', function () { setBanner('special'); });
+    var tabSpecP = $('#tabSpecialPartner');
+    if (tabSpecP) tabSpecP.addEventListener('click', function () { setBanner('specialpartner'); });
     $('#btnCharge').addEventListener('click', function () {
       if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
       E.freeCharge(state);
       saveState();
       renderStatus();
-      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · ' + '파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
-        { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
-      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
+      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
+        { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), specialTickets: (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
+      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -12134,6 +12245,8 @@
     if (pillS) pillS.addEventListener('click', function () { openWallet('exchange', 'standard'); });
     var pillSup = $('#pillSuppTickets');
     if (pillSup) pillSup.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
+    var pillSpec = $('#pillSpecTickets');
+    if (pillSpec) pillSpec.addEventListener('click', function () { openWallet('exchange', 'special'); });
     var pillG = $('#pillGems');
     if (pillG) pillG.addEventListener('click', function () { openWallet('exchange', exKind); });
     var pillSt = $('#pillStamina');
@@ -13649,7 +13762,7 @@
       screen: 'home',
       sel: '#btnEnhance',
       title: ico('book') + ' 도감 · ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업',
-      html: '카드를 모았으면 여기서 키워요 — <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>와 <b>' + ico('growth') + ' 카드 레벨(Lv.1~Lv.80)</b>이 함께 쌓입니다.<br>' +
+      html: '카드를 모았으면 여기서 키워요 — <b>' + ico('bolt') + ' 중복 강화(+0~+10)</b>와 <b>' + ico('growth') + ' 카드 레벨(Lv.1~Lv.60)</b>이 함께 쌓입니다.<br>' +
             '<b>' + ico('potion') + ' 레벨업 물약</b>은 <b>' + ico('shop') + ' 상점 → ' + ico('sparkle') + ' 별빛 잔광</b>에서 사서 <b>' + ico('growth') + ' 레벨업</b> 탭에서 사용! 레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b>가 배틀·파티·친구 대전에 그대로 반영돼요.'
     },
     {
@@ -13978,6 +14091,743 @@
     });
   }
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🌟 Special Warp & 스페셜 파트너 (별 등급 ★1 ~ ★5) — 화면 · 뽑기 · 관리자
+   * ------------------------------------------------------------------
+   *  · 왼쪽 WARP 레일: #tabSpecial(Special Warp) · #tabSpecialPartner(스페셜 파트너)
+   *  · 일반/파트너(SSS+)와 완전히 분리: 전용 티켓(state.specialTickets) ·
+   *    전용 스택(state.specialPity / state.spPartnerPity) · 전용 기록
+   *  · 100뽑째부터 확률 UP(소프트 피티) → 120뽑 확정 · ★5 50:50 픽업/픽뚫
+   *  · 스페셜 캐릭터는 실제 카드로 지급 → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑
+   *  · 스페셜 파트너는 광추처럼 카드에 장착 (HP · 공격 · 방어 보너스)
+   * ================================================================== */
+  var SPE = window.SpecialEngine;
+  var SPEC_ICON = '<i class="spect" aria-hidden="true"></i>';
+  var specPulling = false;
+  var specialCharsMap = {};
+  var specialPartnersMap = {};
+  var specialPickupId = null;
+  var specialPartnerPickupId = null;
+  var specialCharsSource = null;
+  var specialPartnersSource = null;
+  var SPEC_EMBER = { 5: 100, 4: 50, 3: 30, 2: 15, 1: 10 };
+  var SPEC_STAR = { 5: 40, 4: 16, 3: 8, 2: 0, 1: 0 };
+
+  function specKindOf(b) { return b === 'specialpartner' ? 'partner' : 'character'; }
+  function isSpecialBanner(b) { return b === 'special' || b === 'specialpartner'; }
+  function specHard() { return (SPE && SPE.CONFIG ? SPE.CONFIG.hardPity : 120); }
+  function specOpen(kind) { return kind === 'partner' ? !!(SPE && SPE.partnersOpen()) : !!(SPE && SPE.charactersOpen()); }
+  function specRateTxt(r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; }
+  function specStarsHtml(n, cls) {
+    var out = '';
+    for (var i = 1; i <= 5; i++) out += '<i' + (i <= n ? '' : ' class="off"') + '>★</i>';
+    return '<span class="spec-stars' + (cls ? ' ' + cls : '') + '" aria-label="별 ' + n + '개">' + out + '</span>';
+  }
+
+  /* ── 데이터 (/gacha/specialCharacters · /gacha/specialPartners) ───────── */
+  function applySpecialChars(map) {
+    specialCharsMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    if (SPE) {
+      SPE.setCharacters(specialCharsMap);
+      SPE.setCharPickup(specialPickupId);
+    }
+    refreshPool();     // 스페셜 캐릭터를 카드 풀(=도감·파티·배틀)에 합칩니다
+    renderBanner();
+    renderStatus();
+    if (currentModal && currentModal.id === 'admin' && adminTab === 'special') refreshAdminKeepScroll();
+  }
+  function applySpecialPartners(map) {
+    specialPartnersMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    if (SPE) {
+      SPE.setPartners(specialPartnersMap);
+      SPE.setPartnerPickup(specialPartnerPickupId);
+    }
+    renderBanner();
+    renderStatus();
+    if (currentModal && currentModal.id === 'admin' && adminTab === 'special') refreshAdminKeepScroll();
+  }
+  function loadSpecial() {
+    return Promise.all([
+      FB.get('/specialCharacters').then(function (d) { applySpecialChars(d || {}); return d; }, function () { return null; }),
+      FB.get('/specialPartners').then(function (d) { applySpecialPartners(d || {}); return d; }, function () { return null; })
+    ]);
+  }
+  function subscribeSpecial() {
+    if (!window.EventSource) return;
+    if (!specialCharsSource) {
+      try {
+        specialCharsSource = new EventSource(FB.BASE + '/specialCharacters.json');
+        var onC = function (ev) { streamApply(specialCharsMap, ev, function (next) { applySpecialChars(next); }); };
+        specialCharsSource.addEventListener('put', onC);
+        specialCharsSource.addEventListener('patch', onC);
+      } catch (e) { specialCharsSource = null; }
+    }
+    if (!specialPartnersSource) {
+      try {
+        specialPartnersSource = new EventSource(FB.BASE + '/specialPartners.json');
+        var onP = function (ev) { streamApply(specialPartnersMap, ev, function (next) { applySpecialPartners(next); }); };
+        specialPartnersSource.addEventListener('put', onP);
+        specialPartnersSource.addEventListener('patch', onP);
+      } catch (e) { specialPartnersSource = null; }
+    }
+  }
+
+  /* ── 스페셜 파트너 아트 (광추 스타일 · 별 등급) ─────────────────────────── */
+  function specArtHtml(p, cls) {
+    var grade = (p && p.grade) || '★1';
+    var meta = META[grade] || META['★1'] || { color: '#ffd166' };
+    var body = (p && p.img)
+      ? '<img class="sa-img" src="' + esc(p.img) + '" alt="' + esc((p.name || '') + ' 일러스트') + '" />'
+      : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">' + ico('warp') + '</b>';
+    return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
+      '<span class="sa-grade">' + esc(grade) + '</span></div>';
+  }
+  function specTargetLabel(p) {
+    if (!p) return '';
+    if (!p.targetCardId) return '전체 공용';
+    var c = E.BY_ID[p.targetCardId];
+    return (c ? c.name : p.targetCardId) + ' 전용';
+  }
+
+  /* ── 배너 무대 ────────────────────────────────────────────────────────── */
+  function renderSpecialBanner(isPartner) {
+    var stageEl = $('#heroStage');
+    if (stageEl) {
+      stageEl.classList.add('is-special-mode');
+      stageEl.classList.remove('is-partner-mode');
+    }
+    var hero = $('#heroArt');
+    var eyebrow = document.querySelector('.hero .eyebrow');
+    var factsEl = $('#heroFacts');
+    var titleEl = $('#bannerTitle');
+    var open = specOpen(isPartner ? 'partner' : 'character');
+    var pick = open ? (isPartner ? SPE.partnerPickup() : SPE.charPickup()) : null;
+
+    if (eyebrow) {
+      eyebrow.innerHTML = '<span class="pulse-dot"></span> ' +
+        (isPartner ? 'SPECIAL PARTNER · 스페셜 파트너' : 'SPECIAL WARP · 스페셜');
+    }
+    if (!open || !pick) {
+      titleEl.textContent = isPartner ? '스페셜 파트너' : 'Special Warp';
+      titleEl.classList.remove('long');
+      $('#bannerSub').textContent = isPartner ? '스페셜 파트너 준비 중' : '스페셜 캐릭터 준비 중';
+      $('#bannerNote').innerHTML = ico('lock') + ' 관리자가 ' + esc(isPartner ? '스페셜 파트너' : '스페셜 캐릭터') +
+        '를 1명 이상 추가하면 이 칸이 자동으로 열립니다. (' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜)';
+      if (factsEl) factsEl.innerHTML =
+        '<li><b>★5</b><span>최고 등급</span></li>' +
+        '<li><b>100</b><span>뽑부터 확률 UP</span></li>' +
+        '<li><b>0</b><span>등록된 ' + (isPartner ? '파트너' : '캐릭터') + '</span></li>';
+      if (hero) hero.innerHTML = '<div class="spec-lock">' + ico('lock') + '<b>COMING SOON</b>' +
+        '<small>' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜에서 추가하면 바로 열립니다</small></div>';
+      renderBannerTimer();
+      return;
+    }
+
+    titleEl.textContent = pick.name;
+    titleEl.classList.toggle('long', String(pick.name).length > 8);
+    var sub = isPartner ? (pick.sub || specTargetLabel(pick)) : (pick.title || '');
+    $('#bannerSub').textContent = sub ? (sub + ' — ' + pick.grade + (isPartner ? ' PARTNER' : ' SPECIAL')) : (pick.grade + ' SPECIAL');
+    var line = [];
+    if (isPartner) {
+      var b = pick.bonus || {};
+      if (b.hp) line.push('HP +' + fmt(b.hp));
+      if (b.atk) line.push('공격 +' + fmt(b.atk));
+      if (b.def) line.push('방어 +' + fmt(b.def));
+    } else {
+      var st = pick.stats || {};
+      if (st.hp) line.push('HP ' + fmt(st.hp));
+      if (st.atk) line.push('공격 ' + fmt(st.atk));
+      if (st.def) line.push('방어 ' + fmt(st.def));
+    }
+    $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
+      (line.length ? esc(line.join(' · ')) + ' — ' : '') +
+      (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
+      '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · ' +
+      '<b>100뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
+    if (factsEl) {
+      factsEl.innerHTML =
+        '<li><b>★5</b><span>최고 등급</span></li>' +
+        '<li><b>50<span>%</span></b><span>픽업 확률</span></li>' +
+        '<li><b>' + specHard() + '</b><span>뽑 확정</span></li>';
+    }
+    if (hero) {
+      hero.innerHTML = '';
+      var wrap = document.createElement('div');
+      wrap.className = 'spec-hero';
+      if (isPartner) {
+        wrap.innerHTML = specArtHtml(pick, 'sup-hero-art') +
+          '<b class="spec-ribbon">' + ico('warp') + ' 스페셜 파트너</b>';
+      } else {
+        wrap.appendChild(buildCard(pick, {}));
+        var rib = document.createElement('b');
+        rib.className = 'spec-ribbon';
+        niText(rib, ico('sparkle') + ' 픽업 스페셜');
+        wrap.appendChild(rib);
+      }
+      hero.appendChild(wrap);
+    }
+    var rp = $('#rerunPickRow');
+    if (rp) { rp.hidden = true; rp.innerHTML = ''; }
+    renderBannerTimer();
+  }
+
+  /** renderStatus 안에서 쓰는 안내 문구 */
+  function specHintText(lock, isPartner) {
+    if (lock) return isPartner ? '스페셜 파트너 등록 대기 중' : '스페셜 캐릭터 등록 대기 중';
+    var kind = isPartner ? 'partner' : 'character';
+    var pity = SPE.pityOf(state, kind);
+    var rate = SPE.rate5(pity);
+    return (SPE.guaranteedOf(state, kind) ? '✨ 확천 상태 · 다음 ★5 100% ' + (isPartner ? '픽업 파트너' : '픽업 캐릭터') + ' · ' : '') +
+      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · 100뽑부터 UP · ' + specHard() + '뽑 확정';
+  }
+
+  /* ── 뽑기 실행 (탭 정합 가드 — 다른 배너 티켓이 새지 않게) ─────────────── */
+  function doSpecialPull(n) {
+    if (specPulling) return;
+    var domNow = selectedBannerDom();
+    var banner = isSpecialBanner(domNow) ? domNow : (isSpecialBanner(curBanner) ? curBanner : null);
+    if (!banner) {                       // 화면에 보이는 탭이 스페셜이 아니면 원래 배너로
+      if (isPartnerBanner(domNow) || isPartnerBanner(curBanner)) doSupporterPull(n);
+      else doPull(n);
+      return;
+    }
+    var kind = specKindOf(banner);
+    if (!auth.user) { showGate(); return; }
+    if (!specOpen(kind)) {
+      toast(kind === 'partner' ? '아직 등록된 스페셜 파트너가 없어요. 관리자가 추가하면 열립니다.' : '아직 등록된 스페셜 캐릭터가 없어요. 관리자가 추가하면 열립니다.', 'warn');
+      renderBanner(); renderStatus();
+      return;
+    }
+    var count = (n >= 10) ? 10 : 1;
+    var cost = (count >= 10) ? SPE.CONFIG.costTen : SPE.CONFIG.costSingle;
+    var bal = Math.max(0, Number(state.specialTickets) || 0);
+    if (bal < cost) {
+      var shortfall = cost - bal;
+      var gemNeed = shortfall * (CFG.gemPerSpecTicket || CFG.gemPerTicket || 160);
+      if ((state.gems || 0) >= gemNeed) {
+        var ok = window.confirm('스페셜 티켓이 부족해요. (보유 ' + fmt(bal) + '장 / 필요 ' + cost + '장)\n\n' +
+          '부족한 ' + shortfall + '장을 은하옥 ' + fmt(gemNeed) + '개로 교환해서 바로 뽑기를 진행할까요?\n' +
+          '(보유 은하옥 ' + fmt(state.gems) + ' → ' + fmt(state.gems - gemNeed) + ')');
+        if (!ok) return;
+        var ex = E.exchange(state, shortfall, 'special');
+        if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
+        saveState();
+        renderStatus();
+      } else {
+        toast('스페셜 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요) · 상점에서 교환할 수 있어요', 'warn');
+        return;
+      }
+    }
+    specPulling = true;
+    var res = SPE.pullMany(state, count, null, kind, { ignoreCap: isOwner() });
+    if (res.error === 'SPECIAL_LOCKED' || res.error === 'SPECIAL_PARTNER_LOCKED') {
+      specPulling = false;
+      toast('아직 등록된 스페셜 ' + (kind === 'partner' ? '파트너' : '캐릭터') + '가 없어요.', 'warn');
+      renderBanner(); renderStatus();
+      return;
+    }
+    if (res.error === 'CARD_CAP') {
+      specPulling = false;
+      showCardCapModal();
+      return;
+    }
+    if (res.error || !res.results || !res.results.length) {
+      specPulling = false;
+      toast('뽑기를 진행할 수 없습니다.', 'warn');
+      return;
+    }
+    var emberGain = 0, starGain = 0;
+    res.results.forEach(function (r) {
+      emberGain += SPEC_EMBER[r.stars] || 10;
+      starGain += SPEC_STAR[r.stars] || 0;
+    });
+    state.embers = (state.embers || 0) + emberGain;
+    state.starlight = (state.starlight || 0) + starGain;
+    lastEmberGain = emberGain;
+    lastStarGain = starGain;
+    saveState();
+    renderStatus();
+    renderBanner();
+    var bestR = res.results.reduce(function (a, b) { return (b.stars > a.stars) ? b : a; }, res.results[0]);
+    logActivity('pull', (kind === 'partner' ? '🌟 스페셜 파트너 ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + bestR.grade + ' ' + bestR.name,
+      {
+        count: count, banner: banner,
+        cards: res.results.map(function (r) { return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew }; })
+      });
+    postSpecialBrag(res.results);
+    if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
+    bgmDuck.pull = true; syncMainBgm();
+    var hasFive = res.results.some(function (r) { return r.stars === 5; });
+    var reveal = res.results.map(function (r) {
+      if (r.kind !== 'partner') return r;
+      return {
+        kind: 'partner',
+        cardId: r.cardId,
+        name: r.name,
+        card: SPE.partnerCard(r.partner),
+        grade: r.grade,
+        stars: r.stars,
+        featured: !!r.featured,
+        guaranteed: !!r.guaranteed,
+        isNew: !!r.isNew,
+        banner: 'specialpartner',
+        cycle: r.cycle || 0,
+        t: r.t
+      };
+    });
+    Summon.start({ count: count, sssPlus: hasFive, theme: 'special' }).then(function (skipped) {
+      showResults(reveal, { skip: !!skipped });
+      specPulling = false;
+    });
+  }
+
+  /** ★5 자동 자랑 — 자랑 피드(/gacha/brags)에 바로 등록 */
+  function postSpecialBrag(results) {
+    if (!auth.user || !results || !results.length) return;
+    try { if (isTestUserId(auth.user.id)) return; } catch (e) {}
+    var tops = results.filter(function (r) { return r && r.stars === 5; });
+    if (!tops.length) return;
+    var rep = E.representativeCard(state);
+    tops.slice(0, 2).forEach(function (r) {
+      var rec = {
+        uid: auth.user.id,
+        nick: auth.user.nick,
+        cardId: r.cardId,
+        cardName: r.name,
+        grade: '★5',
+        stars: 5,
+        featured: !!r.featured,
+        fresh: !!r.isNew,
+        bestCardId: rep ? rep.id : null,
+        bestGrade: rep ? rep.grade : null,
+        auto: true,
+        kind: r.kind === 'partner' ? 'specialPartner' : 'special',
+        t: Date.now()
+      };
+      FB.addBrag(rec).then(function () { brags = null; }, function () {});
+    });
+  }
+
+  /* ── 내 스페셜 보관함 (캐릭터 + 파트너) ─────────────────────────────────── */
+  function openSpecialBox() {
+    if (!auth.user) { showGate(); return; }
+    openModal('specbox', ico('brightstar') + ' 내 스페셜', renderSpecialBox);
+  }
+  function renderSpecialBox(body) {
+    var chars = (SPE.characters() || []).filter(function (c) { return ownedCount(c.id) > 0; });
+    var parts = (SPE.partners() || []).filter(function (p) { return SPE.invOf(state, p.id) > 0; });
+    var charHtml = chars.length ? chars.map(function (c) {
+      var item = document.createElement('div');
+      item.className = 'col-item';
+      item.appendChild(buildCard(c, { count: ownedCount(c.id), enhance: enhLevel(c.id), cardLv: cardLv(c.id), showNew: false }));
+      return item.outerHTML;
+    }).join('') : '<p class="empty-note">아직 뽑은 스페셜 캐릭터가 없어요.</p>';
+    var partHtml = parts.length ? parts.map(function (p) {
+      return '<div class="sv-item">' + specArtHtml(p, 'sv-art') +
+        '<div class="sv-main"><div class="sv-name">' + specStarsHtml(p.stars) + ' <b>' + esc(p.name) + '</b></div>' +
+        '<p class="sv-sub">' + esc(p.sub || specTargetLabel(p)) + '</p>' + supBonusChips(p.bonus, 'sm') + '</div>' +
+        '<div class="sv-acts"><span class="cnt-pill">×' + fmt(SPE.invOf(state, p.id)) + '</span></div></div>';
+    }).join('') : '<p class="empty-note">아직 뽑은 스페셜 파트너가 없어요.</p>';
+    body.innerHTML =
+      '<p class="sub-h">' + ico('brightstar') + ' 스페셜 캐릭터 <span class="cnt-pill">' + chars.length + '종</span></p>' +
+      '<div class="col-grid">' + charHtml + '</div>' +
+      '<p class="sub-h" style="margin-top:18px">' + ico('warp') + ' 스페셜 파트너 <span class="cnt-pill">' + parts.length + '종</span></p>' +
+      '<div class="sv-list">' + partHtml + '</div>' +
+      '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>';
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+   *  👑 관리자 — 🌟 스페셜 관리 탭 (Special Warp 캐릭터 · 스페셜 파트너)
+   * ================================================================== */
+  var specForm = { kind: 'character', editId: null, img: '', stars: 5 };
+
+  function specRecord(kind, id) {
+    return kind === 'partner' ? SPE.partnerById(id) : SPE.charById(id);
+  }
+
+  function renderSpecialTab(box) {
+    var isP = specForm.kind === 'partner';
+    var list = isP ? (SPE.partners() || []) : (SPE.characters() || []);
+    var pick = isP ? SPE.partnerPickup() : SPE.charPickup();
+    var pickId = pick ? pick.id : '';
+    var edit = specForm.editId ? specRecord(specForm.kind, specForm.editId) : null;
+    var end = isP ? Number(bannerEnds.specialPartner) || 0 : Number(bannerEnds.special) || 0;
+
+    var rowHtml = list.length ? list.map(function (x) {
+      var on = x.id === pickId;
+      var inG = x.inGacha !== false;
+      var offPool = x.offBanner !== false;
+      return '<div class="sv-item' + (on ? ' is-pick' : '') + (inG ? '' : ' is-off') + ' ' + gradeClass(x.grade) + '" style="--g:' + (META[x.grade] || {}).color + '">' +
+          (isP ? specArtHtml(x, 'sv-art') : '<span class="sv-art">' + thumbHtml(x) + '</span>') +
+          '<div class="sv-main">' +
+            '<div class="sv-name">' + specStarsHtml(x.stars) + ' <b>' + esc(x.name) + '</b>' +
+              (on ? '<i class="sv-pick">' + ico('pickup') + ' 현재 픽업</i>' : '') +
+              (offPool ? '<i class="sv-pick offpool">' + ico('target') + ' 픽뚫 풀</i>' : '<i class="sv-off">' + ico('target') + ' 픽뚫 제외</i>') +
+              (inG ? '' : '<i class="sv-off">' + ico('slot') + ' 뽑기 OFF</i>') + '</div>' +
+            '<p class="sv-sub">' + esc(isP ? (x.sub || specTargetLabel(x)) : (x.title || '—')) + '</p>' +
+            (isP ? supBonusChips(x.bonus, 'sm') : '') +
+            '<p class="sv-meta">' + (isP ? (ico('target') + ' ' + esc(specTargetLabel(x)) + ' · ') : '') +
+              '<code>' + esc(x.id) + '</code></p>' +
+            '<div class="sv-toggles">' +
+              '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-spc-gacha="' + esc(x.id) + '">' + ico('slot') + ' 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
+              '<button class="sv-tg' + (offPool ? ' on' : '') + '" type="button" data-spc-offpool="' + esc(x.id) + '">' + ico('target') + ' 픽뚫 풀 <b>' + (offPool ? 'ON' : 'OFF') + '</b></button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sv-acts">' +
+            '<button class="' + (on ? 'ghost-btn sm' : 'solid-btn sm') + '" type="button" data-spc-pick="' + esc(x.id) + '"' + (on ? ' disabled' : '') + '>' + (on ? '✓ 픽업 중' : ico('pickup') + ' 픽업 지정') + '</button>' +
+            '<button class="ghost-btn sm" type="button" data-spc-edit="' + esc(x.id) + '">' + ico('edit') + ' 수정</button>' +
+            '<button class="ghost-btn sm danger" type="button" data-spc-del="' + esc(x.id) + '">' + ico('trash') + ' 삭제</button>' +
+          '</div>' +
+        '</div>';
+    }).join('') : '<p class="empty-note">등록된 ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') + '가 <b>0개</b> — 지금은 ' +
+      (isP ? '스페셜 파트너' : 'Special Warp') + ' 칸이 ' + ico('lock') + ' <b>준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 열립니다.</p>';
+
+    var s = edit || {
+      name: '', title: '', desc: '', img: specForm.img || '', grade: '★' + specForm.stars,
+      stars: specForm.stars, position: '', stats: { hp: 0, atk: 0, def: 0 },
+      skillName: '', bonus: { hp: 0, atk: 0, def: 0 }, effect: '', targetCardId: ''
+    };
+    var star = s.stars || specForm.stars || 5;
+
+    var starPick = ['5', '4', '3', '2', '1'].map(function (n) {
+      return '<button type="button" class="' + (String(star) === n ? 'is-on' : '') + '" data-spc-star="' + n + '">' + specStarsHtml(Number(n)) + ' ★' + n + '</button>';
+    }).join('');
+
+    var posOpts = [['', '자동'], ['dealer', '딜러'], ['sub', '섭딜'], ['support', '서포터'], ['healer', '힐러']].map(function (p) {
+      return '<option value="' + p[0] + '"' + (s.position === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
+    }).join('');
+
+    var targetOpts = '<option value=""' + (!s.targetCardId ? ' selected' : '') + '>전체 공용 (모든 카드)</option>' +
+      E.POOL.filter(function (c) { return !c.deleted; })
+        .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); })
+        .map(function (c) {
+          return '<option value="' + esc(c.id) + '"' + (c.id === s.targetCardId ? ' selected' : '') + '>[' + esc(c.grade) + '] ' + esc(c.name) + '</option>';
+        }).join('');
+
+    var kindStats = isP
+      ? '<div class="sv-bonus-form"><div class="sv-bonus-head">' + ico('chart') + ' 장착 보너스 스탯 <span>장착한 카드의 배틀 HP · 공격력 · 방어력에 그대로 합산</span></div>' +
+        '<div class="stat-inputs">' +
+          '<label class="si-f">HP<input type="number" min="0" max="99999" step="1" data-spc-stat="hp" placeholder="0" value="' + ((s.bonus && s.bonus.hp) || '') + '" /></label>' +
+          '<label class="si-f">공격력<input type="number" min="0" max="99999" step="1" data-spc-stat="atk" placeholder="0" value="' + ((s.bonus && s.bonus.atk) || '') + '" /></label>' +
+          '<label class="si-f">방어력<input type="number" min="0" max="99999" step="1" data-spc-stat="def" placeholder="0" value="' + ((s.bonus && s.bonus.def) || '') + '" /></label>' +
+        '</div></div>' +
+        '<label class="ce-f">전용 효과 설명<textarea id="spcEffect" maxlength="160" rows="2" placeholder="예: 장착 카드의 고유 스킬 피해 +15%">' + esc(s.effect || '') + '</textarea></label>' +
+        '<label class="ce-f">전용 대상 카드<select id="spcTarget">' + targetOpts + '</select></label>'
+      : '<div class="sv-bonus-form"><div class="sv-bonus-head">' + ico('chart') + ' 카드 스탯 <span>비워 두면 별 등급 기본값으로 계산합니다</span></div>' +
+        '<div class="stat-inputs">' +
+          '<label class="si-f">HP<input type="number" min="0" max="99999" step="1" data-spc-stat="hp" placeholder="0" value="' + ((s.stats && s.stats.hp) || '') + '" /></label>' +
+          '<label class="si-f">공격력<input type="number" min="0" max="99999" step="1" data-spc-stat="atk" placeholder="0" value="' + ((s.stats && s.stats.atk) || '') + '" /></label>' +
+          '<label class="si-f">방어력<input type="number" min="0" max="99999" step="1" data-spc-stat="def" placeholder="0" value="' + ((s.stats && s.stats.def) || '') + '" /></label>' +
+        '</div></div>' +
+        '<div class="sv-grid">' +
+          '<label class="ce-f">포지션<select id="spcPos">' + posOpts + '</select></label>' +
+          '<label class="ce-f">고유 스킬 이름<input id="spcSkill" maxlength="24" placeholder="예: 은하의 별빛 참격" value="' + esc(s.skillName || '') + '" autocomplete="off" /></label>' +
+        '</div>';
+
+    box.innerHTML =
+      '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · 스페셜 파트너</b>는 <b>별 등급 ★1~★5</b>(★★★★★ 최고)로 표시되고, ' +
+        '일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
+        '저장 위치 <code>/gacha/specialCharacters</code> · <code>/gacha/specialPartners</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="spc-active-row">' +
+        '<span>' + ico('brightstar') + ' Special Warp : <b class="' + (SPE.charactersOpen() ? 'on' : 'off') + '">' + (SPE.charactersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.characters() || []).length) + '종</span>' +
+        '<span>' + ico('warp') + ' 스페셜 파트너 : <b class="' + (SPE.partnersOpen() ? 'on' : 'off') + '">' + (SPE.partnersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.partners() || []).length) + '종</span>' +
+        '<span>' + ico('hourglass') + ' 픽업 종료 ' + (end ? toLocalInput(end) : '상시') + '</span>' +
+      '</div>' +
+      '<div class="spc-sub">' +
+        '<button type="button" class="' + (!isP ? 'is-on' : '') + '" data-spc-kind="character">' + ico('brightstar') + ' Special Warp 캐릭터</button>' +
+        '<button type="button" class="' + (isP ? 'is-on' : '') + '" data-spc-kind="partner">' + ico('warp') + ' 스페셜 파트너</button>' +
+      '</div>' +
+      '<h3 class="sub-h">등록된 ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') + ' <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      '<div class="sv-list">' + rowHtml + '</div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' ' + (isP ? '스페셜 파트너' : 'Special Warp') + ' 배너 종료 시간</h3>' +
+      '<div class="end-grid"><label class="end-row"><b>' + ico('hourglass') + ' 종료 일시</b>' +
+        '<input type="datetime-local" id="spcEnd" value="' + toLocalInput(end) + '">' +
+        '<button class="mini-btn" type="button" id="spcEndClear">비우기</button></label></div>' +
+      '<div class="p-actions"><button class="solid-btn sm" id="spcEndSave" type="button">' + ico('hourglass') + ' 종료 시간 저장</button></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 수정 — ' + esc(edit.name) : ico('plus') + ' 새 ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터')) + '</h3>' +
+      '<form class="sv-form" id="spcForm" novalidate>' +
+        '<div class="sv-grid">' +
+          '<label class="ce-f">이름 *<input id="spcName" maxlength="24" placeholder="예: 은하의 별빛 기사" value="' + esc(s.name) + '" autocomplete="off" /></label>' +
+          '<label class="ce-f">' + (isP ? '부제 · 한 줄 설명' : '한 줄 수식어') + '<input id="spcTitle" maxlength="48" placeholder="예: 별이 내린 자의 검" value="' + esc(isP ? (s.sub || '') : (s.title || '')) + '" autocomplete="off" /></label>' +
+        '</div>' +
+        '<label class="ce-f">별 등급 — ★5가 최고 등급<input type="hidden" id="spcStars" value="' + star + '" />' +
+          '<span class="spc-star-pick">' + starPick + '</span></label>' +
+        '<label class="ce-f">설명<input id="spcDesc" maxlength="120" placeholder="카드 · 파트너 설명" value="' + esc(s.desc || '') + '" autocomplete="off" /></label>' +
+        kindStats +
+        '<div class="sv-media">' +
+          '<div class="sv-media-head">' + ico('image') + ' 일러스트 (파일 업로드 · URL · 동영상 3MB 이하)</div>' +
+          '<div class="ac-row">' +
+            '<button class="solid-btn sm" id="spcFileBtn" type="button">' + ico('folder') + ' 파일 선택</button>' +
+            '<input type="file" id="spcFile" accept="image/*,video/mp4,video/webm" hidden />' +
+            '<input id="spcImg" class="ac-url" placeholder="https://.../special.jpg" value="' + esc(/^data:/.test(s.img || '') ? '' : (s.img || '')) + '" autocomplete="off" />' +
+          '</div>' +
+          '<div class="sv-preview" id="spcPreview"></div>' +
+        '</div>' +
+        '<p class="social-msg" id="spcMsg"></p>' +
+        '<div class="p-actions">' +
+          '<button class="solid-btn" id="spcSave" type="submit">' + (edit ? ico('save') + ' 수정 저장' : ico('plus') + ' 추가') + '</button>' +
+          '<button class="ghost-btn" id="spcReset" type="button">' + (edit ? '편집 취소' : '입력 초기화') + '</button>' +
+        '</div>' +
+      '</form>';
+
+    var msg = $('#spcMsg', box);
+    var preview = $('#spcPreview', box);
+    var fileInput = $('#spcFile', box);
+    function drawPreview() {
+      if (!preview) return;
+      var src = specForm.img || '';
+      var isVid = /^(data:video|.*\.(mp4|webm))/.test(src);
+      preview.innerHTML = src
+        ? (isVid ? '<video src="' + esc(src) + '" muted loop autoplay playsinline></video>' : '<img src="' + esc(src) + '" alt="미리보기" />')
+        : '<span>아직 선택한 일러스트가 없어요 (없으면 기본 아이콘)</span>';
+      preview.classList.toggle('has-img', !!src);
+    }
+    drawPreview();
+
+    $$('[data-spc-kind]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        specForm.kind = b.dataset.spcKind === 'partner' ? 'partner' : 'character';
+        specForm.editId = null; specForm.img = '';
+        refreshAdminKeepScroll();
+      });
+    });
+    $$('[data-spc-star]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        specForm.stars = Math.max(1, Math.min(5, Number(b.dataset.spcStar) || 5));
+        var hid = $('#spcStars', box); if (hid) hid.value = String(specForm.stars);
+        $$('[data-spc-star]', box).forEach(function (x) {
+          x.classList.toggle('is-on', String(specForm.stars) === x.dataset.spcStar);
+        });
+      });
+    });
+    var urlInput = $('#spcImg', box);
+    if (urlInput) urlInput.addEventListener('input', function () {
+      specForm.img = urlInput.value.trim();
+      drawPreview();
+    });
+    var fileBtn = $('#spcFileBtn', box);
+    if (fileBtn && fileInput) fileBtn.addEventListener('click', function () { fileInput.click(); });
+    if (fileInput) fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      var isImg = /^image\//.test(f.type);
+      var isVid = /^video\//.test(f.type);
+      if (!isImg && !isVid) { if (msg) msg.textContent = '이미지 또는 mp4/webm 동영상만 올릴 수 있어요.'; return; }
+      if (isVid && f.size > VIDEO_MAX_BYTES) { if (msg) msg.textContent = '동영상은 3MB 이하만 올릴 수 있어요.'; return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        specForm.img = String(fr.result || '');
+        if (urlInput) urlInput.value = '';
+        drawPreview();
+        if (msg) niText(msg, '🖼️ 파일을 불러왔어요 — 저장을 누르면 적용됩니다.');
+      };
+      fr.readAsDataURL(f);
+      fileInput.value = '';
+    });
+    var reset = $('#spcReset', box);
+    if (reset) reset.addEventListener('click', function () {
+      specForm.editId = null; specForm.img = '';
+      refreshAdminKeepScroll();
+    });
+
+    var form = $('#spcForm', box);
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var val = function (id) { var el = $('#' + id, box); return el ? el.value.trim() : ''; };
+      var numOf = function (k) {
+        var el = $('[data-spc-stat="' + k + '"]', box);
+        var n = el ? Math.round(Number(el.value)) : 0;
+        return (isFinite(n) && n > 0) ? Math.min(99999, n) : 0;
+      };
+      var name = val('spcName');
+      if (!name) { if (msg) msg.textContent = '이름을 입력해 주세요.'; return; }
+      var starVal = Math.max(1, Math.min(5, Number($('#spcStars', box) ? $('#spcStars', box).value : specForm.stars) || 5));
+      var id = specForm.editId || ((isP ? 'spp_' : 'spc_') + Date.now().toString(36));
+      var old = specForm.editId ? specRecord(specForm.kind, specForm.editId) : null;
+      var payload = {
+        name: name,
+        desc: val('spcDesc'),
+        stars: starVal,
+        img: (val('spcImg') || specForm.img || ''),
+        mediaType: /^(data:video|.*\.(mp4|webm))/.test(val('spcImg') || specForm.img || '') ? 'video' : 'image',
+        ts: (old && old.ts) || Date.now()
+      };
+      if (isP) {
+        payload.sub = val('spcTitle');
+        payload.bonus = { hp: numOf('hp'), atk: numOf('atk'), def: numOf('def') };
+        payload.effect = val('spcEffect');
+        payload.targetCardId = ($('#spcTarget', box) || {}).value || '';
+      } else {
+        payload.title = val('spcTitle');
+        payload.position = ($('#spcPos', box) || {}).value || '';
+        payload.skillName = val('spcSkill');
+        payload.stats = { hp: numOf('hp'), atk: numOf('atk'), def: numOf('def') };
+      }
+      if (old) {
+        payload.inGacha = old.inGacha !== false;
+        payload.offBanner = old.offBanner !== false;
+      }
+      var saveBtn = $('#spcSave', box);
+      if (saveBtn) saveBtn.disabled = true;
+      if (msg) msg.textContent = '저장 중…';
+      var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
+      FB.put(path, payload).then(function () {
+        return isP ? FB.get('/specialPartners') : FB.get('/specialCharacters');
+      }).then(function (data) {
+        if (isP) applySpecialPartners(data || {}); else applySpecialChars(data || {});
+        specForm.editId = null; specForm.img = '';
+        toast((isP ? '🌟 "' : '🌟 "') + name + '" ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') +
+          (old ? '를 수정했어요.' : '를 추가했어요 — 배너가 열렸습니다!'), 'gold');
+        refreshAdminKeepScroll();
+      }, function () {
+        if (saveBtn) saveBtn.disabled = false;
+        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+      });
+    });
+
+    $$('[data-spc-edit]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        specForm.editId = b.dataset.spcEdit;
+        specForm.img = '';
+        var rec = specRecord(specForm.kind, specForm.editId);
+        if (rec) specForm.stars = rec.stars || 5;
+        refreshAdminKeepScroll();
+      });
+    });
+    function patchRec(id, patch, okMsg) {
+      var rec = specRecord(specForm.kind, id);
+      if (!rec) return;
+      var raw = isP ? specialPartnersMap[id] : specialCharsMap[id];
+      var next = Object.assign({}, raw || {}, patch);
+      var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
+      FB.put(path, next).then(function () {
+        return isP ? FB.get('/specialPartners') : FB.get('/specialCharacters');
+      }).then(function (data) {
+        if (isP) applySpecialPartners(data || {}); else applySpecialChars(data || {});
+        toast(okMsg, 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요.'; });
+    }
+    $$('[data-spc-gacha]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var rec = specRecord(specForm.kind, b.dataset.spcGacha);
+        if (!rec) return;
+        var next = rec.inGacha === false;
+        patchRec(rec.id, { inGacha: next }, ico('slot') + ' ' + rec.name + ' — 뽑기 등장 ' + (next ? 'ON' : 'OFF'));
+      });
+    });
+    $$('[data-spc-offpool]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var rec = specRecord(specForm.kind, b.dataset.spcOffpool);
+        if (!rec) return;
+        var next = rec.offBanner === false;
+        patchRec(rec.id, { offBanner: next }, ico('target') + ' ' + rec.name + ' — 픽뚫 풀 ' + (next ? '포함' : '제외'));
+      });
+    });
+    $$('[data-spc-pick]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.spcPick;
+        var rec = specRecord(specForm.kind, id);
+        var path = isP ? '/config/specialPartnerPickupId' : '/config/specialPickupId';
+        FB.put(path, id).then(function () {
+          if (isP) { specialPartnerPickupId = id; if (SPE.setPartnerPickup) SPE.setPartnerPickup(id); }
+          else { specialPickupId = id; if (SPE.setCharPickup) SPE.setCharPickup(id); }
+          renderBanner(); renderStatus();
+          toast('🌟 ' + (isP ? '스페셜 파트너' : 'Special Warp') + ' 픽업을 "' + (rec ? rec.name : id) + '"(으)로 지정했어요.', 'gold');
+          refreshAdminKeepScroll();
+        }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요.'; });
+      });
+    });
+    $$('[data-spc-del]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.spcDel;
+        var rec = specRecord(specForm.kind, id);
+        if (!window.confirm('"' + (rec ? rec.name : id) + '" ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') + '를 삭제할까요?\n\n· 뽑기 목록에서 사라집니다 (이미 뽑은 카드 · 파트너는 보유 목록에 남습니다).\n· 마지막 하나를 지우면 배너가 다시 준비 중으로 잠깁니다.')) return;
+        b.disabled = true;
+        var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
+        FB.del(path).then(function () {
+          var jobs = [isP ? FB.get('/specialPartners') : FB.get('/specialCharacters')];
+          var pickPath = isP ? '/config/specialPartnerPickupId' : '/config/specialPickupId';
+          if ((isP ? specialPartnerPickupId : specialPickupId) === id) {
+            jobs.push(FB.del(pickPath).then(function () {
+              if (isP) { specialPartnerPickupId = null; if (SPE.setPartnerPickup) SPE.setPartnerPickup(null); }
+              else { specialPickupId = null; if (SPE.setCharPickup) SPE.setCharPickup(null); }
+            }));
+          }
+          return Promise.all(jobs);
+        }).then(function (res) {
+          var data = (res && res[0]) || {};
+          if (isP) applySpecialPartners(data); else applySpecialChars(data);
+          toast('🗑 ' + (isP ? '스페셜 파트너' : '스페셜 캐릭터') + '를 삭제했어요.', 'gold');
+          refreshAdminKeepScroll();
+        }, function () {
+          b.disabled = false;
+          if (msg) msg.textContent = '삭제하지 못했어요. 서버 연결을 확인해 주세요.';
+        });
+      });
+    });
+
+    var endSave = $('#spcEndSave', box);
+    if (endSave) endSave.addEventListener('click', function () {
+      var inp = $('#spcEnd', box);
+      var ts = inp && inp.value ? parseLocalDateTime(inp.value) : 0;
+      ts = isFinite(ts) && ts > 0 ? ts : 0;
+      var path = isP ? '/config/bannerEnds/specialPartner' : '/config/bannerEnds/special';
+      (ts ? FB.put(path, ts) : FB.del(path)).then(function () {
+        if (isP) bannerEnds.specialPartner = ts; else bannerEnds.special = ts;
+        renderBannerTimer();
+        toast('⏳ 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
+        refreshAdminKeepScroll();
+      }, function () { if (msg) msg.textContent = '종료 시간을 저장하지 못했어요.'; });
+    });
+    var endClear = $('#spcEndClear', box);
+    if (endClear) endClear.addEventListener('click', function () {
+      var inp = $('#spcEnd', box); if (inp) inp.value = '';
+    });
+  }
+
+  /* ── 공용 도우미 — 탭 상태 · 등급 목록 · 스택 카드 ─────────────────────── */
+  /** 왼쪽 WARP 레일의 두 스페셜 칸 — 잠금/활성 + 부제 갱신 */
+  function renderSpecTabState() {
+    var cOpen = specOpen('character'), pOpen = specOpen('partner');
+    var tc = $('#tabSpecial'), tp = $('#tabSpecialPartner');
+    var lc = $('#tabSpecLock'), lp = $('#tabSpecPartnerLock');
+    if (tc) { tc.classList.toggle('is-locked', !cOpen); tc.classList.toggle('is-open', cOpen); }
+    if (tp) { tp.classList.toggle('is-locked', !pOpen); tp.classList.toggle('is-open', pOpen); }
+    if (lc) lc.hidden = cOpen;
+    if (lp) lp.hidden = pOpen;
+    var sc = $('#tabSpecSub'), sp = $('#tabSpecPartnerSub');
+    var cp = cOpen ? SPE.charPickup() : null;
+    var pp = pOpen ? SPE.partnerPickup() : null;
+    if (sc) sc.textContent = !cOpen ? '준비 중 · 관리자 추가 대기'
+      : ((cp ? cp.name : (fmt((SPE.characters() || []).length) + '종')) + ' · 100뽑 UP');
+    if (sp) sp.textContent = !pOpen ? '준비 중 · 관리자 추가 대기'
+      : ((pp ? pp.name : (fmt((SPE.partners() || []).length) + '종')) + ' · 100뽑 UP');
+  }
+
+  /** 도감 등급 목록 — ★5~★1(카드가 있을 때만) 뒤에 E~SSS+ */
+  function allGradeList() {
+    var stars = ['★5', '★4', '★3', '★2', '★1'].filter(function (g) { return (E.BY_GRADE[g] || []).length; });
+    return stars.concat(ORDER.slice().reverse());
+  }
+
+  /** 📊 뽑기 기록 — 스페셜 전용 스택 카드 */
+  function specStackCard(kind) {
+    var isP = kind === 'partner';
+    var t = SPE.totalsOf(state, kind);
+    var hard = specHard();
+    return '<div class="plog-card special">' +
+      '<div class="plc-head"><b>' + (isP ? ico('warp') + ' 스페셜 파트너' : ico('brightstar') + ' Special Warp') + ' (일반과 별도)</b>' +
+        '<span class="plc-now">현재 <b>' + fmt(t.pity) + '</b>뽑째</span></div>' +
+      '<div class="plc-bar special"><i style="width:' + Math.min(100, (t.pity / hard) * 100).toFixed(1) + '%"></i></div>' +
+      '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
+        '<b>100뽑부터 UP · ' + hard + '뽑 확정</b>' +
+        (t.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 ★5 100% 픽업)</b>' : '') +
+        ' · ★1 ' + fmt(t.counts['1'] || 0) + ' · ★2 ' + fmt(t.counts['2'] || 0) + ' · ★3 ' + fmt(t.counts['3'] || 0) +
+        ' · ★4 ' + fmt(t.counts['4'] || 0) + ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b></p>' +
+      '</div>';
+  }
+
   /* ── 시작 ────────────────────────────────────────────────────────────── */
   renderBanner();
   renderStatus();
@@ -13991,6 +14841,8 @@
   subscribeCustomCards();
   loadSupporters();
   subscribeSupporters();
+  loadSpecial();
+  subscribeSpecial();
   loadCardConfig();
   subscribePickupConfig();
   autoLogin();

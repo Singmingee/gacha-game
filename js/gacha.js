@@ -79,6 +79,14 @@
     return rerunCard();
   }
 
+  /* 🌟 등급 순위 — E~SSS+ 는 ORDER 순서, 별 등급(★1~★5)은 SSS+ 보다 위 */
+  function gradeRank(g) {
+    var i = ORDER.indexOf(g);
+    if (i >= 0) return i;
+    var m = /^★([1-5])$/.exec(String(g == null ? '' : g));
+    return m ? (ORDER.length + Number(m[1]) - 1) : -1;
+  }
+
   /* 카드 풀 인덱스 재구축 (관리자 카드 편집 · 픽업 변경 · 카드 추가/숨김 시 호출) */
   function rebuild() {
     BY_ID = {};
@@ -86,6 +94,13 @@
     BY_GRADE = {};
     var act = POOL.filter(function (c) { return !c.deleted; });
     ORDER.forEach(function (g) { BY_GRADE[g] = act.filter(function (c) { return c.grade === g; }); });
+    /* 🌟 별 등급(★1~★5) 카드도 등급별로 묶어 둡니다 — 도감/강화/파티가 그대로 찾을 수 있게
+     *   (ORDER 는 건드리지 않아 일반 뽑기 확률/천장 계산은 완전히 그대로입니다) */
+    act.forEach(function (c) {
+      if (ORDER.indexOf(c.grade) >= 0) return;
+      if (!BY_GRADE[c.grade]) BY_GRADE[c.grade] = [];
+      BY_GRADE[c.grade].push(c);
+    });
     var pc = pickupCard();
     PICKUP_ID = pc ? pc.id : null;
     POOL.forEach(function (c) { c.featured = !!(pc && c.id === pc.id); });
@@ -244,6 +259,19 @@
       supTotalPulls: 0,        // 🌠 파트너 뽑기 누적 횟수 (메인 픽업 기록과 섞이지 않음)
       supGradeCounts: { 'E': 0, 'D': 0, 'C': 0, 'B': 0, 'A': 0, 'S': 0, 'SS': 0, 'SSS': 0, 'SSS+': 0 },
       supGuaranteed: false,    // [🌠 파트너 배너] 확천 상태 (다음 최고 등급 100% 픽업 파트너)
+      /* 🌟 Special Warp · 스페셜 파트너 — 일반/파트너와 완전히 분리된 전용 티켓·스택·기록 */
+      specialTickets: (CFG.startSpecTickets != null ? CFG.startSpecTickets : 0), // 🌟 스페셜 티켓
+      specialPity: 0,          // [Special Warp] 마지막 ★5 이후 쌓인 뽑기 수
+      specialGuaranteed: false, // [Special Warp] 확천 (다음 ★5 100% 픽업)
+      specialTotalPulls: 0,
+      specialStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+      specialHistory: [],
+      spPartnerPity: 0,        // [스페셜 파트너] 마지막 ★5 이후 쌓인 뽑기 수
+      spPartnerGuaranteed: false,
+      spPartnerTotalPulls: 0,
+      spPartnerStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+      spPartnerHistory: [],
+      specialPartnerInv: {},   // 🌟 보유 스페셜 파트너 { partnerId: 개수 }
       suppRerunPick: null,     // ♻️ 유저가 고른 복각 파트너 id (관리자가 설정한 복각 1~3명 중 선택)
       supHistory: [],          // 🌠 파트너 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
@@ -259,7 +287,7 @@
       attendance: { last: '', streak: 0, total: 0 },   // last: 마지막 수령 KST 날짜(YYYY-MM-DD) · streak: 연속 출석 일수 · total: 누적 수령 횟수
       /* 🧪 상점 아이템 인벤토리 — { itemId: 개수 } (레벨업 물약 · 랜덤 카드 상자 등) */
       items: {},
-      /* 📈 카드 레벨 (Lv.1 ~ Lv.80) — { cardId: 레벨 } · { cardId: 다음 레벨까지 쌓인 경험치 } */
+      /* 📈 카드 레벨 (Lv.1 ~ Lv.60) — { cardId: 레벨 } · { cardId: 다음 레벨까지 쌓인 경험치 } */
       cardLevels: {},
       cardExp: {},
       /* 🔥 오늘의 특가 — { day: 'YYYY-MM-DD', bought: { itemId: 개수 } } */
@@ -350,6 +378,25 @@
     if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
     ORDER.forEach(function (g) { if (typeof state.supGradeCounts[g] !== 'number') state.supGradeCounts[g] = 0; });
     if (typeof state.supGuaranteed !== 'boolean') state.supGuaranteed = !!state.supGuaranteed;
+    /* 🌟 Special Warp · 스페셜 파트너 — 전용 티켓/스택/기록/보유 검증 */
+    if (typeof state.specialTickets !== 'number' || !isFinite(state.specialTickets) || state.specialTickets < 0) state.specialTickets = 0;
+    if (typeof state.specialPity !== 'number' || !isFinite(state.specialPity) || state.specialPity < 0) state.specialPity = 0;
+    if (typeof state.specialGuaranteed !== 'boolean') state.specialGuaranteed = !!state.specialGuaranteed;
+    if (typeof state.specialTotalPulls !== 'number' || !isFinite(state.specialTotalPulls) || state.specialTotalPulls < 0) state.specialTotalPulls = 0;
+    if (!state.specialStarCounts || typeof state.specialStarCounts !== 'object' || Array.isArray(state.specialStarCounts)) state.specialStarCounts = {};
+    ['1', '2', '3', '4', '5'].forEach(function (k) { if (typeof state.specialStarCounts[k] !== 'number') state.specialStarCounts[k] = 0; });
+    if (!Array.isArray(state.specialHistory)) state.specialHistory = [];
+    if (typeof state.spPartnerPity !== 'number' || !isFinite(state.spPartnerPity) || state.spPartnerPity < 0) state.spPartnerPity = 0;
+    if (typeof state.spPartnerGuaranteed !== 'boolean') state.spPartnerGuaranteed = !!state.spPartnerGuaranteed;
+    if (typeof state.spPartnerTotalPulls !== 'number' || !isFinite(state.spPartnerTotalPulls) || state.spPartnerTotalPulls < 0) state.spPartnerTotalPulls = 0;
+    if (!state.spPartnerStarCounts || typeof state.spPartnerStarCounts !== 'object' || Array.isArray(state.spPartnerStarCounts)) state.spPartnerStarCounts = {};
+    ['1', '2', '3', '4', '5'].forEach(function (k) { if (typeof state.spPartnerStarCounts[k] !== 'number') state.spPartnerStarCounts[k] = 0; });
+    if (!Array.isArray(state.spPartnerHistory)) state.spPartnerHistory = [];
+    if (!state.specialPartnerInv || typeof state.specialPartnerInv !== 'object' || Array.isArray(state.specialPartnerInv)) state.specialPartnerInv = {};
+    Object.keys(state.specialPartnerInv).forEach(function (id) {
+      var v = Math.floor(Number(state.specialPartnerInv[id]) || 0);
+      if (v <= 0) delete state.specialPartnerInv[id]; else state.specialPartnerInv[id] = v;
+    });
     if (!Array.isArray(state.supHistory)) state.supHistory = [];
     if (!state.enhances || typeof state.enhances !== 'object' || Array.isArray(state.enhances)) state.enhances = {};
     Object.keys(state.enhances).forEach(function (id) {
@@ -358,7 +405,7 @@
       else state.enhances[id] = Math.min(CFG.enhanceMax || 10, lv);
     });
     if (typeof CFG.enhanceMax !== 'number') CFG.enhanceMax = 10;
-    if (typeof CFG.cardLevelMax !== 'number') CFG.cardLevelMax = 80;
+    if (typeof CFG.cardLevelMax !== 'number') CFG.cardLevelMax = 60;   // 📈 카드 레벨 최대 Lv.60
     /* 📅 출석 · 🧪 아이템 · 📈 카드 레벨 · 🔥 오늘의 특가 */
     if (!state.attendance || typeof state.attendance !== 'object' || Array.isArray(state.attendance)) state.attendance = { last: '', streak: 0, total: 0 };
     if (typeof state.attendance.last !== 'string') state.attendance.last = '';
@@ -577,7 +624,8 @@
   /* ── 뽑기 ────────────────────────────────────────────────────────────── */
 
   /* 🎰 뽑기 등장 ON 인 카드만 대상 (관리자 카드 편집에서 OFF 가능) */
-  function pullable(c) { return !!c && !c.deleted && c.inGacha !== false; }
+  /* 🌟 스페셜(별 등급) 카드는 일반/상시/복각/파트너 뽑기에서 절대 나오지 않습니다 — 전용 엔진만 뽑습니다 */
+  function pullable(c) { return !!c && !c.deleted && c.inGacha !== false && !c.special; }
   function gachaCount(grade) {
     var list = BY_GRADE[grade] || [];
     var n = 0;
@@ -807,19 +855,22 @@
     state.tickets = (state.tickets || 0) + CFG.freeChargeTickets;
     state.stdTickets = (state.stdTickets || 0) + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets);
     state.suppTickets = (state.suppTickets || 0) + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets);
+    state.specialTickets = (state.specialTickets || 0) + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets);
     state.gems = (state.gems || 0) + CFG.freeChargeGems;
     state.charges += 1;
     state.updatedAt = Date.now();
     return state;
   }
 
-  /** 은하옥 → 티켓 교환 (kind: 'pickup' | 'standard' | 'supporter') */
+  /** 은하옥 → 티켓 교환 (kind: 'pickup' | 'standard' | 'supporter' | 'special') */
   function exchange(state, tickets, kind) {
-    var per = (kind === 'supporter') ? (CFG.gemPerSuppTicket || CFG.gemPerTicket) : CFG.gemPerTicket;
+    var per = (kind === 'supporter') ? (CFG.gemPerSuppTicket || CFG.gemPerTicket)
+      : (kind === 'special' ? (CFG.gemPerSpecTicket || CFG.gemPerTicket) : CFG.gemPerTicket);
     var need = tickets * per;
     if (state.gems < need) return { error: 'NO_GEM' };
     state.gems -= need;
     if (kind === 'supporter') state.suppTickets = (state.suppTickets || 0) + tickets;
+    else if (kind === 'special') state.specialTickets = (state.specialTickets || 0) + tickets;
     else if (kind === 'standard') state.stdTickets = (state.stdTickets || 0) + tickets;
     else state.tickets = (state.tickets || 0) + tickets;
     state.updatedAt = Date.now();
@@ -851,6 +902,15 @@
       perGrade[g] = { owned: own, total: total };
       ownedCount += own;
       totalCards += total;
+    });
+    /* 🌟 별 등급(★1~★5) 스페셜 캐릭터도 도감 집계에 포함 */
+    ['★5', '★4', '★3', '★2', '★1'].forEach(function (g) {
+      var list2 = BY_GRADE[g] || [];
+      if (!list2.length) return;
+      var own2 = list2.filter(function (c) { return (state.owned || {})[c.id]; }).length;
+      perGrade[g] = { owned: own2, total: list2.length };
+      ownedCount += own2;
+      totalCards += list2.length;
     });
 
     return {
@@ -886,7 +946,7 @@
     POOL.forEach(function (c) {
       if (!owned[c.id] || c.deleted) return;
       if (!best) { best = c; return; }
-      var d = ORDER.indexOf(c.grade) - ORDER.indexOf(best.grade);
+      var d = gradeRank(c.grade) - gradeRank(best.grade);
       if (d > 0 || (d === 0 && c.featured && !best.featured)) best = c;
     });
     return best;
@@ -1298,6 +1358,7 @@
     ownedTotal: ownedTotal,
     autoBestCard: autoBestCard,
     representativeCard: representativeCard,
+    gradeRank: gradeRank,
     cardsByGrade: function (g) { return BY_GRADE[g] || []; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

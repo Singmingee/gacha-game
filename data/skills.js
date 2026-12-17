@@ -41,7 +41,13 @@
     'S':    { p: 150, t: 3 },
     'SS':   { p: 158, t: 3 },
     'SSS':  { p: 215, t: 3 },
-    'SSS+': { p: 275, t: 4 }
+    'SSS+': { p: 275, t: 4 },
+    /* 🌟 Special Warp 별 등급 (★1~★5) — ★5 는 SSS+ 보다 한 단계 더 강합니다 */
+    '★1': { p: 116, t: 2 },
+    '★2': { p: 150, t: 3 },
+    '★3': { p: 200, t: 3 },
+    '★4': { p: 250, t: 4 },
+    '★5': { p: 320, t: 4 }
   };
 
   /* ── 🌀 카드 고유 스킬 표 (101장 전원) ──────────────────────────────────
@@ -219,7 +225,12 @@
   /** 카드 → 스킬 원본 정의 (표 · 없으면 자동 생성) */
   function spec(card) {
     if (!card) return null;
-    return SKILLS[card.id] || fallbackSpec(card);
+    var base = SKILLS[card.id] || fallbackSpec(card);
+    /* 🌟 Special Warp 캐릭터 — 관리자가 정한 고유 스킬 이름을 그대로 사용 (위력은 별 등급 기준) */
+    if (card.skillName && !SKILLS[card.id]) {
+      return { name: card.skillName, type: (card.skillType && TYPES[card.skillType]) ? card.skillType : base.type, p: base.p, t: base.t };
+    }
+    return base;
   }
 
   /** 카드의 고유 스킬 이름만 (목록·뱃지용) */
@@ -229,7 +240,10 @@
   /** 기(SP) 소모 — 등급이 높을수록 무겁고, 강화하면 가벼워짐 */
   var ORDER = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+'];
   function spCost(card, enh) {
-    var gi = Math.max(0, ORDER.indexOf(card && card.grade));
+    var g = card && card.grade;
+    var gi = ORDER.indexOf(g);
+    if (gi < 0) { var m = /^★([1-5])$/.exec(String(g == null ? '' : g)); if (m) gi = ORDER.length + Number(m[1]) - 1; }
+    gi = Math.max(0, gi);
     var e = clampEnh(enh);
     return Math.max(30, (38 + gi * 5) - Math.floor(e / 3));
   }
