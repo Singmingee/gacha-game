@@ -670,7 +670,7 @@
         : RERUN_LOCK_MSG);
       if (factsEl) {
         factsEl.innerHTML = hasOffR
-          ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>복각 확률</span></li><li><b>160</b><span>뽑 확정</span></li>'
+          ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>복각 확률</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>'
           : '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>복각 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
       }
       hero.innerHTML = '';
@@ -719,7 +719,7 @@
     var hasOff = stdOpen();
     $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
     if (factsEl) factsEl.innerHTML = hasOff
-      ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>160</b><span>뽑 확정</span></li>'
+      ? '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>50<span>%</span></b><span>픽업 확률</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>'
       : '<li><b>74</b><span>뽑부터 확률 UP</span></li><li><b>100<span>%</span></b><span>픽업 확정</span></li><li><b>0</b><span>픽뚫 풀(상시)</span></li>';
     hero.innerHTML = '';
     if (featured) hero.appendChild(buildCard(featured, {}));
@@ -859,11 +859,11 @@
         : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
-            : '픽뚫(상시) 풀 전용 · 최대 160뽑 확정 · 스택은 📊 기록에서'))
+            : '픽뚫(상시) 풀 전용 · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록에서'))
         : (isRerun && lock ? '🔁 복각 캐릭터 지정 대기 중'
           : (state.guaranteed
             ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isRerun ? '복각' : '픽업') + ' (스택은 📊 기록)'
-            : '74뽑부터 SSS+ 확률 UP · 최대 160뽑 확정 · 스택은 📊 기록'))));
+            : '74뽑부터 1뽑마다 +6% · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록'))));
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) niText(plabel, isSupMode
@@ -990,9 +990,9 @@
     box.innerHTML = '';
     if (!list.length) {
       box.innerHTML = '<div class="tips">' +
-        '<div class="tip"><b>74뽑부터 확률 UP</b><span>74뽑째부터 10뽑마다 SSS+ 확률 +6% — 84뽑 12% · 104뽑 24% · 154뽑 54% · 160뽑 100%</span></div>' +
+        '<div class="tip"><b>74뽑부터 확률 UP</b><span>74뽑째부터 1뽑마다 SSS+ 확률 +6% — 74뽑 6% · 75뽑 12% · 80뽑 42% · 85뽑 72% · 89뽑 96%</span></div>' +
         '<div class="tip"><b>50% 픽뚫</b><span>SSS+ 등장 시 픽업 50% · 상시(픽뚫) 50%</span></div>' +
-        '<div class="tip"><b>160뽑 확정</b><span>160뽑째엔 무조건 SSS+ · 픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
+        '<div class="tip"><b>90뽑 확정</b><span>90뽑째엔 무조건 SSS+ · 픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
         '</div>';
       return;
     }
@@ -2835,7 +2835,7 @@
     }).join('');
 
     var soft = '';
-    var marks = [74, 78, 80, 84, 88, 92, 96, 100, 110, 120, 130, 140, 150, 155, 158, 159, 160];
+    var marks = [74, 75, 76, 78, 80, 82, 84, 86, 88, 89, 90];
     marks.forEach(function (i) {
       if (i < CFG.softPityStart || i > CFG.hardPity) return;
       var pct = E.sssPlusRate(i - 1);
@@ -2848,14 +2848,14 @@
       '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. SSS+ 기본 확률은 <b>0.01%</b>(10연차 약 0.1% — 사실상 0%에 수렴)로 극악이며, 소프트 천장 구간(74뽑~)에서는 SSS+ 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
 
       '<div class="rules">' +
-        '<div class="rule"><h3>74뽑부터 확률 UP <em>10뽑마다 +6%</em></h3><p><b>74뽑째부터 SSS+ 확률이 1뽑마다 0.6%씩</b>, 즉 <b>10뽑마다 6%씩</b> 올라갑니다 — 74뽑 6.0% · 84뽑 12.0% · 94뽑 18.0% · 104뽑 24.0% · 124뽑 36.0% · 154뽑 54.0%. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, 운이 정말 없으면 <b>160뽑 확정</b>까지 채워야 합니다.</p></div>' +
+        '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 SSS+ 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
-        '<div class="rule"><h3>160뽑 확정 <em>100%</em></h3><p><b>160뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 74뽑부터 확률이 계단처럼 올라가도 100%까지 차지 않을 수 있어서, 운이 정말 없으면 <b>160뽑을 채워야</b> 합니다. 픽뚫이 나오면 다음 SSS+는 100% 픽업(확천)이고, SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
+        '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
-        '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 <b>10뽑마다 +6%</b> — 74뽑 6% · 84뽑 12% · 104뽑 24% · 154뽑 54% · <b>160뽑 100%</b>' +
+        '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 <b>1뽑마다 +6%</b> — 74뽑 6% · 80뽑 42% · 85뽑 72% · 89뽑 96% · <b>90뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
       '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +40<i class="jade" aria-hidden="true"></i> · 보통 +60<i class="jade" aria-hidden="true"></i> · 어려움 +200<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>최대 160뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
@@ -4257,7 +4257,7 @@
         '<div class="stat"><i>픽업 획득</i><b>' + s.pickupCount + '</b><small>확천 ' + s.guaranteedCount + ' 포함</small></div>' +
         '<div class="stat"><i>픽뚫</i><b>' + s.offrateCount + '</b><small>회</small></div>' +
         '<div class="stat"><i>최단 / 최장</i><b>' + (s.sssPlusCount ? s.bestCycle + ' / ' + s.worstCycle : '—') + '</b><small>뽑</small></div>' +
-        '<div class="stat"><i>160뽑 확정 발동</i><b>' + s.pityCount + '</b><small>회</small></div>' +
+        '<div class="stat"><i>90뽑 확정 발동</i><b>' + s.pityCount + '</b><small>회</small></div>' +
         '<div class="stat"><i>도감</i><b>' + s.ownedCount + ' / ' + s.totalCards + '</b><small>(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></div>' +
       '</div>' +
       '<div id="statsPullLog"></div>' +
@@ -4579,7 +4579,7 @@
     var bits = [];
     if (r.type === 'pull') {
       if (d.count) bits.push((d.banner === 'standard' ? ico('galaxy') + ' 상시' : ico('pickup') + ' 픽업') + ' ' + d.count + '회');
-      if (d.pity != null) bits.push('천장 ' + d.pity + '/160');
+      if (d.pity != null) bits.push('천장 ' + d.pity + '/' + CFG.hardPity);
       if (d.stdPity != null) bits.push('상시 천장 ' + d.stdPity);
       if (d.guaranteed) bits.push(ico('sparkle') + ' 확천');
       if (d.sssp) bits.push('SSS+ ' + d.sssp + '장');
@@ -4978,8 +4978,8 @@
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
             '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
-            '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/160</b></div>' +
-            '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? '160' : '50') + '</b></div>' +
+            '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/' + CFG.hardPity + '</b></div>' +
+            '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? CFG.hardPity : '50') + '</b></div>' +
             '<div class="ps"><i>' + ico('ticket') + ' 픽업 티켓</i><b>' + fmt(state.tickets) + '</b></div>' +
             '<div class="ps"><i>' + ico('galaxy') + ' 상시 티켓</i><b>' + fmt(state.stdTickets || 0) + '</b></div>' +
             '<div class="ps"><i><i class="jade" aria-hidden="true"></i> 은하옥</i><b>' + fmt(state.gems) + '</b></div>' +
@@ -5307,7 +5307,7 @@
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
             '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
-            '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/160</b></div>' +
+            '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/' + CFG.hardPity + '</b></div>' +
           '</div>' +
           '<div class="p-grades">' + gradeSummaryHTML(fst) + '</div>' +
         '</div>' +
@@ -9988,7 +9988,7 @@
         { title: '메인 픽업과 파트너 티켓이 섞이던 문제를 고쳤어요', text: '메인 픽업을 눌렀는데 파트너 티켓이 부족하다고 막히던 티켓 혼선을 고쳤어요 · 메인 픽업 · 복각 픽업은 픽업 티켓, 상시 뽑기는 상시 티켓, 파트너 픽업 · 파트너 복각은 파트너 티켓을 각각 정확히 쓰고 스택 · 확천 · 기록도 서로 섞이지 않아요' },
         { title: '파트너와 일반 카드의 이름을 정리했어요', text: '파티 포지션 이름이 다시 서포터로 돌아왔어요 · 딜러 · 섭딜 · 서포터 · 힐러는 일반 카드의 역할이고, 파트너는 파트너 뽑기에서 나오는 SSS+ 파트너만 뜻해요 · 일반 카드가 파트너로 표시되던 혼동을 없앴어요' },
         { title: '카드 강화 창에서 바로 파트너 장착', text: '카드 강화 창에 파트너 장착 칸이 생겼어요 · 보유한 모든 카드가 한눈에 보이고, S · SS · SSS · SSS+ 카드는 바로 보유 파트너를 골라 장착 · 교체 · 해제할 수 있어요 · A등급 이하 카드는 S등급 이상만 장착할 수 있다는 잠금 안내가 표시돼요' },
-        { title: '확률 UP이 74뽑부터 10뽑마다 6%씩 올라요', text: '74뽑째부터 SSS+ 확률이 1뽑마다 0.6%씩, 10뽑마다 6%씩 오르도록 바꿨어요 · 74뽑 6% · 84뽑 12% · 104뽑 24% · 154뽑 54% · 운이 정말 없으면 160뽑 확정 · 단차를 눌러도 10연차를 눌러도 똑같이 오르고, 픽업 · 복각 · 상시 · 파트너 모든 배너에 함께 적용돼요 · ? 확률표와 기록의 다음 SSS+ 확률 표시도 새 규칙으로 바뀌었어요' },
+        { title: '74뽑부터 1뽑마다 6%씩 · 90뽑 100% 확정', text: '74뽑째부터 SSS+ 확률이 1뽑마다 6%씩 오르도록 바꿨어요 · 74뽑 6% · 75뽑 12% · 80뽑 42% · 85뽑 72% · 89뽑 96% · 90뽑 100% 확정 · 단차를 눌러도 10연차를 눌러도 똑같이 오르고, 픽업 · 복각 · 상시 · 파트너 모든 배너에 함께 적용돼요 · 천장도 90뽑으로 줄어 ? 확률표 · 기록 · 튜토리얼 안내도 새 규칙으로 바뀌었어요' },
         { title: '파트너 픽업 확천 버그를 고쳤어요', text: '파트너 픽업에서 픽뚫이 나온 뒤 다음 SSS+ 를 뽑았을 때 픽업 파트너 대신 복각 파트너가 나오던 문제를 고쳤어요 · 이제 파트너 픽업의 확천은 100% 현재 픽업 파트너로 확정되고, 74뽑 이후에도 픽뚫 확률은 25% 그대로예요 · 파트너 배너의 반천장 표기도 75 : 25 로 바뀌었어요' },
         { title: '성운 패스 Lv.40에 은하옥 800개 추가', text: '마지막 40레벨 보상에 은하옥 800개를 더 넣었습니다 · 파트너 티켓 2장 · 찬란한 별빛 · S급 상자와 함께 한 번에 받을 수 있어요' },
         { title: '주간 미션이 더 빡세졌어요', text: '성운 패스 주간 미션에서 던전은 9회, 주간 보스는 5회 처치로 목표가 올라갔습니다 · 늘어난 만큼 보상 경험치도 함께 올렸어요' },
@@ -10694,7 +10694,7 @@
     var ss = (E.BY_GRADE && E.BY_GRADE['SSS+']) ? E.BY_GRADE['SSS+'] : [];
     rerunDraft = (rerunIds || []).slice(0, 3);
     box.innerHTML =
-      '<div class="codes-note">메인 배너에 크게 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>160뽑 확천</b>의 대상이 되며, Firebase <code>/gacha/config/pickupCardId</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="codes-note">메인 배너에 크게 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>90뽑 확정</b>의 대상이 되며, Firebase <code>/gacha/config/pickupCardId</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-current">' +
         '<div class="pickup-now" id="pickupNowCard"></div>' +
         '<div class="pickup-now-info">' +
@@ -12061,7 +12061,7 @@
     var fArt = $('#hFeatureArt'), fName = $('#hFeatureName'), fSub = $('#hFeatureSub');
     if (fArt) { fArt.innerHTML = ''; if (feat) fArt.appendChild(buildCard(feat, { locked: false })); }
     if (fName) fName.textContent = feat ? feat.name : '진행 중인 픽업이 없어요';
-    if (fSub) fSub.textContent = feat ? ((feat.title || '') + ' · 74뽑 확률 UP · 160뽑 확정') : '관리자가 픽업 캐릭터를 지정하면 여기에 보여요';
+    if (fSub) fSub.textContent = feat ? ((feat.title || '') + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정') : '관리자가 픽업 캐릭터를 지정하면 여기에 보여요';
     var wSub = $('#hWarpSub');
     if (wSub) wSub.innerHTML = ico('pickup') + ' ' + esc(feat ? feat.name : '메인 픽업') + ' · ' + PICK_ICON + ' ' + fmt(state.tickets) + ' / ' + STD_ICON + ' ' + fmt(state.stdTickets || 0);
 
@@ -13122,7 +13122,7 @@
       var left = Number(bannerEnds[curBanner]) - Date.now();
       leftTxt = left > 0 ? (ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료') : ico('alarm') + ' 종료됨';
     }
-    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 74뽑 확률 UP · 160뽑 확정</em><span class="ts-left">' + leftTxt + '</span>';
+    meta.innerHTML = '<i>LIMITED PICK-UP</i><b>' + esc(pc.name) + '</b><span>' + esc(pc.title || '') + '</span><em>' + esc(pc.grade) + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정</em><span class="ts-left">' + leftTxt + '</span>';
     host.appendChild(art);
     host.appendChild(meta);
   }
@@ -13415,7 +13415,7 @@
       sel: '.banner-tabs',
       title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 파트너',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
-            ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 확률 UP · 최대 160뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
+            ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
             ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
             ico('warp') + ' <b>파트너</b> — 광추 도약! 등록된 파트너가 있으면 카드에 장착할 파트너를 모읍니다.'
     },

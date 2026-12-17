@@ -157,7 +157,7 @@
   /* ── 확률 계산 ───────────────────────────────────────────────────────── */
 
   /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%)
-   *  · 기본 0.01% → 74뽑 6%부터 1뽑마다 +0.6%p = 10뽑당 +6%p (84뽑 12% · 104뽑 24% · 154뽑 54%) → 160뽑 100%
+   *  · 기본 0.01% → 74뽑 6%부터 1뽑마다 +6%p (74뽑 6% · 75뽑 12% · 89뽑 96%) → 90뽑 100%
    *  · 상시 초보(50뽑) 천장은 기존처럼 42뽑째부터 직선 상승(+4%p) 후 50뽑 확정
    */
   function sssPlusRate(pity, hard) {
@@ -172,10 +172,10 @@
     var softStart = Math.max(1, CFG.softPityStart || 74); // 74회째부터
     var pullNo = pity + 1;
     if (pullNo < softStart) return base;
-    /* 🎯 소프트 천장 — 74뽑째부터 1뽑마다 +0.6%p = 10뽑마다 +6%p (74뽑 6% → 104뽑 24% → 154뽑 54% → 160뽑 100%) */
-    var stepPct = (CFG.softPityStepPct != null ? CFG.softPityStepPct : 0.6);
+    /* 🎯 소프트 천장 — 74뽑째부터 1뽑마다 +6%p (74뽑 6% → 75뽑 12% → 89뽑 96% → 90뽑 100%) */
+    var stepPct = (CFG.softPityStepPct != null ? CFG.softPityStepPct : 6);
     var startPct = (CFG.softPityStartPct != null ? CFG.softPityStartPct : 6);
-    var p = startPct + (pullNo - softStart) * stepPct;    // 74뽑 6.0% → 84뽑 12.0% → 154뽑 54.0%
+    var p = startPct + (pullNo - softStart) * stepPct;    // 74뽑 6% → 75뽑 12% → 89뽑 96% → 90뽑 100%
     return Math.max(base, Math.min(100, p));
   }
 
