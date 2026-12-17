@@ -825,3 +825,136 @@ body:not(.warp-on) .hero-art .aura-stars { animation-play-state: paused; }
 .pickup-now > * { width: 100%; }
 .pickup-now:has(> :nth-child(2)) > *, .pickup-now.is-double > * { width: calc(50% - 5px); max-width: 148px; }
 .pickup-plus { color: #ffd166; font-weight: 900; margin: 0 3px; }
+
+/* 📱 타이틀 배너 — 더블 픽업 카드가 세로로 쌓이지 않게 한 줄 유지 */
+.ts-banner.is-duo { flex-wrap: nowrap; }
+.ts-banner.is-duo .ts-card { flex: 0 0 auto; }
+.ts-banner.is-duo .ts-meta { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 560px) {
+  .ts-banner.is-duo { flex-direction: row; align-items: center; text-align: left; gap: 7px; padding: 8px 10px 8px 8px; }
+  .ts-banner.is-duo .ts-meta { align-items: flex-start; }
+  .ts-banner.is-duo .ts-card { width: 64px; }
+  .ts-banner.is-duo .ts-meta b { font-size: 14px; }
+  .ts-banner.is-duo .ts-meta span, .ts-banner.is-duo .ts-meta em { font-size: 9.5px; }
+}
+
+/* 📱 타이틀 더블 픽업 메타 — 넘칠 때 두 줄까지만 */
+.ts-banner.is-duo .ts-meta span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  line-height: 1.35;
+}
+.ts-banner.is-duo .ts-meta b { line-height: 1.2; }
+@media (max-width: 560px) {
+  .ts-banner.is-duo .ts-meta b { font-size: 13.5px; }
+  .ts-banner.is-duo .ts-meta span, .ts-banner.is-duo .ts-meta em { font-size: 9px; }
+  .ts-banner.is-duo .ts-meta i { font-size: 8.5px; letter-spacing: .18em; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ✨ 도약 카드 연출 3단계 — 끔 / 기본 / 화려함(grand)
+   ══════════════════════════════════════════════════════════════════════════ */
+.aura-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 4px; }
+.aura-mode {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 10px 12px; border-radius: 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); background: rgba(255,255,255,.04); color: #dfe4ff;
+  font-size: 12.5px; font-weight: 700; transition: .15s ease;
+}
+.aura-mode i { font-style: normal; font-size: 10px; font-weight: 400; color: var(--dim); }
+.aura-mode:hover { border-color: rgba(255,209,102,.5); background: rgba(255,209,102,.08); }
+.aura-mode.is-on {
+  border-color: #ffd166; color: #fff;
+  background: linear-gradient(135deg, rgba(255,209,102,.2), rgba(255,143,208,.16));
+  box-shadow: 0 0 0 1px rgba(255,209,102,.4) inset, 0 10px 24px -16px rgba(255,209,102,.9);
+}
+.aura-mode.is-on i { color: #ffeab0; }
+
+/* ── 🌟 화려함(grand) — 다중 광륜 · 광선 · 홀로그램 스윕 ─────────────── */
+.hero-art.aura-hyper::after {
+  inset: -12% -10%;
+  background: conic-gradient(from 0deg,
+    rgba(255,120,190,0) 0deg,
+    rgba(255,120,190,.75) 34deg,
+    rgba(255,214,102,.8) 86deg,
+    rgba(120,255,214,.7) 140deg,
+    rgba(120,170,255,.8) 196deg,
+    rgba(198,120,255,.78) 252deg,
+    rgba(255,255,255,.6) 300deg,
+    rgba(255,120,190,0) 360deg);
+  filter: blur(13px) saturate(1.75) brightness(1.25);
+  opacity: 1;
+  animation: auraSpin 8.5s linear infinite;
+}
+.hero-art.aura-hyper::before { animation: auraPulse 3.4s ease-in-out infinite; }
+.hero-art.aura-hyper > .card,
+.hero-art.aura-hyper .dh-wrap .card {
+  animation-duration: 5.6s;
+  box-shadow: 0 0 0 1.5px rgba(255,209,102,.55), 0 0 34px rgba(255,143,208,.55), 0 0 84px rgba(140,180,255,.45), 0 26px 60px -22px rgba(255,111,181,.7);
+}
+.hero-art .aura-rays {
+  position: absolute; inset: -26% -24%; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255,255,255,.22) 0deg 2.2deg,
+    rgba(255,214,102,.18) 2.2deg 3.4deg,
+    transparent 3.4deg 15deg);
+  mask-image: radial-gradient(circle, #000 8%, rgba(0,0,0,.5) 34%, transparent 64%);
+  -webkit-mask-image: radial-gradient(circle, #000 8%, rgba(0,0,0,.5) 34%, transparent 64%);
+  animation: auraSpin 26s linear infinite reverse;
+  opacity: .8;
+}
+.hero-art .aura-sheen {
+  position: absolute; inset: -4% -6%; z-index: 3; pointer-events: none; border-radius: 22px;
+  background: linear-gradient(112deg, transparent 34%, rgba(255,255,255,.42) 46%, rgba(140,245,255,.38) 50%, rgba(255,180,245,.4) 54%, transparent 68%);
+  background-size: 300% 100%; mix-blend-mode: screen; opacity: 0;
+  animation: auraSheen 4.6s ease-in-out infinite;
+}
+@keyframes auraSheen {
+  0%, 8% { background-position: 170% 0; opacity: 0; }
+  22% { opacity: .95; }
+  62% { background-position: -70% 0; opacity: .85; }
+  74%, 100% { background-position: -70% 0; opacity: 0; }
+}
+.hero-art.aura-hyper .aura-stars {
+  background-image:
+    radial-gradient(2.4px 2.4px at 10% 18%, #fff, transparent 60%),
+    radial-gradient(2px 2px at 86% 12%, #ffe9b0, transparent 60%),
+    radial-gradient(2.6px 2.6px at 90% 62%, #ffc0ea, transparent 60%),
+    radial-gradient(2px 2px at 16% 72%, #cfe4ff, transparent 60%),
+    radial-gradient(1.8px 1.8px at 50% 6%, #fff, transparent 60%),
+    radial-gradient(2px 2px at 6% 46%, #d6fff7, transparent 60%),
+    radial-gradient(1.8px 1.8px at 72% 84%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 30% 34%, #ffd9f0, transparent 60%);
+  animation-duration: 2.8s;
+}
+body:not(.warp-on) .hero-art .aura-rays,
+body:not(.warp-on) .hero-art .aura-sheen { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-art .aura-rays, .hero-art .aura-sheen { animation: none; }
+}
+
+/* 🛡️ 공식 도메인 잠금 화면 — 복제 사이트 · 무단 임베드 */
+html.host-locked, html.host-locked body { background: #05040d !important; }
+.host-lock {
+  position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center;
+  padding: 24px; background: radial-gradient(circle at 50% 30%, #150f2e 0%, #0a0718 50%, #04030a 100%);
+  font-family: inherit;
+}
+.host-lock .hl-card {
+  width: min(92vw, 460px); padding: 28px 24px; border-radius: 22px; text-align: center;
+  border: 1px solid rgba(170,195,255,.28);
+  background: linear-gradient(160deg, rgba(26,30,60,.92), rgba(10,12,26,.96));
+  box-shadow: 0 30px 70px -32px rgba(120,160,255,.7);
+}
+.host-lock .hl-kicker {
+  margin: 0 0 6px; font-family: var(--font-disp); font-size: 10.5px; letter-spacing: .34em; color: #a9b6ff;
+}
+.host-lock h1 { margin: 0 0 10px; font-size: 20px; color: #fff; letter-spacing: -.01em; }
+.host-lock p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.6; color: #c6cfee; }
+.host-lock p b { color: #ffd166; }
+.host-lock .hl-sub { font-size: 11px; color: #8e97c2; }
+.host-lock .hl-go {
+  display: inline-flex; margin-top: 14px; padding: 11px 20px; border-radius: 999px;
+  font-size: 13px; font-weight: 800; color: #1a0424; text-decoration: none;
+  background: linear-gradient(135deg, #b98bff, #ff8fd0 60%, #ffd166);
+  box-shadow: 0 14px 30px -14px rgba(255,143,208,.9);
+}

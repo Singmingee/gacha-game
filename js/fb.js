@@ -17,11 +17,41 @@
   function enc(s) { return encodeURIComponent(s); }
   function url(path) { return BASE + path + '.json'; }
 
+  /* ═══════════════════════════════════════════════════════════════════
+   *  🛡️ 공식 도메인 잠금 — 복제 사이트 · 무단 임베드 방지
+   *  · 공식 주소(깃허브 페이지 · 워커)와 로컬 테스트 주소에서만 DB 를 씁니다
+   *  · 그 밖의 도메인 · file:// · iframe 안에서는 요청을 아예 보내지 않습니다
+   * ================================================================= */
+  var ALLOWED_HOSTS = [
+    'singmingee.github.io',
+    'gacha-game.seungmin091108.workers.dev',
+    'localhost', '127.0.0.1', '[::1]', '::1'
+  ];
+  function hostCheck() {
+    try {
+      if (location.protocol === 'file:') return { allowed: false, host: 'file' };
+      var h = String(location.hostname || '').toLowerCase();
+      var ok = ALLOWED_HOSTS.some(function (x) { return h === x; });
+      return { allowed: ok, host: h };
+    } catch (e) { return { allowed: false, host: '' }; }
+  }
+  var HOST = hostCheck();
+  var EMBEDDED = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
+  window.NebulaHostGuard = {
+    allowed: HOST.allowed, host: HOST.host, embedded: EMBEDDED,
+    usable: HOST.allowed && !EMBEDDED,
+    allowedHosts: ALLOWED_HOSTS.slice(),
+    message: '이 게임은 공식 서버(singmingee.github.io/gacha-game)에서만 이용할 수 있습니다.'
+  };
+  function guardBlocked() { return !(HOST.allowed && !EMBEDDED); }
+
   /** 공통 요청 — 큰 이미지(100~200KB base64) 저장도 끊기지 않도록 쓰기는 15초, 읽기는 9초 타임아웃(AbortController)
    *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게
    *  · v3.97: 본문이 큰 쓰기(사진)는 전송량에 비례해 타임아웃을 늘리고(최대 60초),
    *          끊긴 PUT/PATCH 는 같은 값이라 한 번 더 보냅니다(서버가 두 번 받아도 결과가 같음) */
   function request(path, opts, retry, bust) {
+    /* 🛡️ 공식 도메인이 아니면 DB 요청 자체를 보내지 않습니다 */
+    if (guardBlocked()) return Promise.reject(new Error('HOST_LOCKED'));
     opts = opts || {};
     opts.cache = 'no-store';
     var ctl = null;
@@ -140,6 +170,7 @@
   function putState(id, state) { return put('/users/' + enc(id) + '/state', state); }
   /** 탭을 닫는 순간에도 저장이 빠지지 않도록 keepalive 로 전송 */
   function putStateKeepalive(id, state) {
+    if (guardBlocked()) return Promise.resolve();
     try {
       return fetch(url('/users/' + enc(id) + '/state'), {
         method: 'PUT',
@@ -208,6 +239,7 @@
 
   window.GachaFB = {
     BASE: BASE,
+    hostAllowed: HOST.allowed && !EMBEDDED, hostName: HOST.host, guardBlocked: guardBlocked,
     get: get, getQuery: getQuery, put: put, patch: patch, post: post, del: del,
     loadUser: loadUser, saveUser: saveUser, patchUser: patchUser, loadUsers: loadUsers,
     loadFriends: loadFriends, putState: putState, putStateKeepalive: putStateKeepalive,

@@ -5,6 +5,38 @@
 (function () {
   'use strict';
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🛡️ 공식 도메인 잠금 — 복제 사이트 · 무단 iframe 임베드에서는 앱을 시작하지 않습니다
+   *  ·  허용: singmingee.github.io · gacha-game.seungmin091108.workers.dev · localhost · 127.0.0.1
+   *  ·  그 외 도메인 · file:// · iframe → 안내 화면만 표시 (FB 요청도 js/fb.js 에서 차단)
+   * ==================================================================== */
+  (function hostLockScreen() {
+    var guard = window.NebulaHostGuard;
+    if (!guard || guard.allowed === undefined) return;
+    if (guard.allowed && !guard.embedded) return;
+    var paint = function () {
+      try {
+        document.documentElement.classList.add('host-locked');
+        document.title = '공식 서버에서만 이용할 수 있습니다';
+        document.body.innerHTML =
+          '<div class="host-lock">' +
+            '<div class="hl-card">' +
+              '<p class="hl-kicker">NEBULA GACHA</p>' +
+              '<h1>성운 뽑기는 공식 서버에서만</h1>' +
+              '<p>이 게임은 <b>공식 서버(singmingee.github.io/gacha-game)</b> 에서만 이용할 수 있습니다.</p>' +
+              '<p class="hl-sub">다른 주소로 복제된 페이지에서는 계정·카드·뽑기 기록이 열리지 않아요.</p>' +
+              '<a class="hl-go" href="https://singmingee.github.io/gacha-game/" rel="noopener">공식 서버로 이동 →</a>' +
+            '</div>' +
+          '</div>';
+        document.body.style.overflow = 'hidden';
+      } catch (e) {}
+    };
+    if (document.body) paint();
+    else document.addEventListener('DOMContentLoaded', paint, { once: true });
+    window.__hostLocked = true;
+  })();
+  if (window.__hostLocked) return;
+
   var E = window.GachaEngine;
   var CFG = E.CONFIG;
   var META = window.GRADE_META;
@@ -938,8 +970,9 @@
     var heroArtEl = $('#heroArt');
     if (heroArtEl) {
       heroArtEl.classList.remove('is-double');
-      /* ✨ 피처드 카드 부유 · 오로라 (👑 편집에서 끌 수 있음) */
-      heroArtEl.classList.toggle('aura-on', !!bannerAuraEnabled);
+      /* ✨ 피처드 카드 부유 · 오로라 (👑 편집: 끔 / 기본 / 화려함) */
+      heroArtEl.classList.toggle('aura-on', auraOn());
+      heroArtEl.classList.toggle('aura-hyper', auraHyper());
     }
     var heroLeftEl = document.querySelector('.hero .hero-left');
     if (heroLeftEl) heroLeftEl.classList.remove('has-double');
@@ -1118,13 +1151,23 @@
     if (titleOn) renderTitleScreen();
   }
 
-  /** ✨ 카드 주변 별빛 스파클 — 부유 · 오로라 ON 일 때만 */
+  /** ✨ 카드 주변 별빛 스파클 (+ 화려함 모드: 광선 레이 · 홀로그램 스윕) */
   function addAuraStars(hero) {
-    if (!hero || !bannerAuraEnabled) return;
+    if (!hero || !auraOn()) return;
     var sp = document.createElement('span');
     sp.className = 'aura-stars';
     sp.setAttribute('aria-hidden', 'true');
     hero.appendChild(sp);
+    if (auraHyper()) {
+      var rays = document.createElement('span');
+      rays.className = 'aura-rays';
+      rays.setAttribute('aria-hidden', 'true');
+      hero.appendChild(rays);
+      var sheen = document.createElement('span');
+      sheen.className = 'aura-sheen';
+      sheen.setAttribute('aria-hidden', 'true');
+      hero.appendChild(sheen);
+    }
   }
 
   /* ⭐⭐ 더블 픽업 — 뽑을 캐릭터 선택 줄 (복각 선택 줄과 같은 모양) */
@@ -12056,7 +12099,9 @@
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
   var pickupIds = [];            // ⭐⭐ /gacha/config/pickupCardIds — 메인 픽업 최대 2명 (더블 픽업)
   var pickupPvEnabled = true;    // 🎬 /gacha/config/pickupPvEnabled — 신규 픽업 PV 노출 (미설정 → ON)
-  var bannerAuraEnabled = true;  // ✨ /gacha/config/bannerAuraEnabled — 도약 피처드 카드 부유 · 오로라 (미설정 → ON)
+  var bannerAuraMode = 'basic';  // ✨ /gacha/config/bannerAuraMode — 도약 피처드 카드 연출: off | basic | grand(화려함)
+  function auraOn() { return bannerAuraMode === 'basic' || bannerAuraMode === 'grand'; }
+  function auraHyper() { return bannerAuraMode === 'grand'; }
   /* 💾 마지막 픽업 설정 캐시 — 앱을 켜자마자 '기본 픽업 카드'가 잠깐 떴다가 실제 픽업으로
    *    바뀌던 깜빡임을 없앱니다 (localStorage · 12시간 안의 값만 사용) */
   var CFG_CACHE_KEY = 'nebulaGacha.pickupCfg.v1';
@@ -12320,7 +12365,7 @@
         pickupCardId: pickupId || null,
         pickupCardIds: (pickupIds || []).slice(0, 2),
         pickupPvEnabled: pickupPvEnabled !== false,
-        bannerAuraEnabled: bannerAuraEnabled !== false,
+        bannerAuraMode: bannerAuraMode,
         rerunCardIds: (rerunIds || []).slice(0, 3),
         supporterPickupId: supporterPickupId || null,
         supporterRerunIds: (supporterRerunIds || []).slice(0, 3),
@@ -12348,7 +12393,7 @@
       if (Array.isArray(c.pickupCardIds) && c.pickupCardIds.length) applyPickupConfig(c.pickupCardIds);
       else if (typeof c.pickupCardId === 'string' && CARD_DEFAULTS[c.pickupCardId]) applyPickupConfig(c.pickupCardId);
       if (typeof c.pickupPvEnabled === 'boolean') pickupPvEnabled = c.pickupPvEnabled;
-      if (typeof c.bannerAuraEnabled === 'boolean') bannerAuraEnabled = c.bannerAuraEnabled;
+      if (c.bannerAuraMode === 'off' || c.bannerAuraMode === 'basic' || c.bannerAuraMode === 'grand') bannerAuraMode = c.bannerAuraMode;
       if (Array.isArray(c.rerunCardIds)) {
         rerunIds = c.rerunCardIds.filter(function (id) { return typeof id === 'string' && E.BY_ID[id]; }).slice(0, 3);
         rerunTarget = rerunIds[0] || null;
@@ -12407,7 +12452,8 @@
         { title: '🏠 홈 · 타이틀 화면도 두 캐릭터를 함께', text: '더블 픽업일 때 홈 로비의 도약 카드와 시작 화면 배너에도 두 캐릭터가 나란히 표시됩니다.' },
         { title: '🎬 신규 픽업 등장 쇼케이스 — 홈에 들어오면 풀스크린으로', text: '새 픽업이 걸리면 홈 진입 직후 픽업 캐릭터가 조금씩 모습을 드러내는 빌드업 연출이 재생되고, 마지막에 전체 모습이 공개됩니다. 끝나면 [지금 도약(워프)하러 가기] 버튼으로 그 픽업에 바로 이동해요. 픽업마다 한 번만 재생됩니다(관리자 설정으로 끌 수 있어요).' },
         { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → SSS+ → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 파트너 장착 · 분해 육성 창이 바로 열립니다.' },
-        { title: '✨ 도약 카드가 살짝 떠다니고 오로라가 감싸요', text: '도약 화면의 픽업 카드가 상하좌우로 부드럽게 떠다니고, 카드 주변을 도는 오로라 빛과 별빛 반짝임이 더해집니다. 다른 화면으로 가면 움직임이 멈춥니다.' },
+        { title: '✨ 도약 카드 연출 3단계 — 끔 · 기본 · 화려함', text: '도약 화면의 픽업 카드가 상하좌우로 부드럽게 떠다니고, 카드 주변을 도는 오로라 빛과 별빛 반짝임이 더해집니다. 화려함 모드에서는 다중 무지개·금빛 광륜 · 광선 레이 · 홀로그램 빛 스윕까지 들어가 훨씬 진한 연출이 되고, 다른 화면으로 가면 움직임이 멈춥니다.' },
+        { title: '🔒 공식 주소에서만 이용', text: '다른 주소로 복제된 페이지나 다른 사이트에 끼워 넣은 화면에서는 계정과 뽑기 기록이 열리지 않습니다. 공식 주소(singmingee.github.io/gacha-game)에서 접속해 주세요.' },
         { title: '🎁 받을 보상 = 「보상 N」 · 새 기능 = 「UPDATE」', text: '배틀패스 · 출석처럼 지금 받을 보상이 있으면 금빛 · 에메랄드 「보상 N」 알약이, 새로 바뀐 기능에는 보라 · 핑크 「UPDATE」 배지가 뜹니다. 색과 글자가 완전히 달라져 헷갈리지 않습니다.' }
       ]
     },
@@ -12708,8 +12754,10 @@
       applyPickupConfig(pidArr);
       /* 🎬 신규 픽업 PV 노출 여부 — 관리자가 끄지 않았으면 보여 줍니다 */
       pickupPvEnabled = !(cfg && cfg.pickupPvEnabled === false);
-      /* ✨ 도약 피처드 카드 부유 · 오로라 */
-      bannerAuraEnabled = !(cfg && cfg.bannerAuraEnabled === false);
+      /* ✨ 도약 피처드 카드 연출 — off / basic / grand (옛 bannerAuraEnabled true·false 도 그대로 호환) */
+      var am = cfg ? cfg.bannerAuraMode : null;
+      if (am === 'off' || am === 'basic' || am === 'grand') bannerAuraMode = am;
+      else bannerAuraMode = !(cfg && cfg.bannerAuraEnabled === false) ? 'basic' : 'off';
       /* 🔁 복각 캐릭터 — 최대 3명 (새 형식 rerunCardIds 우선 · 옛 단일 rerunCardId 하위 호환) */
       var idsRaw = cfg ? cfg.rerunCardIds : null;
       var rArr = [];
@@ -12882,6 +12930,8 @@
     var d = new Date(Number(ts));
     return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
+  var AURA_MODE_LABEL = { off: '끔', basic: '기본', grand: '화려함' };
+  var AURA_MODE_DESC = { off: '부유·오로라 없음', basic: '잔잔한 부유 + 오로라', grand: '광륜·광선·홀로그램까지' };
   function bannerAdminHtml(ss) {
     var rc = rerunOpen() ? E.rerunCard() : null;
     var rows = [
@@ -12908,9 +12958,15 @@
       '<div class="codes-note">' + ico('warp') + ' 타이틀 화면을 터치해 <b>홈에 들어온 직후</b>, 지금 메인 픽업 캐릭터를 <b>풀스크린 빌드업 → 공개</b> 로 보여 주는 쇼케이스입니다. 끝나면 <b>[지금 도약(워프)하러 가기]</b> 버튼이 떠 바로 그 픽업으로 이동해요. <b>유저당 픽업마다 1회</b>만 재생되고, 픽업이 바뀌면 새로 1회 재생됩니다. 끄면 아예 나오지 않아요. <code>/gacha/config/pickupPvEnabled</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="p-actions"><button class="' + (pickupPvEnabled ? 'solid-btn' : 'ghost-btn') + ' sm" id="btnPvToggle" type="button">' + ico('warp') + ' PV ' + (pickupPvEnabled ? 'ON — 누르면 끄기' : 'OFF — 누르면 켜기') + '</button>' +
         '<button class="ghost-btn sm" id="btnPvPreview" type="button">' + ico('image') + ' 테스트 미리보기</button></div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('sparkle') + ' 피처드 카드 부유 · 오로라 <span class="cnt-pill" id="auraStatePill">' + (bannerAuraEnabled ? 'ON' : 'OFF') + '</span></h3>' +
-      '<div class="codes-note">' + ico('sparkle') + ' 도약 화면 오른쪽 픽업 카드가 살짝씩 떠다니고, 주변을 도는 <b>오로라 빛 ↔ 별빛 반짝임</b>이 감싸요. 끄면 카드가 정지하고 오로라도 사라집니다 (다른 배너 화면은 영향 없음). <code>/gacha/config/bannerAuraEnabled</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
-      '<div class="p-actions"><button class="' + (bannerAuraEnabled ? 'solid-btn' : 'ghost-btn') + ' sm" id="btnAuraToggle" type="button">' + ico('sparkle') + ' 부유 · 오로라 ' + (bannerAuraEnabled ? 'ON — 누르면 끄기' : 'OFF — 누르면 켜기') + '</button></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('sparkle') + ' 피처드 카드 부유 · 오로라 <span class="cnt-pill" id="auraStatePill">' + AURA_MODE_LABEL[bannerAuraMode] + '</span></h3>' +
+      '<div class="codes-note">' + ico('sparkle') + ' 도약 화면 오른쪽 픽업 카드 연출을 3단계로 고르세요 — <b>끔</b>은 완전히 정지, <b>기본</b>은 잔잔한 부유 + 오로라, <b>화려함</b>은 다중 무지개·금빛 광륜 · 광선 레이 · 홀로그램 스윕까지 들어간 진한 연출이에요. 도약 화면이 아닐 때는 자동으로 멈춥니다. <code>/gacha/config/bannerAuraMode</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="aura-modes" id="auraModes">' +
+        ['off', 'basic', 'grand'].map(function (m) {
+          return '<button class="aura-mode' + (bannerAuraMode === m ? ' is-on' : '') + '" type="button" data-aura="' + m + '">' +
+            ico(m === 'off' ? 'ban' : (m === 'basic' ? 'sparkle' : 'brightstar')) + ' ' + AURA_MODE_LABEL[m] +
+            '<i>' + AURA_MODE_DESC[m] + '</i></button>';
+        }).join('') +
+      '</div>' +
       scheduleAdminHtml(ss) +
       '<p class="social-msg" id="bannerMsg"></p>';
   }
@@ -13046,19 +13102,23 @@
         if (m) m.textContent = '지금은 미리보기를 열 수 없어요 — 메인 픽업이 지정되어 있는지 확인해 주세요.';
       }
     });
-    /* ✨ 피처드 카드 부유 · 오로라 ON/OFF */
-    var auraToggle = $('#btnAuraToggle', box);
-    if (auraToggle) auraToggle.addEventListener('click', function () {
-      var msg = $('#bannerMsg', box);
-      var next = !bannerAuraEnabled;
-      auraToggle.disabled = true;
-      FB.put('/config/bannerAuraEnabled', next).then(function () {
-        bannerAuraEnabled = next;
-        saveConfigCache();
-        renderBanner();
-        toast(next ? '✨ 피처드 카드 부유 · 오로라를 켰어요.' : '✨ 피처드 카드 부유 · 오로라를 끄고 정지했어요.', 'gold');
-        refreshAdminKeepScroll();
-      }, function () { auraToggle.disabled = false; if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+    /* ✨ 피처드 카드 부유 · 오로라 — 끔 / 기본 / 화려함 */
+    $$('[data-aura]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var mode = b.getAttribute('data-aura');
+        if (mode === bannerAuraMode) return;
+        var msg = $('#bannerMsg', box);
+        FB.put('/config/bannerAuraMode', mode)
+          .then(function () { return FB.put('/config/bannerAuraEnabled', mode !== 'off'); })
+          .then(function () {
+            bannerAuraMode = mode;
+            saveConfigCache();
+            renderBanner();
+            toast(mode === 'off' ? '✨ 도약 카드 연출을 껐어요 (정지).'
+              : (mode === 'grand' ? '🌟 도약 카드 연출을 화려함으로 — 광륜 · 광선 · 홀로그램까지!' : '✨ 도약 카드 연출을 기본으로 되돌렸어요.'), 'gold');
+            refreshAdminKeepScroll();
+          }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
+      });
     });
     var obSave = $('#btnOffPoolSave', box);
     if (obSave) obSave.addEventListener('click', function () {
@@ -16278,6 +16338,8 @@
     pickupList: function () { return (E.pickupList ? E.pickupList() : []).map(function (c) { return c.id; }); },
     pickupIds: function () { return (pickupIds || []).slice(); },
     setPickupIds: function (ids) { return savePickupConfig(ids || []); },
+    auraMode: function () { return bannerAuraMode; },
+    setAuraMode: function (m) { if (['off', 'basic', 'grand'].indexOf(m) >= 0) { bannerAuraMode = m; renderBanner(); } return bannerAuraMode; },
     pickMain: function (id) { pickMainPickup(id); renderBanner(); renderStatus(); return state.pickupPick; },
     pickupPick: function () { return state.pickupPick || null; },
     hiddenIds: function () { return (E.POOL || []).filter(function (c) { return c && c.hidden && !c.deleted; }).map(function (c) { return c.id; }); },
