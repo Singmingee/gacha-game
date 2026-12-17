@@ -541,9 +541,28 @@
     renderBannerTimer();
   }, 1000);
 
-  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함) */
+  /** 화면에서 실제로 선택된 배너 탭 (aria-selected) — 변수와 화면이 어긋나도 화면을 기준으로 판단 */
+  function selectedBannerDom() {
+    var map = [['tabPickup', 'pickup'], ['tabRerun', 'rerun'], ['tabStandard', 'standard'],
+               ['tabSupporter', 'supporter'], ['tabSuppRerun', 'supprerun']];
+    for (var i = 0; i < map.length; i++) {
+      var el = document.getElementById(map[i][0]);
+      if (el && el.getAttribute('aria-selected') === 'true') return map[i][1];
+    }
+    return null;
+  }
+  function isPartnerBanner(b) { return b === 'supporter' || b === 'supprerun'; }
+
+  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함)
+   *  ⚠️ 화면에 보이는 탭(aria-selected)과 curBanner 가 다르면 화면 기준으로 맞춥니다.
+   *     (배너 변수만 파트너로 남아 메인 픽업 클릭에 파트너 티켓이 나가던 혼선 방지) */
   function pullFromCurrent(n) {
-    if (curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
+    var domB = selectedBannerDom();
+    if (domB && domB !== curBanner) {
+      curBanner = domB;
+      try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
+    }
+    if (isPartnerBanner(curBanner)) { doSupporterPull(n); return; }
     doPull(n);
   }
 
@@ -2564,6 +2583,8 @@
   function doPull(n) {
     if (pulling) return;
     var banner = curBanner;
+    /* 🛡️ 파트너 배너면 파트너 뽑기로 (픽업 티켓이 섞여 나가지 않게) */
+    if (isPartnerBanner(banner)) { doSupporterPull(n); return; }
     if (banner === 'standard' && !stdOpen()) {
       toast(STD_LOCK_MSG, 'warn');
       return;
@@ -9327,6 +9348,9 @@
   /* ── 🌠 파트너 뽑기 실행 ───────────────────────────────────────────── */
   function doSupporterPull(n) {
     if (supPulling) return;
+    /* 🛡️ 메인 픽업·상시·복각 탭이 선택돼 있으면 일반 뽑기로 (파트너 티켓이 새어 나가지 않게) */
+    var domNow = selectedBannerDom();
+    if (!isPartnerBanner(curBanner) && !isPartnerBanner(domNow)) { doPull(n); return; }
     if (!E.supportersOpen()) { toast('아직 등록된 파트너가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
     if (!auth.user) { showGate(); return; }
     var count = (n >= 10) ? 10 : 1;
