@@ -1,0 +1,45 @@
+/* =============================================================================
+ *  css/standalone.css  ·  📱 iOS / iPadOS 「홈 화면에 추가」 독립 실행(standalone)
+ * -----------------------------------------------------------------------------
+ *  · iPad 홈 화면에서 앱처럼 열면 시스템 상태바(시계·날짜·배터리)가 웹 화면 위에
+ *    겹쳐 그려져 상단 바가 잘려 보이던 문제를 막습니다.
+ *  · meta(apple-mobile-web-app-status-bar-style=black) 로 상태바 영역을 확보하고,
+ *    CSS 에서는 env(safe-area-inset-*) 기반 여백만 더해 Safari 일반 창에서는
+ *    불필요한 여백이 생기지 않도록 했습니다.
+ * ========================================================================== */
+
+/* 안전 영역을 지원하는 기기에서만 — 일반 브라우저는 max() 결과가 기존 값과 같습니다 */
+@supports (padding: env(safe-area-inset-top)) {
+  .topbar {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-left: max(clamp(10px, 2.4vw, 26px), env(safe-area-inset-left));
+    padding-right: max(clamp(10px, 2.4vw, 26px), env(safe-area-inset-right));
+  }
+  .title-screen {
+    padding-top: max(24px, calc(env(safe-area-inset-top) + 16px));
+    padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+  }
+}
+
+/* 홈 화면 앱(standalone) — 상태바 높이 + 여유를 확실히 확보 */
+@media (display-mode: standalone) {
+  .topbar {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+    padding-bottom: 10px;
+  }
+  .title-screen {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+  }
+  .modal-root {
+    padding-bottom: max(clamp(10px, 2.5vw, 26px), env(safe-area-inset-bottom));
+  }
+  .adv-wrap, .results-actions {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* iOS standalone 에서는 상태바를 검게 확보하므로, 흰 배경 위에서도 글자가 사라지지 않게 */
+@media (display-mode: standalone) and (prefers-color-scheme: light) {
+  .topbar { background-color: rgba(8, 10, 20, .92); }
+}

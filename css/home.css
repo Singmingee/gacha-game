@@ -1183,3 +1183,19 @@ body.title-on .presence-badge { display: none !important; }
 .hero-stage .hero-left { flex: 1 0 auto; }
 .hero-stage .hero-copy { align-self: center; }
 .hero-stage .hero-copy > .banner-timer:first-child { margin-top: 0; }
+
+/* ── 📬 상단 우편함 버튼 — 홈 아래에 숨지 않고 늘 잘 보이게 ─────────────── */
+.topbar .nav-btn.mail {
+  border-color: rgba(255, 209, 102, .48);
+  color: #ffe9b3;
+  background: linear-gradient(135deg, rgba(255, 190, 90, .18), rgba(255, 120, 90, .1));
+}
+.topbar .nav-btn.mail:hover { border-color: #ffd166; background: linear-gradient(135deg, rgba(255, 200, 110, .28), rgba(255, 140, 100, .16)); }
+.topbar .nav-btn.mail.has-mail { animation: mailBtnPulse 2.4s ease-in-out infinite; }
+@keyframes mailBtnPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0); }
+  50% { box-shadow: 0 0 15px 0 rgba(255, 209, 102, .55); }
+}
+@media (max-width: 600px) {
+  .topbar .nav-btn.mail { padding: 7px 8px; }
+}

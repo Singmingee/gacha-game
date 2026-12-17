@@ -421,6 +421,36 @@
     return list[0].id;
   }
 
+  /* ⚡ 타격 이펙트 · 섬광 · 흔들림 — transform/opacity 만 쓰는 가벼운 연출 */
+  function hitFx(target, kind) {
+    if (!target) return;
+    var el = document.createElement('span');
+    el.className = 'pkb-fx-el fx-' + (kind || 'burst');
+    target.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 800);
+  }
+  function flashStage(hard) {
+    var st = q('#pvStage');
+    if (!st) return;
+    st.classList.remove('is-flash', 'is-flash-hard');
+    void st.offsetWidth;
+    st.classList.add(hard ? 'is-flash-hard' : 'is-flash');
+    setTimeout(function () { if (st) st.classList.remove('is-flash', 'is-flash-hard'); }, 540);
+  }
+  function quakeStage() {
+    var st = q('#pvStage');
+    if (!st) return;
+    st.classList.remove('is-quake');
+    void st.offsetWidth;
+    st.classList.add('is-quake');
+    setTimeout(function () { if (st) st.classList.remove('is-quake'); }, 480);
+  }
+  /** 친구 대전 중에도 모달을 크게 — 카드 배틀과 똑같은 포켓몬식 스테이지 */
+  function setBattleModal(on) {
+    var el = body && body.closest ? body.closest('.modal') : null;
+    if (el) el.classList.toggle('is-battle', !!on);
+  }
+
   /* ── ① 대결 신청 — 내 출전 카드 선택 ─────────────────────────────────── */
   function start(friend) {
     if (!friend || !friend.id) return;
@@ -694,46 +724,66 @@
   function renderBattle() {
     openScreen('pvp', ico('sword') + ' 친구 대결', function (el) {
       if (!P.duel) { el.innerHTML = '<p class="empty-note">대결 정보를 불러오지 못했어요.</p>'; return; }
+      setBattleModal(true);
       var mine = myF(), theirs = foeF();
       var md = (mine && window.GachaParty) ? GachaParty.meta(mine.position || 'dealer') : null;
       el.innerHTML =
-        '<div class="pv" id="pvArena">' +
-          '<div class="pv-top">' +
+        '<div class="pkb pkb-duel" id="pvArena">' +
+          '<div class="pkb-bar">' +
             '<span class="pv-turn" id="pvTurn">' + (myTurn() ? ico('online') + ' 내 턴' : ico('hourglass') + ' 상대 턴') + '</span>' +
             '<span class="pv-round">라운드 <b id="pvRound">' + (P.duel.round || 1) + '</b></span>' +
             '<span class="pv-reward">' + ico('trophy') + '+' + REWARD.win + ' · ' + ico('pass') + '+' + REWARD.lose + '</span>' +
+            '<span class="pkb-bar-gap"></span>' +
+            '<button class="pkb-auto" id="pvAuto" type="button" disabled title="친구 대전에서는 자동전투를 쓸 수 없어요">' +
+              '<i>AUTO</i><em>친구 대전 불가</em></button>' +
             '<button class="tb-quit" id="pvLeave" type="button">나가기</button>' +
           '</div>' +
-          '<div class="pv-side pv-foe" id="pvFoeSide">' +
-            '<div class="pv-side-head"><b>' + esc(theirs ? (theirs.nick || theirs.id) : '상대') + '</b>' +
-              '<span class="pv-side-card">' + esc(theirs ? theirs.name : '') + ' ' + esc(theirs ? theirs.grade : '') + '</span>' +
-              (theirs && theirs.enhance ? '<span class="pv-f-enh">' + ico('bolt') + '+' + theirs.enhance + '</span>' : '') + '</div>' +
-            '<span class="pv-hp"><i id="pvFoeHp"></i></span>' +
-            '<span class="pv-hptxt" id="pvFoeHpTxt"></span>' +
-            '<div class="pv-chips" id="pvFoeChips"></div>' +
-            '<div class="pv-art" id="pvFoeArt" data-art="' + esc(theirs ? theirs.cardId : '') + '"></div>' +
-          '</div>' +
-          '<div class="pv-mid">' +
+          '<div class="pkb-stage" id="pvStage">' +
+            '<div class="pkb-foehud" id="pvFoeHud"></div>' +
+            '<div class="pkb-foezone">' +
+              '<div class="pkb-foes" id="pvFoeSide">' +
+                '<div class="pkb-hero" id="pvFoeHero">' +
+                  '<span class="pkb-hero-card" data-art="' + esc(theirs ? theirs.cardId : '') + '"></span>' +
+                  '<span class="pkb-hero-plate">' + esc(theirs ? (theirs.nick || theirs.id) : '상대') + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<span class="pkb-platform foe" aria-hidden="true"></span>' +
+            '</div>' +
+            '<div class="pkb-allyzone">' +
+              '<div class="pkb-active" id="pvMeSide">' +
+                '<div class="pkb-hero" id="pvMeHero">' +
+                  '<span class="pkb-hero-card" data-art="' + esc(mine ? mine.cardId : '') + '"></span>' +
+                  '<span class="pkb-hero-plate">' + esc(mine ? (mine.nick || mine.id) : '나') + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<span class="pkb-platform ally" aria-hidden="true"></span>' +
+            '</div>' +
+            '<div class="pkb-allyhud" id="pvMeHud">' +
+              '<div class="pkb-hud ally">' +
+                '<div class="pkb-hud-head"><b>' + esc(mine ? mine.name : '내 카드') + '</b>' +
+                  '<span class="pkb-hud-lv">' + (md ? md.icon + ' ' + md.name + ' · ' : '') + esc(mine ? mine.grade : '') + '</span></div>' +
+                '<div class="pkb-hpbar"><i id="pvMeHp" style="width:0%"></i></div>' +
+                '<div class="pkb-hp-num"><b id="pvMeHpNow">0</b><span id="pvMeHpTxt">/ 0</span></div>' +
+                '<div class="pkb-sp-row"><span class="pkb-spbar"><i id="pvMeSp" style="width:0%"></i></span>' +
+                  '<em class="pkb-sp-txt" id="pvMeSpTxt">기 0%</em></div>' +
+                '<div class="pkb-hud-chips" id="pvMeChips"></div>' +
+                (mine && mine.skill ? '<p class="pkb-act-hint"><b>' + pvSkillIco(mine.skill) + ' ' + esc(mine.skill.name) + '</b> 기 ' + mine.skill.cost + ' 소모</p>' : '') +
+              '</div>' +
+            '</div>' +
             '<div class="tb-banner" id="pvBanner"></div>' +
-            '<div class="pv-log" id="pvLog"></div>' +
           '</div>' +
-          '<div class="pv-side pv-me" id="pvMeSide">' +
-            '<div class="pv-side-head"><b>' + esc(mine ? (mine.nick || mine.id) : '나') + '</b>' +
-              '<span class="pv-side-card">' + esc(mine ? mine.name : '') + ' ' + esc(mine ? mine.grade : '') + '</span>' +
-              (md ? '<span class="pv-f-pos">' + md.icon + ' ' + md.name + '</span>' : '') + '</div>' +
-            '<span class="pv-hp"><i id="pvMeHp"></i></span>' +
-            '<span class="pv-hptxt" id="pvMeHpTxt"></span>' +
-            '<span class="pv-sp"><i id="pvMeSp"></i><em id="pvMeSpTxt">기 0%</em></span>' +
-            '<div class="pv-chips" id="pvMeChips"></div>' +
-            '<div class="pv-art" id="pvMeArt" data-art="' + esc(mine ? mine.cardId : '') + '"></div>' +
+          '<div class="pkb-footer">' +
+            '<div class="pkb-dialog">' +
+              '<span class="pkb-dlg-who" id="pvWho">' + ico('sword') + ' 친구 대결</span>' +
+              '<div class="tb-logbox" id="pvLog"></div>' +
+            '</div>' +
+            '<div class="pkb-pad">' +
+              '<button class="pkb-key atk" id="pvAtk" type="button">' + ico('sword') + ' 공격<small>피해 + 기 +14</small></button>' +
+              '<button class="pkb-key guard" id="pvGuard" type="button">' + ico('shield') + ' 막기<small>피해 50~60% 감소</small></button>' +
+              '<button class="pkb-key skill" id="pvSkill" type="button" disabled>' + ico('swirl') + ' 스킬</button>' +
+              '<button class="pkb-key sp" id="pvSp" type="button" disabled>' + ico('sparkle') + ' 필살기</button>' +
+            '</div>' +
           '</div>' +
-          '<div class="tb-actions">' +
-            '<button class="bt-btn atk" id="pvAtk" type="button">' + ico('sword') + ' 공격</button>' +
-            '<button class="bt-btn guard" id="pvGuard" type="button">' + ico('shield') + ' 막기</button>' +
-            '<button class="bt-btn skill" id="pvSkill" type="button" disabled>' + ico('swirl') + ' 스킬</button>' +
-            '<button class="bt-btn sp" id="pvSp" type="button" disabled>' + ico('sparkle') + ' 필살기</button>' +
-          '</div>' +
-          '<p class="pv-tip">' + ico('sword') + '공격 = 기 +14 · ' + ico('shield') + '막기 = 피해 50~60%↓ + 기 +10 (연속 불가) · ' + ico('swirl') + '고유 스킬 = 기 소모 · ' + ico('sparkle') + '필살기 = 기 100% (×2.25 · 막기 관통)<br>상대가 행동하면 자동으로 내 화면에 반영돼요.</p>' +
         '</div>' +
         '<div class="tb-over" id="pvOver" hidden></div>';
       fillArt();
@@ -751,40 +801,57 @@
     if (!P.duel) return;
     var rs = rt(P.side), rf = rt(otherSide(P.side));
     var r1 = (rs.hp || 0) / Math.max(1, rs.maxHp || 1), r2 = (rf.hp || 0) / Math.max(1, rf.maxHp || 1);
-    var mh = q('#pvMeHp'), fh = q('#pvFoeHp');
+    var mh = q('#pvMeHp'), fh = q('#pvFoeHud .pkb-hpbar > i');
     if (mh) { mh.style.width = Math.max(0, r1 * 100) + '%'; mh.className = r1 <= 0.25 ? 'low' : (r1 <= 0.55 ? 'mid' : ''); }
     if (fh) { fh.style.width = Math.max(0, r2 * 100) + '%'; fh.className = r2 <= 0.25 ? 'low' : (r2 <= 0.55 ? 'mid' : ''); }
-    var mt = q('#pvMeHpTxt'); if (mt) mt.textContent = 'HP ' + Math.max(0, Math.round(rs.hp || 0)) + ' / ' + (rs.maxHp || 0);
-    var ft = q('#pvFoeHpTxt'); if (ft) ft.textContent = 'HP ' + Math.max(0, Math.round(rf.hp || 0)) + ' / ' + (rf.maxHp || 0);
+    var mt = q('#pvMeHpNow'); if (mt) mt.textContent = fmt(Math.max(0, Math.round(rs.hp || 0)));
+    var mt2 = q('#pvMeHpTxt'); if (mt2) mt2.textContent = '/ ' + fmt(rs.maxHp || 0);
+    var ft = q('#pvFoeHud .pkb-hp-num b'); if (ft) ft.textContent = fmt(Math.max(0, Math.round(rf.hp || 0)));
+    var ft2 = q('#pvFoeHud .pkb-hp-num span'); if (ft2) ft2.textContent = '/ ' + fmt(rf.maxHp || 0);
     var sp = q('#pvMeSp'); if (sp) sp.style.width = Math.max(0, Math.min(100, rs.sp || 0)) + '%';
-    var spt = q('#pvMeSpTxt'); if (spt) spt.textContent = '기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '%';
+    var spt = q('#pvMeSpTxt');
+    if (spt) {
+      spt.textContent = '기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '%';
+      spt.classList.toggle('is-full', (rs.sp || 0) >= 100);
+    }
     var mc = q('#pvMeChips'); if (mc) mc.innerHTML = statusChips(rs);
-    var fc = q('#pvFoeChips'); if (fc) fc.innerHTML = statusChips(rf);
+    renderFoeHud();
+
     var turnEl = q('#pvTurn');
-    if (turnEl) niText(turnEl, P.duel.status === 'done' ? '🏁 종료' : (myTurn() ? '🟢 내 턴' : '⏳ 상대 턴'));
+    if (turnEl) niText(turnEl, P.duel.status === 'done' ? ico('trophy') + ' 종료' : (myTurn() ? ico('online') + ' 내 턴' : ico('hourglass') + ' 상대 턴'));
     var rEl = q('#pvRound'); if (rEl) rEl.textContent = P.duel.round || 1;
+    var who = q('#pvWho');
+    if (who) {
+      who.className = 'pkb-dlg-who' + (myTurn() ? '' : ' is-foe');
+      who.innerHTML = myTurn() ? ico('tap') + ' 내 차례 — 행동을 골라요' : ico('ogre') + ' 상대 차례 — 잠시 기다려요';
+    }
 
     var mine = myF();
     var sk = mine ? B.skillOf(B.card(mine.cardId), mine.enhance || 0) : null;
     var lock = !myTurn() || P.busy || P.duel.status !== 'battle';
     var atk = q('#pvAtk'), gd = q('#pvGuard'), skb = q('#pvSkill'), spb = q('#pvSp');
-    if (atk) atk.disabled = lock;
+    if (atk) {
+      atk.disabled = lock;
+      atk.classList.toggle('is-ready', !lock);
+    }
     if (gd) {
       var cool = (rs.guardCd > 0 && !rs.guarding);
-      niText(gd, cool ? '⏳ 재정비 ' + rs.guardCd : '🛡️ 막기');
+      gd.innerHTML = cool
+        ? (ico('hourglass') + ' 재정비 ' + rs.guardCd + '<small>이번 턴은 막을 수 없어요</small>')
+        : (ico('shield') + ' 막기<small>피해 50~60% 감소</small>');
       gd.disabled = lock || cool;
     }
     if (skb) {
       if (sk) {
-        skb.innerHTML = sk.icon + ' ' + esc(sk.name.length > 7 ? sk.name.slice(0, 7) + '…' : sk.name) + '<small>기 ' + sk.cost + '</small>';
+        skb.innerHTML = sk.icon + ' ' + esc(sk.name.length > 8 ? sk.name.slice(0, 8) + '…' : sk.name) + '<small>기 ' + sk.cost + '</small>';
         skb.disabled = lock || (rs.sp || 0) < sk.cost;
-        skb.classList.toggle('ready', !skb.disabled);
+        skb.classList.toggle('is-ready', !skb.disabled);
       } else { skb.disabled = true; skb.innerHTML = ico('swirl') + ' 스킬'; }
     }
     if (spb) {
-      niText(spb, '✨ 필살기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '%');
+      spb.innerHTML = ico('sparkle') + ' 필살기<small>기 ' + Math.min(100, Math.floor(rs.sp || 0)) + '% / 100%</small>';
       spb.disabled = lock || (rs.sp || 0) < 100;
-      spb.classList.toggle('ready', !spb.disabled);
+      spb.classList.toggle('is-ready', !spb.disabled);
     }
     var arena = q('#pvArena');
     if (arena) {
@@ -793,24 +860,53 @@
     }
   }
 
+  /** 좌상단 상대 HUD — 이름 · 카드/등급 · HP 바 · 수치 · 상태 */
+  function renderFoeHud() {
+    var host = q('#pvFoeHud');
+    if (!host) return;
+    var rf = rt(otherSide(P.side));
+    var theirs = foeF() || {};
+    if (!host.firstChild) {
+      host.innerHTML = '<div class="pkb-hud foe">' +
+        '<div class="pkb-hud-head"><b>' + esc(theirs.name || '상대 카드') + '</b>' +
+          '<span class="pkb-hud-lv">' + esc(theirs.grade || '') + (theirs.enhance ? ' · +' + theirs.enhance : '') + '</span></div>' +
+        '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
+        '<div class="pkb-hp-num"><b>0</b><span>/ 0</span></div>' +
+        '<div class="pkb-hud-intent"></div>' +
+        '<div class="pkb-hud-chips" id="pvFoeChips"></div>' +
+        '<p class="pkb-act-hint">' + ico('user') + ' <b>@' + esc(theirs.nick || theirs.id || '') + '</b> 님의 카드</p>' +
+      '</div>';
+    }
+    var it = host.querySelector('.pkb-hud-intent');
+    if (it) {
+      it.className = 'pkb-hud-intent' + (myTurn() ? '' : ' is-skill');
+      it.innerHTML = myTurn() ? ico('online') + ' 내 턴' : ico('sword') + ' 상대가 행동 중';
+    }
+    var fc = q('#pvFoeChips');
+    if (fc) fc.innerHTML = statusChips(rf);
+  }
+
   function renderLogs(reset) {
     var box = q('#pvLog');
     if (!box || !P.duel) return;
     var all = (P.duel.log || []).slice();
     if (reset) {
-      box.innerHTML = all.slice(-12).map(function (l) { return '<p class="pv-line ' + (l.k || '') + '">' + l.t + '</p>'; }).join('');
+      var recent = all.slice(-3).reverse();
+      box.innerHTML = recent.map(function (l, i) {
+        return '<p class="pkb-line' + (i === 0 ? ' is-last' : '') + ' ' + (l.k || '') + '">' + l.t + '</p>';
+      }).join('');
     } else {
-      all.filter(function (l) { return (l.n || 0) > P.logN; }).forEach(function (l) {
-        var p = document.createElement('p');
-        p.className = 'pv-line is-new ' + (l.k || '');
-        p.innerHTML = l.t;
-        box.appendChild(p);
-      });
-      while (box.children.length > 14) box.removeChild(box.firstChild);
+      var fresh = all.filter(function (l) { return (l.n || 0) > P.logN; });
+      if (fresh.length) {
+        var raw = all.slice(-3).reverse();
+        box.innerHTML = raw.map(function (l, i) {
+          return '<p class="pkb-line' + (i === 0 ? ' is-last' : '') + ' ' + (l.k || '') + '">' + l.t + '</p>';
+        }).join('');
+      }
     }
     if (all.length) P.logN = Math.max.apply(null, all.map(function (l) { return l.n || 0; }));
-    box.scrollTop = box.scrollHeight;
   }
+
 
   /* ── ⑥ 내 행동 ───────────────────────────────────────────────────────── */
   function act(kind) {
@@ -855,11 +951,11 @@
   }
 
   function animateLocal(kind, res) {
-    var meEl = q('#pvMeSide'), foeEl = q('#pvFoeSide');
+    var meEl = q('#pvMeHero'), foeEl = q('#pvFoeHero');
     if (meEl) {
-      meEl.classList.remove('pv-lunge', 'pv-lunge-big');
+      meEl.classList.remove('tb-dash', 'tb-dash-big');
       void meEl.offsetWidth;
-      meEl.classList.add(kind === 'skill' || kind === 'special' ? 'pv-lunge-big' : 'pv-lunge');
+      meEl.classList.add(kind === 'skill' || kind === 'special' ? 'tb-dash-big' : 'tb-dash');
     }
     if (window.Sound && window.Sound.battle) {
       try {
@@ -874,14 +970,21 @@
       if (m) lastDmg += Number(m[1]);
     });
     setTimeout(function () {
-      if (foeEl && lastDmg) { foeEl.classList.remove('is-hit'); void foeEl.offsetWidth; foeEl.classList.add('is-hit'); }
+      if (foeEl && lastDmg) {
+        foeEl.classList.remove('is-hit'); void foeEl.offsetWidth; foeEl.classList.add('is-hit');
+        hitFx(foeEl, kind === 'special' ? 'burst' : (kind === 'skill' ? 'beam' : 'slash'));
+      }
+      if (kind === 'special') { flashStage(true); quakeStage(); }
+      else if (lastDmg > 0) { flashStage(false); }
+      if (kind === 'guard' && meEl) hitFx(meEl, 'shield');
       var b = q('#pvBanner');
       if (b) {
-        b.className = 'tb-banner is-on ' + (res.ended ? (res.ended.winner === P.side ? 'win' : 'lose') : (kind === 'guard' ? 'guard' : 'dmg'));
+        b.className = 'tb-banner is-on ' + (res.ended ? (res.ended.winner === P.side ? 'win' : 'lose') : (kind === 'guard' ? 'guard' : 'special'));
         niText(b, res.ended ? (res.ended.winner === P.side ? '🏆 승리!' : '💀 패배…') : (kind === 'guard' ? '🛡️ 막기 태세!' : '💥 ' + lastDmg + ' 피해!'));
       }
-    }, 160);
+    }, 170);
   }
+
 
   /* ── ⑦ 상대 행동 반영 ───────────────────────────────────────────────── */
   function startDuelPoll() {
@@ -942,11 +1045,13 @@
     }, function () { /* 다음 폴링에서 재시도 */ });
   }
   function animateRemote() {
-    var el = q('#pvMeSide');
+    var el = q('#pvMeHero');
     var b = q('#pvBanner');
-    if (el) { el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit'); }
+    if (el) { el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit'); hitFx(el, 'slash2'); }
+    flashStage(false);
     if (b) { b.className = 'tb-banner is-on warn'; niText(b, '💥 상대의 공격!'); }
   }
+
 
   /* ── ⑧ 결과 · 보상 ───────────────────────────────────────────────────── */
   function claimReward(duel, won) {
@@ -1069,6 +1174,7 @@
   }
   function teardown() {
     stopDuelPoll();
+    setBattleModal(false);
     /* ⏳ 수락 대기를 기다리지 않고 창을 닫으면 신청을 자동 취소 (유령 초대 방지) */
     if (P.duel && P.duel.status === 'pending' && P.side === 'host') {
       var d = P.duel;

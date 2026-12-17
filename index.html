@@ -9,19 +9,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=135" />
-<link rel="stylesheet" href="css/icons.css?v=135" />
-<link rel="stylesheet" href="css/adventure.css?v=135" />
-<link rel="stylesheet" href="css/admin.css?v=135" />
-<link rel="stylesheet" href="css/battle2.css?v=135" />
-<link rel="stylesheet" href="css/home.css?v=135" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=135" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=135" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=135" />
-<link rel="manifest" href="manifest.webmanifest?v=135" />
+<link rel="stylesheet" href="css/style.css?v=136" />
+<link rel="stylesheet" href="css/icons.css?v=136" />
+<link rel="stylesheet" href="css/adventure.css?v=136" />
+<link rel="stylesheet" href="css/admin.css?v=136" />
+<link rel="stylesheet" href="css/battle2.css?v=136" />
+<link rel="stylesheet" href="css/battlefield.css?v=136" />
+<link rel="stylesheet" href="css/standalone.css?v=136" />
+<link rel="stylesheet" href="css/home.css?v=136" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=136" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=136" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=136" />
+<link rel="manifest" href="manifest.webmanifest?v=136" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 <meta name="apple-mobile-web-app-title" content="NEBULA GACHA" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -126,6 +128,7 @@
     <button class="nav-btn home" id="btnHome" type="button" title="홈 로비 — 모든 메뉴가 여기에 있어요"><span><svg class="ni ni-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 11.5L12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></span>홈</button>
     <button class="nav-btn" id="btnTitle" type="button" title="타이틀 화면으로 돌아가기"><span><svg class="ni ni-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z" fill="currentColor" opacity=".24"/><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z"/><path d="M18.4 14.2L19.5 16.5L21.8 17.6L19.5 18.7L18.4 21L17.3 18.7L15 17.6L17.3 16.5Z" fill="currentColor" stroke="none" opacity=".85"/></svg></span>타이틀</button>
     <button class="nav-btn sound-toggle" id="btnSound" type="button" aria-pressed="true" title="사운드 켜짐 — 눌러서 음소거"><span><svg class="ni ni-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z" fill="currentColor" opacity=".2"/><path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.3a7.8 7.8 0 0 1 0 11.4"/></svg></span><em data-sound-label>사운드</em></button>
+    <button class="nav-btn mail" id="btnMail" type="button" title="우편함 — 선물·메시지 확인"><span><svg class="ni ni-mailbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v9z" fill="currentColor" opacity=".12"/><path d="M4 20V11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v9M4 20h16M7.5 20v-6h9v6M12 6V3.5h4"/></svg></span>우편함<i class="nav-dot mail" id="mailDot" hidden>0</i></button>
     <button class="nav-btn owner" id="btnAdmin" type="button" hidden title="Singmingee 전용 관리자 편집"><span><svg class="ni ni-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 18.3L5 7l4.4 4.2L12 4.5l2.6 6.7L19 7l1.5 11.3z" fill="currentColor" opacity=".2"/><path d="M3.5 18.3L5 7l4.4 4.2L12 4.5l2.6 6.7L19 7l1.5 11.3z"/><path d="M4.8 20.7h14.4"/><circle cx="5" cy="5.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="3.2" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="5.8" r="1.2" fill="currentColor" stroke="none"/></svg></span>편집</button>
     <button class="nav-btn adminlog" id="btnUsersLog" type="button" hidden title="Singmingee 전용 — 유저 활동·뽑기 전체 로그"><span><svg class="ni ni-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5h10.5a2 2 0 0 1 2 2v11a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2" fill="currentColor" opacity=".12"/><path d="M7 4.5a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-1.2H8a1 1 0 0 1-1-1z"/><path d="M7 4.5h10.5a2 2 0 0 1 2 2v11.3"/><path d="M10 9h6.5M10 12.5h6.5"/></svg></span>유저 로그</button>
   </nav>
@@ -299,7 +302,6 @@
         <button class="comm-chip" data-open="ach" id="btnAchNav" type="button"><svg class="ni ni-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="15" r="5.2" fill="currentColor" opacity=".12"/><circle cx="12" cy="15" r="5.2"/><path d="M8 3l3.4 6.8M16 3l-3.4 6.8M8 3h2.2M13.8 3H16"/><path d="M12 12L13 14L15 15L13 16L12 18L11 16L9 15L11 14Z" fill="currentColor" stroke="none" opacity=".75"/></svg> 업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
         <button class="comm-chip" data-open="friends" type="button"><svg class="ni ni-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8.5" r="3.5" fill="currentColor" opacity=".14"/><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5c.7-3.5 3.2-5.7 6.5-5.7s5.8 2.2 6.5 5.7"/><circle cx="16.5" cy="9" r="2.8"/><path d="M16 13.8c2.8.2 4.8 2 5.5 5.7"/></svg> 친구·대결<i class="nav-dot" id="friendDot" hidden>0</i></button>
         <button class="comm-chip" data-open="brags" type="button"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg> 자랑 피드</button>
-        <button class="comm-chip" id="btnMail" type="button"><svg class="ni ni-mailbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v9z" fill="currentColor" opacity=".12"/><path d="M4 20V11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v9M4 20h16M7.5 20v-6h9v6M12 6V3.5h4"/></svg> 우편함<i class="nav-dot mail" id="mailDot" hidden>0</i></button>
         <button class="comm-chip" data-open="profile" type="button"><svg class="ni ni-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" fill="currentColor" opacity=".14"/><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/></svg> 내 프로필</button>
       </div>
       <p class="comm-sub" id="hCommSub">업적 · 친구 신청 · 우편 알림이 여기에 표시됩니다</p>
@@ -622,16 +624,16 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/icons.js?v=135"></script>
-<script src="data/pool.js?v=135"></script>
-<script src="data/skills.js?v=135"></script>
-<script src="js/gacha.js?v=135"></script>
-<script src="js/fb.js?v=135"></script>
-<script src="js/app.js?v=135"></script>
-<script src="js/party.js?v=135"></script>
-<script src="js/btteam.js?v=135"></script>
-<script src="js/pvp.js?v=135"></script>
-<script src="js/adventure.js?v=135"></script>
-<script src="js/sound.js?v=135"></script>
+<script src="js/icons.js?v=136"></script>
+<script src="data/pool.js?v=136"></script>
+<script src="data/skills.js?v=136"></script>
+<script src="js/gacha.js?v=136"></script>
+<script src="js/fb.js?v=136"></script>
+<script src="js/app.js?v=136"></script>
+<script src="js/party.js?v=136"></script>
+<script src="js/btteam.js?v=136"></script>
+<script src="js/pvp.js?v=136"></script>
+<script src="js/adventure.js?v=136"></script>
+<script src="js/sound.js?v=136"></script>
 </body>
 </html>
