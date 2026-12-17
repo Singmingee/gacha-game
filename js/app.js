@@ -762,15 +762,11 @@
     if (hero) {
       /* 메인 픽업과 똑같이 — 같은 카드 컴포넌트(buildCard 계열)를 오른쪽 아트 자리에 그립니다 */
       hero.innerHTML = '';
-      var sc = {};
-      Object.keys(pick).forEach(function (k) { sc[k] = pick[k]; });
-      sc.__supporter = true;
-      sc.title = sc.sub || '';
-      hero.appendChild(buildCard(sc, {}));
-      var rib = document.createElement('b');
-      rib.className = 'rr-ribbon';
-      rib.innerHTML = isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너';
-      hero.appendChild(rib);
+      var wrapS = document.createElement('div');
+      wrapS.className = 'sup-hero';
+      wrapS.innerHTML = supArtHtml(pick, 'sup-hero-art') +
+        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</b>';
+      hero.appendChild(wrapS);
     }
     renderSupporterPickRow(isRerun ? rerunList : [], pick);
     if (!isRerun) { var rpX = $('#rerunPickRow'); if (rpX) { rpX.hidden = true; rpX.innerHTML = ''; } }
@@ -979,7 +975,7 @@
       var row = document.createElement('div');
       row.className = 'log-row ' + gradeClass(h.g);
       row.innerHTML =
-        '<span class="li">#' + h.i + '</span>' +
+        '<span class="li">#' + (h.i != null ? h.i : (state.history.indexOf(h) + 1)) + '</span>' +
         '<span class="ln">' + card.name + (h.f ? ' ★' : '') + '</span>' +
         '<span class="lg">' + h.g + '</span>' +
         '<span class="lt">' + (h.t ? nowTime(h.t) : '') + '</span>';
@@ -11731,6 +11727,8 @@
     $('#tabStandard').addEventListener('click', function () { setBanner('standard'); });
     var tabSup = $('#tabSupporter');
     if (tabSup) tabSup.addEventListener('click', function () { setBanner('supporter'); });
+    var tabSupR = $('#tabSuppRerun');
+    if (tabSupR) tabSupR.addEventListener('click', function () { setBanner('supprerun'); });
     $('#btnCharge').addEventListener('click', function () {
       if (!isOwner()) { toast('무료 충전은 Singmingee 계정 전용이에요. 충전 코드를 입력해 주세요.', 'warn'); return; }
       E.freeCharge(state);
