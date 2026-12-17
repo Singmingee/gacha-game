@@ -377,7 +377,7 @@
     if (!near || !near.parentNode) return;
     var s = document.createElement('span');
     s.className = 'tb-pop ' + (kind || '');
-    s.textContent = text;
+    s.innerHTML = text;   /* ico() SVG 가 글자로 새지 않도록 */
     near.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1100);
   }
