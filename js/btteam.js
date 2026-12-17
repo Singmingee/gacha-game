@@ -206,11 +206,11 @@
     S.allies.forEach(function (x) { if (x.alive) x.atkUp = { p: Math.max(pct, x.atkUp ? x.atkUp.p : 0), t: turns }; });
   }
   /** 🛡 보호막 상한 — 최대 HP의 30%까지만 쌓여, 매 턴 다시 차올라도 피해가 0 이 되지 않습니다 */
-  function shot(v, u) { return Math.min(Math.round(u.maxHp * 0.30), v); }
+  function shot(v, u) { return Math.min(Math.round(u.maxHp * 0.18), v); }
   function addShield(u, v) {
     if (!u) return 0;
     var before = u.shield || 0;
-    u.shield = Math.min(Math.round(u.maxHp * 0.30), before + Math.max(0, Math.round(v)));
+    u.shield = Math.min(Math.round(u.maxHp * 0.18), before + Math.max(0, Math.round(v)));
     return u.shield - before;
   }
   function spAll(n) {
@@ -452,7 +452,7 @@
   function absorb(u, dmg) {
     var raw = Math.max(1, Math.round(dmg));
     if (u.shield > 0) {
-      var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.7)));
+      var a = Math.min(u.shield, Math.max(0, Math.round(raw * 0.5)));
       u.shield -= a;
       if (u.shield <= 0) { u.shield = 0; u.shieldT = 0; }
       return { dmg: Math.max(1, raw - a), absorbed: a };
@@ -634,6 +634,7 @@
       '<div class="tb-over" id="tbOver" hidden></div>' +
       '</div>';
 
+    ensureCommandDock();
     var quit = q('#tbQuit');
     if (quit) quit.addEventListener('click', function () { leave(); });
     var au = q('#tbAuto');
@@ -649,6 +650,39 @@
     renderNow();
     renderLog();
     refresh();
+  }
+
+  /** 🧯 하단 커맨드 독(대사창 + 2×2 패드) 보장 — 어떤 경우에도 절대 사라지지 않게 */
+  function ensureCommandDock() {
+    if (!root) return;
+    var shell = q('#tbRoot');
+    if (!shell) return;
+    if (!shell.querySelector('.pkb-footer')) {
+      var dock = document.createElement('div');
+      dock.className = 'pkb-footer';
+      dock.innerHTML =
+        '<div class="pkb-dialog">' +
+          '<span class="pkb-dlg-who" id="tbWho"></span>' +
+          '<div class="tb-logbox" id="tbLog"></div>' +
+        '</div>' +
+        '<div class="pkb-pad" id="tbPad">' +
+          '<button class="pkb-key atk" id="tbAtk" type="button"></button>' +
+          '<button class="pkb-key guard" id="tbGuard" type="button"></button>' +
+          '<button class="pkb-key skill" id="tbSkill" type="button"></button>' +
+          '<button class="pkb-key sp" id="tbSp" type="button"></button>' +
+        '</div>';
+      shell.appendChild(dock);
+    }
+    if (!q('#tbAtk')) {
+      var pad = document.createElement('div');
+      pad.className = 'pkb-pad';
+      pad.id = 'tbPad';
+      pad.innerHTML = '<button class="pkb-key atk" id="tbAtk" type="button"></button>' +
+        '<button class="pkb-key guard" id="tbGuard" type="button"></button>' +
+        '<button class="pkb-key skill" id="tbSkill" type="button"></button>' +
+        '<button class="pkb-key sp" id="tbSp" type="button"></button>';
+      shell.appendChild(pad);
+    }
   }
 
   function renderFoes() {
@@ -1422,6 +1456,14 @@
       hitFx(allyEl(tgt), guarded ? 'shield' : 'slash2');
       if (!guarded) flash();
       var r = hurt(tgt, dmg, { kind: guarded ? 'block' : 'dmg', by: f });
+      if (!r || !r.dmg) {
+        /* 🧯 어떤 경로로도 피해가 0 이면 직접 HP 를 깎아 '안 아픈 적'을 막습니다 */
+        var forced = Math.max(1, Math.round(tgt.maxHp * (f.boss ? 0.10 : 0.05)));
+        tgt.hp = Math.max(0, tgt.hp - forced);
+        if (tgt.hp <= 0) tgt.alive = false;
+        popup(allyEl(tgt), '-' + forced, 'dmg');
+        refresh();
+      }
       log((guarded ? ico('shield') + ' 막기 성공! ' : ico('ogre') + ' ') + '<b>' + esc(tgt.name) + '</b> ' + (guarded ? '피해 ' + r.dmg + '만 (50%↓)' : '<b>' + r.dmg + '</b> 피해'), guarded ? 'guard' : 'dmg');
       if (guarded) { tgt.sp = Math.min(100, tgt.sp + 8); }
       tgt.guarding = false;                       // 막기는 한 번만 유효
