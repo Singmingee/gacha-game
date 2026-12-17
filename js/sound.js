@@ -1961,8 +1961,10 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   *  🎬 신규 픽업 PV 전용 사운드 — 서브 드론 + 라이저 + 임팩트 붐 + 크리스탈 화음
+   *  🎬 신규 픽업 PV 전용 사운드 — 서브 드론 + 라이저 + 정점 무음/심장 박동 + 임팩트 붐 + 크리스탈 화음
    *  ---------------------------------------------------------------------
+   *  · v184 — 9초 타임라인에 맞춰 드론은 정점 정지(5.8s) 직전에 끝나고, 정지
+   *    0.52s 동안은 심장 박동만 남긴 뒤 6.32s 임팩트에서 한 번에 터집니다
    *  · js/pv.js 가 각 막을 지나는 순간 Sound.pv.cue('cut1' | 'charge' | …) 를
    *    호출합니다 — 화면과 소리가 같은 프레임에서 출발합니다 (별도 타임라인 없음)
    *  · 전용 게인 버스(pvBus) 하나로 묶어 SKIP · 종료 때 한 번에 페이드아웃
@@ -2004,11 +2006,12 @@
     var t = v.t0;
     routeBus = v.g;
     try {
-      pvDrone(t, 5.9, 0.2);
+      /* v184 — 드론은 정점 정지(freeze, 5.8s) 직전에 자연히 사라져 '숨을 멎는' 브레이크를 만듭니다 */
+      pvDrone(t, 5.72, 0.21);
       /* 아주 옅은 공기 — 성운의 숨결 */
-      noise({ t: t + 0.1, dur: 5.4, gain: 0.028, filter: 'highpass', f: 2600, attack: 1.6, hold: 2.2, release: 1.8, wet: 0.65 });
+      noise({ t: t + 0.1, dur: 5.2, gain: 0.028, filter: 'highpass', f: 2600, attack: 1.5, hold: 2.0, release: 1.7, wet: 0.65 });
       /* 첫 티저 전 상승 준비음 */
-      tone({ t: t + 0.02, f: 73.42, f2: 110, dur: 0.5, gain: 0.1, type: 'sawtooth', lp: 420, lp2: 900, attack: 0.06, hold: 0.1, release: 0.4, wet: 0.2 });
+      tone({ t: t + 0.02, f: 73.42, f2: 110, dur: 0.55, gain: 0.1, type: 'sawtooth', lp: 420, lp2: 900, attack: 0.06, hold: 0.12, release: 0.42, wet: 0.2 });
     } catch (e) { noteError(e); } finally { routeBus = null; }
     /* 🎧 앰비언트 · 🏠 홈 배경음악은 PV 동안만 살짝 눌러 둡니다 (음소거 아님) */
     try {
@@ -2027,36 +2030,46 @@
   }
 
   function pvCut(t, i) {
-    /* 하드 컷 — 짧은 휘슬 + 서브 타격 (컷마다 조금씩 다르게) */
-    var f1 = [780, 1180, 640][i] || 900;
-    var f2 = [3400, 4600, 2600][i] || 3200;
-    noise({ t: t, dur: 0.26, gain: 0.085, filter: 'bandpass', f: f1, f2: f2, q: 1.15, attack: 0.035, hold: 0.02, release: 0.22, wet: 0.35 });
-    thump(t, 0.105, 150 - i * 14, 50, 0.2);
-    tone({ t: t + 0.005, f: 2200 + i * 380, dur: 0.05, gain: 0.022, type: 'square', lp: 7000, attack: 0.002, hold: 0.006, release: 0.05, wet: 0.2 });
-    if (i === 2) noise({ t: t + 0.02, dur: 0.3, gain: 0.035, filter: 'highpass', f: 5200, attack: 0.01, hold: 0.02, release: 0.28 });
+    /* 컷 전환 스윕 — 암전 비트와 함께 천천히 지나가는 바람 + 낮은 타격 + 잔향 (컷마다 다르게) */
+    var f1 = [620, 980, 520][i] || 800;
+    var f2 = [3200, 4400, 2400][i] || 3000;
+    noise({ t: t, dur: 0.52, gain: 0.075, filter: 'bandpass', f: f1, f2: f2, q: 1.1, attack: 0.09, hold: 0.03, release: 0.42, wet: 0.42 });
+    thump(t, 0.125, 136 - i * 12, 42, 0.28);
+    tone({ t: t + 0.01, f: 1480 + i * 300, dur: 0.32, gain: 0.018, type: 'sine', attack: 0.006, hold: 0.02, release: 0.32, wet: 0.45 });
+    tone({ t: t + 0.010, f: 2960 + i * 560, dur: 0.14, gain: 0.009, type: 'triangle', lp: 7000, attack: 0.003, hold: 0.008, release: 0.14, wet: 0.3 });
+    if (i === 2) noise({ t: t + 0.02, dur: 0.6, gain: 0.032, filter: 'highpass', f: 5200, attack: 0.14, hold: 0.03, release: 0.5, wet: 0.4 });
   }
 
   function pvCharge(t, late) {
     if (!late) {
-      riser(t, 1.2, 0.082, 200, 7800);
+      /* 임계점(4.48s) → 정점 정지(5.80s)까지 1.32s 동안 서서히 조여드는 라이저 */
+      riser(t, 1.28, 0.082, 200, 7200);
       thump(t, 0.16, 92, 34, 0.9);
-      heartbeat(t + 0.08, 0.09, true);
-      tone({ t: t, f: 587.33, f2: 1174.66, dur: 1.15, gain: 0.028, type: 'sawtooth', lp: 1800, lp2: 5200, attack: 0.6, hold: 0.2, release: 0.35, wet: 0.45, vib: { rate: 8, depth: 6 } });
+      heartbeat(t + 0.10, 0.085, true);
+      tone({ t: t, f: 587.33, f2: 1174.66, dur: 1.26, gain: 0.03, type: 'sawtooth', lp: 1700, lp2: 5400, attack: 0.7, hold: 0.16, release: 0.32, wet: 0.45, vib: { rate: 7, depth: 6 } });
       return;
     }
-    /* 임계점 직전 — 심장 박동이 빨라지고 라이저가 한 겹 더 */
-    riser(t, 0.46, 0.075, 600, 9000);
-    heartbeat(t, 0.13, true);
-    heartbeat(t + 0.3, 0.15, true);
-    heartbeat(t + 0.56, 0.17, true);
-    noise({ t: t + 0.1, dur: 0.5, gain: 0.05, filter: 'bandpass', f: 2600, f2: 1200, q: 1.4, attack: 0.2, hold: 0.05, release: 0.28 });
+    /* 정지 직전 — 박동이 빨라지다가 5.8s 에 뚝 멎습니다 */
+    riser(t, 0.56, 0.072, 700, 9200);
+    heartbeat(t, 0.125, true);
+    heartbeat(t + 0.21, 0.15, true);
+    heartbeat(t + 0.43, 0.17, true);
+    noise({ t: t + 0.1, dur: 0.48, gain: 0.05, filter: 'bandpass', f: 2800, f2: 1100, q: 1.4, attack: 0.18, hold: 0.04, release: 0.26 });
+  }
+
+  function pvFreeze(t) {
+    /* 정점 정지 — 숨을 멎은 0.52초. 라이저와 드론이 끝난 자리에 심장 박동 둘만 남습니다 */
+    heartbeat(t + 0.015, 0.17, true);
+    heartbeat(t + 0.285, 0.15, true);
+    thump(t + 0.02, 0.10, 72, 28, 0.42);
+    tone({ t: t, f: 1174.66, dur: 0.5, gain: 0.010, type: 'sine', attack: 0.16, hold: 0.05, release: 0.34, wet: 0.6 });
   }
 
   function pvRupture(t) {
-    /* 균열 — 빛이 응축됐다가 터지기 직전의 역방향 스웰 */
-    noise({ t: t, dur: 0.19, gain: 0.11, filter: 'bandpass', f: 6800, f2: 380, q: 1.5, attack: 0.03, hold: 0.01, release: 0.15, wet: 0.35 });
-    thump(t, 0.2, 130, 40, 0.28);
-    tone({ t: t, f: 1760, f2: 3520, dur: 0.18, gain: 0.03, type: 'sawtooth', lp: 5200, attack: 0.01, hold: 0.02, release: 0.16, wet: 0.3 });
+    /* 균열(6.04s) — 응축된 빛이 터지기 280ms 전의 역방향 스웰, 곧바로 임팩트(6.32s)로 */
+    noise({ t: t, dur: 0.26, gain: 0.115, filter: 'bandpass', f: 6800, f2: 420, q: 1.5, attack: 0.05, hold: 0.01, release: 0.20, wet: 0.35 });
+    thump(t, 0.21, 130, 40, 0.28);
+    tone({ t: t, f: 1760, f2: 3520, dur: 0.24, gain: 0.032, type: 'sawtooth', lp: 5400, attack: 0.02, hold: 0.02, release: 0.2, wet: 0.3 });
   }
 
   function pvImpact(t) {
@@ -2068,8 +2081,12 @@
     brass(t + 0.01, ch, 2.1, 0.19, { attack: 0.015, hold: 0.5, release: 1.7, lp: 3800, sweep: 1500 });
     brass(t + 0.01, [1174.66, 1568], 1.4, 0.055, { attack: 0.03, hold: 0.3, release: 1.1, lp: 6200 });
     choir(t + 0.05, [293.66, 440, 587.33], 3.0, 0.055, { attack: 0.28 });
-    [1046.5, 1318.51, 1568, 2093, 2637.02].forEach(function (f, i) {
-      bell(t + 0.06 + i * 0.062, f, 0.05, 2.6);
+    /* 짜잔! — 크리스탈 화음이 임팩트와 같은 프레임에 바로 터짐 */
+    [1046.5, 1318.51, 1568, 2093, 2637.02, 3135.96].forEach(function (f, i) {
+      bell(t + 0.018 + i * 0.056, f, 0.056 - i * 0.004, 2.7);
+    });
+    [2093, 2637.02, 3135.96].forEach(function (f, i) {
+      bell(t + 0.34 + i * 0.07, f * 0.5, 0.032, 2.2);
     });
     noise({ t: t + 0.02, dur: 0.9, gain: 0.07, filter: 'bandpass', f: 2600, f2: 9800, q: 0.55, attack: 0.01, hold: 0.08, release: 0.8, wet: 0.6 });
     tone({ t: t, f: 58.27, f2: 29.14, dur: 1.5, gain: 0.16, type: 'sine', attack: 0.004, hold: 0.2, release: 1.3, wet: 0.2 });
@@ -2119,6 +2136,7 @@
         case 'cut3': pvCut(t, 2); break;
         case 'charge': pvCharge(t, false); break;
         case 'charge2': pvCharge(t, true); break;
+        case 'freeze': pvFreeze(t); break;
         case 'rupture': pvRupture(t); break;
         case 'impact': pvImpact(t); break;
         case 'poster': pvShimmer(t); break;

@@ -1,7 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   🎬 v183 — 신규 픽업 등장 PV 2.0 (풀스크린 시네마틱)
-   · 1막 티저 컷(부분 크롭 패닝·틸트·더치 앵글) → 2막 차원 균열(응축·줌인·
-     진동·마법진) → 3막 클라이맥스(스냅 줌아웃·충격파·3D 카드) → 4막 키네틱 타이포
+   🎬 v184 — 신규 픽업 등장 PV 2.0 (풀스크린 시네마틱 · 애태우는 템포)
+   · 1막 티저 컷(어두운 실루엣·부분 크롭·빛 스침 + 느린 팬/줌/기울기 + 암전 비트)
+     → 2막 임계점(조여드는 마법진·빛줄기·줌인) & 정점 정지(0.5초 심장 박동)
+     → 3막 클라이맥스(스냅 줌아웃·3겹 충격파·3D 카드) → 4막 키네틱 타이포
    · 이 파일은 js/pv.js 가 만드는 DOM 전용입니다 (접두사 pv2-)
    · 움직임은 transform · opacity 중심, 캔버스는 DPR 1.5 상한 (js/pv.js)
    ══════════════════════════════════════════════════════════════════════════ */
@@ -72,6 +73,9 @@ body.pv-on { overflow: hidden !important; }
 @keyframes pv2Drift1 { from { transform: translate3d(-3%, -2%, 0) scale(1); } to { transform: translate3d(6%, 3%, 0) scale(1.14); } }
 @keyframes pv2Drift2 { from { transform: translate3d(2%, 4%, 0) scale(1.06); } to { transform: translate3d(-6%, -3%, 0) scale(1); } }
 @keyframes pv2Drift3 { from { transform: translate3d(-4%, 3%, 0) scale(.96); } to { transform: translate3d(5%, -4%, 0) scale(1.1); } }
+
+/* 정점 정지 — 배경의 흐름이 숨을 멎은 듯 멈춤 */
+.pv2-root.is-freeze .pv2-neb, .pv2-root.is-freeze .pv2-grid { animation-play-state: paused; }
 
 /* 바닥 원근 격자 — 무대의 깊이감 */
 .pv2-grid {
@@ -160,36 +164,48 @@ body.pv-on { overflow: hidden !important; }
   position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(3,2,10,.72) 0%, rgba(3,2,10,.12) 26%, rgba(3,2,10,0) 54%, rgba(3,2,10,.82) 100%);
 }
+.pv2-shot .pv2-vig {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, rgba(3,2,10,0) 14%, rgba(3,2,10,.46) 60%, rgba(3,2,10,.88) 100%);
+}
 .pv2-shot .pv2-scan {
-  position: absolute; inset: 0; opacity: .28;
+  position: absolute; inset: 0; opacity: .20;
   background: repeating-linear-gradient(180deg, rgba(255,255,255,.10) 0 1px, transparent 1px 3px);
 }
 .pv2-shot .pv2-streak {
   position: absolute; top: -30%; bottom: -30%; width: 42%; left: -50%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.5) 42%, rgba(200,230,255,.85) 52%, transparent 62%);
-  filter: blur(8px); mix-blend-mode: screen; opacity: .8;
-  animation: pv2Streak .62s cubic-bezier(.3,.7,.3,1) both;
+  filter: blur(9px); mix-blend-mode: screen; opacity: .7;
+  animation: pv2Streak 1.18s cubic-bezier(.3,.55,.35,1) both;
 }
 @keyframes pv2Streak {
   0% { transform: translate3d(-30%, 0, 0) rotate(14deg); opacity: 0; }
-  22% { opacity: .85; }
+  28% { opacity: .72; }
+  62% { opacity: .55; }
   100% { transform: translate3d(330%, 0, 0) rotate(14deg); opacity: 0; }
 }
-.pv2-shot .pv2-shot-tag {
+/* 티저 HUD — 카메라 밖(z-index 8)에 고정 */
+.pv2-hud { position: absolute; inset: 0; z-index: 8; pointer-events: none; opacity: 0; }
+.pv2-hud .pv2-shot-tag {
   position: absolute; left: 18px; bottom: calc(7.2vh + 16px); display: flex; align-items: center; gap: 8px;
-  font-family: var(--font-disp, system-ui); font-size: 10px; letter-spacing: .26em; color: #d9d2ff;
-  text-transform: uppercase; opacity: .85;
+  font-family: var(--font-disp, system-ui); font-size: 11px; letter-spacing: .24em; color: #e6e0ff;
+  text-transform: uppercase; opacity: .9; text-shadow: 0 1px 10px rgba(0,0,0,.75);
 }
-.pv2-shot .pv2-shot-tag b { font-size: 11px; letter-spacing: .16em; color: #fff; }
-.pv2-shot .pv2-shot-tag s {
+.pv2-hud .pv2-shot-tag b {
+  font-size: 11.5px; letter-spacing: .16em; color: #fff;
+  padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(210, 200, 255, .5);
+  background: rgba(10, 10, 26, .62);
+}
+.pv2-hud .pv2-shot-tag s {
   text-decoration: none; display: block; width: 46px; height: 2px;
   background: linear-gradient(90deg, rgba(200,180,255,.9), rgba(200,180,255,0));
 }
-.pv2-shot .pv2-corner {
-  position: absolute; width: 26px; height: 26px; border: 1.5px solid rgba(220,214,255,.5); opacity: .7;
+.pv2-hud .pv2-shot-tag em { font-style: normal; font-weight: 800; color: #f4f0ff; }
+.pv2-hud .pv2-corner {
+  position: absolute; width: 26px; height: 26px; border: 1.5px solid rgba(220,214,255,.55); opacity: .75;
 }
-.pv2-shot .pv2-corner.tl { left: 16px; top: calc(7.2vh + 14px); border-right: 0; border-bottom: 0; }
-.pv2-shot .pv2-corner.br { right: 16px; bottom: calc(7.2vh + 16px); border-left: 0; border-top: 0; }
+.pv2-hud .pv2-corner.tl { left: 16px; top: calc(7.2vh + 14px); border-right: 0; border-bottom: 0; }
+.pv2-hud .pv2-corner.br { right: 16px; bottom: calc(7.2vh + 16px); border-left: 0; border-top: 0; }
 
 /* ── 3막 3D 카드 ─────────────────────────────────────────────────────── */
 .pv2-hero { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: center; opacity: 0; }
@@ -221,15 +237,19 @@ body.pv-on { overflow: hidden !important; }
 }
 
 /* ── 전면 섬광 · 스캔라인 ────────────────────────────────────────────── */
+.pv2-veil {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  background: #000; opacity: 0; will-change: opacity;
+}
 .pv2-flash {
   position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0;
   background: radial-gradient(circle at 50% 48%, #fff 0%, rgba(255,248,235,.92) 18%, rgba(210,180,255,.55) 40%, transparent 68%);
 }
-.pv2-flash.is-cut { animation: pv2CutFlash .24s ease-out forwards; }
+.pv2-flash.is-cut { animation: pv2CutFlash .36s ease-out forwards; }
 @keyframes pv2CutFlash {
   0% { opacity: 0; transform: scale(1); }
-  10% { opacity: .48; }
-  100% { opacity: 0; transform: scale(1.05); }
+  14% { opacity: .34; }
+  100% { opacity: 0; transform: scale(1.03); }
 }
 .pv2-flash.is-hit { animation: pv2Flash .72s cubic-bezier(.2,.8,.3,1) forwards; }
 @keyframes pv2Flash {
@@ -364,9 +384,11 @@ body.pv-on { overflow: hidden !important; }
   .pv2-bars i { height: 5.4vh; }
   .pv2-stage { top: 5.4vh; padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
   .pv2-skip, .pv2-preview-tag { top: calc(5.4vh + 8px); }
-  .pv2-shot .pv2-shot-tag { bottom: calc(5.4vh + 12px); left: 12px; font-size: 9px; }
-  .pv2-shot .pv2-corner.tl { top: calc(5.4vh + 10px); left: 12px; }
-  .pv2-shot .pv2-corner.br { bottom: calc(5.4vh + 12px); right: 12px; }
+  .pv2-hud .pv2-shot-tag { bottom: calc(5.4vh + 12px); left: 12px; font-size: 10px; gap: 6px; }
+  .pv2-hud .pv2-shot-tag b { font-size: 10.5px; padding: 2px 6px; }
+  .pv2-hud .pv2-shot-tag s { width: 28px; }
+  .pv2-hud .pv2-corner.tl { top: calc(5.4vh + 10px); left: 12px; }
+  .pv2-hud .pv2-corner.br { bottom: calc(5.4vh + 12px); right: 12px; }
   .pv2-actions .pv2-go { padding: 12px 20px; font-size: 13.5px; }
   .pv2-actions .pv2-home { padding: 12px 16px; font-size: 12.5px; }
   .pv2-kind { letter-spacing: .14em; }

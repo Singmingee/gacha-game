@@ -47,6 +47,14 @@
 
   var AOE_TYPES = { burn: 1, poison: 1, bleed: 1 };
 
+  /* ⏱️ v184 — 전투 템포: 선언 → 타격/이펙트/숫자 → 다음 턴 사이의 호흡 (ms)
+     너무 빠르지도 느리지도 않게, 누가 누구를 때렸는지 읽을 틈을 줍니다 */
+  var TEMPO = {
+    allyDeclare: 460, allyAfter: 640, allyNext: 280, autoWait: 380,
+    foeDeclare: 480, foeAfter: 580, foeNext: 420,
+    aoeChain: 140, multiHit: 170, popupMs: 1350
+  };
+
   /* ⚔️🎯✨💚 포지션별 전용 액션 — 모두 공격만 하지 않도록 역할을 나눕니다 */
   var POS_ACTION = {
     dealer:  { atk: ico('sword') + ' 강타',   sub: '단일 강타 · 방어 20% 관통 · 기 +14' },
@@ -78,7 +86,7 @@
       log(ico('target') + ' <b>' + esc(a.name) + '</b> 전술 수비 — <b>' + esc(lowest.name) + '</b>·본인 피해 30% 감소 · 보호막 10% (2턴)', 'guard');
       sfx('buff');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 700);
+      T(function () { a.acted = true; finishAlly(); }, 760);
       return;
     }
     if (kind === 'skill') {
@@ -96,7 +104,7 @@
       log(ico('sparkle') + ' <b>' + esc(a.name) + '</b> 「' + esc(sk ? sk.name : '광휘의 축복') + '」 — 아군 공격력 +25% · 보호막 <b>' + fmt(sh) + '</b> (2턴) · 기 +6', 'buff');
       sfx('buff');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 780);
+      T(function () { a.acted = true; finishAlly(); }, 840);
       return;
     }
     if (kind === 'special') {
@@ -114,7 +122,7 @@
       log(ico('brightstar') + ' <b>' + esc(a.name) + '</b> 성운 축복 — 공격력 +40% · 방어 +20% · 보호막 <b>' + fmt(sh2) + '</b> · 기 +25 (3턴)', 'buff');
       sfx('special');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 860);
+      T(function () { a.acted = true; finishAlly(); }, 920);
       return;
     }
     /* 기본 — 성운 수호 */
@@ -130,7 +138,7 @@
     log(ico('shield') + ' <b>' + esc(a.name) + '</b> 성운 수호 — 아군 보호막 <b>' + fmt(sh3) + '</b> · 다음 공격 +8% · 기 +1', 'shield');
     sfx('buff');
     refresh();
-    T(function () { a.acted = true; finishAlly(); }, 700);
+    T(function () { a.acted = true; finishAlly(); }, 760);
   }
 
   /** 💚 힐러 전용 키트 — 공격/막기 대신 치료 행동 */
@@ -144,7 +152,7 @@
       log(ico('heal') + ' <b>' + esc(a.name) + '</b> 수호 기도 — 아군 전체 피해 25% 감소(1턴) · 회복 <b>' + fmt(hg) + '</b>', 'heal');
       sfx('heal');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 720);
+      T(function () { a.acted = true; finishAlly(); }, 780);
       return;
     }
     if (kind === 'skill') {
@@ -156,7 +164,7 @@
       log(ico('leaf') + ' <b>' + esc(a.name) + '</b> 집중 회복 — <b>' + esc(lowest.name) + '</b> +' + fmt(h1) + ' · 아군 전체 +' + fmt(h2) + ' · 약화 해제', 'heal');
       sfx('heal');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 780);
+      T(function () { a.acted = true; finishAlly(); }, 840);
       return;
     }
     if (kind === 'special') {
@@ -172,7 +180,7 @@
       log(ico('sparkle') + ' 생명의 기적 — 아군 전체 <b>' + fmt(hv) + '</b> 회복 · 약화 해제 · 보호막 12%', 'heal');
       sfx('special');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 860);
+      T(function () { a.acted = true; finishAlly(); }, 920);
       return;
     }
     /* 기본 — 응급 치료 */
@@ -182,7 +190,7 @@
     log(ico('heal') + ' <b>' + esc(a.name) + '</b> 응급 치료 — <b>' + esc(lowest.name) + '</b> +' + fmt(h0) + ' · 기 +1', 'heal');
     sfx('heal');
     refresh();
-    T(function () { a.acted = true; finishAlly(); }, 700);
+    T(function () { a.acted = true; finishAlly(); }, 760);
   }
 
   function sfx(name) {
@@ -391,15 +399,23 @@
       return '<p class="pkb-line' + (i === 0 ? ' is-last' : '') + ' ' + (l.k || '') + '">' + l.t + '</p>';
     }).join('');
   }
+  var bannerTimer = null;
   function banner(msg, kind) {
     var el = q('#tbBanner');
     if (!el) return;
     el.className = 'tb-banner' + (kind ? ' ' + kind : '');
     el.innerHTML = msg || '';
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
     if (!msg) return;
     el.classList.remove('is-on');
     void el.offsetWidth;
     el.classList.add('is-on');
+    /* v184 — 안내 배너는 잠깐만 보이고 사라져 카드·수치를 계속 가리지 않습니다 */
+    bannerTimer = setTimeout(function () {
+      bannerTimer = null;
+      var cur = q('#tbBanner');
+      if (cur) cur.classList.remove('is-on');
+    }, 1350);
   }
   function popup(near, text, kind) {
     if (!near || !near.parentNode) return;
@@ -407,7 +423,7 @@
     s.className = 'tb-pop ' + (kind || '');
     s.innerHTML = text;   /* ico() SVG 가 글자로 새지 않도록 */
     near.appendChild(s);
-    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1100);
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, TEMPO.popupMs);
   }
   function shake(el) {
     if (!el) return;
@@ -442,7 +458,7 @@
   function hitChain(targets, kind) {
     (targets || []).forEach(function (t, i) {
       if (i === 0) { hitFx(foeEl(t), kind); return; }
-      T(function () { if (S && !S.over) hitFx(foeEl(t), kind); }, i * 85);
+      T(function () { if (S && !S.over) hitFx(foeEl(t), kind); }, i * TEMPO.aoeChain);
     });
   }
   /** 🔥 보스 각성 연출 — 무대 가운데 오라 폭발 + 문구 */
@@ -642,11 +658,13 @@
     }).join('') + (u.broken ? '<em class="tb-broken-tag">격파</em>' : '');
   }
   /** 강인성 게이지 — 두껍고 밝은 흰색 바 + 수치 라벨(강인성 45/45). 적 카드와 적 HUD 공용. */
-  function foeWeakHtml(u) {
+  function foeWeakHtml(u, hud) {
     if (!breakOn() || !u || !u.weaknesses) return '';
     var cur = Math.max(0, Math.round(Number(u.toughness) || 0));
     var max = Math.max(1, Math.round(Number(u.maxToughness) || 1));
     var tr = Math.max(0, Math.min(100, (cur / max) * 100));
+    var stateTxt = u.broken ? '격파 완료 — 1턴 무력'
+      : (tr <= 35 ? '격파 임박! 약점으로 한 번 더!' : '약점 속성 공격으로 강인성 감소');
     return '<span class="tb-breakbox' + (u.broken ? ' is-broken' : '') + (weakMatchFoe(u) ? ' is-match' : '') + '">' +
       '<span class="tb-breakrow">' +
         '<em class="tb-tough-lb" title="강인성 — 0이 되면 약점 격파">' + ico('shield') + ' 강인성</em>' +
@@ -654,7 +672,8 @@
           '<i style="width:' + tr + '%"></i></span>' +
         '<b class="tb-tough-num">' + (u.broken ? '격파!' : cur + '<small>/' + max + '</small>') + '</b>' +
       '</span>' +
-      '<span class="tb-weak">' + weakBadgesInner(u) + '</span>' +
+      '<span class="tb-weak-row"><span class="tb-weak">' + weakBadgesInner(u) + '</span>' +
+        (hud ? '<em class="tb-tough-state' + (u.broken ? ' is-broken' : (tr <= 35 ? ' is-near' : '')) + '">' + stateTxt + '</em>' : '') + '</span>' +
     '</span>';
   }
   function foeCardHtml(u) {
@@ -666,14 +685,18 @@
       (u.boss ? '<span class="pkb-foe-crown">' + ico('crown') + '</span>' : '') +
       '<span class="pkb-target-mark">' + ico('target') + ' 조준</span>' +
       (isT && weakMatchFoe(u) ? '<span class="pkb-weakmark">' + ico('bolt') + ' 약점 일치</span>' : '') +
-      '<b class="pkb-foe-name">' + esc(u.name) + '</b>' +
-      '<span class="pkb-foe-meta"><i>' + esc(u.grade) + '</i>' +
-        '<span class="tb-hp"><i style="width:' + Math.max(0, hpR * 100) + '%" class="' + hpClass(hpR) + '"></i></span>' +
-        '<em class="tb-foe-hp">' + fmt(Math.max(0, u.hp)) + '</em></span>' +
-      (breakOn() ? foeWeakHtml(u) : '') +
-      '<span class="tb-foe-intent' + (readySkill ? ' is-skill' : '') + '">' +
-        (readySkill ? ico('swirl') + ' 스킬 예고' : ico('sword') + ' 공격 예고') + '</span>' +
-      '<span class="tb-foe-chips">' + statusChips(u) + '</span>' +
+      '<span class="pkb-foe-info">' +
+        '<b class="pkb-foe-name" title="' + esc(u.name) + '">' + esc(u.name) + '</b>' +
+        '<span class="pkb-foe-meta"><i class="tb-grade">' + esc(u.grade) + '</i>' +
+          '<span class="tb-hp"><i style="width:' + Math.max(0, hpR * 100) + '%" class="' + hpClass(hpR) + '"></i></span>' +
+          '<em class="tb-foe-hp">' + fmt(Math.max(0, u.hp)) + '<small>/' + fmt(u.maxHp) + '</small></em></span>' +
+        (breakOn() ? foeWeakHtml(u, false) : '') +
+        '<span class="pkb-foe-foot">' +
+          '<span class="tb-foe-intent' + (readySkill ? ' is-skill' : '') + '">' +
+            (readySkill ? ico('swirl') + ' 강공격 예고' : ico('sword') + ' 공격 예고') + '</span>' +
+          '<span class="tb-foe-chips">' + statusChips(u) + '</span>' +
+        '</span>' +
+      '</span>' +
     '</button>';
   }
   function indexOfFoe(u) { return S ? S.enemies.indexOf(u) : 0; }
@@ -838,7 +861,7 @@
     var host = q('#tbFoes');
     if (!host || !S) return;
     /* 적이 많을수록 카드를 자동으로 줄여 한 줄에 들어오게 (4명 many · 5명 crowd) */
-    host.className = 'pkb-foes' + (S.enemies.length >= 5 ? ' is-crowd' : (S.enemies.length >= 4 ? ' is-many' : ''));
+    host.className = 'pkb-foes';   /* v184 — 5명까지도 겹치지 않게 충분한 폭 · 간격으로 배치 */
     host.innerHTML = S.enemies.map(foeCardHtml).join('');
     qa('.pkb-foe').forEach(function (el) {
       var uid = el.getAttribute('data-foe');
@@ -1042,10 +1065,10 @@
     var it = host.querySelector('.pkb-hud-intent');
     if (it) {
       it.className = 'pkb-hud-intent' + (readySkill ? ' is-skill' : '');
-      it.innerHTML = readySkill ? ico('swirl') + ' 다음 행동 · 스킬 예고' : ico('sword') + ' 다음 행동 · 공격 예고';
+      it.innerHTML = readySkill ? ico('swirl') + ' 다음 행동 · 스킬(강공격) 예고!' : ico('sword') + ' 다음 행동 · 공격 예고';
     }
     var bk = host.querySelector('.pkb-hud-break');
-    if (bk) bk.innerHTML = breakOn() ? foeWeakHtml(t) : '';
+    if (bk) bk.innerHTML = breakOn() ? foeWeakHtml(t, true) : '';
     var hud = host.querySelector('.pkb-hud.foe');
     if (hud) hud.classList.toggle('is-weakmatch', weakMatchFoe(t));
     var ch = host.querySelector('.pkb-hud-chips');
@@ -1154,7 +1177,7 @@
       var hp = el.querySelector('.tb-hp > i');
       if (hp) { hp.style.width = Math.max(0, u.hp / u.maxHp * 100) + '%'; hp.className = hpClass(u.hp / u.maxHp); }
       var tx = el.querySelector('.tb-foe-hp');
-      if (tx) tx.textContent = fmt(Math.max(0, u.hp));
+      if (tx) tx.innerHTML = fmt(Math.max(0, u.hp)) + '<small>/' + fmt(u.maxHp) + '</small>';
       el.classList.toggle('is-broken', !!u.broken);
       var tb = el.querySelector('.tb-tough');
       if (tb) {
@@ -1174,7 +1197,7 @@
       if (intent) {
         var rs = !!(u.skill && u.skillCd <= 0 && u.sp >= u.skill.cost);
         intent.className = 'tb-foe-intent' + (rs ? ' is-skill' : '');
-        intent.innerHTML = rs ? ico('swirl') + ' 스킬 예고' : ico('sword') + ' 공격 예고';
+        intent.innerHTML = rs ? ico('swirl') + ' 강공격 예고' : ico('sword') + ' 공격 예고';
       }
     });
     var a = S.allies[S.active];
@@ -1276,19 +1299,40 @@
     try { if (window.Sound && window.Sound.ui) window.Sound.ui('tap'); } catch (e) {}
   }
 
-  /** AUTO 가 고를 행동 — 힐러는 회복, 서포터는 버프/보호막, 딜러·섭딜은 기가 차면 필살기 */
+  /* ── 🤖 상황 판단형 AUTO — 공격만 하지 않고 막기 · 회복 · 약점 격파를 고릅니다 ── */
+  /** 적이 강공격(스킬)을 예고한 상태인지 */
+  function isFoeThreat(f) {
+    return !!(f && f.alive && f.skill && f.skillCd <= 0 && f.sp >= f.skill.cost);
+  }
+  /** 내 속성과 약점이 맞는 적을 우선하되, 강인성이 낮아 격파가 가까운 적 → 약한 적 순으로 점수 */
+  function smartTargetFor(a, foes) {
+    if (!foes || !foes.length) return null;
+    var k = elemKeyOf(a);
+    var cur = S.enemies[S.target];
+    var best = null, bestScore = -1e9;
+    foes.forEach(function (f) {
+      var sc = 0;
+      var weak = !!(breakOn() && k && f.weaknesses && f.weaknesses.indexOf(k) >= 0 && !f.broken);
+      if (weak) {
+        sc += 3.4;                                   // 약점 속성 일치 — 최우선
+        var tr = (Number(f.toughness) || 0) / Math.max(1, Number(f.maxToughness) || 1);
+        sc += (1 - tr) * 1.8;                        // 강인성이 낮을수록 먼저 격파
+      }
+      if (f.broken) sc -= 1.4;                       // 이미 격파된 적은 뒤로
+      sc += (1 - f.hp / Math.max(1, f.maxHp)) * 1.3; // 약한 적 마무리
+      if (f.boss && f.hp / f.maxHp < 0.45) sc += 0.25;
+      if (f === cur) sc += 0.12;                     // 비슷하면 기존 대상 유지
+      if (sc > bestScore) { bestScore = sc; best = f; }
+    });
+    return best || foes[0];
+  }
+
   function autoPick() {
     if (!S) return null;
     var a = S.allies[S.active];
     if (!a || !a.alive) return null;
     var foes = aliveFoes();
     if (!foes.length) return null;
-    /* 타겟 정리 — 이미 죽었으면 가장 약한 적, 아주 약한 적이 있으면 마무리 */
-    var tgt = S.enemies[S.target];
-    var weak = foes.slice().sort(function (x, y) { return x.hp - y.hp; })[0];
-    if (!tgt || !tgt.alive) S.target = S.enemies.indexOf(weak);
-    else if (weak && weak !== tgt && weak.hp <= Math.max(1, tgt.hp * 0.5)) S.target = S.enemies.indexOf(weak);
-
     var pos = posOf(a);
     var allies = aliveAllies();
     var lowest = allies.slice().sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0] || a;
@@ -1296,29 +1340,53 @@
     var selfR = a.hp / Math.max(1, a.maxHp);
     var sk = a.skill;
     var canSkill = !!(sk && a.sp >= sk.cost);
-
-    if (a.sp >= 100) return 'special';
+    var canSpecial = a.sp >= 100;
+    var threat = foes.some(isFoeThreat);
+    /* 🎯 타겟 — 약점 속성이 일치하는 적을 우선 (weakMatchFoe 가 S.target 기준이므로 먼저 지정) */
+    var tgt = smartTargetFor(a, foes);
+    if (tgt) S.target = S.enemies.indexOf(tgt);
+    var k = elemKeyOf(a);
+    var weakTgt = !!(tgt && breakOn() && k && tgt.weaknesses && tgt.weaknesses.indexOf(k) >= 0 && !tgt.broken);
+    var pick = 'attack', why = '';
 
     if (pos === 'healer') {
-      if (lowR < 0.6 && canSkill) return 'skill';
-      if (lowR < 0.45 && a.guardCd <= 0) return 'guard';
-      if (canSkill && lowR < 0.85) return 'skill';
-      return 'attack';
-    }
-    if (pos === 'support') {
+      if (canSpecial) { pick = 'special'; why = '기 100% — 생명의 기적(부활·대회복)'; }
+      else if (canSkill && lowR <= 0.72) { pick = 'skill'; why = '아군 체력이 줄어 집중 회복'; }
+      else if (a.guardCd <= 0 && (lowR <= 0.45 || (selfR <= 0.45 && threat))) { pick = 'guard'; why = '위험 — 수호 기도로 전체 보호'; }
+      else if (canSkill && lowR < 0.9) { pick = 'skill'; why = '아군 체력 보충'; }
+      else { pick = 'attack'; why = '여유 — 기본 공격'; }
+    } else if (pos === 'support') {
       var bare = allies.some(function (x) { return (x.shield || 0) <= 0; });
-      if (canSkill && (bare || lowR < 0.75)) return 'skill';
-      if (lowR < 0.4 && a.guardCd <= 0) return 'guard';
-      if (canSkill) return 'skill';
-      return 'attack';
+      if (canSpecial) { pick = 'special'; why = '기 100% — 성운 축복'; }
+      else if (canSkill && (bare || lowR < 0.72 || threat)) { pick = 'skill'; why = '보호막·공격력 버프'; }
+      else if (a.guardCd <= 0 && (selfR <= 0.38 || (selfR <= 0.5 && threat))) { pick = 'guard'; why = '위험 — 전술 수비'; }
+      else if (canSkill) { pick = 'skill'; why = '보호막 지원'; }
+      else { pick = 'attack'; why = '기 부족 — 지원 공격'; }
+    } else {
+      /* 딜러 · 섭딜 */
+      if (canSpecial) { pick = 'special'; why = weakTgt ? '약점 적에게 필살기!' : '기 100% — 필살기'; }
+      else if (a.guardCd <= 0 && (selfR <= 0.4 || (threat && selfR <= 0.62))) {
+        /* 체력이 위험하거나 강공격 예고를 맞으면 막기로 버팀 */
+        pick = 'guard';
+        why = threat ? '강공격 예고 + 체력 위험 — 막기' : '체력 40% 이하 — 막기';
+        if (!threat && selfR > 0.32 && canSkill && weakTgt && Math.random() < 0.45) { pick = 'skill'; why = '약점 반격 — 고유 스킬'; }
+        if (threat && selfR > 0.55 && canSkill && weakTgt && Math.random() < 0.35) { pick = 'skill'; why = '약점 반격 — 고유 스킬'; }
+      } else if (canSkill) {
+        var aoe = !!(sk.fx && sk.fx.dot && AOE_TYPES[sk.type]);
+        if (aoe && foes.length > 1) { pick = 'skill'; why = '광역 고유 스킬'; }
+        else if (weakTgt || foes.length === 1 || a.sp >= Math.min(100, sk.cost + 22)) { pick = 'skill'; why = weakTgt ? '약점 일치 — 고유 스킬' : '기 충분 — 고유 스킬'; }
+        else { pick = 'attack'; why = '기 아끼며 강타'; }
+      } else {
+        pick = 'attack'; why = weakTgt ? '약점 일치 — 강타' : '강타';
+      }
     }
-    /* 딜러 · 섭딜 */
-    if (selfR < 0.2 && a.guardCd <= 0 && Math.random() < 0.55) return 'guard';
-    if (canSkill) {
-      var aoe = !!(sk.fx && sk.fx.dot && AOE_TYPES[sk.type]);
-      if (aoe ? foes.length > 1 : (foes.length === 1 || a.sp >= Math.min(100, sk.cost + 26))) return 'skill';
-    }
-    return 'attack';
+    S.lastAuto = { round: S.round, who: a.name, pos: pos, pick: pick, why: why, target: tgt ? tgt.name : '' };
+    if (!S.autoStats) S.autoStats = { attack: 0, guard: 0, skill: 0, special: 0 };
+    S.autoStats[pick] = (S.autoStats[pick] || 0) + 1;
+    if (!S.autoLog) S.autoLog = [];
+    S.autoLog.push({ round: S.round, who: a.name, pos: pos, pick: pick, why: why, target: tgt ? tgt.name : '', targetIdx: S.target, hpPct: Math.round(selfR * 100), lowPct: Math.round(lowR * 100) });
+    if (S.autoLog.length > 120) S.autoLog = S.autoLog.slice(-120);
+    return pick;
   }
 
   function maybeAuto() {
@@ -1330,10 +1398,13 @@
       autoTimer = null;
       if (!autoOn || !S || S.over || S.busy) return;
       var k = autoPick();
-      if (k) act(k);
-    }, 640);
+      if (k) {
+        /* 고른 타겟이 화면(적 카드 · HUD · 약점 일치 강조)에도 바로 반영 */
+        try { refresh(); } catch (e) {}
+        act(k);
+      }
+    }, TEMPO.autoWait);
   }
-
 
   /* ── 전투 진행 ───────────────────────────────────────────────────────── */
   function nextAllyIdx(from) {
@@ -1397,7 +1468,7 @@
       popup(allyEl(a), ico('shield') + ' 방어', 'block');
       log(ico('shield') + ' <b>' + esc(a.name) + '</b> 방어 태세 — 다음 피해 50~60% 감소 · 기 +10', 'guard');
       refresh();
-      T(function () { a.acted = true; finishAlly(); }, 560);
+      T(function () { a.acted = true; finishAlly(); }, 660);
       return;
     }
     if (kind === 'skill') { allySkill(a); return; }
@@ -1431,52 +1502,70 @@
     var el = allyEl(a);
     if (el) { el.classList.remove('tb-dash'); void el.offsetWidth; el.classList.add('tb-dash'); }
     log(act.atk + ' <b>' + esc(a.name) + '</b>(' + posLabel(a) + ') → ' + esc(target.name));
+    /* ⏱️ 선언 → 타격 사이 호흡 (누가 누구를 때리는지 읽을 틈) */
     T(function () {
+      if (!S || S.over) return;
       var total = 0, absorbed = 0;
       hitFx(foeEl(target), pos === 'dealer' ? 'slash' : (pos === 'sub' ? 'ring' : 'star'));
       if (pos === 'dealer') quake();
       else if (pos === 'sub') flash();
+      function tail() {
+        if (!S || S.over) return;
+        log('→ <b>' + fmt(total) + '</b> 피해' + (absorbed ? ' (' + ico('shield') + ' ' + absorbed + ' 흡수)' : '') +
+          (pos === 'dealer' ? ' · ' + ico('dagger') + ' 방어 20% 관통' : '') +
+          (pos === 'sub' ? ' · ' + ico('wall') + ' 적 방어 -12%(2턴) · 아군 기 +4' : '') +
+          (pos === 'support' ? ' · 아군 전체 기 +6' : '') +
+          (pos === 'healer' ? ' · 아군 기 +3' : ''), pos === 'dealer' ? 'crit' : 'dmg');
+        followUp(a, target, total);
+        refresh();
+        if (checkFoesDown()) return;
+        T(function () { a.acted = true; finishAlly(); }, TEMPO.allyAfter);
+      }
       if (pos === 'dealer') {
         var d = rollDmg(effAtk(a) * 1.18, effDef(target, 0.2));
         if (guarded) d = Math.max(1, Math.round(d * 0.5));
         var r = hurt(target, d, { kind: guarded ? 'block' : 'crit', by: a });
         total = r.dmg; absorbed = r.absorbed;
         a.sp = Math.min(100, a.sp + 14);
-      } else if (pos === 'sub') {
-        for (var i = 0; i < 2; i++) {
-          var d2 = rollDmg(effAtk(a) * 0.62, effDef(target));
-          if (guarded && i === 0) d2 = Math.max(1, Math.round(d2 * 0.6));
-          var r2 = hurt(target, d2, { kind: 'dmg', by: a });
-          total += r2.dmg; absorbed += r2.absorbed;
-        }
-        if (target.alive) target.defDown = { p: Math.max(12, target.defDown ? target.defDown.p : 0), t: 2 };
-        spAll(4);
-        a.sp = Math.min(100, a.sp + 10);
-      } else if (pos === 'support') {
-        var d3 = rollDmg(effAtk(a) * 0.7, effDef(target));
-        var r3 = hurt(target, d3, { kind: 'dmg', by: a });
-        total = r3.dmg; absorbed = r3.absorbed;
+        tail();
+        return;
+      }
+      if (pos === 'sub') {
+        /* 🎯 2연타 — 한 대씩 조금씩 늦게 꽂혀 숫자를 읽을 수 있는 쫀득한 연격 */
+        var d2 = rollDmg(effAtk(a) * 0.62, effDef(target));
+        if (guarded) d2 = Math.max(1, Math.round(d2 * 0.6));
+        var r2 = hurt(target, d2, { kind: 'dmg', by: a });
+        total += r2.dmg; absorbed += r2.absorbed;
+        T(function () {
+          if (!S || S.over) return;
+          if (target.alive) hitFx(foeEl(target), 'ring');
+          var d3 = rollDmg(effAtk(a) * 0.62, effDef(target));
+          var r3 = target.alive ? hurt(target, d3, { kind: 'dmg', by: a }) : { dmg: 0, absorbed: 0 };
+          total += r3.dmg; absorbed += r3.absorbed;
+          if (target.alive) target.defDown = { p: Math.max(12, target.defDown ? target.defDown.p : 0), t: 2 };
+          spAll(4);
+          a.sp = Math.min(100, a.sp + 10);
+          tail();
+        }, TEMPO.multiHit);
+        return;
+      }
+      if (pos === 'support') {
+        var d4 = rollDmg(effAtk(a) * 0.7, effDef(target));
+        var r4 = hurt(target, d4, { kind: 'dmg', by: a });
+        total = r4.dmg; absorbed = r4.absorbed;
         spAll(6);
         a.sp = Math.min(100, a.sp + 12);
       } else {
-        var d4 = rollDmg(effAtk(a) * 0.6, effDef(target));
-        var r4 = hurt(target, d4, { kind: 'dmg', by: a });
-        total = r4.dmg; absorbed = r4.absorbed;
+        var d5 = rollDmg(effAtk(a) * 0.6, effDef(target));
+        var r5 = hurt(target, d5, { kind: 'dmg', by: a });
+        total = r5.dmg; absorbed = r5.absorbed;
         var hl = healUnit(a, a.maxHp * 0.06);
         if (hl) log(ico('heal') + ' <b>' + esc(a.name) + '</b> 응급 처치 — HP <b>' + hl + '</b> 회복', 'heal');
         spAll(3);
         a.sp = Math.min(100, a.sp + 10);
       }
-      log('→ <b>' + fmt(total) + '</b> 피해' + (absorbed ? ' (' + ico('shield') + ' ' + absorbed + ' 흡수)' : '') +
-        (pos === 'dealer' ? ' · ' + ico('dagger') + ' 방어 20% 관통' : '') +
-        (pos === 'sub' ? ' · ' + ico('wall') + ' 적 방어 -12%(2턴) · 아군 기 +4' : '') +
-        (pos === 'support' ? ' · 아군 전체 기 +6' : '') +
-        (pos === 'healer' ? ' · 아군 기 +3' : ''), pos === 'dealer' ? 'crit' : 'dmg');
-      followUp(a, target, total);
-      refresh();
-      if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 780);
-    }, 320);
+      tail();
+    }, TEMPO.allyDeclare);
   }
 
   function allySkill(a) {
@@ -1563,8 +1652,8 @@
       }
       refresh();
       if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 640);
-    }, 320);
+      T(function () { a.acted = true; finishAlly(); }, TEMPO.allyAfter);
+    }, TEMPO.allyDeclare);
   }
 
   function allySpecial(a) {
@@ -1627,8 +1716,8 @@
       }
       refresh();
       if (checkFoesDown()) return;
-      T(function () { a.acted = true; finishAlly(); }, 820);
-      }, 80);
+      T(function () { a.acted = true; finishAlly(); }, 760);
+      }, 140);
     });
   }
 
@@ -1645,7 +1734,10 @@
       return;
     }
     S.active += 1;
-    beginTurn();
+    /* ⏱️ 다음 턴 전환 호흡 — 방금 일어난 일(피해·강인성 변화)을 볼 틈을 주고 넘어갑니다 */
+    S.busy = true;
+    refresh();
+    T(function () { if (S && !S.over) beginTurn(); }, TEMPO.allyNext);
   }
 
   /* ── 적 처리 ─────────────────────────────────────────────────────────── */
@@ -1689,18 +1781,44 @@
     beginTurn();
   }
 
+  /** 🎯 적의 공격 대상 — 딜러만 노리지 않고 생존한 파티원 전체에 고르게 분산.
+   *  최근 맞은 아군 · 같은 공세에서 이미 맞은 아군의 가중치를 낮추고, 막기 태세는 덜 노리며,
+   *  빈사(30% 이하) 아군만 약간 더 노립니다. */
+  function pickFoeTarget(allies) {
+    if (!allies.length) return null;
+    var volley = (S && S.volleyHits) || {};
+    var weights = allies.map(function (x) {
+      var w = 1 / (1 + (x.foeHits || 0) * 0.9);
+      if (volley[x.uid]) w *= 0.28;
+      var r = x.hp / Math.max(1, x.maxHp);
+      if (r <= 0.3) w *= 1.4;
+      if (x.guarding) w *= 0.55;
+      return Math.max(0.05, w);
+    });
+    var sum = 0;
+    weights.forEach(function (w) { sum += w; });
+    var roll = Math.random() * sum;
+    for (var k = 0; k < allies.length; k++) {
+      roll -= weights[k];
+      if (roll <= 0) return allies[k];
+    }
+    return allies[allies.length - 1];
+  }
+
   function foeTurn(i) {
     if (!S || S.over) return;
     var alive = aliveFoes();
     if (i >= alive.length) { endRound(); return; }
+    if (i === 0) S.volleyHits = {};
     S.foeIdx = i;
     var f = alive[i];
     var allies = aliveAllies();
     if (!allies.length) { lose(); return; }
-    /* 대상 — HP 비율이 가장 낮은 아군 우선(30%) 아니면 무작위 */
-    var target = Math.random() < 0.3
-      ? allies.slice().sort(function (x, y) { return x.hp / x.maxHp - y.hp / y.maxHp; })[0]
-      : allies[Math.floor(Math.random() * allies.length)];
+    /* 대상 — 생존한 아군 4명에게 골고루 분산 (최근 피격 가중치 완화) */
+    var target = pickFoeTarget(allies);
+    if (!target) { lose(); return; }
+    if (S.volleyHits) S.volleyHits[target.uid] = (S.volleyHits[target.uid] || 0) + 1;
+    target.foeHits = (target.foeHits || 0) + 1;
 
     /* ⚡ 약점 격파 상태 — 이번 턴 행동 불가 후 강인성 재충전 */
     if (f.broken) {
@@ -1710,7 +1828,7 @@
       log(ico('bolt') + ' <b>' + esc(f.name) + '</b> 격파 상태 — 이번 턴 행동 불가 · 강인성 재충전 (' + Math.round(f.maxToughness || 0) + ')', 'warn');
       popup(foeEl(f), ico('refresh') + ' 강인성 재충전', 'buff');
       refresh();
-      T(function () { if (S && !S.over) foeTurn(i + 1); }, 680);
+      T(function () { if (S && !S.over) foeTurn(i + 1); }, 620);
       return;
     }
     f.sp = Math.min(100, (f.sp || 0) + (f.spGain || 12));
@@ -1729,6 +1847,7 @@
         flash(true);
         var r = hurt(tgt, dmg, { kind: fx.pierce ? 'crit' : 'dmg', by: f });
         log(ico('impact') + ' <b>' + esc(tgt.name) + '</b> 에게 <b>' + r.dmg + '</b> 피해', 'dmg');
+        if (S && S.foeTargetLog) S.foeTargetLog.push({ round: S.round, foe: f.name, target: tgt.name, uid: tgt.uid, kind: 'skill' });
         if (fx.dot) addDot(tgt, { k: fx.dot.k, p: fx.dot.p, turns: fx.dot.turns, maxHp: fx.dot.maxHp }, f);
       }
       if (fx.weak) { tgt.weak = { p: Math.max(fx.weak.p, tgt.weak ? tgt.weak.p : 0), t: fx.weak.turns }; }
@@ -1738,7 +1857,7 @@
       if (fx.atkUp) f.atkUp = { p: fx.atkUp.p, t: fx.atkUp.turns };
       refresh();
       checkAlliesDown();
-      if (S && !S.over) T(function () { foeTurn(i + 1); }, 720);
+      if (S && !S.over) T(function () { foeTurn(i + 1); }, TEMPO.foeAfter + 60);
     }
 
     if (useSkill) {
@@ -1754,7 +1873,7 @@
         if (!S || S.over) return;
         banner(ico('swirl') + ' ' + esc(f.name) + '의 「' + esc(f.skill.name) + '」!', 'skill');
         log(ico('swirl') + ' <b>' + esc(f.name) + '</b> 「' + esc(f.skill.name) + '」 발동!', 'skill');
-        T(fireFoeSkill, 330);
+        T(fireFoeSkill, TEMPO.foeDeclare);
       };
       if (doCut) {
         cutinFx({
@@ -1792,12 +1911,13 @@
         refresh();
       }
       log((guarded ? ico('shield') + ' 막기 성공! ' : ico('ogre') + ' ') + '<b>' + esc(tgt.name) + '</b> ' + (guarded ? '피해 ' + r.dmg + '만 (50%↓)' : '<b>' + r.dmg + '</b> 피해'), guarded ? 'guard' : 'dmg');
+      if (S && S.foeTargetLog) S.foeTargetLog.push({ round: S.round, foe: f.name, target: tgt.name, uid: tgt.uid, kind: 'attack' });
       if (guarded) { tgt.sp = Math.min(100, tgt.sp + 8); }
       tgt.guarding = false;                       // 막기는 한 번만 유효
       refresh();
       checkAlliesDown();
-      if (S && !S.over) T(function () { foeTurn(i + 1); }, 700);
-    }, 300);
+      if (S && !S.over) T(function () { foeTurn(i + 1); }, TEMPO.foeAfter + 60);
+    }, TEMPO.foeDeclare);
   }
 
   function checkAlliesDown() {
@@ -1835,6 +1955,9 @@
   function endRound() {
     if (!S || S.over) return;
     S.allies.forEach(function (a) { if (a.alive) a.guarding = false; });
+    /* 최근 피격 기록 완화 — 다음 라운드에는 다시 고르게 노려지도록 */
+    S.allies.forEach(function (a) { if (a.foeHits) a.foeHits = Math.round(a.foeHits * 0.45 * 100) / 100; });
+    S.volleyHits = {};
     S.allies.forEach(tickUnit);
     S.enemies.forEach(tickUnit);
     /* ✨ +4강 — 매 턴 추격 (아군) */
@@ -1871,14 +1994,14 @@
       S.active = 0;
       S.foeIdx = 0;
       refresh();
-      T(function () { if (S && !S.over) beginTurn(); }, 240);
+      T(function () { if (S && !S.over) beginTurn(); }, 360);
       return;
     }
     S.round += 1;
     S.allies.forEach(function (a) { a.acted = false; });
     S.active = 0;
     log('— 라운드 ' + S.round + ' —', 'round');
-    T(function () { beginTurn(); }, 260);
+    T(function () { if (S && !S.over) beginTurn(); }, 380);
   }
 
   /* ── 승패 ────────────────────────────────────────────────────────────── */
@@ -2091,6 +2214,7 @@
     S = {
       diff: diff, phase: 0, round: 1, active: 0, target: 0,
       over: false, busy: false, log: [], bonus: bonus, custom: null, auto: autoOn,
+      autoStats: { attack: 0, guard: 0, skill: 0, special: 0 }, autoLog: [], foeTargetLog: [], volleyHits: {},
       foeMul: diff.foeMul || 1.15,
       allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
       enemies: []
@@ -2220,6 +2344,7 @@
     S = {
       diff: diff, phase: 0, round: 1, active: 0, target: 0,
       over: false, busy: false, log: [], bonus: bonus, custom: cfg, auto: autoOn,
+      autoStats: { attack: 0, guard: 0, skill: 0, special: 0 }, autoLog: [], foeTargetLog: [], volleyHits: {},
       foeMul: (cfg.foeMul || 1.2),
       allies: list.map(function (m, i) { return makeAlly(m, i, bonus); }),
       enemies: []

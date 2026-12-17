@@ -1,16 +1,18 @@
 /* =============================================================================
  *  js/pv.js  ·  🎬 신규 픽업 등장 PV 2.0 — 카메라 무빙 · 다층 파티클 · 시네마틱
  * -----------------------------------------------------------------------------
- *  v182 의 단순한 페이드/확대 연출을 트레일러식 4막 구성으로 다시 만들었습니다.
+ *  v184 — 시간을 들여 애태우는 4막 구성으로 템포를 다시 짰습니다 (총 ~9초).
  *
- *   1막 (0.1~1.9s)  티저 컷 3연타 — 카드 아트의 서로 다른 부분을 빠르게 훑는
- *                    패닝 · 틸트 · 더치 앵글 · 스캔라인 · 빛줄기 (하드 컷 + 섬광)
- *   2막 (1.9~3.2s)  차원 균열 — 빛이 중앙으로 응축되고 카메라가 강하게 줌인 +
- *                    진동, 성운/마법진 링이 원근(rotateX) 속에서 회전, 균열 폭발
- *   3막 (3.2~4.0s)  클라이맥스 — 스냅 줌아웃 + 충격파 링 + 임팩트 셰이크 +
- *                    3D 카드가 역동적으로 날아와 프레임을 채움
- *   4막 (4.0~5.6s)  키네틱 타이포 — 등급 · 속성/포지션 · 이름이 임팩트 모션으로
- *                    꽂히고, [도약으로 이동] 버튼이 빛나며 등장 (이후 부유 드리프트)
+ *   1막 (0.2~4.48s)  티저 컷 3연타 (컷당 ~1.43s) — 어두운 실루엣 · 부분 크롭 ·
+ *                    빛이 스치는 연출 위에서 카메라가 천천히 훑고(creeping pan)
+ *                    살짝 기우는 동안 눈으로 뜯어보게. 컷 전환엔 짧은 암전 비트
+ *   2막 (4.48~6.32s) 임계점 & 정점 정지 — 성운/마법진 링과 빛줄기가 서서히
+ *                    조여들며 줌인 · 미세 진동, 마지막 0.52s 는 빛이 응축된 채
+ *                    심장 박동처럼 숨을 멎는 정지 서스펜스 (T.freeze)
+ *   3막 (6.32~7.29s) 짜잔! 클라이맥스 — 억눌린 빛이 한 번에 터지며 스냅 줌아웃 +
+ *                    3겹 충격파 + 임팩트 셰이크 + 3D 카드 강렬한 등장
+ *   4막 (7.29~9.0s)  타이포 & 드리프트 — 등급 · 속성/포지션 · 이름 슬램 +
+ *                    [지금 도약(워프)하러 가기] 버튼 점등 후 부드러운 부유 드리프트
  *
  *  · 카메라는 rAF 타임라인 하나로 움직입니다 (perspective + translate3d + rotate + scale)
  *  · 입자는 캔버스 2장 (뒤: 별·유성·스피드라인 / 앞: 불티·충격파·별가루), DPR 상한 1.5
@@ -22,10 +24,13 @@
 
   /* ── 타임라인 (ms) — js/sound.js 의 큐 이름과 짝을 이룹니다 ───────────── */
   var T = {
-    cut1: 110, cut2: 700, cut3: 1290,
-    charge: 1900, rupture: 3060, impact: 3220,
-    poster: 3960, grade: 4010, name: 4460, sub: 4740, skill: 4980, cta: 5330,
-    end: 5620
+    /* 1막 — 티저 컷 3연타 (컷당 ~1.43초, 0.2s ~ 4.48s) */
+    cut1: 200, cut2: 1630, cut3: 3060,
+    /* 2막 — 임계점(charge) → 정점 정지(freeze, 0.52s) → 균열(rupture) → 공개(impact) */
+    charge: 4480, charge2: 5180, freeze: 5800, rupture: 6040, impact: 6320,
+    /* 3막 끝 ~ 4막 타이포 → 총 ~9.0초 */
+    poster: 7290, grade: 7340, name: 7660, sub: 7880, skill: 8080, cta: 8300,
+    end: 9000
   };
 
   var reduceMotion = false;
@@ -143,9 +148,11 @@
         warm: Math.random() < 0.62, born: now
       });
     }
-    this.rings.push({ x: cx, y: cy, born: now, delay: 0, ttl: 0.9, r0: 24, r1: Math.max(this.w, this.h) * 0.72, w: 3.4, warm: true });
-    this.rings.push({ x: cx, y: cy, born: now, delay: 90, ttl: 1.15, r0: 10, r1: Math.max(this.w, this.h) * 0.46, w: 1.8, warm: false });
-    if (!this.lite) this.rings.push({ x: cx, y: cy, born: now, delay: 200, ttl: 1.35, r0: 6, r1: Math.max(this.w, this.h) * 0.3, w: 1.2, warm: true });
+    /* 3겹 충격파 — 굵은 금빛 → 보랏빛 → 가는 금빛 순으로 퍼짐 */
+    var maxD = Math.max(this.w, this.h);
+    this.rings.push({ x: cx, y: cy, born: now, delay: 0, ttl: 0.95, r0: 22, r1: maxD * 0.78, w: 4.0, warm: true });
+    this.rings.push({ x: cx, y: cy, born: now, delay: 105, ttl: 1.16, r0: 10, r1: maxD * 0.54, w: 2.3, warm: false });
+    this.rings.push({ x: cx, y: cy, born: now, delay: 220, ttl: 1.4, r0: 6, r1: maxD * 0.36, w: 1.5, warm: true });
   };
   /* 2막 균열 — 중앙에서 갈라져 나가는 빛의 금 */
   Fx.prototype.crack = function (cx, cy, now) {
@@ -209,23 +216,28 @@
         b.beginPath(); b.moveTo(m.x, m.y); b.lineTo(m.x - nx / nl * m.len, m.y - ny / nl * m.len); b.stroke();
       }
     }
-    /* 스피드라인 — 2막 응축 */
-    if (phase === 'charge' && !reduceMotion && !lite) {
+    /* 빛줄기 — 2막 내내 중심으로 서서히 조여들고, 정점 정지에서는 거의 멈춘 채 심장 박동 */
+    if (phase === 'charge' && !lite) {
       var cx = this.w / 2, cy = this.h / 2;
       var maxR = Math.sqrt(cx * cx + cy * cy);
-      var pr = this.chargeProg || 0;
-      var lines = 34;
+      var tight = reduceMotion ? 0.8 : (this.chargeProg || 0);
+      var squeeze = reduceMotion ? 0 : (this.squeezeProg || 0);
+      var hb = reduceMotion ? 0 : (this.hb || 0);
+      var lines = reduceMotion ? 16 : 42;
+      var inner = maxR * lerp(0.94, 0.15, Math.pow(tight, 1.5)) * (1 - squeeze * 0.26);
+      var lenBase = maxR * lerp(0.04, 0.20, Math.pow(tight, 1.15));
+      var baseA = 0.20 + tight * 0.66 + squeeze * 0.24 + hb * 0.18;
       for (i = 0; i < lines; i++) {
-        var ang = (i / lines) * 6.2832 + t * 0.00022 + Math.sin(i * 3.1) * 0.4;
+        var ang = (i / lines) * 6.2832 + t * 0.00015 + Math.sin(i * 3.1) * 0.36;
         var seed = (i * 0.6180339887) % 1;
-        var r0 = maxR * (0.18 + 0.78 * ((seed + t * 0.00035 * (0.6 + seed)) % 1));
-        var len = 26 + maxR * 0.22 * pr * (0.35 + seed);
-        var a1 = Math.min(1, 0.3 + pr * 0.95);
-        b.globalAlpha = a1 * (0.35 + seed * 0.65);
-        b.strokeStyle = '#e6ecff'; b.lineWidth = 1.4 + seed * 2.2;
+        var rr = inner * (0.52 + seed * 0.68);
+        var len = lenBase * (0.45 + seed * 1.15);
+        b.globalAlpha = Math.min(1, baseA * (0.28 + seed * 0.72));
+        b.strokeStyle = seed > 0.7 ? '#ffe6c8' : '#e6ecff';
+        b.lineWidth = 1.0 + seed * 2.0 + tight * 0.7;
         b.beginPath();
-        b.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
-        b.lineTo(cx + Math.cos(ang) * (r0 + len), cy + Math.sin(ang) * (r0 + len));
+        b.moveTo(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr);
+        b.lineTo(cx + Math.cos(ang) * (rr + len), cy + Math.sin(ang) * (rr + len));
         b.stroke();
       }
     }
@@ -324,75 +336,95 @@
     var c = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, shake: 0 };
     var u, e;
     if (t < T.cut1) {
-      c.s = lerp(1.0, 1.03, easeOutCubic(seg(t, 0, T.cut1)));
-      c.rz = lerp(-1.4, -0.4, seg(t, 0, T.cut1));
+      u = seg(t, 0, T.cut1);
+      c.s = lerp(1.0, 1.05, easeOutCubic(u));
+      c.rz = lerp(-1.2, -0.5, u);
       return c;
     }
     if (t < T.charge) {
-      /* 1막 — 컷마다 다른 패닝 · 틸트 · 더치 앵글, 전체적으로는 서서히 밀고 들어감 */
-      e = seg(t, T.cut1, T.charge);
-      c.s = 1.03 + 0.20 * (e * e * (3 - 2 * e));
+      /* 1막 — 세 번의 티저 컷. 컷마다 천천히 훑고(creeping pan) · 느리게 밀고
+         들어가며(slow zoom) · 살짝 기웁니다 (더치 앵글) */
       if (t < T.cut2) {
         u = seg(t, T.cut1, T.cut2);
-        c.x = lerp(-0.030, 0.020, easeOutCubic(u)) * w;
-        c.y = lerp(-0.016, 0.012, u) * h;
-        c.rz = lerp(-2.9, -1.0, u);
-        c.ry = lerp(-6.5, 4.5, u);
-        c.rx = lerp(2.2, -1.4, u);
-        c.z = lerp(-40, 70, u);
+        e = easeInOutSine(u);
+        c.s = lerp(1.06, 1.13, u);
+        c.x = lerp(-0.018, 0.013, e) * w;
+        c.y = lerp(-0.007, 0.008, e) * h;
+        c.rz = lerp(-2.1, -0.7, e);
+        c.ry = lerp(-4.2, 2.4, e);
+        c.rx = lerp(1.1, -0.8, e);
+        c.z = lerp(8, 56, u);
       } else if (t < T.cut3) {
         u = seg(t, T.cut2, T.cut3);
-        c.x = lerp(0.034, -0.026, easeOutCubic(u)) * w;
-        c.y = lerp(0.020, -0.014, u) * h;
-        c.rz = lerp(3.0, 1.1, u);
-        c.ry = lerp(7.5, -5.5, u);
-        c.rx = lerp(-2.0, 1.6, u);
-        c.z = lerp(-30, 60, u);
+        e = easeInOutSine(u);
+        c.s = lerp(1.06, 1.14, u);
+        c.x = lerp(0.017, -0.013, e) * w;
+        c.y = lerp(0.011, -0.007, e) * h;
+        c.rz = lerp(2.1, 0.8, e);
+        c.ry = lerp(4.4, -2.6, e);
+        c.rx = lerp(-1.2, 0.9, e);
+        c.z = lerp(10, 58, u);
       } else {
         u = seg(t, T.cut3, T.charge);
-        c.x = lerp(-0.020, 0.010, easeOutCubic(u)) * w;
-        c.y = lerp(0.014, -0.006, u) * h;
-        c.rz = lerp(-2.0, -0.2, u);
-        c.ry = lerp(-4.5, 2.0, u);
-        c.rx = lerp(1.2, -0.6, u);
-        c.z = lerp(-20, 90, u);
+        e = easeInOutSine(u);
+        c.s = lerp(1.06, 1.18, u);
+        c.x = lerp(-0.011, 0.008, e) * w;
+        c.y = lerp(0.009, -0.004, e) * h;
+        c.rz = lerp(-1.5, -0.2, e);
+        c.ry = lerp(-3.0, 1.2, e);
+        c.rx = lerp(0.9, -0.4, e);
+        c.z = lerp(12, 70, u);
       }
       return c;
     }
+    if (t < T.freeze) {
+      /* 2막 — 성운/마법진이 조여들며 서서히 줌인 + 고조되는 미세 진동 */
+      u = seg(t, T.charge, T.freeze);
+      var acc = Math.pow(u, 1.7);
+      c.s = lerp(1.18, 2.06, acc);
+      c.rz = lerp(-0.2, 0.42, u);
+      c.rx = lerp(-0.4, 3.3, u);
+      c.z = lerp(70, 300, acc);
+      c.shake = lerp(0.8, 5.4, Math.pow(u, 1.5));
+      return c;
+    }
     if (t < T.rupture) {
-      /* 2막 — 강한 줌인 + 고조되는 진동 */
-      u = seg(t, T.charge, T.rupture);
-      c.s = lerp(1.23, 2.02, easeInQuart(u));
-      c.rz = lerp(-0.2, 0.4, u);
-      c.rx = lerp(-0.6, 4.2, u);
-      c.z = lerp(90, 320, u);
-      c.shake = lerp(0, 9, Math.pow(u, 1.7));
+      /* 정점 정지 — 숨을 멎은 듯 거의 멈춘 카메라, 심장 박동만 아주 작게 */
+      var fp = t - T.freeze;
+      var hb = Math.exp(-Math.pow((fp - 40) / 70, 2)) + 0.72 * Math.exp(-Math.pow((fp - 300) / 78, 2));
+      c.s = lerp(2.06, 2.09, seg(t, T.freeze, T.rupture)) + hb * 0.012;
+      c.rx = lerp(3.3, 3.45, seg(t, T.freeze, T.rupture));
+      c.rz = 0.42;
+      c.z = 300;
+      c.shake = 1.4 + hb * 1.3;
       return c;
     }
     if (t < T.impact) {
-      /* 균열 폭발 160ms — 화면이 빨려 들어갔다가 */
+      /* 균열 — 응축을 이기고 빛이 벌어지기 직전 */
       u = seg(t, T.rupture, T.impact);
-      c.s = lerp(2.02, 2.55, easeInQuart(u));
-      c.rx = lerp(4.2, 0, u);
-      c.z = 320;
-      c.shake = lerp(9, 17, u);
+      c.s = lerp(2.10, 2.60, easeInQuart(u));
+      c.rz = lerp(0.42, 0.62, u);
+      c.rx = lerp(3.45, 0, u);
+      c.z = 300;
+      c.shake = lerp(3, 16, u);
       return c;
     }
-    if (t < T.impact + 150) {
-      /* 스냅 줌아웃 — 한 프레임짜리 트레일러 펀치 */
-      u = seg(t, T.impact, T.impact + 150);
-      c.s = lerp(2.55, 0.88, easeOutQuart(u));
-      c.rz = lerp(0.6, -1.2, u);
-      c.rx = lerp(0, -3.4, u);
-      c.shake = 30 * (1 - u * 0.55);
+    if (t < T.impact + 165) {
+      /* 3막 — 스냅 줌아웃! 한 번에 튀어나오는 트레일러 펀치 */
+      u = seg(t, T.impact, T.impact + 165);
+      c.s = lerp(2.60, 0.86, easeOutQuart(u));
+      c.rz = lerp(0.62, -1.3, u);
+      c.rx = lerp(0, -3.6, u);
+      c.shake = 36 * (1 - u * 0.52);
       return c;
     }
     if (t < T.poster) {
-      u = seg(t, T.impact + 150, T.poster);
-      c.s = lerp(0.88, 1.0, easeOutCubic(u));
-      c.rz = lerp(-1.2, 0, easeOutCubic(u));
-      c.rx = lerp(-3.4, 0, easeOutCubic(u));
-      c.shake = lerp(13, 1.4, easeOutCubic(u));
+      u = seg(t, T.impact + 165, T.poster);
+      e = easeOutCubic(u);
+      c.s = lerp(0.86, 1.0, e);
+      c.rz = lerp(-1.3, 0, e);
+      c.rx = lerp(-3.6, 0, e);
+      c.shake = lerp(15, 1.2, e);
       return c;
     }
     /* 4막 — 숨 쉬듯 부유하는 드리프트 */
@@ -409,9 +441,11 @@
 
   /* ── 티저 컷별 이미지 워크 (부분 크롭 → 패닝 · 줌) ───────────────────── */
   var SHOT_MOTION = [
-    { s0: 1.86, s1: 2.06, x0: -24, x1: 10, y0: -20, y1: -6, r0: -1.6, r1: 0.8, oy: '24%', blur: 3.0 },
-    { s0: 1.72, s1: 1.90, x0: 20, x1: -16, y0: 18, y1: 6, r0: 1.9, r1: -0.9, oy: '74%', blur: 2.6 },
-    { s0: 1.26, s1: 1.10, x0: -5, x1: 3, y0: 5, y1: 0, r0: -1.0, r1: 0.2, oy: '50%', blur: 1.4, wide: true }
+    /* v184 — 컷당 1.43초. 크롭을 더 좁히고(부분 크롭) 어둡게 눌러 실루엣처럼,
+       팬 · 줌 · 기울기를 천천히 움직여 눈이 캐릭터를 뜯어볼 틈을 줍니다 */
+    { s0: 1.52, s1: 1.66, x0: -7, x1: 5, y0: -6, y1: -1, r0: -1.7, r1: 0.3, oy: '22%', blur: 2.9, bright: 0.43, con: 1.24, sat: 0.82 },
+    { s0: 1.46, s1: 1.60, x0: 6, x1: -5, y0: 5, y1: 0, r0: 1.9, r1: -0.4, oy: '76%', blur: 2.5, bright: 0.50, con: 1.22, sat: 0.86 },
+    { s0: 1.14, s1: 1.02, x0: -3, x1: 2, y0: 2, y1: 0, r0: -1.2, r1: 0.3, oy: '50%', blur: 1.4, bright: 0.68, con: 1.14, sat: 1.0, wide: true }
   ];
 
   /* ── 메인 재생 함수 ──────────────────────────────────────────────────── */
@@ -499,8 +533,18 @@
     bars.innerHTML = '<i class="top"></i><i class="bot"></i>';
     var grain = document.createElement('div');
     grain.className = 'pv2-grain';
+    var veil = document.createElement('div');
+    veil.className = 'pv2-veil';
+    veil.setAttribute('aria-hidden', 'true');
     var flash = document.createElement('div');
     flash.className = 'pv2-flash';
+    /* 티저 HUD — 카메라 변환 밖에 두어 줌인 중에도 화면 가장자리에 고정 */
+    var hud = document.createElement('div');
+    hud.className = 'pv2-hud';
+    hud.setAttribute('aria-hidden', 'true');
+    hud.innerHTML =
+      '<span class="pv2-shot-tag"><b>TEASER 01</b><s></s><em>???</em></span>' +
+      '<i class="pv2-corner tl"></i><i class="pv2-corner br"></i>';
     var skip = document.createElement('button');
     skip.className = 'pv2-skip';
     skip.type = 'button';
@@ -510,7 +554,9 @@
     root.appendChild(bars);
     root.appendChild(cam);
     root.appendChild(grain);
+    root.appendChild(veil);
     root.appendChild(flash);
+    root.appendChild(hud);
     root.appendChild(stage);
     root.appendChild(actions);
     root.appendChild(skip);
@@ -567,24 +613,20 @@
         media.style.width = '132%'; media.style.height = '132%';
         media.style.left = '-16%'; media.style.top = '-16%';
       }
-      media.style.filter = 'blur(' + mo.blur + 'px) brightness(1.02) saturate(1.12) contrast(1.03)';
+      media.style.filter = 'blur(' + mo.blur + 'px) brightness(' + mo.bright + ') contrast(' + mo.con + ') saturate(' + mo.sat + ')';
       shot.appendChild(media);
       var scrim = document.createElement('i');
       scrim.className = 'pv2-scrim';
       shot.appendChild(scrim);
+      var vig = document.createElement('i');
+      vig.className = 'pv2-vig';
+      shot.appendChild(vig);
       var scan = document.createElement('i');
       scan.className = 'pv2-scan';
       shot.appendChild(scan);
       var streak = document.createElement('i');
       streak.className = 'pv2-streak';
       shot.appendChild(streak);
-      var tag = document.createElement('span');
-      tag.className = 'pv2-shot-tag';
-      tag.innerHTML = '<b>TEASER 0' + (idx + 1) + '</b><s></s><em>' + esc((card.name || '').slice(0, 14)) + '</em>';
-      shot.appendChild(tag);
-      var c1 = document.createElement('i'); c1.className = 'pv2-corner tl';
-      var c2 = document.createElement('i'); c2.className = 'pv2-corner br';
-      shot.appendChild(c1); shot.appendChild(c2);
       shotsEl.appendChild(shot);
       shots.push({ el: shot, media: media, mo: mo });
     });
@@ -660,8 +702,9 @@
       { at: T.cut2, key: 'cut2', fn: cutFlash },
       { at: T.cut3, key: 'cut3', fn: cutFlash },
       { at: T.charge, key: 'charge', cls: 'is-charge' },
-      { at: 2760, key: 'charge2' },
-      { at: T.rupture, key: 'rupture', cls: 'is-rupture', fn: function () { flashOnce(); fx.crack(fx.w / 2, fx.h * 0.47, t); } },
+      { at: T.charge2, key: 'charge2' },
+      { at: T.freeze, key: 'freeze', cls: 'is-freeze' },
+      { at: T.rupture, key: 'rupture', cls: 'is-rupture', fn: function () { fx.crack(fx.w / 2, fx.h * 0.47, t); } },
       { at: T.impact, key: 'impact', cls: 'is-impact', fn: function () {
         flashOnce();
         fx.burst(fx.w / 2, fx.h * 0.47, 1, t);
@@ -707,6 +750,17 @@
         if (sound && sound.pv && sound.pv.cue) { try { sound.pv.cue(q.key); } catch (err) {} }
       }
 
+      /* 컷 전환 암전 비트 — 컷 직전 짧게 어두워졌다가 컷과 함께 열림 */
+      var beatA = 0;
+      var beatCuts = [T.cut2, T.cut3, T.charge];
+      for (i = 0; i < beatCuts.length; i++) {
+        var bc = beatCuts[i];
+        if (t > bc - 170 && t < bc + 110) {
+          beatA = Math.max(beatA, t < bc ? seg(t, bc - 170, bc - 30) : 1 - seg(t, bc, bc + 110));
+        }
+      }
+      veil.style.opacity = (beatA * 0.86).toFixed(3);
+
       /* 카메라 */
       var cam0 = cameraAt(t, fx.w, fx.h);
       var amp = reduceMotion ? cam0.shake * 0.15 : cam0.shake;
@@ -723,61 +777,84 @@
       /* 배경 레이어 패럴랙스 */
       washEl.style.transform = 'translate3d(' + (cam0.x * 0.16).toFixed(2) + 'px,' + (cam0.y * 0.16).toFixed(2) + 'px,0) scale(' + (1.05 + (cam0.s - 1) * 0.06).toFixed(3) + ')';
       skyEl.style.transform = 'translate3d(' + (cam0.x * 0.34).toFixed(2) + 'px,' + (cam0.y * 0.34).toFixed(2) + 'px,0)';
-      washEl.style.opacity = t < T.charge ? '0.26' : (t < T.impact ? '0.58' : '0.22');
+      washEl.style.opacity = t < T.charge ? '0.16' : (t < T.freeze ? '0.44' : (t < T.impact ? '0.58' : '0.22'));
 
-      /* 워시 색이 2막에서 뜨겁게 */
+      /* 정점 정지의 심장 박동 펄스 (빛 응축 · 카메라 · 링에 공통) */
+      var hbVis = 0;
+      if (t >= T.freeze) {
+        var hp = t - T.freeze;
+        hbVis = Math.exp(-Math.pow((hp - 40) / 70, 2)) + 0.72 * Math.exp(-Math.pow((hp - 300) / 78, 2));
+      }
+
+      /* 응축 코어 — 2막 빌드업 → 정점 정지(응축 유지 + 박동) → 클라이맥스 폭발 */
       if (t >= T.charge && t < T.impact) {
-        var cu = seg(t, T.charge, T.rupture);
+        var cu = seg(t, T.charge, T.freeze);
+        var cz = seg(t, T.freeze, T.rupture);
+        var sq = seg(t, T.rupture, T.impact);
         flash.style.opacity = '0';
-        coreHalo.style.opacity = (0.25 + cu * 0.75).toFixed(3);
-        coreHalo.style.transform = 'scale(' + (0.25 + cu * 0.85).toFixed(3) + ')';
-        coreRot.style.opacity = (cu * 0.9).toFixed(3);
-        coreRot.style.transform = 'rotate(' + (t * 0.09).toFixed(1) + 'deg) scale(' + (0.5 + cu * 0.8).toFixed(3) + ')';
-        coreDot.style.opacity = (0.4 + cu * 0.6).toFixed(3);
-        coreDot.style.transform = 'scale(' + (1 + cu * 2.4).toFixed(2) + ')';
+        coreHalo.style.opacity = clamp(0.16 + cu * 0.62 + cz * 0.08 + sq * 0.12 + hbVis * 0.05, 0, 1).toFixed(3);
+        coreHalo.style.transform = 'scale(' + (0.24 + cu * 0.72 + cz * 0.04 + sq * 0.16 + hbVis * 0.035).toFixed(3) + ')';
+        /* 정지 구간에서는 회전도 거의 멎음 */
+        var rotT = t < T.freeze ? t : T.freeze + (t - T.freeze) * 0.16;
+        coreRot.style.opacity = (cu * 0.85 + sq * 0.15).toFixed(3);
+        coreRot.style.transform = 'rotate(' + (rotT * 0.115).toFixed(1) + 'deg) scale(' + (0.46 + cu * 0.72 + sq * 0.14 + hbVis * 0.03).toFixed(3) + ')';
+        coreDot.style.opacity = (0.36 + cu * 0.64).toFixed(3);
+        coreDot.style.transform = 'scale(' + (1 + cu * 2.1 + sq * 0.8 + hbVis * 0.28).toFixed(2) + ')';
         if (coreFlare) {
-          coreFlare.style.opacity = (0.12 + cu * 0.88).toFixed(3);
-          coreFlare.style.transform = 'scale(' + (0.35 + cu * 1.35).toFixed(3) + ') rotate(' + (cu * 22).toFixed(1) + 'deg)';
+          coreFlare.style.opacity = clamp(0.10 + cu * 0.72 + cz * 0.10 + sq * 0.15 + hbVis * 0.06, 0, 1).toFixed(3);
+          coreFlare.style.transform = 'scale(' + (0.30 + cu * 1.05 + sq * 0.35 + hbVis * 0.05).toFixed(3) + ') rotate(' + (cu * 16 + cz * 2 + sq * 10).toFixed(1) + 'deg)';
         }
-      } else if (t >= T.charge - 1) {
+      } else if (t >= T.impact) {
         /* 클라이맥스 이후 코어는 폭발적으로 사라짐 */
-        var fu = seg(t, T.impact, T.impact + 420);
+        var fu = seg(t, T.impact, T.impact + 440);
         coreHalo.style.opacity = (1 - fu).toFixed(3);
-        coreHalo.style.transform = 'scale(' + (1.1 + fu * 1.6).toFixed(3) + ')';
+        coreHalo.style.transform = 'scale(' + (1.16 + fu * 1.9).toFixed(3) + ')';
         coreRot.style.opacity = (0.9 * (1 - fu)).toFixed(3);
         coreDot.style.opacity = (1 - fu).toFixed(3);
-        coreDot.style.transform = 'scale(' + (3.4 + fu * 6).toFixed(2) + ')';
+        coreDot.style.transform = 'scale(' + (3.4 + fu * 7.5).toFixed(2) + ')';
         if (coreFlare) {
           coreFlare.style.opacity = (0.9 * (1 - fu)).toFixed(3);
-          coreFlare.style.transform = 'scale(' + (1.7 + fu * 3).toFixed(2) + ')';
+          coreFlare.style.transform = 'scale(' + (1.7 + fu * 3.2).toFixed(2) + ')';
         }
       }
-      fx.chargeProg = seg(t, T.charge + 200, T.rupture);
+      fx.chargeProg = seg(t, T.charge, T.freeze);
+      fx.squeezeProg = seg(t, T.rupture, T.impact);
+      fx.hb = hbVis;
 
-      /* 마법진 링 — 2막에서 원근 회전, 클라이맥스에서 퍼지며 사라짐 */
+      /* 마법진 링 — 바깥에서 서서히 조여들고, 정점 정지 뒤 클라이맥스에서 퍼지며 사라짐 */
       if (t >= T.charge - 260) {
-        var ru = seg(t, T.charge - 260, T.rupture + 120);
-        var rOut = seg(t, T.impact, T.impact + 620);
+        var rIn = seg(t, T.charge - 260, T.freeze);
+        var rFade = seg(t, T.charge - 260, T.charge + 260);
+        var rBurst = seg(t, T.rupture, T.impact);
+        var rOut = seg(t, T.impact, T.impact + 680);
+        var spinT = t < T.freeze ? t : T.freeze + (t - T.freeze) * 0.14;
         for (i = 0; i < rings.length; i++) {
           var base = rings[i];
           var size = [46, 68, 92, 106][i] * Math.min(fx.w, fx.h) / 100;
-          var spin = t * (i === 3 ? 0.012 : (0.028 + i * 0.014)) * (i % 2 ? -1 : 1);
-          var tilt = 70 + Math.sin(t * 0.0009 + i) * 6;
+          var spin = spinT * (i === 3 ? 0.012 : (0.028 + i * 0.014)) * (i % 2 ? -1 : 1);
+          var tilt = 70 + Math.sin(spinT * 0.0009 + i) * 6;
           base.style.width = size + 'px';
           base.style.height = size + 'px';
           base.style.marginLeft = (-size / 2) + 'px';
           base.style.marginTop = (-size / 2) + 'px';
-          base.style.opacity = (ru * (i === 3 ? 0.85 : 0.7) * (1 - rOut)).toFixed(3);
+          var scR = lerp(1.42, 0.80, easeInOutSine(rIn)) - rBurst * 0.06 + rOut * 1.55;
+          base.style.opacity = clamp((rFade * (i === 3 ? 0.85 : 0.72) + rBurst * 0.12 + hbVis * 0.10) * (1 - rOut), 0, 1).toFixed(3);
           base.style.transform =
             'rotateX(' + tilt.toFixed(2) + 'deg) rotateZ(' + spin.toFixed(2) + 'deg)' +
-            ' scale(' + (0.55 + ru * 0.55 + rOut * 0.9).toFixed(3) + ')';
+            ' scale(' + scR.toFixed(3) + ')';
         }
         ringsEl.style.opacity = '1';
       }
 
-      /* 티저 컷 — 하드 컷 + 각 컷의 패닝/줌 */
+      /* 티저 컷 — 하드 컷 + 각 컷의 느린 패닝/줌/기울기 */
       var cutIdx = t < T.cut2 ? 0 : (t < T.cut3 ? 1 : 2);
       var inTeaser = t >= T.cut1 && t < T.charge;
+      hud.style.opacity = inTeaser ? '1' : '0';
+      if (inTeaser && hud._cut !== cutIdx) {
+        hud._cut = cutIdx;
+        var tagB = hud.querySelector('.pv2-shot-tag b');
+        if (tagB) tagB.textContent = 'TEASER 0' + (cutIdx + 1);
+      }
       for (i = 0; i < shots.length; i++) {
         var s = shots[i];
         var on = inTeaser && i === cutIdx;
@@ -785,40 +862,43 @@
         if (!on) continue;
         var span = i === 0 ? [T.cut1, T.cut2] : i === 1 ? [T.cut2, T.cut3] : [T.cut3, T.charge];
         var su = seg(t, span[0], span[1]);
+        var se = easeInOutSine(su);
         var mo = s.mo;
         s.media.style.transform =
-          'translate3d(' + lerp(mo.x0, mo.x1, easeInOutSine(su)).toFixed(2) + '%,' + lerp(mo.y0, mo.y1, easeInOutSine(su)).toFixed(2) + '%,0)';
+          'translate3d(' + lerp(mo.x0, mo.x1, se).toFixed(2) + '%,' + lerp(mo.y0, mo.y1, se).toFixed(2) + '%,0)' +
+          ' rotate(' + lerp(mo.r0, mo.r1, su).toFixed(2) + 'deg)' +
+          ' scale(' + lerp(mo.s0, mo.s1, su).toFixed(4) + ')';
         /* 필터는 컷마다 한 번만 (매 프레임 filter 변경은 래스터를 다시 그립니다) */
       }
-      shotsEl.style.opacity = inTeaser ? '1' : (seg(t, T.charge, T.charge + 320) < 1 ? (1 - seg(t, T.charge, T.charge + 320)).toFixed(3) : '0');
+      shotsEl.style.opacity = inTeaser ? '1' : (seg(t, T.charge, T.charge + 420) < 1 ? (1 - seg(t, T.charge, T.charge + 420)).toFixed(3) : '0');
 
       /* 3D 카드 — 날아와 안착한 뒤 부유 */
       if (t >= T.impact) {
         heroEl.style.opacity = '1';
-        var lu = seg(t, T.impact, T.impact + 640);
-        var back = easeOutBack(lu, 1.25);
-        var drift = Math.max(0, t - (T.impact + 640));
+        var lu = seg(t, T.impact, T.impact + 700);
+        var back = easeOutBack(lu, 1.32);
+        var drift = Math.max(0, t - (T.impact + 700));
         for (i = 0; i < wraps.length; i++) {
           var side = isDouble ? (i === 0 ? -1 : 1) : 1;
           var baseRy = isDouble ? side * 7 : 0;
-          var ry = lerp(isDouble ? side * 34 : 0, baseRy, back) + Math.sin(drift * 0.0009 + i * 1.7) * 3.4;
-          var rx = lerp(-9, 0, back) + Math.cos(drift * 0.0011 + i) * 1.5 - 1.2;
-          var rz = lerp(isDouble ? side * 4 : 0, 0, back) + Math.sin(drift * 0.0007 + i) * 0.9;
-          var sc2 = lerp(1.30, 1, back) + Math.sin(drift * 0.00082 + i) * 0.008;
-          var yy = lerp(38, 0, back) + Math.sin(drift * 0.0016 + i * 2.1) * 5;
-          var zz = lerp(-460, 0, back);
+          var ry = lerp(isDouble ? side * 40 : 0, baseRy, back) + Math.sin(drift * 0.0009 + i * 1.7) * 3.4;
+          var rx = lerp(-12, 0, back) + Math.cos(drift * 0.0011 + i) * 1.5 - 1.2;
+          var rz = lerp(isDouble ? side * 5 : 0, 0, back) + Math.sin(drift * 0.0007 + i) * 0.9;
+          var sc2 = lerp(1.42, 1, back) + Math.sin(drift * 0.00082 + i) * 0.008;
+          var yy = lerp(54, 0, back) + Math.sin(drift * 0.0016 + i * 2.1) * 5;
+          var zz = lerp(-560, 0, back);
           wraps[i].wrap.style.transform =
             'translate3d(0,' + yy.toFixed(2) + 'px,' + zz.toFixed(1) + 'px)' +
             ' rotateY(' + ry.toFixed(2) + 'deg) rotateX(' + rx.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)' +
             ' scale(' + sc2.toFixed(4) + ')';
           wraps[i].wrap.style.opacity = seg(t, T.impact, T.impact + 55).toFixed(3);
           /* 안착 충격 링 */
-          var rr = seg(t, T.impact + 120, T.impact + 900);
+          var rr = seg(t, T.impact + 120, T.impact + 940);
           wraps[i].ring.style.opacity = (rr > 0 && rr < 1) ? (0.9 * (1 - rr)).toFixed(3) : '0';
           wraps[i].ring.style.transform = 'scale(' + (1 + rr * 0.5).toFixed(3) + ')';
         }
         /* 타이포도 임팩트에 맞춰 살짝 흔들림 */
-        var ta = (t < T.impact + 520) ? 7 * Math.exp(-(t - T.impact) / 170) : 0;
+        var ta = (t < T.impact + 560) ? 8 * Math.exp(-(t - T.impact) / 190) : 0;
         typo.style.transform = 'translate3d(' + (ta * wob(t * 0.12, 0.02, 0.037, 0.061)).toFixed(2) + 'px,' + (ta * 0.7 * wob(t * 0.12 + 30, 0.019, 0.041, 0.057)).toFixed(2) + 'px,0)';
       }
 
@@ -886,7 +966,9 @@
       fired = {};
       Object.keys(T).forEach(function () {});
       CUES.forEach(function (q) { fired[q.key] = true; });
-      root.classList.add('is-open', 'is-charge', 'is-rupture', 'is-impact', 'is-reveal', 'is-poster', 'is-post-meta', 'is-post-name', 'is-post-sub', 'is-post-skill');
+      root.classList.add('is-open', 'is-charge', 'is-freeze', 'is-rupture', 'is-impact', 'is-reveal', 'is-poster', 'is-post-meta', 'is-post-name', 'is-post-sub', 'is-post-skill');
+      veil.style.opacity = '0';
+      hud.style.opacity = '0';
       shotsEl.style.opacity = '0';
       shots.forEach(function (s) { s.el.style.opacity = '0'; });
       heroEl.style.opacity = '1';

@@ -3768,12 +3768,18 @@
   var modalRoot = $('#modalRoot');
   var modalBody = $('#modalBody');
   var modalTitle = $('#modalTitle');
+  var modalBack = $('#modalBack');
   var currentModal = null;
 
   function openModal(id, title, render, opts) {
     if (window.Sound) window.Sound.ui('open');
     currentModal = { id: id, render: render };
     niText(modalTitle, title);
+    /* 🃏 카드 육성 — 헤더 왼쪽(제목 옆)에 항상 보이는 [← 목록으로] (✕ 는 완전 닫기) */
+    if (modalBack) {
+      modalBack.hidden = !(id === 'carddetail');
+      if (id === 'carddetail') modalBack.textContent = cardDetailFrom === 'roster' ? '← 목록으로' : '← 도감으로';
+    }
     var mEl = modalRoot.querySelector('.modal');
     var full = !!(opts && opts.full);
     modalRoot.classList.toggle('is-full', full);
@@ -3781,6 +3787,7 @@
       mEl.classList.toggle('modal-full', full);
       mEl.classList.toggle('is-roster', full && id === 'roster');
       mEl.classList.toggle('is-carddetail', full && id === 'carddetail');
+      mEl.classList.toggle('is-profile', id === 'profile' || id === 'profileEdit' || id === 'titleset');
     }
     modalRoot.hidden = false;
     try { modalBody.scrollTop = 0; } catch (e) {}
@@ -3811,10 +3818,11 @@
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
-    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail');
+    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile');
     modalRoot.classList.remove('is-full');
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
+    if (modalBack) modalBack.hidden = true;
     currentModal = null;
     document.body.style.overflow = '';
     document.body.classList.remove('modal-open');
@@ -3825,6 +3833,14 @@
 
   modalRoot.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-close]')) closeModal();
+  });
+  /* 카드 육성 헤더의 [← 목록으로] — 직전 목록(보유 카드 · 육성 / 도감)으로 복귀 (✕ 와 분리) */
+  if (modalBack) modalBack.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!currentModal || currentModal.id !== 'carddetail') return;
+    if (window.Sound) window.Sound.ui('tab');
+    cd2GoBack();
   });
 
   /* ── ⚙️ 설정 — 사운드 세부 볼륨 (js/sound.js 믹서) ───────────────────── */
@@ -4472,6 +4488,7 @@
           return '<button class="rost-jump-chip ' + gradeClass(grp.g) + '" type="button" data-jump="' + esc(grp.g) + '" style="--g:' + meta0.color + '"><b>' + esc(grp.g) + '</b><i>' + fmt(grp.list.length) + '</i></button>';
         }).join('') + '</div>' : '') +
       '</div>' +
+      '<div class="rost-scroll">' +
       (groups.length
         ? groups.map(function (grp) {
             var meta = META[grp.g] || META['E'];
@@ -4499,7 +4516,8 @@
           }).join('')
         : '<div class="enh-empty"><b>' + ico('card') + ' 아직 보유한 카드가 없어요</b>' +
           '<p>도약에서 카드를 뽑으면 여기에 <b>티어 순서</b>로 모여요. 뽑은 카드를 눌러 바로 <b>레벨업 · 강화 · 파트너 장착</b>을 할 수 있습니다.</p>' +
-          '<button class="solid-btn" type="button" data-rost-warp="1">' + ico('warp') + ' 도약하러 가기</button></div>');
+          '<button class="solid-btn" type="button" data-rost-warp="1">' + ico('warp') + ' 도약하러 가기</button></div>') +
+      '</div>';
 
     $$('[data-rost-art]', body).forEach(function (host) {
       var c = E.BY_ID[host.getAttribute('data-rost-art')];
@@ -4509,9 +4527,13 @@
       b.addEventListener('click', function () {
         var g = b.getAttribute('data-jump');
         var sec = body.querySelector('[data-tier="' + g + '"]');
+        var sc = body.querySelector('.rost-scroll');
         if (!sec) return;
         if (window.Sound && window.Sound.ui) window.Sound.ui('tab');
-        try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { sec.scrollIntoView(); }
+        try {
+          if (sc) sc.scrollTo({ top: Math.max(0, sec.offsetTop - sc.offsetTop - 6), behavior: 'smooth' });
+          else sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) { sec.scrollIntoView(); }
       });
     });
     $$('[data-rost]', body).forEach(function (b) {
@@ -5597,6 +5619,10 @@
     ['dismantle', 'recycle', '분해']
   ];
   var cardDetailFrom = 'collection';   // 'roster' | 'collection' — 뒤로가기 목적지
+  function cd2GoBack() {
+    if (cardDetailFrom === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
+    else openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+  }
   function openCardDetail(id, tab, from) {
     if (!id || !E.BY_ID[id] || !ownedCount(id)) return;
     if (!auth.user) { showGate(); return; }
@@ -6121,10 +6147,7 @@
       cd2Refresh();
     });
     var backBtn = $('#cd2Back', body);
-    if (backBtn) backBtn.addEventListener('click', function () {
-      if (cardDetailFrom === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
-      else openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
-    });
+    if (backBtn) backBtn.addEventListener('click', cd2GoBack);
 
     /* ⚡ 강화 탭 바인딩 */
     var enh1 = $('#cd2Enh1', body);
@@ -7096,16 +7119,33 @@
             '<div class="ps"><i><i class="jade" aria-hidden="true"></i> 은하옥</i><b>' + fmt(state.gems) + '</b></div>' +
           '</div>' +
           '<div class="p-grades">' + gradeSummaryHTML(state) + '</div>' +
-          '<div class="p-actions">' +
+          (ncOn('titlesFrames') && window.NebulaNewContent
+            ? '<div class="p-title-strip">' +
+                '<span class="pts-ic" aria-hidden="true">' + ico('medal') + '</span>' +
+                '<span class="pts-tx"><b>칭호 · 테두리</b><i>' + (myProfile().title ? '현재 칭호 · ' + esc(((window.NebulaNewContent.titleById(myProfile().title) || {}).name) || '-') : '아직 장착한 칭호가 없어요') +
+                  (myProfile().frame ? ' · 테두리 적용 중' : '') + '</i></span>' +
+                '<button class="solid-btn sm btn-titleset" id="btnProfileTitles" type="button">' + ico('medal') + ' 칭호 · 테두리 설정</button>' +
+              '</div>'
+            : '') +
+          '<div class="p-acts-label">프로필 · 대표</div>' +
+          '<div class="p-actions main-acts">' +
             '<button class="solid-btn sm" id="btnProfileEdit" type="button">' + ico('edit') + ' 프로필 편집</button>' +
-            '<button class="solid-btn sm" id="btnProfileRep" type="button">' + ico('book') + ' 도감에서 대표 아이템 바꾸기</button>' +
+            '<button class="ghost-btn sm" id="btnProfileRep" type="button">' + ico('book') + ' 도감에서 대표 아이템 바꾸기</button>' +
+          '</div>' +
+          '<div class="p-acts-label">일반 기능</div>' +
+          '<div class="p-actions sub-acts">' +
             '<button class="ghost-btn sm" id="btnProfileParty" type="button">' + ico('shield') + ' 4인 파티 편성</button>' +
             '<button class="ghost-btn sm" id="btnProfileFriends" type="button">' + ico('users') + ' 친구 관리</button>' +
             '<button class="ghost-btn sm" id="btnProfileBrags" type="button">' + ico('trophy') + ' 자랑 피드</button>' +
             '<button class="ghost-btn sm" id="btnProfileLb" type="button">' + ico('medal') + ' 전체 리더보드</button>' +
-            (isOwner() ? '<button class="ghost-btn sm" id="btnProfileCodes" type="button">' + ico('coupon') + ' 충전 코드 관리</button>' : '') +
-            (isOwner() ? '<button class="ghost-btn sm" id="btnProfileCards" type="button">' + ico('crown') + ' 카드 편집</button>' : '') +
           '</div>' +
+          (isOwner()
+            ? '<div class="p-acts-label admin">' + ico('crown') + ' 관리자 도구 — Singmingee 전용</div>' +
+              '<div class="p-actions admin-acts">' +
+                '<button class="ghost-btn sm admin-act" id="btnProfileCodes" type="button">' + ico('coupon') + ' 충전 코드 관리</button>' +
+                '<button class="ghost-btn sm admin-act" id="btnProfileCards" type="button">' + ico('crown') + ' 카드 편집</button>' +
+              '</div>'
+            : '') +
         '</div>' +
       '</div>';
     if (rep) $('#profileRep', body).appendChild(buildCard(rep, {}));
@@ -7122,6 +7162,76 @@
     if (pc) pc.addEventListener('click', function () { openAdmin('codes'); });
     var pce = $('#btnProfileCards', body);
     if (pce) pce.addEventListener('click', function () { openAdmin('cards'); });
+    var ptf = $('#btnProfileTitles', body);
+    if (ptf) ptf.addEventListener('click', openTitleSet);
+  }
+
+  /* ── 🏅 칭호 · 테두리 한 번에 설정 — 프로필에서 원클릭 진입 ───────────── */
+  function openTitleSet() {
+    if (!auth.user) { showGate(); return; }
+    if (!ncOn('titlesFrames') || !window.NebulaNewContent) {
+      toast('칭호 · 테두리는 곧 공개될 예정이에요.', 'warn');
+      return;
+    }
+    openModal('titleset', ico('medal') + ' 칭호 · 테두리 설정', renderTitleSet);
+  }
+  function renderTitleSet(body) {
+    if (!auth.user) return;
+    if (!ncOn('titlesFrames') || !window.NebulaNewContent) {
+      body.innerHTML = '<p class="empty-note">지금은 칭호 · 테두리 설정을 사용할 수 없어요.</p>';
+      return;
+    }
+    var NC = window.NebulaNewContent;
+    var d = { title: myProfile().title || '', frame: myProfile().frame || '' };
+    function previewHtml() {
+      return '<span class="pe-av" id="tsAv">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', d.frame) + '</span>' +
+        '<div class="ts-prev-tx">' +
+          '<p class="p-eyebrow">MY PROFILE · 칭호 · 테두리 미리보기</p>' +
+          '<h3 class="p-nick" id="tsNick">' + esc(myNick()) + ' ' + ncTitleBadgeRaw(d.title) + ' <i>@' + esc(auth.user.id) + '</i></h3>' +
+          '<p class="ts-prev-note">선택한 칭호와 테두리는 <b>내 프로필 · 홈 · 상단 계정 칩 · 리더보드 · 친구 목록 · 자랑 피드</b>에 바로 표시돼요.</p>' +
+        '</div>';
+    }
+    body.innerHTML =
+      '<div class="ts-box">' +
+        '<div class="ts-prev" id="tsPrev">' + previewHtml() + '</div>' +
+        NC.profilePickerHtml(d, state) +
+        '<div class="p-actions ts-actions">' +
+          '<button class="solid-btn" id="tsSave" type="button">' + ico('save') + ' 저장하고 장착</button>' +
+          '<button class="ghost-btn" id="tsBack" type="button">← 내 프로필로</button>' +
+        '</div>' +
+      '</div>';
+    function repaint() {
+      var pv = $('#tsPrev', body);
+      if (pv) {
+        var av = $('#tsAv', body); if (av) av.innerHTML = avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', d.frame);
+        var nk = $('#tsNick', body); if (nk) nk.innerHTML = esc(myNick()) + ' ' + ncTitleBadgeRaw(d.title) + ' <i>@' + esc(auth.user.id) + '</i>';
+      }
+      $$('.nc-pick-t', body).forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-nctitle') === (d.title || '')); });
+      $$('.nc-pick-f', body).forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-ncframe') === (d.frame || '')); });
+    }
+    NC.bindProfilePicker(body, d, repaint);
+    repaint();
+    var saveBtn = $('#tsSave', body);
+    if (saveBtn) saveBtn.addEventListener('click', function () {
+      var p = myProfile();
+      var t = NC.titleById(d.title || '');
+      var f = NC.frameById(d.frame || '');
+      if (t && !NC.titleUnlocked(t, state)) t = null;
+      if (d.frame && !NC.frameUnlocked(f, state)) f = NC.frameById('');
+      p.title = t ? t.id : '';
+      p.frame = (f && f.id) ? f.id : '';
+      p.updatedAt = Date.now();
+      saveState({ immediate: true });
+      renderAccount();
+      if (curScreen === 'home') renderHome();
+      publishProfile(true);
+      logActivity('profile', '🏅 칭호 · 테두리 설정 — ' + (p.title ? '칭호 「' + t.name + '」' : '칭호 없음') + ' · ' + (p.frame ? '테두리 「' + f.name + '」' : '기본 테두리'), { title: p.title || '', frame: p.frame || '' });
+      if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
+      toast('🏅 칭호 · 테두리를 저장했어요! 프로필과 홈에 바로 반영됩니다.', 'gold');
+      openModal('profile', ico('user') + ' 내 프로필', renderProfile);
+    });
+    var backBtn = $('#tsBack', body);
+    if (backBtn) backBtn.addEventListener('click', function () { openModal('profile', ico('user') + ' 내 프로필', renderProfile); });
   }
 
   /* ── 친구 (목록 · 추가 · 받은/보낸 요청) ── */
@@ -12321,6 +12431,36 @@
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
   var pickupIds = [];            // ⭐⭐ /gacha/config/pickupCardIds — 메인 픽업 최대 2명 (더블 픽업)
   var pickupPvEnabled = true;    // 🎬 /gacha/config/pickupPvEnabled — 신규 픽업 PV 노출 (미설정 → ON)
+  /* 🆕 v184 — /gacha/config/pickupUpdatedAt: 픽업을 새로 지정/변경한 시각(ms).
+     2시간 동안 홈 「도약(뽑기)」 버튼에 작은 UP! 배지를 표시하고 지나면 자동으로 사라집니다. */
+  var pickupUpdatedAt = 0;
+  var PICKUP_UP_MS = 2 * 60 * 60 * 1000;
+  var pickupUpTimer = null;
+  function pickupUpLeftMs() {
+    if (!(pickupUpdatedAt > 0)) return 0;
+    return Math.max(0, PICKUP_UP_MS - (Date.now() - pickupUpdatedAt));
+  }
+  function updatePickupUpBadge() {
+    var el = $('#homeWarpUp');
+    var left = pickupUpLeftMs();
+    if (el) el.hidden = !(left > 0);
+    if (pickupUpTimer) { clearTimeout(pickupUpTimer); pickupUpTimer = null; }
+    if (left > 0) {
+      pickupUpTimer = setTimeout(function () {
+        pickupUpTimer = null;
+        updatePickupUpBadge();
+        if (curScreen === 'home') { try { renderHome(); } catch (e) {} }
+      }, Math.min(left + 80, 2147483000));
+    }
+  }
+  function markPickupUpdated() {
+    pickupUpdatedAt = Date.now();
+    /* 서버 기록 — 실패해도 로컬 배지는 유지 */
+    var job = FB.put('/config/pickupUpdatedAt', pickupUpdatedAt);
+    if (job && job.catch) job.catch(function () {});
+    updatePickupUpBadge();
+    return job;
+  }
   var bannerAuraMode = 'basic';  // ✨ /gacha/config/bannerAuraMode — 도약 피처드 카드 연출: off | basic | grand(화려함)
   function auraOn() { return bannerAuraMode === 'basic' || bannerAuraMode === 'grand'; }
   function auraHyper() { return bannerAuraMode === 'grand'; }
@@ -12587,6 +12727,7 @@
         pickupCardId: pickupId || null,
         pickupCardIds: (pickupIds || []).slice(0, 2),
         pickupPvEnabled: pickupPvEnabled !== false,
+        pickupUpdatedAt: pickupUpdatedAt || 0,
         bannerAuraMode: bannerAuraMode,
         rerunCardIds: (rerunIds || []).slice(0, 3),
         supporterPickupId: supporterPickupId || null,
@@ -12615,6 +12756,7 @@
       if (Array.isArray(c.pickupCardIds) && c.pickupCardIds.length) applyPickupConfig(c.pickupCardIds);
       else if (typeof c.pickupCardId === 'string' && CARD_DEFAULTS[c.pickupCardId]) applyPickupConfig(c.pickupCardId);
       if (typeof c.pickupPvEnabled === 'boolean') pickupPvEnabled = c.pickupPvEnabled;
+      if (Number(c.pickupUpdatedAt) > 0) pickupUpdatedAt = Number(c.pickupUpdatedAt);
       if (c.bannerAuraMode === 'off' || c.bannerAuraMode === 'basic' || c.bannerAuraMode === 'grand') bannerAuraMode = c.bannerAuraMode;
       if (Array.isArray(c.rerunCardIds)) {
         rerunIds = c.rerunCardIds.filter(function (id) { return typeof id === 'string' && E.BY_ID[id]; }).slice(0, 3);
@@ -12668,6 +12810,21 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎬 PV 애태우는 템포 · ⚔️ 전투·스마트 AUTO · 👤 내 프로필·칭호 · 🆕 UP! 배지',
+      items: [
+        { title: '⏳ PV가 애태우며 천천히 보여 줍니다', text: '약 5.6초이던 픽업 쇼케이스를 약 9초로 늘렸어요. 티저 컷 3연타는 컷당 약 1.4초로 여유 있게 늘어나 어두운 실루엣과 부분 크롭 위로 카메라가 천천히 훑고, 컷 사이에는 짧은 암전 비트로 리듬을 줍니다. 성운과 마법진 링 · 빛줄기가 서서히 조여들며 줌인되다가, 공개 직전 약 0.5초 동안은 빛이 응축된 채 심장 박동처럼 숨을 멎는 정지 서스펜스가 이어집니다.' },
+        { title: '💥 짜잔! 클라이맥스와 사운드 싱크', text: '정지가 끝나면 억눌렸던 빛이 한 번에 터지며 스냅 줌아웃 · 3겹 충격파 · 임팩트 셰이크 · 3D 카드가 강렬하게 등장하고, 이어서 등급 · 속성 · 이름 슬램과 [지금 도약(워프)하러 가기] 버튼 · 부드러운 드리프트로 마무리됩니다. 사운드도 새 타임라인에 맞춰 컷 스윕 · 상승 라이저 · 정지 직전 0.5초 심장 박동 · 임팩트 붐과 크리스탈 화음 타이밍을 다시 맞췄어요.' },
+        { title: '⚔️ 전투 아레나를 화면에 꽉 차게 · 적 약점/강인성 또렷하게', text: '아이패드 가로에서 전투 창이 1040px에 갇혀 좁아 보이던 것을 화면 전체 폭으로 펼쳤어요. 적 카드는 겹치지 않게 5마리까지 나란히 서고, 이름 · HP · 강인성 바와 수치 · 약점 속성 배지 · 다음 행동을 카드 안에서 정리했으며 선택한 적의 HUD도 강인성 · 약점 글자를 크게 키웠습니다. 턴 템포는 공격·스킬·막기마다 350~550ms 호흡을 주어 너무 빨리 지나가지 않으면서 답답하지 않게 조절했습니다.' },
+        { title: '🤖 스마트 AUTO와 적 타겟 분산', text: 'AUTO를 켜면 상황에 맞춰 움직여요 — 강공격 예고 + 체력 위험 시 막기, 힐러·서포터는 아군이 다쳤을 때 회복·보호막 스킬과 필살기, 딜러·섭딜은 약점이 맞는 적을 우선해서 필살기·스킬·공격을 씁니다. 적은 특정 아군만 노리지 않고 최근 피격이 적은 아군 위주로 골고루 공격하며, 위험한 아군은 확률이 낮아집니다.' },
+        { title: '👤 내 프로필 바로가기 · 칭호·테두리 설정', text: '홈 상단에 아바타(장착 테두리) · 닉네임 · 칭호 · [내 프로필] 배지가 붙은 큰 버튼을 눈에 띄게 두었어요. 내 프로필에는 4×2로 가지런한 스탯 카드, 밝아진 글씨, 역할별로 나눈 액션 버튼(일반 / 관리자 도구)과 함께 [🏅 칭호 · 테두리 설정] 버튼을 넣어 한 번에 고르고 장착할 수 있습니다. 상단 계정 칩에도 장착 칭호와 테두리가 표시돼요.' },
+        { title: '🆕 새 픽업 2시간 UP! 배지', text: '관리자 편집에서 메인 · 스페셜 · 파트너 픽업을 새로 지정하거나 변경하면 홈의 [도약 (뽑기)] 버튼에 작고 선명한 UP! 배지가 2시간 동안 반짝입니다. 2시간이 지나면 저절로 사라져요.' },
+        { title: '🖼️ 홈 지금 픽업 카드가 가려지지 않게', text: '홈 오른쪽 「지금 픽업」 카드 미리보기 위에 겹쳐 있던 이름 · 부제 글자를 걷어내 카드 그림이 시원하게 보입니다. 등급과 픽업 배지만 위쪽 모서리에 남기고, 이름과 설명은 카드 아래에 그대로 있어요.' },
+        { title: '🔧 카드 목록 블러 버그 · 상단 가림 수정', text: '보유 카드 · 육성 목록에서 일부 카드(문성민 × 이로하 융합형 · 뽀뽀해 줄께~!! 등)가 뿌옇게 블러 처리되던 문제를 고쳤어요. 카드 배경 블러가 정면 이미지 위에 덮이던 것이 원인이었습니다. 또 상단 요약 · 티어 점프 바를 고정 헤더로 분리해 스크롤 목록 첫 줄(★5 카드)이 가려지지 않게 했습니다.' },
+        { title: '← 카드 육성 상단에 [목록으로] · 시인성 UP', text: '카드 육성 화면 상단 헤더에 항상 보이는 [← 목록으로] 버튼을 넣었어요(도감에서 들어왔다면 [← 도감으로]). 누르면 목록으로 바로 돌아가고 ✕ 는 화면을 완전히 닫습니다. 속성 설명 · 스탯 라벨 · 고유 돌파 로드맵 글씨도 밝고 크게 정리했습니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🎬 신규 픽업 PV 대개편 — 카메라 무빙 · 다층 파티클 · 전용 사운드',
       items: [
         { title: '🎬 픽업 PV가 트레일러처럼 바뀌었습니다', text: '홈에 들어오면 재생되는 신규 픽업 쇼케이스가 4막 구성의 시네마틱으로 새로 만들어졌어요. 카드 아트의 서로 다른 부분을 빠르게 훑는 티저 컷 3연타 → 빛이 중앙으로 응축되는 차원 균열 → 스냅 줌아웃과 충격파 → 카드 공개와 이름이 꽂히는 타이포그래피 순서로 약 5.6초 동안 이어집니다.' },
@@ -12994,6 +13151,8 @@
       applyPickupConfig(pidArr);
       /* 🎬 신규 픽업 PV 노출 여부 — 관리자가 끄지 않았으면 보여 줍니다 */
       pickupPvEnabled = !(cfg && cfg.pickupPvEnabled === false);
+      pickupUpdatedAt = Number(cfg && cfg.pickupUpdatedAt) || 0;
+      updatePickupUpBadge();
       /* ✨ 도약 피처드 카드 연출 — off / basic / grand (옛 bannerAuraEnabled true·false 도 그대로 호환) */
       var am = cfg ? cfg.bannerAuraMode : null;
       if (am === 'off' || am === 'basic' || am === 'grand') bannerAuraMode = am;
@@ -13594,18 +13753,23 @@
       return typeof id === 'string' && CARD_DEFAULTS[id] && CARD_DEFAULTS[id].grade === 'SSS+';
     });
     arr = arr.filter(function (id, i) { return arr.indexOf(id) === i; }).slice(0, 2);
+    var stamp = Date.now();
     var jobs;
     if (arr.length) {
       jobs = [FB.put('/config/pickupCardIds', arr), FB.put('/config/pickupCardId', arr[0])];
     } else {
       jobs = [FB.del('/config/pickupCardIds'), FB.del('/config/pickupCardId')];
     }
+    jobs.push(FB.put('/config/pickupUpdatedAt', stamp));
     return Promise.all(jobs).then(function () {
       pickupIds = arr.slice();
       pickupId = arr[0] || null;
+      pickupUpdatedAt = stamp;
       if (state && arr.indexOf(state.pickupPick) < 0) state.pickupPick = arr[0] || null;
       refreshPool();
       saveConfigCache();
+      updatePickupUpBadge();
+      if (curScreen === 'home') { try { renderHome(); } catch (e) {} }
       return arr;
     });
   }
@@ -14500,8 +14664,10 @@
       b.addEventListener('click', function () {
         var id = b.dataset.svPick;
         var sup = E.supporterById(id);
-        FB.put('/config/supporterPickupId', id).then(function () {
+        var stamp = Date.now();
+        Promise.all([FB.put('/config/supporterPickupId', id), FB.put('/config/pickupUpdatedAt', stamp)]).then(function () {
           supporterPickupId = id;
+          pickupUpdatedAt = stamp; saveConfigCache(); updatePickupUpBadge();
           if (E.setSupporterPickup) E.setSupporterPickup(id);
           renderBanner(); renderStatus();
           toast('🌠 파트너 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
@@ -15017,10 +15183,12 @@
   /** 홈 로비의 카드 문구 · 재화 갱신 */
   function renderHome() {
     if (!auth.user) return;
-    var nick = auth.user.nick || auth.user.id;
+    var nick = myNick() || auth.user.nick || auth.user.id;
     var eNick = $('#hNick'); if (eNick) eNick.textContent = nick;
     syncHomeMoney();
     updateStaminaUI();
+    updatePickupUpBadge();
+    renderHomeProfileBtn();
 
     /* 🌠 도약 카드 — 현재 픽업(더블 픽업이면 2명) + 티켓 */
     var feat = null;
@@ -15308,6 +15476,12 @@
     if (prof) prof.addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('#btnLogout')) return;
       if (!auth.user) { showGate(); return; }
+      openModal('profile', ico('user') + ' 내 프로필', renderProfile);
+    });
+    var hprof = $('#homeProfileBtn');
+    if (hprof) hprof.addEventListener('click', function () {
+      if (!auth.user) { showGate(); return; }
+      if (window.Sound) window.Sound.ui('open');
       openModal('profile', ico('user') + ' 내 프로필', renderProfile);
     });
   }
@@ -16750,6 +16924,29 @@
     return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
 
+  /** 👤 홈 히어로의 눈에 띄는 내 프로필 버튼 — 아바타(장착 테두리) · 닉네임 · 칭호 · 내 프로필 배지 */
+  function renderHomeProfileBtn() {
+    if (!auth.user) return;
+    var p = myProfile();
+    var avHost = $('#homeProfAv');
+    if (avHost) avHost.innerHTML = avatarSpecHtml(myNick(), p.avatar || {}, 'md', p.frame || '');
+    var nk = $('#homeProfNick'); if (nk) nk.textContent = myNick();
+    var tt = $('#homeProfTitle');
+    if (tt) {
+      var t = (ncOn('titlesFrames') && p.title && window.NebulaNewContent) ? window.NebulaNewContent.titleById(p.title) : null;
+      if (t) tt.innerHTML = window.NebulaNewContent.titleBadgeById(t.id);
+      else tt.textContent = ncOn('titlesFrames') ? '칭호 · 테두리 설정하기' : '내 프로필 · 아바타';
+    }
+    var chip = $('#userChip');
+    if (chip) {
+      var framed = chip.querySelector('.uc-avatar');
+      if (framed) {
+        var fr = (ncOn('titlesFrames') && window.NebulaNewContent) ? window.NebulaNewContent.frameClass(p.frame || '') : '';
+        framed.className = 'uc-avatar' + (framed.classList.contains('has-art') ? ' has-art' : '') + (fr ? ' ' + fr : '');
+      }
+    }
+  }
+
   function renderAccount() {
     if (!auth.user) return;
     var nick = myNick();
@@ -16768,8 +16965,13 @@
       }
       el.innerHTML = '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
     }
-    var nickEl = $('#ucNick'); if (nickEl) nickEl.textContent = nick;
+    var nickEl = $('#ucNick');
+    if (nickEl) {
+      var tb = (ncOn('titlesFrames') && myProfile().title && window.NebulaNewContent) ? window.NebulaNewContent.titleBadgeById(myProfile().title) : '';
+      nickEl.innerHTML = esc(nick) + (tb ? ' ' + tb : '');
+    }
     var idEl = $('#ucId'); if (idEl) idEl.textContent = '@' + auth.user.id;
+    renderHomeProfileBtn();
   }
 
   function showAuthTab(tab) {
@@ -18692,9 +18894,11 @@
         var id = b.dataset.spcPick;
         var rec = specRecord(specForm.kind, id);
         var path = isP ? '/config/specialPartnerPickupId' : '/config/specialPickupId';
-        FB.put(path, id).then(function () {
+        var stamp = Date.now();
+        Promise.all([FB.put(path, id), FB.put('/config/pickupUpdatedAt', stamp)]).then(function () {
           if (isP) { specialPartnerPickupId = id; if (SPE.setPartnerPickup) SPE.setPartnerPickup(id); }
           else { specialPickupId = id; if (SPE.setCharPickup) SPE.setCharPickup(id); }
+          pickupUpdatedAt = stamp; saveConfigCache(); updatePickupUpBadge();
           renderBanner(); renderStatus();
           toast('🌟 ' + (isP ? 'Special Partner' : 'Special Warp') + ' 픽업을 "' + (rec ? rec.name : id) + '"(으)로 지정했어요.', 'gold');
           refreshAdminKeepScroll();
