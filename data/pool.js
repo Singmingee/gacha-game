@@ -112,13 +112,13 @@
     note: 'SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.'
   };
 
-  /* ── 카드 풀 (98장 — 사진 97장 + 동영상 1장, 플레이스홀더 없음) ───────────────
+  /* ── 카드 풀 (102장 — 사진 101장 + 동영상 1장, 플레이스홀더 없음) ─────────────
    *  기존 지정 15장: E 2 · D 2 · C 2 · A 5 · S 1 · SSS 1 · SSS+ 2  (등급 유지)
    *  추가 76장: 임시로 전부 SS 등급 배정 (B 등급은 현재 0장 → 뽑기 엔진이 활성 등급으로 안전 대체)
    *  관리자(👑 Singmingee)는 /gacha/cardOverrides · /gacha/customCards 로 언제든 수정 가능
    * -------------------------------------------------------------------- */
   global.CARD_POOL = [
-    /* SSS+ · 9장 (픽업 2 + 픽뚫/상시 6 + 영상 1)
+    /* SSS+ · 12장 (픽업 2 + 픽뚫/상시 8 + 영상 1 + 융합형 1)
      *  · offBanner: true  → 🌌 상시(픽뚫) 풀에 기본 포함 (관리자 👑 편집에서 언제든 ON/OFF)
      *  · 🌌 상시 배너 프리뷰에서는 사진을 노출하지 않고 글씨만 보여 줍니다.
      *  · sssp_vid_01 = 동영상 카드(mp4 · 1280×720 · 2초 · 0.35MB) — 픽뚫 풀이 아닌 일반 SSS+ */
@@ -135,6 +135,8 @@
     { id: 'sssp_off_06', name: '푸히히 아따따', title: '에베베베 피히', grade: 'SSS+', featured: false, offBanner: true, bannerRole: 'pikddul', img: 'assets/cards/sssp_off_06.jpg', fit: 'contain' },
     { id: 'sssp_off_07', name: '유리구두의 공주', title: '자정 전까지만 허락된 왕궁의 주인', grade: 'SSS+', featured: false, offBanner: true, bannerRole: 'pikddul', img: 'assets/cards/sssp_off_07.jpg', fit: 'contain' },
     { id: 'sssp_off_08', name: '북부대공의 반려늑대', title: '북부대공의 반려늑대가 되었습니다', grade: 'SSS+', featured: false, offBanner: false, bannerRole: 'standard', img: 'assets/cards/sssp_off_08.jpg' },
+    /* 🆕 문성민 × 이로하 융합형 — 관리자 👑 편집에서 픽업·복각으로 바로 지정할 수 있습니다 (offBanner:false → 픽뚫 풀 미포함, 한정과 같은 100% 스탯) */
+    { id: 'sssp_fusion_01', name: '문성민 × 이로하 융합형', title: '혜성 흑랑: 일광의 인연 — 슈퍼 ㄹㅈㄷ 히어로 융합체', grade: 'SSS+', featured: false, offBanner: false, bannerRole: 'standard', position: 'dealer', img: 'assets/cards/sssp_fusion_01.jpg', fit: 'contain' },
 
     /* SSS · 2장 */
     { id: 'sss_01', name: '황태자 전하', title: '왜 거기서 그러고 계십니까?', grade: 'SSS', featured: false, img: 'assets/cards/sss_01.jpg' },

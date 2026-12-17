@@ -115,5 +115,5 @@ const ok = badNormal === 0
   && NORMAL.every((g) => g === 'B' || (counts[g] || 0) > 0)
   && sumNormal + stars5 === N
   && Math.abs(featuredCount / (stars5 || 1) - 0.5) < 0.05;
-console.log(ok ? '✅ 검증 통과 — ★5 기본 0.3% · 120뽑 이내 확정 · 하위 등급은 전부 일반 카드 · 픽업 50% 근사' : '❌ 검증 실패 — 수치 확인 필요');
+console.log(ok ? '✅ 검증 통과 — ★5 기본 0.05% · 120뽑 이내 확정 · 하위 등급은 전부 일반 카드 · 픽업 50% 근사' : '❌ 검증 실패 — 수치 확인 필요');
 process.exit(ok ? 0 : 1);

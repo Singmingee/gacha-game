@@ -1,0 +1,295 @@
+/* =============================================================================
+ *  css/mobile.css  ·  📱 핸드폰(모바일) 레이아웃 · 성능 (v3.97)
+ * -----------------------------------------------------------------------------
+ *  · 이 파일은 항상 마지막에 로드됩니다 — 좁은 화면에서만 적용됩니다.
+ *  · 390×844(아이폰 세로) · 375×667(소형) 기준으로 가로 스크롤·겹침·잘림을 없앱니다.
+ *  · 홈 로비 재화 알약 · 도약 배너 레일(7탭) · 1회/10회 버튼 · 카드 배틀 · 모달까지
+ *    한 손으로 누를 수 있는 크기로 정리하고, iPhone 홈 인디케이터(safe-area)를 피합니다.
+ *  · 성능: 다중 box-shadow · backdrop-filter · 홀로그램 conic-gradient 마스크 ·
+ *    무한 애니메이션 수를 줄여 GPU/배터리 부담을 낮춥니다.
+ * ========================================================================== */
+
+/* ── 안전 영역(safe-area) — 노치 · 홈 인디케이터 ───────────────────────── */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* 하단에 붙는 알림류가 홈 인디케이터에 가리지 않게 */
+.toasts { bottom: calc(16px + var(--safe-bottom)); }
+.deal-float, .df-float { bottom: calc(12px + var(--safe-bottom)); }
+
+/* ── 좁은 화면 공통 ─────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+
+  /* 상단 바 — 어떤 경우에도 한 줄, 가로 넘침 없음 */
+  .topbar {
+    gap: 6px;
+    padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) 8px calc(10px + var(--safe-left));
+    flex-wrap: nowrap;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: rgba(6, 7, 15, .96);
+  }
+  .topbar .brand { flex: 0 0 auto; }
+  .topbar .brand-mark { width: 30px; height: 30px; font-size: 15px; border-radius: 10px; }
+  .topbar .brand-text { display: none; }
+  .topbar .nav { flex: 0 1 auto; gap: 4px; margin-left: auto; overflow: visible; }
+  /* 라벨 텍스트는 숨기고 아이콘만 — font-size:0 으로 직접 텍스트 노드까지 숨깁니다 */
+  .topbar .nav-btn {
+    width: 34px; height: 34px; min-width: 0; min-height: 34px;
+    padding: 0; gap: 0; font-size: 0; justify-content: center; border-radius: 11px;
+  }
+  .topbar .nav-btn > span { font-size: 15px; }
+  .topbar .nav-btn > em, .topbar .nav-btn > i { display: none; }
+  .topbar .nav-btn.owner, .topbar .nav-btn.adminlog { display: none; }
+  .topbar .user-chip { flex: 0 1 auto; min-width: 0; gap: 5px; padding: 3px 4px; }
+  .topbar .uc-avatar { width: 26px; height: 26px; font-size: 12px; }
+  .topbar .uc-text { display: none; }
+  .topbar .uc-logout { flex: 0 0 auto; padding: 6px 8px; font-size: 10px; white-space: nowrap; min-height: 30px; }
+
+  /* 실시간 접속자 배지 — 홈 로비에 같은 정보가 있어서 휴대폰에서는 숨깁니다("1" 알약이 배너를 가리던 문제) */
+  .presence-badge { display: none; }
+
+  /* ── 홈 로비 ─────────────────────────────────────────────────────────── */
+  .home { padding: 10px calc(10px + var(--safe-right)) calc(56px + var(--safe-bottom)) calc(10px + var(--safe-left)); }
+  .home-hero { padding: 14px 12px; border-radius: 18px; gap: 12px; }
+  .hh-title { font-size: 20px; }
+  .hh-sub { font-size: 12px; margin-bottom: 10px; }
+
+  /* 재화 알약 — 3열 그리드로 납작하게 (기존 display:flex 가 1줄씩 쌓던 문제 해결) */
+  .home-cur {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .home-cur .cur-pill {
+    width: 100%; min-width: 0;
+    padding: 5px 6px; gap: 5px; border-radius: 10px;
+    justify-content: flex-start;
+  }
+  .home-cur .cur-pill .cp-ic { font-size: 13px; }
+  .home-cur .cur-pill .cp-tx { min-width: 0; }
+  .home-cur .cur-pill .cp-tx i { font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-cur .cur-pill .cp-tx b { font-size: 12.5px; }
+  .home-cur .cur-pill .cp-plus { display: none; }
+  .home-cur .cur-pill.stamina .cp-timer { display: none; }
+  .home-cur .cur-pill.stamina { grid-column: span 1; }
+
+  /* 메인 메뉴 카드 — 깨지던 0px 칸 문제 해결 (모든 카드가 자기 칸을 지킵니다) */
+  .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .home-grid > .home-card { grid-column: span 1; min-width: 0; }
+  .home-grid > .home-card.warp.big,
+  .home-grid > .home-card.adventure.big,
+  .home-grid > .home-card.share.big,
+  .home-grid > .home-card.earn,
+  .home-grid > .home-card.coll,
+  .home-grid > .home-card.shop,
+  .home-grid > .home-card.comm { grid-column: 1 / -1; }
+  .home-grid > .home-card .hc-main { padding: 11px 10px; gap: 9px; min-height: 56px; }
+  .hc-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 17px; }
+  .hc-tx b { font-size: 13.5px; }
+  .hc-tx small {
+    font-size: 10px; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hc-chips { padding: 0 10px 10px; gap: 5px; }
+  .hc-chip { font-size: 10.5px; padding: 6px 9px; min-height: 30px; }
+  .home-card.big .hc-tx small { -webkit-line-clamp: 2; }
+  .home-foot { font-size: 11px; gap: 6px 10px; }
+
+  /* 홈 히어로의 픽업 카드 */
+  .hh-feature { padding: 10px; gap: 10px; }
+  .hf-art .card { width: 74px; }
+  .hf-tx b { font-size: 13.5px; }
+  .hf-tx small { font-size: 10px; }
+
+  /* ── 도약(뽑기) 화면 ────────────────────────────────────────────────── */
+  .layout { padding: 8px calc(8px + var(--safe-right)) calc(40px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
+  .hero { padding: 10px; gap: 8px; border-radius: 18px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
+  /* 순서: 재화 → 돈벌기 → 배너 선택 → 무대(뽑기 버튼 포함) — 겹치지 않게 행을 명시 */
+  .hero-top { grid-column: 1 / -1; grid-row: 1; }
+  .earn-bar { grid-column: 1 / -1; grid-row: 2; }
+  .banner-rail { grid-column: 1 / -1; grid-row: 3; }
+  .hero-stage { grid-column: 1 / -1; grid-row: 4; }
+  .hero-top { gap: 6px; flex-direction: column; align-items: stretch; }
+  .hero-tools { margin-left: 0; justify-content: space-between; }
+  .hero-cur {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+  .hero-cur .cur-pill { width: 100%; min-width: 0; padding: 5px 6px; gap: 5px; border-radius: 10px; }
+  .hero-cur .cur-pill .cp-ic { font-size: 13px; }
+  .hero-cur .cur-pill .cp-tx i { font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero-cur .cur-pill .cp-tx b { font-size: 12.5px; }
+  .hero-cur .cur-pill .cp-plus { display: none; }
+  .hero-cur .cur-pill.stamina .cp-timer { display: none; }
+  .hero-cur .cur-pill.stamina { grid-column: 1 / -1; }
+
+  /* 배너 선택 7탭 — 가로 스크롤 대신 4열 그리드로 전부 한눈에 */
+  .banner-rail {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px;
+    overflow: visible;
+    border-radius: 14px;
+  }
+  .banner-rail .rail-head { display: none; }
+  .banner-rail .banner-tab {
+    flex-direction: column; align-items: center; text-align: center; gap: 3px;
+    min-width: 0; width: 100%; min-height: 52px; padding: 6px 3px;
+    border-radius: 10px;
+  }
+  .banner-rail .banner-tab .bt-ic { font-size: 16px; }
+  .banner-rail .banner-tab .bt-ic svg { width: 18px; height: 18px; }
+  .banner-rail .banner-tab .bt-tx { align-items: center; }
+  .banner-rail .banner-tab .bt-tx b { font-size: 9.5px; line-height: 1.15; }
+  .banner-rail .banner-tab .bt-tx small { display: none; }
+  .banner-rail .banner-tab .bt-x { display: none; }
+  .banner-rail .banner-tab.is-on::before { left: 6px; right: 6px; top: auto; bottom: 0; width: auto; height: 3px; }
+  .rail-foot { display: none; }
+  .banner-tab .bt-lock { top: 3px; right: 3px; }
+
+  /* 무대 — 10회 뽑기를 배너 바로 아래로 올려 한 손으로 닿게 */
+  .hero-stage { display: flex !important; flex-direction: column; gap: 10px; }
+  .hero-stage .hero-actions { order: -1; }
+  .hero-stage .stage-aura, .hero-stage .stage-spot { z-index: 0; }
+  .hero-actions { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  .hero-actions .pull-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); width: 100%; gap: 8px; }
+  .hero-actions .pull-btn { padding: 12px 8px; border-radius: 14px; min-height: 56px; }
+  .hero-actions .pull-btn .pb-top { font-size: 15.5px; }
+  .hero-actions .pull-btn.primary .pb-top { font-size: 17px; }
+  .hero-actions .ha-left { width: 100%; gap: 6px; }
+  .hero-actions .ha-left .mini-btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 8px 4px; font-size: 11px; }
+  .hero-left { flex-direction: column-reverse; align-items: center; text-align: center; gap: 10px; }
+  .hero-art { width: 148px; }
+  .hero-stage .hero-title { font-size: 25px; }
+  .hero-sub { font-size: 12px; }
+  .hero-note { font-size: 10.5px; line-height: 1.5; }
+  .hero-facts { gap: 10px; margin-top: 10px; }
+  .hero-facts li + li { padding-left: 10px; }
+  .hero-facts b { font-size: 16px; }
+  .hero-facts span { font-size: 9.5px; }
+  .pity-card, .stack-card { padding: 10px; font-size: 11px; }
+  .badge-row { gap: 5px; }
+  .badge { font-size: 9.5px; padding: 3px 7px; }
+  .panel-foot { font-size: 9.5px; text-align: center; }
+
+  /* 돈 벌기 바 */
+  .earn-bar { padding: 10px; gap: 8px; border-radius: 14px; min-height: 54px; }
+  .earn-bar .eb-tx b { font-size: 13.5px; }
+  .earn-bar .eb-tx small { font-size: 10px; }
+  .earn-bar .eb-go { font-size: 10.5px; }
+
+  /* ── 모달 — 화면을 거의 다 쓰는 시트로 ──────────────────────────────── */
+  .modal-root { padding: calc(8px + var(--safe-top)) 8px calc(8px + var(--safe-bottom)); }
+  .modal { max-height: 100%; height: auto; width: 100%; border-radius: 18px; }
+  .modal-root:has(.modal.is-battle) { padding: calc(4px + var(--safe-top)) 4px calc(4px + var(--safe-bottom)); }
+  .modal.is-battle { height: calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom)); max-height: none; }
+  .modal-head { padding: 11px 12px; }
+  .modal-head h2 { font-size: 14px; }
+  .modal-body { padding: 12px 12px calc(18px + var(--safe-bottom)); }
+  .close-btn { width: 32px; height: 32px; }
+
+  /* 결과 화면 */
+  .results { padding: calc(14px + var(--safe-top)) 10px calc(20px + var(--safe-bottom)); }
+  .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .results-actions { gap: 8px; }
+  .results-actions > button { flex: 1 1 44%; min-height: 46px; }
+
+  /* 도감 · 강화 · 업적 등 긴 목록 — 화면 밖 항목은 브라우저가 건너뜁니다 */
+  .col-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .col-item, .enh-row, .alog-row, .hist-row, .brag-item, .friend-item, .ach-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 150px;
+  }
+  .rate-row { grid-template-columns: 54px 1fr 68px; gap: 6px; padding: 7px 8px; }
+  .hist-row { grid-template-columns: 34px 1fr auto; }
+  .log-row { grid-template-columns: 36px 1fr auto; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat b { font-size: 17px; }
+
+  /* 전투 화면 하단 패드가 홈 인디케이터에 가리지 않게 */
+  .pkb-footer { padding-bottom: calc(8px + var(--safe-bottom)); }
+  .pkb .tb-over { padding-bottom: calc(10px + var(--safe-bottom)); }
+  .rrl { padding-bottom: calc(18px + var(--safe-bottom)); }
+
+  /* 연출 오버레이 */
+  .skip-btn { top: calc(12px + var(--safe-top)); right: 12px; padding: 9px 14px; min-height: 40px; }
+  .summon-touch { bottom: calc(24px + var(--safe-bottom)); }
+  .fc-stage, .sc-stage { padding-bottom: calc(18px + var(--safe-bottom)); }
+  .fc-skip, .sc-skip { top: calc(12px + var(--safe-top)); }
+
+  /* ── ⚡ 성능: 무거운 페인트 줄이기 ─────────────────────────────────── */
+  /* 다중 블러 box-shadow → 단일 */
+  .card { box-shadow: 0 0 0 1px rgba(255, 255, 255, .05); }
+  .card.g-S, .card.g-SS, .card.g-SSS, .card.g-SSSplus { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 0 14px -6px var(--glow); }
+  .card:hover { transform: none; }
+  .home-card { box-shadow: 0 6px 16px -12px rgba(0, 0, 0, .9); }
+  .home-card:hover { transform: none; }
+  .modal { box-shadow: 0 10px 28px -18px #000; }
+  .auth-box { box-shadow: 0 14px 34px -22px #000; }
+  .hero { box-shadow: 0 8px 22px -18px #000; }
+
+  /* 홀로그램 무지개 테두리(conic-gradient + mask) — 모바일에서는 페인트 비용이 커서 끕니다 */
+  .card.holo::before { display: none; }
+  /* 미보유 카드 — blur 필터 없이 (blur 은 카드마다 새 레이어를 만듭니다) */
+  .card.locked .card-art { filter: grayscale(1) brightness(.32); }
+  /* backdrop-filter — 모바일 GPU에서 가장 비싼 속성 */
+  .presence-badge, .deal-float, .df-float, .online-badge, .live-ann, .boot {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  /* box-shadow 를 매 프레임 다시 그리는 반짝임은 투명도만 남깁니다 */
+  .ts-stars i { animation: tsTwinkleFade 3.6s ease-in-out infinite; box-shadow: 0 0 6px rgba(190, 220, 255, .5); }
+  .presence-badge { animation: none; }
+  .deal-float { animation: none !important; }
+  /* 반짝임·회전이 큰 장식은 끄고 정지 상태로 */
+  .hero-glow, .stage-aura, .stage-spot { animation: none !important; }
+  .nav-btn.mail.has-mail span, .nav-btn.enhance.has-enh span { animation: none !important; }
+  /* 화면 전체를 덮는 큰 그라디언트 회전은 모바일에서 생략 */
+  .fx-beam, .beam-bg { display: none; }
+
+  /* 터치 피드백 — 누르는 즉시 반응 */
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .nav-btn:active, .mini-btn:active, .solid-btn:active, .ghost-btn:active,
+  .pull-btn:active, .cur-pill:active, .banner-tab:active, .home-card .hc-main:active { transform: scale(.97); }
+}
+
+@keyframes tsTwinkleFade {
+  0%, 100% { opacity: .25; transform: scale(.7); }
+  50% { opacity: 1; transform: scale(1.4); }
+}
+
+/* ── 아주 좁은 화면 (iPhone SE 375 · 360) ───────────────────────────────── */
+@media (max-width: 380px) {
+  .home-cur, .hero-cur { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .banner-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+  .banner-rail .banner-tab { min-height: 48px; padding: 5px 2px; }
+  .banner-rail .banner-tab .bt-tx b { font-size: 8.5px; }
+  .hero-stage .hero-title { font-size: 22px; }
+  .hero-art { width: 128px; }
+  .hero-actions .pull-btn { min-height: 52px; padding: 10px 6px; }
+  .hero-actions .pull-btn .pb-top { font-size: 14px; }
+  .hero-actions .pull-btn.primary .pb-top { font-size: 15.5px; }
+  .home-grid { gap: 7px; }
+  .hc-tx b { font-size: 12.5px; }
+  .home-grid > .home-card .hc-main { min-height: 52px; padding: 9px 8px; gap: 7px; }
+  .hc-ic { width: 32px; height: 32px; font-size: 15px; }
+}
+
+/* ── 낮은 화면 (SE 375×667 · 가로 모드) ────────────────────────────────── */
+@media (max-width: 640px) and (max-height: 700px) {
+  .title-screen { padding: 16px 12px; }
+  .ts-logo { font-size: 30px; }
+  .ts-banner { margin: 8px 0 2px; }
+  .ts-banner .ts-card { width: 46px; }
+  .modal-body { padding-bottom: calc(12px + var(--safe-bottom)); }
+  .modal-head { padding: 9px 11px; }
+  .hero-stage .hero-title { font-size: 22px; }
+  .hero-note { display: none; }
+  .hero-art { width: 118px; }
+}

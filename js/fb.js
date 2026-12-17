@@ -18,7 +18,9 @@
   function url(path) { return BASE + path + '.json'; }
 
   /** 공통 요청 — 큰 이미지(100~200KB base64) 저장도 끊기지 않도록 쓰기는 15초, 읽기는 9초 타임아웃(AbortController)
-   *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게 */
+   *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게
+   *  · v3.97: 본문이 큰 쓰기(사진)는 전송량에 비례해 타임아웃을 늘리고(최대 60초),
+   *          끊긴 PUT/PATCH 는 같은 값이라 한 번 더 보냅니다(서버가 두 번 받아도 결과가 같음) */
   function request(path, opts, retry) {
     opts = opts || {};
     opts.cache = 'no-store';
@@ -26,7 +28,11 @@
     try { if (typeof AbortController !== 'undefined') ctl = new AbortController(); } catch (e) { ctl = null; }
     if (ctl) opts.signal = ctl.signal;
     var isWrite = opts.method && opts.method !== 'GET';
-    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, isWrite ? 15000 : 9000);
+    var bodyLen = opts.body ? String(opts.body).length : 0;
+    /* 100KB 당 1초 여유 — 250KB 사진이면 약 17~18초, 상한 60초 */
+    var budget = isWrite ? Math.min(60000, 15000 + Math.round(bodyLen / 102400) * 1000)
+                         : 20000;
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, budget);
     var done = function () { clearTimeout(timer); };
     var timedOut = false;
     return fetch(url(path), opts).then(function (r) {
@@ -44,8 +50,9 @@
       done();
       var aborted = err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || '')));
       if (aborted) timedOut = true;
-      /* 읽기 실패는 한 번만 다시 시도 (총 2회) */
-      if (!isWrite && !retry) {
+      /* 읽기는 한 번, PUT/PATCH(같은 값을 다시 써도 결과가 같은 쓰기)도 한 번만 다시 시도 */
+      var idem = !isWrite || opts.method === 'PUT' || opts.method === 'PATCH';
+      if (idem && !retry) {
         return new Promise(function (res) { setTimeout(res, 400); }).then(function () {
           var o = {};
           Object.keys(opts).forEach(function (k) { if (k !== 'signal') o[k] = opts[k]; });
@@ -53,7 +60,9 @@
         });
       }
       if (timedOut) {
-        throw new Error('시간 초과 — 서버 응답이 없습니다' + (isWrite && String(opts.body || '').length > 2000 ? ' (전송량 ' + Math.round(String(opts.body).length / 1024) + 'KB)' : '') + '. 잠시 후 다시 시도해 주세요');
+        throw new Error('시간 초과 — 서버 응답이 없습니다' +
+          (isWrite && bodyLen > 2000 ? ' (전송량 ' + Math.round(bodyLen / 1024) + 'KB)' : '') +
+          '. 잠시 후 다시 시도해 주세요');
       }
       throw err || new Error('network');
     });

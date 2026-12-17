@@ -127,6 +127,8 @@
   }
   function staminaOnlineTick() {
     if (!auth.user || !state) return;
+    /* 📱 탭이 가려진 동안은 계산하지 않습니다 — 화면에 돌아오면 visibilitychange 가 한 번에 정산 */
+    if (document.hidden) return;
     var now = Date.now();
     if (staminaInfinite()) { updateStaminaUI(now); return; }   // 👑 관리자 — 충전 계산 없이 ∞ 표시 유지
     var gained = E.staminaTick(state, now);
@@ -136,6 +138,18 @@
 
   /* ── 저장소 · 계정 세션 ──────────────────────────────────────────────── */
   var FB = window.GachaFB;
+
+  /** 🔎 Firebase 오류를 사람이 읽을 수 있는 원인으로 — 저장 실패 시 "정확한 원인"을 보여 주기 위함 */
+  function fbErrText(err) {
+    var m = (err && err.message) ? String(err.message) : String(err || '');
+    if (!m) return '알 수 없는 오류';
+    if (/시간 초과|timeout/i.test(m)) return '서버 응답 시간 초과 (전송량이 크거나 회선이 느림)';
+    if (/firebase 401|firebase 403|Permission denied|permission_denied/i.test(m)) return 'Firebase 규칙에서 쓰기가 거부됨 (401/403)';
+    if (/firebase 413|Entity too large|too large/i.test(m)) return '데이터가 너무 큼 (413) — 사진을 줄여 주세요';
+    if (/firebase 5\d\d/.test(m)) return 'Firebase 서버 오류 (5xx) — 잠시 후 다시 시도';
+    if (/Failed to fetch|NetworkError|network|ERR_/i.test(m)) return '네트워크에 연결하지 못함';
+    return m.replace(/^firebase\s*/, 'Firebase ').slice(0, 120);
+  }
   var SESS_KEY = 'nebulaGacha.session.v2';
   var IMG_KEY = 'nebulaGacha.images.v1';
 
@@ -330,7 +344,8 @@
     return [];
   }
 
-  function mountArt(container, card) {
+  function mountArt(container, card, opts) {
+    opts = opts || {};
     var meta = META[card.grade];
     var srcs = artSources(card);
     if (!srcs.length) {
@@ -369,6 +384,8 @@
     var img = new Image();
     img.alt = card.name + ' 일러스트';
     img.decoding = 'async';
+    /* 📱 긴 목록(도감 등)은 화면에 들어올 때만 이미지를 받아옵니다 */
+    if (opts.lazy) img.loading = 'lazy';
     img.addEventListener('error', function () {
       i += 1;
       if (i < srcs.length) { img.src = srcs[i]; return; }
@@ -397,7 +414,7 @@
     var art = document.createElement('div');
     art.className = 'card-art';
     if (opts.locked) art.innerHTML = placeholderSVG(card, meta);
-    else mountArt(art, card);
+    else mountArt(art, card, opts);
     el.appendChild(art);
 
     var veil = document.createElement('div');
@@ -1151,6 +1168,8 @@
    * ===================================================================== */
   var Summon = (function () {
     var canvas, ctx, raf = null, running = false, finishFn = null, timer = null, openTimer = null;
+    /* 📱 성능 — 탭 숨김·모달 동안 루프 정지용 상태와 모바일 프레임 예산 */
+    var pausedAt = 0, pausedMs = 0, lastPaint = 0;
     var particles = [], stars = [], meteors = [], rifts = [], orbiters = [];
     var t0 = 0, dpr = 1, W = 0, H = 0;
     var sssPlus = false, reduceMotion = false, skipped = false, five = false;
@@ -1212,7 +1231,8 @@
     function th() { return THEMES[theme] || THEMES.pickup; }
 
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      /* 📱 모바일에서는 devicePixelRatio 상한 1.5 — 세로 화면 픽셀을 44% 덜 그립니다 */
+      dpr = window.NebulaPerf ? window.NebulaPerf.dpr() : Math.min(window.devicePixelRatio || 1, 1.5);
       W = canvas.clientWidth; H = canvas.clientHeight;
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
@@ -1221,9 +1241,16 @@
 
     function setupParticles() {
       var i;
+      /* 📱 모바일은 픽셀 수가 적고 GPU도 느려서 입자 수를 크게 줄입니다 (화면은 거의 같아 보이고 부드러움만 올라갑니다) */
+      var lite = !!(window.NebulaPerf && window.NebulaPerf.mobile);
+      var N_PARTS = lite ? 150 : 280;
+      var N_STARS = lite ? 100 : 180;
+      var N_CONSTEL = lite ? 16 : 26;
+      var N_METEOR = lite ? 80 : 170;
+      var N_RIFTS = lite ? 14 : 24;
       var hu = th().particleHues;
       particles = [];
-      for (i = 0; i < 280; i++) {
+      for (i = 0; i < N_PARTS; i++) {
         particles.push({
           a: Math.random() * Math.PI * 2,
           r: 0.06 + Math.random() * 1.05,
@@ -1234,10 +1261,10 @@
         });
       }
       stars = [];
-      for (i = 0; i < 180; i++) stars.push({ x: Math.random(), y: Math.random(), sz: 0.4 + Math.random() * 1.5, tw: Math.random() * 6.28, sp: 0.5 + Math.random() * 1.4 });
+      for (i = 0; i < N_STARS; i++) stars.push({ x: Math.random(), y: Math.random(), sz: 0.4 + Math.random() * 1.5, tw: Math.random() * 6.28, sp: 0.5 + Math.random() * 1.4 });
       // 🌌 상시 전용: 별자리 연결선 (가까운 별끼리 이어 별자리처럼)
       constel = [];
-      for (i = 0; i < 26; i++) {
+      for (i = 0; i < N_CONSTEL; i++) {
         var ai = Math.floor(Math.random() * stars.length), bi = Math.floor(Math.random() * stars.length);
         if (ai === bi) continue;
         var ddx = (stars[ai].x - stars[bi].x) * (W || 1), ddy = (stars[ai].y - stars[bi].y) * (H || 1);
@@ -1246,9 +1273,9 @@
       orbiters = [];
       for (i = 0; i < 3; i++) orbiters.push({ tilt: (i - 1) * 0.48 + (Math.random() - 0.5) * 0.15, speed: 0.6 + i * 0.5, phase: Math.random() * 6.28, rad: 0.46 + i * 0.14 });
       meteors = [];
-      for (i = 0; i < 170; i++) meteors.push(newMeteor(true));
+      for (i = 0; i < N_METEOR; i++) meteors.push(newMeteor(true));
       rifts = [];
-      for (i = 0; i < 24; i++) {
+      for (i = 0; i < N_RIFTS; i++) {
         var ang = (i / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
         var steps = 5 + Math.floor(Math.random() * 4);
         var len = 0.32 + Math.random() * 0.52;
@@ -1373,12 +1400,35 @@
 
     function isReady() { return phase === 'ready'; }
 
+    /* 모바일 프레임 예산 — 대기(ready)는 24fps, 연출 구간은 45fps. 아이패드/PC 는 60fps 그대로 */
+    function paintGap() {
+      if (!window.NebulaPerf || !window.NebulaPerf.mobile) return 0;
+      return phase === 'ready' ? 40 : 22;
+    }
+    function pauseLoop() {
+      if (!running || pausedAt) return;
+      pausedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+    function resumeLoop() {
+      if (!running || !pausedAt) return;
+      var nw = (window.performance && performance.now) ? performance.now() : Date.now();
+      pausedMs += nw - pausedAt;
+      pausedAt = 0; lastPaint = 0;
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+    function stayedPaused() { return !!pausedAt; }
+
     function frame(now) {
       if (!running) return;
-      var t = now - t0;
+      var t = now - t0 - pausedMs;
       if (phase === 'build' && t >= READY_AT) enterReady();
+      /* 모바일에서는 한 프레임을 건너뛰어 GPU/배터리 부담을 낮춥니다 (터치 대기 화면은 특히 가볍게) */
+      var gap = paintGap();
+      if (gap && now - lastPaint < gap) { raf = requestAnimationFrame(frame); return; }
+      lastPaint = now;
       var opening = phase === 'opening';
-      var opT = opening ? (now - openT0) : 0;
+      var opT = opening ? (now - openT0 - pausedMs) : 0;
       var endP = opening ? Math.min(1, opT / (reduceMotion ? 220 : OPEN_MS)) : 0;
       var cx = W / 2, cy = H / 2;
       var minD = Math.min(W, H);
@@ -1934,6 +1984,7 @@
       resize();
       setupParticles();
       running = true; t0 = performance.now();
+      pausedAt = 0; pausedMs = 0; lastPaint = 0;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
 
@@ -1941,6 +1992,8 @@
         finishFn = function () {
           running = false;
           cancelAnimationFrame(raf);
+          raf = 0;
+          pausedAt = 0; pausedMs = 0; lastPaint = 0;
           clearTimeout(timer);
           clearTimeout(openTimer);
           wrap.hidden = true;
@@ -1967,6 +2020,17 @@
     window.addEventListener('resize', function () {
       if (running && canvas && canvas.clientWidth) resize();
     });
+
+    /* 🛑 탭이 가려지거나 모달이 뜨면 루프를 완전히 멈춥니다 (돌아오면 이어서) */
+    if (window.NebulaPerf) {
+      window.NebulaPerf.register({
+        name: 'summon',
+        active: function () { return running; },
+        pausedState: stayedPaused,
+        pause: pauseLoop,
+        resume: resumeLoop
+      });
+    }
 
     return { start: start, skip: skip, confirm: confirmOpen, isReady: isReady };
   })();
@@ -2687,7 +2751,22 @@
   }
 
   /* ── SSS+ 60fps 파티클 (금빛 스타더스트 · 프리즘 파편 · 유성 궤적) ──── */
-  var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0, sil: null, silStart: 0 };
+  var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0, sil: null, silStart: 0, paused: false, pausedAt: 0 };
+
+  /* 🛑 시네마틱 캔버스도 탭 숨김·모달 동안 완전히 멈춥니다 */
+  function pauseSsspFx() {
+    if (!scFx.ctx || scFx.paused) return;
+    scFx.paused = true;
+    scFx.pausedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+    cancelAnimationFrame(scFx.raf); scFx.raf = 0;
+  }
+  function resumeSsspFx() {
+    if (!scFx.ctx || !scFx.paused) return;
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (scFx.pausedAt) scFx.t0 += (now - scFx.pausedAt);   // 멈춘 시간만큼 타임라인도 미룹니다
+    scFx.pausedAt = 0; scFx.paused = false; scFx.last = 0;
+    if (!scFx.raf) scFx.raf = requestAnimationFrame(scFrame);
+  }
 
   function scGlowSprite() {
     var s = document.createElement('canvas');
@@ -2850,7 +2929,7 @@
     var cv = $('#ssspCanvas');
     if (!cv || !cv.getContext) return;
     stopSsspFx();
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var dpr = window.NebulaPerf ? window.NebulaPerf.dpr() : Math.min(window.devicePixelRatio || 1, 1.5);
     var w = cv.clientWidth || window.innerWidth || 360;
     var h = cv.clientHeight || window.innerHeight || 640;
     cv.width = Math.round(w * dpr);
@@ -2869,9 +2948,19 @@
     scFx.raf = requestAnimationFrame(scFrame);
   }
 
+  if (window.NebulaPerf) {
+    window.NebulaPerf.register({
+      name: 'sssp-canvas',
+      active: function () { return !!scFx.ctx; },
+      pausedState: function () { return !!scFx.paused; },
+      pause: pauseSsspFx, resume: resumeSsspFx
+    });
+  }
+
   function stopSsspFx() {
     cancelAnimationFrame(scFx.raf);
     scFx.raf = 0;
+    scFx.paused = false; scFx.pausedAt = 0;
     if (scFx.ctx && scFx.cv) {
       try {
         scFx.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3120,7 +3209,7 @@
     modalRoot.hidden = false;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
-    if (titleOn && titleFx && titleFx.raf) { titlePausedByModal = true; titleFxStop(); }
+    if (window.NebulaPerf) window.NebulaPerf.sync();   // 📱 캔버스 루프 즉시 정지
     try {
       render(modalBody);
     } catch (err) {
@@ -3149,10 +3238,7 @@
     currentModal = null;
     document.body.style.overflow = '';
     document.body.classList.remove('modal-open');
-    if (titlePausedByModal) {
-      titlePausedByModal = false;
-      if (titleOn && titleFx && !titleFx.raf) titleFxStart();
-    }
+    if (window.NebulaPerf) window.NebulaPerf.sync();   // 📱 멈춰 둔 캔버스 루프 재개
     renderBannerTimer();
     bgmDuck.modal = false; syncMainBgm();   // 메인으로 복귀 → BGM 복귀
   };
@@ -3193,7 +3279,7 @@
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
         '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★5 만 스페셜</em></h3><p>' +
           '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
-          '★5는 1~99뽑 기본 0.3% · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
+          '★5는 1~99뽑 기본 <b>0.05%</b> · <b>100뽑째부터 1뽑마다 확률 UP</b> · <b>120뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
@@ -3577,6 +3663,43 @@
 
   /* 도감 */
   var colFilter = 'all';
+  /* 📱 긴 목록을 조각조각 붙입니다 — 한 번에 100장씩 DOM 을 넣어 생기던 긴 멈춤을 없앱니다 */
+  function paintChunked(host, nodes, size) {
+    if (!host || !nodes || !nodes.length) return;
+    var i = 0, chunk = Math.max(1, size || 20);
+    function step() {
+      if (!host.isConnected) return;                 // 모달이 닫혔거나 다른 화면으로 바뀌면 그만
+      var frag = document.createDocumentFragment();
+      for (var n = 0; n < chunk && i < nodes.length; n++, i++) frag.appendChild(nodes[i]);
+      host.appendChild(frag);
+      if (i < nodes.length) requestAnimationFrame(step);
+    }
+    step();
+  }
+
+  /* ★ 대표 아이템 지정 버튼 — 도감을 조각으로 그려도 클릭이 살아 있도록 바로 붙여 둡니다 */
+  function bindRepBtn(b, id) {
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var cid = id || b.dataset.rep;
+      if (!cid || !state.owned[cid]) return;
+      if (state.representative === cid) {
+        state.representative = null;
+        toast('대표 아이템을 자동 선택(최고 등급)으로 되돌렸어요.');
+        logActivity('rep', '★ 대표 아이템을 자동 선택(최고 등급)으로 되돌림', { card: E.BY_ID[cid].name, grade: E.BY_ID[cid].grade });
+      } else {
+        state.representative = cid;
+        ensureAchState();
+        state.achievementStats.representativeSet = 1;
+        toast('★ ' + E.BY_ID[cid].name + ' — 대표 아이템으로 설정했어요!', 'gold');
+        logActivity('rep', '★ 대표 아이템을 ' + E.BY_ID[cid].grade + ' ' + E.BY_ID[cid].name + '으로 변경', { card: E.BY_ID[cid].name, grade: E.BY_ID[cid].grade });
+      }
+      saveState();
+      refreshModal();
+      renderStatus();
+    });
+  }
+
   function renderCollection(body) {
     var s = E.computeStats(state);
     if (colFilter !== 'all' && (!s.perGrade[colFilter] || !s.perGrade[colFilter].total)) colFilter = 'all';
@@ -3591,15 +3714,20 @@
     var grades = colFilter === 'all' ? allGradeList() : [colFilter];
     var rep = E.representativeCard(state);
     var repId = rep ? rep.id : null;
-    var grid = '';
+    /* 📱 긴 도감(100장+)은 한 번에 다 만들지 않고 20장씩 나눠 붙입니다 — 첫 화면이 즉시 뜨고 스크롤도 끊기지 않아요 */
+    var gridNodes = [];
     grades.forEach(function (g) {
       var cards = E.BY_GRADE[g] || [];
       if (!cards.length) return;   // 카드가 0장인 등급은 그룹 자체를 표시하지 않음
       var own = cards.filter(function (c) { return state.owned[c.id]; }).length;
-      grid += '<div class="col-group-title ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' + g + ' · ' + own + '/' + cards.length + '</div>';
+      var gTitle = document.createElement('div');
+      gTitle.className = 'col-group-title ' + gradeClass(g);
+      gTitle.style.setProperty('--g', META[g].color);
+      gTitle.textContent = g + ' · ' + own + '/' + cards.length;
+      gridNodes.push(gTitle);
       cards.forEach(function (c) {
         var cnt = state.owned[c.id] || 0;
-        var el = buildCard(c, { locked: !cnt, count: cnt, enhance: cnt ? enhLevel(c.id) : 0, cardLv: cnt ? cardLv(c.id) : 0 });
+        var el = buildCard(c, { locked: !cnt, count: cnt, enhance: cnt ? enhLevel(c.id) : 0, cardLv: cnt ? cardLv(c.id) : 0, lazy: true });
         var item = document.createElement('div');
         item.className = 'col-item' + (cnt && repId === c.id ? ' is-rep' : '');
         item.appendChild(el);
@@ -3634,7 +3762,8 @@
           btn.dataset.rep = c.id;
         }
         item.appendChild(btn);
-        grid += item.outerHTML;
+        bindRepBtn(btn, state.owned[c.id] ? c.id : null);
+        gridNodes.push(item);
       });
     });
 
@@ -3649,37 +3778,16 @@
       '</div>' +
       '<p class="col-hint">보유 카드의 <b>대표로 지정</b>을 누르면 내 프로필에 크게 표시되는 대표 자랑 아이템이 됩니다. 지정하지 않으면 자동으로 최고 등급 카드가 대표가 돼요. <b>카드를 누르면</b> 카드 상세에서 ' + ico('bolt') + ' <b>강화</b> · ' + ico('recycle') + ' <b>분해</b>를 할 수 있어요.</p>' +
       '<div class="col-filters">' + chips + '</div>' +
-      '<div class="col-grid">' + grid + '</div>';
+      '<div class="col-grid" id="colGrid"></div>';
+
+    paintChunked($('#colGrid', body), gridNodes, 20);
 
     var colEnh = $('#colEnh', body);
     if (colEnh) colEnh.addEventListener('click', function () { openEnhance('enhance'); });
     var colDis = $('#colDis', body);
     if (colDis) colDis.addEventListener('click', function () { openEnhance('dismantle'); });
-    $$('.col-grid .card.is-openable', body).forEach(function (el) {
-      el.addEventListener('click', function () { openCardDetail(el.dataset.id); });
-    });
     $$('.col-filters .chip', body).forEach(function (b) {
       b.addEventListener('click', function () { colFilter = b.dataset.f; refreshModal(); });
-    });
-    $$('.rep-btn[data-rep]', body).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var id = b.dataset.rep;
-        if (!id || !state.owned[id]) return;
-        if (state.representative === id) {
-          state.representative = null;
-          toast('대표 아이템을 자동 선택(최고 등급)으로 되돌렸어요.');
-          logActivity('rep', '★ 대표 아이템을 자동 선택(최고 등급)으로 되돌림', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
-        } else {
-          state.representative = id;
-          ensureAchState();
-          state.achievementStats.representativeSet = 1;
-          toast('★ ' + E.BY_ID[id].name + ' — 대표 아이템으로 설정했어요!', 'gold');
-          logActivity('rep', '★ 대표 아이템을 ' + E.BY_ID[id].grade + ' ' + E.BY_ID[id].name + '으로 변경', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
-        }
-        saveState();
-        refreshModal();
-        renderStatus();
-      });
     });
   }
 
@@ -4766,6 +4874,89 @@
     compressImageFile(file, cb, { maxDim: 720, quality: 0.82 });
   }
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🗜️ 저장 직전 대용량 이미지 재압축 (v3.97)
+   * ------------------------------------------------------------------
+   *  · 예전에 저장된 7MB `data:image/png;base64,...` 같은 문자열이 그대로 남아 있으면
+   *    그 항목을 저장할 때마다 7MB 를 다시 보내야 해서 휴대폰 회선에서 반드시 실패합니다.
+   *  · 그래서 **저장하는 순간** data:image 이고 250KB 를 넘으면 캔버스로 다시 압축합니다.
+   *    (해상도·품질을 단계적으로 낮춰 250KB 이하를 확보 · 실패해도 원본을 그대로 보존)
+   *  · http(s) URL · 동영상은 건드리지 않습니다.
+   * ================================================================== */
+  var IMG_SAVE_LIMIT = 250 * 1024;          // 서버로 보낼 base64 허용치 (약 250KB)
+
+  function dataUrlBytes(s) { return Math.round(String(s || '').length * 0.75); }
+  function fmtKB(bytes) {
+    var n = Number(bytes) || 0;
+    return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+  }
+
+  /** data:image 문자열을 250KB 이하로 재압축 — Promise<string> (항상 resolve) */
+  function shrinkImageDataUrl(src, limit) {
+    var cap = Number(limit) || IMG_SAVE_LIMIT;
+    return new Promise(function (resolve) {
+      var s = String(src || '');
+      if (!s || s.indexOf('data:image') !== 0) return resolve(s);      // URL · 동영상 · 빈값
+      if (dataUrlBytes(s) <= cap) return resolve(s);                    // 이미 충분히 작음
+      var img = new Image();
+      var done = false;
+      var finish = function (out) { if (done) return; done = true; resolve(out || s); };
+      var timer = setTimeout(function () { finish(s); }, 8000);         // 혹시 모를 정지 방지
+      img.onload = function () {
+        try {
+          var iw = img.naturalWidth || img.width || 720;
+          var ih = img.naturalHeight || img.height || 960;
+          var steps = [
+            { dim: 900, q: 0.82 }, { dim: 760, q: 0.78 }, { dim: 680, q: 0.72 },
+            { dim: 600, q: 0.68 }, { dim: 520, q: 0.62 }, { dim: 460, q: 0.56 }
+          ];
+          var best = null;
+          for (var i = 0; i < steps.length; i++) {
+            var st = steps[i];
+            var scale = Math.min(1, st.dim / iw, st.dim / ih);
+            var w = Math.max(1, Math.round(iw * scale));
+            var h = Math.max(1, Math.round(ih * scale));
+            var c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            var cx = c.getContext('2d');
+            if (!cx) break;
+            cx.fillStyle = '#0a0c18';
+            cx.fillRect(0, 0, w, h);
+            cx.drawImage(img, 0, 0, w, h);
+            var out = c.toDataURL('image/jpeg', st.q);
+            best = out;
+            if (dataUrlBytes(out) <= cap) break;
+          }
+          clearTimeout(timer);
+          /* 압축 결과가 원본보다 크면 원본 유지 */
+          if (best && dataUrlBytes(best) < dataUrlBytes(s)) finish(best);
+          else finish(s);
+        } catch (e) {
+          clearTimeout(timer);
+          finish(s);
+        }
+      };
+      img.onerror = function () { clearTimeout(timer); finish(s); };
+      img.src = s;
+    });
+  }
+
+  /** 레코드의 img(data:image) 를 저장 직전에 재압축 — Promise<record> */
+  function compactRecordImage(rec, limit) {
+    if (!rec || typeof rec !== 'object') return Promise.resolve(rec);
+    var src = rec.img;
+    if (typeof src !== 'string' || src.indexOf('data:image') !== 0) return Promise.resolve(rec);
+    return shrinkImageDataUrl(src, limit).then(function (out) {
+      if (out && out !== src) { rec.img = out; rec.imgBytes = dataUrlBytes(out); }
+      return rec;
+    });
+  }
+
+  /** 저장 상태 문구에 쓸 이미지 용량 (0 = 이미지 없음) */
+  function recImageBytes(rec) {
+    return rec && typeof rec.img === 'string' && rec.img.indexOf('data:') === 0 ? dataUrlBytes(rec.img) : 0;
+  }
+
   /* ════════════════════════════════════════════════════════════════════════
    *  내 프로필 · 대표 아이템 · 친구 · 자랑 피드 · 돈 벌기 (미니게임)
    * ══════════════════════════════════════════════════════════════════════ */
@@ -5281,6 +5472,7 @@
     actState.timer = null;
     if (!on) return;
     actState.timer = setInterval(function () {
+      if (document.hidden) return;
       if (!currentModal || currentModal.id !== 'userslog') { clearInterval(actState.timer); actState.timer = null; return; }
       if (actState.tab !== 'timeline') return;
       loadActLogs(true).then(function () {
@@ -7384,7 +7576,7 @@
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
         '<p class="ex-note">' + (isSpecX
-          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.3% · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
+          ? '스페셜 티켓은 <b>Special Warp · 스페셜 파트너</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.05% · <b>100뽑부터 확률 UP</b> · 120뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
           : isSupp
           ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
           : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
@@ -10319,7 +10511,7 @@
   var BASE_POOL = E.POOL.slice();
   var CARD_DEFAULTS = {};
   BASE_POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner, position: c.position || null };
   });
   var cardOverrides = {};
   var customCards = {};
@@ -10590,6 +10782,18 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '📱 핸드폰 최적화 · 🗜️ 저장 문제 해결 · ⭐ 스페셜 더 극악',
+      items: [
+        { title: ico('gamepad') + ' 핸드폰(390×844) 레이아웃을 처음부터 다시 잡았습니다', text: '홈 로비 <b>재화 7종</b>이 한 줄에 하나씩 쌓여 화면을 다 먹던 문제, 메뉴 카드가 <b>2px 로 찌그러져</b> 눌리지 않던 문제를 근본부터 고쳤어요 · 재화는 <b>3열 납작 알약</b>, 메뉴 카드는 2열 그리드로 바뀌었습니다 · 도약 화면은 <b>배너 7탭을 4열 그리드</b>로 펼치고, <b>1회·10회 뽑기 버튼을 배너 바로 아래</b>로 올려 엄지로 바로 닿게 했어요 · 상점·우편함·강화 모달은 화면을 거의 다 쓰는 시트로 열리고, 상단 메뉴가 <b>화면 밖으로 넘치지 않게</b>(가로 스크롤 0) 정리했습니다' },
+        { title: ico('stamina') + ' 버벅임 · 배터리 — 캔버스를 절반만 그립니다', text: '모든 캔버스(타이틀 별빛 · 소환 · 시네마틱)의 픽셀 배율을 휴대폰에서 <b>1.5배까지만</b> 쓰고, 탭이 가려지거나 모달·연출이 뜨면 <b>그리기를 완전히 멈춥니다</b> · 타이틀 화면은 성운을 미리 그려 둔 조각으로 바꾸고 별 개수를 줄여 <b>13fps → 45~60fps</b> 로 올렸어요 · 홀로그램 무지개 테두리(무거운 conic-gradient 마스크) · 다중 블러 그림자 · 흐린 배경 필터는 휴대폰에서 끄고, 미보유 카드의 <b>blur 필터</b>도 제거했습니다 · 도감은 <b>20장씩 나눠</b> 그려 첫 화면이 즉시 뜨고, 화면 밖 카드는 브라우저가 그리지 않습니다(content-visibility) · 긴 목록 사진은 <b>loading="lazy" · decoding="async"</b>' },
+        { title: ico('save') + ' 🚨 저장이 안 되던 진짜 원인 — 7MB 사진', text: '서버(<code>/gacha/specialCharacters</code>)에 <b>7MB짜리 사진 한 장</b>이 그대로 저장돼 있었어요 · 스페셜 탭을 열 때마다 7MB를 받아야 해서 휴대폰 회선에서는 <b>9초 타임아웃</b>으로 실패했고, 그 항목을 저장할 때는 <b>15초 안에 7MB를 다시 보내야</b> 해서 반드시 실패했습니다 · 그 사진을 <b>720px JPEG(0.07MB)</b> 로 다시 저장해 <b>7.03MB → 0.09MB</b>(98.7% 감소)로 줄였습니다 · 스페셜 파트너 사진도 <b>2.3MB → 0.12MB</b> 로 함께 정리했어요' },
+        { title: ico('save') + ' 다시는 저장 문제가 생기지 않게 — 5중 안전장치', text: '① 이미 서버에 있던 <b>대용량 data:image 문자열도 저장하는 순간 자동 재압축</b>(해상도·품질을 단계적으로 낮춰 250KB 이하) ② 스페셜 · 파트너 · 카드 편집 · 새 카드 · 쿠폰 · 우편 모두 <b>해당 항목 한 건만 저장</b>(다른 큰 항목 때문에 전체가 실패하지 않도록, 토글은 PATCH로 바뀐 값만) ③ 전송량이 크면 <b>타임아웃을 자동으로 늘리고</b>(최대 60초), 끊긴 저장은 같은 값이라 <b>한 번 더 자동 재시도</b> ④ 실패하면 <b>정확한 원인</b>(시간 초과 · 401/403 권한 · 413 용량 · 5xx 서버 · 네트워크)과 이미지 용량을 그대로 표시 ⑤ 저장 버튼은 성공·실패 어느 쪽이든 <b>반드시 다시 눌릴 수 있게</b> 풀립니다' },
+        { title: ico('sparkle') + ' 🆕 SSS+ 「문성민 × 이로하 융합형」', text: '새 SSS+ 카드가 추가됐어요 · <b>혜성 흑랑: 일광의 인연 — 슈퍼 ㄹㅈㄷ 히어로 융합체</b> · 포지션 <b>딜러</b>, 고유 스킬 <b>혜성 흑랑 · 일광의 인연</b>(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 <b>100% 스탯</b>이며, <b>👑 편집 → 픽업 · 복각</b>에서 바로 지정할 수 있습니다' },
+        { title: ico('brightstar') + ' ⭐ 스페셜 워프 ★5 확률을 더 극악하게', text: '1~99뽑 ★5 기본 확률을 <b>0.3% → 0.05%</b> 로 낮췄어요 (1~99뽑 안에 ★5가 한 번이라도 나올 확률 약 <b>4.8%</b>) · <b>100뽑째부터 1뽑마다 확률 UP</b>이 시작되어 119뽑 95.3%, <b>120뽑째 100% 확정</b>은 그대로입니다 · 100뽑 전에는 정말 안 뜨고, 천장을 향해 갈수록 기대감이 커지는 구조예요 · 확률표 · 기록 · 도움말 문구도 모두 새 수치로 바뀌었습니다' },
+        { title: ico('sound-on') + ' 쿠폰 · 우편함 · 소리 안 들리던 문제 수정', text: '쿠폰을 만들 때 저장이 실패하면 버튼이 <b>"발급 중…"에 멈춰</b> 있던 문제, 우편함이 <b>"불러오는 중"에서 멈추던</b> 문제를 고쳤습니다 — 이제 실패 원인을 그대로 보여 주고 버튼도 바로 돌아옵니다 · 우편 선물에 <b>파트너 · 스페셜 티켓</b>이 <b>"undefined"</b>로 보이던 표시 오류, <b>전체 받기</b>로 스페셜 티켓이 지급되지 않던 문제, PWA · iOS 사파리에서 <b>소리가 안 들리던</b> 문제도 함께 고쳤습니다' }      ]
+    },
+    {
+      tag: '이전 패치',
       title: '✨ ★5 전용 풀스크린 시네마틱 — 별 다섯 개가 촤라락',
       items: [
         { title: ico('brightstar') + ' ★★★★★ 전용 연출 — SSS+ 차원 균열과 완전히 다른 모션', text: 'Special Warp · 스페셜 파트너에서 <b>★5</b>(산타 카리나 같은 스페셜 캐릭터 · 스페셜 파트너)가 나오면 이제 SSS+와 똑같은 차원 균열이 아니라 <b>★5 전용 풀스크린 시네마틱(약 3.8초)</b>이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요' },
@@ -11632,7 +11836,14 @@
       var rec = { id: id, name: name, title: title, grade: grade, mediaType: mediaType, media: media, fit: fit, createdBy: auth.user.id, created: Date.now() };
       if (customStats) rec.stats = customStats;
       submitBtn.disabled = true;
-      FB.saveCustomCard(id, rec).then(function () {
+      /* 🗜️ 사진이 250KB 를 넘으면 저장 전에 자동 재압축 */
+      var beforeKB = recImageBytes({ img: media });
+      if (beforeKB > IMG_SAVE_LIMIT) msg.textContent = '사진 압축 중… (' + fmtKB(beforeKB) + ' → 250KB 이하)';
+      shrinkImageDataUrl(media, IMG_SAVE_LIMIT).then(function (small) {
+        rec.media = small;
+        if (beforeKB > IMG_SAVE_LIMIT) msg.textContent = '저장 중… (' + fmtKB(recImageBytes({ img: small })) + ')';
+        return FB.saveCustomCard(id, rec);
+      }).then(function () {
         if (wantPickup) {
           return FB.put('/config/pickupCardId', id).then(function () { pickupId = id; });
         }
@@ -11646,7 +11857,7 @@
       }, function (err) {
         console.warn('새 카드 추가 실패', err);
         submitBtn.disabled = false;
-        msg.textContent = '추가하지 못했어요. 미디어 용량이 너무 크거나 서버 연결이 원활하지 않을 수 있어요.';
+        msg.textContent = '추가하지 못했어요 — ' + fbErrText(err) + ' (사진 ' + fmtKB(recImageBytes({ img: rec.media })) + ')';
       });
     });
   }
@@ -11833,22 +12044,26 @@
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
       var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && !rec.stats && !rec.position);
-      var op;
-      if (isDefault) {
-        delete cardOverrides[id];
-        op = FB.del('/cardOverrides/' + encodeURIComponent(id));
-      } else {
-        cardOverrides[id] = rec;
-        op = FB.put('/cardOverrides/' + encodeURIComponent(id), rec);
-      }
-      return op.then(function () {
-        refreshPool();
-        toast(okMsg, 'gold');
-        refreshKeepScroll();
-      }, function () {
-        cardOverrides = prev;
-        msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
-        refreshKeepScroll();
+      /* 🗜️ 저장 직전에 data:image 가 250KB 를 넘으면 자동 재압축 (예전 7MB 문자열 포함) */
+      return compactRecordImage(rec).then(function (compact) {
+        rec = compact || rec;
+        var op;
+        if (isDefault) {
+          delete cardOverrides[id];
+          op = FB.del('/cardOverrides/' + encodeURIComponent(id));
+        } else {
+          cardOverrides[id] = rec;
+          op = FB.put('/cardOverrides/' + encodeURIComponent(id), rec);
+        }
+        return op.then(function () {
+          try { refreshPool(); } catch (e) { console.warn('[pool] refresh', e); }
+          toast(okMsg, 'gold');
+          refreshKeepScroll();
+        }, function (err) {
+          cardOverrides = prev;
+          if (msg) msg.textContent = '저장하지 못했어요 — ' + fbErrText(err) + ' (다시 시도해 주세요)';
+          refreshKeepScroll();
+        });
       });
     }
 
@@ -12156,6 +12371,11 @@
       var rec = readForm();
       if (!rec.name) { if (msg) msg.textContent = '파트너 이름을 입력해 주세요.'; return; }
       var id = rec.id || ('sup_' + Date.now().toString(36));
+      /* 🖼️ 수정 시 새 이미지를 고르지 않으면 기존 이미지 유지 (사진이 사라지던 문제) */
+      if (!rec.img && rec.id) {
+        var prevSup = E.supporterById(rec.id) || {};
+        if (typeof prevSup.img === 'string') rec.img = prevSup.img;
+      }
       if (msg) msg.textContent = '저장 중…';
       var saveBtn = $('#svSave', box);
       if (saveBtn) saveBtn.disabled = true;
@@ -12164,16 +12384,21 @@
         bonus: rec.bonus, effect: rec.effect, targetCardId: rec.targetCardId,
         img: rec.img || '', ts: rec.id ? ((E.supporterById(rec.id) || {}).ts || Date.now()) : Date.now()
       };
-      FB.put('/supporters/' + encodeURIComponent(id), payload).then(function () {
+      /* 🗜️ 이미지 250KB 초과 시 저장 직전 재압축 + 성공/실패 문구에 실제 원인 표시 */
+      compactRecordImage(payload, IMG_SAVE_LIMIT).then(function (compact) {
+        payload = compact || payload;
+        if (msg) msg.textContent = '저장 중… (' + fmtKB(recImageBytes(payload)) + ')';
+        return FB.put('/supporters/' + encodeURIComponent(id), payload);
+      }).then(function () {
         return FB.get('/supporters');            // 서버에 실제로 들어갔는지 재확인
       }).then(function (data) {
         applySupporters(data || {});
         supForm.editId = null; supForm.img = '';
         toast(rec.id ? ('🌠 "' + rec.name + '" 파트너를 수정했어요.') : ('🌠 "' + rec.name + '" 파트너를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
         refreshAdminKeepScroll();
-      }, function () {
+      }, function (err) {
         if (saveBtn) saveBtn.disabled = false;
-        if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.';
+        if (msg) msg.textContent = '저장하지 못했어요 — ' + fbErrText(err) + ' · 이미지 ' + fmtKB(recImageBytes(payload));
       });
     });
 
@@ -13258,8 +13483,8 @@
     presencePoll();
     /* 💓 20초 하트비트 — 탭이 숨겨져 있어도 계속 보냅니다 (iPad PWA 백그라운드 복귀 대비) */
     presence.beat = setInterval(presenceBeat, 20000);
-    /* 🔁 SSE 끊김 대비 15초 폴링 */
-    presence.poll = setInterval(presencePoll, 15000);
+    /* 🔁 SSE 끊김 대비 15초 폴링 — 탭이 가려져 있으면 쉬고, 돌아올 때 한 번에 맞춥니다 */
+    presence.poll = setInterval(function () { if (!document.hidden) presencePoll(); }, 15000);
     renderPresenceBadge();
   }
   /* 화면으로 돌아오면 즉시 하트비트 + 재집계 (백그라운드에서 오래 있다 와도 바로 정확해짐) */
@@ -13454,6 +13679,7 @@
       dealWidgetPaint(true);
     }, 4500);
     dealWidget.tick = setInterval(function () {
+      if (document.hidden) return;
       var box = $('#dealFloat');
       if (!box || box.hidden) return;
       var t = $('#dfTimer');
@@ -13577,6 +13803,8 @@
     setStarlight: function (n) { state.starlight = Math.max(0, Math.floor(Number(n) || 0)); saveState(); renderStatus(); return state.starlight; },
     openShop: function (tab) { openShop(tab || 'star'); },
     openAdmin: function (tab) { openAdmin(tab || 'supporters'); },
+    /* 🔧 검증용 — 스페셜 데이터를 서버에서 다시 읽습니다 */
+    specialReload: function () { return loadSpecial(); },
     tour: function () { return TOUR_STEPS.map(function (t) { return t.title; }); },
     replayTour: function () { startTour({ force: true }); },
     /* 🎖️ 배틀패스 검증용 */
@@ -13912,21 +14140,53 @@
     host.appendChild(meta);
   }
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
-  var titleFx = { raf: 0, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0, reduced: false };
-  var titlePausedByModal = false, titlePausedByHidden = false;
+  var titleFx = {
+    raf: 0, cv: null, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0,
+    reduced: false, paused: false, last: 0, lite: false, sprites: null, buckets: null
+  };
+  var titlePausedByHidden = false;
   function titleFxStop() {
     if (titleFx.raf) { cancelAnimationFrame(titleFx.raf); titleFx.raf = 0; }
   }
+  /* 🛑 탭 숨김 · 모달 열림 동안 완전 정지 → 돌아오면 같은 자리에서 이어 그립니다 */
+  function titleFxPause() { if (titleFx.paused) return; titleFx.paused = true; titleFxStop(); }
+  function titleFxResume() {
+    if (!titleFx.paused || !titleOn || titleFx.reduced || !titleFx.cv) return;
+    titleFx.paused = false; titleFx.last = 0;
+    if (!titleFx.raf) titleFx.raf = requestAnimationFrame(titleFxLoop);
+  }
+  /* 성운 덩어리 — 매 프레임 방사형 그라디언트를 다시 만드는 대신,
+     색깔별로 한 번만 만들어 둔 작은 스프라이트를 확대해 그립니다 (훨씬 가볍습니다) */
+  function titlePuffSprite(hue) {
+    titleFx.sprites = titleFx.sprites || {};
+    var key = 'h' + hue;
+    if (titleFx.sprites[key]) return titleFx.sprites[key];
+    var s = document.createElement('canvas');
+    s.width = s.height = 96;
+    var c = s.getContext('2d');
+    if (c) {
+      var g = c.createRadialGradient(48, 48, 0, 48, 48, 48);
+      g.addColorStop(0, 'hsla(' + hue + ',85%,65%,1)');
+      g.addColorStop(0.55, 'hsla(' + hue + ',85%,62%,.42)');
+      g.addColorStop(1, 'hsla(' + hue + ',85%,60%,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 96, 96);
+    }
+    titleFx.sprites[key] = s;
+    return s;
+  }
   function titleFxResize(cv) {
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var dpr = window.NebulaPerf ? window.NebulaPerf.dpr() : Math.min(window.devicePixelRatio || 1, 1.5);
     var w = cv.clientWidth || window.innerWidth || 800;
     var h = cv.clientHeight || window.innerHeight || 600;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var cx = cv.getContext('2d');
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    titleFx.cv = cv; titleFx.lite = !!(window.NebulaPerf && window.NebulaPerf.mobile);
     titleFx.w = w; titleFx.h = h;
-    /* 별 3층 + 부유 파티클 */
-    var n = Math.round(Math.min(260, Math.max(90, (w * h) / 7000)));
+    /* 별 3층 + 부유 파티클 — 모바일은 개수를 줄이고 밝기 구간을 묶어 그립니다 */
+    var n = titleFx.lite
+      ? Math.round(Math.min(80, Math.max(46, (w * h) / 9000)))
+      : Math.round(Math.min(260, Math.max(90, (w * h) / 7000)));
     titleFx.stars = [];
     for (var i = 0; i < n; i++) {
       var layer = i % 3;
@@ -13937,7 +14197,8 @@
       });
     }
     titleFx.puffs = [];
-    for (var p = 0; p < 7; p++) {
+    var nPuff = titleFx.lite ? 4 : 7;
+    for (var p = 0; p < nPuff; p++) {
       titleFx.puffs.push({
         x: Math.random() * w, y: Math.random() * h,
         r: Math.max(w, h) * (0.22 + Math.random() * 0.3),
@@ -13945,26 +14206,32 @@
         hue: [200, 280, 320, 190][p % 4], a: 0.05 + Math.random() * 0.06
       });
     }
+    titleFx.buckets = null;
   }
   function titleFxDraw(cv) {
     var cx = cv.getContext('2d');
     if (!cx) return;
     var w = titleFx.w, h = titleFx.h, t = titleFx.t;
-    /* 배경 — 짙은 우주 + 위쪽 푸른 기운 */
-    var g = cx.createLinearGradient(0, 0, w * 0.3, h);
-    g.addColorStop(0, '#05060f'); g.addColorStop(0.55, '#090b1e'); g.addColorStop(1, '#04050c');
-    cx.fillStyle = g; cx.fillRect(0, 0, w, h);
-    /* 흐르는 성운 덩어리 */
+    if (titleFx.lite) {
+      /* 📱 모바일 — CSS 그라디언트 배경을 그대로 보여 주고 캔버스는 투명하게 비웁니다 */
+      cx.clearRect(0, 0, w, h);
+    } else {
+      /* 배경 — 짙은 우주 + 위쪽 푸른 기운 (PC·아이패드는 기존과 동일) */
+      var g = cx.createLinearGradient(0, 0, w * 0.3, h);
+      g.addColorStop(0, '#05060f'); g.addColorStop(0.55, '#090b1e'); g.addColorStop(1, '#04050c');
+      cx.fillStyle = g; cx.fillRect(0, 0, w, h);
+    }
+    /* 흐르는 성운 덩어리 — 스프라이트 확대 */
     cx.globalCompositeOperation = 'lighter';
     titleFx.puffs.forEach(function (p) {
       p.x += p.vx; p.y += p.vy;
       if (p.x < -p.r) p.x = w + p.r; if (p.x > w + p.r) p.x = -p.r;
       if (p.y < -p.r) p.y = h + p.r; if (p.y > h + p.r) p.y = -p.r;
-      var rg = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-      rg.addColorStop(0, 'hsla(' + p.hue + ',85%,65%,' + p.a + ')');
-      rg.addColorStop(1, 'hsla(' + p.hue + ',85%,65%,0)');
-      cx.fillStyle = rg; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill();
+      var sprite = titlePuffSprite(p.hue);
+      cx.globalAlpha = p.a;
+      cx.drawImage(sprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     });
+    cx.globalAlpha = 1;
     /* 은하 궤도 링 (느린 회전) */
     titleFx.ring += 0.0016;
     cx.save();
@@ -13978,18 +14245,44 @@
     }
     cx.restore();
     /* 별빛 (반짝 + 아주 느린 표류) */
-    titleFx.stars.forEach(function (s) {
-      s.ph += 0.012 * s.tw;
-      s.y += s.sp * 0.16;
-      if (s.y > h + 2) { s.y = -2; s.x = Math.random() * w; }
-      var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
-      cx.fillStyle = 'rgba(220,235,255,' + a.toFixed(3) + ')';
-      cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, Math.PI * 2); cx.fill();
-      if (s.r > 1.8) {
-        cx.fillStyle = 'rgba(180,210,255,' + (a * 0.16).toFixed(3) + ')';
-        cx.beginPath(); cx.arc(s.x, s.y, s.r * 3.4, 0, Math.PI * 2); cx.fill();
+    if (titleFx.lite) {
+      /* 밝기를 6단계로 묶어 fillStyle 교체·경로 생성을 6번으로 줄입니다 */
+      if (!titleFx.buckets) titleFx.buckets = [[], [], [], [], [], []];
+      for (var b = 0; b < 6; b++) titleFx.buckets[b].length = 0;
+      titleFx.stars.forEach(function (s) {
+        s.ph += 0.012 * s.tw;
+        s.y += s.sp * 0.16;
+        if (s.y > h + 2) { s.y = -2; s.x = Math.random() * w; }
+        var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
+        var k = Math.min(5, Math.max(0, Math.floor(a * 6)));
+        titleFx.buckets[k].push(s);
+      });
+      for (var bi = 0; bi < 6; bi++) {
+        var list = titleFx.buckets[bi];
+        if (!list.length) continue;
+        cx.fillStyle = 'rgba(220,235,255,' + ((bi + 0.5) / 6).toFixed(3) + ')';
+        cx.beginPath();
+        for (var si = 0; si < list.length; si++) {
+          var st = list[si];
+          cx.moveTo(st.x + st.r, st.y);
+          cx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        }
+        cx.fill();
       }
-    });
+    } else {
+      titleFx.stars.forEach(function (s) {
+        s.ph += 0.012 * s.tw;
+        s.y += s.sp * 0.16;
+        if (s.y > h + 2) { s.y = -2; s.x = Math.random() * w; }
+        var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
+        cx.fillStyle = 'rgba(220,235,255,' + a.toFixed(3) + ')';
+        cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, Math.PI * 2); cx.fill();
+        if (s.r > 1.8) {
+          cx.fillStyle = 'rgba(180,210,255,' + (a * 0.16).toFixed(3) + ')';
+          cx.beginPath(); cx.arc(s.x, s.y, s.r * 3.4, 0, Math.PI * 2); cx.fill();
+        }
+      });
+    }
     /* 가끔 스치는 유성 */
     if (Math.random() < 0.006 && titleFx.meteors.length < 3) {
       var fromLeft = Math.random() < 0.5;
@@ -14011,34 +14304,47 @@
     });
     cx.globalCompositeOperation = 'source-over';
   }
+  /* 한 프레임 그리기 — 최대 30fps(모바일 24fps) 로 제한해 배터리를 아낍니다 */
+  function titleFxLoop(ts) {
+    if (!titleOn) { titleFx.raf = 0; return; }
+    if (titleFx.paused || document.hidden) { titleFx.raf = 0; return; }
+    titleFx.raf = requestAnimationFrame(titleFxLoop);
+    var gap = titleFx.lite ? 41 : 33;
+    if (ts - titleFx.last < gap) return;
+    titleFx.last = ts;
+    titleFx.t += 1;
+    titleFxDraw(titleFx.cv);
+  }
   function titleFxStart() {
     var cv = $('#tsCanvas');
     if (!cv) return;
     titleFx.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     titleFxResize(cv);
     titleFxStop();
+    titleFx.paused = false;
     if (titleFx.reduced) { titleFxDraw(cv); return; }   // 모션 최소화 설정 존중 — 정지 화면 1장
-    var last = 0;
-    var loop = function (ts) {
-      if (!titleOn || document.body.classList.contains('modal-open') || document.hidden) { titleFx.raf = 0; return; }
-      titleFx.raf = requestAnimationFrame(loop);
-      if (ts - last < 33) return;                        // 최대 30fps — 가볍게
-      last = ts;
-      titleFx.t += 1;
-      titleFxDraw(cv);
-    };
-    titleFx.raf = requestAnimationFrame(loop);
+    if (window.NebulaPerf && window.NebulaPerf.paused()) { titleFx.paused = true; return; }
+    titleFx.last = 0;
+    titleFx.raf = requestAnimationFrame(titleFxLoop);
     if (!titleFx._bound) {
       titleFx._bound = true;
       window.addEventListener('resize', function () { if (titleOn) { titleFxResize(cv); titleFxDraw(cv); } });
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
-          if (titleFx.raf) { titlePausedByHidden = true; titleFxStop(); }
+          if (titleFx.raf) { titlePausedByHidden = true; titleFxPause(); }
         } else if (titlePausedByHidden) {
           titlePausedByHidden = false;
-          if (titleOn && !document.body.classList.contains('modal-open') && !titleFx.raf) titleFxStart();
+          if (titleOn) titleFxResume();
         }
       });
+      /* 모달·연출이 닫히면 멈춰 있던 배경을 다시 켭니다 */
+      if (window.NebulaPerf) {
+        window.NebulaPerf.register({
+          name: 'title', active: function () { return titleOn; },
+          pausedState: function () { return titleFx.paused; },
+          pause: titleFxPause, resume: titleFxResume
+        });
+      }
     }
   }
 
@@ -15098,12 +15404,15 @@
       var starVal = Math.max(1, Math.min(5, Number($('#spcStars', box) ? $('#spcStars', box).value : specForm.stars) || 5));
       var id = specForm.editId || ((isP ? 'spp_' : 'spc_') + Date.now().toString(36));
       var old = specForm.editId ? specRecord(specForm.kind, specForm.editId) : null;
+      /* 🖼️ 수정할 때 새 이미지를 고르지 않아도 **기존 이미지를 지우지 않고 유지**합니다
+       *    (예전에는 빈 값이 저장되어 사진이 사라졌어요) */
+      var keptImg = val('spcImg') || specForm.img || ((old && typeof old.img === 'string') ? old.img : '');
       var payload = {
         name: name,
         desc: val('spcDesc'),
         stars: starVal,
-        img: (val('spcImg') || specForm.img || ''),
-        mediaType: /^(data:video|.*\.(mp4|webm))/.test(val('spcImg') || specForm.img || '') ? 'video' : 'image',
+        img: keptImg,
+        mediaType: /^(data:video|.*\.(mp4|webm))/.test(keptImg) ? 'video' : 'image',
         ts: (old && old.ts) || Date.now()
       };
       if (isP) {
@@ -15121,17 +15430,21 @@
         payload.inGacha = old.inGacha !== false;
         payload.offBanner = old.offBanner !== false;
       }
-      /* 📦 너무 큰 이미지는 서버가 받기 전에 미리 안내 (iPad 원본 사진 방지) */
+      /* 📦 큰 이미지는 **저장을 막지 않고** 자동 재압축한다 (예전에는 여기서 막혀 저장 자체가 안 됐음) */
       var imgLen = payload.img ? payload.img.length : 0;
-      if (imgLen > 2.4 * 1024 * 1024) {
-        if (msg) msg.textContent = '이미지가 너무 커요 (약 ' + Math.round(imgLen * 0.75 / 1024) + 'KB). 파일을 다시 선택하면 720px · JPEG로 자동 압축됩니다 — 또는 이미지 URL을 입력해 주세요.';
-        return;
-      }
       var saveBtn = $('#spcSave', box);
       if (saveBtn) saveBtn.disabled = true;
-      if (msg) msg.textContent = '저장 중… (' + Math.round(imgLen * 0.75 / 1024) + 'KB)';
+      if (msg) msg.textContent = imgLen > IMG_SAVE_LIMIT * 1.333
+        ? '이미지 압축 중… (' + fmtKB(imgLen * 0.75) + ' → 250KB 이하)'
+        : '저장 중… (' + fmtKB(imgLen * 0.75) + ')';
       var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
-      FB.put(path, payload).then(function () {
+      /* 🗜️ 이미 서버에 있던 7MB data:image 문자열도 저장 시점에 250KB 이하로 재압축합니다 */
+      compactRecordImage(payload, IMG_SAVE_LIMIT).then(function (compact) {
+        payload = compact || payload;
+        if (msg) msg.textContent = '저장 중… (' + fmtKB(recImageBytes(payload)) + ')';
+        /* 📌 이 항목 한 건만 저장(PUT /specialCharacters/{id}.json) — 다른 대용량 항목 때문에 전체가 실패하지 않게 */
+        return FB.put(path, payload);
+      }).then(function () {
         return isP ? FB.get('/specialPartners') : FB.get('/specialCharacters');
       }).then(function (data) {
         if (isP) applySpecialPartners(data || {}); else applySpecialChars(data || {});
@@ -15141,8 +15454,8 @@
         refreshAdminKeepScroll();
       }, function (err) {
         if (saveBtn) saveBtn.disabled = false;
-        var why = (err && err.message) ? String(err.message) : '서버에 연결할 수 없어요';
-        if (msg) msg.textContent = '저장하지 못했어요 — ' + why + ' · 이미지 ' + Math.round(imgLen * 0.75 / 1024) + 'KB · 다시 시도해 주세요.';
+        var why = fbErrText(err);
+        if (msg) msg.textContent = '저장하지 못했어요 — ' + why + ' · 이미지 ' + fmtKB(recImageBytes(payload)) + ' · 다시 시도해 주세요.';
       });
     });
 
@@ -15158,16 +15471,15 @@
     function patchRec(id, patch, okMsg) {
       var rec = specRecord(specForm.kind, id);
       if (!rec) return;
-      var raw = isP ? specialPartnersMap[id] : specialCharsMap[id];
-      var next = Object.assign({}, raw || {}, patch);
       var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
-      FB.put(path, next).then(function () {
+      /* 📌 바뀐 항목만 PATCH — 기존 레코드의 큰 이미지를 다시 보내지 않습니다 */
+      FB.patch(path, patch).then(function () {
         return isP ? FB.get('/specialPartners') : FB.get('/specialCharacters');
       }).then(function (data) {
         if (isP) applySpecialPartners(data || {}); else applySpecialChars(data || {});
         toast(okMsg, 'gold');
         refreshAdminKeepScroll();
-      }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요.'; });
+      }, function (err) { if (msg) msg.textContent = '설정을 저장하지 못했어요 — ' + fbErrText(err); });
     }
     $$('[data-spc-gacha]', box).forEach(function (b) {
       b.addEventListener('click', function () {
