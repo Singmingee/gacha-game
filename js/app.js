@@ -139,6 +139,35 @@
   /* ── 저장소 · 계정 세션 ──────────────────────────────────────────────── */
   var FB = window.GachaFB;
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  📡 실시간 구독(SSE) 연결 예산 — v3.97 저장 문제의 진짜 원인
+   * ------------------------------------------------------------------
+   *  · 브라우저는 같은 호스트(firebaseio.com)에 **동시 연결 6개**까지만 허용합니다.
+   *  · 예전엔 EventSource(실시간 구독)를 mails · supporters · cardOverrides ·
+   *    customCards · config · specialCharacters · specialPartners **7개** 열어
+   *    연결을 전부 차지해, 새로 보내는 저장(PUT)·조회(GET)가 차례를 못 잡고
+   *    20초/15초 타임아웃으로 실패했습니다 (= 편집 저장이 전부 안 되던 원인).
+   *  · 이제 **SSE 는 우편함 1개만** 쓰고, 나머지는 화면이 보일 때만 가끔
+   *    다시 읽는 폴링(30~90초)으로 바꿔 연결 5개를 저장용으로 비워 둡니다.
+   * ================================================================== */
+  var SSE_LIMIT = 1;
+  var sseOpen = 0;
+  function canOpenSSE() { return !!window.EventSource && sseOpen < SSE_LIMIT; }
+  function sseOpened() { sseOpen += 1; }
+  function sseClosed() { sseOpen = Math.max(0, sseOpen - 1); }
+
+  /* 화면이 보일 때만 가끔 다시 읽는 폴링 — 실시간 소켓을 대신합니다 */
+  var livePollTimers = {};
+  function pollWhenVisible(key, ms, fn) {
+    if (livePollTimers[key]) return;
+    livePollTimers[key] = setInterval(function () {
+      if (document.hidden) return;
+      /* 관리자 편집 중에는 다른 값을 덮어쓰지 않도록 쉼니다 */
+      try { if (typeof currentModal !== 'undefined' && currentModal && currentModal.id === 'admin') return; } catch (e) {}
+      try { fn(); } catch (e) {}
+    }, ms);
+  }
+
   /** 🔎 Firebase 오류를 사람이 읽을 수 있는 원인으로 — 저장 실패 시 "정확한 원인"을 보여 주기 위함 */
   function fbErrText(err) {
     var m = (err && err.message) ? String(err.message) : String(err || '');
@@ -9407,9 +9436,11 @@
 
   /** /gacha/mails 실시간 구독(SSE) — 플레이 중 새 우편이 도착하면 바로 알림 */
   function subscribeMails() {
-    if (!auth.user || !window.EventSource || mailState.src) return;
+    if (!auth.user || mailState.src) return;
+    if (!canOpenSSE()) { startMailPolling(); return; }   // 📡 연결 예산이 없으면 폴링으로
     try {
       var src = new EventSource(FB.BASE + '/mails.json');
+      sseOpened();
       var onEvent = function (ev) {
         streamApply(mailState.tree, ev, function (next) {
           mailState.tree = (next && typeof next === 'object') ? next : {};
@@ -9423,7 +9454,7 @@
       src.addEventListener('patch', onEvent);
       src.onerror = function () {
         /* EventSource 는 자동 재연결 — 그래도 막히면 폴링으로 보완 */
-        if (src.readyState === 2) { try { src.close(); } catch (e) {} if (mailState.src === src) mailState.src = null; startMailPolling(); }
+        if (src.readyState === 2) { try { src.close(); } catch (e) {} if (mailState.src === src) { mailState.src = null; sseClosed(); } startMailPolling(); }
       };
       mailState.src = src;
     } catch (e) {
@@ -10677,16 +10708,9 @@
       return supportersMap;
     }, function () { return supportersMap; });
   }
+  /* 📡 실시간 소켓 대신 90초 폴링 — 연결 6개 제한을 저장용으로 비워 둡니다 */
   function subscribeSupporters() {
-    if (!window.EventSource || supSource) return;
-    try {
-      supSource = new EventSource(FB.BASE + '/supporters.json');
-      var onEvent = function (ev) {
-        streamApply(supportersMap, ev, function (next) { applySupporters(next); });
-      };
-      supSource.addEventListener('put', onEvent);
-      supSource.addEventListener('patch', onEvent);
-    } catch (e) { supSource = null; }
+    pollWhenVisible('supporters', 90000, function () { loadSupporters(); });
   }
 
   function objSetPath(obj, path, value) {
@@ -10727,27 +10751,11 @@
 
   /** Firebase RTDB REST 스트리밍(SSE) — 다른 기기에서 편집하면 열린 화면에도 즉시 반영 */
   function subscribeCardOverrides() {
-    if (!window.EventSource || overridesSource) return;
-    try {
-      overridesSource = new EventSource(FB.BASE + '/cardOverrides.json');
-      var onEvent = function (ev) {
-        streamApply(cardOverrides, ev, function (next) { applyCardOverrides(next); });
-      };
-      overridesSource.addEventListener('put', onEvent);
-      overridesSource.addEventListener('patch', onEvent);
-    } catch (e) { overridesSource = null; }
+    pollWhenVisible('cardOverrides', 90000, function () { loadCardOverrides(); });
   }
 
   function subscribeCustomCards() {
-    if (!window.EventSource || customSource) return;
-    try {
-      customSource = new EventSource(FB.BASE + '/customCards.json');
-      var onEvent = function (ev) {
-        streamApply(customCards, ev, function (next) { customCards = next; refreshPool(); });
-      };
-      customSource.addEventListener('put', onEvent);
-      customSource.addEventListener('patch', onEvent);
-    } catch (e) { customSource = null; }
+    pollWhenVisible('customCards', 90000, function () { loadCustomCards(); });
   }
 
   /* ── 현재 픽업 설정 (/gacha/config/pickupCardId) + 📋 패치노트 (/gacha/config/patchNotes) ── */
@@ -11293,13 +11301,7 @@
 
   /* /gacha/config 전체를 SSE 구독 — pickupCardId·patchNotes 가 바뀌면 모든 화면에 즉시 반영 */
   function subscribePickupConfig() {
-    if (!window.EventSource || pickupSource) return;
-    try {
-      pickupSource = new EventSource(FB.BASE + '/config.json');
-      var reload = function () { loadCardConfig(); };
-      pickupSource.addEventListener('put', reload);
-      pickupSource.addEventListener('patch', reload);
-    } catch (e) { pickupSource = null; }
+    pollWhenVisible('config', 60000, function () { loadCardConfig(); });
   }
 
   function refreshAdminKeepScroll() {
@@ -14881,24 +14883,9 @@
       FB.get('/specialPartners').then(function (d) { applySpecialPartners(d || {}); return d; }, function () { return null; })
     ]);
   }
+  /* 📡 스페셜 캐릭터 · 파트너도 90초 폴링 — 소켓을 열지 않아 저장용 연결을 남겨 둡니다 */
   function subscribeSpecial() {
-    if (!window.EventSource) return;
-    if (!specialCharsSource) {
-      try {
-        specialCharsSource = new EventSource(FB.BASE + '/specialCharacters.json');
-        var onC = function (ev) { streamApply(specialCharsMap, ev, function (next) { applySpecialChars(next); }); };
-        specialCharsSource.addEventListener('put', onC);
-        specialCharsSource.addEventListener('patch', onC);
-      } catch (e) { specialCharsSource = null; }
-    }
-    if (!specialPartnersSource) {
-      try {
-        specialPartnersSource = new EventSource(FB.BASE + '/specialPartners.json');
-        var onP = function (ev) { streamApply(specialPartnersMap, ev, function (next) { applySpecialPartners(next); }); };
-        specialPartnersSource.addEventListener('put', onP);
-        specialPartnersSource.addEventListener('patch', onP);
-      } catch (e) { specialPartnersSource = null; }
-    }
+    pollWhenVisible('special', 90000, function () { loadSpecial(); });
   }
 
   /* ── 스페셜 파트너 아트 (광추 스타일 · 별 등급) ─────────────────────────── */
