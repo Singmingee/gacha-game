@@ -585,10 +585,12 @@
         '<div class="pkb-stage" id="tbStage">' +
           '<div class="pkb-foehud" id="tbFoeHud"></div>' +
           '<div class="pkb-foezone">' +
+            '<span class="pkb-zone-tag foe">' + ico('ogre') + ' 적 진영 · ENEMY</span>' +
             '<div class="pkb-foes" id="tbFoes"></div>' +
             '<span class="pkb-platform foe" aria-hidden="true"></span>' +
           '</div>' +
           '<div class="pkb-allyzone">' +
+            '<span class="pkb-zone-tag ally">' + ico('users') + ' 내 파티 · ALLY</span>' +
             '<div class="pkb-allies">' +
               '<div class="pkb-active" id="tbActive"></div>' +
               '<div class="pkb-benchs" id="tbBench"></div>' +
@@ -757,7 +759,7 @@
     var kit = POS_KIT[posOf(a)] || POS_ACTION[posOf(a)];
     hudUid = a.uid;
     host.innerHTML = '<div class="pkb-hud ally">' +
-      '<div class="pkb-hud-head"><b>' + esc(a.name) + '</b>' +
+      '<div class="pkb-hud-head"><b><span class="pkb-side ally">' + ico('users') + ' 내 파티</span> ' + esc(a.name) + '</b>' +
         '<span class="pkb-hud-lv">' + m.icon + ' ' + esc(m.name) + ' · ' + esc(a.grade) + ' Lv.' + a.level + (a.enhance ? ' · +' + a.enhance : '') + '</span></div>' +
       '<div class="pkb-hpbar"><i style="width:' + Math.max(0, a.hp / a.maxHp * 100) + '%" class="' + hpClass(a.hp / a.maxHp) + '"></i></div>' +
       '<div class="pkb-hp-num"><b>' + fmt(a.hp) + '</b><span>/ ' + fmt(a.maxHp) + '</span></div>' +
@@ -805,7 +807,7 @@
     if (!force && foeHudUid === t.uid && host.firstChild) { syncFoeHud(t); return; }
     foeHudUid = t.uid;
     host.innerHTML = '<div class="pkb-hud foe">' +
-      '<div class="pkb-hud-head"><b>' + esc(t.name) + '</b>' +
+      '<div class="pkb-hud-head"><b><span class="pkb-side foe">' + ico('ogre') + ' 적</span> ' + esc(t.name) + '</b>' +
         '<span class="pkb-hud-lv">' + (t.boss ? '<i class="pkb-hud-tag">BOSS</i> ' : '') + esc(t.grade) + '</span></div>' +
       '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
       '<div class="pkb-hp-num"><b>0</b><span>/ ' + fmt(t.maxHp) + '</span></div>' +
@@ -1550,9 +1552,9 @@
               (out && out.epilogue ? '<p class="adv-epilogue">' + out.epilogue + '</p>' : '')
             : '<p class="bt-over-sub">Phase ' + ((S.phase + 1) || 1) + ' / ' + (S.diff.phases.length || 1) + ' 에서 쓰러졌어요. 파티 포지션을 맞추고 카드를 키우면 훨씬 강해져요!</p>') +
           '<div class="bt-over-actions">' +
-            '<button class="solid-btn" id="tbAgain" type="button">' + (won ? '한 번 더' : '다시 도전') + '</button>' +
+            '<button class="solid-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
             '<button class="ghost-btn" id="tbPartyBtn" type="button">' + ico('users') + ' 파티 편성</button>' +
-            '<button class="ghost-btn" id="tbBack" type="button">' + ico('map') + ' 모험으로</button>' +
+            '<button class="ghost-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
           '</div>' +
         '</div>';
       q('#tbAgain').addEventListener('click', function () { startCustom(cfg); });
@@ -1569,9 +1571,9 @@
             '<p class="bt-over-sub">' + S.diff.phases.length + '페이즈 완료 · 보유 <i class="jade" aria-hidden="true"></i> ' + fmt(B().state.gems) + '</p>'
           : '<p class="bt-over-sub">Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length + ' 에서 쓰러졌어요. 파티 포지션을 맞추면 훨씬 강해져요!</p>') +
         '<div class="bt-over-actions">' +
-          '<button class="solid-btn" id="tbAgain" type="button">' + (won ? '한 번 더' : '다시 도전') + '</button>' +
+          '<button class="solid-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
           '<button class="ghost-btn" id="tbPartyBtn" type="button">' + ico('users') + ' 파티 편성</button>' +
-          '<button class="ghost-btn" id="tbBack" type="button">난이도 선택</button>' +
+          '<button class="ghost-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
         '</div>' +
       '</div>';
     q('#tbAgain').addEventListener('click', function () { startBattle(S.diff.key); });

@@ -1089,7 +1089,7 @@
         ? '<p class="bt-over-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 ' + (won ? '획득!' : '참가 보상!') + '</p>'
         : '<p class="bt-over-sub">보상은 이미 지급됐어요.</p>') +
       '<div class="bt-over-actions">' +
-        '<button class="solid-btn" id="pvAgain" type="button">' + ico('sword') + ' 한 판 더</button>' +
+        '<button class="solid-btn" id="pvAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
         '<button class="ghost-btn" id="pvExit" type="button">나가기</button>' +
       '</div>' +
     '</div>';

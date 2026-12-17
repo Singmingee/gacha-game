@@ -691,3 +691,60 @@
   .pkb-stage.is-flash::after, .pkb-stage.is-flash-hard::after { animation: none !important; }
   .pkb-foe-card, .pkb-hero-card { transform: none; }
 }
+
+/* ── ⚔️ 피아 구분 — 적은 붉은빛, 내 파티는 푸른빛 ───────────────────────── */
+.pkb-side {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 9.5px; font-weight: 900; letter-spacing: .02em;
+  padding: 1px 6px; border-radius: 999px; vertical-align: 2px; margin-right: 2px;
+}
+.pkb-side .ni { width: 10px; height: 10px; }
+.pkb-side.foe { color: #ffd0da; background: rgba(255, 80, 110, .26); border: 1px solid rgba(255, 110, 140, .7); }
+.pkb-side.ally { color: #cdeaff; background: rgba(70, 170, 255, .22); border: 1px solid rgba(110, 200, 255, .7); }
+
+.pkb-hud.foe { border-color: rgba(255, 120, 150, .82); box-shadow: 0 10px 22px -14px #000, inset 0 0 0 2px rgba(255, 90, 120, .16); }
+.pkb-hud.ally { border-color: rgba(125, 220, 255, .82); box-shadow: 0 10px 22px -14px #000, inset 0 0 0 2px rgba(90, 190, 255, .16); }
+
+.pkb-zone-tag {
+  position: absolute; top: -2px; pointer-events: none; z-index: 3;
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 9.5px; font-weight: 900; letter-spacing: .06em;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+.pkb-zone-tag .ni { width: 11px; height: 11px; }
+.pkb-zone-tag.foe { right: 0; color: #ffc2cf; background: rgba(30, 8, 16, .78); border: 1px solid rgba(255, 100, 130, .55); }
+.pkb-zone-tag.ally { left: 0; color: #c9e7ff; background: rgba(8, 18, 32, .78); border: 1px solid rgba(110, 200, 255, .55); }
+.pkb-foezone { padding-top: 16px; }
+.pkb-allyzone { padding-top: 16px; }
+.pkb-platform.foe { background: radial-gradient(ellipse at 50% 42%, rgba(255, 130, 160, .5), rgba(200, 50, 90, .26) 58%, transparent 76%); border-color: rgba(255, 140, 170, .45); box-shadow: 0 0 26px -8px rgba(255, 90, 130, .8); }
+
+/* ── 🏆 전투 종료 — 큼직한 승/패 팝업 ───────────────────────────────────── */
+.tb-over { background: rgba(4, 6, 14, .74); }
+.tb-over .bt-over-box {
+  width: min(560px, 94%); max-width: 94%; padding: 24px 22px 22px; border-radius: 24px;
+  border: 2px solid rgba(150, 175, 255, .45);
+  background: linear-gradient(165deg, #151c38, #070a14);
+  box-shadow: 0 26px 64px -22px #000, inset 0 0 0 2px rgba(120, 150, 255, .14);
+}
+.tb-over .bt-over-box.win { border-color: rgba(120, 255, 180, .55); box-shadow: 0 26px 64px -22px #000, 0 0 40px -18px rgba(120, 255, 180, .8); }
+.tb-over .bt-over-box.lose { border-color: rgba(255, 110, 140, .5); box-shadow: 0 26px 64px -22px #000, 0 0 40px -18px rgba(255, 90, 120, .7); }
+.tb-over .bt-over-emoji { font-size: 52px; line-height: 1; display: block; }
+.tb-over .bt-over-box h4 { font-size: clamp(26px, 3vw, 34px); margin: 6px 0 8px; letter-spacing: -.03em; }
+.tb-over .bt-over-box.win h4 { color: #a8ffc8; text-shadow: 0 0 22px rgba(120, 255, 180, .55); }
+.tb-over .bt-over-box.lose h4 { color: #ffb0be; text-shadow: 0 0 22px rgba(255, 90, 120, .45); }
+.tb-over .bt-over-reward { font-size: 16px; }
+.tb-over .bt-over-sub { font-size: 12.5px; line-height: 1.55; }
+.tb-over .adv-reward-list { font-size: 12.5px; text-align: left; }
+.tb-over .adv-epilogue { font-size: 12.5px; }
+.tb-over .bt-over-actions { flex-direction: column; gap: 8px; margin-top: 16px; }
+.tb-over .bt-over-actions > button {
+  width: 100%; min-height: 54px; flex: 0 0 auto;
+  font-size: 17px; font-weight: 900; border-radius: 14px; letter-spacing: -.01em;
+}
+.tb-over .bt-over-actions > button.solid-btn { order: 2; }
+.tb-over .bt-over-actions > button#tbBack,
+.tb-over .bt-over-actions > button#pvExit { order: 1; }
+@media (max-width: 520px) {
+  .tb-over .bt-over-box { padding: 20px 16px 16px; }
+  .tb-over .bt-over-emoji { font-size: 42px; }
+}
