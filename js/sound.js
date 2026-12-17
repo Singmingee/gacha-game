@@ -122,7 +122,7 @@
 
       noiseBuf = makeNoise(2);
     }
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       try { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     }
     unlocked = true;
@@ -130,23 +130,39 @@
     return ctx;
   }
 
-  /* 첫 사용자 제스처에서 잠금 해제 */
+  /** 첫 사용자 제스처에서 잠금 해제 — iOS/iPadOS Safari · PWA(standalone) 대응
+   *  · 제스처 안에서 AudioContext 를 동기 생성하고 resume()
+   *  · 무음 1샘플 버퍼를 재생해 "재생 허용" 상태로 확정
+   * ------------------------------------------------------------------ */
   function unlock() {
     var c = ensure();
     if (!c) return;
+    try { if (c.state === 'suspended' || c.state === 'interrupted') c.resume(); } catch (e) {}
     if (muted) return;
     try {
-      var b = c.createBuffer(1, 1, 22050);
+      var b = c.createBuffer(1, 1, c.sampleRate || 22050);
       var s = c.createBufferSource();
       s.buffer = b;
       s.connect(c.destination);
       s.start(0);
+      if (s.stop) s.stop((c.currentTime || 0) + 0.001);
     } catch (e) {}
     if (BGM.title.want && !BGM.title.inst) titleBgmStart();
     if (BGM.warp.want && !BGM.warp.inst) mainBgmStart();
   }
-  ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
-    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  /* iOS 는 제스처 종류를 가리므로 손가락 시작·끝, 마우스, 키, 클릭을 모두 잡습니다 (capture) */
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
+    try { window.addEventListener(ev, unlock, { capture: true, passive: true }); } catch (e) { window.addEventListener(ev, unlock, true); }
+  });
+  /* 앱이 백그라운드에 있다 돌아오면 iOS 가 컨텍스트를 suspend 시킵니다 — 돌아오자마자 다시 깨웁니다 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (!ctx) return;
+    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
+  });
+  window.addEventListener('focus', function () {
+    if (!ctx) return;
+    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
   });
 
   /* ── 기본 악기 ─────────────────────────────────────────────────────── */
@@ -934,9 +950,15 @@
   function titleBgmStop(fade) { bgmStop('title', fade); }
 
   function play(fn) {
-    if (muted || !unlocked) return;      // 첫 제스처 전에는 조용히 (자동재생 정책)
-    if (!ensure()) return;
-    try { fn(ctx.currentTime); } catch (e) {}
+    if (muted) return;                       // 음소거
+    var c = ensure();                        // 컨텍스트 보장 + suspend/interrupted 면 resume 시도
+    if (!c) return;                          // Web Audio 미지원
+    if (!unlocked) return;                   // 첫 제스처 전 — 자동재생 정책
+    if (c.state !== 'running') {
+      try { c.resume(); } catch (e) {}
+      if (c.state !== 'running') return;     // 아직 잠겨 있으면 소리를 쌓지 않음
+    }
+    try { fn(ctx.currentTime); } catch (e) { if (window.__errors) window.__errors.push('sound:' + (e && e.message)); }
   }
 
   /* ── ⑤ UI 클릭감 ───────────────────────────────────────────────────── */
@@ -1108,6 +1130,54 @@
       [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
         bell(hit + 1.0 + i * 0.27, f, 0.032, 2.4);
         pluck(hit + 1.0 + i * 0.27, f / 2, 0.022, 0.8, { lp: 2600 });
+      });
+    });
+  }
+
+  /* ── ②-c ★5 풀스크린 시네마틱 (별 다섯 개 촤라락) ─────────────────────
+   *  0.0~1.05s  별빛 수렴 — 은은한 패드 · 바람 · 상승 라이저
+   *  1.10~2.40s  별 점등 — 맑은 차임 5연타 (0.24초 간격 · 한 옥타브씩 상승)
+   *  2.60s       초신성 임팩트 — 크래시 · 금관 클라이맥스 · 차임 캐스케이드
+   *  3.3s~       감상 여운 — 반짝이는 아르페지오
+   * ------------------------------------------------------------------ */
+  function revealFive(opts) {
+    opts = opts || {};
+    if (muted || !unlocked) return;
+    if (!ensure()) return;
+    suspenseStop();
+    play(function () {
+      var t = ctx.currentTime + 0.03;
+
+      /* ① 별빛이 중앙 성단으로 빨려 들어오는 바람 + 은은한 패드 */
+      pad(t, opts.partner ? [110, 164.81, 220] : [98, 146.83, 196], 1.25, 0.075, { attack: 0.45, lp: 780, wet: 0.6 });
+      riser(t + 0.02, 1.0, 0.055, 240, 5600);
+      noise({ t: t, dur: 1.05, gain: 0.028, filter: 'highpass', f: 2400, f2: 7600, attack: 0.4, hold: 0.25, release: 0.45, wet: 0.45 });
+
+      /* ② 별 다섯 개 점등 — 맑은 차임 5연타 (1.10s부터 0.24s 간격) */
+      var chime = opts.partner ? [880, 987.77, 1108.73, 1318.51, 1760] : [1046.5, 1174.66, 1318.51, 1567.98, 2093];
+      chime.forEach(function (f, i) {
+        var x = t + 1.10 + i * 0.24;
+        bell(x, f, 0.05, 1.9);
+        bell(x + 0.012, f * 2, 0.02, 1.1, { ratio: 3.01, index: 0.45 });
+        pluck(x, f / 2, 0.028, 0.85, { lp: 3800 });
+        metalPing(x, f * 1.5, 0.015, 0.2);
+      });
+
+      /* ③ 초신성 임팩트 (2.60s) — 다섯 별 동시 폭발 */
+      var hit = t + 2.60;
+      thump(hit, 0.48, 155, 26, 1.25);
+      crash(hit, 0.19, 2.7);
+      brass(hit, [130.81, 196, 261.63, 329.63, 523.25], 2.0, 0.18, { attack: 0.012, hold: 0.4, release: 1.8, lp: 4600, wet: 0.55 });
+      choir(hit, [261.63, 329.63, 392, 523.25], 2.3, 0.05, { attack: 0.28, wet: 0.72 });
+      bell(hit + 0.01, 2093, 0.05, 2.6);
+      [2093, 2637, 3135.96, 4186, 5274].forEach(function (f, i) {
+        bell(hit + 0.05 + i * 0.07, f, 0.042 - i * 0.005, 2.0);
+      });
+
+      /* ④ 감상 여운 — 반짝이는 아르페지오 */
+      [1046.5, 1318.51, 1567.98, 2093, 2637].forEach(function (f, i) {
+        bell(hit + 0.95 + i * 0.24, f, 0.03, 2.2);
+        pluck(hit + 0.95 + i * 0.24, f / 2, 0.02, 0.8, { lp: 3000 });
       });
     });
   }
@@ -1457,7 +1527,8 @@
       suspenseStop: suspenseStop,
       flip: revealFlip,
       card: revealCard,
-      cinematic: revealCinematic
+      cinematic: revealCinematic,
+      five: revealFive
     },
     /* 🌌 도약(뽑기) 화면 BGM — 들릴 듯 말 듯 */
     mainBgm: {

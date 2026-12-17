@@ -2358,6 +2358,15 @@ body.tut-on #btnPull10 { position: relative; z-index: 65; }
 .mail-empty span { font-size: 32px; }
 .mail-empty b { font-size: 13.5px; }
 .mail-empty i { font-style: normal; font-size: 11.5px; color: var(--dim); }
+.mail-err {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 12px 0; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid rgba(255, 120, 120, .45); background: rgba(255, 80, 80, .1);
+  font-size: 11.5px; color: #ffd9d9;
+}
+.mail-err .ni { width: 15px; height: 15px; color: #ff9b9b; flex: 0 0 auto; }
+.mail-err b { font-weight: 700; }
+.mail-err button { margin-left: auto; }
 
 /* ── ✉️ 관리자 우편 보내기 ── */
 .mail-form { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
@@ -5018,3 +5027,417 @@ body.modal-open .layout * {
 .cur-pill.stamina.is-infinite { border-color: rgba(255, 225, 120, .85); }
 .cur-pill.stamina.is-infinite .cp-tx .cp-timer { color: #ffd166; }
 .tb-stamina.is-infinite, .earn-stamina.is-infinite { border-color: rgba(255, 225, 120, .75); }
+
+/* ==========================================================================
+ *  ✨ ★5 전용 풀스크린 시네마틱 (Special Warp · 스페셜 파트너)
+ *  · SSS+ 차원 균열과 완전히 다른 별자리 연출
+ *  · 0.0~1.1s  암전 → 황금·은하수 별빛 궤적이 중앙 성단으로 회전 수렴
+ *  · 1.1~2.6s  별 다섯 개가 왼→오 별자리 궤적으로 하나씩 점등·확대 + 빛줄기 연결 + 초신성 링 응축
+ *  · 2.6~2.8s  다섯 별 동시 폭발 (황금·무지개 프리즘 섬광)
+ *  · 2.8~3.8s  ★★★★★ SPECIAL / PARTNER 배지와 함께 카드 등장
+ *  transform · opacity 중심 (아이패드 60fps)
+ * ========================================================================== */
+.five-cinema {
+  position: fixed; inset: 0; z-index: 131;
+  display: grid; place-items: center;
+  overflow: hidden; isolation: isolate;
+  background: #01010a;
+  animation: fcIn .26s ease-out both;
+}
+.five-cinema[hidden] { display: none; }
+.five-cinema.is-out { animation: fcOut .38s ease-in both; pointer-events: none; }
+@keyframes fcIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fcOut { from { opacity: 1; } to { opacity: 0; } }
+
+.fc-world { position: absolute; inset: 0; overflow: hidden; }
+.fc-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(118% 88% at 50% 42%, #1b1030 0%, #0b0718 42%, #030309 72%, #000 100%);
+}
+.fc-sky::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 42%, transparent 26%, rgba(0, 0, 0, .55) 62%, rgba(0, 0, 0, .92) 100%);
+}
+
+/* 은하수 · 황금 성운 (회전하며 응축) */
+.fc-nebula {
+  position: absolute; left: 50%; top: 42%; width: 150vmax; height: 150vmax;
+  transform: translate(-50%, -50%) scale(.45) rotate(0deg);
+  opacity: 0;
+  background:
+    conic-gradient(from 0deg at 50% 50%,
+      rgba(255, 216, 140, .16) 0deg 22deg,
+      rgba(255, 150, 210, .1) 40deg 70deg,
+      transparent 96deg 150deg,
+      rgba(150, 205, 255, .13) 178deg 216deg,
+      transparent 244deg 300deg,
+      rgba(255, 226, 160, .16) 332deg 360deg);
+  filter: blur(26px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.five-cinema.is-converge .fc-nebula { animation: fcNebulaSpin 1.4s ease-out both; }
+@keyframes fcNebulaSpin {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0deg); }
+  70% { opacity: .95; }
+  100% { opacity: .7; transform: translate(-50%, -50%) scale(.96) rotate(72deg); }
+}
+
+/* 0~1.1s — 별빛 궤적이 화면 밖에서 중앙 성단으로 회전 수렴 */
+.fc-trails { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.fc-trails i {
+  position: absolute; left: 0; top: 0;
+  width: clamp(90px, 22vmax, 270px); height: 2.2px;
+  margin: -1px 0 0 calc(clamp(90px, 22vmax, 270px) * -1);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 236, 180, 0), rgba(255, 232, 170, .85) 58%, rgba(255, 255, 255, .96));
+  box-shadow: 0 0 7px rgba(255, 214, 140, .85);
+  opacity: 0;
+  transform-origin: 100% 50%;
+  transform: rotate(var(--a, 0deg)) translateX(var(--r, 46vmax)) scaleX(.35);
+  animation: fcStreak 1.02s cubic-bezier(.34, .02, .36, 1) var(--d, 0s) both;
+  will-change: transform, opacity;
+}
+@keyframes fcStreak {
+  0% { opacity: 0; transform: rotate(var(--a, 0deg)) translateX(var(--r, 46vmax)) scaleX(.3); }
+  22% { opacity: .95; }
+  72% { opacity: .9; }
+  100% { opacity: 0; transform: rotate(var(--a, 0deg)) translateX(0) scaleX(.12); }
+}
+
+/* 중앙 성단 — 궤적이 모여드는 발광점 */
+.fc-cluster { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.fc-cluster i {
+  position: absolute; left: 50%; top: 50%; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.2);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.fc-cluster .c1 {
+  width: clamp(90px, 19vmax, 230px); height: clamp(90px, 19vmax, 230px);
+  background: radial-gradient(circle, rgba(255, 252, 236, .95), rgba(255, 222, 150, .45) 42%, rgba(255, 180, 220, 0) 72%);
+  animation: fcCluster 1.5s ease-out .18s both;
+}
+.fc-cluster .c2 {
+  width: clamp(180px, 40vmax, 460px); height: clamp(180px, 40vmax, 460px);
+  background: radial-gradient(circle, rgba(255, 226, 168, .28), rgba(190, 160, 255, .14) 46%, transparent 70%);
+  animation: fcCluster 1.7s ease-out .1s both;
+}
+.fc-cluster .c3 {
+  width: clamp(300px, 68vmax, 780px); height: clamp(300px, 68vmax, 780px);
+  background: radial-gradient(circle, rgba(255, 200, 140, .13), rgba(140, 180, 255, .08) 45%, transparent 68%);
+  animation: fcCluster 1.9s ease-out .05s both;
+}
+@keyframes fcCluster {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.18); }
+  55% { opacity: 1; }
+  100% { opacity: .85; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* 초신성 링 — 1.2~2.6s 동안 조여들며 응축 */
+.fc-ring { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.fc-ring i {
+  position: absolute; left: 50%; top: 50%; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(2.4);
+  opacity: 0; will-change: transform, opacity;
+}
+.fc-ring .r1 {
+  width: clamp(210px, 46vmax, 520px); height: clamp(210px, 46vmax, 520px);
+  border: 1.5px solid rgba(255, 236, 190, .85);
+  box-shadow: 0 0 40px rgba(255, 214, 140, .6), inset 0 0 30px rgba(255, 236, 190, .45);
+  animation: fcRingIn 1.5s cubic-bezier(.32, .02, .3, 1) 1.14s both;
+}
+.fc-ring .r2 {
+  width: clamp(150px, 33vmax, 380px); height: clamp(150px, 33vmax, 380px);
+  border: 1px solid rgba(200, 230, 255, .6);
+  animation: fcRingIn 1.35s cubic-bezier(.32, .02, .3, 1) 1.26s both;
+}
+.fc-ring .r3 {
+  width: clamp(300px, 66vmax, 740px); height: clamp(300px, 66vmax, 740px);
+  border: 1px dashed rgba(255, 190, 235, .38);
+  animation: fcRingIn 1.55s cubic-bezier(.32, .02, .3, 1) 1.2s both;
+}
+@keyframes fcRingIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.3) rotate(0deg); }
+  35% { opacity: .95; }
+  100% { opacity: .8; transform: translate(-50%, -50%) scale(.34) rotate(120deg); }
+}
+.five-cinema.is-burst .fc-ring i { opacity: 0; transition: opacity .22s ease; }
+
+/* ── 별자리 — 별 다섯 개가 왼→오로 하나씩 점등 ────────────────────────── */
+.fc-const {
+  position: absolute; left: 50%; top: 32%;
+  width: min(88vw, 800px); height: clamp(118px, 24vh, 240px);
+  transform: translate(-50%, -50%) scale(.97);
+  opacity: 0;
+  transition: opacity .6s ease, transform .95s cubic-bezier(.2, .9, .25, 1);
+  will-change: transform, opacity;
+}
+.five-cinema.is-const .fc-const { opacity: 1; }
+.five-cinema.is-burst .fc-const { transform: translate(-50%, -50%) scale(1.09); }
+.five-cinema.is-card .fc-const { opacity: .2; transform: translate(-50%, -50%) scale(.74) translateY(-7%); }
+.fc-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fc-link {
+  stroke: rgba(255, 238, 196, .95);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 5px rgba(255, 214, 140, .95));
+}
+.five-cinema.is-const .fc-link { animation: fcLinkDraw .34s ease-out both; }
+.five-cinema.is-const .fc-link:nth-child(1) { animation-delay: .30s; }
+.five-cinema.is-const .fc-link:nth-child(2) { animation-delay: .56s; }
+.five-cinema.is-const .fc-link:nth-child(3) { animation-delay: .82s; }
+.five-cinema.is-const .fc-link:nth-child(4) { animation-delay: 1.06s; }
+@keyframes fcLinkDraw { from { stroke-dashoffset: 1; opacity: .2; } to { stroke-dashoffset: 0; opacity: 1; } }
+
+.fc-star {
+  position: absolute; width: clamp(34px, 8vw, 82px); aspect-ratio: 1;
+  margin: calc(clamp(34px, 8vw, 82px) * -.5) 0 0 calc(clamp(34px, 8vw, 82px) * -.5);
+  display: grid; place-items: center;
+  opacity: 0; transform: scale(.2);
+  will-change: transform, opacity;
+}
+.fc-star b {
+  position: relative; z-index: 2; display: block; line-height: 1;
+  font-size: clamp(30px, 7vw, 72px);
+  color: #fffdf4;
+  text-shadow:
+    0 0 10px rgba(255, 246, 214, .95),
+    0 0 26px rgba(255, 208, 120, .9),
+    0 0 54px hsla(var(--h, 44), 98%, 68%, .8),
+    0 0 92px hsla(var(--h, 44), 98%, 62%, .55);
+}
+/* 별 뒤 점등 링 */
+.fc-star i {
+  position: absolute; inset: -26%; border-radius: 50%;
+  border: 1.5px solid hsla(var(--h, 44), 98%, 76%, .9);
+  box-shadow: 0 0 18px hsla(var(--h, 44), 98%, 70%, .75), inset 0 0 16px hsla(var(--h, 44), 98%, 70%, .6);
+  opacity: 0; transform: scale(.4);
+  will-change: transform, opacity;
+}
+.five-cinema.is-const .fc-star {
+  animation: fcStarOn .48s cubic-bezier(.16, 1.32, .4, 1) both;
+  animation-delay: calc(var(--i, 0) * .24s);
+}
+.five-cinema.is-const .fc-star i { animation: fcStarRing .62s ease-out both; animation-delay: calc(var(--i, 0) * .24s); }
+@keyframes fcStarOn {
+  0% { opacity: 0; transform: scale(.22) rotate(-16deg); }
+  42% { opacity: 1; transform: scale(1.36) rotate(5deg); }
+  72% { transform: scale(.93) rotate(0deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes fcStarRing {
+  0% { opacity: 0; transform: scale(.3); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+/* 2.6s — 다섯 별이 동시에 프리즘 섬광으로 터짐 */
+.five-cinema.is-burst .fc-star {
+  animation: fcStarBurst .54s cubic-bezier(.2, .9, .3, 1) both;
+  animation-delay: 0s;
+}
+@keyframes fcStarBurst {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  34% { opacity: 1; transform: scale(1.62); filter: brightness(2.6) saturate(1.4); }
+  100% { opacity: 1; transform: scale(1.06); filter: brightness(1.25); }
+}
+.five-cinema.is-burst .fc-star b {
+  text-shadow:
+    0 0 14px rgba(255, 255, 255, 1),
+    0 0 34px rgba(255, 226, 150, 1),
+    0 0 78px hsla(var(--h, 44), 100%, 70%, .95),
+    0 0 140px hsla(calc(var(--h, 44) + 70), 100%, 70%, .7);
+}
+
+/* 무지개 프리즘 섬광 + 화이트 플래시 */
+.fc-prism {
+  position: absolute; left: 50%; top: 42%; width: 170vmax; height: 170vmax;
+  transform: translate(-50%, -50%) scale(.3) rotate(0deg);
+  opacity: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    rgba(255, 246, 214, .55) 0deg 6deg, transparent 6deg 34deg,
+    rgba(190, 235, 255, .42) 34deg 40deg, transparent 40deg 74deg,
+    rgba(255, 176, 226, .44) 74deg 80deg, transparent 80deg 118deg,
+    rgba(196, 255, 214, .4) 118deg 124deg, transparent 124deg 158deg,
+    rgba(255, 226, 150, .5) 158deg 164deg, transparent 164deg 208deg,
+    rgba(180, 205, 255, .4) 208deg 214deg, transparent 214deg 258deg,
+    rgba(255, 210, 170, .45) 258deg 264deg, transparent 264deg 304deg,
+    rgba(230, 190, 255, .42) 304deg 310deg, transparent 310deg 360deg);
+  filter: blur(8px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.five-cinema.is-burst .fc-prism { animation: fcPrism 1.15s cubic-bezier(.16, .9, .3, 1) both; }
+@keyframes fcPrism {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.28) rotate(0deg); }
+  22% { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1) rotate(46deg); }
+}
+.fc-flash {
+  position: absolute; inset: 0; opacity: 0;
+  background:
+    radial-gradient(circle at 50% 42%, #fff 0%, rgba(255, 246, 214, .92) 18%, rgba(255, 214, 140, .55) 40%, rgba(255, 170, 220, .18) 62%, transparent 78%);
+  mix-blend-mode: screen;
+  will-change: opacity;
+}
+.five-cinema.is-burst .fc-flash { animation: fcFlash .62s ease-out both; }
+@keyframes fcFlash {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  46% { opacity: .55; }
+  100% { opacity: 0; }
+}
+
+/* ── 카드 무대 ───────────────────────────────────────────────────────── */
+.fc-stage {
+  position: relative; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 11px;
+  padding: 20px 16px; text-align: center;
+  opacity: 0; transform: translateY(22px) scale(.95);
+  will-change: transform, opacity;
+}
+.five-cinema.is-card .fc-stage { animation: fcStageIn .84s cubic-bezier(.2, .9, .25, 1) both; }
+@keyframes fcStageIn { to { opacity: 1; transform: none; } }
+
+.fc-kicker {
+  font-family: var(--font-disp); font-size: clamp(8.5px, 1.1vw, 11px);
+  letter-spacing: .58em; text-indent: .58em; color: rgba(255, 232, 180, .8);
+  opacity: 0;
+}
+.five-cinema.is-card .fc-kicker { animation: fcFadeUp .6s ease-out .1s both; }
+@keyframes fcFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.fc-badge {
+  display: inline-flex; align-items: center; gap: clamp(6px, 1vw, 12px);
+  padding: 7px 20px; border-radius: 999px;
+  border: 1px solid rgba(255, 236, 178, .62);
+  background: linear-gradient(120deg, rgba(58, 32, 8, .72), rgba(88, 44, 96, .58) 52%, rgba(24, 18, 46, .74));
+  box-shadow: 0 0 34px -4px rgba(255, 200, 110, .55), inset 0 1px 0 rgba(255, 255, 255, .28);
+  opacity: 0; transform: scale(.86);
+}
+.five-cinema.is-card .fc-badge { animation: fcBadgeIn .72s cubic-bezier(.16, 1.3, .4, 1) .06s both; }
+@keyframes fcBadgeIn { 0% { opacity: 0; transform: scale(.82); } 100% { opacity: 1; transform: none; } }
+.fc-badge .fc-b5 {
+  font-family: var(--font-disp); font-size: clamp(12px, 1.9vw, 19px); letter-spacing: .08em;
+  background: linear-gradient(96deg, #fff6d8, #ffd166 34%, #fff 52%, #ff9fe0 68%, #a8e6ff 84%, #fff6d8);
+  background-size: 280% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255, 214, 140, .9));
+  animation: fcShine 3.4s linear infinite;
+}
+.fc-badge b {
+  font-family: var(--font-disp); font-weight: 800;
+  font-size: clamp(11px, 1.7vw, 16px); letter-spacing: .28em; text-indent: .28em;
+  color: #fff8e6; text-shadow: 0 0 16px rgba(255, 214, 140, .85);
+}
+.fc-badge .fc-new, .fc-badge .fc-pick {
+  font-style: normal; font-size: 9.5px; font-weight: 900; letter-spacing: .08em;
+  padding: 2px 8px; border-radius: 999px; color: #2b1700;
+  background: linear-gradient(135deg, #ffe37a, #ffb347);
+}
+.fc-badge .fc-pick { background: linear-gradient(135deg, #a8e6ff, #b28dff); color: #17102b; }
+@keyframes fcShine { 0% { background-position: 0% 50%; } 100% { background-position: 280% 50%; } }
+
+.fc-cardwrap {
+  position: relative; width: clamp(148px, min(62vw, 43vh), 286px); aspect-ratio: 3 / 4;
+  perspective: 1400px;
+}
+.five-cinema.is-card .fc-cardwrap { animation: fcFloat 6.2s ease-in-out 1.6s infinite; }
+@keyframes fcFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.fc-cardwrap::before {
+  content: ''; position: absolute; inset: -28%; border-radius: 50%; z-index: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 232, 168, .52), rgba(255, 170, 220, .22) 42%, transparent 70%);
+  filter: blur(16px); animation: auraBreath 3.6s ease-in-out infinite;
+}
+.fc-cardwrap::after {
+  content: ''; position: absolute; inset: -14%; border-radius: 50%; z-index: 0; pointer-events: none;
+  background: conic-gradient(from 0deg,
+    rgba(255, 246, 214, .95), rgba(168, 230, 255, .55), rgba(255, 176, 226, .62), rgba(196, 255, 214, .5), rgba(255, 246, 214, .95));
+  -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
+  mask: radial-gradient(circle, transparent 63%, #000 65%, #000 71%, transparent 73%);
+  animation: prismSpin 8s linear infinite; opacity: .34; filter: blur(2.2px);
+}
+.fc-card { position: relative; z-index: 1; height: 100%; border-radius: 16px; }
+.five-cinema.is-card .fc-card { animation: fcCardIn 1.05s cubic-bezier(.16, .9, .24, 1) both; }
+@keyframes fcCardIn {
+  0% { opacity: 0; transform: translateY(34px) scale(.78) rotateX(12deg); filter: brightness(1.8) blur(8px); }
+  56% { opacity: 1; filter: brightness(1.12) blur(0); }
+  100% { opacity: 1; transform: none; filter: brightness(1); }
+}
+.fc-card .card {
+  height: 100%; border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(255, 246, 214, .66), 0 0 44px -6px rgba(255, 214, 130, .92), 0 0 100px -12px rgba(255, 170, 220, .7);
+}
+.fc-name {
+  font-size: clamp(16px, 2.2vw, 23px); font-weight: 900; letter-spacing: -.01em;
+  color: #fff8e8; text-shadow: 0 0 26px rgba(255, 214, 140, .72);
+  opacity: 0;
+}
+.fc-name .fc-tag {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 900; letter-spacing: .1em; vertical-align: 3px;
+  color: #2b1700; background: linear-gradient(135deg, #ffe37a, #ffb347);
+}
+.fc-skill { font-size: clamp(10.5px, 1.3vw, 12.5px); font-weight: 700; color: rgba(255, 233, 192, .92); opacity: 0; }
+.five-cinema.is-card .fc-name { animation: fcFadeUp .6s ease-out .26s both; }
+.five-cinema.is-card .fc-skill { animation: fcFadeUp .6s ease-out .38s both; }
+.fc-go {
+  margin-top: 4px; padding: 12px 30px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 240, 190, .78); color: #2b1a00; font-weight: 900; font-size: 13px;
+  background: linear-gradient(135deg, #fff1c4, #ffd166 46%, #ffb347);
+  box-shadow: 0 14px 40px -14px rgba(255, 190, 90, .95), inset 0 1px 0 rgba(255, 255, 255, .8);
+  opacity: 0; transform: translateY(10px);
+  transition: opacity .36s ease, transform .36s cubic-bezier(.2, 1.2, .4, 1), box-shadow .2s;
+}
+.five-cinema.is-ready .fc-go { opacity: 1; transform: none; }
+.fc-go:hover { box-shadow: 0 16px 46px -12px rgba(255, 210, 120, 1), inset 0 1px 0 rgba(255, 255, 255, .9); }
+.fc-skip {
+  position: absolute; right: clamp(12px, 2.6vw, 26px);
+  top: calc(clamp(12px, 2.6vw, 24px) + env(safe-area-inset-top, 0px)); z-index: 8;
+  padding: 9px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 240, 190, .32); background: rgba(8, 5, 16, .76);
+  font-family: var(--font-disp); font-size: 11px; letter-spacing: .16em; color: rgba(255, 240, 214, .88);
+  opacity: 0; transition: opacity .3s ease .1s;
+}
+.five-cinema.is-converge .fc-skip { opacity: 1; }
+.fc-skip:hover { background: rgba(255, 255, 255, .14); }
+
+@media (max-width: 640px) {
+  .fc-star { width: clamp(30px, 12vw, 54px); margin: calc(clamp(30px, 12vw, 54px) * -.5) 0 0 calc(clamp(30px, 12vw, 54px) * -.5); }
+  .fc-star b { font-size: clamp(26px, 10vw, 44px); }
+  .fc-stage { gap: 9px; padding: 14px 12px 22px; }
+  .fc-kicker { letter-spacing: .4em; text-indent: .4em; }
+  .fc-badge { padding: 6px 14px; gap: 6px; }
+  .fc-go { padding: 11px 22px; font-size: 12.5px; }
+  .fc-skip { font-size: 10px; padding: 8px 13px; }
+}
+@media (max-height: 600px) {
+  .fc-kicker, .fc-skill { display: none; }
+  .fc-stage { gap: 6px; }
+  .fc-cardwrap { width: clamp(132px, min(50vw, 48vh), 250px); }
+  .fc-const { top: 26%; height: clamp(96px, 20vh, 150px); }
+  .fc-badge { padding: 5px 12px; }
+  .fc-badge .fc-b5 { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-trails, .fc-prism, .fc-nebula { display: none; }
+  .five-cinema.is-converge .fc-nebula { animation: none; }
+  .five-cinema.is-const .fc-star,
+  .five-cinema.is-const .fc-star i,
+  .five-cinema.is-const .fc-link,
+  .five-cinema.is-burst .fc-star,
+  .five-cinema.is-burst .fc-flash,
+  .five-cinema.is-card .fc-stage,
+  .five-cinema.is-card .fc-card,
+  .five-cinema.is-card .fc-badge,
+  .five-cinema.is-card .fc-kicker,
+  .five-cinema.is-card .fc-name,
+  .five-cinema.is-card .fc-skill { animation-duration: .01s !important; animation-delay: 0s !important; }
+  .five-cinema.is-card .fc-cardwrap { animation: none; }
+}

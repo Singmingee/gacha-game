@@ -17,16 +17,18 @@
   function enc(s) { return encodeURIComponent(s); }
   function url(path) { return BASE + path + '.json'; }
 
-  /** 공통 요청 — 큰 이미지(100~200KB base64) 저장도 끊기지 않도록 쓰기는 30초, 읽기는 20초 타임아웃(AbortController) */
-  function request(path, opts) {
+  /** 공통 요청 — 큰 이미지(100~200KB base64) 저장도 끊기지 않도록 쓰기는 15초, 읽기는 9초 타임아웃(AbortController)
+   *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게 */
+  function request(path, opts, retry) {
     opts = opts || {};
     opts.cache = 'no-store';
     var ctl = null;
     try { if (typeof AbortController !== 'undefined') ctl = new AbortController(); } catch (e) { ctl = null; }
     if (ctl) opts.signal = ctl.signal;
     var isWrite = opts.method && opts.method !== 'GET';
-    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, isWrite ? 30000 : 20000);
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, isWrite ? 15000 : 9000);
     var done = function () { clearTimeout(timer); };
+    var timedOut = false;
     return fetch(url(path), opts).then(function (r) {
       done();
       if (!r.ok) {
@@ -40,8 +42,18 @@
       });
     }, function (err) {
       done();
-      if (err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || '')))) {
-        throw new Error('시간 초과 — 서버 응답이 없습니다 (이미지 용량 ' + Math.round((opts && opts.body ? String(opts.body).length : 0) / 1024) + 'KB). 잠시 후 다시 시도해 주세요');
+      var aborted = err && (err.name === 'AbortError' || /aborted/i.test(String(err.message || '')));
+      if (aborted) timedOut = true;
+      /* 읽기 실패는 한 번만 다시 시도 (총 2회) */
+      if (!isWrite && !retry) {
+        return new Promise(function (res) { setTimeout(res, 400); }).then(function () {
+          var o = {};
+          Object.keys(opts).forEach(function (k) { if (k !== 'signal') o[k] = opts[k]; });
+          return request(path, o, true);
+        });
+      }
+      if (timedOut) {
+        throw new Error('시간 초과 — 서버 응답이 없습니다' + (isWrite && String(opts.body || '').length > 2000 ? ' (전송량 ' + Math.round(String(opts.body).length / 1024) + 'KB)' : '') + '. 잠시 후 다시 시도해 주세요');
       }
       throw err || new Error('network');
     });

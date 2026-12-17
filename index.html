@@ -9,19 +9,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=164" />
-<link rel="stylesheet" href="css/icons.css?v=164" />
-<link rel="stylesheet" href="css/adventure.css?v=164" />
-<link rel="stylesheet" href="css/admin.css?v=164" />
-<link rel="stylesheet" href="css/battle2.css?v=164" />
-<link rel="stylesheet" href="css/battlefield.css?v=164" />
-<link rel="stylesheet" href="css/standalone.css?v=164" />
-<link rel="stylesheet" href="css/home.css?v=164" />
-  <link rel="stylesheet" href="css/special.css?v=164" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=164" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=164" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=164" />
-<link rel="manifest" href="manifest.webmanifest?v=164" />
+<link rel="stylesheet" href="css/style.css?v=165" />
+<link rel="stylesheet" href="css/icons.css?v=165" />
+<link rel="stylesheet" href="css/adventure.css?v=165" />
+<link rel="stylesheet" href="css/admin.css?v=165" />
+<link rel="stylesheet" href="css/battle2.css?v=165" />
+<link rel="stylesheet" href="css/battlefield.css?v=165" />
+<link rel="stylesheet" href="css/standalone.css?v=165" />
+<link rel="stylesheet" href="css/home.css?v=165" />
+  <link rel="stylesheet" href="css/special.css?v=165" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=165" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=165" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=165" />
+<link rel="manifest" href="manifest.webmanifest?v=165" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -634,6 +634,41 @@
   <button class="sc-skip" id="scSkip" type="button">SKIP ▶▶</button>
 </div>
 
+<!-- ============================ ✨ ★5 전용 풀스크린 시네마틱 ============================ -->
+<div class="five-cinema" id="fiveCinema" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="★5 획득 연출">
+  <div class="fc-world" aria-hidden="true">
+    <div class="fc-sky"></div>
+    <div class="fc-nebula"></div>
+    <div class="fc-trails" id="fcTrails"></div>
+    <div class="fc-cluster"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
+    <div class="fc-ring"><i class="r1"></i><i class="r2"></i><i class="r3"></i></div>
+    <div class="fc-const" id="fcConst">
+      <svg class="fc-links" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+        <line class="fc-link" x1="8" y1="26" x2="28" y2="10" pathLength="1"></line>
+        <line class="fc-link" x1="28" y1="10" x2="50" y2="22" pathLength="1"></line>
+        <line class="fc-link" x1="50" y1="22" x2="72" y2="8" pathLength="1"></line>
+        <line class="fc-link" x1="72" y1="8" x2="92" y2="24" pathLength="1"></line>
+      </svg>
+      <span class="fc-star" style="--i:0;--h:44;left:8%;top:26%"><i></i><b>★</b></span>
+      <span class="fc-star" style="--i:1;--h:22;left:28%;top:10%"><i></i><b>★</b></span>
+      <span class="fc-star" style="--i:2;--h:318;left:50%;top:22%"><i></i><b>★</b></span>
+      <span class="fc-star" style="--i:3;--h:186;left:72%;top:8%"><i></i><b>★</b></span>
+      <span class="fc-star" style="--i:4;--h:352;left:92%;top:24%"><i></i><b>★</b></span>
+    </div>
+    <div class="fc-prism"></div>
+    <div class="fc-flash"></div>
+  </div>
+  <div class="fc-stage">
+    <p class="fc-kicker" id="fcKicker">SPECIAL WARP</p>
+    <p class="fc-badge" id="fcBadge"><span class="fc-b5">★★★★★</span><b>SPECIAL</b></p>
+    <div class="fc-cardwrap"><div class="fc-card" id="fcCard"></div></div>
+    <p class="fc-name" id="fcName"></p>
+    <p class="fc-skill" id="fcSkill"></p>
+    <button class="fc-go" id="fcGo" type="button">✦ 감상 완료 · 계속</button>
+  </div>
+  <button class="fc-skip" id="fcSkip" type="button">SKIP ▶▶</button>
+</div>
+
 <!-- ============================ 모달 ============================ -->
 <div class="modal-root" id="modalRoot" hidden>
   <div class="modal-scrim" data-close="1"></div>
@@ -648,19 +683,19 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/icons.js?v=164"></script>
-<script src="data/pool.js?v=164"></script>
-<script src="data/skills.js?v=164"></script>
-<script src="js/gacha.js?v=164"></script>
-  <script src="js/special.js?v=164"></script>
-<script src="js/fb.js?v=164"></script>
-<script src="js/app.js?v=164"></script>
-<script src="js/party.js?v=164"></script>
-<script src="js/roulette.js?v=164"></script>
-<script src="js/battlefx.js?v=164"></script>
-<script src="js/btteam.js?v=164"></script>
-<script src="js/pvp.js?v=164"></script>
-<script src="js/adventure.js?v=164"></script>
-<script src="js/sound.js?v=164"></script>
+<script src="js/icons.js?v=165"></script>
+<script src="data/pool.js?v=165"></script>
+<script src="data/skills.js?v=165"></script>
+<script src="js/gacha.js?v=165"></script>
+  <script src="js/special.js?v=165"></script>
+<script src="js/fb.js?v=165"></script>
+<script src="js/app.js?v=165"></script>
+<script src="js/party.js?v=165"></script>
+<script src="js/roulette.js?v=165"></script>
+<script src="js/battlefx.js?v=165"></script>
+<script src="js/btteam.js?v=165"></script>
+<script src="js/pvp.js?v=165"></script>
+<script src="js/adventure.js?v=165"></script>
+<script src="js/sound.js?v=165"></script>
 </body>
 </html>

@@ -2101,8 +2101,8 @@
   function showResults(results, opts) {
     if (!results || !results.length) return;
     opts = opts || {};
-    var cinemaEl0 = $('#ssspCinema');
-    if (cinemaNow || (cinemaEl0 && !cinemaEl0.hidden)) closeSsspCinema({ hard: true });
+    var cinemaEl0 = $('#ssspCinema'), cinemaEl1 = $('#fiveCinema');
+    if (cinemaNow || (cinemaEl0 && !cinemaEl0.hidden) || (cinemaEl1 && !cinemaEl1.hidden)) closeSsspCinema({ hard: true });
     clearRevealTimers();
     var n = results.length;
     lastPullCount = n >= 10 ? 10 : 1;
@@ -2249,7 +2249,7 @@
     if (wrap.classList.contains('flip') || wrap.classList.contains('is-locked')) return;
     var r = rs.results[+wrap.dataset.i];
     if (!r) return;
-    if (isTopG(r.grade)) { openSsspCinema(r, wrap); return; }
+    if (isTopG(r.grade)) { openTopCinema(r, wrap); return; }
     markCardOpen(wrap, false);
   }
 
@@ -2434,17 +2434,27 @@
     while (cinemaQueue.length) {
       var i = cinemaQueue.shift();
       var w = cardByIndex(i);
-      if (w && !w.classList.contains('flip')) { openSsspCinema(revealState.results[i], w); return; }
+      if (w && !w.classList.contains('flip')) { openTopCinema(revealState.results[i], w); return; }
     }
     if (revealState.summaryAfterCinema) revealAllNow(true);
     else updateRevealUI();
+  }
+
+  /* ── 최고 등급 풀스크린 시네마틱 분기 ──────────────────────────────────
+   *  ★5 (Special Warp · 스페셜 파트너) → 별자리 연출 openFiveCinema
+   *  SSS+ (일반 · 상시 · 파트너)          → 차원 균열 연출 openSsspCinema
+   * --------------------------------------------------------------------- */
+  function openTopCinema(r, wrap) {
+    if (!r) return;
+    if (String(r.grade) === '★5') { openFiveCinema(r, wrap); return; }
+    openSsspCinema(r, wrap);
   }
 
   /* ── SSS+ 풀스크린 시네마틱 ──────────────────────────────────────────── */
   function openSsspCinema(r, wrap) {
     var box = $('#ssspCinema');
     if (!box || !r || cinemaNow) return;
-    cinemaNow = { r: r, wrap: wrap };
+    cinemaNow = { r: r, wrap: wrap, kind: 'sssp' };
     $('#results').classList.add('is-cinema');
 
     var cardHost = $('#scCard');
@@ -2515,6 +2525,116 @@
     }, reduce ? 760 : 4150));
   }
 
+  /* ── ✨ ★5 풀스크린 시네마틱 (Special Warp · 스페셜 파트너 전용) ────────
+   *  SSS+ 차원 균열 연출과 완전히 다른 별자리 연출 — 약 3.8초
+   *   0.0 ~ 1.1s  암전 → 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전 수렴
+   *   1.1 ~ 2.6s  별 다섯 개가 왼→오 별자리 궤적으로 하나씩 점등·확대 +
+   *                별자리 빛줄기 연결 + 중앙 초신성 링 응축
+   *   2.6 ~ 2.8s  다섯 별이 동시에 황금 · 무지개 프리즘 섬광으로 폭발
+   *   2.8 ~ 3.8s  ★★★★★ SPECIAL / PARTNER 배지와 함께 카드 등장
+   *  · transform / opacity 중심이라 아이패드에서도 60fps
+   *  · SKIP 은 처음부터, 감상 완료는 3.7초부터
+   * -------------------------------------------------------------------- */
+  function openFiveCinema(r, wrap) {
+    var box = $('#fiveCinema');
+    if (!box || !r || cinemaNow) return;
+    cinemaNow = { r: r, wrap: wrap, kind: 'five' };
+    var resultsEl = $('#results');
+    if (resultsEl) resultsEl.classList.add('is-cinema');
+
+    var partner = !!(r.card && r.card.__supporter) || r.banner === 'specialpartner' || r.kind === 'partner';
+
+    var cardHost = $('#fcCard');
+    if (cardHost) {
+      cardHost.innerHTML = '';
+      cardHost.appendChild(buildCard(r.card, { showNew: r.isNew, count: (state.owned[r.cardId] || 0) }));
+    }
+
+    var nameEl = $('#fcName');
+    if (nameEl) {
+      nameEl.innerHTML = '';
+      nameEl.appendChild(document.createTextNode(r.name || ''));
+      if (r.isNew) {
+        var nt = document.createElement('span');
+        nt.className = 'fc-tag'; nt.textContent = 'NEW';
+        nameEl.appendChild(nt);
+      }
+      if (r.featured) {
+        var ft = document.createElement('span');
+        ft.className = 'fc-tag'; ft.textContent = '픽업';
+        nameEl.appendChild(ft);
+      }
+    }
+
+    var sk = (r.card && r.card.__supporter) ? null : skillOf(r.card, enhLevel(r.cardId));
+    var skillEl = $('#fcSkill');
+    if (skillEl) {
+      skillEl.innerHTML = (r.card && r.card.__supporter)
+        ? (ico('warp') + ' ' + esc(r.card.effect || '파트너 전용 효과'))
+        : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
+    }
+
+    var kickerEl = $('#fcKicker');
+    if (kickerEl) {
+      kickerEl.textContent = (partner ? 'SPECIAL PARTNER WARP' : 'SPECIAL WARP') +
+        (r.guaranteed ? ' · GUARANTEED' : (r.featured ? ' · PICK-UP' : ''));
+    }
+    var badgeEl = $('#fcBadge');
+    if (badgeEl) {
+      badgeEl.innerHTML = '<span class="fc-b5">★★★★★</span><b>' + (partner ? 'PARTNER' : 'SPECIAL') + '</b>' +
+        (r.guaranteed ? '<i class="fc-new">확천</i>' : '');
+    }
+
+    box.hidden = false;
+    box.setAttribute('aria-hidden', 'false');
+    box.classList.remove('is-out', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready');
+    void box.offsetWidth;
+    box.classList.add('is-converge');
+    wrap.classList.add('is-locked');
+    buildFiveTrails();
+
+    if (window.Sound) {
+      if (window.Sound.ambience) window.Sound.ambience.stop(0.45);
+      if (window.Sound.reveal && window.Sound.reveal.five) window.Sound.reveal.five({ partner: partner });
+    }
+
+    var reduce = reducedMotion();
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow || cinemaNow.kind !== 'five') return;
+      box.classList.add('is-const');
+    }, reduce ? 120 : 1080));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow || cinemaNow.kind !== 'five') return;
+      box.classList.add('is-burst');
+    }, reduce ? 320 : 2600));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow || cinemaNow.kind !== 'five') return;
+      box.classList.add('is-card');
+    }, reduce ? 440 : 2820));
+    revealTimers.push(setTimeout(function () {
+      if (!cinemaNow || cinemaNow.kind !== 'five') return;
+      box.classList.add('is-ready');
+      var go = $('#fcGo');
+      if (go) { try { go.focus({ preventScroll: true }); } catch (e) {} }
+    }, reduce ? 760 : 3720));
+  }
+
+  /** 별빛 궤적 생성 — 매번 다른 각도/거리로 중앙 성단에 빨려 듭니다 */
+  function buildFiveTrails() {
+    var host = $('#fcTrails');
+    if (!host) return;
+    if (reducedMotion()) { host.innerHTML = ''; return; }
+    var n = (window.innerWidth && window.innerWidth < 720) ? 20 : 30;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      var a = (360 / n) * i + (Math.random() * 16 - 8);
+      var d = (Math.random() * 0.28).toFixed(2);
+      var rr = (34 + Math.random() * 24).toFixed(0);
+      html += '<i style="--a:' + a.toFixed(1) + 'deg;--d:' + d + 's;--r:' + rr + 'vmax"></i>';
+    }
+    host.innerHTML = html;
+  }
+
   /**
    * 시네마틱 닫기.
    *  opts.skipRest : 남은 SSS+ 연출까지 건너뛰고 바로 요약으로
@@ -2525,15 +2645,26 @@
     if (!cinemaNow) return;
     var c = cinemaNow;
     cinemaNow = null;
+    var isFive = (c.kind === 'five');
     if (opts.skipRest) cinemaQueue = [];
-    var box = $('#ssspCinema');
+    var box = $(isFive ? '#fiveCinema' : '#ssspCinema');
+    if (!box) return;
 
     var finish = function () {
-      stopSsspFx();
-      box.hidden = true;
-      box.setAttribute('aria-hidden', 'true');
-      box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-flash', 'is-card', 'is-ready');
-      $('#results').classList.remove('is-cinema');
+      if (isFive) {
+        box.hidden = true;
+        box.setAttribute('aria-hidden', 'true');
+        box.classList.remove('is-out', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready');
+        var tr = $('#fcTrails'); if (tr) tr.innerHTML = '';
+        var fcc = $('#fcCard'); if (fcc) fcc.innerHTML = '';
+      } else {
+        stopSsspFx();
+        box.hidden = true;
+        box.setAttribute('aria-hidden', 'true');
+        box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-flash', 'is-card', 'is-ready');
+      }
+      var resEl = $('#results');
+      if (resEl) resEl.classList.remove('is-cinema');
       c.wrap.classList.remove('is-locked');
       if (opts.hard || !revealState) return;
       markCardOpen(c.wrap, true);
@@ -2548,7 +2679,7 @@
     };
 
     if (opts.hard) { finish(); return; }
-    stopSsspFx();
+    if (!isFive) stopSsspFx();
     box.classList.add('is-out');
     box.classList.remove('is-ready');
     if (window.Sound) window.Sound.ui('open');
@@ -2755,6 +2886,15 @@
 
   function closeResults() {
     if (cinemaNow) closeSsspCinema({ hard: true });
+    /* 혹시 남아 있을 수 있는 두 시네마틱 오버레이 정리 (★5 · SSS+) */
+    ['#ssspCinema', '#fiveCinema'].forEach(function (sel) {
+      var el = $(sel);
+      if (el && !el.hidden) {
+        el.hidden = true;
+        el.setAttribute('aria-hidden', 'true');
+        el.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-flash', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready');
+      }
+    });
     cinemaQueue = [];
     if (window.Sound) {
       window.Sound.summon.stop(0.5);
@@ -8638,10 +8778,20 @@
     if (!code) return Promise.reject('충전 코드를 입력해 주세요.');
     if (code.length < 4 || code.length > 32) return Promise.reject('코드 형식이 올바르지 않아요.');
     /* 🎟️ 쿠폰은 예외 없이 1인 1회 — 내 계정 기록(state.redeemedCodes)에서 먼저 차단 */
-    if (state.redeemedCodes && state.redeemedCodes[code]) {
+    if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object') state.redeemedCodes = {};
+    if (state.redeemedCodes[code]) {
       return Promise.reject(ico('warn') + ' 이미 사용한 쿠폰입니다. 쿠폰은 계정당 1회만 사용할 수 있어요.');
     }
-    return FB.loadCode(code).then(function (rec) {
+    /* 느린 회선 한 번 끊김으로 "코드를 찾을 수 없어요"가 뜨지 않도록 한 번 더 시도 */
+    var loadTrying = function (left) {
+      return FB.loadCode(code).catch(function (e) {
+        if (left > 0) {
+          return new Promise(function (res) { setTimeout(res, 700); }).then(function () { return loadTrying(left - 1); });
+        }
+        throw e;
+      });
+    };
+    return loadTrying(1).then(function (rec) {
       return rec;
     }, function () {
       return { __err: true };
@@ -8836,6 +8986,10 @@
       btn.disabled = true;
       var code = genCodeStr();
       var tries = 0;
+      var reset = function (t) {
+        btn.disabled = false;
+        msg.textContent = t;
+      };
       (function create() {
         FB.loadCode(code).then(function (existing) {
           if (existing && tries < 3) { tries++; code = genCodeStr(); return create(); }
@@ -8848,9 +9002,17 @@
             return loadCodes(true).then(function () {
               toast('충전 코드를 만들었어요: ' + code, 'gold');
               refreshModal();
+            }, function () {
+              /* 저장은 됐지만 목록 재조회만 실패 — 생성 결과는 보여 준다 */
+              codesCache = null;
+              toast('충전 코드를 만들었어요: ' + code + ' (목록은 새로고침해 주세요)', 'gold');
+              refreshModal();
             });
+          }, function (e) {
+            reset('코드를 서버에 저장하지 못했어요 — ' + (e && e.message ? e.message : '네트워크 오류') + ' · 잠시 후 다시 시도해 주세요.');
           });
-        }, function () { btn.disabled = false; msg.textContent = '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'; });
+        }, function () { reset('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'); })
+        .then(null, function (e) { reset('코드 생성 중 오류: ' + (e && e.message ? e.message : e)); });
       })();
     });
     $$('[data-copycode]', body).forEach(function (b) {
@@ -8894,7 +9056,24 @@
    *  · 유저 상태: state.readMails[id] · state.claimedMails[id] · state.seenMailNotifs[id]
    * ================================================================== */
   var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'specialTickets', 'gems', 'stamina'];
-  var MAIL_ICON = { tickets: ico('ticket'), stdTickets: ico('galaxy'), suppTickets: SUPP_ICON, specialTickets: SPEC_TICKET_ICON, gems: '<i class="jade" aria-hidden="true"></i>', stamina: ico('stamina') };
+  /* 🎨 아이콘은 "쓸 때" 만듭니다 — SUPP_ICON · SPEC_TICKET_ICON 은 파일 뒤쪽에서 선언되어
+   *    로드 시점에 읽으면 undefined 가 되고, 우편 선물 요약에 'undefined 파트너 티켓' 처럼 보였습니다. */
+  var MAIL_ICON_FALLBACK = {
+    tickets: '<i class="tick pick" aria-hidden="true"></i>',
+    stdTickets: '<i class="tick std" aria-hidden="true"></i>',
+    suppTickets: '<i class="suppt" aria-hidden="true"></i>',
+    specialTickets: '<i class="spect" aria-hidden="true"></i>',
+    gems: '<i class="jade" aria-hidden="true"></i>',
+    stamina: '<i class="ni ni-stamina" aria-hidden="true"></i>'
+  };
+  function mailIcon(k) {
+    if (k === 'suppTickets' && SUPP_ICON) return SUPP_ICON;
+    if (k === 'specialTickets' && SPEC_TICKET_ICON) return SPEC_TICKET_ICON;
+    if (k === 'tickets') return (typeof PICK_ICON !== 'undefined' && PICK_ICON) || MAIL_ICON_FALLBACK.tickets;
+    if (k === 'stdTickets') return (typeof STD_ICON !== 'undefined' && STD_ICON) || MAIL_ICON_FALLBACK.stdTickets;
+    if (k === 'stamina') return ico('stamina');
+    return MAIL_ICON_FALLBACK[k] || '';
+  }
   var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', specialTickets: '스페셜 티켓', gems: '은하옥', stamina: '번개 에너지' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
@@ -8928,7 +9107,7 @@
     var parts = [];
     MAIL_KEYS.forEach(function (k) {
       var n = Math.floor(Number(rewards && rewards[k]) || 0);
-      if (n > 0) parts.push(MAIL_ICON[k] + ' ' + MAIL_NAME[k] + ' +' + fmt(n));
+      if (n > 0) parts.push(mailIcon(k) + ' ' + MAIL_NAME[k] + ' +' + fmt(n));
     });
     return parts.join(' · ');
   }
@@ -8936,7 +9115,7 @@
     var parts = [];
     MAIL_KEYS.forEach(function (k) {
       var n = Math.floor(Number(rewards && rewards[k]) || 0);
-      if (n > 0) parts.push('<span class="mg-chip ' + k + '">' + MAIL_ICON[k] + ' ' + MAIL_NAME[k] + ' <b>+' + fmt(n) + '</b></span>');
+      if (n > 0) parts.push('<span class="mg-chip ' + k + '">' + mailIcon(k) + ' ' + MAIL_NAME[k] + ' <b>+' + fmt(n) + '</b></span>');
     });
     return parts.join('');
   }
@@ -9025,8 +9204,11 @@
       return mailState.list;
     }, function (err) {
       mailState.loading = false;
-      mailState.err = '우편을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+      mailState.err = '우편을 불러오지 못했어요 — 네트워크 상태를 확인하고 다시 시도해 주세요.';
+      /* 🛡️ 이미 받아 둔 목록은 지우지 않습니다 (잠깐 끊겼다고 우편함이 비지 않게) */
+      if (!mailState.list) mailState.list = null;
       console.warn('mails load failed', err);
+      if (currentModal && currentModal.id === 'mail') refreshModal();
       return mailState.list || [];
     });
   }
@@ -9201,12 +9383,23 @@
     if (!auth.user) { body.innerHTML = '<p class="empty-note">로그인하면 우편함을 볼 수 있어요.</p>'; return; }
     ensureMailState();
     if (!mailState.list) {
-      body.innerHTML = '<p class="empty-note">' + (mailState.err || '우편함을 불러오는 중…') + '</p>';
-      var stale = !mailState.loading || (Date.now() - (mailState.loadAt || 0) > 12000);
-      if (stale) {
+      /* ⚠️ 한 번 실패했으면 자동 재시도를 반복하지 않고 바로 '다시 시도' 버튼을 줍니다 (무한 '불러오는 중' 방지) */
+      if (mailState.err && !mailState.loading) {
+        body.innerHTML = '<div class="mail-err">' + ico('warn') + ' <b>' + esc(mailState.err) + '</b>' +
+          '<button type="button" class="ghost-btn sm" id="mailRetry">' + ico('refresh') + ' 다시 시도</button></div>';
+        var rb0 = $('#mailRetry', body);
+        if (rb0) rb0.addEventListener('click', function () {
+          mailState.err = ''; rb0.disabled = true;
+          body.innerHTML = '<p class="empty-note">우편함을 불러오는 중…</p>';
+          loadMails(true).then(function () { refreshMailbox(); scanMailNotifications(); updateMailBadge(); });
+        });
+        return;
+      }
+      body.innerHTML = '<p class="empty-note">우편함을 불러오는 중…</p>';
+      if (!mailState.loading) {
         loadMails(true).then(function () { refreshMailbox(); scanMailNotifications(); updateMailBadge(); });
       } else {
-        setTimeout(refreshMailbox, 12000);
+        setTimeout(refreshMailbox, 9000);
       }
       return;
     }
@@ -9225,16 +9418,22 @@
           '<button type="button" class="ghost-btn sm" id="mailReload" title="새로고침">' + ico('refresh') + '</button>' +
         '</div>' +
       '</div>' +
-      (mailState.err ? '<p class="empty-note">' + esc(mailState.err) + '</p>' : '') +
+      (mailState.err ? '<div class="mail-err">' + ico('warn') + ' <b>' + esc(mailState.err) + '</b><button type="button" class="ghost-btn sm" id="mailRetry">' + ico('refresh') + ' 다시 시도</button></div>' : '') +
       (mine.length
         ? '<div class="mail-list">' + mine.map(mailboxItemHtml).join('') + '</div>'
-        : '<div class="mail-empty"><span aria-hidden="true">' + ico('mailbox') + '</span><b>아직 도착한 우편이 없어요</b><i>관리자가 선물이나 메시지를 보내면 여기로 도착해요!</i></div>') +
+        : '<div class="mail-empty"><span aria-hidden="true">' + ico('mailbox') + '</span><b>' + (mailState.err ? '우편을 불러오지 못했어요' : '아직 도착한 우편이 없어요') + '</b><i>' + (mailState.err ? '아래 <b>다시 시도</b>를 눌러 주세요' : '관리자가 선물이나 메시지를 보내면 여기로 도착해요!') + '</i></div>') +
       (isOwner() ? '<p class="mail-owner-note">' + ico('crown') + ' Singmingee 전용 — <b>' + ico('mail') + ' 우편 보내기</b>로 전체/특정 유저에게 선물·메시지를 보낼 수 있어요.</p>' : '');
 
     var allBtn = $('#mailClaimAll', body);
     if (allBtn) allBtn.addEventListener('click', claimAllMails);
     var reloadBtn = $('#mailReload', body);
     if (reloadBtn) reloadBtn.addEventListener('click', function () { loadMails(true).then(function () { refreshMailbox(); }); });
+    var retryBtn = $('#mailRetry', body);
+    if (retryBtn) retryBtn.addEventListener('click', function () {
+      mailState.err = '';
+      retryBtn.disabled = true;
+      loadMails(true).then(function () { refreshMailbox(); });
+    });
     var sendBtn = $('#mailSendOpen', body);
     if (sendBtn) sendBtn.addEventListener('click', function () { openMailSend(); });
     $$('[data-mail-toggle]', body).forEach(function (b) {
@@ -9296,7 +9495,7 @@
   function claimAllMails() {
     if (!auth.user) return;
     ensureMailState();
-    var got = { tickets: 0, stdTickets: 0, suppTickets: 0, gems: 0, stamina: 0 };
+    var got = { tickets: 0, stdTickets: 0, suppTickets: 0, specialTickets: 0, gems: 0, stamina: 0 };
     var claimed = 0, readOnly = 0;
     myMails().forEach(function (m) {
       if (mailHasGift(m)) {
@@ -9316,11 +9515,13 @@
       state.stdTickets = (Number(state.stdTickets) || 0) + got.stdTickets;
       /* 🎫 파트너 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 파트너 티켓이 안 들어오던" 문제 수정 */
       state.suppTickets = (Number(state.suppTickets) || 0) + (got.suppTickets || 0);
+      /* 🎫 스페셜 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 스페셜 티켓이 안 들어오던" 문제 수정 */
+      state.specialTickets = (Number(state.specialTickets) || 0) + (got.specialTickets || 0);
       state.gems = (Number(state.gems) || 0) + got.gems;
       if (got.stamina) E.staminaGain(state, got.stamina, Date.now());   // ⚡ 번개 에너지 — 100 초과 적립 허용(최대 300)
       if (window.Sound) { try { Sound.ui('on'); Sound.reveal.card('SSS'); } catch (e) {} }
       logActivity('mailClaim', '📬 우편 ' + claimed + '통 선물 일괄 수령 · ' + mailGiftText(got),
-        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, suppTickets: got.suppTickets || 0, gems: got.gems, stamina: got.stamina || 0 });
+        { mails: claimed, tickets: got.tickets, stdTickets: got.stdTickets, suppTickets: got.suppTickets || 0, specialTickets: got.specialTickets || 0, gems: got.gems, stamina: got.stamina || 0 });
     }
     saveState({ immediate: true });
     renderStatus();
@@ -10389,6 +10590,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '✨ ★5 전용 풀스크린 시네마틱 — 별 다섯 개가 촤라락',
+      items: [
+        { title: ico('brightstar') + ' ★★★★★ 전용 연출 — SSS+ 차원 균열과 완전히 다른 모션', text: 'Special Warp · 스페셜 파트너에서 <b>★5</b>(산타 카리나 같은 스페셜 캐릭터 · 스페셜 파트너)가 나오면 이제 SSS+와 똑같은 차원 균열이 아니라 <b>★5 전용 풀스크린 시네마틱(약 3.8초)</b>이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요' },
+        { title: ico('sparkle') + ' 별 다섯 개가 왼쪽에서 오른쪽으로 하나씩 점등', text: '1.1~2.6초 다섯 별이 별자리 궤적을 따라 <b>하나씩 쨍하고 켜지며 커지고</b>, 별끼리 빛줄기로 이어지며 중앙에는 초신성 링이 조여듭니다 · 별이 하나 켜질 때마다 맑은 차임 소리가 한 음씩 올라가요' },
+        { title: ico('warp') + ' 황금 · 무지개 프리즘 폭발 + ★★★★★ SPECIAL / PARTNER 배지', text: '2.6~3.8초 다섯 별이 동시에 황금 · 무지개 프리즘 섬광으로 터지고, 초신성 임팩트 사운드와 함께 <b>★★★★★ SPECIAL</b>(캐릭터) 또는 <b>★★★★★ PARTNER</b>(파트너) 배지 · 카드 · 이름 · 고유 스킬이 화려하게 등장합니다 · 오른쪽 위 <b>SKIP</b>으로 바로 넘길 수 있고 [감상 완료 · 계속] 또는 화면 탭으로 원래 흐름으로 돌아와요' },
+        { title: ico('gamepad') + ' 아이패드에서도 부드럽게', text: '별빛 궤적 · 별 점등 · 폭발 · 카드 등장 모두 <b>transform · opacity</b> 중심으로 만들었어요 · 10연차에서 ★5가 여러 장이면 한 장씩 차례로 연출됩니다 · 동작 줄이기 설정에서는 연출이 짧게 요약됩니다' },
+        { title: ico('coupon') + ' 쿠폰 · 우편함 버그 수정', text: '쿠폰을 만들 때 서버 저장이 실패하면 버튼이 <b>"발급 중…"에 멈춰</b> 있던 문제를 고쳤습니다 — 이제 실패 원인을 그대로 보여 주고 버튼도 바로 돌아옵니다 · 우편함이 <b>"불러오는 중"에서 멈추던</b> 문제도 고쳐, 실패하면 바로 <b>[다시 시도]</b> 버튼이 뜨고 이미 받아 둔 목록은 지우지 않아요 · 우편 선물에 <b>파트너 · 스페셜 티켓</b>이 <b>"undefined"</b>로 보이던 표시 오류, <b>전체 받기</b>로 받을 때 <b>스페셜 티켓이 지급되지 않던</b> 문제도 함께 고쳤습니다' },
+        { title: ico('sound-on') + ' 소리 안 들리던 문제 수정 (아이패드 · PWA)', text: '홈 화면에 추가한 앱(PWA) · iOS 사파리에서 <b>첫 터치에 오디오 잠금이 풀리지 않아</b> 무음이 되던 문제를 고쳤습니다 — 터치·클릭마다 오디오를 다시 깨우고, 짧은 무음 재생으로 재생 허용을 확정하며, 백그라운드에서 돌아오면 자동으로 재개합니다 · 모달·결과 화면을 닫은 뒤 BGM 이 계속 <b>거의 무음(0.003)</b>으로 눌려 있던 문제도 화면 상태 기준으로 다시 계산하게 고쳤고, 느린 회선에서 멈춘 것처럼 보이지 않도록 읽기 9초 · 쓰기 15초 타임아웃과 <b>읽기 1회 재시도</b>를 넣었습니다' }      ]
+    },
+    {
+      tag: '이전 패치',
       title: ico('brightstar') + ' Special Warp — ★5만 스페셜 · 전용 소환 연출 · 더 귀해진 확률과 티켓',
       items: [
         { title: '★★★★★ 만 스페셜 — 그 아래는 일반 카드', text: '이제 Special Warp · 스페셜 파트너에서 ★5가 나올 때만 스페셜 캐릭터 · 스페셜 파트너가 등장하고, 그 아래 등급(SSS · SS · S · A · C · D · E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다 · 파트너 뽑기에서 SSS+만 파트너인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)' },
@@ -12452,6 +12664,18 @@
       if (!cinemaEl.classList.contains('is-ready')) return;
       closeSsspCinema();
     });
+    /* ✨ ★5 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
+    var fcGoBtn = $('#fcGo');
+    if (fcGoBtn) fcGoBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema(); });
+    var fcSkipBtn = $('#fcSkip');
+    if (fcSkipBtn) fcSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema({ skipRest: true }); });
+    var fiveEl = $('#fiveCinema');
+    if (fiveEl) fiveEl.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (t && t.closest && (t.closest('#fcGo') || t.closest('#fcSkip') || t.closest('.fc-cardwrap'))) return;
+      if (!fiveEl.classList.contains('is-ready')) return;
+      closeSsspCinema();
+    });
     $('#btnBrag').addEventListener('click', doBrag);
     $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn); });
     var guideBtn = $('#btnGuide');
@@ -12520,10 +12744,10 @@
       if (soloState && !$('#results').hidden && !cinemaNow) {
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloAdvance(); return; }
       }
-      // SSS+ 시네마틱: Space / Enter 로 감상 마치고 계속
+      // SSS+ / ★5 시네마틱: Space / Enter 로 감상 마치고 계속
       if (cinemaNow && (ev.key === ' ' || ev.key === 'Enter')) {
-        var scEl = $('#ssspCinema');
-        if (scEl && scEl.classList.contains('is-ready')) { ev.preventDefault(); closeSsspCinema(); return; }
+        var cineEl = $(cinemaNow.kind === 'five' ? '#fiveCinema' : '#ssspCinema');
+        if (cineEl && cineEl.classList.contains('is-ready')) { ev.preventDefault(); closeSsspCinema(); return; }
       }
     });
   }
@@ -13450,6 +13674,27 @@
     activity: function () { return actState; },
     log: function (type, summary, detail) { logActivity(type, summary, detail); return true; },
     showResults: function (list) { if (list && list.length) showResults(list); },
+    /* ✨ ★5 전용 시네마틱 검증용 — 실제 픽업 카드로 연출만 재생 (티켓·state 소모 없음) */
+    fivePreview: function (partner) {
+      var p = partner ? SPE.partnerPickup() : SPE.charPickup();
+      if (!p) return { error: 'no special ' + (partner ? 'partner' : 'character') };
+      var r = {
+        kind: partner ? 'partner' : 'character',
+        cardId: p.id,
+        name: p.name,
+        card: partner ? SPE.partnerCard(p) : p,
+        grade: p.grade || '★5',
+        stars: p.stars || 5,
+        featured: true,
+        guaranteed: false,
+        isNew: false,
+        banner: partner ? 'specialpartner' : 'special',
+        cycle: 0,
+        t: Date.now()
+      };
+      showResults([r]);
+      return { name: r.name, grade: r.grade, banner: r.banner };
+    },
     /* 📦⚡♻️ 검증용 — 보유 카드 / 강화 / 분해 */
     ownedTotal: function () { return ownedTotal(); },
     cap: function () { return CARD_CAP; },
@@ -13612,14 +13857,23 @@
     if (!window.Sound || !window.Sound.mainBgm) return;
     try {
       if (!auth.user) { stopAllBgm(); return; }
+      /* 🔊 덕킹 여부는 지금 화면 상태에서 다시 계산합니다 —
+       *   플래그가 남아 BGM 이 계속 0.003(거의 무음)으로 죽어 있는 상태를 막습니다. */
+      var pullOpen = false;
+      try {
+        pullOpen = (($('#results') && !$('#results').hidden) || ($('#summon') && !$('#summon').hidden) || !!cinemaNow);
+      } catch (e) { pullOpen = false; }
+      var modalOpen = false;
+      try { modalOpen = !!(modalRoot && !modalRoot.hidden); } catch (e) { modalOpen = false; }
+      var duck = !!(bgmDuck.modal || bgmDuck.pull || pullOpen || modalOpen);
       if (titleOn) {
         window.Sound.mainBgm.stop(1.0);            // 도약 BGM 정지
-        if (bgmDuck.modal || bgmDuck.pull) window.Sound.titleBgm.duck(true);
+        if (duck) window.Sound.titleBgm.duck(true);
         else window.Sound.titleBgm.start();        // 타이틀 BGM 크게
         return;
       }
       window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
-      if (bgmDuck.modal || bgmDuck.pull) window.Sound.mainBgm.duck(true);
+      if (duck) window.Sound.mainBgm.duck(true);
       else window.Sound.mainBgm.start();           // 도약 BGM 은은하게
     } catch (e) {}
   }
