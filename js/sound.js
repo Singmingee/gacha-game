@@ -69,7 +69,7 @@
   /* 🎧 iOS 사파리 미디어 채널 unlock — <audio> 로 아주 작은 무음 WAV 를 한 번 재생하면
    *  Safari 가 이 페이지를 '미디어 재생' 채널로 올려, 무음 스위치·AirPods 전환 뒤에도
    *  Web Audio 출력이 살아 있습니다 (audioSession 만으로는 부족한 경우가 있습니다). */
-  var unlockAudio = null, silentWavUrl = null;
+  var unlockAudio = null, silentWavUrl = null, lastMediaPlay = 0;
   function silentWav() {
     if (silentWavUrl) return silentWavUrl;
     try {
@@ -102,6 +102,10 @@
         unlockAudio.style.cssText = 'position:fixed;left:-2px;top:-2px;width:1px;height:1px;opacity:0;pointer-events:none';
         (document.body || document.documentElement).appendChild(unlockAudio);
       }
+      /* 이미 재생 중이면 다시 play() 하지 않습니다 — 제스처 하나에 5번씩 불리는 것을 방지 */
+      var now = Date.now();
+      if (!unlockAudio.paused && now - lastMediaPlay < 2000) return true;
+      lastMediaPlay = now;
       var p = unlockAudio.play();
       if (p && p.catch) p.catch(function () {});
       return true;
