@@ -553,3 +553,19 @@ body.nc-wn-on { overflow: hidden !important; }
   .nc-wn-tx i { font-size: 11px; }
   .nc-wn-foot .nc-wn-ok { margin-left: 0; flex: 1 1 100%; }
 }
+
+/* 🌀 다음 스테이지 · 다음 층 버튼 — 승리 팝업에서 가장 먼저, 가장 크게 */
+.tb-over .bt-over-actions > button.bt-over-next {
+  order: -1;
+  min-height: 62px; font-size: 19px; font-weight: 900; border-radius: 14px;
+  border-color: #ffe08a !important;
+  background: linear-gradient(150deg, #ffe9a8, #ffb36b 55%, #ff8fb0) !important;
+  color: #241402 !important;
+  box-shadow: 0 14px 34px -14px rgba(255, 200, 120, .95), inset 0 1px 0 rgba(255, 255, 255, .75);
+  animation: ncNextPulse 2.2s ease-in-out infinite;
+}
+@keyframes ncNextPulse {
+  0%, 100% { box-shadow: 0 14px 34px -14px rgba(255, 200, 120, .9), inset 0 1px 0 rgba(255, 255, 255, .75); }
+  50% { box-shadow: 0 18px 44px -12px rgba(255, 220, 140, 1), 0 0 0 6px rgba(255, 220, 140, .18), inset 0 1px 0 rgba(255, 255, 255, .85); }
+}
+.tb-over .bt-over-actions > button#tbBack.ghost-btn { order: 2; min-height: 46px; font-size: 15px; }
