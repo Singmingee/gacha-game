@@ -1677,7 +1677,7 @@
     function start(opts) {
       opts = opts || {};
       sssPlus = !!opts.sssPlus;
-      theme = (opts.theme === 'standard') ? 'standard' : 'pickup';
+      theme = (opts.theme === 'standard') ? 'standard' : (opts.theme === 'supporter' ? 'supporter' : 'pickup');
       var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       reduceMotion = reduce;
       skipped = false;                       // SKIP 으로 닫혔는지 — 결과 화면 분기에 사용
@@ -6264,10 +6264,13 @@
       var premGot = !!b.claimedPrem[bpCk(i)];
       var freeReady = reached && !freeGot;
       var premReady = reached && prem && !premGot;
-      var cls = 'bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + (i === BP_MAX_LEVEL ? ' is-final' : '');
+      var isMilestone = (i % 10 === 0) && i !== BP_MAX_LEVEL;
+      var cls = 'bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + (i === BP_MAX_LEVEL ? ' is-final' : '')
+        + (isMilestone ? ' is-milestone' : '');
       rows +=
         '<div class="' + cls + '">' +
-          '<div class="bp-row-lv"><i>Lv</i><b>' + i + '</b>' + (i === BP_MAX_LEVEL ? '<em>MAX</em>' : '') + '</div>' +
+          '<div class="bp-row-lv"><i>Lv</i><b>' + i + '</b>' + (i === BP_MAX_LEVEL ? '<em>MAX</em>' : (isMilestone ? '<em class="bp-ms-star">★</em>' : '')) + '</div>' +
+          (isMilestone ? '<span class="bp-ms-badge">' + ico('brightstar') + ' 핵심 보상</span>' : '') +
           '<div class="bp-row-lines">' +
             '<div class="bp-line free' + (freeGot ? ' is-got' : (freeReady ? ' is-ready' : ' is-locked')) + '">' +
               '<span class="bp-line-name">무료</span>' +
