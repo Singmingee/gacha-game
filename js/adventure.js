@@ -310,7 +310,7 @@
               intro: [{ who: ico('scroll') + ' 내레이션', text: '책이 스스로 넘어간다. 읽던 문장이 한 줄씩 지워지고 있다.' }, { who: ico('mascot') + ' 뭉치', text: '우리 이야기도 저 안에 들어 있는 거 아니에요?' }], after: '서가 끝에서 책갈피 하나가 떨어진다. 제10장 · 지워진 항구라고 적혀 있다.' },
             { id: '9-2', name: '삭제된 색인', foes: [{ g: 'SS', i: 6, hp: 1.15, atk: 1.05 }, { g: 'S', i: 9, hp: 1.05, atk: 1.0 }, { g: 'SS', i: 10, hp: 1.12, atk: 1.03 }], reward: { gems: 170, items: { lvup_l: 1 } }, tip: '색인을 지키는 잔향 — 스킬을 아껴 쓰세요',
               intro: [{ who: ico('book') + ' 색인', text: '찾는 이름이 있나요? 그 이름은 지워졌습니다.' }, { who: ico('target') + ' 섭딜', text: '지워진 이름이 우리 이름이면 어떡해요.' }], after: '색인이 텅 비어 있었다. 대신 첫 줄에 표류하는 항구가 흐릿하게 남아 있었다.' },
-            { id: '9-3', name: '서가의 사서', boss: true, foes: [{ g: 'SSS', i: 2, hp: 1.4, atk: 1.1, boss: true }, { g: 'SS', i: 11, hp: 1.15, atk: 1.02 }, { g: 'SS', i: 12, hp: 1.15, atk: 1.02 }], reward: { gems: 245, items: { lvup_l: 2 } }, tip: '챕터 2 첫 보스 — 막기와 힐을 번갈아',
+            { id: '9-3', name: '서가의 사서', boss: true, foes: [{ g: 'SSS', i: 2, hp: 1.4, atk: 1.1, boss: true }, { g: 'SS', i: 11, hp: 1.15, atk: 1.02 }, { g: 'SS', i: 12, hp: 1.15, atk: 1.02 }], reward: { gems: 245, embers: 120, items: { lvup_l: 2 } }, tip: '챕터 2 첫 보스 — 막기와 힐을 번갈아',
               intro: [{ who: ico('page') + ' 사서', text: '여기 있는 책은 전부 끝난 이야기예요. 당신들 이야기도 곧 끝나겠죠.' }, { who: ico('sword') + ' 리더', text: '끝났다고 쓴 사람이 누군데요.' }], after: '사서가 책갈피를 건네며 말한다. 다음 서가는 기억이 어긋나 있어요, 조심하세요.' },
           ]
         },
@@ -321,7 +321,7 @@
               intro: [{ who: ico('compass') + ' 내레이션', text: '항구 사람들이 인사를 한다. 그런데 아무도 파티의 이름을 부르지 않는다.' }, { who: ico('heal') + ' 힐러', text: '저 사람들, 우리를 처음 보는 눈이에요.' }], after: '부두 끝에서 낡은 간판이 삐걱였다. 글자가 흐려져 지워진 항구로 보인다.' },
             { id: '10-2', name: '빈 등대', foes: [{ g: 'SS', i: 14, hp: 1.22, atk: 1.06 }, { g: 'SS', i: 15, hp: 1.2, atk: 1.05 }, { g: 'S', i: 9, hp: 1.08, atk: 1.0 }], reward: { gems: 180, items: { lvup_l: 1 } }, tip: '등대지기가 없어요 — 등대가 혼자 세 번 깜빡입니다',
               intro: [{ who: ico('flame') + ' 내레이션', text: '등대지기는 없다. 그런데 등대가 혼자 세 번 깜빡인다.' }, { who: ico('mascot') + ' 뭉치', text: '세 번이면 뭔가 내려온다는 거였죠? 저기 봐요!' }], after: '등대 불빛이 꺼졌다. 그 자리에 오래된 뱃사람의 그림자가 남아 있다.' },
-            { id: '10-3', name: '지워진 항구의 그림자', boss: true, foes: [{ g: 'SSS', i: 4, hp: 1.45, atk: 1.12, boss: true }, { g: 'SS', i: 16, hp: 1.2, atk: 1.05 }, { g: 'SS', i: 17, hp: 1.2, atk: 1.05 }], reward: { gems: 260, items: { lvup_l: 2 } }, tip: '1장 보스의 잔향 — 막기로 버티고 필살기',
+            { id: '10-3', name: '지워진 항구의 그림자', boss: true, foes: [{ g: 'SSS', i: 4, hp: 1.45, atk: 1.12, boss: true }, { g: 'SS', i: 16, hp: 1.2, atk: 1.05 }, { g: 'SS', i: 17, hp: 1.2, atk: 1.05 }], reward: { gems: 260, embers: 130, items: { lvup_l: 2 } }, tip: '1장 보스의 잔향 — 막기로 버티고 필살기',
               intro: [{ who: ico('moon') + ' 그림자', text: '너희가 나를 이겼다고? 그런 적 없다. 그런 기록은 없다.' }, { who: ico('sword') + ' 리더', text: '기록이 없으면 다시 만들면 되지.' }], after: '그림자가 걷히자 간판에 다시 표류하는 항구라고 쓰였다. 사람들이 파티의 이름을 불렀다.' },
           ]
         },
@@ -332,7 +332,7 @@
               intro: [{ who: ico('portal') + ' 내레이션', text: '성좌의 문이 안쪽으로 열려 있다. 나가려는 사람처럼.' }, { who: ico('compass') + ' 모험가', text: '우리, 여기서 나온 적 있죠? 그런데 왜 다시 들어가요?' }], after: '문 안쪽에 문구가 뒤집혀 새겨져 있다. 거꾸로 읽으면 다시 오지 마세요.' },
             { id: '11-2', name: '거꾸로 도는 미궁', foes: [{ g: 'SSS', i: 5, hp: 1.3, atk: 1.08 }, { g: 'SS', i: 20, hp: 1.22, atk: 1.05 }, { g: 'SS', i: 21, hp: 1.2, atk: 1.05 }], reward: { gems: 205, items: { lvup_l: 1 } }, tip: '미궁이 거꾸로 돕니다 — 타겟을 하나씩',
               intro: [{ who: ico('swirl') + ' 내레이션', text: '미궁이 거꾸로 돈다. 걸어 들어간 방향으로 되돌아 나온다.' }, { who: ico('target') + ' 섭딜', text: '30분째 같은 자리예요. 이번엔 인사도 안 하네요.' }], after: '미궁의 주인을 쓰러뜨리자 길이 곧게 펴졌다. 이번엔 돌아가는 길이 아니다.' },
-            { id: '11-3', name: '뒷면의 수호자', boss: true, foes: [{ g: 'SSS', i: 6, hp: 1.5, atk: 1.12, boss: true }, { g: 'SS', i: 22, hp: 1.25, atk: 1.06 }, { g: 'SS', i: 23, hp: 1.22, atk: 1.05 }], reward: { gems: 285, items: { lvup_l: 2 } }, tip: '수호자의 뒷면 — 단단해요, 방어 관통 스킬이 유효',
+            { id: '11-3', name: '뒷면의 수호자', boss: true, foes: [{ g: 'SSS', i: 6, hp: 1.5, atk: 1.12, boss: true }, { g: 'SS', i: 22, hp: 1.25, atk: 1.06 }, { g: 'SS', i: 23, hp: 1.22, atk: 1.05 }], reward: { gems: 285, embers: 140, items: { lvup_l: 2 } }, tip: '수호자의 뒷면 — 단단해요, 방어 관통 스킬이 유효',
               intro: [{ who: ico('shield') + ' 수호자', text: '이 문은 열려선 안 된다. 내가 연 게 아니다.' }, { who: ico('heal') + ' 힐러', text: '그럼 닫아 드릴게요. 잠깐만요.' }], after: '문이 닫히는 순간, 안쪽에서 심연의 냄새가 났다. 파티는 서로의 얼굴을 봤다.' },
           ]
         },
@@ -343,7 +343,7 @@
               intro: [{ who: ico('snow') + ' 내레이션', text: '열차가 멈추지 않는다. 정류장은 있는데, 서지 않는다.' }, { who: ico('mascot') + ' 뭉치', text: '여긴 얼음이 없어요! 얼음이 없는데 왜 더 추운 거죠?' }], after: '열차가 처음으로 천천히 지나갔다. 창문에 누군가 손을 흔들었다.' },
             { id: '12-2', name: '빈 승강장의 방송', foes: [{ g: 'SSS', i: 8, hp: 1.35, atk: 1.1 }, { g: 'SS', i: 25, hp: 1.24, atk: 1.06 }, { g: 'SS', i: 26, hp: 1.22, atk: 1.05 }], reward: { gems: 220, items: { lvup_l: 1 } }, tip: '방송이 계속 말을 겁니다 — 스킬로 끊어요',
               intro: [{ who: ico('signal') + ' 방송', text: '잊혀진 승객 여러분, 다음 열차는 오지 않습니다. 다음 열차는 오지 않습니다.' }, { who: ico('heal') + ' 힐러', text: '저 방송... 우리한테 하는 말 같은데요.' }], after: '방송이 끊겼다. 승강장 시계가 흔들리며 처음으로 한 칸 움직였다.' },
-            { id: '12-3', name: '시간의 잔향', boss: true, foes: [{ g: 'SSS', i: 9, hp: 1.55, atk: 1.14, boss: true }, { g: 'SSS', i: 10, hp: 1.3, atk: 1.08 }, { g: 'SS', i: 27, hp: 1.25, atk: 1.05 }], reward: { gems: 300, items: { lvup_l: 2 } }, tip: '시간의 잔향 — 막기로 기를 모아 필살기를 확실히',
+            { id: '12-3', name: '시간의 잔향', boss: true, foes: [{ g: 'SSS', i: 9, hp: 1.55, atk: 1.14, boss: true }, { g: 'SSS', i: 10, hp: 1.3, atk: 1.08 }, { g: 'SS', i: 27, hp: 1.25, atk: 1.05 }], reward: { gems: 300, embers: 150, items: { lvup_l: 2 } }, tip: '시간의 잔향 — 막기로 기를 모아 필살기를 확실히',
               intro: [{ who: ico('hourglass') + ' 시간의 잔향', text: '너희가 시간을 되돌렸다면, 나는 멈출 이유가 없다.' }, { who: ico('sword') + ' 리더', text: '멈추라고 한 적 없어. 지나가기만 해.' }], after: '시간이 다시 흐르자 기적 소리가 났다. 다음 역은 달빛 경매소다.' },
           ]
         },
@@ -354,7 +354,7 @@
               intro: [{ who: ico('moon') + ' 내레이션', text: '경매대가 비어 있다. 좌석에는 아무도 없다. 값만 남아 있다.' }, { who: ico('mascot') + ' 뭉치', text: '이거... 다 팔린 거죠? 우리가 사려던 그 상자까지?' }], after: '경매판에 마지막 낙찰가가 적혀 있다. 값: 파티의 기억.' },
             { id: '13-2', name: '값을 매긴 자', foes: [{ g: 'SSS', i: 13, hp: 1.42, atk: 1.12 }, { g: 'SSS', i: 14, hp: 1.34, atk: 1.08 }, { g: 'SS', i: 29, hp: 1.26, atk: 1.06 }], reward: { gems: 230, items: { lvup_l: 1 } }, tip: '값을 매긴 자 — 방어를 뚫는 스킬로',
               intro: [{ who: ico('flame') + ' 값을 매긴 자', text: '값은 이미 치렀습니다. 이제 물건만 남았지.' }, { who: ico('target') + ' 섭딜', text: '우리가 언제 값을 치렀는데요.' }], after: '값을 매긴 자가 웃으며 사라졌다. 무대 위에는 영수증 한 장만 남았다.' },
-            { id: '13-3', name: '경매사의 잔향', boss: true, foes: [{ g: 'SSS', i: 15, hp: 1.58, atk: 1.14, boss: true }, { g: 'SSS', i: 16, hp: 1.34, atk: 1.08 }, { g: 'SSS', i: 17, hp: 1.32, atk: 1.08 }], reward: { gems: 320, items: { lvup_l: 2 } }, tip: '경매사의 잔향 — 길게 싸워요, 힐 타이밍을 챙기세요',
+            { id: '13-3', name: '경매사의 잔향', boss: true, foes: [{ g: 'SSS', i: 15, hp: 1.58, atk: 1.14, boss: true }, { g: 'SSS', i: 16, hp: 1.34, atk: 1.08 }, { g: 'SSS', i: 17, hp: 1.32, atk: 1.08 }], reward: { gems: 320, embers: 160, items: { lvup_l: 2 } }, tip: '경매사의 잔향 — 길게 싸워요, 힐 타이밍을 챙기세요',
               intro: [{ who: ico('moon') + ' 경매사', text: '이름 없는 상자는 이미 팔렸어요. 값은 당신들의 기억입니다.' }, { who: ico('sword') + ' 리더', text: '기억은 안 팔아. 돌려받으러 왔어.' }], after: '경매사가 빈손으로 인사하며 사라졌다. 어딘가에서 회전목마 음악이 들려온다.' },
           ]
         },
@@ -365,7 +365,7 @@
               intro: [{ who: ico('carnival') + ' 내레이션', text: '회전목마가 천천히 돌고 있다. 표를 사는 사람은 아무도 없다.' }, { who: ico('mascot') + ' 뭉치', text: '저기... 표 대신에 뭐가 나오는데요?' }], after: '회전목마가 멈추고, 목마 한 마리가 파티를 향해 고개를 숙였다.' },
             { id: '14-2', name: '관람차의 손님', foes: [{ g: 'SSS', i: 20, hp: 1.44, atk: 1.12 }, { g: 'SSS', i: 21, hp: 1.36, atk: 1.1 }, { g: 'SSS', i: 22, hp: 1.34, atk: 1.08 }], reward: { gems: 240, items: { lvup_l: 2 } }, tip: '관람차 안의 손님 — 아주 단단합니다',
               intro: [{ who: ico('carnival') + ' 관람차', text: '가장 높은 곳에서 성운이 한눈에 보입니다. 올라가 보실래요?' }, { who: ico('heal') + ' 힐러', text: '높은 곳은 사양할게요... 저 안에 누가 타고 있는데요.' }], after: '관람차가 한 바퀴 돌았다. 내려온 손님은 아무 말 없이 사라졌다.' },
-            { id: '14-3', name: '유원지의 새 주인', boss: true, foes: [{ g: 'SSS', i: 23, hp: 1.62, atk: 1.16, boss: true }, { g: 'SSS', i: 24, hp: 1.36, atk: 1.1 }, { g: 'SSS', i: 25, hp: 1.34, atk: 1.08 }], reward: { gems: 335, items: { lvup_l: 2 } }, tip: '유원지의 새 주인 — 막기와 힐을 챙기면 충분히 깰 수 있어요',
+            { id: '14-3', name: '유원지의 새 주인', boss: true, foes: [{ g: 'SSS', i: 23, hp: 1.62, atk: 1.16, boss: true }, { g: 'SSS', i: 24, hp: 1.36, atk: 1.1 }, { g: 'SSS', i: 25, hp: 1.34, atk: 1.08 }], reward: { gems: 335, embers: 170, items: { lvup_l: 2 } }, tip: '유원지의 새 주인 — 막기와 힐을 챙기면 충분히 깰 수 있어요',
               intro: [{ who: ico('carnival') + ' 새 주인', text: '입장은 무료, 퇴장은 기억입니다.' }, { who: ico('sword') + ' 리더', text: '퇴장은 우리가 알아서 할게요.' }], after: '유원지에 불이 켜졌다. 주인은 모자 하나를 남기고 사라졌다.' },
           ]
         },
@@ -376,7 +376,7 @@
               intro: [{ who: ico('brightstar') + ' 별', text: '우리 이름을 기억해? 아니야. 너희가 지웠잖아.' }, { who: ico('target') + ' 섭딜', text: '지운 건 우리가 아니야. 처음부터 없었어.' }], after: '별들이 잠시 조용해졌다. 이름표 하나가 다시 빛났다.' },
             { id: '15-2', name: '무덤의 문장', foes: [{ g: 'SSS', i: 29, hp: 1.5, atk: 1.14 }, { g: 'SSS', i: 30, hp: 1.4, atk: 1.1 }, { g: 'SSS', i: 31, hp: 1.38, atk: 1.1 }], reward: { gems: 255, items: { lvup_l: 2 } }, tip: '비문이 파티의 이름을 지우고 있어요 — 빨리 끝내요',
               intro: [{ who: ico('skull') + ' 비문', text: '여기 잠든 자들의 이름은 지워졌다. 너희도 곧.' }, { who: ico('heal') + ' 힐러', text: '이름은 제가 기억하고 있어요. 걱정 마세요.' }], after: '비문의 이름이 하나씩 되살아났다. 마지막 줄에 파티의 이름이 새겨졌다.' },
-            { id: '15-3', name: '잔향의 수호자', boss: true, foes: [{ g: 'SSS', i: 32, hp: 1.66, atk: 1.18, boss: true }, { g: 'SSS', i: 33, hp: 1.4, atk: 1.1 }, { g: 'SSS', i: 34, hp: 1.38, atk: 1.1 }], reward: { gems: 350, items: { lvup_l: 2 } }, tip: '무덤 수호자의 잔향 — 막기로 기를 모아 필살기',
+            { id: '15-3', name: '잔향의 수호자', boss: true, foes: [{ g: 'SSS', i: 32, hp: 1.66, atk: 1.18, boss: true }, { g: 'SSS', i: 33, hp: 1.4, atk: 1.1 }, { g: 'SSS', i: 34, hp: 1.38, atk: 1.1 }], reward: { gems: 350, embers: 180, items: { lvup_l: 2 } }, tip: '무덤 수호자의 잔향 — 막기로 기를 모아 필살기',
               intro: [{ who: ico('skull') + ' 수호자', text: '이 별들은 쉬어야 한다. 너희가 다시 깨웠구나.' }, { who: ico('sword') + ' 리더', text: '우리가 깨운 게 아니야. 누군가 지웠어.' }], after: '수호자가 길을 비켜 주었다. 길 끝에 아주 낡은 책상 하나가 보인다.' },
           ]
         },
@@ -387,7 +387,7 @@
               intro: [{ who: ico('book') + ' 내레이션', text: '페이지 위에 문장이 저절로 쓰인다. 그들은 여기서 — 다음 단어가 아직 없다.' }, { who: ico('mascot') + ' 뭉치', text: '여기서 뭐요? 여기서 뭐라고 쓰려는 거예요!' }], after: '페이지에 그들은 여기서 까지만 남았다. 파티는 그 뒤를 직접 걸어 나갔다.' },
             { id: '16-2', name: '기록자의 펜', foes: [{ g: 'SSS+', i: 3, hp: 1.45, atk: 1.16 }, { g: 'SSS', i: 37, hp: 1.4, atk: 1.12 }, { g: 'SSS', i: 38, hp: 1.38, atk: 1.1 }], reward: { gems: 270, items: { lvup_l: 2, lvup_x: 1 } }, tip: '펜이 스스로 씁니다 — 광역으로 끊어야 해요',
               intro: [{ who: ico('memo') + ' 펜', text: '지워진 이야기를 모으면 완결이 된다. 완결은 아름답다.' }, { who: ico('target') + ' 섭딜', text: '완결이 아름다운 건 읽는 사람한테만 그런 거죠.' }], after: '펜이 멈췄다. 잉크가 마르기 전에 파티는 책상을 넘어섰다.' },
-            { id: '16-3', name: '기록자', boss: true, foes: [{ g: 'SSS+', i: 5, hp: 1.8, atk: 1.2, boss: true }, { g: 'SSS+', i: 6, hp: 1.45, atk: 1.14 }, { g: 'SSS', i: 39, hp: 1.4, atk: 1.1 }], reward: { gems: 370, items: { lvup_l: 2, lvup_x: 1 } }, tip: '챕터 2 최종 보스 — 막기·힐·필살기를 한 번씩 잘 쓰면 이겨요',
+            { id: '16-3', name: '기록자', boss: true, foes: [{ g: 'SSS+', i: 5, hp: 1.8, atk: 1.2, boss: true }, { g: 'SSS+', i: 6, hp: 1.45, atk: 1.14 }, { g: 'SSS', i: 39, hp: 1.4, atk: 1.1 }], reward: { gems: 370, embers: 200, items: { lvup_l: 2, lvup_x: 1 } }, tip: '챕터 2 최종 보스 — 막기·힐·필살기를 한 번씩 잘 쓰면 이겨요',
               intro: [{ who: ico('crown') + ' 기록자', text: '이야기에는 끝이 필요해. 너희가 끝을 안 써 준다면, 내가 쓰지.' }, { who: ico('sword') + ' 리더', text: '우리 이야기는 우리가 쓴다. 4인 파티, 전원 공격!' }], after: '기록자가 물러나며 말했다. 좋아, 그럼 거꾸로 가 보자. — 성운이 뒤집히기 시작했다.' },
           ]
         },
@@ -404,7 +404,7 @@
               intro: [{ who: ico('galaxy') + ' 내레이션', text: '하늘이 아래에 있다. 발밑에 별이 있고, 머리 위로 길이 이어진다.' }, { who: ico('mascot') + ' 뭉치', text: '이러면... 넘어지는 건 위로 넘어지는 거예요?' }], after: '한 걸음 내디딜 때마다 기억이 하나씩 뒤로 돌아간다. 항구가 가까워진다.' },
             { id: '17-2', name: '역류의 강', foes: [{ g: 'SSS', i: 43, hp: 1.54, atk: 1.16 }, { g: 'SSS', i: 44, hp: 1.44, atk: 1.12 }, { g: 'SSS+', i: 7, hp: 1.42, atk: 1.12 }], reward: { gems: 205, items: { lvup_l: 2 } }, tip: '물이 거꾸로 흐릅니다 — 스킬을 아껴 필살기',
               intro: [{ who: ico('wave') + ' 내레이션', text: '강이 거꾸로 흐른다. 물결이 발목을 뒤로 잡아당긴다.' }, { who: ico('target') + ' 섭딜', text: '가고 싶은 곳은 반대인데, 물은 자꾸 원래대로 돌려놓네요.' }], after: '강을 건너자 물이 잠잠해졌다. 강 건너에 누군가 서 있다.' },
-            { id: '17-3', name: '역류의 문지기', boss: true, foes: [{ g: 'SSS+', i: 8, hp: 1.7, atk: 1.2, boss: true }, { g: 'SSS', i: 45, hp: 1.44, atk: 1.12 }, { g: 'SSS', i: 46, hp: 1.42, atk: 1.1 }], reward: { gems: 325, items: { lvup_l: 2, lvup_x: 1 } }, tip: '챕터 3 첫 보스 — 방어 관통과 힐을 챙기세요',
+            { id: '17-3', name: '역류의 문지기', boss: true, foes: [{ g: 'SSS+', i: 8, hp: 1.7, atk: 1.2, boss: true }, { g: 'SSS', i: 45, hp: 1.44, atk: 1.12 }, { g: 'SSS', i: 46, hp: 1.42, atk: 1.1 }], reward: { gems: 325, embers: 210, items: { lvup_l: 2, lvup_x: 1 } }, tip: '챕터 3 첫 보스 — 방어 관통과 힐을 챙기세요',
               intro: [{ who: ico('portal') + ' 문지기', text: '여기서부터는 되돌아갈 수 없다. 이미 되돌아왔지만.' }, { who: ico('sword') + ' 리더', text: '말이 이상한데, 한 번만 비켜 줄래요?' }], after: '문지기가 비켜섰다. 문 너머에서 파티의 목소리가 들린다 — 어제의 목소리다.' },
           ]
         },
@@ -415,7 +415,7 @@
               intro: [{ who: ico('sword') + ' 어제의 리더', text: '넌 나야? 아니, 난 아직 너가 아니야. 아직 아무것도 모르잖아.' }, { who: ico('sword') + ' 리더', text: '그래. 그래서 지금 너를 이겨야 해.' }], after: '어제의 리더가 검을 내려놓았다. 좋아, 이번엔 네가 이겨.' },
             { id: '18-2', name: '어제의 힐러', foes: [{ g: 'SSS+', i: 10, hp: 1.58, atk: 1.16 }, { g: 'SSS', i: 49, hp: 1.46, atk: 1.12 }, { g: 'SSS', i: 50, hp: 1.44, atk: 1.12 }], reward: { gems: 245, items: { lvup_l: 2 } }, tip: '힐러가 상대면 오래 걸려요 — 방어를 뚫는 스킬',
               intro: [{ who: ico('heal') + ' 어제의 힐러', text: '치료할 게 없는데? 너희는 다쳤잖아. 이상하다.' }, { who: ico('heal') + ' 힐러', text: '저 사람... 아직 아무도 치료해 본 적이 없어요.' }], after: '어제의 힐러가 처음으로 누군가를 치료했다. 손끝이 아주 서툴렀다.' },
-            { id: '18-3', name: '어제의 파티', boss: true, foes: [{ g: 'SSS+', i: 11, hp: 1.75, atk: 1.22, boss: true }, { g: 'SSS+', i: 12, hp: 1.48, atk: 1.14 }, { g: 'SSS+', i: 13, hp: 1.46, atk: 1.14 }], reward: { gems: 370, items: { lvup_l: 2, lvup_x: 1 } }, tip: '네 명의 에코 — 한 명씩 정리해요',
+            { id: '18-3', name: '어제의 파티', boss: true, foes: [{ g: 'SSS+', i: 11, hp: 1.75, atk: 1.22, boss: true }, { g: 'SSS+', i: 12, hp: 1.48, atk: 1.14 }, { g: 'SSS+', i: 13, hp: 1.46, atk: 1.14 }], reward: { gems: 370, embers: 225, items: { lvup_l: 2, lvup_x: 1 } }, tip: '네 명의 에코 — 한 명씩 정리해요',
               intro: [{ who: ico('users') + ' 어제의 파티', text: '네 명이 한 번도 져 본 적 없는 날이 있었다. 오늘이 그날이야.' }, { who: ico('sword') + ' 리더', text: '그날은 지나갔어. 지금은 우리가 네 명이야.' }], after: '에코들이 사라지고 빈자리에 짧은 박수가 남았다. 하늘에서 누가 보고 있다.' },
           ]
         },
@@ -426,7 +426,7 @@
               intro: [{ who: ico('moon') + ' 내레이션', text: '삼켜졌던 항구가 다시 세워진다. 그림자도 함께.' }, { who: ico('mascot') + ' 뭉치', text: '이번엔 우리가 먼저 치워야죠!' }], after: '그림자가 다시 흩어졌다. 항구는 이번에도 별빛을 돌려받았다.' },
             { id: '19-2', name: '어두워지는 등대', foes: [{ g: 'SSS+', i: 15, hp: 1.62, atk: 1.18 }, { g: 'SSS', i: 53, hp: 1.48, atk: 1.14 }, { g: 'SSS', i: 54, hp: 1.46, atk: 1.12 }], reward: { gems: 255, items: { lvup_l: 2 } }, tip: '등대가 꺼지고 있어요 — 빨리 끝내야 합니다',
               intro: [{ who: ico('flame') + ' 등대지기', text: '세 번 깜빡이면 뭔가 내려와요. 오늘은... 네 번 깜빡였습니다.' }, { who: ico('heal') + ' 힐러', text: '네 번은 처음이네요. 아무래도 큰 게 옵니다.' }], after: '등대가 다시 켜졌다. 네 번째 깜빡임은 다시 오지 않았다.' },
-            { id: '19-3', name: '삼켜지지 않은 항구', boss: true, foes: [{ g: 'SSS+', i: 16, hp: 1.82, atk: 1.24, boss: true }, { g: 'SSS+', i: 17, hp: 1.5, atk: 1.14 }, { g: 'SSS', i: 55, hp: 1.48, atk: 1.12 }], reward: { gems: 405, items: { lvup_l: 2, lvup_x: 1 } }, tip: '1장 보스와 같은 힘 — 막기·힐·필살기 한 번씩',
+            { id: '19-3', name: '삼켜지지 않은 항구', boss: true, foes: [{ g: 'SSS+', i: 16, hp: 1.82, atk: 1.24, boss: true }, { g: 'SSS+', i: 17, hp: 1.5, atk: 1.14 }, { g: 'SSS', i: 55, hp: 1.48, atk: 1.12 }], reward: { gems: 405, embers: 240, items: { lvup_l: 2, lvup_x: 1 } }, tip: '1장 보스와 같은 힘 — 막기·힐·필살기 한 번씩',
               intro: [{ who: ico('moon') + ' 그림자', text: '이번엔 나를 삼키지 못해. 왜냐하면 너희가 여기 있으니까.' }, { who: ico('sword') + ' 리더', text: '그럼 이번에도 우리가 치울게.' }], after: '항구가 조용해졌다. 파티는 온 길을 계속 거꾸로 걸어 올라간다.' },
           ]
         },
@@ -437,7 +437,7 @@
               intro: [{ who: ico('portal') + ' 내레이션', text: '문이 닫히지 않는다. 안쪽에서 발소리가 겹쳐 들린다.' }, { who: ico('target') + ' 섭딜', text: '닫는 열쇠는 저 안에 있겠죠.' }], after: '문이 반쯤 닫혔다. 안쪽의 발소리가 조금 줄었다.' },
             { id: '20-2', name: '문지기의 마지막 인사', foes: [{ g: 'SSS+', i: 20, hp: 1.66, atk: 1.2 }, { g: 'SSS+', i: 21, hp: 1.52, atk: 1.14 }, { g: 'SSS', i: 57, hp: 1.48, atk: 1.12 }], reward: { gems: 270, items: { lvup_l: 2 } }, tip: '문지기의 인사는 마지막 한 번 — 집중',
               intro: [{ who: ico('shield') + ' 문지기', text: '이 문을 지키는 게 내 숙명... 이번에도 그 말을 해야 하나.' }, { who: ico('heal') + ' 힐러', text: '이번엔 하지 않으셔도 돼요. 대신 잘 가세요.' }], after: '문지기가 문을 닫아 주었다. 문 너머가 조용해졌다.' },
-            { id: '20-3', name: '닫히지 않는 문의 주인', boss: true, foes: [{ g: 'SSS+', i: 22, hp: 1.86, atk: 1.26, boss: true }, { g: 'SSS+', i: 23, hp: 1.54, atk: 1.16 }, { g: 'SSS+', i: 24, hp: 1.52, atk: 1.14 }], reward: { gems: 430, items: { lvup_l: 2, lvup_x: 1 } }, tip: '문의 주인 — 아주 단단해요, 방어 관통이 유효',
+            { id: '20-3', name: '닫히지 않는 문의 주인', boss: true, foes: [{ g: 'SSS+', i: 22, hp: 1.86, atk: 1.26, boss: true }, { g: 'SSS+', i: 23, hp: 1.54, atk: 1.16 }, { g: 'SSS+', i: 24, hp: 1.52, atk: 1.14 }], reward: { gems: 430, embers: 255, items: { lvup_l: 2, lvup_x: 1 } }, tip: '문의 주인 — 아주 단단해요, 방어 관통이 유효',
               intro: [{ who: ico('crown') + ' 문의 주인', text: '문을 닫으면 너희 첫 페이지도 닫힌다. 그래도 닫겠나?' }, { who: ico('sword') + ' 리더', text: '첫 페이지는 열어 둬야지. 거기서 시작했으니까.' }], after: '문이 완전히 닫혔다. 그 뒤로 심연이 조용히 물러난다.' },
           ]
         },
@@ -448,7 +448,7 @@
               intro: [{ who: ico('snow') + ' 내레이션', text: '얼음이 녹는다. 300년 동안 멈춰 있던 시간이 한꺼번에 흘러내린다.' }, { who: ico('mascot') + ' 뭉치', text: '사람들이 움직여요! 근데... 좀 화나 보이는데요?' }], after: '얼음이 다 녹았다. 승객들이 기지개를 켜고 파티를 봤다.' },
             { id: '21-2', name: '300년의 기다림', foes: [{ g: 'SSS+', i: 28, hp: 1.7, atk: 1.22 }, { g: 'SSS+', i: 29, hp: 1.56, atk: 1.16 }, { g: 'SSS+', i: 30, hp: 1.54, atk: 1.16 }], reward: { gems: 285, items: { lvup_l: 2, lvup_x: 1 } }, tip: '300년의 원한 — 길게 싸웁니다, 힐 타이밍',
               intro: [{ who: ico('snow') + ' 승객', text: '우리는 여기서 300년째 기다렸어요. 카드 한 판 어때요?' }, { who: ico('target') + ' 섭딜', text: '...그 말, 예전에도 들었는데요.' }], after: '승객들이 하나둘 카드를 내려놓았다. 기다림이 끝났다는 걸 알았다.' },
-            { id: '21-3', name: '거꾸로 흐르는 시간의 왕', boss: true, foes: [{ g: 'SSS+', i: 31, hp: 1.9, atk: 1.28, boss: true }, { g: 'SSS+', i: 32, hp: 1.56, atk: 1.18 }, { g: 'SSS+', i: 33, hp: 1.54, atk: 1.16 }], reward: { gems: 450, items: { lvup_l: 2, lvup_x: 1 } }, tip: '시간의 왕 — 필살기를 아껴 확실히 넣으세요',
+            { id: '21-3', name: '거꾸로 흐르는 시간의 왕', boss: true, foes: [{ g: 'SSS+', i: 31, hp: 1.9, atk: 1.28, boss: true }, { g: 'SSS+', i: 32, hp: 1.56, atk: 1.18 }, { g: 'SSS+', i: 33, hp: 1.54, atk: 1.16 }], reward: { gems: 450, embers: 270, items: { lvup_l: 2, lvup_x: 1 } }, tip: '시간의 왕 — 필살기를 아껴 확실히 넣으세요',
               intro: [{ who: ico('hourglass') + ' 시간의 왕', text: '나는 시간을 되돌린다. 너희가 이기면 나는 태어나지 않는다.' }, { who: ico('sword') + ' 리더', text: '그럼 태어나지 마. 우리가 대신 살아갈게.' }], after: '시간이 다시 앞으로 흐르기 시작했다. 시계 바늘이 처음으로 앞을 가리킨다.' },
           ]
         },
@@ -459,7 +459,7 @@
               intro: [{ who: ico('moon') + ' 내레이션', text: '달이 진 경매소. 값이 매겨지지 않은 물건만 남아 있다.' }, { who: ico('mascot') + ' 뭉치', text: '값이 없으면... 공짜예요?' }], after: '경매대 위에 상자 하나가 남았다. 아직 열리지 않았다.' },
             { id: '22-2', name: '열린 상자', foes: [{ g: 'SSS+', i: 37, hp: 1.74, atk: 1.22 }, { g: 'SSS+', i: 38, hp: 1.58, atk: 1.18 }, { g: 'SSS+', i: 39, hp: 1.56, atk: 1.16 }], reward: { gems: 300, items: { lvup_l: 2, lvup_x: 1 } }, tip: '상자에서 나온 것 — 매우 단단합니다',
               intro: [{ who: ico('box') + ' 내레이션', text: '상자가 스스로 열렸다. 안에서는 아무것도 나오지 않았다.' }, { who: ico('heal') + ' 힐러', text: '아무것도 없는데... 왜 이렇게 무거운 느낌이죠?' }], after: '상자 안에는 파티의 첫 클리어 기록이 접혀 있었다. 아직 지워지지 않았다.' },
-            { id: '22-3', name: '상자를 지킨 자', boss: true, foes: [{ g: 'SSS+', i: 40, hp: 1.94, atk: 1.3, boss: true }, { g: 'SSS+', i: 41, hp: 1.6, atk: 1.18 }, { g: 'SSS+', i: 42, hp: 1.58, atk: 1.16 }], reward: { gems: 475, items: { lvup_l: 2, lvup_x: 2 } }, tip: '상자의 주인 — 챕터 3 중반 최강',
+            { id: '22-3', name: '상자를 지킨 자', boss: true, foes: [{ g: 'SSS+', i: 40, hp: 1.94, atk: 1.3, boss: true }, { g: 'SSS+', i: 41, hp: 1.6, atk: 1.18 }, { g: 'SSS+', i: 42, hp: 1.58, atk: 1.16 }], reward: { gems: 475, embers: 285, items: { lvup_l: 2, lvup_x: 2 } }, tip: '상자의 주인 — 챕터 3 중반 최강',
               intro: [{ who: ico('shield') + ' 상자를 지킨 자', text: '이 상자는 열리면 안 되는 게 아니라, 열어야 하는 거였어.' }, { who: ico('target') + ' 섭딜', text: '그럼 왜 지키고 있었어요?' }], after: '상자의 주인이 물러났다. 기록은 파티의 손에 돌아왔다.' },
           ]
         },
@@ -470,7 +470,7 @@
               intro: [{ who: ico('carnival') + ' 내레이션', text: '유원지의 마지막 밤. 입장권을 파는 사람이 없다.' }, { who: ico('mascot') + ' 뭉치', text: '이번엔 진짜 공짜네요! 근데 왜 무섭죠?' }], after: '회전목마가 마지막으로 한 바퀴 돌았다.' },
             { id: '23-2', name: '불 꺼진 관람차', foes: [{ g: 'SSS+', i: 46, hp: 1.78, atk: 1.24 }, { g: 'SSS+', i: 47, hp: 1.62, atk: 1.18 }, { g: 'SSS+', i: 48, hp: 1.6, atk: 1.18 }], reward: { gems: 315, items: { lvup_l: 2, lvup_x: 1 } }, tip: '관람차가 멈춰 있습니다 — 하나씩 정리',
               intro: [{ who: ico('carnival') + ' 관람차', text: '가장 높은 곳에서 성운이 한눈에 보입니다. 마지막으로 올라가 보실래요?' }, { who: ico('heal') + ' 힐러', text: '이번엔... 올라가 볼게요.' }], after: '관람차가 멈췄다. 가장 높은 곳에서 파티는 처음으로 하늘을 똑바로 봤다.' },
-            { id: '23-3', name: '유원지의 마지막 주인', boss: true, foes: [{ g: 'SSS+', i: 49, hp: 1.98, atk: 1.32, boss: true }, { g: 'SSS+', i: 50, hp: 1.62, atk: 1.2 }, { g: 'SSS+', i: 51, hp: 1.6, atk: 1.18 }], reward: { gems: 500, items: { lvup_l: 2, lvup_x: 2 } }, tip: '유원지의 마지막 주인 — 최종전 전 마지막 관문',
+            { id: '23-3', name: '유원지의 마지막 주인', boss: true, foes: [{ g: 'SSS+', i: 49, hp: 1.98, atk: 1.32, boss: true }, { g: 'SSS+', i: 50, hp: 1.62, atk: 1.2 }, { g: 'SSS+', i: 51, hp: 1.6, atk: 1.18 }], reward: { gems: 500, embers: 300, items: { lvup_l: 2, lvup_x: 2 } }, tip: '유원지의 마지막 주인 — 최종전 전 마지막 관문',
               intro: [{ who: ico('carnival') + ' 마지막 주인', text: '입장은 무료, 퇴장은 유료입니다. 오늘은... 둘 다 무료로 해 드리죠.' }, { who: ico('sword') + ' 리더', text: '그럼 마지막 인사만 하고 갈게요.' }], after: '유원지의 불이 하나둘 꺼졌다. 파티는 성운의 첫 페이지로 향한다.' },
           ]
         },
@@ -479,9 +479,9 @@
           stages: [
             { id: '24-1', name: '첫 페이지의 문', foes: [{ g: 'SSS+', i: 52, hp: 1.8, atk: 1.26 }, { g: 'SSS+', i: 53, hp: 1.64, atk: 1.2 }, { g: 'SSS+', i: 54, hp: 1.62, atk: 1.18 }], reward: { gems: 320, items: { lvup_l: 2, lvup_x: 1 } }, tip: '첫 페이지 — 모든 것이 여기서 시작됐어요',
               intro: [{ who: ico('book') + ' 내레이션', text: '첫 페이지에는 아직 첫 문장만 남아 있다. 네 명의 모험자가 있었다.' }, { who: ico('mascot') + ' 뭉치', text: '여기서부터 다시 시작하는 거예요? 우리 이야기, 다시 써요!' }], after: '첫 문장 아래에 두 번째 문장이 쓰인다. 그들은 끝까지 걸었다.' },
-            { id: '24-2', name: '심연의 왕좌, 다시', boss: true, foes: [{ g: 'SSS+', i: 55, hp: 2.05, atk: 1.34, boss: true }, { g: 'SSS+', i: 56, hp: 1.66, atk: 1.2 }, { g: 'SSS+', i: 57, hp: 1.64, atk: 1.2 }], reward: { gems: 355, items: { lvup_l: 2, lvup_x: 2 } }, tip: '왕좌가 다시 섰습니다 — 막기·힐·필살기를 한 번씩',
+            { id: '24-2', name: '심연의 왕좌, 다시', boss: true, foes: [{ g: 'SSS+', i: 55, hp: 2.05, atk: 1.34, boss: true }, { g: 'SSS+', i: 56, hp: 1.66, atk: 1.2 }, { g: 'SSS+', i: 57, hp: 1.64, atk: 1.2 }], reward: { gems: 355, embers: 320, items: { lvup_l: 2, lvup_x: 2 } }, tip: '왕좌가 다시 섰습니다 — 막기·힐·필살기를 한 번씩',
               intro: [{ who: ico('crown') + ' 심연의 왕좌', text: '여기까지 왔군. 성운의 끝에서, 다시 너희 파티의 한계를 보여라.' }, { who: ico('sword') + ' 리더', text: '한계는 우리가 정한다. 이번엔 처음부터 끝까지.' }], after: '왕좌가 부서졌다. 그 뒤에 아주 작은 의자가 하나 남아 있었다.' },
-            { id: '24-3', name: '성운의 첫 페이지', boss: true, foes: [{ g: 'SSS+', i: 0, hp: 2.3, atk: 1.4, boss: true }, { g: 'SSS+', i: 1, hp: 1.72, atk: 1.24 }, { g: 'SSS+', i: 2, hp: 1.7, atk: 1.22 }], reward: { gems: 540, items: { lvup_l: 2, lvup_x: 3 } }, tip: '최종 보스 — 지금까지의 모든 것을 써 보세요',
+            { id: '24-3', name: '성운의 첫 페이지', boss: true, foes: [{ g: 'SSS+', i: 0, hp: 2.3, atk: 1.4, boss: true }, { g: 'SSS+', i: 1, hp: 1.72, atk: 1.24 }, { g: 'SSS+', i: 2, hp: 1.7, atk: 1.22 }], reward: { gems: 540, embers: 320, items: { lvup_l: 2, lvup_x: 3 } }, tip: '최종 보스 — 지금까지의 모든 것을 써 보세요',
               intro: [{ who: ico('galaxy') + ' 첫 페이지', text: '나는 처음이자 끝이다. 너희가 여기까지 걸어왔다면, 이미 나를 이긴 거다.' }, { who: ico('sword') + ' 리더', text: '그럼 마지막 문장은 우리가 쓴다. 4인 파티, 전원 공격!' }], after: '책이 스스로 첫 페이지로 넘어갔다. 네 명의 모험자가 있었다. 그리고 이야기는 계속된다. TO BE CONTINUED' },
           ]
         },
