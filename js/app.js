@@ -3300,7 +3300,7 @@
     }).join('');
 
     body.innerHTML =
-      '<p class="rate-note">업적을 달성하면 <b><i class="jade" aria-hidden="true"></i> 은하옥</b>' + (claimStam ? '' : '') + '과 일부 업적은 <b>' + ico('stamina') + ' 번개 에너지</b>도 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (개별 <b>+20<i class="jade" aria-hidden="true"></i> ~ +80<i class="jade" aria-hidden="true"></i></b> · 고난도만 <b>+100<i class="jade" aria-hidden="true"></i></b> — 번개 에너지는 100을 넘겨도 최대 300까지 적립)</p>' +
+      '<p class="rate-note">업적을 달성하면 <b><i class="jade" aria-hidden="true"></i> 은하옥</b>과 일부 업적은 <b>' + ico('stamina') + ' 번개 에너지</b>도 받아요. 보상은 <b>계정에 저장(claimedAchievements)</b>되고 업적마다 <b>한 번만</b> 받을 수 있어요. (개별 <b>+20<i class="jade" aria-hidden="true"></i> ~ +80<i class="jade" aria-hidden="true"></i></b> · 고난도만 <b>+100<i class="jade" aria-hidden="true"></i></b> — 번개 에너지는 100을 넘겨도 최대 300까지 적립)</p>' +
       '<div class="ach-sum"><span>달성 <b>' + doneAll + '</b> / ' + ACH_DEFS.length + '</span><span>수령 완료 <b>' + claimedAll + '</b></span><span>받을 수 있는 보상 <b>' + claimIds.length + '</b>개</span></div>' +
       '<div class="ach-all">' +
         '<button class="ach-claim all" id="achClaimAll" type="button"' + (claimIds.length ? '' : ' disabled') + '>' +
@@ -12314,7 +12314,7 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 — ' + ico('stamina') + ' 번개 <b>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
+    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
 
     /* 🗺️ 모험 */
     var advSub = $('#hAdvSub');
