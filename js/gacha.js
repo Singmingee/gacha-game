@@ -1,7 +1,7 @@
 /* =============================================================================
  *  js/gacha.js  ·  뽑기 엔진 (UI와 분리된 순수 로직)
  * -----------------------------------------------------------------------------
- *  · 소프트 천장       : 74뽑째부터 SSS+ 확률 상승 (80뽑 ~8% → 100뽑 ~28% → 159뽑 ~89%) — 100%가 아님
+ *  · 소프트 천장       : 74뽑째부터 SSS+ 확률 상승 (74뽑 0.6% → 80뽑 7.2% → 100뽑 ~28% → 159뽑 ~89%) — 100%가 아님
  *  · 160뽑 확정 천장   : 하드 천장은 160회째 — 운이 나쁘면 80~159뽑까지도 SSS+ 없이 갈 수 있음
  *  · 50% 픽뚫         : SSS+ 등장 시 50% 픽업 / 50% 상시(픽뚫) → 픽뚫 시 다음 SSS+ 100% 픽업
  *  · 최대 스택 160뽑   : 픽뚫 스택(확천)까지 합쳐 최악의 경우 160뽑 안에 픽업 SSS+ 확보
@@ -157,7 +157,7 @@
   /* ── 확률 계산 ───────────────────────────────────────────────────────── */
 
   /** 이번 뽑기 직전까지 쌓인 천장 수(pity)에서 SSS+ 등장 확률(%)
-   *  · 기본 0.6% → 74뽑째부터 상승(80뽑 ~8% · 100뽑 ~28% · 140뽑 ~69%) → 159뽑 ~89% → 160뽑 100%
+   *  · 기본 0.6% → 74뽑째부터 상승(74뽑 0.6% → 80뽑 7.2% · 100뽑 ~28% · 140뽑 ~69%) → 159뽑 ~89% → 160뽑 100%
    *  · 상시 초보(50뽑) 천장은 기존처럼 42뽑째부터 직선 상승(+4%p) 후 50뽑 확정
    */
   function sssPlusRate(pity, hard) {
@@ -239,7 +239,9 @@
       seenMailNotifs: {},      // 📬 우편함 — 도착 알림을 이미 띄운 우편 { mailId: true } (중복 알림 방지)
       supporterInv: {},        // 🌠 보유 파트너 { supporterId: 획득 수 }
       equippedSupporters: {},  // 🌠 카드별 장착 파트너 { cardId: supporterId }
-      supPity: 0,              // [🌠 파트너 배너] 마지막 최고 등급 이후 쌓인 뽑기 수
+      supPity: 0,              // [🌠 파트너 배너] 마지막 최고 등급 이후 쌓인 뽑기 수 (메인 픽업과 완전 분리)
+      supTotalPulls: 0,        // 🌠 파트너 뽑기 누적 횟수 (메인 픽업 기록과 섞이지 않음)
+      supGradeCounts: { 'E': 0, 'D': 0, 'C': 0, 'B': 0, 'A': 0, 'S': 0, 'SS': 0, 'SSS': 0, 'SSS+': 0 },
       supGuaranteed: false,    // [🌠 파트너 배너] 확천 상태 (다음 최고 등급 100% 픽업 파트너)
       suppRerunPick: null,     // ♻️ 유저가 고른 복각 파트너 id (관리자가 설정한 복각 1~3명 중 선택)
       supHistory: [],          // 🌠 파트너 뽑기 기록 (최대 200)
@@ -337,6 +339,9 @@
       if (typeof sid !== 'string' || !sid) delete state.equippedSupporters[cid];
     });
     if (typeof state.supPity !== 'number' || !isFinite(state.supPity) || state.supPity < 0) state.supPity = 0;
+    if (typeof state.supTotalPulls !== 'number' || !isFinite(state.supTotalPulls) || state.supTotalPulls < 0) state.supTotalPulls = 0;
+    if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
+    ORDER.forEach(function (g) { if (typeof state.supGradeCounts[g] !== 'number') state.supGradeCounts[g] = 0; });
     if (typeof state.supGuaranteed !== 'boolean') state.supGuaranteed = !!state.supGuaranteed;
     if (!Array.isArray(state.supHistory)) state.supHistory = [];
     if (!state.enhances || typeof state.enhances !== 'object' || Array.isArray(state.enhances)) state.enhances = {};
@@ -961,11 +966,13 @@
       if (card) {
         var ownedBefore = state.owned[card.id] || 0;
         state.owned[card.id] = ownedBefore + 1;
-        state.totalPulls = (state.totalPulls || 0) + 1;
-        state.gradeCounts[grade] = (state.gradeCounts[grade] || 0) + 1;
-        if (!Array.isArray(state.history)) state.history = [];
-        state.history.push({ id: card.id, g: grade, f: false, cyc: 0, t: Date.now(), b: 'supporter' });
-        if (state.history.length > 400) state.history = state.history.slice(-400);
+        /* 🌠 파트너 뽑기 기록은 메인 픽업과 완전히 분리 (누적·등급 집계·내역 모두 sup* 필드 사용) */
+        if (!Array.isArray(state.supHistory)) state.supHistory = [];
+        state.supTotalPulls = (Number(state.supTotalPulls) || 0) + 1;
+        if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
+        state.supGradeCounts[grade] = (Number(state.supGradeCounts[grade]) || 0) + 1;
+        state.supHistory.push({ id: card.id, g: grade, f: false, cyc: 0, t: Date.now(), b: 'supporter', kind: 'card', i: state.supTotalPulls });
+        if (state.supHistory.length > 300) state.supHistory = state.supHistory.slice(-300);
         state.updatedAt = Date.now();
         return {
           kind: 'card',
@@ -1023,8 +1030,11 @@
     state.supPity = 0;                                   // SSS+ 획득 → 파트너 천장 리셋
     var prev = state.supporterInv[sup.id] || 0;
     state.supporterInv[sup.id] = prev + 1;
+    state.supTotalPulls = (Number(state.supTotalPulls) || 0) + 1;
+    if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
+    state.supGradeCounts[sup.grade] = (Number(state.supGradeCounts[sup.grade]) || 0) + 1;
     if (!Array.isArray(state.supHistory)) state.supHistory = [];
-    state.supHistory.push({ id: sup.id, g: sup.grade, f: !!featured, cyc: cycle, t: Date.now() });
+    state.supHistory.push({ id: sup.id, g: sup.grade, f: !!featured, cyc: cycle, t: Date.now(), b: 'supporter', kind: 'partner', name: sup.name, i: state.supTotalPulls });
     if (state.supHistory.length > 200) state.supHistory = state.supHistory.slice(-200);
     state.updatedAt = Date.now();
     return {

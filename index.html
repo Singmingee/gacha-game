@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#070811" />
 <title>NEBULA GACHA · 성운 뽑기</title>
-<meta name="description" content="서브컬쳐 스타일 뽑기 확률 게임 — 80뽑부터 확률 UP · 최대 160뽑 확정 · 50% 픽뚫 · 친구 자랑 피드" />
+<meta name="description" content="서브컬쳐 스타일 뽑기 확률 게임 — 74뽑부터 확률 UP · 최대 160뽑 확정 · 50% 픽뚫 · 친구 자랑 피드" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=114" />
-<link rel="stylesheet" href="css/icons.css?v=114" />
-<link rel="stylesheet" href="css/adventure.css?v=114" />
-<link rel="stylesheet" href="css/admin.css?v=114" />
-<link rel="stylesheet" href="css/battle2.css?v=114" />
-<link rel="stylesheet" href="css/home.css?v=114" />
+<link rel="stylesheet" href="css/style.css?v=116" />
+<link rel="stylesheet" href="css/icons.css?v=116" />
+<link rel="stylesheet" href="css/adventure.css?v=116" />
+<link rel="stylesheet" href="css/admin.css?v=116" />
+<link rel="stylesheet" href="css/battle2.css?v=116" />
+<link rel="stylesheet" href="css/home.css?v=116" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090b18'/%3E%3Cpath d='M50 14l8 24 24 8-24 8-8 24-8-24-24-8 24-8z' fill='%23ff6fb5'/%3E%3C/svg%3E" />
 <script>
   /* 오류 수집기 (개발·검증용): window.__errors 에 기록 */
@@ -384,7 +384,7 @@
       <p class="rail-head"><b>WARP</b><span>도약 · 배너 선택</span></p>
       <button class="banner-tab is-on" id="tabPickup" data-banner="pickup" role="tab" aria-selected="true" type="button">
         <span class="bt-ic"><svg class="ni ni-pickup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.8l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 16.9l-5.5 2.9 1.1-6.2L3.1 9.3l6.2-.8z" fill="currentColor" opacity=".22"/><path d="M12 2.8l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 16.9l-5.5 2.9 1.1-6.2L3.1 9.3l6.2-.8z"/></svg></span>
-        <span class="bt-tx"><b>메인 픽업</b><small>80뽑 UP · 160뽑 확정</small></span>
+        <span class="bt-tx"><b>메인 픽업</b><small>74뽑 UP · 160뽑 확정</small></span>
       </button>
       <button class="banner-tab" id="tabRerun" data-banner="rerun" role="tab" aria-selected="false" type="button">
         <span class="bt-ic"><svg class="ni ni-rerun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 11a7.5 7.5 0 0 1 12.8-5.3L19.5 8"/><path d="M19.5 3.5V8H15M19.5 13a7.5 7.5 0 0 1-12.8 5.3L4.5 16"/><path d="M4.5 20.5V16H9"/></svg></span>
@@ -421,13 +421,13 @@
           <p class="hero-sub" id="bannerSub">황태자가 되기 싫습니다</p>
           <p class="hero-note" id="bannerNote">SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.</p>
           <ul class="hero-facts" id="heroFacts">
-            <li><b>80</b><span>뽑부터 확률 UP</span></li>
+            <li><b>74</b><span>뽑부터 확률 UP</span></li>
             <li><b>50<span>%</span></b><span>픽업 확률</span></li>
             <li><b>160</b><span>뽑 확정</span></li>
           </ul>
           <div class="pity-card stack-card">
             <p class="stack-head"><span class="pity-label">천장 규칙</span></p>
-            <p class="stack-note" id="pityHint">80뽑부터 SSS+ 확률 UP · 최대 160뽑 확정</p>
+            <p class="stack-note" id="pityHint">74뽑부터 SSS+ 확률 UP · 최대 160뽑 확정</p>
             <div class="badge-row">
               <span class="badge badge-fifty is-on" id="badgeFifty">반천장 50 : 50</span>
               <span class="badge badge-guarantee" id="badgeGuarantee"><svg class="ni ni-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z" fill="currentColor" opacity=".24"/><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z"/><path d="M18.4 14.2L19.5 16.5L21.8 17.6L19.5 18.7L18.4 21L17.3 18.7L15 17.6L17.3 16.5Z" fill="currentColor" stroke="none" opacity=".85"/></svg> 확천 100% 확정!</span>
@@ -615,16 +615,16 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/icons.js?v=114"></script>
-<script src="data/pool.js?v=114"></script>
-<script src="data/skills.js?v=114"></script>
-<script src="js/gacha.js?v=114"></script>
-<script src="js/fb.js?v=114"></script>
-<script src="js/app.js?v=114"></script>
-<script src="js/party.js?v=114"></script>
-<script src="js/btteam.js?v=114"></script>
-<script src="js/pvp.js?v=114"></script>
-<script src="js/adventure.js?v=114"></script>
-<script src="js/sound.js?v=114"></script>
+<script src="js/icons.js?v=116"></script>
+<script src="data/pool.js?v=116"></script>
+<script src="data/skills.js?v=116"></script>
+<script src="js/gacha.js?v=116"></script>
+<script src="js/fb.js?v=116"></script>
+<script src="js/app.js?v=116"></script>
+<script src="js/party.js?v=116"></script>
+<script src="js/btteam.js?v=116"></script>
+<script src="js/pvp.js?v=116"></script>
+<script src="js/adventure.js?v=116"></script>
+<script src="js/sound.js?v=116"></script>
 </body>
 </html>

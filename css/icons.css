@@ -375,3 +375,7 @@
 .hero-art .sup-hero .rr-ribbon { top: 10px; right: 10px; left: auto; z-index: 6; }
 .hero-art .sup-hero-art { overflow: hidden; background: radial-gradient(80% 70% at 50% 20%, rgba(120, 90, 200, .35), transparent 62%), #0b0a18; }
 .hero-art .sup-hero-art img.sa-img { display: block; }
+
+/* 파트너 뽑기 기록 카드 색 구분 */
+.plog-card.partner { border-color: rgba(190, 160, 255, .38); background: linear-gradient(160deg, rgba(52, 34, 92, .55), rgba(16, 14, 34, .8)); }
+.plc-bar.partner > i { background: linear-gradient(90deg, #b58cff, #7aa7ff); }
