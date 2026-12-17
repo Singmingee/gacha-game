@@ -778,9 +778,12 @@
   width: 100%; min-height: 54px; flex: 0 0 auto;
   font-size: 17px; font-weight: 900; border-radius: 14px; letter-spacing: -.01em;
 }
-.tb-over .bt-over-actions > button.solid-btn { order: 2; }
+.tb-over .bt-over-actions > button.solid-btn { order: 1; }
 .tb-over .bt-over-actions > button#tbBack,
 .tb-over .bt-over-actions > button#pvExit { order: 1; }
+.tb-over .bt-over-actions > button#tbBack {
+  min-height: 60px; font-size: 19px;
+}
 @media (max-width: 520px) {
   .tb-over .bt-over-box { padding: 20px 16px 16px; }
   .tb-over .bt-over-emoji { font-size: 42px; }

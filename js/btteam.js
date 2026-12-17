@@ -1620,9 +1620,9 @@
               (out && out.epilogue ? '<p class="adv-epilogue">' + out.epilogue + '</p>' : '')
             : '<p class="bt-over-sub">Phase ' + ((S.phase + 1) || 1) + ' / ' + (S.diff.phases.length || 1) + ' 에서 쓰러졌어요. 파티 포지션을 맞추고 카드를 키우면 훨씬 강해져요!</p>') +
           '<div class="bt-over-actions">' +
-            '<button class="solid-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
+            '<button class="solid-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
+            '<button class="ghost-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
             '<button class="ghost-btn" id="tbPartyBtn" type="button">' + ico('users') + ' 파티 편성</button>' +
-            '<button class="ghost-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
           '</div>' +
         '</div>';
       q('#tbAgain').addEventListener('click', function () { startCustom(cfg); });
@@ -1639,9 +1639,9 @@
             '<p class="bt-over-sub">' + S.diff.phases.length + '페이즈 완료 · 보유 <i class="jade" aria-hidden="true"></i> ' + fmt(B().state.gems) + '</p>'
           : '<p class="bt-over-sub">Phase ' + (S.phase + 1) + ' / ' + S.diff.phases.length + ' 에서 쓰러졌어요. 파티 포지션을 맞추면 훨씬 강해져요!</p>') +
         '<div class="bt-over-actions">' +
-          '<button class="solid-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
+          '<button class="solid-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
+          '<button class="ghost-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
           '<button class="ghost-btn" id="tbPartyBtn" type="button">' + ico('users') + ' 파티 편성</button>' +
-          '<button class="ghost-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
         '</div>' +
       '</div>';
     q('#tbAgain').addEventListener('click', function () { startBattle(S.diff.key); });
