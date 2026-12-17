@@ -951,8 +951,10 @@
     return pick || null;
   }
 
-  /** 🌠 파트너 배너 1회 뽑기 — SSS+ 는 파트너, 그 아래 등급은 일반 카드 (티켓은 pullSupporters 에서 처리) */
-  function pullSupporterOnce(state, rng) {
+  /** 🌠 파트너 배너 1회 뽑기 — SSS+ 는 파트너, 그 아래 등급은 일반 카드 (티켓은 pullSupporters 에서 처리)
+   *  · mode: 'pickup' (파트너 픽업 배너 · 기본) | 'rerun' (파트너 복각 배너)
+   *    복각 선택값(state.suppRerunPick)은 'rerun' 모드에서만 픽업 대상으로 씁니다. */
+  function pullSupporterOnce(state, rng, mode) {
     rng = rng || Math.random;
     if (!supporterPool().length) return { error: 'SUPPORTER_LOCKED' };
     if (!state.supporterInv || typeof state.supporterInv !== 'object') state.supporterInv = {};
@@ -996,21 +998,35 @@
     var pool = supportersOfGrade(top);
     if (!pool.length) { pool = supporterPool().slice(); top = pool[0].grade; }
 
-    /* ♻️ 유저가 고른 복각 파트너가 있으면 그 파트너가 픽업 대상 (25% 픽뚫 규칙 동일) */
-    var rerunPick = state.suppRerunPick ? supporterById(state.suppRerunPick) : null;
-    if (rerunPick && rerunPick.inGacha === false) rerunPick = null;
-    var pickup = rerunPick || supporterPickup();
+    /* 🎯 픽업 대상
+     *  · mode === 'rerun' (파트너 복각 배너) → 유저가 고른 복각 파트너
+     *  · 그 외(파트너 픽업 배너) → 현재 파트너 픽업(관리자 지정)
+     *  ⚠️ 복각 선택값(state.suppRerunPick)은 파트너 복각 배너에서만 씁니다.
+     *     파트너 픽업 배너에 복각 선택값이 새어 들어가 엉뚱한 파트너가 나오던 버그 수정. */
+    var rerunMode = (mode === 'rerun');
+    var pickup = null;
+    if (rerunMode) {
+      var rerunList = supporterRerun();
+      if (rerunList.length) {
+        for (var ri = 0; ri < rerunList.length; ri++) {
+          if (rerunList[ri].id === state.suppRerunPick) { pickup = rerunList[ri]; break; }
+        }
+        if (!pickup) pickup = rerunList[0];
+      }
+    }
+    if (!pickup) pickup = supporterPickup();
     var sup = null, featured = false, guaranteedUsed = false;
     /* 픽뚫(상시) 풀 — 관리자가 픽뚫 풀 제외(offBanner OFF)한 파트너는 제외 */
     var offPool = pool.filter(function (s) { return s.offBanner !== false; });
     var tops = supportersOfGrade(top);
     if (pickup && pickup.grade === top && tops.length > 1) {
       if (state.supGuaranteed) {
+        /* ✦ 확천 — 픽뚫 뒤 다음 SSS+ 는 100% 현재 픽업(또는 선택한 복각) 파트너 */
         sup = pickup; featured = true; guaranteedUsed = true; state.supGuaranteed = false;
       } else if (rng() < (CFG.suppFiftyFifty == null ? 0.75 : CFG.suppFiftyFifty)) {
         sup = pickup; featured = true; state.supGuaranteed = false;
       } else {
-        /* 픽뚫 — 픽뚫 풀에 포함된(offBanner ON) 파트너 중에서만 */
+        /* 픽뚫 — 픽뚫 풀에 포함된(offBanner ON) 파트너 중에서만 (74뽑 소프트피티 구간에서도 25% 그대로) */
         var others = tops.filter(function (s) { return s.id !== pickup.id && s.offBanner !== false; });
         if (!others.length) {
           sup = pickup; featured = true; state.supGuaranteed = false;
@@ -1020,11 +1036,13 @@
         }
       }
     } else if (pickup && pickup.grade === top) {
+      guaranteedUsed = !!state.supGuaranteed;
       sup = pickup; featured = true; state.supGuaranteed = false;
     } else {
       sup = pickFrom(offPool.length ? offPool : tops, rng);
+      if (state.supGuaranteed) { guaranteedUsed = true; state.supGuaranteed = false; }
     }
-    if (!sup) sup = SUPPORTERS[0];
+    if (!sup) sup = pickup || tops[0] || supporterPool()[0] || SUPPORTERS[0];
 
     var cycle = state.supPity;
     state.supPity = 0;                                   // SSS+ 획득 → 파트너 천장 리셋
@@ -1053,8 +1071,9 @@
     };
   }
 
-  /** 🌠 파트너 n회 뽑기 — 🌠 파트너(광휘) 티켓 사용 (1회 1장 · 10회 10장) */
-  function pullSupporters(state, n, rng) {
+  /** 🌠 파트너 n회 뽑기 — 🌠 파트너(광휘) 티켓 사용 (1회 1장 · 10회 10장)
+   *  · mode: 'pickup' (파트너 픽업 · 기본) | 'rerun' (파트너 복각) */
+  function pullSupporters(state, n, rng, mode) {
     rng = rng || Math.random;
     var results = [];
     if (!SUPPORTERS.length) return { error: 'SUPPORTER_LOCKED', results: results };
@@ -1063,7 +1082,7 @@
     if (bal < cost) return { error: 'NO_TICKET', results: results };
     state.suppTickets = bal - cost;
     for (var i = 0; i < n; i++) {
-      var r = pullSupporterOnce(state, rng);
+      var r = pullSupporterOnce(state, rng, mode);
       if (r.error) break;
       results.push(r);
     }
@@ -1071,7 +1090,7 @@
     /* 🛡️ 안전장치 — 파트너 배너에서 SSS+ 가 카드로 나오는 일이 없도록 보정 */
     results.forEach(function (r, idx) {
       if (r && r.kind === 'card' && r.grade === 'SSS+') {
-        var fix = pullSupporterOnce(state, rng);
+        var fix = pullSupporterOnce(state, rng, mode);
         if (fix && fix.kind === 'supporter') results[idx] = fix;
       }
     });

@@ -537,9 +537,7 @@
 
   /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함) */
   function pullFromCurrent(n) {
-    /* 파트너 무대가 실제로 그려져 있으면 배너 변수와 무관하게 파트너 뽑기로 보냅니다 */
-    var partnerStageOn = !!(document.querySelector('#heroStage.is-partner-mode'));
-    if (partnerStageOn || curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
+    if (curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
     doPull(n);
   }
 
@@ -581,6 +579,9 @@
   }
 
   function renderBanner() {
+    /* 🌠 파트너 무대 표식 — 파트너 배너일 때만 유지 (다른 배너로 넘어가면 반드시 해제) */
+    var heroStageEl = $('#heroStage');
+    if (heroStageEl) heroStageEl.classList.toggle('is-partner-mode', curBanner === 'supporter' || curBanner === 'supprerun');
     var hero = $('#heroArt');
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
@@ -845,7 +846,8 @@
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
         : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
     if (isSupMode) {
-      $('#badgeFifty').classList.toggle('is-on', !state.supGuaranteed);
+      var bfSup = $('#badgeFifty');
+      if (bfSup) { bfSup.classList.toggle('is-on', !state.supGuaranteed); bfSup.textContent = '반천장 75 : 25'; }
       $('#badgeGuarantee').classList.toggle('is-on', !!state.supGuaranteed);
       $('.badge-row').classList.toggle('is-guaranteed', !!state.supGuaranteed);
       var bSup = $('#badgeStd');
@@ -856,6 +858,7 @@
       }
     } else if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
+      $('#badgeFifty').textContent = '반천장 50 : 50';
       $('#badgeGuarantee').classList.remove('is-on');
       $('.badge-row').classList.remove('is-guaranteed');
       var bStd = $('#badgeStd');
@@ -865,6 +868,7 @@
         niText(bStd, state.stdGotFirstSssPlus ? '🌌 상시(픽뚫) 풀 전용 · 현재 픽업 제외' : '🌱 초보 혜택 · 10연차 7장 · 50뽑 천장');
       }
     } else {
+      $('#badgeFifty').textContent = '반천장 50 : 50';
       $('#badgeFifty').classList.toggle('is-on', !state.guaranteed);
       $('#badgeGuarantee').classList.toggle('is-on', !!state.guaranteed);
       $('.badge-row').classList.toggle('is-guaranteed', !!state.guaranteed);
@@ -9305,7 +9309,9 @@
       }
     }
     supPulling = true;
-    var res = E.pullSupporters(state, count);
+    /* 🌠 파트너 픽업 배너 = 'pickup' · 파트너 복각 배너 = 'rerun' (복각 선택값은 복각 배너에서만 사용) */
+    var supMode = (curBanner === 'supprerun') ? 'rerun' : 'pickup';
+    var res = E.pullSupporters(state, count, null, supMode);
     if (res.error === 'SUPPORTER_LOCKED') {
       supPulling = false;
       toast('아직 등록된 파트너가 없어요.', 'warn');
@@ -9914,6 +9920,7 @@
       tag: '최신 패치',
       title: '파트너 티켓 · 파트너 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
       items: [
+        { title: '파트너 픽업 확천 버그를 고쳤어요', text: '파트너 픽업에서 픽뚫이 나온 뒤 다음 SSS+ 를 뽑았을 때 픽업 파트너 대신 복각 파트너가 나오던 문제를 고쳤어요 · 이제 파트너 픽업의 확천은 100% 현재 픽업 파트너로 확정되고, 74뽑 이후에도 픽뚫 확률은 25% 그대로예요 · 파트너 배너의 반천장 표기도 75 : 25 로 바뀌었어요' },
         { title: '성운 패스 Lv.40에 은하옥 800개 추가', text: '마지막 40레벨 보상에 은하옥 800개를 더 넣었습니다 · 파트너 티켓 2장 · 찬란한 별빛 · S급 상자와 함께 한 번에 받을 수 있어요' },
         { title: '주간 미션이 더 빡세졌어요', text: '성운 패스 주간 미션에서 던전은 9회, 주간 보스는 5회 처치로 목표가 올라갔습니다 · 늘어난 만큼 보상 경험치도 함께 올렸어요' },
         { title: '성운 패스가 Lv.40까지 늘어났어요', text: '최대 레벨이 30에서 40으로 확장됐습니다 · 31~40레벨에도 무료 · 성운 프리미엄 보상이 새로 들어갔고, 마지막 40레벨은 파트너 티켓까지 들어 있는 특별 보상이에요' },
