@@ -10520,6 +10520,20 @@
         updateMailBadge();
         if (currentModal && currentModal.id === 'mail') refreshModal();
       }
+      /* 🔁 역방향 보강 — state 에만 있던 수령·읽음 기록을 원장에 올립니다(기존 유저 1회 마이그레이션).
+       *   이렇게 해 두면 나중에 state 가 되돌아가도 원장이 재수령을 막아 줍니다. */
+      try {
+        ensureMailState();
+        var server = (raw && typeof raw === 'object') ? raw : {};
+        Object.keys(MAIL_LEDGER_MAP).forEach(function (kind) {
+          var map = state[MAIL_LEDGER_MAP[kind]] || {}, have = server[kind] || {}, add = {};
+          Object.keys(map).forEach(function (id) { if (map[id] && !have[id]) add[id] = Date.now(); });
+          if (Object.keys(add).length) {
+            Object.keys(add).forEach(function (id) { mailLedger[kind][id] = 1; });
+            FB.patchMailLedger(uid, kind, add).catch(function () {});
+          }
+        });
+      } catch (e) {}
       return mailLedger;
     }, function () { mailLedger.loading = null; return mailLedger; });
     return mailLedger.loading;
