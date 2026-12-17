@@ -1342,6 +1342,14 @@
   function renderTutMarks() {
     var layer = wtutEl('ncwtLayer');
     if (!layer) return;
+    /* 3단계 수치 — 아직 안내 전이면 현재 전투에서 강인성을 읽어 옵니다 */
+    if (wtut.step === 3 && wtut.max == null) {
+      try {
+        var S = global.GachaTeamBattle.session();
+        var tf = S && S.enemies[S.target];
+        if (tf) { wtut.tough = tf.toughness; wtut.max = tf.maxToughness; }
+      } catch (e) {}
+    }
     var stepEl = wtutEl('ncwtStepNo');
     if (stepEl) stepEl.textContent = wtut.step + ' / ' + WTUT_STEPS;
     var vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
