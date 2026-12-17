@@ -1867,12 +1867,17 @@
       var fx = document.createElement('div');
       fx.className = 'sssp-fx';
       fx.setAttribute('aria-hidden', 'true');
-      var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i><b class="sp-tag">✦ SSS+ ✦</b>';
+      var fxHtml = '<i class="sp-rays"></i><i class="sp-rays r2"></i><i class="sp-aura"></i><i class="sp-ring"></i>';
       for (var k = 0; k < 14; k++) {
         fxHtml += '<span class="sp-spark" style="--x:' + Math.round(6 + Math.random() * 88) + '%;--y:' + Math.round(6 + Math.random() * 88) + '%;--d:' + (Math.random() * 1.8).toFixed(2) + 's;--s:' + (0.65 + Math.random() * 0.8).toFixed(2) + '">✦</span>';
       }
       fx.innerHTML = fxHtml;
       wrap.appendChild(fx);
+      /* ✦ SSS+ 배지 — 카드(z-index 1) 위에 겹치지 않게 별도 레이어로 올립니다 */
+      var sTag = document.createElement('b');
+      sTag.className = 'sssp-tag';
+      sTag.textContent = '✦ SSS+ ✦';
+      wrap.appendChild(sTag);
     }
     return wrap;
   }
