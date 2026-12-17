@@ -5790,11 +5790,11 @@
   /* ════════════════════════════════════════════════════════════════════
    *  🎖️ 배틀패스(시즌 패스) — 「성운 패스」
    *   · 🎯 미션(일일 = KST 자정 리셋 · 주간 = 월요일 KST 00:00 리셋)
-   *     → 미션 수령으로 패스 EXP → 레벨업 (Lv.1 ~ Lv.30, 레벨당 120 EXP)
+   *     → 미션 수령으로 패스 EXP → 레벨업 (Lv.1 ~ Lv.40, 레벨당 120 EXP)
    *   · 🎁 무료 트랙 + 👑 프리미엄 트랙 (상점 🌟 찬란한 별빛 100개 · 시즌당 1회)
    *   · 👑 관리자: 시즌 이름 · 종료 일시 → /gacha/config/battlePass
    * ==================================================================== */
-  var BP_MAX_LEVEL = 30;
+  var BP_MAX_LEVEL = 40;
   var BP_XP_PER_LEVEL = 120;
   var BP_PREMIUM_PRICE = 100;                 // 🌟 찬란한 별빛 100개 (시즌당 1회)
   var BP_DEFAULT_NAME = '성운 패스 · 시즌 1';
@@ -5826,7 +5826,7 @@
     return null;
   }
 
-  /* ── 🎁 보상 트랙 — Lv.1 ~ Lv.30 (무료 · 프리미엄) ──────────────────── */
+  /* ── 🎁 보상 트랙 — Lv.1 ~ Lv.40 (무료 · 프리미엄) · 10단위는 핵심 보상 ── */
   var BP_POT_NAME = { lvup_s: '하급 물약', lvup_m: '중급 물약', lvup_l: '상급 물약', lvup_x: '특급 물약' };
   function bpPot(key, n) { return { type: 'item', key: key, n: n, ico: ico('potion'), name: BP_POT_NAME[key] }; }
   function bpGems(n)  { return { type: 'gems',      n: n, ico: ico('jade'), name: '은하옥' }; }
@@ -5834,6 +5834,7 @@
   function bpStars(n) { return { type: 'starlight', n: n, ico: ico('brightstar'), name: '찬란한 별빛' }; }
   function bpPick(n)  { return { type: 'ticket',    n: n, ico: ico('ticket'), name: '픽업 티켓' }; }
   function bpStd(n)   { return { type: 'stdTicket', n: n, ico: ico('galaxy'), name: '상시 티켓' }; }
+  function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: SUPP_ICON, name: '파트너 티켓' }; }
   function bpBox(min, n) {
     return { type: 'box', min: min || '', n: n, ico: ico('dice'),
       name: min === 'S' ? '랜덤 S급 카드 상자' : (min === 'A' ? '랜덤 A급 카드 상자' : '랜덤 카드 상자') };
@@ -5868,7 +5869,17 @@
     { free: [bpPot('lvup_l', 1)],  prem: [bpEmbers(1200)] },            // Lv.27
     { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 1)] },        // Lv.28
     { free: [bpGems(120)],         prem: [bpPick(2)] },                 // Lv.29
-    { free: [bpBox('S', 1), bpGems(150)], prem: [bpBox('S', 1), bpStars(30)] }  // Lv.30
+    { free: [bpBox('S', 1), bpGems(150)], prem: [bpBox('S', 1), bpStars(30)] }, // Lv.30
+    { free: [bpPot('lvup_m', 2)],  prem: [bpEmbers(1400)] },            // Lv.31
+    { free: [bpGems(130)],         prem: [bpBox('A', 1)] },             // Lv.32
+    { free: [bpBox('', 1)],        prem: [bpPot('lvup_x', 1)] },        // Lv.33
+    { free: [bpPot('lvup_l', 1)],  prem: [bpPick(1)] },                 // Lv.34
+    { free: [bpStd(3)],            prem: [bpStars(25)] },               // Lv.35
+    { free: [bpGems(150)],         prem: [bpEmbers(1600)] },            // Lv.36
+    { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 2)] },        // Lv.37
+    { free: [bpPot('lvup_l', 2)],  prem: [bpGems(250)] },               // Lv.38
+    { free: [bpGems(180)],         prem: [bpPick(2)] },                 // Lv.39
+    { free: [bpBox('S', 1), bpGems(200)], prem: [bpBox('S', 1), bpStars(40), bpSupp(2)] }  // Lv.40 (파트너 티켓 포함)
   ];
 
   /* ── 시즌 키 · 상태(시즌 변경 시 자동 초기화 · 일일/주간 리셋) ─────────── */
@@ -6014,6 +6025,7 @@
     if (r.type === 'starlight') { state.starlight = (state.starlight || 0) + n; return ico('brightstar') + ' 찬란한 별빛 +' + fmt(n); }
     if (r.type === 'ticket') { state.tickets = (state.tickets || 0) + n; return ico('ticket') + ' 픽업 티켓 ×' + fmt(n); }
     if (r.type === 'stdTicket') { state.stdTickets = (state.stdTickets || 0) + n; return ico('galaxy') + ' 상시 티켓 ×' + fmt(n); }
+    if (r.type === 'suppTicket') { state.suppTickets = (state.suppTickets || 0) + n; return SUPP_ICON + ' 파트너 티켓 ×' + fmt(n); }
     if (r.type === 'box') {
       (sink || bpBoxQueue).push({ n: n, min: r.min || '', name: r.name });
       return r.name + ' ×' + fmt(n);
@@ -6264,7 +6276,7 @@
       var premGot = !!b.claimedPrem[bpCk(i)];
       var freeReady = reached && !freeGot;
       var premReady = reached && prem && !premGot;
-      var isMilestone = (i % 10 === 0) && i !== BP_MAX_LEVEL;
+      var isMilestone = (i % 10 === 0);
       var cls = 'bp-row' + (reached ? ' is-reached' : '') + (i === lv ? ' is-now' : '') + (i === BP_MAX_LEVEL ? ' is-final' : '')
         + (isMilestone ? ' is-milestone' : '');
       rows +=
@@ -9898,6 +9910,8 @@
       tag: '최신 패치',
       title: '파트너 티켓 · 파트너 뽑기 규칙 · 아이콘과 소환 연출 다듬기',
       items: [
+        { title: '성운 패스가 Lv.40까지 늘어났어요', text: '최대 레벨이 30에서 40으로 확장됐습니다 · 31~40레벨에도 무료 · 성운 프리미엄 보상이 새로 들어갔고, 마지막 40레벨은 파트너 티켓까지 들어 있는 특별 보상이에요' },
+        { title: '10레벨 단위는 핵심 보상으로 표시', text: '성운 패스 트랙에서 10 · 20 · 30 · 40레벨은 금빛 테두리와 핵심 보상 배지로 눈에 띄게 표시했어요 · 일반 레벨 보상과 한눈에 구분됩니다' },
         { title: '확률 UP이 74뽑부터 시작돼요', text: '80뽑이 아니라 74뽑째부터 SSS+ 확률이 오르기 시작합니다 · 160뽑 확정 · 50:50 픽뚫 · 확천 규칙은 그대로예요 · 도약 화면과 확률표 안내도 74뽑으로 바뀌었어요' },
         { title: '파트너 티켓이 생겼어요', text: '파트너를 뽑는 전용 티켓이에요 · 픽업 · 상시 티켓과 똑같은 조건으로 교환할 수 있어요 — 은하옥 160개 = 1장, 1,600개 = 10장 · 별빛 잔광 상점에서 15일에 7장까지, 찬란한 별빛 20개로는 한도 없이 교환돼요 · 오늘의 특가 · 우편함 · 쿠폰 · 무료 충전에도 함께 들어갑니다' },
         { title: '파트너 뽑기 규칙이 바뀌었어요', text: '파트너 배너에서는 최고 등급인 SSS+ 가 나올 때만 파트너가 나오고, 그 아래 등급은 일반 카드가 나와요 · 픽업 · 복각 · 픽뚫 확률과 천장 규칙은 그대로예요' },
