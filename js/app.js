@@ -543,7 +543,9 @@
 
   /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함) */
   function pullFromCurrent(n) {
-    if (curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
+    /* 파트너 무대가 실제로 그려져 있으면 배너 변수와 무관하게 파트너 뽑기로 보냅니다 */
+    var partnerStageOn = !!(document.querySelector('#heroStage.is-partner-mode'));
+    if (partnerStageOn || curBanner === 'supporter' || curBanner === 'supprerun') { doSupporterPull(n); return; }
     doPull(n);
   }
 
@@ -709,6 +711,8 @@
    *  · 왼쪽 카피(타이머·제목·설명·확률) + 오른쪽 아트 + 하단 1회/10회 버튼 + 복각 선택 카드
    * ==================================================================== */
   function renderSupporterBanner(isRerun) {
+    var stageEl = $('#heroStage');
+    if (stageEl) stageEl.classList.add('is-partner-mode');
     var hero = $('#heroArt');
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
@@ -11885,7 +11889,7 @@
     $('#btnPullAgain').addEventListener('click', function () {
       var n = lastPullCount;
       closeResults();
-      setTimeout(function () { doPull(n); }, 120);
+      setTimeout(function () { pullFromCurrent(n); }, 120);
     });
 
     $$('[data-open]').forEach(function (b) {

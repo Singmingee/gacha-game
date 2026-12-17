@@ -1068,6 +1068,13 @@
       results.push(r);
     }
     if (!results.length) { state.suppTickets = bal; return { error: 'NO_TICKET', results: results }; }
+    /* 🛡️ 안전장치 — 파트너 배너에서 SSS+ 가 카드로 나오는 일이 없도록 보정 */
+    results.forEach(function (r, idx) {
+      if (r && r.kind === 'card' && r.grade === 'SSS+') {
+        var fix = pullSupporterOnce(state, rng);
+        if (fix && fix.kind === 'supporter') results[idx] = fix;
+      }
+    });
     return { results: results, cost: cost };
   }
 
