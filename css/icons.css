@@ -154,7 +154,7 @@
 .summon.opening #summonCanvas {
   transform: scale(2.6) rotate(2.5deg);
   transition: transform .96s cubic-bezier(.42, .0, .28, 1), opacity .9s ease-in;
-  opacity: .55;
+  opacity: .72;
   transform-origin: 50% 50%;
 }
 .summon.opening .summon-caption, .summon.opening .summon-touch { opacity: 0; transition: opacity .18s ease; }
@@ -200,9 +200,9 @@
   100% { transform: scale(7.5) rotate(14deg); opacity: 0; }
 }
 @keyframes fxwBloom {
-  0% { filter: brightness(1.1); opacity: .9; }
-  60% { filter: brightness(1.9); opacity: 1; }
-  100% { filter: brightness(2.4); opacity: .0; }
+  0% { filter: brightness(1.04); opacity: .82; }
+  60% { filter: brightness(1.42); opacity: .92; }
+  100% { filter: brightness(1.55); opacity: .0; }
 }
 @keyframes fxwRim {
   0% { transform: scale(.6); opacity: .1; }
@@ -313,16 +313,22 @@
 /* ── 🌌 성운 속으로 빨려 들어가며 화면이 하얗게 차오르는 전환 ───────────────── */
 .fxw-white {
   position: fixed; inset: 0; pointer-events: none; z-index: 5;
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #ffffff 38%, rgba(255, 255, 255, .92) 58%, rgba(232, 240, 255, .55) 78%, rgba(210, 225, 255, 0) 100%);
+  /* 🌙 순백 대신 진주빛·연보라 성운 안개 — 은은하게 밝아졌다가 걷힙니다 */
+  background: radial-gradient(circle at 50% 50%,
+    rgba(232, 228, 248, .78) 0%,
+    rgba(220, 215, 245, .68) 34%,
+    rgba(198, 190, 236, .46) 60%,
+    rgba(160, 150, 215, .18) 80%,
+    rgba(140, 130, 200, 0) 100%);
   opacity: 0;
   animation: fxwWhite .9s cubic-bezier(.55, .06, .9, .35) forwards;
   will-change: opacity, transform;
 }
 @keyframes fxwWhite {
-  0%   { opacity: 0; transform: scale(.35); }
-  42%  { opacity: .35; transform: scale(1.1); }
-  70%  { opacity: .92; transform: scale(1.5); }
-  100% { opacity: 1; transform: scale(1.9); }
+  0%   { opacity: 0; transform: scale(.4); }
+  42%  { opacity: .34; transform: scale(1.1); }
+  70%  { opacity: .64; transform: scale(1.45); }
+  100% { opacity: .74; transform: scale(1.8); }
 }
 .fxw-streak {
   position: absolute; left: 50%; top: 50%; width: 2px; height: 46%;
@@ -342,18 +348,22 @@
 /* 결과 화면 — 하얀 빛이 걷히며 카드가 드러남 */
 .results.is-warping::before {
   content: ''; position: absolute; inset: 0; z-index: 40; pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #ffffff 46%, rgba(255, 255, 255, .9) 66%, rgba(235, 242, 255, .5) 84%, rgba(235, 242, 255, 0) 100%);
+  background: radial-gradient(circle at 50% 50%,
+    rgba(226, 221, 246, .72) 0%,
+    rgba(214, 208, 242, .60) 42%,
+    rgba(190, 182, 232, .34) 68%,
+    rgba(150, 142, 210, 0) 100%);
   animation: rsWhiteVeil 1.02s cubic-bezier(.3, .6, .35, 1) forwards;
 }
 @keyframes rsWhiteVeil {
-  0%   { opacity: 1; }
-  32%  { opacity: .96; }
-  72%  { opacity: .34; }
+  0%   { opacity: .78; }
+  34%  { opacity: .62; }
+  72%  { opacity: .24; }
   100% { opacity: 0; }
 }
 .results.is-warping .results-inner { animation-duration: 1.02s; }
 @keyframes rsWarpIn {
-  0% { transform: scale(1.09); opacity: .3; filter: brightness(1.5); }
+  0% { transform: scale(1.09); opacity: .34; filter: brightness(1.16); }
   40% { opacity: 1; }
   100% { transform: scale(1); opacity: 1; filter: brightness(1); }
 }
