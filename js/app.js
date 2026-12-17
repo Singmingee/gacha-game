@@ -12430,7 +12430,10 @@
   var supporterRerunIds = [];        // ♻️ /gacha/config/supporterRerunIds (최대 3명)
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
   var pickupIds = [];            // ⭐⭐ /gacha/config/pickupCardIds — 메인 픽업 최대 2명 (더블 픽업)
-  var pickupPvEnabled = true;    // 🎬 /gacha/config/pickupPvEnabled — 신규 픽업 PV 노출 (미설정 → ON)
+  /* 🎬 /gacha/config/pickupPvEnabled — 신규 픽업 PV 노출.
+     🔒 기본 OFF · 서버 /gacha/config 를 실제로 불러온 뒤 정확히 true 일 때만 ON (미설정·로딩 전·캐시만 있을 때 절대 재생 금지) */
+  var pickupPvEnabled = false;
+  var pickupPvReady = false;
   /* 🆕 v184 — /gacha/config/pickupUpdatedAt: 픽업을 새로 지정/변경한 시각(ms).
      2시간 동안 홈 「도약(뽑기)」 버튼에 작은 UP! 배지를 표시하고 지나면 자동으로 사라집니다. */
   var pickupUpdatedAt = 0;
@@ -12726,7 +12729,7 @@
       localStorage.setItem(CFG_CACHE_KEY, JSON.stringify({
         pickupCardId: pickupId || null,
         pickupCardIds: (pickupIds || []).slice(0, 2),
-        pickupPvEnabled: pickupPvEnabled !== false,
+        pickupPvEnabled: pickupPvReady === true && pickupPvEnabled === true,
         pickupUpdatedAt: pickupUpdatedAt || 0,
         bannerAuraMode: bannerAuraMode,
         rerunCardIds: (rerunIds || []).slice(0, 3),
@@ -12755,7 +12758,7 @@
     try {
       if (Array.isArray(c.pickupCardIds) && c.pickupCardIds.length) applyPickupConfig(c.pickupCardIds);
       else if (typeof c.pickupCardId === 'string' && CARD_DEFAULTS[c.pickupCardId]) applyPickupConfig(c.pickupCardId);
-      if (typeof c.pickupPvEnabled === 'boolean') pickupPvEnabled = c.pickupPvEnabled;
+      /* 🔒 캐시의 PV 플래그는 절대 재생 근거로 쓰지 않습니다 — 서버 /gacha/config 응답(pickupPvEnabled === true)을 기다립니다 */
       if (Number(c.pickupUpdatedAt) > 0) pickupUpdatedAt = Number(c.pickupUpdatedAt);
       if (c.bannerAuraMode === 'off' || c.bannerAuraMode === 'basic' || c.bannerAuraMode === 'grand') bannerAuraMode = c.bannerAuraMode;
       if (Array.isArray(c.rerunCardIds)) {
@@ -13150,11 +13153,23 @@
         if (!pidArr.length && typeof cfg.pickupCardId === 'string' && cfg.pickupCardId) pidArr = [cfg.pickupCardId];
       }
       applyPickupConfig(pidArr);
-      /* 🎬 신규 픽업 PV 노출 여부 — 관리자가 끄지 않았으면 보여 줍니다 */
-      pickupPvEnabled = !(cfg && cfg.pickupPvEnabled === false);
+      /* 🎬 신규 픽업 PV 노출 여부 — 서버 값이 정확히 true 일 때만 ON (미설정·false·null 모두 OFF) */
+      pickupPvEnabled = !!(cfg && cfg.pickupPvEnabled === true);
+      pickupPvReady = true;
       pickupUpdatedAt = Number(cfg && cfg.pickupUpdatedAt) || 0;
       updatePickupUpBadge();
       if (typeof curScreen !== 'undefined' && curScreen === 'home') schedulePickupIntro(1500);
+      /* 설정이 늦게 도착했고 PV가 켜져 있으면, 다른 팝업이 없을 때만 이어서 재생 */
+      if (pickupPvEnabled && pickupPvWanted() && typeof curScreen !== 'undefined' && curScreen === 'home' && !titleOn) {
+        setTimeout(function () {
+          try {
+            if (!pickupPvWanted() || titleOn) return;
+            if (document.getElementById('pickupIntroRoot') || document.getElementById('ncWhatsNewRoot') || document.getElementById('ncWeakTutRoot')) return;
+            if (modalRoot && !modalRoot.hidden) return;
+            showPickupPv({});
+          } catch (e) {}
+        }, 450);
+      }
       /* ✨ 도약 피처드 카드 연출 — off / basic / grand (옛 bannerAuraEnabled true·false 도 그대로 호환) */
       var am = cfg ? cfg.bannerAuraMode : null;
       if (am === 'off' || am === 'basic' || am === 'grand') bannerAuraMode = am;
@@ -13200,7 +13215,9 @@
       if (curBanner === 'rerun' || curBanner === 'supporter' || curBanner === 'supprerun') { renderBanner(); renderStatus(); }
       return cfg;
     }, function () {
-      /* 설정을 못 받아도 스켈레톤에 갇히지 않게 — 기본값으로 그리고 다음 폴링에서 갱신 */
+      /* 설정을 못 받아도 스켈레톤에 갇히지 않게 — 기본값으로 그리고 다음 폴링에서 갱신
+         · 이때 PV 는 절대 켜지 않습니다 (서버 확인 전 기본 OFF) */
+      pickupPvEnabled = false; pickupPvReady = false;
       PICKUP_READY = true;
       if (typeof curScreen !== 'undefined' && curScreen === 'home') renderHome();
       return null;
@@ -13487,10 +13504,11 @@
       var msg = $('#bannerMsg', box);
       var next = !pickupPvEnabled;
       pvToggle.disabled = true;
-      FB.put('/config/pickupPvEnabled', next).then(function () {
-        pickupPvEnabled = next;
+      FB.put('/config/pickupPvEnabled', next === true).then(function () {
+        pickupPvEnabled = (next === true);
+        pickupPvReady = true;
         saveConfigCache();
-        toast(next ? '🎬 신규 픽업 PV 를 켰어요 — 다음 접속(홈 진입) 때부터 보여 줍니다.' : '🎬 신규 픽업 PV 를 껐어요.', 'gold');
+        toast(next ? '🎬 신규 픽업 PV 를 켰어요 — 다음 접속(홈 진입) 때부터 보여 줍니다.' : '🎬 신규 픽업 PV 를 껐어요 — 모든 유저 화면에서 더 이상 뜨지 않습니다.', 'gold');
         refreshAdminKeepScroll();
       }, function () { pvToggle.disabled = false; if (msg) msg.textContent = 'PV 설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
     });
@@ -17591,7 +17609,8 @@
   function pickupPvKeyOf(list) { return (list || []).map(function (c) { return c.id; }).slice().sort().join('|'); }
   function pickupPvWanted() {
     if (!auth.user) return false;
-    if (!pickupPvEnabled) return false;
+    /* 🔒 서버 /gacha/config 로드 완료 + pickupPvEnabled === true 인 경우에만 */
+    if (!pickupPvReady || pickupPvEnabled !== true) return false;
     if (pvOpen) return false;
     var list = pickupPvCards();
     if (!list.length) return false;
@@ -17710,7 +17729,7 @@
     close: closePickupPv,
     skip: function () { if (pvCtrl && pvCtrl.skip) { try { pvCtrl.skip(); } catch (e) {} } },
     wanted: pickupPvWanted,
-    enabled: function () { return !!pickupPvEnabled; },
+    enabled: function () { return pickupPvReady === true && pickupPvEnabled === true; },
     key: function () { return pickupPvKeyOf(pickupPvCards()); },
     seen: function () { return state ? state.pickupPvSeen : null; }
   };
