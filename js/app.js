@@ -4876,20 +4876,20 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'alogMineToggle';
-      btn.className = 'ghost-btn sm alog-mine' + (actState.hideMine ? '' : ' is-on');
-      btn.title = '내(@singmingee) 활동 로그를 목록에 포함하거나 숨깁니다';
-      btn.textContent = actState.hideMine ? '👤 내 로그 보기' : '👤 내 로그 숨기기';
+      btn.className = 'ghost-btn sm alog-mine' + (actState.showMine ? ' is-on' : '');
+      btn.title = '내(@singmingee) 활동 로그를 목록에 포함하거나 숨깁니다 (기본: 숨김)';
+      btn.textContent = actState.showMine ? '👤 내 로그 숨기기' : '👤 내 로그 보기';
       btn.addEventListener('click', function () {
-        actState.hideMine = !actState.hideMine;
+        actState.showMine = !actState.showMine;
         fillActList(box);
       });
       if (selUser.parentNode) selUser.parentNode.insertBefore(btn, selUser.nextSibling);
     }
     var q = (actState.q || '').toLowerCase();
     var list = actState.logs.filter(function (r) {
-      /* 📜 최신 로그가 항상 맨 위에 보이도록 — 내 계정(singmingee) 로그도 기본 포함.
-         검증 계정만 숨기고, 내 로그는 타임라인 상단 토글로 숨길 수 있습니다. */
-      if (actState.hideMine && isAdminLogId(r.uid)) return false;
+      /* 📜 관리자(Singmingee) 로그는 기본 제외 — 다른 유저의 최신 로그가 항상 맨 위에 뜹니다.
+         필요하면 타임라인 상단 토글로 내 로그를 잠깐 켜 볼 수 있어요. */
+      if (!actState.showMine && isAdminLogId(r.uid)) return false;
       if (isTestUserName(r.name)) return false;
       if (actState.uid && r.uid !== actState.uid) return false;
       if (actState.kind !== 'all' && (ACT_KIND_OF[r.type] || 'social') !== actState.kind) return false;
@@ -10303,6 +10303,7 @@
       tag: '최신 패치',
       title: ico('stamina') + ' 번개 소모 밸런스 조정 — 쉬움 10 · 보통 15 · 어려움 20',
       items: [
+        { title: ico('online') + ' 실시간 접속자 수가 더 정확해졌어요', text: '앱을 다시 열거나 다른 탭에서 돌아오면 즉시 접속 상태를 다시 보내고, 20초마다 자동으로 갱신해요 · 65초 안에 신호가 있는 사람만 접속 중으로 세고, 검증용 계정은 제외합니다 · 화면을 끄거나 앱을 닫으면 바로 목록에서 빠집니다' },
         { title: ico('stamina') + ' 카드 배틀 번개 소모량을 다시 맞췄어요', text: '자동 충전이 하루 144개(10분당 1)인 점에 맞춰 ' + ico('sprout') + ' 쉬움 -10 · ' + ico('wave') + ' 보통 -15 · ' + ico('fire') + ' 어려움 -20 으로 조정했어요 · 너무 적게 소모해 무한 반복이 되지도, 너무 많이 소모해 하루에 몇 판 못 하지도 않게 잡았습니다 · 난이도 버튼의 번개 배지, 부족 안내, 상단 설명까지 모두 새 수치로 바뀌었습니다' },
         { title: ico('gift') + ' 보상으로 받는 번개는 그대로', text: '업적 · 출석 · 패스 · 상점 · 우편으로 받는 번개 에너지는 그대로예요 · 자동 충전 최대 100, 보상 적립 최대 300 규칙도 바뀌지 않았습니다' }
       ]
@@ -12898,7 +12899,8 @@
       Object.keys(map || {}).forEach(function (id) {
         var r = map[id];
         var t = (r && typeof r === 'object') ? (Number(r.t) || 0) : (Number(r) || 0);
-        if (!t || now - t > 60000) return;
+        if (!t || now - t > 65000) return;              // 활성 판정 65초 (하트비트 20초의 3배 이상)
+        if (isTestUserId(id)) return;                   // 검증용 계정은 접속자 수에서 제외
         list[id] = { id: id, nick: (r && r.nick) || id, t: t };
       });
       if (auth.user) {
@@ -12922,10 +12924,26 @@
     if (!auth.user) return;
     presenceBeat();
     presencePoll();
-    presence.beat = setInterval(function () { if (!document.hidden) presenceBeat(); }, 20000);
-    presence.poll = setInterval(function () { if (!document.hidden) presencePoll(); }, 15000);
+    /* 💓 20초 하트비트 — 탭이 숨겨져 있어도 계속 보냅니다 (iPad PWA 백그라운드 복귀 대비) */
+    presence.beat = setInterval(presenceBeat, 20000);
+    /* 🔁 SSE 끊김 대비 15초 폴링 */
+    presence.poll = setInterval(presencePoll, 15000);
     renderPresenceBadge();
   }
+  /* 화면으로 돌아오면 즉시 하트비트 + 재집계 (백그라운드에서 오래 있다 와도 바로 정확해짐) */
+  document.addEventListener('visibilitychange', function () {
+    if (!auth.user) return;
+    if (document.visibilityState === 'visible') { presenceBeat(); presencePoll(); }
+  });
+  window.addEventListener('focus', function () {
+    if (!auth.user) return;
+    presenceBeat(); presencePoll();
+  });
+  window.addEventListener('online', function () {
+    if (!auth.user) return;
+    presenceBeat(); presencePoll();
+  });
+
   function stopPresence() {
     if (presence.beat) { clearInterval(presence.beat); presence.beat = null; }
     if (presence.poll) { clearInterval(presence.poll); presence.poll = null; }
