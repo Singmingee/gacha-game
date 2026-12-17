@@ -3486,7 +3486,7 @@
           '<button class="solid-btn sm" id="mixTest" type="button">' + ico('sound-on') + ' 🔈 소리 테스트</button>' +
           '<button class="ghost-btn sm" id="mixReset" type="button">' + ico('refresh') + ' 기본값 복원</button>' +
         '</div>' +
-        '<p class="settings-note dim">' + ico('headphones') + ' 아이폰(iOS)에서는 <b>듣고 있던 음악(Apple Music · Spotify)을 멈추지 않고</b> 그 위에 게임 소리가 섞여 재생됩니다. 자기 노래를 들으면서 게임하려면 <b>배경음악만 OFF</b>로 두세요. 소리가 안 나면 <b>소리 테스트</b>를 한 번 눌러 주세요.</p>' +
+        '<p class="settings-note dim">' + ico('headphones') + ' 아이폰(iOS)에서는 <b>듣고 계신 배경 음악과 함께 재생되며, 무음 모드 해제 시 소리가 나옵니다.</b> 자기 노래를 들으면서 게임하려면 <b>배경음악만 OFF</b>로 두세요. 소리가 안 나면 <b>소리 테스트</b>를 한 번 눌러 주세요.</p>' +
       '</div>';
 
     body.querySelectorAll('[data-mix-range]').forEach(function (el) {
@@ -3569,7 +3569,8 @@
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
         '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · 스페셜 파트너 <em>★5 만 스페셜</em></h3><p>' +
-          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
+          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS+ · SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
+          '<b>SSS+ 는 게임에 있는 모든 SSS+ 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합)가 픽뚫 풀</b>로 들어가 있어 스페셜 뽑기에서도 나옵니다(기본 0.01%). ' +
           '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>50% 픽업 / 50% 픽뚫</b>(픽뚫 뒤 다음 ★5 확천) · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
@@ -3743,7 +3744,9 @@
     { id: 'story1',       grp: '돈 벌기', ic: ico('book'), name: '스토리 첫 클리어', desc: ico('book') + ' 스토리 스테이지 1개 첫 클리어', goal: 1, gems: 30, key: 'storyClears' },
     { id: 'story8',       grp: '돈 벌기', ic: ico('book'), name: '스토리 8스테이지', desc: ico('book') + ' 스토리 스테이지 누적 8개 클리어', goal: 8, gems: 70, key: 'storyClears' },
     { id: 'story16',      grp: '돈 벌기', ic: ico('book'), name: '스토리 16스테이지', desc: ico('book') + ' 스토리 스테이지 누적 16개 클리어', goal: 16, gems: 120, stamina: 10, key: 'storyClears' },
-    { id: 'story24',      grp: '돈 벌기', ic: ico('medal'), name: '성운의 끝까지', desc: ico('book') + ' 스토리 24스테이지 전부 클리어', goal: 24, gems: 200, key: 'storyClears' },
+    { id: 'story24',      grp: '돈 벌기', ic: ico('medal'), name: '성운의 끝까지', desc: ico('book') + ' 스토리 24스테이지 클리어 (챕터 1 완주)', goal: 24, gems: 200, key: 'storyClears' },
+    { id: 'story48',      grp: '돈 벌기', ic: ico('medal'), name: '잔향을 지나', desc: ico('book') + ' 스토리 48스테이지 클리어 (챕터 2 완주)', goal: 48, gems: 260, stamina: 10, key: 'storyClears' },
+    { id: 'story72',      grp: '돈 벌기', ic: ico('trophy'), name: '성운의 첫 페이지', desc: ico('book') + ' 스토리 72스테이지 전부 클리어 (챕터 1~3 완주)', goal: 72, gems: 400, key: 'storyClears' },
     { id: 'dungeon1',     grp: '돈 벌기', ic: ico('tower'), name: '던전 첫 클리어', desc: ico('tower') + ' 던전을 1회 클리어', goal: 1, gems: 30, key: 'dungeonWins' },
     { id: 'dungeon10',    grp: '돈 벌기', ic: ico('tower'), name: '던전 10회', desc: ico('tower') + ' 던전 누적 10회 클리어', goal: 10, gems: 70, stamina: 5, key: 'dungeonWins' },
     { id: 'raid1',        grp: '돈 벌기', ic: ico('dragon'), name: '첫 보스 격파', desc: ico('dragon') + ' 보스 레이드를 1회 격파', goal: 1, gems: 80, stamina: 10, key: 'raidWins' },
@@ -11132,6 +11135,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '📖 스토리 챕터 구조 개편 — 챕터 1(1~8장) · 챕터 2·3 예고 · ✨ 스페셜 SSS+ 픽뚫',
+      items: [
+        { title: '📖 스토리가 챕터 구조로 바뀌고, 챕터 2·3이 열렸습니다', text: '모험 → 스토리 맨 위에 챕터 카드가 생겼어요. 기존 1장~8장(24스테이지)은 「챕터 1 · 성운의 서막」이 되고, 이어서 「챕터 2 · 은하의 잔향」(9~16장)과 「챕터 3 · 심연의 역류」(17~24장)가 새로 열렸습니다. 챕터마다 8장 · 24스테이지, 모두 합쳐 72스테이지예요. 스테이지 번호(1-1 ~ 24-3)와 기존 클리어 기록 · 첫 클리어 보상은 그대로이고, 홈 화면의 스토리 진행도도 X/72로 정확히 집계됩니다.' },
+        { title: '📚 챕터 2·3 — 이야기가 이어집니다', text: '챕터 2 「은하의 잔향」은 마지막 페이지가 넘어간 뒤, 지워졌던 자리(서가 · 항구 · 성좌 · 정류장 · 경매소 · 유원지 · 별의 무덤)를 잔향으로 다시 걷는 이야기예요. 챕터 3 「심연의 역류」는 성운이 거꾸로 흐르며 과거의 파티와 마주치는 8장입니다. 챕터가 올라갈수록 적이 확실히 강해지고, 보상도 그만큼 올라갑니다.' },
+        { title: '🧩 새 챕터는 코드 한 줄로 열립니다', text: '스토리 데이터가 「챕터 → 장 → 스테이지」 3단 구조로 바뀌어서, 앞으로는 챕터 목록에 새 챕터와 장 · 스테이지를 적어 넣기만 하면 장 탭 · 전투 · 보상이 1~8장과 똑같이 동작합니다.' },
+        { title: '✨ 스페셜 뽑기에서도 SSS+ 카드가 나옵니다', text: 'Special Warp · 스페셜 파트너에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 SSS+ 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 SSS+ 픽뚫 풀이 표시됩니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⚙️ 사운드 세부 설정 · ✨ 찬란한 별빛 아이콘 정리 · 🍋 스페셜 비트 · ★5 극악 확률',
       items: [
         { title: '⚙️ 설정 창이 생겼습니다 — 소리를 종류별로 조절', text: '상단 메뉴의 설정을 누르면 전체 마스터, 배경음악, 뽑기·공개 연출음, 전투·미니게임 효과음, UI 클릭음 다섯 가지를 각각 켜고 끄거나 0~100%로 맞출 수 있습니다. 소리 테스트 버튼으로 바로 확인할 수 있고 기본값 복원도 있습니다. 설정은 이 기기에 저장되어 새로고침해도 그대로 유지됩니다.' },
@@ -13255,7 +13268,8 @@
         var st = (ast.bossRaids || {})[r.id] || {};
         if (!st.clearedAt || nowTs >= (Number(st.clearedAt) || 0) + 604800000) raidReady += 1;
       });
-      advSub.innerHTML = ico('book') + ' 스토리 <b>' + storyDone + '/24</b> · ' + ico('tower') + ' 던전 <b>' + dunLeft + '/3</b> · ' + ico('dragon') + ' 레이드 <b>' + raidReady + '/' + (raidList.length || 10) + '</b>';
+      var storyTotal = (window.GachaAdventure && GachaAdventure.storyTotal) ? GachaAdventure.storyTotal() : 24;
+      advSub.innerHTML = ico('book') + ' 스토리 <b>' + storyDone + '/' + storyTotal + '</b> · ' + ico('tower') + ' 던전 <b>' + dunLeft + '/3</b> · ' + ico('dragon') + ' 레이드 <b>' + raidReady + '/' + (raidList.length || 10) + '</b>';
     }
 
     /* 🛡️ 파티 */
@@ -15349,7 +15363,7 @@
       sel: '#btnEarn',
       title: ico('coin') + ' 돈 벌기 · ' + ico('map') + ' 모험 — ' + ico('sword') + ' 카드 배틀 · ' + ico('book') + ' 스토리 · ' + ico('tower') + ' 던전 · ' + ico('dragon') + ' 보스 레이드',
       html: '<b>' + ico('sword') + ' 카드 배틀</b> — ' + ico('shield') + ' <b>4인 파티</b>로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>1~3페이즈</b>가 이어지고, 적을 눌러 <b>타겟</b>을 바꾸거나 광역 스킬을 써 보세요. 승리 <b>' + ico('jade') + ' +50 / +110 / +300</b>.<br>' +
-            '<b>' + ico('map') + ' 모험</b> — ' + ico('book') + ' <b>스토리</b>(3챕터 12스테이지 · 최초 클리어 은하옥+물약) · ' + ico('tower') + ' <b>던전</b>(하루 3회 · 물약/은하옥/유물 상자) · ' + ico('dragon') + ' <b>보스 레이드</b>(클리어할수록 강해지는 보스 · 7일 쿨타임)!<br>' +
+            '<b>' + ico('map') + ' 모험</b> — ' + ico('book') + ' <b>스토리</b>(챕터 1~3 · 각 8장 24스테이지 · 총 72스테이지 · 최초 클리어 은하옥+물약) · ' + ico('tower') + ' <b>던전</b>(하루 3회 · 물약/은하옥/유물 상자) · ' + ico('dragon') + ' <b>보스 레이드</b>(클리어할수록 강해지는 보스 · 7일 쿨타임)!<br>' +
             '<b>' + ico('sword') + ' 친구 대결</b> — ' + ico('users') + ' 친구 목록의 <b>' + ico('sword') + ' 대결</b> 버튼으로 <b>1:1 실시간 턴제 배틀</b>! 승리 <b>+60</b> · 참가 <b>+15</b>.'
     },
     {
@@ -15650,7 +15664,7 @@
   var specialPartnersSource = null;
   var SPEC_EMBER = { 5: 100, 4: 50, 3: 30, 2: 15, 1: 10 };
   /* ★5 아래는 일반 등급 — 일반 뽑기와 같은 감각의 별빛 잔광 */
-  var SPEC_GRADE_EMBER = { 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50 };
+  var SPEC_GRADE_EMBER = { 'A': 15, 'S': 20, 'SS': 30, 'SSS': 50, 'SSS+': 100 };
   var SPEC_STAR = { 5: 40, 4: 16, 3: 8, 2: 0, 1: 0 };
 
   function specKindOf(b) { return b === 'specialpartner' ? 'partner' : 'character'; }
@@ -15742,7 +15756,8 @@
         '를 1명 이상 추가하면 이 칸이 자동으로 열립니다. (' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜)';
       if (factsEl) factsEl.innerHTML =
         '<li><b>★5</b><span>최고 등급</span></li>' +
-        '<li><b>100</b><span>뽑부터 확률 UP</span></li>' +
+        '<li><b>' + specSoft() + '</b><span>뽑부터 확률 UP</span></li>' +
+        '<li><b>' + specHard() + '</b><span>뽑 확정</span></li>' +
         '<li><b>0</b><span>등록된 ' + (isPartner ? '파트너' : '캐릭터') + '</span></li>';
       if (hero) hero.innerHTML = '<div class="spec-lock">' + ico('lock') + '<b>COMING SOON</b>' +
         '<small>' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜에서 추가하면 바로 열립니다</small></div>';
@@ -15769,7 +15784,7 @@
     $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
       (line.length ? esc(line.join(' · ')) + ' — ' : '') +
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
-      '<b>★★★★★만 스페셜 ' + (isPartner ? '파트너' : '캐릭터') + '</b> — 그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다 · ' +
+      '<b>★★★★★만 스페셜 ' + (isPartner ? '파트너' : '캐릭터') + '</b> — 그 아래 등급(SSS+~E)은 <b>일반 카드 풀</b>에서 그대로 나오고, <b>SSS+ 카드 전원은 픽뚫</b>로도 등장합니다 · ' +
       '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · ' +
       '<b>' + specSoft() + '뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
@@ -15806,7 +15821,7 @@
     var pity = SPE.pityOf(state, kind);
     var rate = SPE.rate5(pity);
     return (SPE.guaranteedOf(state, kind) ? '✨ 확천 상태 · 다음 ★5 100% ' + (isPartner ? '픽업 파트너' : '픽업 캐릭터') + ' · ' : '') +
-      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · ' + specSoft() + '뽑부터 UP · ' + specHard() + '뽑 확정 · ★5 아래는 일반 카드';
+      '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · ' + specSoft() + '뽑부터 UP · ' + specHard() + '뽑 확정 · ★5 아래는 일반 카드(SSS+ 픽뚫 포함)';
   }
 
   /* ── 뽑기 실행 (탭 정합 가드 — 다른 배너 티켓이 새지 않게) ─────────────── */

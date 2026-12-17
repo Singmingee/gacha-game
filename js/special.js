@@ -3,8 +3,8 @@
  * -----------------------------------------------------------------------------
  *  · 일반 뽑기와 완전히 분리된 전용 배너 · 전용 티켓(스페셜 티켓) · 전용 스택.
  *  · 파트너 뽑기와 같은 구조 — 최고 등급인 ★★★★★ 만 스페셜 캐릭터(또는 스페셜
- *    파트너) 풀에서 나오고, 그 아래 등급은 일반 카드 풀(SSS, SS, S, A, B, C, D, E)이
- *    일반 뽑기와 같은 비율로 그대로 나옵니다.
+ *    파트너) 풀에서 나오고, 그 아래 등급은 일반 카드 풀이 일반 뽑기와 같은 비율로
+ *    그대로 나옵니다 — SSS+ 카드도 픽뚫로 등장합니다 (게임에 있는 모든 SSS+ 카드).
  *  · 천장: 1~179뽑 ★5 0.005% → 180뽑째부터 1뽑마다 +4.76%p (소프트 피티)
  *          → 200뽑째 100% 확정 (하드 천장 · 199뽑 95.2%).
  *  · ★5 등장 시 50% 픽업 / 50% 픽뚫(offPool) — 픽뚫 뒤 다음 ★5는 100% 픽업(확천).
@@ -27,11 +27,11 @@
     costTen: 10           // 10회 뽑기 스페셜 티켓
   };
 
-  /* ★5 아래 등급은 일반 카드 풀 — data/pool.js 의 RATES(SSS+ 제외)를 그대로 씁니다 */
-  var NORMAL_FALLBACK = { 'SSS': 0.4, 'SS': 0.9, 'S': 2.0, 'A': 10.4, 'B': 0, 'C': 24.0, 'D': 30.0, 'E': 32.29 };
+  /* ★5 아래 등급은 일반 카드 풀 — data/pool.js 의 RATES(SSS+ 포함)를 그대로 씁니다 */
+  var NORMAL_FALLBACK = { 'SSS+': 0.01, 'SSS': 0.4, 'SS': 0.9, 'S': 2.0, 'A': 10.4, 'B': 0, 'C': 24.0, 'D': 30.0, 'E': 32.29 };
   var NORMAL_CACHE = null;
 
-  /** 일반 등급 확률표 (높은 등급 → 낮은 등급) — ★5 제외 */
+  /** 일반 등급 확률표 (높은 등급 → 낮은 등급) — ★5 제외 · SSS+ 포함(픽뚫) */
   function normalWeights() {
     if (NORMAL_CACHE) return NORMAL_CACHE;
     var rateMap = {};
@@ -43,7 +43,6 @@
       : ['SSS+', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E'];
     var out = [];
     order.forEach(function (g) {
-      if (g === 'SSS+') return;
       var rate = rateMap.hasOwnProperty(g) ? rateMap[g] : (NORMAL_FALLBACK[g] || 0);
       if (rate > 0) out.push({ grade: g, rate: rate });
     });
@@ -82,6 +81,15 @@
       return isPullable(c) && c.grade && c.grade !== 'SSS+' && !/^★/.test(String(c.grade));
     });
     return list.length ? rngPick(list, rng) : null;
+  }
+
+  /** 🎲 SSS+ 픽뚫 풀 — 게임에 있는 모든 SSS+ 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합 …)
+   *  · 스페셜 뽑기에서 ★5가 나오지 않았을 때, 이 풀에서도 SSS+ 카드가 픽뚫로 등장합니다.
+   *  · 특정 픽업 카드를 빼지 않고 SSS+ 전원을 넣습니다 (관리자가 뽑기 OFF 한 카드만 제외). */
+  function sssPlusPool() {
+    var E = global.GachaEngine;
+    if (!E || typeof E.cardsByGrade !== 'function') return [];
+    return (E.cardsByGrade('SSS+') || []).filter(isPullable);
   }
 
   /* ── 별 등급 메타 — GRADE_META 에 그대로 합쳐서 카드 컴포넌트가 인식합니다 ── */
@@ -409,8 +417,15 @@
       state[k.pity] = 0;
     }
 
+    var offDrop = false;
     if (grade === '★5') {
       drawFive();
+    } else if (grade === 'SSS+') {
+      /* ✨ SSS+ 픽뚫 — 게임에 있는 모든 SSS+ 카드가 스페셜 뽑기에서도 나옵니다 */
+      target = rngPick(sssPlusPool(), rng) || pickNormal(grade, rng);
+      if (!target) return { error: 'NO_NORMAL_POOL' };   // ★5 스페셜로 대체하지 않음
+      offDrop = true;
+      featured = false;
     } else {
       /* ★5 아래 — 반드시 일반 카드 풀(SSS · SS · S · A · C · D · E)에서만 뽑습니다 */
       target = pickNormal(grade, rng);
@@ -446,6 +461,7 @@
       g: gradeStr,
       st: star,
       f: !!featured,
+      off: offDrop,
       gtd: !!guaranteedUsed,
       cyc: cycle,
       t: Date.now(),
@@ -468,6 +484,7 @@
       grade: entry.g,
       stars: star,
       featured: !!featured,
+      offBanner: offDrop,
       guaranteed: !!guaranteedUsed,
       fromPity: !!forced,
       cycle: cycle,
@@ -582,6 +599,7 @@
     charPickup: charPickup,
     setCharPickup: setCharPickup,
     charOffList: charOffList,
+    sssPlusPool: sssPlusPool,
     setPartners: setPartners,
     partners: partners,
     partnerById: partnerById,
