@@ -371,7 +371,7 @@
       }
       list.sort(function (a, b) { return (b.floor - a.floor) || (b.stars - a.stars) || ((a.turns || 99) - (b.turns || 99)) || String(a.uid).localeCompare(String(b.uid)); });
       abyssLbCache.list = list; abyssLbCache.loading = null; return list;
-    }, function () { abyssLbCache.loading = null; return abyssLbCache.list || []; });
+    }, function () { abyssLbCache.loading = null; abyssLbCache.list = abyssLbCache.list || []; return abyssLbCache.list; });
     return abyssLbCache.loading;
   }
   function publishAbyss() {
@@ -600,7 +600,7 @@
       if (!rec.contributors || typeof rec.contributors !== 'object') rec.contributors = {};
       rec.totalDamage = Math.max(0, Number(rec.totalDamage) || 0);
       wbServerCache.data = rec; wbServerCache.loading = null; return rec;
-    }, function () { wbServerCache.loading = null; return wbServerCache.data || defaultWb(sea); });
+    }, function () { wbServerCache.loading = null; if (!wbServerCache.data) { wbServerCache.seasonId = sea.id; wbServerCache.data = defaultWb(sea); } return wbServerCache.data; });
     return wbServerCache.loading;
   }
   function wbRecord() { var sea = worldSeason(); if (wbServerCache.seasonId === sea.id && wbServerCache.data) return wbServerCache.data; return defaultWb(sea); }
