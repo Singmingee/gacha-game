@@ -51,12 +51,18 @@
   var STAMINA_COST = CFG.staminaCost || { easy: 2, normal: 3, hard: 4 };
 
   function staminaNum() { return Math.max(0, Math.floor(Number(state && state.stamina) || 0)); }
-  function staminaLabel() { return fmt(staminaNum()) + '/' + STAMINA_MAX; }
+  /** 👑 관리자(Singmingee) — 번개 에너지 무한 (소모 없음 · ∞ 표시) */
+  function staminaInfinite() { return !!(auth && auth.user && isOwner()); }
+  function staminaLabel() {
+    if (staminaInfinite()) return '∞';
+    return fmt(staminaNum()) + '/' + STAMINA_MAX;
+  }
   function staminaClock(ms) {
     var t = Math.max(0, Math.ceil(ms / 1000));
     return two(Math.floor(t / 60)) + ':' + two(t % 60);
   }
   function staminaTimerText(now) {
+    if (staminaInfinite()) return '무한 (관리자)';
     if (staminaNum() >= STAMINA_MAX) return '충전 정지(최대)';
     return staminaClock(E.staminaNextMs(state, now)) + ' 후 +1';
   }
@@ -79,6 +85,7 @@
   function spendStamina(cost, silent) {
     if (!state) return false;
     cost = Math.max(0, Math.floor(Number(cost) || 0));
+    if (staminaInfinite()) { updateStaminaUI(); return true; }   // 👑 관리자 — 소모 없이 무한 입장
     syncStamina();
     var cur = staminaNum();
     if (cur < cost) {
@@ -94,26 +101,31 @@
   /** 화면 곳곳의 번개 에너지 표시(현재/100 · 남은 시간 · 부족 표시)를 한 번에 갱신 */
   function updateStaminaUI(now) {
     now = (now == null) ? Date.now() : now;
+    var inf = staminaInfinite();
     var cur = staminaNum();
-    var num = fmt(cur) + '/' + STAMINA_MAX;
+    var num = inf ? '∞' : (fmt(cur) + '/' + STAMINA_MAX);
     var timer = staminaTimerText(now);
-    var full = cur >= STAMINA_MAX;
+    var full = !inf && cur >= STAMINA_MAX;
     $$('[data-stamina-cur]').forEach(function (el) { el.textContent = num; });
     $$('[data-stamina-timer]').forEach(function (el) { el.textContent = timer; });
     $$('[data-stamina-bar]').forEach(function (el) {
       el.classList.toggle('is-full', full);
       el.classList.toggle('is-stopped', full);
+      el.classList.toggle('is-infinite', inf);
     });
     $$('[data-stamina-cost]').forEach(function (el) {
       var need = Number(el.getAttribute('data-stamina-cost')) || 0;
-      el.classList.toggle('is-short', cur < need);
+      el.classList.toggle('is-short', !inf && cur < need);
     });
-    var pill = $('#pillStamina'); if (pill) pill.classList.toggle('is-full', full);
-    var hpill = $('#hPillStamina'); if (hpill) hpill.classList.toggle('is-full', full);
+    var pill = $('#pillStamina');
+    if (pill) { pill.classList.toggle('is-full', full); pill.classList.toggle('is-infinite', inf); }
+    var hpill = $('#hPillStamina');
+    if (hpill) { hpill.classList.toggle('is-full', full); hpill.classList.toggle('is-infinite', inf); }
   }
   function staminaOnlineTick() {
     if (!auth.user || !state) return;
     var now = Date.now();
+    if (staminaInfinite()) { updateStaminaUI(now); return; }   // 👑 관리자 — 충전 계산 없이 ∞ 표시 유지
     var gained = E.staminaTick(state, now);
     if (gained > 0) saveState();
     updateStaminaUI(now);
@@ -8387,6 +8399,7 @@
     staminaMax: STAMINA_MAX,
     staminaCap: STAMINA_CAP,
     staminaCost: function (k) { return STAMINA_COST[k] || 0; },
+    staminaInfinite: function () { return staminaInfinite(); },
     staminaTimerMs: function () { return E.staminaNextMs(state, Date.now()); },
     staminaTickNow: function () { syncStamina(); updateStaminaUI(); },
     spendStamina: function (cost) { return spendStamina(cost); },
@@ -10186,7 +10199,7 @@
         { title: ico('stamina') + ' 번개 에너지가 생겼어요 (자동 충전 최대 100 · 보상 최대 300)', text: '카드 배틀을 시작할 때마다 번개 에너지를 씁니다 · 자동 충전 상한은 100이고 화면에는 현재/100 으로 표시돼요 · 업적·출석·패스·상점·우편 같은 보상으로 받으면 100을 넘겨도 그대로 쌓여 123/100 처럼 보이고, 최대 300까지만 적립됩니다 · 상단 재화, 홈 로비, 돈 벌기와 카드 배틀 화면에서 보유량과 다음 충전까지 남은 시간을 볼 수 있어요' },
         { title: '10분마다 1씩 자동 충전 — 온라인·오프라인 모두', text: '게임을 꺼 두어도 10분마다 번개가 1씩 저절로 차요 · 100 미만일 때만 충전되고 100에 닿으면 충전이 멈춥니다 · 100 이상으로 쌓여 있을 때는 지난 시간이 몰아서 채워지지 않도록 기준을 지금으로 맞춰 두어, 아래로 내려간 그 순간부터 새로 10분이 시작돼요 · 98에서 50분이 지나도 100에서 멈추고 더 오르지 않아요' },
         { title: ico('sword') + ' 카드 배틀 난이도별 소모량', text: ico('sprout') + ' 쉬움 -2 · ' + ico('wave') + ' 보통 -3 · ' + ico('fire') + ' 어려움 -4 · 번개가 부족하면 전투를 시작하지 않고 필요한 개수와 보유량을 안내해요 · 난이도 버튼마다 소모 번개를 배지로 보여 주고, 모자란 난이도는 한눈에 구분됩니다' },
-        { title: ico('gift') + ' 번개 에너지로 받는 보상', text: '업적 보상(새 업적 배틀 10승·25승 포함)과 일일 출석 보상, 성운 패스 무료·프리미엄 트랙, 별빛 잔광 상점의 번개 에너지 +5(하루 2회 한도), 관리자 우편 선물에서 번개 에너지를 받을 수 있어요 · 신규·기존 계정 모두 100/100으로 시작해 바로 카드 배틀을 즐길 수 있습니다' },
+        { title: ico('gift') + ' 번개 에너지로 받는 보상 · 관리자는 무한', text: '업적 보상(새 업적 배틀 10승·25승 포함)과 일일 출석 보상, 성운 패스 무료·프리미엄 트랙, 별빛 잔광 상점의 번개 에너지 +5(하루 2회 한도), 관리자 우편 선물에서 번개 에너지를 받을 수 있어요 · 신규·기존 계정 모두 100/100으로 시작하고, 관리자 계정은 번개 에너지가 무한(∞)이라 소모 없이 바로 카드 배틀에 입장합니다' },
         { title: '🎯 난이도 선택 카드가 훨씬 잘 보여요', text: ico('sprout') + ' 쉬움은 에메랄드 · ' + ico('wave') + ' 보통은 블루 · ' + ico('fire') + ' 어려움은 레드·골드로 테두리와 배경이 뚜렷해졌어요 · 난이도 이름을 크게 키우고, 보상 은하옥(+12 / +110 / +300)은 금색 알약 배지로, 소모 번개(-2 / -3 / -4)는 전용 번개 배지로 맨 위에 딱 띄웠습니다' }
       ]
     },
@@ -13551,8 +13564,10 @@
     state = E.normalize(st);
     if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
-    E.staminaTick(state, Date.now());   // ⚡ 오프라인 경과 자동 충전 정산 (100 미만일 때만 · 100 이상이면 기준 시각만 갱신)
-    saveState();                        // ⚡ 번개 에너지 등 신규 필드 · 오프라인 충전분 저장
+    if (!staminaInfinite()) {
+      E.staminaTick(state, Date.now()); // ⚡ 오프라인 경과 자동 충전 정산 (100 미만일 때만 · 100 이상이면 기준 시각만 갱신)
+      saveState();                      // ⚡ 번개 에너지 등 신규 필드 · 오프라인 충전분 저장
+    }
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
     codesCache = null;

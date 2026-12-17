@@ -587,7 +587,7 @@
           '<span class="tb-phase ' + diff.key + '">' + ico('bolt') + ' PHASE ' + (S.phase + 1) + ' / ' + diff.phases.length + '</span>' +
           '<span class="tb-round">라운드 <b>' + S.round + '</b></span>' +
           '<span class="tb-reward">' + (S.custom ? (S.custom.rewardText || '') : ('승리 +' + fmt(diff.reward) + '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
-          (S.custom ? '' : ('<span class="tb-stam" title="번개 에너지">' + ico('stamina') + ' <b data-stamina-cur>' + fmt(B().stamina ? B().stamina() : 0) + '/' + (B().staminaMax || 100) + '</b></span>')) +
+          (S.custom ? '' : ('<span class="tb-stam" title="번개 에너지">' + ico('stamina') + ' <b data-stamina-cur>' + (B().staminaNum ? B().staminaNum() : (fmt(B().stamina ? B().stamina() : 0) + '/' + (B().staminaMax || 100))) + '</b></span>')) +
           '<span class="pkb-bar-gap"></span>' +
           '<button class="pkb-auto' + (autoOn ? ' is-on' : '') + '" id="tbAuto" type="button" aria-pressed="' + (autoOn ? 'true' : 'false') + '" title="자동전투 켜기/끄기">' +
             '<i>AUTO</i><em>자동전투</em></button>' +
@@ -1660,6 +1660,7 @@
     var bonus = partyBonus();
     var stamCur = B().stamina ? B().stamina() : 0;
     var stamMax = B().staminaMax || 100;
+    var stamInf = !!(B().staminaInfinite && B().staminaInfinite());
     var stamTimer = '10분마다 +1';
     if (B().staminaTimerMs) {
       var nextMs = B().staminaTimerMs();
@@ -1669,6 +1670,7 @@
         stamTimer = stP(Math.floor(stT / 60)) + ':' + stP(stT % 60) + ' 후 +1';
       } else { stamTimer = '충전 정지(최대)'; }
     } else if (stamCur >= stamMax) stamTimer = '충전 정지(최대)';
+    if (stamInf) stamTimer = '무한 (관리자)';
     var stamTxt = (B().staminaNum ? B().staminaNum() : (stamCur + '/' + stamMax));
     var cards = list.map(function (m, i) {
       var md = window.GachaParty ? GachaParty.meta(m.position) : { icon: ico('sword'), name: '딜러', color: '#ff9aa8' };
@@ -1683,7 +1685,7 @@
 
     var diffs = Object.keys(DIFFS).map(function (k) {
       var d = DIFFS[k];
-      return '<button class="diff-btn ' + k + (pickDiff === k ? ' is-on' : '') + (stamCur < d.cost ? ' is-short' : '') + '" data-diff="' + k + '" data-stamina-cost="' + d.cost + '" type="button">' +
+      return '<button class="diff-btn ' + k + (pickDiff === k ? ' is-on' : '') + ((stamCur < d.cost && !stamInf) ? ' is-short' : '') + '" data-diff="' + k + '" data-stamina-cost="' + d.cost + '" type="button">' +
         '<span class="diff-head">' +
           '<b class="diff-name">' + d.label + '</b>' +
           '<em class="diff-reward">+' + fmt(d.reward) + '<i class="jade" aria-hidden="true"></i><small>은하옥</small></em>' +
@@ -1703,7 +1705,7 @@
           '<div><h3>4인 파티로 카드 배틀</h3>' +
           '<p>' + ico('users') + ' 편성한 파티로 <b>여러 명의 적</b>과 싸워요. 난이도에 따라 <b>페이즈</b>가 늘어납니다.</p></div>' +
         '</div>' +
-        '<div class="tb-stamina' + (stamCur >= stamMax ? ' is-full' : '') + '" data-stamina-bar role="status" aria-label="번개 에너지">' +
+        '<div class="tb-stamina' + ((stamCur >= stamMax && !stamInf) ? ' is-full' : '') + (stamInf ? ' is-infinite' : '') + '" data-stamina-bar role="status" aria-label="번개 에너지">' +
           '<span class="tbs-ic" aria-hidden="true">' + ico('stamina') + '</span>' +
           '<span class="tbs-tx"><b>번개 에너지 <strong data-stamina-cur>' + stamTxt + '</strong></b>' +
             '<i data-stamina-timer>' + stamTimer + '</i></span>' +

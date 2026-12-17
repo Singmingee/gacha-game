@@ -5015,3 +5015,6 @@ body.modal-open .layout * {
 .mg-chip.stamina { border-color: rgba(255, 209, 102, .55); background: rgba(255, 209, 102, .12); color: #fff0c0; }
 .ach-claim .ni, .ach-gems .ni { width: 1.05em; height: 1.05em; vertical-align: -.2em; }
 .ach-claim .ni { color: #ffe37a; }
+.cur-pill.stamina.is-infinite { border-color: rgba(255, 225, 120, .85); }
+.cur-pill.stamina.is-infinite .cp-tx .cp-timer { color: #ffd166; }
+.tb-stamina.is-infinite, .earn-stamina.is-infinite { border-color: rgba(255, 225, 120, .75); }
