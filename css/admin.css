@@ -282,3 +282,8 @@
   border: 1px solid rgba(143, 212, 255, .22);
   background: rgba(14, 22, 38, .7);
 }
+
+/* ⚡ 속성 선택 (카드 편집 · 새 카드 추가 · 스페셜 캐릭터) */
+.admin-tab-body .ce-f-elem select { min-width: 96px; }
+.admin-tab-body .ce-elem-tag { display: inline-flex; align-items: center; }
+.admin-tab-body .ce-elem-tag:empty { display: none; }

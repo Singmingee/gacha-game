@@ -6234,3 +6234,92 @@ button.cd2-supmini:hover { border-color: rgba(160, 210, 255, .7); background: rg
 .upd-badge.on-nav { top: -5px; right: -2px; padding: 2px 6px; font-size: 9px; }
 .upd-badge.on-tab { top: 5px; right: 7px; padding: 1px 6px; font-size: 9px; }
 @keyframes updPop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  ✨ 타이틀 화면 연출 강화 — 오로라 커튼 · 로고 호흡 · 프롬프트 파동
+ *  (transform/opacity 만 사용해 아이패드·모바일에서도 60fps 유지)
+ * ======================================================================== */
+.ts-nebula::after {
+  content: ''; position: absolute; inset: -12%; pointer-events: none;
+  background:
+    conic-gradient(from 0deg at 50% 42%,
+      rgba(110, 180, 255, 0) 0deg,
+      rgba(120, 200, 255, .20) 58deg,
+      rgba(190, 150, 255, .18) 138deg,
+      rgba(255, 150, 220, .16) 214deg,
+      rgba(120, 200, 255, 0) 320deg);
+  mix-blend-mode: screen; opacity: .55;
+  animation: tsAuroraSpin 52s linear infinite;
+}
+.ts-nebula::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 34% at 50% 6%, rgba(150, 200, 255, .22), transparent 72%);
+  animation: tsAuroraBreathe 7.5s ease-in-out infinite;
+}
+@keyframes tsAuroraSpin { to { transform: rotate(360deg) scale(1.1); } }
+@keyframes tsAuroraBreathe {
+  0%, 100% { opacity: .45; transform: translateY(0) scale(1); }
+  50% { opacity: .95; transform: translateY(-2%) scale(1.04); }
+}
+
+/* 로고 — 은은한 호흡 글로우 + 한 번씩 스치는 빛 */
+.ts-logo { animation: tsGlow 5.4s ease-in-out infinite; isolation: isolate; }
+.ts-logo::after {
+  content: ''; position: absolute; inset: -20% -8%; pointer-events: none; z-index: -1;
+  background: linear-gradient(104deg, transparent 34%, rgba(255, 255, 255, .5) 50%, transparent 66%);
+  transform: translateX(-135%); mix-blend-mode: screen;
+  animation: tsShine 7s ease-in-out infinite;
+}
+@keyframes tsShine {
+  0%, 68% { transform: translateX(-135%); opacity: 0; }
+  78% { opacity: .85; }
+  92%, 100% { transform: translateX(135%); opacity: 0; }
+}
+.ts-logo-mark { animation: tsMarkSpin 9s ease-in-out infinite; display: inline-block; }
+@keyframes tsMarkSpin {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+}
+
+/* 시작 버튼 — 파동 링 + 글로우 호흡 */
+.ts-start {
+  position: relative;
+  animation: tsStartPulse 2.8s ease-in-out infinite, tsStartGlow 2.8s ease-in-out infinite;
+}
+.ts-start::after {
+  content: ''; position: absolute; inset: -6px; border-radius: 999px; pointer-events: none;
+  border: 1px solid rgba(255, 232, 250, .55);
+  animation: tsRing 2.8s ease-out infinite;
+}
+@keyframes tsStartGlow {
+  0%, 100% { box-shadow: 0 16px 40px -18px rgba(255, 220, 240, .9), 0 0 0 0 rgba(255, 220, 240, .38); }
+  50% { box-shadow: 0 22px 56px -14px rgba(255, 220, 240, 1), 0 0 0 14px rgba(255, 220, 240, 0); }
+}
+@keyframes tsRing {
+  0% { transform: scale(.96); opacity: .75; }
+  70% { transform: scale(1.14); opacity: 0; }
+  100% { transform: scale(1.14); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-nebula::after, .ts-nebula::before, .ts-logo, .ts-logo::after, .ts-logo-mark,
+  .ts-start, .ts-start::after, .ts-stars i { animation: none !important; }
+}
+
+/* 🎤 파트너 전용 카드 제한 (예: WE ARE THE Aespa → 산타 카리나 전용) */
+.sp-carditem.is-locked, .sp-item.is-locked { opacity: .55; cursor: not-allowed; filter: grayscale(.35); }
+.sp-carditem.is-locked:hover, .sp-item.is-locked:hover { transform: none; border-color: rgba(255, 209, 102, .35); }
+.sp-lock-win {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; vertical-align: middle;
+  font-style: normal; font-size: 9.5px; font-weight: 900; letter-spacing: -.01em;
+  color: #ffe6a8; background: rgba(255, 209, 102, .16);
+  border: 1px solid rgba(255, 209, 102, .5); border-radius: 999px; padding: 1px 7px;
+}
+.sp-lock-win .ni { width: 10px; height: 10px; }
+.sp-lock-note {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  margin: 6px 0 8px; padding: 7px 10px; border-radius: 10px;
+  font-size: 11px; color: #ffe6a8; background: rgba(255, 209, 102, .1);
+  border: 1px dashed rgba(255, 209, 102, .45);
+}
+.sp-lock-note .ni { width: 13px; height: 13px; }
+.sp-lock-note b { color: #fff; }

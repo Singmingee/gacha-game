@@ -924,11 +924,11 @@
       '<button class="ghost-btn sm" id="advParty" type="button">' + ico('users') + ' 파티 편성' + (partyN ? ' <b>' + partyN + '/4</b>' : '') + '</button>' +
     '</div>' +
     '<div class="adv-tabs' + ((abyssOn || wbOn) ? ' has-nc' : '') + '" role="tablist">' +
-      '<button class="adv-tab' + (mode === 'story' ? ' is-on' : '') + '" data-advtab="story" type="button" role="tab">' + ico('book') + ' 스토리<em>' + sp.done + '/' + sp.total + '</em></button>' +
-      '<button class="adv-tab' + (mode === 'dungeon' ? ' is-on' : '') + '" data-advtab="dungeon" type="button" role="tab">' + ico('tower') + ' 던전<em>' + dl + '/' + DUNGEON_DAILY + '</em></button>' +
-      '<button class="adv-tab' + (mode === 'raid' ? ' is-on' : '') + '" data-advtab="raid" type="button" role="tab">' + ico('dragon') + ' 보스 레이드<em>' + raidReady + '/' + RAIDS.length + '</em></button>' +
-      (abyssOn ? '<button class="adv-tab' + (mode === 'abyss' ? ' is-on' : '') + '" data-advtab="abyss" type="button" role="tab">' + ico('swirl') + ' 성운의 심연<em>' + (function () { try { return (BR.state.ncAbyss && BR.state.ncAbyss.bestFloor) || 0; } catch (e) { return 0; } })() + '/' + 12 + '</em></button>' : '') +
-      (wbOn ? '<button class="adv-tab' + (mode === 'worldboss' ? ' is-on' : '') + '" data-advtab="worldboss" type="button" role="tab">' + ico('dragon') + ' 협동 월드 보스<em>' + (NC.worldSeason && NC.worldSeason().weekend ? '주말' : '준비') + '</em></button>' : '') +
+      '<button class="adv-tab' + (mode === 'story' ? ' is-on' : '') + '" data-advtab="story" type="button" role="tab"><span class="adv-tab-ic">' + ico('book') + '</span><b>스토리</b><em>' + sp.done + '/' + sp.total + '</em></button>' +
+      '<button class="adv-tab' + (mode === 'dungeon' ? ' is-on' : '') + '" data-advtab="dungeon" type="button" role="tab"><span class="adv-tab-ic">' + ico('tower') + '</span><b>던전</b><em>' + dl + '/' + DUNGEON_DAILY + '</em></button>' +
+      '<button class="adv-tab' + (mode === 'raid' ? ' is-on' : '') + '" data-advtab="raid" type="button" role="tab"><span class="adv-tab-ic">' + ico('dragon') + '</span><b>보스 레이드</b><em>' + raidReady + '/' + RAIDS.length + '</em></button>' +
+      (abyssOn ? '<button class="adv-tab' + (mode === 'abyss' ? ' is-on' : '') + '" data-advtab="abyss" type="button" role="tab"><span class="adv-tab-ic">' + ico('swirl') + '</span><b>성운의 심연</b><em>' + (function () { try { return (BR.state.ncAbyss && BR.state.ncAbyss.bestFloor) || 0; } catch (e) { return 0; } })() + '/' + 12 + '</em></button>' : '') +
+      (wbOn ? '<button class="adv-tab' + (mode === 'worldboss' ? ' is-on' : '') + '" data-advtab="worldboss" type="button" role="tab"><span class="adv-tab-ic">' + ico('dragon') + '</span><b>협동 월드 보스</b><em>' + (NC.worldSeason && NC.worldSeason().weekend ? '주말' : '준비') + '</em></button>' : '') +
     '</div>';
   }
 

@@ -5490,15 +5490,13 @@
         '</div>';
 
     var supAll = E.supporters ? E.supporters() : [];
-    var ids = supOwnedIds().filter(function (sid) {
-      var sp = E.supporterById(sid);
-      return sp && E.canEquipSupporter(sp, id);
-    });
+    /* 전용 카드 제한(예: WE ARE THE Aespa → 산타 카리나)도 목록에 보여 주고 잠금 표시 */
+    var ids = supOwnedIds().filter(function (sid) { return !!E.supporterById(sid); });
     var listHtml;
-    if (!supAll.length) {
+    if (!supAll.length && !ids.length) {
       listHtml = '<p class="cd2-empty-line">' + ico('warp') + ' 아직 등록된 파트너가 없어요 — 관리자가 파트너를 등록하면 여기에서 장착할 수 있어요.</p>';
     } else if (!ids.length) {
-      listHtml = '<div class="cd2-emptybox"><b>장착할 수 있는 보유 파트너가 없어요</b>' +
+      listHtml = '<div class="cd2-emptybox"><b>보유한 파트너가 없어요</b>' +
         '<p>보유 파트너 ' + fmt(supOwnedIds().length) + '종 중 이 카드에 맞는 파트너가 없어요. ' + ico('warp') + ' 파트너 뽑기로 모아 보세요.</p>' +
         '<button class="ghost-btn sm" id="cd2SupBox2" type="button">' + ico('warp') + ' 내 파트너</button></div>';
     } else {
@@ -5506,17 +5504,19 @@
         '<div class="cd2-pt-list">' + ids.map(function (sid) {
           var sp = E.supporterById(sid), sb = E.supporterBonus(sp, id), eq = supEquippedCount(sid), ownN = supOwned(sid);
           var isOn = !!(cur && cur.id === sid);
+          var can = E.canEquipSupporter(sp, id);
+          var req = (E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '');
           var full = !isOn && eq >= ownN;
-          return '<button class="cd2-pt-item' + (isOn ? ' is-on' : '') + (full ? ' is-full' : '') + ' ' + gradeClass(sp.grade) + '" type="button" data-cd2-sup="' + esc(sid) + '"' + (full ? ' disabled' : '') + ' style="--g:' + META[sp.grade].color + '">' +
+          return '<button class="cd2-pt-item' + (isOn ? ' is-on' : '') + (full ? ' is-full' : '') + (can ? '' : ' is-locked') + ' ' + gradeClass(sp.grade) + '" type="button" data-cd2-sup="' + esc(sid) + '"' + (can ? (full ? ' disabled' : '') : ' disabled aria-disabled="true"') + ' style="--g:' + META[sp.grade].color + '">' +
               supArtHtml(sp, 'sup-art cd2-pt-art sm') +
               '<span class="cd2-pt-info">' +
-                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(sp.grade) + '</i><b>' + esc(sp.name) + '</b>' + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + '</span>' +
+                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(sp.grade) + '</i><b>' + esc(sp.name) + '</b>' + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em>') + '</span>' +
                 '<span class="cd2-pt-sub">' + esc(sp.sub || supTargetLabel(sp)) + '</span>' +
                 supBonusChips(sb, 'sm') +
                 (sp.effect ? '<span class="cd2-pt-effect">' + ico('warp') + ' ' + esc(sp.effect) + '</span>' : '') +
                 '<span class="cd2-pt-meta">' + esc(supTargetLabel(sp)) + ' · 장착 ' + fmt(eq) + '/' + fmt(ownN) + (full ? ' · 다른 카드에서 사용 중' : '') + '</span>' +
               '</span>' +
-              '<span class="cd2-pt-act">' + (isOn ? '장착 중' : (cur ? '교체' : '장착')) + '</span>' +
+              '<span class="cd2-pt-act">' + (can ? (isOn ? '장착 중' : (cur ? '교체' : '장착')) : ico('lock') + ' 전용') + '</span>' +
             '</button>';
         }).join('') + '</div>' +
         '<div class="cd2-pt-foot"><button class="ghost-btn sm" id="cd2SupBox" type="button">' + ico('warp') + ' 내 파트너 전체 보기</button></div>';
@@ -5716,7 +5716,14 @@
     var un = $('#cd2SupUnequip', body);
     if (un) un.addEventListener('click', function () { unequipSupporter(id); });
     $$('[data-cd2-sup]', body).forEach(function (b) {
-      b.addEventListener('click', function () { equipSupporter(id, b.dataset.cd2Sup); });
+      b.addEventListener('click', function () {
+        var sid = b.dataset.cd2Sup, sp = E.supporterById(sid);
+        if (!E.canEquipSupporter(sp, id)) {
+          toast((E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '전용 카드') + '에게만 장착할 수 있어요.', 'warn');
+          return;
+        }
+        equipSupporter(id, sid);
+      });
     });
     $$('#cd2SupBox, #cd2SupBox2', body).forEach(function (b) {
       b.addEventListener('click', function () { openSupporterBox(); });
@@ -11503,7 +11510,9 @@
         supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
-    var ids = supOwnedIds().filter(function (id) { return E.canEquipSupporter(E.supporterById(id), cardId); });
+    var ownedIds = supOwnedIds();
+    var ids = ownedIds.slice();
+    var blockedIds = {};
     var all = E.supporters ? E.supporters().length : 0;
     var head = '<div class="sp-head">' +
         (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 파트너를 고르세요</p>' : '') +
@@ -11514,7 +11523,7 @@
       bindSupBack(body); return;
     }
     if (!ids.length) {
-      body.innerHTML = head + '<p class="empty-note">이 카드에 장착할 수 있는 파트너가 없어요. ' +
+      body.innerHTML = head + '<p class="empty-note">보유한 파트너가 없어요. ' +
         '파트너는 <b>전용 대상 카드</b>에만 장착되며, 다른 파트너는 ' + ico('warp') + ' 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
@@ -11524,7 +11533,9 @@
         var b = E.supporterBonus(sup, cardId);
         var eq = supEquippedCount(id);
         var isOn = !!(cur && cur.id === id);
-        return '<button class="sp-item' + (isOn ? ' is-on' : '') + '" type="button" data-sup-eq="' + esc(id) + '" style="--g:' + META[sup.grade].color + '">' +
+        var can = E.canEquipSupporter(sup, cardId);
+        var req = (E.supporterRequireLabel ? E.supporterRequireLabel(sup) : '');
+        return '<button class="sp-item' + (isOn ? ' is-on' : '') + (can ? '' : ' is-locked') + '" type="button" data-sup-eq="' + esc(id) + '" style="--g:' + META[sup.grade].color + '"' + (can ? '' : ' disabled aria-disabled="true"') + '>' +
             supArtHtml(sup, 'sp-art') +
             '<span class="sp-main">' +
               '<span class="sp-name"><i class="sp-g">' + esc(sup.grade) + '</i><b>' + esc(sup.name) + '</b>' +
@@ -11532,7 +11543,7 @@
               '<span class="sp-sub">' + esc(sup.sub || supTargetLabel(sup)) + '</span>' +
               supBonusChips(b, 'sm') +
               (sup.effect ? '<span class="sp-effect">' + ico('warp') + ' ' + esc(sup.effect) + '</span>' : '') +
-              '<span class="sp-meta">' + esc(supTargetLabel(sup)) + ' · 장착 ' + fmt(eq) + '/' + fmt(supOwned(id)) + '</span>' +
+              '<span class="sp-meta">' + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em> ') + esc(supTargetLabel(sup)) + ' · 장착 ' + fmt(eq) + '/' + fmt(supOwned(id)) + '</span>' +
             '</span>' +
           '</button>';
       }).join('') + '</div>' +
@@ -11541,7 +11552,14 @@
     var un = $('#spUnequip', body);
     if (un) un.addEventListener('click', function () { unequipSupporter(cardId); });
     $$('[data-sup-eq]', body).forEach(function (b) {
-      b.addEventListener('click', function () { equipSupporter(cardId, b.dataset.supEq); });
+      b.addEventListener('click', function () {
+        var sid = b.dataset.supEq, sp = E.supporterById(sid);
+        if (!E.canEquipSupporter(sp, cardId)) {
+          toast((E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '전용 카드') + '에게만 장착할 수 있어요.', 'warn');
+          return;
+        }
+        equipSupporter(cardId, sid);
+      });
     });
   }
 
@@ -11549,9 +11567,14 @@
   function renderSupporterEquipCard(body, supId) {
     var sup = E.supporterById(supId);
     if (!sup) { body.innerHTML = '<p class="empty-note">파트너를 찾을 수 없어요.</p>'; return; }
+    var reqLabel = (E.supporterRequireLabel ? E.supporterRequireLabel(sup) : '전체 카드');
+    var restricted = !!(sup && (sup.targetCardId || (E.isAespaPartner && E.isAespaPartner(sup))));
     var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
-      .filter(function (c) { return E.canEquipSupporter(sup, c.id) && (!E.canEquipSupporterOn || E.canEquipSupporterOn(c)); })
-      .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id); });
+      .filter(function (c) { return !E.canEquipSupporterOn || E.canEquipSupporterOn(c); })
+      .sort(function (a, b) {
+        var ca = E.canEquipSupporter(sup, a.id) ? 1 : 0, cb = E.canEquipSupporter(sup, b.id) ? 1 : 0;
+        return (cb - ca) || rank(b.grade) - rank(a.grade) || ownedCount(b.id) - ownedCount(a.id);
+      });
     var head = '<div class="sp-head">' +
         '<div class="sp-sup">' + supArtHtml(sup, 'sp-art') +
           '<div><b>' + esc(sup.name) + '</b> <i>' + esc(sup.grade) + '</i>' +
@@ -11564,13 +11587,14 @@
         (sup.targetCardId ? ' 이 파트너는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('파트너함으로');
       bindSupBack(body); return;
     }
-    body.innerHTML = head +
+    body.innerHTML = head + (restricted ? '<p class="sp-now sp-lock-note">' + ico('lock') + ' 이 파트너는 <b>' + esc(reqLabel) + '</b> — 해당 카드에만 장착할 수 있어요.</p>' : '') +
       '<div class="sp-cardlist">' + owned.map(function (c) {
         var on = state.equippedSupporters[c.id] === supId;
         var other = E.equippedSupporter(state, c.id);
-        return '<button class="sp-carditem' + (on ? ' is-on' : '') + '" type="button" data-sup-card="' + esc(c.id) + '" style="--g:' + META[c.grade].color + '">' +
+        var can = E.canEquipSupporter(sup, c.id);
+        return '<button class="sp-carditem' + (on ? ' is-on' : '') + (can ? '' : ' is-locked') + '" type="button" data-sup-card="' + esc(c.id) + '" style="--g:' + META[c.grade].color + '"' + (can ? '' : ' disabled aria-disabled="true"') + '>' +
             thumbHtml(c) +
-            '<span class="sp-cmain"><b>' + esc(c.name) + '</b>' +
+            '<span class="sp-cmain"><b>' + esc(c.name) + '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(reqLabel) + ' 전용</em></b>' +
               '<i>' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, ownedCount(c.id))) + (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + '</i>' +
               (on ? '<em class="sp-on">✓ 장착 중</em>' : (other ? '<em class="sp-other">' + esc(other.name) + ' 장착 중</em>' : '')) +
             '</span>' +
@@ -11578,7 +11602,15 @@
       }).join('') + '</div>' + supBackButton('파트너함으로');
     bindSupBack(body);
     $$('[data-sup-card]', body).forEach(function (b) {
-      b.addEventListener('click', function () { equipSupporter(b.dataset.supCard, supId); });
+      b.addEventListener('click', function () {
+        var cid = b.dataset.supCard;
+        var cc = E.BY_ID[cid];
+        if (!E.canEquipSupporter(sup, cid)) {
+          toast(esc(reqLabel) + '에게만 장착할 수 있어요.', 'warn');
+          return;
+        }
+        equipSupporter(cid, supId);
+      });
     });
   }
 
@@ -11626,7 +11658,7 @@
   var BASE_POOL = E.POOL.slice();
   var CARD_DEFAULTS = {};
   BASE_POOL.forEach(function (c) {
-    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner, position: c.position || null };
+    CARD_DEFAULTS[c.id] = { grade: c.grade, name: c.name, title: c.title, featured: !!c.featured, img: c.img || null, mediaType: c.mediaType === 'video' ? 'video' : 'image', fit: c.fit || null, custom: false, offBanner: !!c.offBanner, position: c.position || null, element: c.element || null };
   });
   var cardOverrides = {};
   var customCards = {};
@@ -11681,12 +11713,35 @@
       offBanner: !!rec.offBanner,
       inGacha: rec.inGacha !== false,
       position: POS_KEYS[rec.position] ? rec.position : null,
+      element: ELEM_KEY_OK[rec.element] ? rec.element : null,
       stats: normStats(rec.stats)
     };
   }
 
   /* 🛡️ 4대 포지션 (js/party.js 와 동일한 키) — 관리자 지정값 검증용 */
   var POS_KEYS = { dealer: 1, sub: 1, support: 1, healer: 1 };
+  /* ⚡ 7속성 — 관리자 카드 편집에서 직접 지정 (js/newcontent.js 의 ELEMENTS 와 같은 키) */
+  var ELEM_KEY_OK = { fire: 1, ice: 1, lightning: 1, wind: 1, quantum: 1, imaginary: 1, physical: 1 };
+  var ELEM_LABEL = { fire: '화염', ice: '빙결', lightning: '번개', wind: '바람', quantum: '양자', imaginary: '허수', physical: '물리' };
+  var ELEM_KEYS = ['fire', 'ice', 'lightning', 'wind', 'quantum', 'imaginary', 'physical'];
+  function elemOf(card) {
+    if (!card) return 'physical';
+    if (card.element && ELEM_KEY_OK[card.element]) return card.element;
+    try { if (window.NebulaNewContent && NebulaNewContent.elementKeyOf) return NebulaNewContent.elementKeyOf(card); } catch (e) {}
+    return 'physical';
+  }
+  function elemSelectHtml(id, cur, auto) {
+    var now = ELEM_KEY_OK[cur] ? cur : '';
+    var opts = '<option value=""' + (now ? '' : ' selected') + '>자동 (' + ELEM_LABEL[elemOf(auto)] + ')</option>' +
+      ELEM_KEYS.map(function (k) {
+        return '<option value="' + k + '"' + (now === k ? ' selected' : '') + '>' + ELEM_LABEL[k] + '</option>';
+      }).join('');
+    return '<select data-ce-elem="' + esc(id) + '" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">' + opts + '</select>';
+  }
+  function elemTagHtml(card) {
+    if (!window.NebulaNewContent) return '';
+    try { return NebulaNewContent.elementBadge(card, 'sm'); } catch (e) { return ''; }
+  }
 
   /* 카드 풀 = 기본 98장(pool.js) + 커스텀 카드 → 오버라이드 적용 → 엔진 재구축 → 화면 갱신 */
   function refreshPool() {
@@ -11697,7 +11752,7 @@
       if (!rec || typeof rec !== 'object' || !rec.media) return;
       var card = customToCard(id, rec);
       list.push(card);
-      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, position: card.position || null, stats: normStats(card.stats) };
+      CARD_DEFAULTS[id] = { grade: card.grade, name: card.name, title: card.title, featured: false, img: card.img, mediaType: card.mediaType, fit: card.fit, custom: true, offBanner: !!card.offBanner, position: card.position || null, element: card.element || null, stats: normStats(card.stats) };
     });
     /* 🌟 Special Warp 캐릭터 — 별 등급 카드로 카드 풀에 합칩니다 (도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑 공용) */
     if (window.SpecialEngine) {
@@ -11707,7 +11762,7 @@
         CARD_DEFAULTS[sp.id] = {
           grade: sp.grade, name: sp.name, title: sp.title, featured: false, img: sp.img,
           mediaType: sp.mediaType, fit: sp.fit, special: true, offBanner: false,
-          position: sp.position || null, stats: normStats(sp.stats)
+          position: sp.position || null, element: sp.element || null, stats: normStats(sp.stats)
         };
       });
     }
@@ -11743,11 +11798,14 @@
         c.stats = normStats(o.stats) || d.stats || null;
         /* 🛡️ 포지션 — 관리자 지정(딜러·섭딜·서포터·힐러)이 있으면 자동 배정을 덮어씁니다 */
         c.position = POS_KEYS[o.position] ? o.position : null;
+        /* ⚡ 속성 — 관리자 지정값 → 카드 기본값(pool.js / 스페셜 / 커스텀) 순서 */
+        c.element = ELEM_KEY_OK[o.element] ? o.element : (d.element || null);
       } else {
         c.deleted = false; c.offBanner = !!d.offBanner; c.grade = d.grade; c.name = d.name; c.title = d.title;
         c.img = d.img; c.mediaType = d.mediaType || 'image'; c.fit = d.fit || null;
         c.stats = d.stats || null;
         c.position = POS_KEYS[d.position] ? d.position : null;
+        c.element = d.element || null;
         c.inGacha = true;
       }
     });
@@ -11939,6 +11997,22 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '⚡ 7속성 · 약점 격파 전면 개편 — 내 카드 속성 · 약점 일치 깜빡임 · 실전 튜토리얼',
+      items: [
+        { title: '⚡ 모든 카드에 7속성 — 내 캐릭터도 약점을 노린다', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 7속성이 게임의 모든 카드(기본 · 스페셜 ★5 · 관리자 추가 카드)에 7분의 1씩 고르게 배정됐어요. 도감 · 파티 편성 · 전투의 내 카드와 우측 하단 행동 HUD 에 속성 배지가 표시됩니다.' },
+        { title: '🛡️ 강인성 게이지 · 약점 배지가 확실히 보이게', text: '적 카드/HUD 의 흰색 강인성 게이지를 두껍고 밝은 발광 바로 키우고 「강인성 45 / 45」 수치를 붙였어요. 약점 속성 배지도 크기와 대비를 올려 어두운 배경에서도 한눈에 읽힙니다.' },
+        { title: '⚡ 약점 일치 = 약점 공략! 깜빡임', text: '지금 행동 차례인 내 카드의 속성이 조준 중인 적의 약점과 같으면, 그 적 카드와 HUD · 일치하는 약점 배지 · 강타/고유 스킬 버튼이 금빛으로 깜빡이며 「약점 공략!」 을 알려줘요. 다른 적을 누르면 즉시 새 타겟 기준으로 갱신됩니다.' },
+        { title: '🎓 약점 격파 튜토리얼이 실제 전투 화면 그대로', text: '별도 팝업이 아니라 진짜 전투 아레나(내 파티 · 적 카드 · 강인성 게이지 · 2×2 커맨드) 위에서 4단계로 진행돼요. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려야 다음 단계로 넘어갑니다 (건너뛰기 · 닫기 없음).' },
+        { title: '📣 업데이트 안내 팝업 (What\'s New)', text: '큰 업데이트가 있을 때마다 로그인하면 무엇이 바뀌었는지 한 번에 보여 주는 팝업이 떠요 (버전당 1회). 자세한 내용은 [패치노트 보기] 로 바로 확인할 수 있고, 튜토리얼과는 겹치지 않게 순서대로 진행됩니다.' },
+        { title: '🌀 성운의 심연 — 바로 다음 층으로', text: '층 클리어 승리 팝업에 「다음 N층 도전」 버튼이 가장 큰 버튼으로 생겼어요. 1~11층에서 누르면 바로 다음 층 전투로 이어집니다 (12층은 마지막 층).' },
+        { title: '🔆 배틀 · 모험 탭 시인성 개선', text: '카드 배틀 / 모험 전환 버튼과 스토리 · 던전 · 보스 레이드 · 성운의 심연 · 협동 월드 보스 탭을 밝은 글씨 · 선명한 테두리 · 큰 아이콘 배지 · 모드별 포인트 컬러로 다시 만들었어요. 선택된 탭은 그라데이션과 발광 테두리로 바로 구분됩니다.' },
+        { title: '✨ 타이틀 화면 연출 강화', text: '다중 아스트롤라베 궤도 링 · 별똥별 · 오로라 커튼 · 로고 호흡 글로우 · 손가락을 따라오는 별가루가 추가됐어요. 60fps 를 목표로 하되 기기가 느리면 자동으로 완화되고, 타이틀을 닫으면 애니메이션이 즉시 멈춥니다.' },
+        { title: '🎤 WE ARE THE Aespa 파트너 — 산타 카리나 전용', text: 'WE ARE THE Aespa 파트너는 이제 산타 카리나 카드에만 장착할 수 있어요. 다른 카드에서는 「산타 카리나 전용」 배지와 함께 잠기고, 잘못 저장된 장착은 자동으로 해제됩니다.' },
+        { title: '👑 관리자 — 카드 속성 직접 지정', text: '👑 편집의 카드 편집 · 새 카드 추가 · 스페셜 ★5 편집에서 7속성 중 하나를 골라 저장할 수 있어요. 저장하면 전투 · 도감 · 파티에 즉시 반영되고, 비워 두면 7속성이 자동으로 고르게 배정됩니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🎨 도감 · 카드 육성 UI 전면 개편 — 분류 탭 · 정렬 · 4탭 육성 창',
       items: [
         { title: '📚 도감(보관함) 화면을 정리했습니다', text: '상단에 전체 / 캐릭터 / 파트너 / 강화가능 탭과 등급 필터, 정렬(등급순 · 레벨순 · 강화순 · 보유순 · 이름순)을 넣었어요. 카드 타일에는 등급(좌상단) · 중복 수량 ×N(우상단) · Lv.X 와 +강화(하단 상태줄) · 장착 파트너 배지가 서로 겹치지 않고 한눈에 읽히게 분리됐습니다. 파트너 탭에서는 보유 파트너와 장착 현황을 모아 볼 수 있어요.' },
@@ -12715,6 +12789,10 @@
           '<label class="ce-f">등급 *<select id="acGrade">' + ORDER.slice().reverse().map(function (g) { return '<option value="' + g + '">' + g + '</option>'; }).join('') + '</select></label>' +
         '</div>' +
         '<label class="ce-f">부제 · 설명<input id="acTitle" maxlength="48" placeholder="예: 오늘도 지각 직전" autocomplete="off" /></label>' +
+        '<label class="ce-f">속성 (7속성)<select id="acElem" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">' +
+          '<option value="" selected>자동 (7속성 균등 배정)</option>' +
+          ELEM_KEYS.map(function (k) { return '<option value="' + k + '">' + ELEM_LABEL[k] + '</option>'; }).join('') +
+        '</select></label>' +
         '<label class="ce-f ce-f-feat ac-pick"><input type="checkbox" id="acPickup" /> ' + ico('pickup') + ' 픽업 여부 (SSS+ 등급 카드만 — 체크하면 현재 픽업으로 설정)</label>' +
         '<div class="ac-stats">' +
           '<div class="ac-stats-head">' + ico('chart') + ' 카드 스탯 직접 관리 <span>비워 두면 등급 기본값 자동 적용</span></div>' +
@@ -12874,6 +12952,8 @@
       var customStats = readStatsInputs(acStatsBox);
       var rec = { id: id, name: name, title: title, grade: grade, mediaType: mediaType, media: media, fit: fit, createdBy: auth.user.id, created: Date.now() };
       if (customStats) rec.stats = customStats;
+      var acElem = ($('#acElem', box) || {}).value || '';
+      if (ELEM_KEY_OK[acElem]) rec.element = acElem;
       submitBtn.disabled = true;
       /* 🗜️ 사진이 250KB 를 넘으면 저장 전에 자동 재압축 */
       var beforeKB = recImageBytes({ img: media });
@@ -12978,6 +13058,8 @@
             '<label class="ce-f ce-f-grade">등급<select data-ce-grade="' + esc(c.id) + '">' + opts + '</select></label>' +
             '<label class="ce-f ce-f-name">이름<input data-ce-name="' + esc(c.id) + '" maxlength="24" value="' + esc(c.name) + '" /></label>' +
             '<label class="ce-f ce-f-pos" title="파티 포지션 — SSS·SSS+ 카드는 여기서 직접 지정할 수 있어요">포지션<select data-ce-pos="' + esc(c.id) + '">' + posOpts + '</select></label>' +
+            '<label class="ce-f ce-f-elem" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">속성' + elemSelectHtml(c.id, c.element, c) + '</label>' +
+            '<span class="ce-elem-tag" data-ce-elemtag="' + esc(c.id) + '">' + elemTagHtml(c) + '</span>' +
             posTag +
             (c.custom ? '<span class="ce-owner">' + ico('plus') + ' 새 카드' + (c.mediaType === 'video' ? ' · 동영상' : '') + '</span>' : '') +
             (isPick
@@ -13035,6 +13117,18 @@
 
     var msg = $('#ceMsg', body);
 
+    /* ⚡ 속성 셀렉트 → 옆 배지 즉시 미리보기 */
+    $$('[data-ce-elem]', body).forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var id = sel.getAttribute('data-ce-elem');
+        var tag = $('[data-ce-elemtag="' + id + '"]', body);
+        var card = E.BY_ID[id];
+        if (!tag || !card || !window.NebulaNewContent) return;
+        var preview = { id: id, element: ELEM_KEY_OK[sel.value] ? sel.value : (CARD_DEFAULTS[id] && CARD_DEFAULTS[id].element) || null, name: card.name };
+        try { tag.innerHTML = NebulaNewContent.elementBadge(preview); } catch (e) {}
+      });
+    });
+
     /* 📊 스탯 입력 → 그 카드 vs 현재 픽업 실시간 비교 */
     $$('[data-stats]', body).forEach(function (host) {
       var id = String(host.dataset.stats || '').replace(/^ce_/, '');
@@ -13071,6 +13165,11 @@
       var posVal = posSel ? posSel.value : 'auto';
       var defPos = (CARD_DEFAULTS[id] && CARD_DEFAULTS[id].position) || null;
       if (posVal !== 'auto' && posVal !== defPos) rec.position = posVal;
+      /* ⚡ 속성 — 비우면 자동(기본값) 배정 */
+      var elemSel = $('[data-ce-elem="' + id + '"]', body);
+      var elemVal = elemSel ? elemSel.value : '';
+      var defElem = (CARD_DEFAULTS[id] && CARD_DEFAULTS[id].element) || null;
+      if (ELEM_KEY_OK[elemVal] && elemVal !== defElem) rec.element = elemVal;
       if (customStats) rec.stats = customStats;
       if (img) { rec.img = img; if (fit) rec.fit = fit; }
       // 픽뚫(상시) 풀: 카드 기본값과 다를 때만 명시적으로 기록 (true = 포함 / false = 제외)
@@ -13082,7 +13181,7 @@
     function commitOverride(id, rec, okMsg) {
       var d = CARD_DEFAULTS[id];
       var prev = JSON.parse(JSON.stringify(cardOverrides || {}));
-      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && !rec.stats && !rec.position);
+      var isDefault = (rec.grade === d.grade && rec.name === d.name && rec.title === d.title && !rec.img && rec.offBanner === undefined && rec.inGacha === undefined && !rec.stats && !rec.position && rec.element === undefined);
       /* 🗜️ 저장 직전에 data:image 가 250KB 를 넘으면 자동 재압축 (예전 7MB 문자열 포함) */
       return compactRecordImage(rec).then(function (compact) {
         rec = compact || rec;
@@ -15824,7 +15923,8 @@
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
   var titleFx = {
     raf: 0, cv: null, stars: [], puffs: [], meteors: [], ring: 0, t: 0, w: 0, h: 0,
-    reduced: false, paused: false, last: 0, lite: false, sprites: null, buckets: null
+    reduced: false, paused: false, last: 0, lite: false, sprites: null, buckets: null,
+    rings: [], aurora: [], ptr: [], gap: 16, slow: 0, fps: 0, fpsT: 0, fpsN: 0
   };
   var titlePausedByHidden = false;
   function titleFxStop() {
@@ -15889,46 +15989,141 @@
       });
     }
     titleFx.buckets = null;
+    /* 🌠 아스트롤라베 — 서로 다른 기울기/속도로 도는 다중 궤도 링 */
+    var base = Math.min(w, h);
+    var ringDefs = [
+      { radius: base * 0.30, flat: 0.34, tilt: -0.22, spin: 0.0016, alpha: 0.20, rgb: '170,205,255', lw: 1.3, ticks: 0, nodes: null },
+      { radius: base * 0.40, flat: 0.24, tilt: 0.34, spin: -0.0011, alpha: 0.16, rgb: '200,170,255', lw: 1.1, ticks: titleFx.lite ? 0 : 36, nodes: [0, 0.9, 2.1, 3.0, 4.2, 5.3] },
+      { radius: base * 0.50, flat: 0.18, tilt: 0.06, spin: 0.0008, alpha: 0.12, rgb: '255,190,230', lw: 1.0, ticks: 0, nodes: [0.4, 1.8, 3.4, 4.9], comet: true }
+    ];
+    titleFx.rings = ringDefs.map(function (d, i) {
+      return {
+        radius: d.radius, flat: d.flat, tilt: d.tilt, spin: d.spin, alpha: d.alpha, rgb: d.rgb, lw: d.lw,
+        ph: i * 1.3, ticks: d.ticks, nodes: d.nodes,
+        comet: d.comet ? { ang: 0, sp: 0.0042 } : null
+      };
+    });
+    /* 오로라 띠 — 화면 위쪽을 천천히 흐르는 빛의 커튼 */
+    titleFx.aurora = [];
+    var nAur = titleFx.lite ? 2 : 3;
+    for (var ai = 0; ai < nAur; ai++) {
+      titleFx.aurora.push({
+        x: (ai / nAur) * w, y: h * (0.12 + ai * 0.1),
+        r: Math.max(w * 0.42, 320), amp: 18 + ai * 10,
+        drift: (ai % 2 ? -0.16 : 0.12), hue: [195, 285, 325][ai % 3],
+        a: 0.16 + ai * 0.03, ph: ai * 2.1
+      });
+    }
+    titleFx.ptr = [];
+    titleFx.gap = 16;
   }
   function titleFxDraw(cv) {
     var cx = cv.getContext('2d');
     if (!cx) return;
     var w = titleFx.w, h = titleFx.h, t = titleFx.t;
-    if (titleFx.lite) {
+    var lite = titleFx.lite;
+    var cxp = w * 0.5, cyp = h * 0.46;
+    if (lite) {
       /* 📱 모바일 — CSS 그라디언트 배경을 그대로 보여 주고 캔버스는 투명하게 비웁니다 */
       cx.clearRect(0, 0, w, h);
     } else {
-      /* 배경 — 짙은 우주 + 위쪽 푸른 기운 (PC·아이패드는 기존과 동일) */
+      /* 배경 — 짙은 우주 + 위쪽 푸른 기운 */
       var g = cx.createLinearGradient(0, 0, w * 0.3, h);
       g.addColorStop(0, '#05060f'); g.addColorStop(0.55, '#090b1e'); g.addColorStop(1, '#04050c');
       cx.fillStyle = g; cx.fillRect(0, 0, w, h);
     }
-    /* 흐르는 성운 덩어리 — 스프라이트 확대 */
     cx.globalCompositeOperation = 'lighter';
-    titleFx.puffs.forEach(function (p) {
+
+    /* ① 성운 덩어리 — 스프라이트 확대 + 느린 맥동 (오로라) */
+    var pulse = 0.75 + 0.25 * Math.sin(t * 0.011);
+    titleFx.puffs.forEach(function (p, i) {
       p.x += p.vx; p.y += p.vy;
       if (p.x < -p.r) p.x = w + p.r; if (p.x > w + p.r) p.x = -p.r;
       if (p.y < -p.r) p.y = h + p.r; if (p.y > h + p.r) p.y = -p.r;
       var sprite = titlePuffSprite(p.hue);
-      cx.globalAlpha = p.a;
+      cx.globalAlpha = p.a * (0.72 + 0.38 * Math.sin(t * 0.013 + i * 1.7)) * pulse;
       cx.drawImage(sprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     });
-    cx.globalAlpha = 1;
-    /* 은하 궤도 링 (느린 회전) */
-    titleFx.ring += 0.0016;
-    cx.save();
-    cx.translate(w * 0.5, h * 0.46);
-    cx.rotate(titleFx.ring);
-    for (var r = 0; r < 3; r++) {
-      cx.beginPath();
-      cx.ellipse(0, 0, Math.min(w, h) * (0.42 + r * 0.14), Math.min(w, h) * (0.16 + r * 0.06), r * 0.5, 0, Math.PI * 2);
-      cx.strokeStyle = 'rgba(150,190,255,' + (0.05 - r * 0.012) + ')';
-      cx.lineWidth = 1.2; cx.stroke();
+    /* 오로라 띠 — 위쪽을 가로지르는 부드러운 빛의 커튼 */
+    if (titleFx.aurora) {
+      var aur = titleFx.aurora;
+      cx.globalAlpha = 0.5;
+      for (var ai = 0; ai < aur.length; ai++) {
+        var A = aur[ai];
+        var ay = A.y + Math.sin(t * 0.007 + A.ph) * A.amp;
+        cx.globalAlpha = A.a * (0.55 + 0.45 * Math.sin(t * 0.009 + A.ph));
+        cx.drawImage(titlePuffSprite(A.hue), (A.x + t * A.drift) % (w + A.r * 2) - A.r, ay - A.r * 0.5, A.r * 2, A.r);
+      }
     }
-    cx.restore();
-    /* 별빛 (반짝 + 아주 느린 표류) */
-    if (titleFx.lite) {
-      /* 밝기를 6단계로 묶어 fillStyle 교체·경로 생성을 6번으로 줄입니다 */
+    cx.globalAlpha = 1;
+
+    /* ② 아스트롤라베 — 서로 다른 기울기로 도는 다중 궤도 링 · 눈금 · 성좌 노드 */
+    var rings = titleFx.rings || [];
+    for (var r = 0; r < rings.length; r++) {
+      var R = rings[r];
+      var ang = R.spin * t + R.ph;
+      cx.save();
+      cx.translate(cxp, cyp);
+      cx.rotate(R.tilt);
+      cx.scale(1, R.flat);
+      cx.rotate(ang);
+      /* 링 본체 */
+      cx.beginPath();
+      cx.arc(0, 0, R.radius, 0, Math.PI * 2);
+      cx.strokeStyle = 'rgba(' + R.rgb + ',' + R.alpha.toFixed(3) + ')';
+      cx.lineWidth = R.lw;
+      cx.stroke();
+      /* 눈금 (가장 바깥 링만) */
+      if (R.ticks && !lite) {
+        cx.beginPath();
+        for (var k = 0; k < R.ticks; k++) {
+          var ta = (k / R.ticks) * Math.PI * 2;
+          var r1 = R.radius - (k % 6 === 0 ? 9 : 4);
+          cx.moveTo(Math.cos(ta) * r1, Math.sin(ta) * r1);
+          cx.lineTo(Math.cos(ta) * R.radius, Math.sin(ta) * R.radius);
+        }
+        cx.strokeStyle = 'rgba(' + R.rgb + ',' + (R.alpha * 1.6).toFixed(3) + ')';
+        cx.lineWidth = 1;
+        cx.stroke();
+      }
+      /* 성좌 노드 + 이웃 연결선 */
+      if (R.nodes && R.nodes.length > 1) {
+        cx.beginPath();
+        for (var n2 = 0; n2 < R.nodes.length; n2++) {
+          var a1 = R.nodes[n2], a2 = R.nodes[(n2 + 1) % R.nodes.length];
+          cx.moveTo(Math.cos(a1) * R.radius, Math.sin(a1) * R.radius);
+          cx.lineTo(Math.cos(a2) * R.radius, Math.sin(a2) * R.radius);
+        }
+        cx.strokeStyle = 'rgba(' + R.rgb + ',' + (R.alpha * 0.85).toFixed(3) + ')';
+        cx.lineWidth = 0.9;
+        cx.stroke();
+        cx.beginPath();
+        for (var n3 = 0; n3 < R.nodes.length; n3++) {
+          var na = R.nodes[n3];
+          var nx = Math.cos(na) * R.radius, ny = Math.sin(na) * R.radius;
+          var nr = 1.5 + 1.4 * (0.5 + 0.5 * Math.sin(t * 0.05 + n3));
+          cx.moveTo(nx + nr, ny);
+          cx.arc(nx, ny, nr, 0, Math.PI * 2);
+        }
+        cx.fillStyle = 'rgba(255,244,214,' + Math.min(1, R.alpha * 4.2).toFixed(3) + ')';
+        cx.fill();
+      }
+      /* 링 위를 도는 혜성 — 밝은 점 + 꼬리 */
+      if (R.comet) {
+        var ca = R.comet.ang + t * R.comet.sp;
+        var cxx = Math.cos(ca) * R.radius, cyy = Math.sin(ca) * R.radius;
+        var cg = cx.createRadialGradient(cxx, cyy, 0, cxx, cyy, 26);
+        cg.addColorStop(0, 'rgba(255,255,255,.95)');
+        cg.addColorStop(0.35, 'rgba(190,220,255,.45)');
+        cg.addColorStop(1, 'rgba(150,190,255,0)');
+        cx.fillStyle = cg;
+        cx.beginPath(); cx.arc(cxx, cyy, 26, 0, Math.PI * 2); cx.fill();
+      }
+      cx.restore();
+    }
+
+    /* ③ 별빛 (반짝 + 아주 느린 표류) */
+    if (lite) {
       if (!titleFx.buckets) titleFx.buckets = [[], [], [], [], [], []];
       for (var b = 0; b < 6; b++) titleFx.buckets[b].length = 0;
       titleFx.stars.forEach(function (s) {
@@ -15936,8 +16131,8 @@
         s.y += s.sp * 0.16;
         if (s.y > h + 2) { s.y = -2; s.x = Math.random() * w; }
         var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
-        var k = Math.min(5, Math.max(0, Math.floor(a * 6)));
-        titleFx.buckets[k].push(s);
+        var kk = Math.min(5, Math.max(0, Math.floor(a * 6)));
+        titleFx.buckets[kk].push(s);
       });
       for (var bi = 0; bi < 6; bi++) {
         var list = titleFx.buckets[bi];
@@ -15959,31 +16154,58 @@
         var a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.ph));
         cx.fillStyle = 'rgba(220,235,255,' + a.toFixed(3) + ')';
         cx.beginPath(); cx.arc(s.x, s.y, s.r, 0, Math.PI * 2); cx.fill();
-        if (s.r > 1.8) {
-          cx.fillStyle = 'rgba(180,210,255,' + (a * 0.16).toFixed(3) + ')';
-          cx.beginPath(); cx.arc(s.x, s.y, s.r * 3.4, 0, Math.PI * 2); cx.fill();
+        if (s.r > 2.1) {
+          cx.fillStyle = 'rgba(180,210,255,' + (a * 0.05).toFixed(3) + ')';
+          cx.beginPath(); cx.arc(s.x, s.y, s.r * 2.6, 0, Math.PI * 2); cx.fill();
         }
       });
     }
-    /* 가끔 스치는 유성 */
-    if (Math.random() < 0.006 && titleFx.meteors.length < 3) {
+
+    /* ④ 별똥별 — 더 자주, 더 길게, 밝은 머리 + 부드러운 꼬리 */
+    var shootChance = lite ? 0.012 : 0.02;
+    var shootMax = lite ? 2 : 4;
+    if (Math.random() < shootChance && titleFx.meteors.length < shootMax) {
       var fromLeft = Math.random() < 0.5;
+      var sp = (lite ? 7 : 9) + Math.random() * 6;
       titleFx.meteors.push({
-        x: fromLeft ? -40 : w + 40, y: Math.random() * h * 0.55 + h * 0.05,
-        vx: (fromLeft ? 1 : -1) * (6 + Math.random() * 5), vy: 2.2 + Math.random() * 1.8,
-        life: 0, max: 90 + Math.random() * 50
+        x: fromLeft ? -60 : w + 60, y: Math.random() * h * 0.6 + h * 0.03,
+        vx: (fromLeft ? 1 : -1) * sp, vy: sp * (0.28 + Math.random() * 0.3),
+        life: 0, max: (lite ? 80 : 110) + Math.random() * 60,
+        hue: Math.random() < 0.35 ? '255,214,150' : '200,228,255'
       });
     }
     titleFx.meteors = titleFx.meteors.filter(function (m) {
       m.life += 1; m.x += m.vx; m.y += m.vy;
-      var a2 = Math.max(0, 1 - m.life / m.max);
-      var lg = cx.createLinearGradient(m.x, m.y, m.x - m.vx * 9, m.y - m.vy * 9);
-      lg.addColorStop(0, 'rgba(255,255,255,' + (0.85 * a2).toFixed(3) + ')');
-      lg.addColorStop(1, 'rgba(180,220,255,0)');
-      cx.strokeStyle = lg; cx.lineWidth = 2; cx.lineCap = 'round';
-      cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(m.x - m.vx * 9, m.y - m.vy * 9); cx.stroke();
-      return m.life < m.max && m.x > -80 && m.x < w + 80 && m.y < h + 80;
+      var fade = Math.max(0, 1 - m.life / m.max);
+      var tail = 16;
+      var lg = cx.createLinearGradient(m.x, m.y, m.x - m.vx * tail, m.y - m.vy * tail);
+      lg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * fade).toFixed(3) + ')');
+      lg.addColorStop(0.25, 'rgba(' + m.hue + ',' + (0.55 * fade).toFixed(3) + ')');
+      lg.addColorStop(1, 'rgba(' + m.hue + ',0)');
+      cx.strokeStyle = lg; cx.lineWidth = 2.1; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(m.x - m.vx * tail, m.y - m.vy * tail); cx.stroke();
+      var hg = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9);
+      hg.addColorStop(0, 'rgba(255,255,255,' + (0.9 * fade).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(200,228,255,0)');
+      cx.fillStyle = hg;
+      cx.beginPath(); cx.arc(m.x, m.y, 9, 0, Math.PI * 2); cx.fill();
+      return m.life < m.max && m.x > -160 && m.x < w + 160 && m.y < h + 120;
     });
+
+    /* ⑤ 손가락 · 마우스를 따라오는 별가루 (터치 반응 파티클) */
+    var parts = titleFx.ptr || [];
+    if (parts.length) {
+      for (var pi = parts.length - 1; pi >= 0; pi--) {
+        var q = parts[pi];
+        q.x += q.vx; q.y += q.vy;
+        q.vx *= 0.975; q.vy = q.vy * 0.975 + 0.012;
+        q.life += 1;
+        var pa = Math.max(0, 1 - q.life / q.max);
+        if (pa <= 0) { parts.splice(pi, 1); continue; }
+        cx.fillStyle = 'rgba(' + q.rgb + ',' + (pa * 0.9).toFixed(3) + ')';
+        cx.beginPath(); cx.arc(q.x, q.y, q.r * (0.4 + pa), 0, Math.PI * 2); cx.fill();
+      }
+    }
     cx.globalCompositeOperation = 'source-over';
   }
   /* 한 프레임 그리기 — 최대 30fps(모바일 24fps) 로 제한해 배터리를 아낍니다 */
@@ -15991,11 +16213,19 @@
     if (!titleOn) { titleFx.raf = 0; return; }
     if (titleFx.paused || document.hidden) { titleFx.raf = 0; return; }
     titleFx.raf = requestAnimationFrame(titleFxLoop);
-    var gap = titleFx.lite ? 41 : 33;
-    if (ts - titleFx.last < gap) return;
+    /* 🎞 60fps 목표 — 프레임이 밀리면(느린 기기) 자동으로 30fps 로 완화합니다 */
+    var dt = titleFx.last ? (ts - titleFx.last) : 16;
+    if (dt > 52) { titleFx.slow += 1; if (titleFx.slow > 20 && titleFx.gap < 33) { titleFx.gap = 33; titleFx.slow = 0; } }
+    else if (dt < 24) { titleFx.slow = Math.max(0, titleFx.slow - 1); }
+    if (ts - titleFx.last < titleFx.gap) return;
     titleFx.last = ts;
     titleFx.t += 1;
+    var _t0 = (window.performance && performance.now) ? performance.now() : 0;
     titleFxDraw(titleFx.cv);
+    if (_t0) titleFx.drawMs = Math.round(((titleFx.drawMs || 0) * 0.85 + ((performance.now() - _t0) * 0.15)) * 100) / 100;
+    titleFx.fpsN += 1;
+    if (!titleFx.fpsT) titleFx.fpsT = ts;
+    else if (ts - titleFx.fpsT > 1000) { titleFx.fps = Math.round((titleFx.fpsN * 1000) / (ts - titleFx.fpsT)); titleFx.fpsT = ts; titleFx.fpsN = 0; }
   }
   function titleFxStart() {
     var cv = $('#tsCanvas');
@@ -16011,6 +16241,27 @@
     if (!titleFx._bound) {
       titleFx._bound = true;
       window.addEventListener('resize', function () { if (titleOn) { titleFxResize(cv); titleFxDraw(cv); } });
+      /* ✨ 손가락·마우스를 따라오는 별가루 (타이틀에서만 · 최대 90개) */
+      var tsEl = $('#titleScreen');
+      if (tsEl) {
+        var spawn = function (ev) {
+          if (!titleOn || titleFx.reduced) return;
+          var rect = cv.getBoundingClientRect();
+          var x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+          var arr = titleFx.ptr;
+          if (arr.length > 90) return;
+          var hue = Math.random() < 0.5 ? '190,220,255' : (Math.random() < 0.5 ? '255,214,150' : '255,170,225');
+          arr.push({
+            x: x, y: y,
+            vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6 - 0.35,
+            r: 1.2 + Math.random() * 2.2, life: 0, max: 36 + Math.random() * 34, rgb: hue
+          });
+        };
+        tsEl.addEventListener('pointermove', spawn, { passive: true });
+        tsEl.addEventListener('pointerdown', function (ev) {
+          for (var i = 0; i < 10; i++) spawn(ev);
+        }, { passive: true });
+      }
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
           if (titleFx.raf) { titlePausedByHidden = true; titleFxPause(); }
@@ -16029,6 +16280,11 @@
       }
     }
   }
+
+  /* 검증용 — 타이틀 FX 상태(프레임 수 · rAF · fps · 파티클) 확인 */
+  window.__titleFxDebug = function () {
+    return { raf: titleFx.raf, t: titleFx.t, fps: titleFx.fps, drawMs: titleFx.drawMs, gap: titleFx.gap, rings: (titleFx.rings || []).length, ptr: (titleFx.ptr || []).length, meteors: titleFx.meteors.length, lite: titleFx.lite };
+  };
 
   function showTitle() {
     var el = $('#titleScreen');
@@ -16328,6 +16584,19 @@
   function startTour(opts) {
     opts = opts || {};
     if (!auth.user) { toast('로그인하면 가이드를 볼 수 있어요.', 'warn'); return; }
+    /* 📣 업데이트 안내 팝업 · 약점 격파 튜토리얼과 겹치지 않게 — 둘이 끝난 뒤에 가이드를 시작합니다 */
+    if (window.NebulaNewContent && ((window.NebulaNewContent.isWhatsNewOpen && window.NebulaNewContent.isWhatsNewOpen()) ||
+        (window.NebulaNewContent.isWeaknessTutOpen && window.NebulaNewContent.isWeaknessTutOpen()))) {
+      var tries = (opts._waitTries || 0) + 1;
+      if (tries <= 40) {
+        setTimeout(function () {
+          var o = {}; for (var k in opts) o[k] = opts[k];
+          o._waitTries = tries;
+          startTour(o);
+        }, 1200);
+        return;
+      }
+    }
     if (!opts.force && state.totalPulls === 0 && state.tutorialDone) return;
     tourFirstRun = !!opts.first;
     tourIdx = 0;
@@ -16871,7 +17140,7 @@
               (on ? '<i class="sv-pick">' + ico('pickup') + ' 현재 픽업</i>' : '') +
               (offPool ? '<i class="sv-pick offpool">' + ico('target') + ' 픽뚫 풀</i>' : '<i class="sv-off">' + ico('target') + ' 픽뚫 제외</i>') +
               (inG ? '' : '<i class="sv-off">' + ico('slot') + ' 뽑기 OFF</i>') + '</div>' +
-            '<p class="sv-sub">' + esc(isP ? (x.sub || specTargetLabel(x)) : (x.title || '—')) + '</p>' +
+            '<p class="sv-sub">' + (isP ? '' : elemTagHtml(x) + ' ') + esc(isP ? (x.sub || specTargetLabel(x)) : (x.title || '—')) + '</p>' +
             (isP ? supBonusChips(x.bonus, 'sm') : '') +
             '<p class="sv-meta">' + (isP ? (ico('target') + ' ' + esc(specTargetLabel(x)) + ' · ') : '') +
               '<code>' + esc(x.id) + '</code></p>' +
@@ -16929,6 +17198,10 @@
         '<div class="sv-grid">' +
           '<label class="ce-f">포지션<select id="spcPos">' + posOpts + '</select></label>' +
           '<label class="ce-f">고유 스킬 이름<input id="spcSkill" maxlength="24" placeholder="예: 은하의 별빛 참격" value="' + esc(s.skillName || '') + '" autocomplete="off" /></label>' +
+          '<label class="ce-f">속성<select id="spcElem" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">' +
+            '<option value=""' + (ELEM_KEY_OK[s.element] ? '' : ' selected') + '>자동 (7속성 균등 배정)</option>' +
+            ELEM_KEYS.map(function (k) { return '<option value="' + k + '"' + (s.element === k ? ' selected' : '') + '>' + ELEM_LABEL[k] + '</option>'; }).join('') +
+          '</select></label>' +
         '</div>';
 
     box.innerHTML =
@@ -17102,6 +17375,9 @@
         payload.position = ($('#spcPos', box) || {}).value || '';
         payload.skillName = val('spcSkill');
         payload.stats = { hp: numOf('hp'), atk: numOf('atk'), def: numOf('def') };
+        /* ⚡ 속성 — 관리자가 직접 지정 (비우면 자동 배정) */
+        var elemVal = ($('#spcElem', box) || {}).value || '';
+        if (ELEM_KEY_OK[elemVal]) payload.element = elemVal;
       }
       if (old) {
         payload.inGacha = old.inGacha !== false;

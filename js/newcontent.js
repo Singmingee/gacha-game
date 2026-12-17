@@ -105,11 +105,46 @@
   function elementOf(card) {
     if (!card) return ELEMENTS.physical;
     if (card.element && ELEMENTS[card.element]) return ELEMENTS[card.element];
-    return ELEMENTS[ELEM_ORDER[hash(String(card.id || card.name || '?')) % ELEM_ORDER.length]];
+    var k = assignedElementKey(card);
+    return ELEMENTS[k] || ELEMENTS.physical;
+  }
+  /* 🎲 속성이 없는 카드(관리자가 나중에 추가한 카드 등) — 풀 전체 분포를 보고 가장 적은 속성부터
+   *  결정론적으로 배정합니다. (같은 카드는 항상 같은 속성 · 7속성이 고르게 퍼짐) */
+  var ELEM_ASSIGN = {};
+  function poolCardsForBalance() {
+    try {
+      if (global.GachaEngine && global.GachaEngine.POOL && global.GachaEngine.POOL.length) return global.GachaEngine.POOL;
+    } catch (e) {}
+    return global.CARD_POOL || [];
+  }
+  function assignedElementKey(card) {
+    var id = String((card && (card.id || card.name)) || '?');
+    if (ELEM_ASSIGN[id]) return ELEM_ASSIGN[id];
+    var counts = {};
+    ELEM_ORDER.forEach(function (k) { counts[k] = 0; });
+    poolCardsForBalance().forEach(function (c) {
+      if (!c || c.id === id) return;
+      var k = (c.element && ELEMENTS[c.element]) ? c.element : ELEM_ASSIGN[String(c.id || c.name || '')];
+      if (k && counts[k] != null) counts[k] += 1;
+    });
+    var best = ELEM_ORDER.slice().sort(function (a, b) {
+      return (counts[a] - counts[b]) || ((hash(id + ':' + a) % 997) - (hash(id + ':' + b) % 997));
+    })[0];
+    ELEM_ASSIGN[id] = best;
+    return best;
+  }
+  function elementKeyOf(card) { return elementOf(card).key; }
+  /** 풀의 모든 카드에 속성을 확정 부여 — 관리자 카드 추가 직후 호출 */
+  function ensureElements() {
+    poolCardsForBalance().forEach(function (c) {
+      if (!c) return;
+      if (!(c.element && ELEMENTS[c.element])) c.element = assignedElementKey(c);
+    });
+    return true;
   }
   function elementBadgeKey(key, extraCls) {
     var m = ELEMENTS[key]; if (!m) return '';
-    return '<span class="nc-elem' + (extraCls ? ' ' + extraCls : '') + '" style="--ec:' + m.color + '" title="' + m.name + ' 속성">' +
+    return '<span class="nc-elem' + (extraCls ? ' ' + extraCls : '') + '" data-el="' + key + '" style="--ec:' + m.color + '" title="' + m.name + ' 속성">' +
       '<i class="nc-elem-ic" aria-hidden="true">' + ico(m.ico) + '</i>' + m.name + '</span>';
   }
   function elementBadge(card, extraCls) { return elementBadgeKey(elementOf(card).key, extraCls); }
@@ -527,12 +562,18 @@
         BR().recordResult('adventure', { win: true, mode: '심연 ' + floor + '층', reward: 0 });
         BR().saveState({ immediate: true });
         publishAbyss();
-        return {
+        var res = {
           title: ico('swirl') + ' 심연 ' + floor + '층 클리어!',
           lines: ['<b>별 평가</b> ' + abyssStarsHtml(stars) + ' — ' + [stars >= 1 ? '승리' : '', turn <= def.turnLimit ? def.turnLimit + '턴 이내 승리' : def.turnLimit + '턴 초과(' + turn + '턴)', allAlive ? '아군 전원 생존' : '아군 전사 발생'].filter(Boolean).join(' · ')]
             .concat(lines.length ? lines : [ico('check') + ' 첫 클리어 보상은 이미 받았어요 — 더 높은 별에 다시 도전해 보세요!']),
           epilogue: floor < ABYSS_FLOORS ? '다음 ' + (floor + 1) + '층이 열렸어요!' : '심연의 정점에 도달했어요!'
         };
+        /* ⚡ 바로 다음 층으로 — 1~11층 클리어 시 승리 팝업의 가장 큰 버튼 */
+        if (floor < ABYSS_FLOORS) {
+          res.nextLabel = ico('bolt') + ' 다음 ' + (floor + 1) + '층 도전';
+          res.onNext = function () { startAbyss(floor + 1, root, rerender); };
+        }
+        return res;
       },
       onLose: function () {
         BR().recordResult('adventure', { win: false, mode: '심연 ' + floor + '층', reward: 0 });
@@ -903,6 +944,238 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
+   *  📣 대규모 업데이트 안내 (What's New)
+   *  ---------------------------------------------------------------------
+   *  · 버전당 유저 1회 — localStorage 에 본 버전을 기록해 다시 뜨지 않습니다.
+   *  · ⚠️ 아직 공개되지 않은(featureFlags=false) 기능은 일반 유저 팝업에 절대
+   *    나오지 않습니다. 관리자(Singmingee)는 프리뷰로 전부 확인할 수 있어요.
+   *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
+   * ==================================================================== */
+  var UPDATE_VER = '179';
+  var WHATS_NEW = {
+    version: 'v' + UPDATE_VER,
+    date: '2026-12-17',
+    title: '속성 & 약점 격파 — 전투가 확 달라졌어요',
+    sub: '내 카드에도 속성이 생기고, 적 약점을 맞히면 강인성이 깎여 약점 격파가 터집니다.',
+    items: [
+      { ico: 'sparkle', flag: 'weaknessBreak', title: '모든 카드에 7속성', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 — 도감 · 파티 편성 · 전투 카드와 우측 하단 HUD 에 속성 배지가 표시됩니다.' },
+      { ico: 'shield', flag: 'weaknessBreak', title: '강인성 게이지가 확실히 보이게', text: '적의 약점 속성 배지와 강인성 게이지를 크게 키우고 「강인성 45 / 45」 수치를 붙였어요. 어두운 배경에서도 한눈에 읽힙니다.' },
+      { ico: 'bolt', flag: 'weaknessBreak', title: '약점 일치 = 약점 공략!', text: '조준한 적의 약점이 지금 행동하는 내 카드 속성과 같으면, 적 카드와 강타 · 고유 스킬 버튼이 깜빡이며 「약점 공략!」 으로 알려줍니다. 다른 적을 누르면 바로 갱신돼요.' },
+      { ico: 'graduation', flag: 'weaknessBreak', title: '튜토리얼이 실제 전투 화면 그대로', text: '약점 격파 튜토리얼이 별도 팝업이 아니라 진짜 전투 화면에서 진행됩니다. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려 보세요.' },
+      { ico: 'crown', flag: 'weaknessBreak', adminOnly: true, title: '👑 관리자 카드 속성 편집', text: '관리자는 👑 편집에서 카드 · 새 카드 · 스페셜 ★5 카드의 속성을 직접 골라 저장할 수 있어요.' }
+    ]
+  };
+  var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)
+  var updateNoticeLoaded = false;
+  var wnOpen = false;
+  var wnRetry = 0;
+  function wnSeenKey(uid, ver) { return 'nebulaGacha.wn.seen.' + String(uid || 'guest') + '.' + String(ver || ''); }
+  function wnSnoozeKey(uid) { return 'nebulaGacha.wn.snooze.' + String(uid || 'guest'); }
+  function wnGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function wnSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function wnDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+  function wnVisibleToMe(it) {
+    if (!it) return true;
+    if (it.adminOnly) return isAdmin();                     // 관리자 전용 안내는 일반 유저에게 절대 노출 금지
+    return isAdmin() || !it.flag || FLAGS[it.flag] === true;
+  }
+  function loadUpdateNotice(force) {
+    if (updateNoticeLoaded && !force) return Promise.resolve(updateNotice);
+    var fb = FB(); if (!fb) return Promise.resolve(null);
+    return fb.get('/config/updateNotice').then(function (d) {
+      updateNotice = (d && typeof d === 'object' && !Array.isArray(d)) ? d : null;
+      updateNoticeLoaded = true;
+      return updateNotice;
+    }, function () { updateNoticeLoaded = true; return updateNotice; });
+  }
+  /** 이 사용자에게 보여도 되는 업데이트 안내 (없으면 null) */
+  function noticeForMe() {
+    var pub = updateNotice;
+    if (pub && Array.isArray(pub.items) && pub.items.length) {
+      var items = pub.items.filter(function (it) { return wnVisibleToMe(it); });
+      if (!items.length) return null;
+      var ver = String(pub.version || ('pub' + (pub.publishedAt || '')));
+      return { version: ver, display: ver.replace(/-[0-9a-z]+$/i, ''), date: pub.date || '', title: pub.title || WHATS_NEW.title, sub: pub.sub || '', items: items, published: true };
+    }
+    var mine = WHATS_NEW.items.filter(function (it) { return wnVisibleToMe(it); });
+    if (!mine.length) return null;
+    return { version: WHATS_NEW.version, display: WHATS_NEW.version, date: WHATS_NEW.date, title: WHATS_NEW.title, sub: WHATS_NEW.sub, items: mine, published: false };
+  }
+  function wnItemHtml(it) {
+    return '<li class="nc-wn-item">' +
+      '<span class="nc-wn-ic">' + ico(it.ico || 'sparkle') + '</span>' +
+      '<span class="nc-wn-tx"><b>' + esc(it.title || '') + '</b>' + (it.text ? '<i>' + esc(it.text) + '</i>' : '') + '</span>' +
+    '</li>';
+  }
+  function showWhatsNew(force) {
+    var me = (BR() && BR().me) ? BR().me() : null;
+    var n = noticeForMe();
+    if (!n) return false;
+    if (!force && wnSeenKey(me && me.id, n.version) && wnGet(wnSeenKey(me && me.id, n.version)) === '1') return false;
+    if (wnOpen) return false;
+    var old = document.getElementById('ncWhatsNewRoot');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    wnOpen = true;
+    var root = document.createElement('div');
+    root.id = 'ncWhatsNewRoot';
+    root.className = 'nc-wn-root';
+    root.innerHTML =
+      '<div class="nc-wn-scrim"></div>' +
+      '<div class="nc-wn-card" role="dialog" aria-modal="true" aria-label="업데이트 안내">' +
+        '<div class="nc-wn-head">' +
+          '<p class="nc-wn-kicker">' + ico('sparkle') + ' UPDATE <b>' + esc(n.display || n.version) + '</b>' + (n.date ? ' <span>' + esc(n.date) + '</span>' : '') + (isAdmin() && !n.published ? ' <em class="nc-wn-admin">관리자 프리뷰</em>' : '') + '</p>' +
+          '<h3>' + esc(n.title) + '</h3>' +
+          (n.sub ? '<p class="nc-wn-sub">' + esc(n.sub) + '</p>' : '') +
+        '</div>' +
+        '<ul class="nc-wn-list">' + n.items.map(wnItemHtml).join('') + '</ul>' +
+        '<div class="nc-wn-foot">' +
+          '<p class="nc-wn-more">' + ico('clipboard') + ' 자세한 내용은 <b>패치노트</b>에서 확인해 주세요!</p>' +
+          '<div class="nc-wn-btns">' +
+            '<button class="ghost-btn sm nc-wn-snooze" type="button" data-wn="snooze">오늘 그만 보기</button>' +
+            '<button class="ghost-btn sm nc-wn-notes" type="button" data-wn="notes">' + ico('clipboard') + ' 패치노트 보기</button>' +
+            '<button class="solid-btn nc-wn-ok" type="button" data-wn="ok">' + ico('check') + ' 확인</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(root);
+    document.body.classList.add('nc-wn-on');
+    var meId = me && me.id;
+    function close() {
+      wnOpen = false;
+      var el = document.getElementById('ncWhatsNewRoot');
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      document.body.classList.remove('nc-wn-on');
+    }
+    root.querySelectorAll('[data-wn]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-wn');
+        if (k === 'snooze') { wnSet(wnSnoozeKey(meId), kstDayKey()); close(); return; }
+        if (k === 'notes') {
+          wnSet(wnSeenKey(meId, n.version), '1');
+          close();
+          scrollToPatchNotes();
+          return;
+        }
+        wnSet(wnSeenKey(meId, n.version), '1');
+        close();
+      });
+    });
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('open'); } catch (e) {} }
+    return true;
+  }
+  function wnTourActive() {
+    try { if (global.GachaDebug && GachaDebug.tutorial) return !!GachaDebug.tutorial().active; } catch (e) {}
+    var ov = document.getElementById('tutOverlay');
+    return !!(ov && !ov.hidden && ov.getBoundingClientRect().width > 0);
+  }
+  /** 지금 화면에 튜토리얼(가이드 투어 · 약점 격파)이 떠 있거나 곧 뜰 예정인지 */
+  function wnTutorialBusy() {
+    if (wtut && wtut.open) return true;
+    if (document.getElementById('ncWeakTutRoot')) return true;
+    return wnTourActive();
+  }
+  /** 📋 패치노트 위치로 부드럽게 이동 — 문서 스크롤 · 내부 스크롤 컨테이너 모두 대응 */
+  function scrollToPatchNotes() {
+    var pn = document.getElementById('patchNotes');
+    if (!pn) return;
+    var go = function () {
+      try { pn.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { pn.scrollIntoView(); } catch (e2) {} }
+      var y = pn.getBoundingClientRect().top + (window.pageYOffset || (document.scrollingElement && document.scrollingElement.scrollTop) || 0) - 14;
+      try { window.scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { try { window.scrollTo(0, y); } catch (e2) {} }
+      /* 내부 스크롤 컨테이너가 있으면 그쪽도 맞춰 줍니다 */
+      var el = pn.parentElement;
+      while (el && el !== document.body) {
+        var st = null;
+        try { st = getComputedStyle(el); } catch (e) {}
+        if (st && (st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 4) {
+          var top = pn.offsetTop - 14;
+          try { el.scrollTo({ top: top, behavior: 'smooth' }); } catch (e) { el.scrollTop = top; }
+          break;
+        }
+        el = el.parentElement;
+      }
+    };
+    /* 화면이 한 번 더 그려지며 스크롤이 초기화되는 경우까지 따라가며 맞춥니다 */
+    setTimeout(go, 60);
+    setTimeout(go, 420);
+    setTimeout(go, 1200);
+    setTimeout(go, 2200);
+  }
+  function maybeShowWhatsNew() {
+    if (wnOpen) return;
+    if (document.getElementById('ncWhatsNewRoot')) return;
+    if (wnTutorialBusy()) return;                       // 튜토리얼이 떠 있으면 그 뒤에
+    var me = (BR() && BR().me) ? BR().me() : null;
+    if (!me) return;
+    var n = noticeForMe();
+    if (!n) return;
+    if (wnGet(wnSeenKey(me.id, n.version)) === '1') return;
+    if (wnGet(wnSnoozeKey(me.id)) === kstDayKey()) return;
+    wnRetry = 0;
+    var tryShow = function () {
+      if (wnOpen) return;
+      if (document.getElementById('ncWhatsNewRoot')) return;
+      if (wnTutorialBusy()) {
+        wnRetry += 1;
+        if (wnRetry > 60) return;
+        setTimeout(tryShow, 1600);
+        return;
+      }
+      /* 타이틀 화면이 떠 있는 동안은 기다렸다가, 홈에 들어온 뒤에 보여 줍니다 */
+      var ts = document.getElementById('titleScreen');
+      if (ts && !ts.hidden && ts.offsetParent !== null) {
+        wnRetry += 1;
+        if (wnRetry > 60) return;
+        setTimeout(tryShow, 1200);
+        return;
+      }
+      showWhatsNew(false);
+    };
+    setTimeout(tryShow, 1800);
+  }
+  /** 👑 관리자 — 현재 버전으로 업데이트 안내 발행 (전체 유저 1회 팝업) */
+  function publishUpdateNotice(opt) {
+    if (!isAdmin()) return Promise.reject(new Error('권한이 없어요'));
+    var fb = FB(); if (!fb) return Promise.reject(new Error('Firebase 모듈 없음'));
+    var me = (BR() && BR().me) ? BR().me() : null;
+    var publicFlags = FLAG_KEYS.filter(function (k) { return FLAGS[k] === true; });
+    var items = WHATS_NEW.items.filter(function (it) { return !it.adminOnly && (!it.flag || publicFlags.indexOf(it.flag) >= 0); });
+    if (!items.length && !(opt && opt.allowEmpty)) return Promise.reject(new Error('공개된 신규 기능이 없어요 — 먼저 기능을 전체 공개로 바꿔 주세요.'));
+    var ver = 'v' + UPDATE_VER + '-' + Date.now().toString(36);
+    var rec = {
+      version: ver, date: kstDayKey(), title: WHATS_NEW.title, sub: WHATS_NEW.sub,
+      items: items.map(function (it) { return { ico: it.ico, flag: it.flag || null, adminOnly: !!it.adminOnly, title: it.title, text: it.text }; }),
+      flags: publicFlags, by: me ? me.id : '', publishedAt: Date.now()
+    };
+    return fb.put('/config/updateNotice', rec).then(function () {
+      updateNotice = rec; updateNoticeLoaded = true;
+      return rec;
+    });
+  }
+  function adminNoticeHtml() {
+    var pub = updateNotice;
+    var rows = WHATS_NEW.items.map(function (it) {
+      var on = wnVisibleToMe(it);
+      return '<li class="nc-wn-adm-item' + (on ? '' : ' is-off') + '">' + ico(it.ico || 'sparkle') +
+        '<span><b>' + esc(it.title) + '</b><i>' + (it.flag ? (FLAGS[it.flag] === true ? '전체 공개 기능' : '관리자 전용 (일반 유저에게 숨김)') : '항상 공개') + '</i></span></li>';
+    }).join('');
+    return '<div class="nc-wn-admin-box">' +
+      '<div class="codes-note">' + ico('sparkle') + ' <b>업데이트 안내 팝업 (What\'s New)</b> — 큰 업데이트마다 로그인한 유저에게 <b>버전당 1회</b> 뜨는 팝업이에요. ' +
+        '일반 유저에게는 <b>전체 공개된 기능만</b> 보이고, 아직 관리자 전용인 기능은 절대 노출되지 않습니다. ' +
+        '<code>/gacha/config/updateNotice</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="nc-wn-adm-state">' +
+        '<span>현재 발행본 : <b>' + (pub && pub.version ? esc(String(pub.version)) + ' · ' + esc(String(pub.date || '')) + ' · ' + (Array.isArray(pub.items) ? pub.items.length : 0) + '개 항목' : '발행 전') + '</b></span>' +
+      '</div>' +
+      '<ul class="nc-wn-adm-list">' + rows + '</ul>' +
+      '<div class="nc-wn-adm-act">' +
+        '<button class="ghost-btn sm" type="button" data-wn-preview="1">' + ico('preview') + ' 팝업 미리보기</button>' +
+        '<button class="solid-btn sm" type="button" data-wn-publish="1">' + ico('send') + ' 업데이트 안내 발행</button>' +
+      '</div>' +
+      '<p class="nc-wn-adm-note">' + ico('bulb') + ' 기능을 <b>전체 공개</b>로 바꾸면 발행 시 그 기능 항목만 담겨 모든 유저에게 1회 팝업이 뜹니다. 이미 본 유저라도 <b>새 버전으로 발행</b>하면 다시 한 번 안내돼요.</p>' +
+    '</div>';
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
    *  👑 관리자 — 신규 기능 공개 설정
    * ==================================================================== */
   function renderAdminFlags(body, refresh) {
@@ -923,7 +1196,23 @@
           (flagsLoaded ? '' : '<p class="empty-note">플래그를 불러오는 중…</p>') +
           '<div class="nc-flag-list">' + rows + '</div>' +
           '<p class="nc-flag-note">' + ico('bulb') + ' 토글은 즉시 Firebase에 저장돼요. 공개로 바꾼 기능은 모든 유저가 다음 화면 갱신부터 볼 수 있고, 다시 관리자 전용으로 되돌리면 즉시 숨겨집니다. (관리자 계정은 플래그와 무관하게 항상 미리보기로 볼 수 있어요.)</p>' +
+          adminNoticeHtml() +
         '</div>';
+      var pv = body.querySelector('[data-wn-preview]');
+      if (pv) pv.addEventListener('click', function () { showWhatsNew(true); });
+      var pb = body.querySelector('[data-wn-publish]');
+      if (pb) pb.addEventListener('click', function () {
+        if (pb.disabled) return;
+        pb.disabled = true;
+        publishUpdateNotice({}).then(function (rec) {
+          BR().toast('📣 업데이트 안내를 발행했어요 — 모든 유저에게 1회 팝업이 뜹니다. (' + rec.version + ')', 'gold');
+          paint();
+          if (refresh) refresh();
+        }, function (err) {
+          pb.disabled = false;
+          BR().toast('발행 실패: ' + (err && err.message ? err.message : err), 'warn');
+        });
+      });
       body.querySelectorAll('[data-flag-toggle]').forEach(function (b) {
         b.addEventListener('click', function () {
           if (b.disabled) return;
@@ -932,7 +1221,13 @@
           b.disabled = true;
           setFlag(k, next).then(function () {
             BR().toast((FLAG_META[k] ? FLAG_META[k].name : k) + ' — ' + (next ? '전체 유저 공개로 전환했어요!' : '관리자 전용으로 되돌렸어요.'), 'gold');
-            paint();
+            /* 📣 전체 공개로 켜면 그 기능으로 업데이트 안내를 자동 발행 (유저 1회 팝업) */
+            if (next) {
+              publishUpdateNotice({}).then(function (rec) {
+                BR().toast('📣 업데이트 안내도 함께 발행했어요 — 유저에게 1회 팝업이 뜹니다.', 'gold');
+                paint();
+              }, function () { paint(); });
+            } else { paint(); }
             if (refresh) refresh();
           }, function (err) {
             FLAGS[k] = !next;
@@ -947,170 +1242,243 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-   *  🎓 약점 격파 필수 튜토리얼 (SKIP · 닫기 없음 · weaknessBreak 활성 시에만)
+   *  🎓 약점 격파 튜토리얼 — 실제 인게임 전투 아레나(bt-arena) 위에서 그대로
+   *  ---------------------------------------------------------------------
+   *  · 별도 카드 팝업이 아니라 진짜 전투 화면(내 파티 카드 · 적 카드 · 강인성
+   *    게이지 · 약점 배지 · 2×2 커맨드 버튼)을 띄우고, 그 위에 안내 링을 그립니다.
+   *  · SKIP · 닫기 없음 — 3단계는 실제 강타/고유 스킬 버튼을 눌러 강인성을 0으로
+   *    만들어 약점 격파(기절 + 추가 피해)를 직접 터뜨려야 4단계로 넘어갑니다.
+   *  · weaknessBreak 플래그가 켜져 있거나 관리자(Singmingee)일 때만 동작합니다.
    * ==================================================================== */
-  var wtut = { open: false, step: 0, tough: 39, max: 39, replay: false, msg: '', timer: null };
-  var WTUT_ELEMS = ['fire', 'ice', 'lightning', 'wind', 'quantum', 'imaginary', 'physical'];
+  var wtut = {
+    open: false, step: 1, replay: false, timer: null, retryTimer: null, retry: 0,
+    broke: false, tough: null, max: null, prevOverflow: '', onResize: null
+  };
+  var WTUT_STEPS = 4;
   function wtutEnabled() { return isEnabled('weaknessBreak'); }
+  function wtutEl(id) { return document.getElementById(id); }
+  function wtutBattleBusy() {
+    try {
+      var tb = global.GachaTeamBattle;
+      if (!tb || !tb.isActive || !tb.isActive()) return false;
+      return !!tb.session();
+    } catch (e) { return false; }
+  }
+  function armTutRetry() {
+    if (wtut.retryTimer || wtut.retry >= 24) return;
+    wtut.retry += 1;
+    wtut.retryTimer = setTimeout(function () {
+      wtut.retryTimer = null;
+      maybeStartWeaknessTutorial();
+    }, 5000);
+  }
   function maybeStartWeaknessTutorial() {
     if (wtut.open || !wtutEnabled()) return;
+    if (wnOpen || document.getElementById('ncWhatsNewRoot')) { armTutRetry(); return; }   // 업데이트 팝업과 겹치지 않게 순차 진행
+    if (wnTourActive()) { armTutRetry(); return; }
     var br = BR(); if (!br || !br.me || !br.me()) return;
-    var st = br.state;
-    if (!st || st.weaknessTutDone) return;
+    var st = br.state; if (!st || st.weaknessTutDone) return;
     if (document.getElementById('ncWeakTutRoot')) return;
+    if (wtutBattleBusy()) { armTutRetry(); return; }
     if (wtut.timer) clearTimeout(wtut.timer);
     wtut.timer = setTimeout(function () {
       wtut.timer = null;
       if (wtut.open || !wtutEnabled()) return;
       var br2 = BR(); if (!br2 || !br2.me || !br2.me()) return;
-      var s = br2.state; if (!s || s.weaknessTutDone) return;
+      var s2 = br2.state; if (!s2 || s2.weaknessTutDone) return;
+      if (wtutBattleBusy()) { armTutRetry(); return; }
       startWeaknessTutorial({ replay: false, mandatory: true });
     }, 1100);
   }
-  function weakAtkBtnHtml(kind, key, name, sub, isWeak) {
-    var m = ELEMENTS[key];
-    return '<button class="nc-wt-atkcard' + (isWeak ? ' is-weak' : '') + '" type="button" data-wt-atk="' + kind + '" style="--ec:' + m.color + '">' +
-      '<span class="nc-wt-card-art">' + elementBadgeKey(key) + '</span>' +
-      '<b>' + esc(name) + '</b><i>' + esc(sub) + '</i>' +
-      '<span class="nc-wt-atk">' + ico('sword') + ' 공격</span></button>';
+  /* 단계별로 비춰 줄 실제 전투 화면 요소 */
+  function tutTargets() {
+    if (wtut.step === 1) return ['#tbActive .pkb-hero-elem', '#tbNow .pkb-hud-elem', '#tbFoes .pkb-foe.is-target .tb-breakbox'];
+    if (wtut.step === 2) return ['#tbFoes .pkb-foe.is-target', '#tbAtk'];
+    if (wtut.step === 3) return ['#tbFoes .pkb-foe.is-target .tb-breakbox', '#tbAtk'];
+    return ['#tbFoes .pkb-foe.is-broken', '#tbFoeHud .tb-breakbox'];
   }
-  function wtutEnemyHtml(broken) {
-    var tr = Math.max(0, Math.min(100, wtut.tough / wtut.max * 100));
-    return '<div class="nc-wt-enemy' + (broken ? ' is-broken' : '') + '">' +
-      '<div class="nc-wt-enemy-top"><span class="nc-wt-enemy-av">' + ico('ogre') + '</span>' +
-        '<div class="nc-wt-enemy-tx"><b>심연의 수호자</b><i>' + (broken ? '격파 상태 · 1턴 행동 불가' : '적 약점 속성 3개 · 강인성 게이지') + '</i></div>' +
-        (broken ? '<span class="nc-wt-stun">' + ico('hourglass') + ' 기절</span>' : '') + '</div>' +
-      '<div class="nc-wt-weakrow">' + ['fire', 'lightning', 'ice'].map(function (k) { return elementBadgeKey(k); }).join('') + '</div>' +
-      '<div class="nc-wt-tough"><span class="nc-wt-tough-lb">' + ico('shield') + ' 강인성</span>' +
-        '<span class="nc-wt-tough-bar"><i style="width:' + tr + '%"></i></span>' +
-        '<b>' + wtut.tough + ' / ' + wtut.max + '</b></div>' +
-    '</div>';
-  }
-  function renderWeaknessTutorial() {
-    var root = document.getElementById('ncWeakTutRoot');
-    if (!root) return;
-    var step = wtut.step;
-    var html = '';
-    if (step === 0) {
-      html =
-        '<p class="nc-wt-kicker">' + ico('bolt') + ' 약점 격파 필수 튜토리얼 · 1 / 4</p>' +
-        '<h3>' + ico('sparkle') + ' 7속성 배지 읽는 법</h3>' +
-        '<p class="nc-wt-desc">이제 모든 카드에 <b>속성</b>이 있어요. 카드 이름 옆과 전투 화면에서 이 배지를 보게 됩니다.</p>' +
-        '<div class="nc-wt-elems">' + WTUT_ELEMS.map(function (k) {
-          var m = ELEMENTS[k];
-          return '<span class="nc-wt-elem" style="--ec:' + m.color + '">' + elementBadgeKey(k) + '<i>' + (k === 'fire' ? '불꽃' : k === 'ice' ? '얼음' : k === 'lightning' ? '전격' : k === 'wind' ? '질풍' : k === 'quantum' ? '양자' : k === 'imaginary' ? '허수' : '물리') + '</i></span>';
-        }).join('') + '</div>' +
-        '<p class="nc-wt-tip">' + ico('bulb') + ' 적마다 <b>약점 속성 2~3개</b>가 정해져 있어요. 내 카드의 속성이 적의 약점과 같으면 강인성을 깎을 수 있습니다!</p>' +
-        '<div class="nc-wt-actions"><span class="nc-wt-step">1 / 4</span><button class="solid-btn" type="button" data-wt-next="1">다음 →</button></div>';
-    } else if (step === 1) {
-      html =
-        '<p class="nc-wt-kicker">' + ico('bolt') + ' 약점 격파 필수 튜토리얼 · 2 / 4</p>' +
-        '<h3>' + ico('target') + ' 적의 약점 속성과 강인성 게이지</h3>' +
-        '<p class="nc-wt-desc">전투에서 적 카드 위에 <b>약점 속성 배지</b>와 <b>흰색 강인성 게이지</b>가 표시돼요.</p>' +
-        wtutEnemyHtml(false) +
-        '<ul class="nc-wt-list">' +
-          '<li><b>' + ico('target') + ' 약점 속성</b> — 적 머리 위 3개 배지. 이 속성으로 공격하면 강인성이 깎여요.</li>' +
-          '<li><b>' + ico('shield') + ' 강인성 게이지</b> — 흰색 막대. 0이 되면 <b>약점 격파</b>가 발동해요!</li>' +
-          '<li><b>' + ico('ban') + ' 다른 속성</b> — 약점이 아닌 속성으로는 강인성이 줄지 않아요.</li>' +
-        '</ul>' +
-        '<div class="nc-wt-actions"><span class="nc-wt-step">2 / 4</span><button class="solid-btn" type="button" data-wt-next="2">다음 →</button></div>';
-    } else if (step === 2) {
-      html =
-        '<p class="nc-wt-kicker">' + ico('bolt') + ' 약점 격파 필수 튜토리얼 · 3 / 4</p>' +
-        '<h3>' + ico('sword') + ' 약점 속성 카드로 공격해서 강인성 0 만들기</h3>' +
-        '<p class="nc-wt-desc">적의 약점은 <b>화염 · 번개 · 빙결</b>. 약점인 <b>화염 카드</b>를 눌러 3번 공격해 흰색 강인성 게이지를 0으로 만들어 보세요!</p>' +
-        wtutEnemyHtml(false) +
-        '<div class="nc-wt-cards">' +
-          weakAtkBtnHtml('weak', 'fire', '불꽃 마도서', '화염 속성 · 적 약점 O', true) +
-          weakAtkBtnHtml('wrong', 'wind', '질풍의 깃털', '바람 속성 · 적 약점 X', false) +
-        '</div>' +
-        (wtut.msg ? '<p class="nc-wt-msg" id="ncWtMsg">' + wtut.msg + '</p>' : '<p class="nc-wt-msg" id="ncWtMsg"></p>') +
-        '<div class="nc-wt-actions"><span class="nc-wt-step">3 / 4</span><span class="nc-wt-noskip">' + ico('lock') + ' 이 단계를 완료해야 넘어갈 수 있어요</span></div>';
-    } else {
-      html =
-        '<p class="nc-wt-kicker">' + ico('bolt') + ' 약점 격파 필수 튜토리얼 · 4 / 4</p>' +
-        '<h3 class="nc-wt-breaktx">' + ico('impact') + ' 약점 격파 발동!</h3>' +
-        wtutEnemyHtml(true) +
-        '<div class="nc-wt-breakfx"><b>약점 격파!</b><span>추가 피해 <em>+1,240</em></span></div>' +
-        '<ul class="nc-wt-list">' +
-          '<li><b>' + ico('hourglass') + ' 1턴 행동 불가</b> — 격파된 적은 다음 턴을 그냥 건너뜁니다.</li>' +
-          '<li><b>' + ico('impact') + ' 격파 추가 피해</b> — 강인성이 0이 되는 순간 큰 추가 피해가 들어갑니다.</li>' +
-          '<li><b>' + ico('refresh') + ' 강인성 재충전</b> — 행동 불가 턴이 끝나면 흰색 강인성 게이지가 가득 다시 차요.</li>' +
-        '</ul>' +
-        '<p class="nc-wt-tip">' + ico('bulb') + ' 전투 중 적 카드 위 배지와 흰색 게이지를 보고, 약점 속성 카드로 집중 공격해 <b>약점 격파</b>를 노려 보세요!</p>' +
-        '<div class="nc-wt-actions"><span class="nc-wt-step">4 / 4</span><button class="solid-btn" type="button" data-wt-done="1">' + ico('check') + ' 튜토리얼 완료</button></div>';
+  function tutCopy() {
+    if (wtut.step === 1) {
+      return {
+        title: ico('sparkle') + ' 내 카드 속성 배지 · 적 약점 · 강인성',
+        body: '내 카드(왼쪽 큰 카드 · 오른쪽 아래 <b>HUD</b>)에 <b>속성 배지</b>가 있고, 적 카드 위에는 <b>약점 속성 배지</b>와 흰색 <b>강인성 게이지</b>가 있어요.',
+        foot: ico('bulb') + ' 7속성 — 화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리',
+        next: '다음 →'
+      };
     }
-    root.innerHTML = '<div class="nc-wt-scrim"></div><div class="nc-wt-card" role="dialog" aria-modal="true" aria-label="약점 격파 튜토리얼">' + html + '</div>';
-    bindWeaknessTutorial(root);
+    if (wtut.step === 2) {
+      return {
+        title: ico('bolt') + ' 약점이 맞으면 반짝여요',
+        body: '지금 조준 중인 적의 약점에 <b>내 속성이 들어 있어요!</b> 약점 배지와 <b>강타</b> 버튼이 <b>약점 공략!</b> 으로 깜빡입니다. 다른 적을 누르면 그 적 기준으로 바로 바뀌어요.',
+        foot: ico('target') + ' 적 카드를 누르면 조준 대상이 바뀝니다',
+        next: '다음 →'
+      };
+    }
+    if (wtut.step === 3) {
+      var t = (wtut.tough == null) ? '?' : Math.max(0, Math.round(wtut.tough));
+      var mx = (wtut.max == null) ? '?' : Math.max(1, Math.round(wtut.max));
+      return {
+        title: ico('sword') + ' 강타로 강인성을 0으로!',
+        body: '깜빡이는 <b>강타</b> 버튼을 눌러 보세요. 약점 속성으로 때리면 흰색 <b>강인성</b>이 깎이고, <b>0</b>이 되면 <b>약점 격파</b>가 터집니다.',
+        foot: ico('shield') + ' 강인성 <b>' + t + ' / ' + mx + '</b> — 0이 되면 기절 + 추가 피해!',
+        next: ''
+      };
+    }
+    return {
+      title: ico('impact') + ' 약점 격파 성공!',
+      body: '강인성이 0이 되면서 <b>약점 격파</b>가 발동했어요 — 적이 <b>기절</b>하고 <b>추가 피해</b>가 들어갑니다. 다음 턴이 지나면 강인성이 다시 차오릅니다.',
+      foot: ico('bulb') + ' 실전에서도 조준 중인 적의 약점을 확인하고 공격하세요!',
+      next: ico('check') + ' 튜토리얼 완료'
+    };
   }
-  function bindWeaknessTutorial(root) {
-    root.querySelectorAll('[data-wt-next]').forEach(function (b) {
+  function tutRect(sel) {
+    var el = null;
+    try { el = document.querySelector(sel); } catch (e) { el = null; }
+    if (!el) return null;
+    var r = el.getBoundingClientRect();
+    if (!r || !r.width || !r.height) return null;
+    return { left: r.left, top: r.top, w: r.width, h: r.height, el: el };
+  }
+  function renderTutMarks() {
+    var layer = wtutEl('ncwtLayer');
+    if (!layer) return;
+    var stepEl = wtutEl('ncwtStepNo');
+    if (stepEl) stepEl.textContent = wtut.step + ' / ' + WTUT_STEPS;
+    var vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+    var rects = [];
+    tutTargets().forEach(function (sel) { var r = tutRect(sel); if (r) rects.push(r); });
+    var c = tutCopy();
+    var spotHtml = rects.map(function (r) {
+      var pad = 5;
+      return '<span class="ncwt-spot" style="left:' + Math.max(0, r.left - pad) + 'px;top:' + Math.max(0, r.top - pad) + 'px;' +
+        'width:' + (r.w + pad * 2) + 'px;height:' + (r.h + pad * 2) + 'px"></span>';
+    }).join('');
+    /* 안내 카드는 전투 조작부(내 카드 · 적 카드 · 커맨드 패드)를 가리지 않는 자리에 고정합니다.
+     *  · 넓은 화면: 왼쪽 아래 대사창 자리 / 좁은 화면: 상단 — 어느 쪽이든 실제 조작 요소는 그대로 보입니다. */
+    var tipW, left, top;
+    if (vw >= 900) {
+      tipW = Math.min(720, vw - 380);
+      left = 16;
+      top = Math.max(64, vh - 210);
+    } else {
+      tipW = vw - 16;
+      left = 8;
+      top = 46;
+    }
+    var btn = c.next ? '<button class="solid-btn ncwt-next" type="button" data-ncwt="' + (wtut.step === WTUT_STEPS ? 'done' : 'next') + '">' + c.next + '</button>' : '';
+    layer.innerHTML =
+      (wtut.step === 1 ? '<span class="ncwt-block"></span>' : '') +
+      spotHtml +
+      '<div class="ncwt-tip" style="left:' + left + 'px;top:' + top + 'px;width:' + tipW + 'px">' +
+        '<p class="ncwt-tip-step">' + ico('bolt') + ' ' + wtut.step + ' / ' + WTUT_STEPS + '</p>' +
+        '<h4>' + c.title + '</h4>' +
+        '<p class="ncwt-tip-body">' + c.body + '</p>' +
+        '<p class="ncwt-tip-foot">' + c.foot + '</p>' +
+        (btn ? '<div class="ncwt-actions">' + btn + '</div>' : '') +
+      '</div>';
+    layer.querySelectorAll('[data-ncwt]').forEach(function (b) {
       b.addEventListener('click', function () {
-        wtut.step = Math.max(0, Math.min(3, Number(b.getAttribute('data-wt-next')) || 0));
-        wtut.msg = '';
-        if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
-        renderWeaknessTutorial();
+        if (b.getAttribute('data-ncwt') === 'done') finishWeaknessTutorial();
+        else tutGoStep(wtut.step + 1);
       });
     });
-    root.querySelectorAll('[data-wt-atk]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var kind = b.getAttribute('data-wt-atk');
-        if (wtut.step !== 2) return;
-        if (kind === 'wrong') {
-          wtut.msg = ico('ban') + ' 바람 속성은 적의 약점이 아니에요! 강인성이 줄지 않았습니다. <b>화염 카드</b>로 공격해 보세요.';
-          if (window.Sound && window.Sound.ui) { try { window.Sound.ui('warn'); } catch (e) {} }
-          renderWeaknessTutorial();
-          return;
-        }
-        wtut.tough = Math.max(0, wtut.tough - 13);
-        wtut.msg = ico('check') + ' 화염 속성 적중! 강인성 -13 → <b>' + wtut.tough + ' / ' + wtut.max + '</b>';
-        if (window.Sound && window.Sound.battle && window.Sound.battle.hit) { try { window.Sound.battle.hit(); } catch (e) {} }
-        if (wtut.tough <= 0) {
-          wtut.step = 3;
-          wtut.msg = '';
-          if (window.Sound && window.Sound.battle && window.Sound.battle.counter) { try { window.Sound.battle.counter(); } catch (e) {} }
-          if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
-        }
-        renderWeaknessTutorial();
-      });
-    });
-    var done = root.querySelector('[data-wt-done]');
-    if (done) done.addEventListener('click', finishWeaknessTutorial);
+  }
+  function tutGoStep(n) {
+    wtut.step = Math.max(1, Math.min(WTUT_STEPS, n));
+    var tb = global.GachaTeamBattle;
+    if (tb && tb.tutorialSetStep) { try { tb.tutorialSetStep(wtut.step); } catch (e) {} }
+    renderTutMarks();
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
+  }
+  function onTutEvent(kind, data) {
+    if (!wtut.open) return;
+    if (kind === 'ready') {
+      if (wtut.step >= 3) { var tb = global.GachaTeamBattle; if (tb && tb.tutorialSetStep) { try { tb.tutorialSetStep(wtut.step); } catch (e) {} } }
+      renderTutMarks();
+      return;
+    }
+    if (kind === 'hit') {
+      wtut.tough = data && data.toughness;
+      wtut.max = data && data.max;
+      if (wtut.step === 3) renderTutMarks();
+      return;
+    }
+    if (kind === 'break') {
+      wtut.broke = true;
+      wtut.step = 4;
+      var tb2 = global.GachaTeamBattle;
+      if (tb2 && tb2.tutorialSetStep) { try { tb2.tutorialSetStep(4); } catch (e) {} }
+      setTimeout(function () { if (wtut.open && wtut.step === 4) renderTutMarks(); }, 460);
+      return;
+    }
   }
   function startWeaknessTutorial(opts) {
     if (!wtutEnabled()) return false;
     if (wtut.open) return false;
+    var tb = global.GachaTeamBattle, br = BR();
+    if (!tb || !tb.startTutorial) { if (br && br.toast) br.toast('배틀 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.', 'warn'); return false; }
+    if (!br || !br.me || !br.me()) return false;
+    if (wtutBattleBusy()) { armTutRetry(); return false; }
     wtut.open = true;
-    wtut.step = 0;
-    wtut.tough = 39; wtut.max = 39;
-    wtut.msg = '';
+    wtut.step = 1; wtut.broke = false; wtut.tough = null; wtut.max = null; wtut.retry = 0;
     wtut.replay = !!(opts && opts.replay);
     var old = document.getElementById('ncWeakTutRoot');
     if (old) old.parentNode.removeChild(old);
     var root = document.createElement('div');
     root.id = 'ncWeakTutRoot';
-    root.className = 'nc-wt-root';
-    wtut.prevOverflow = document.body.style.overflow;
+    root.className = 'ncwt-root';
+    root.innerHTML =
+      '<div class="ncwt-shell">' +
+        '<div class="ncwt-head">' +
+          '<span class="ncwt-kicker">' + ico('bolt') + ' 약점 격파 튜토리얼</span>' +
+          '<span class="ncwt-stepno" id="ncwtStepNo">1 / ' + WTUT_STEPS + '</span>' +
+          '<span class="ncwt-noskip">' + ico('lock') + ' 건너뛰기 · 닫기 없음 — 실제 전투 화면 그대로 진행해요</span>' +
+        '</div>' +
+        '<div class="ncwt-arena" id="ncwtPanel"></div>' +
+      '</div>' +
+      '<div class="ncwt-layer" id="ncwtLayer"></div>';
     document.body.appendChild(root);
-    document.body.classList.add('nc-wt-on');
-    renderWeaknessTutorial();
+    wtut.prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('ncwt-on');
+    wtut.onResize = function () { if (wtut.open) renderTutMarks(); };
+    window.addEventListener('resize', wtut.onResize);
+    var ok = tb.startTutorial({ panel: wtutEl('ncwtPanel'), bridge: br, onEvent: onTutEvent });
+    if (!ok) {
+      cleanupTut();
+      if (br.toast) br.toast('전투 튜토리얼을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
+      return false;
+    }
+    renderTutMarks();
+    setTimeout(function () { if (wtut.open) renderTutMarks(); }, 520);
     if (window.Sound && window.Sound.ui) { try { window.Sound.ui('open'); } catch (e) {} }
     return true;
+  }
+  function cleanupTut() {
+    var tb = global.GachaTeamBattle;
+    if (tb && tb.endTutorial) { try { tb.endTutorial(); } catch (e) {} }
+    var root = document.getElementById('ncWeakTutRoot');
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    if (wtut.prevOverflow != null) document.body.style.overflow = wtut.prevOverflow;
+    document.body.classList.remove('ncwt-on');
+    if (wtut.timer) { clearTimeout(wtut.timer); wtut.timer = null; }
+    if (wtut.retryTimer) { clearTimeout(wtut.retryTimer); wtut.retryTimer = null; }
+    if (wtut.onResize) { window.removeEventListener('resize', wtut.onResize); wtut.onResize = null; }
+    wtut.open = false;
   }
   function finishWeaknessTutorial() {
     if (!wtut.open) return;
     var br = BR();
+    cleanupTut();
     if (br && br.state) {
       br.state.weaknessTutDone = true;
       if (br.saveState) br.saveState({ immediate: true });
-      if (br.logActivity) br.logActivity('profile', '🎓 약점 격파 필수 튜토리얼 완료', { kind: 'weaknessTut' });
+      if (br.logActivity) br.logActivity('profile', '🎓 약점 격파 튜토리얼 완료 — 실전 아레나', { kind: 'weaknessTut' });
     }
-    wtut.open = false;
-    document.body.classList.remove('nc-wt-on');
-    if (wtut.prevOverflow != null) document.body.style.overflow = wtut.prevOverflow;
-    var el = document.getElementById('ncWeakTutRoot'); if (el) el.parentNode.removeChild(el);
     if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
     if (br && br.toast) br.toast('약점 격파 튜토리얼 완료! 이제 약점을 노려 격파해 보세요.', 'gold');
+    /* 📣 튜토리얼을 닫은 뒤 업데이트 안내를 이어서 보여 줍니다 (방해되지 않게 잠깐 뒤) */
+    setTimeout(function () { maybeShowWhatsNew(); }, 900);
   }
   function syncReplayButton() {
     var btn = document.getElementById('ncWeakTutOpen');
@@ -1124,6 +1492,7 @@
     syncReplayButton();
     loadFlags(true).then(function () {
       syncReplayButton();
+      loadUpdateNotice(true).then(function () { maybeShowWhatsNew(); }, function () {});
       maybeStartWeaknessTutorial();
     }, function () {});
   }
@@ -1148,7 +1517,8 @@
   global.NebulaNewContent = {
     FLAG_KEYS: FLAG_KEYS, FLAG_META: FLAG_META, FLAGS: function () { return FLAGS; },
     isAdmin: isAdmin, flagOn: flagOn, isEnabled: isEnabled, loadFlags: loadFlags, setFlag: setFlag, saveFlags: saveFlags,
-    ELEMENTS: ELEMENTS, ELEM_ORDER: ELEM_ORDER, elementOf: elementOf, elementBadge: elementBadge, elementBadgeKey: elementBadgeKey,
+    ELEMENTS: ELEMENTS, ELEM_ORDER: ELEM_ORDER, elementOf: elementOf, elementKeyOf: elementKeyOf, elementBadge: elementBadge, elementBadgeKey: elementBadgeKey,
+    ensureElements: ensureElements, assignedElementKey: assignedElementKey,
     weaknessesFor: weaknessesFor,
     TITLES: TITLES, FRAMES: FRAMES, titleById: titleById, frameById: frameById, titleUnlocked: titleUnlocked, frameUnlocked: frameUnlocked,
     titleBadgeById: titleBadgeById, frameClass: frameClass,
@@ -1157,7 +1527,11 @@
     worldSeason: worldSeason, worldBossHtml: worldBossHtml,
     giftBtnHtml: giftBtnHtml, sendGift: sendGift, giftInboxHtml: giftInboxHtml, mountGiftBox: mountGiftBox, sentToday: sentToday,
     renderAdminFlags: renderAdminFlags,
+    WHATS_NEW: WHATS_NEW, showWhatsNew: showWhatsNew, maybeShowWhatsNew: maybeShowWhatsNew,
+    noticeForMe: noticeForMe, publishUpdateNotice: publishUpdateNotice, loadUpdateNotice: loadUpdateNotice,
+    isWhatsNewOpen: function () { return wnOpen; },
     startWeaknessTutorial: startWeaknessTutorial, maybeStartWeaknessTutorial: maybeStartWeaknessTutorial,
+    finishWeaknessTutorial: finishWeaknessTutorial, tutStep: function () { return wtut.step; },
     onUserReady: onUserReady, syncReplayButton: syncReplayButton, isWeaknessTutOpen: function () { return wtut.open; },
     /* 검증용 */
     debug: function () { return { flags: FLAGS, flagsLoaded: flagsLoaded, abyssLb: abyssLbCache, wb: wbServerCache, giftInbox: giftInbox }; }

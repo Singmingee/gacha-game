@@ -245,6 +245,20 @@
     u.broken = false;
     return u;
   }
+  /* ⚡ 내 카드 속성 · 적 약점 일치 판정 — 전투 UI 강조(깜빡임)에 사용 */
+  function elemKeyOf(u) { try { return (NC() && u && u.card) ? NC().elementOf(u.card).key : ''; } catch (e) { return ''; } }
+  function allyElemHtml(u, cls) { if (!breakOn() || !u) return ''; var k = elemKeyOf(u); return k ? NC().elementBadgeKey(k, cls || '') : ''; }
+  function activeAlly() { return (S && S.allies) ? S.allies[S.active] : null; }
+  function weakMatchFoe(f) {
+    if (!breakOn() || !f || !f.weaknesses || !f.alive || f.broken) return false;
+    var a = activeAlly(); if (!a || !a.alive) return false;
+    var k = elemKeyOf(a);
+    return !!k && f.weaknesses.indexOf(k) >= 0;
+  }
+  function weakMatchOn() {
+    var t = currentTarget();
+    return !!(t && S && S.target === S.enemies.indexOf(t) && weakMatchFoe(t));
+  }
 
   /* ── 파티 (편성된 파티 → 없으면 보유 카드 상위 4장으로 자동 출전) ──────── */
   function partyMembers() {
@@ -571,6 +585,7 @@
     if (target.weaknesses.indexOf(el) < 0) return;
     var cut = (opts && opts.kind === 'crit') ? 18 : 13;
     target.toughness = Math.max(0, (Number(target.toughness) || 0) - cut);
+    tutEmit('hit', { toughness: target.toughness, max: target.maxToughness });
     if (target.toughness <= 0) triggerBreak(target, attacker);
   }
   function triggerBreak(target, attacker) {
@@ -585,6 +600,8 @@
     banner(ico('bolt') + ' 약점 격파! ' + esc(target.name), 'special');
     log(ico('impact') + ' <b>' + esc(target.name) + '</b> 약점 격파! — 1턴 행동 불가 · 추가 피해 <b>' + fmt(res.dmg) + '</b> · 강인성 0', 'crit');
     flash(true); quake();
+    if (S && S.tutorial) { S.tutorial.frozen = true; S.tutorial.broke = true; S.busy = true; }
+    tutEmit('break', { dmg: res.dmg });
     try {
       if (window.Sound && window.Sound.battle) { if (window.Sound.battle.counter) window.Sound.battle.counter(); else if (window.Sound.battle.special) window.Sound.battle.special(); }
       if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
@@ -618,23 +635,37 @@
   function weakBadgesInner(u) {
     if (!breakOn() || !u || !u.weaknesses) return '';
     var nc = NC();
-    return u.weaknesses.map(function (k) { return nc.elementBadgeKey(k, 'sm'); }).join('') + (u.broken ? '<em class="tb-broken-tag">격파</em>' : '');
+    var akey = elemKeyOf(activeAlly());
+    var live = weakMatchFoe(u);
+    return u.weaknesses.map(function (k) {
+      return nc.elementBadgeKey(k, 'wm' + (live && k === akey ? ' is-match' : ''));
+    }).join('') + (u.broken ? '<em class="tb-broken-tag">격파</em>' : '');
   }
+  /** 강인성 게이지 — 두껍고 밝은 흰색 바 + 수치 라벨(강인성 45/45). 적 카드와 적 HUD 공용. */
   function foeWeakHtml(u) {
     if (!breakOn() || !u || !u.weaknesses) return '';
-    var tr = Math.max(0, Math.min(100, ((Number(u.toughness) || 0) / Math.max(1, Number(u.maxToughness) || 1)) * 100));
-    return '<span class="tb-tough' + (u.broken ? ' is-broken' : '') + '" title="강인성 ' + Math.round(Number(u.toughness) || 0) + ' / ' + Math.round(Number(u.maxToughness) || 0) + '">' +
-        '<i style="width:' + tr + '%"></i></span>' +
-      '<span class="tb-weak">' + weakBadgesInner(u) + '</span>';
+    var cur = Math.max(0, Math.round(Number(u.toughness) || 0));
+    var max = Math.max(1, Math.round(Number(u.maxToughness) || 1));
+    var tr = Math.max(0, Math.min(100, (cur / max) * 100));
+    return '<span class="tb-breakbox' + (u.broken ? ' is-broken' : '') + (weakMatchFoe(u) ? ' is-match' : '') + '">' +
+      '<span class="tb-breakrow">' +
+        '<em class="tb-tough-lb" title="강인성 — 0이 되면 약점 격파">' + ico('shield') + ' 강인성</em>' +
+        '<span class="tb-tough' + (u.broken ? ' is-broken' : '') + '" title="강인성 ' + cur + ' / ' + max + '">' +
+          '<i style="width:' + tr + '%"></i></span>' +
+        '<b class="tb-tough-num">' + (u.broken ? '격파!' : cur + '<small>/' + max + '</small>') + '</b>' +
+      '</span>' +
+      '<span class="tb-weak">' + weakBadgesInner(u) + '</span>' +
+    '</span>';
   }
   function foeCardHtml(u) {
     var isT = S.target === indexOfFoe(u);
     var hpR = u.hp / Math.max(1, u.maxHp);
     var readySkill = !!(u.skill && u.skillCd <= 0 && u.sp >= u.skill.cost);
-    return '<button class="pkb-foe' + (u.alive ? '' : ' is-dead') + (u.boss ? ' is-boss' : '') + (u.broken ? ' is-broken' : '') + (isT ? ' is-target' : '') + '" data-foe="' + u.uid + '" type="button">' +
+    return '<button class="pkb-foe' + (u.alive ? '' : ' is-dead') + (u.boss ? ' is-boss' : '') + (u.broken ? ' is-broken' : '') + (isT ? ' is-target' : '') + (isT && weakMatchFoe(u) ? ' is-weakmatch' : '') + '" data-foe="' + u.uid + '" type="button">' +
       '<span class="pkb-foe-card" data-art="' + esc(u.card.id) + '"></span>' +
       (u.boss ? '<span class="pkb-foe-crown">' + ico('crown') + '</span>' : '') +
       '<span class="pkb-target-mark">' + ico('target') + ' 조준</span>' +
+      (isT && weakMatchFoe(u) ? '<span class="pkb-weakmark">' + ico('bolt') + ' 약점 일치</span>' : '') +
       '<b class="pkb-foe-name">' + esc(u.name) + '</b>' +
       '<span class="pkb-foe-meta"><i>' + esc(u.grade) + '</i>' +
         '<span class="tb-hp"><i style="width:' + Math.max(0, hpR * 100) + '%" class="' + hpClass(hpR) + '"></i></span>' +
@@ -737,6 +768,14 @@
       '</div>';
 
     ensureCommandDock();
+    /* 🎓 튜토리얼에서는 나가기·AUTO·규칙을 숨깁니다 (SKIP·닫기 없음) */
+    if (S.tutorial) {
+      var shell = q('#tbRoot');
+      if (shell) shell.classList.add('is-tutorial');
+      var qq = q('#tbQuit'); if (qq) qq.hidden = true;
+      var au2 = q('#tbAuto'); if (au2) au2.hidden = true;
+      var hb = q('#tbHelpBtn'); if (hb) hb.hidden = true;
+    }
     var quit = q('#tbQuit');
     if (quit) quit.addEventListener('click', function () { leave(); });
     var au = q('#tbAuto');
@@ -813,6 +852,8 @@
         qa('.pkb-foe').forEach(function (x) { x.classList.remove('is-target'); });
         el.classList.add('is-target');
         renderFoeHud();
+        syncWeakMatch();
+        bindButtons();
         try { if (window.Sound && window.Sound.ui) window.Sound.ui('tap'); } catch (e) {}
       });
     });
@@ -845,8 +886,10 @@
 
   function benchHtml(u) {
     var m = window.GachaParty ? GachaParty.meta(posOf(u)) : { icon: ico('sword'), name: '딜러', color: '#ff9aa8' };
-    return '<button class="pkb-bench' + (u.alive ? '' : ' is-dead') + '" data-ally="' + u.uid + '" type="button" style="--p:' + m.color + '" title="' + esc(m.name) + ' · ' + esc(u.name) + '">' +
+    var wm = !!(S && S.allies[S.active] === u) && weakMatchOn();
+    return '<button class="pkb-bench' + (u.alive ? '' : ' is-dead') + (wm ? ' is-weakmatch' : '') + '" data-ally="' + u.uid + '" type="button" style="--p:' + m.color + '" title="' + esc(m.name) + ' · ' + esc(u.name) + '">' +
       '<span class="pkb-bench-art" data-bench-art="' + esc(u.card.id) + '"></span>' +
+      (breakOn() ? '<span class="pkb-bench-elem">' + allyElemHtml(u, 'xs') + '</span>' : '') +
       '<b class="pkb-bench-name">' + esc(u.name) + '</b>' +
       '<span class="pkb-bench-pos">' + m.icon + ' ' + esc(m.name) + '</span>' +
       '<span class="tb-hp"><i style="width:' + Math.max(0, u.hp / Math.max(1, u.maxHp) * 100) + '%" class="' + hpClass(u.hp / Math.max(1, u.maxHp)) + '"></i></span>' +
@@ -893,9 +936,12 @@
     var host = q('#tbActive');
     if (!host) return;
     if (!a) { host.innerHTML = ''; return; }
-    host.innerHTML = '<div class="pkb-hero" data-ally="' + a.uid + '">' +
+    var wm = weakMatchOn();
+    host.innerHTML = '<div class="pkb-hero' + (wm ? ' is-weakmatch' : '') + '" data-ally="' + a.uid + '">' +
       '<span class="pkb-hero-card" data-hero-art></span>' +
+      (breakOn() ? '<span class="pkb-hero-elem">' + allyElemHtml(a, 'hero') + '</span>' : '') +
       '<span class="pkb-hero-plate">' + esc(a.name) + '</span>' +
+      (wm ? '<span class="pkb-hero-match">' + ico('bolt') + ' 약점 공략!</span>' : '') +
       '</div>';
     var art = host.querySelector('[data-hero-art]');
     if (art) art.appendChild(B().buildCard(a.card, { enhance: a.enhance }));
@@ -919,9 +965,12 @@
     var m = window.GachaParty ? GachaParty.meta(posOf(a)) : { icon: ico('sword'), name: '딜러', color: '#ff9aa8' };
     var kit = POS_KIT[posOf(a)] || POS_ACTION[posOf(a)];
     hudUid = a.uid;
-    host.innerHTML = '<div class="pkb-hud ally">' +
+    host.innerHTML = '<div class="pkb-hud ally' + (weakMatchOn() ? ' is-weakmatch' : '') + '">' +
       '<div class="pkb-hud-head"><b><span class="pkb-side ally">' + ico('users') + ' 내 파티</span> ' + esc(a.name) + '</b>' +
         '<span class="pkb-hud-lv">' + m.icon + ' ' + esc(m.name) + ' · ' + esc(a.grade) + ' Lv.' + a.level + (a.enhance ? ' · +' + a.enhance : '') + '</span></div>' +
+      ((breakOn() || weakMatchOn()) ? '<div class="pkb-hud-elemrow">' +
+        (breakOn() ? '<span class="pkb-hud-elem">' + allyElemHtml(a, 'sm') + '</span>' : '') +
+        (weakMatchOn() ? '<span class="pkb-match-tag">' + ico('bolt') + ' 약점 일치</span>' : '') + '</div>' : '') +
       '<div class="pkb-hpbar"><i style="width:' + Math.max(0, a.hp / a.maxHp * 100) + '%" class="' + hpClass(a.hp / a.maxHp) + '"></i></div>' +
       '<div class="pkb-hp-num"><b>' + fmt(a.hp) + '</b><span>/ ' + fmt(a.maxHp) + '</span></div>' +
       '<div class="pkb-sp-row"><span class="pkb-spbar"><i style="width:' + Math.max(0, Math.min(100, a.sp)) + '%"></i></span>' +
@@ -967,9 +1016,10 @@
     if (!t) { host.innerHTML = ''; foeHudUid = null; return; }
     if (!force && foeHudUid === t.uid && host.firstChild) { syncFoeHud(t); return; }
     foeHudUid = t.uid;
-    host.innerHTML = '<div class="pkb-hud foe">' +
+    host.innerHTML = '<div class="pkb-hud foe' + (weakMatchFoe(t) ? ' is-weakmatch' : '') + '">' +
       '<div class="pkb-hud-head"><b><span class="pkb-side foe">' + ico('ogre') + ' 적</span> ' + esc(t.name) + '</b>' +
         '<span class="pkb-hud-lv">' + (t.boss ? '<i class="pkb-hud-tag">BOSS</i> ' : '') + esc(t.grade) + '</span></div>' +
+      (weakMatchFoe(t) ? '<p class="pkb-hud-match">' + ico('bolt') + ' 내 속성 <b>' + esc((NC().ELEMENTS[elemKeyOf(activeAlly())] || {}).name || '') + '</b> = 적 약점! <b>약점 공략 가능</b></p>' : '') +
       '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
       '<div class="pkb-hp-num"><b>0</b><span>/ ' + fmt(t.maxHp) + '</span></div>' +
       '<div class="pkb-hud-intent"></div>' +
@@ -996,8 +1046,88 @@
     }
     var bk = host.querySelector('.pkb-hud-break');
     if (bk) bk.innerHTML = breakOn() ? foeWeakHtml(t) : '';
+    var hud = host.querySelector('.pkb-hud.foe');
+    if (hud) hud.classList.toggle('is-weakmatch', weakMatchFoe(t));
     var ch = host.querySelector('.pkb-hud-chips');
     if (ch) ch.innerHTML = statusChips(t);
+  }
+
+  /* ── 🎓 약점 격파 튜토리얼 브리지 — 단계·이벤트를 바깥(newcontent.js)으로 전달 ── */
+  function tutEmit(kind, data) {
+    if (!S || !S.tutorial) return;
+    try { if (S.tutorial.onEvent) S.tutorial.onEvent(kind, data || {}); } catch (e) {}
+  }
+  /** ⚡ 현재 행동 아군 속성 ↔ 조준 중인 적 약점 일치 — 적 카드·HUD·아군 카드·버튼 깜빡임 갱신 */
+  function syncWeakMatch() {    if (!root) return;
+    var on = breakOn() && weakMatchOn();
+    var akey = elemKeyOf(activeAlly());
+    qa('.pkb-foe').forEach(function (el) {
+      if (!S) return;
+      var uid = el.getAttribute('data-foe');
+      var u = S.enemies.filter(function (x) { return x.uid === uid; })[0];
+      var isT = !!(u && S.enemies[S.target] === u);
+      var m = !!(on && isT);
+      el.classList.toggle('is-weakmatch', m);
+      var mark = el.querySelector('.pkb-weakmark');
+      if (m && !mark) {
+        var sp = document.createElement('span');
+        sp.className = 'pkb-weakmark';
+        sp.innerHTML = ico('bolt') + ' 약점 일치';
+        el.appendChild(sp);
+      } else if (!m && mark) {
+        mark.parentNode.removeChild(mark);
+      }
+      el.querySelectorAll('.tb-weak .nc-elem').forEach(function (b) {
+        b.classList.toggle('is-match', !!(m && b.getAttribute('data-el') === akey));
+      });
+      var box = el.querySelector('.tb-breakbox');
+      if (box) box.classList.toggle('is-match', m);
+    });
+    var fh = q('#tbFoeHud .pkb-hud.foe');
+    if (fh) fh.classList.toggle('is-weakmatch', on);
+    var fbox = q('#tbFoeHud .tb-breakbox');
+    if (fbox) fbox.classList.toggle('is-match', on);
+    qa('#tbFoeHud .tb-weak .nc-elem').forEach(function (b) {
+      b.classList.toggle('is-match', !!(on && b.getAttribute('data-el') === akey));
+    });
+    var hero = q('.pkb-hero');
+    if (hero) {
+      hero.classList.toggle('is-weakmatch', on);
+      var hm = hero.querySelector('.pkb-hero-match');
+      if (on && !hm) {
+        var s = document.createElement('span');
+        s.className = 'pkb-hero-match';
+        s.innerHTML = ico('bolt') + ' 약점 공략!';
+        hero.appendChild(s);
+      } else if (!on && hm) hm.parentNode.removeChild(hm);
+    }
+    var ah = q('#tbNow .pkb-hud.ally');
+    if (ah) {
+      ah.classList.toggle('is-weakmatch', on);
+      var mt = ah.querySelector('.pkb-match-tag');
+      if (on && !mt) {
+        var row = ah.querySelector('.pkb-hud-elemrow');
+        if (!row) {
+          var head = ah.querySelector('.pkb-hud-head');
+          if (head) head.insertAdjacentHTML('afterend', '<div class="pkb-hud-elemrow"></div>');
+          row = ah.querySelector('.pkb-hud-elemrow');
+        }
+        if (row) row.insertAdjacentHTML('beforeend', '<span class="pkb-match-tag">' + ico('bolt') + ' 약점 일치</span>');
+      } else if (!on && mt) mt.parentNode.removeChild(mt);
+    }
+    qa('.pkb-bench').forEach(function (el) { el.classList.remove('is-weakmatch'); });
+    var act = activeAlly();
+    if (on && act) {
+      var bEl = q('.pkb-bench[data-ally="' + act.uid + '"]');
+      if (bEl) bEl.classList.add('is-weakmatch');
+    }
+    /* 공격 버튼 — 약점으로 때리는 행동만 강조 */
+    var posK = act ? posOf(act) : '';
+    var atkBtn = q('#tbAtk'), skillBtn = q('#tbSkill'), spBtn = q('#tbSp'), guardBtn = q('#tbGuard');
+    if (atkBtn) atkBtn.classList.toggle('is-weakmatch', !!(on && (posK === 'dealer' || posK === 'sub')));
+    if (skillBtn) skillBtn.classList.toggle('is-weakmatch', !!(on && act && act.skill && act.skill.fx && act.skill.fx.dmgPct));
+    if (spBtn) spBtn.classList.toggle('is-weakmatch', !!(on && (posK === 'dealer' || posK === 'sub')));
+    if (guardBtn) guardBtn.classList.remove('is-weakmatch');
   }
 
   /** 체력바 · 기 · 버튼 상태만 갱신 (전체 재렌더 없이 가볍게) */
@@ -1032,6 +1162,10 @@
         var tbi = tb.querySelector('i');
         if (tbi) tbi.style.width = Math.max(0, Math.min(100, ((Number(u.toughness) || 0) / Math.max(1, Number(u.maxToughness) || 1)) * 100)) + '%';
       }
+      var tn = el.querySelector('.tb-tough-num');
+      if (tn) tn.innerHTML = u.broken ? '격파!' : (Math.max(0, Math.round(Number(u.toughness) || 0)) + '<small>/' + Math.max(1, Math.round(Number(u.maxToughness) || 1)) + '</small>');
+      var bbox = el.querySelector('.tb-breakbox');
+      if (bbox) bbox.classList.toggle('is-broken', !!u.broken);
       var tw = el.querySelector('.tb-weak');
       if (tw && breakOn()) tw.innerHTML = weakBadgesInner(u);
       var ch = el.querySelector('.tb-foe-chips');
@@ -1062,6 +1196,7 @@
     }
     var rb = q('.pkb-bar .tb-round b');
     if (rb) rb.textContent = S.round;
+    syncWeakMatch();
     bindButtons();
   }
 
@@ -1078,13 +1213,16 @@
     var a = S.allies[S.active];
     var atk = q('#tbAtk'), guard = q('#tbGuard'), skill = q('#tbSkill'), sp = q('#tbSp');
     var lock = S.busy || S.over || !a || !a.alive;
+    var tutOn = !!S.tutorial;
+    var tutGate = !!(tutOn && !S.tutorial.allowAct);
     var posB = a ? posOf(a) : 'dealer';
     var KIT = POS_KIT;
     if (atk) {
-      atk.disabled = lock;
+      atk.disabled = lock || tutGate;
       var pa = KIT[posB] || POS_ACTION[posB] || POS_ACTION.dealer;
       atk.innerHTML = (pa.atk || ico('sword') + ' 공격') + '<small>' + esc(pa.sub || '기본 공격') + '</small>';
-      atk.classList.toggle('is-ready', !lock);
+      atk.classList.toggle('is-ready', !lock && !tutGate);
+      if (atk.disabled) atk.classList.remove('is-weakmatch');
     }
     if (guard) {
       var cd = a ? a.guardCd : 0;
@@ -1093,7 +1231,7 @@
       guard.innerHTML = cd > 0
         ? (ico('hourglass') + ' 재정비 ' + cd + '<small>이번 턴은 막을 수 없어요</small>')
         : (gLabel + '<small>' + esc(gSub) + '</small>');
-      guard.disabled = lock || cd > 0;
+      guard.disabled = lock || cd > 0 || tutOn;
     }
     if (skill) {
       var sk = a ? a.skill : null;
@@ -1101,16 +1239,18 @@
       var skName = sk ? sk.name : (posB === 'support' ? '광휘의 축복' : (posB === 'healer' ? '집중 회복' : '고유 스킬'));
       skill.innerHTML = (sk ? sk.icon : (posB === 'support' ? ico('sparkle') : ico('leaf'))) + ' ' + esc(skName.length > 8 ? skName.slice(0, 8) + '…' : skName) +
         '<small>기 ' + (sk ? sk.cost : 40) + (posB === 'support' ? ' · 전체 버프' : (posB === 'healer' ? ' · 전체 회복' : ' · 고유 스킬')) + '</small>';
-      skill.disabled = lock || !can;
-      skill.classList.toggle('is-ready', can && !lock);
-      skill.classList.toggle('ready', can && !lock);
+      skill.disabled = lock || !can || tutGate;
+      skill.classList.toggle('is-ready', can && !lock && !tutGate);
+      skill.classList.toggle('ready', can && !lock && !tutGate);
+      if (skill.disabled) skill.classList.remove('is-weakmatch');
     }
     if (sp) {
       var spName = posB === 'support' ? '성운 축복' : (posB === 'healer' ? '생명의 기적' : '필살기');
       sp.innerHTML = ico('sparkle') + ' ' + spName + '<small>기 ' + Math.min(100, Math.floor(a ? a.sp : 0)) + '% / 100%</small>';
-      sp.disabled = lock || !a || a.sp < 100;
-      sp.classList.toggle('is-ready', !!a && a.sp >= 100 && !lock);
-      sp.classList.toggle('ready', !!a && a.sp >= 100 && !lock);
+      sp.disabled = lock || !a || a.sp < 100 || tutOn;
+      sp.classList.toggle('is-ready', !!a && a.sp >= 100 && !lock && !tutOn);
+      sp.classList.toggle('ready', !!a && a.sp >= 100 && !lock && !tutOn);
+      if (sp.disabled) sp.classList.remove('is-weakmatch');
     }
   }
 
@@ -1231,6 +1371,10 @@
     if (!S || S.over || S.busy) return;
     var a = S.allies[S.active];
     if (!a || !a.alive) return;
+    if (S.tutorial) {
+      if (!S.tutorial.allowAct || S.tutorial.frozen) return;
+      if (kind !== 'attack' && kind !== 'skill') return;
+    }
     if (kind === 'special' && a.sp < 100) return;
     if (kind === 'guard' && a.guardCd > 0) return;
     if (kind === 'skill' && (!a.skill || a.sp < a.skill.cost)) return;
@@ -1491,6 +1635,15 @@
   function finishAlly() {
     if (!S || S.over) return;
     if (checkFoesDown()) return;
+    /* 🎓 튜토리얼 — 같은 아군이 계속 행동하고 적 턴이 끼어들지 않습니다 */
+    if (S.tutorial) {
+      S.allies.forEach(function (a) { a.acted = false; });
+      S.active = 0;
+      if (S.tutorial.frozen) { S.busy = true; refresh(); return; }
+      S.busy = false;
+      beginTurn();
+      return;
+    }
     S.active += 1;
     beginTurn();
   }
@@ -1797,12 +1950,18 @@
               (out && out.epilogue ? '<p class="adv-epilogue">' + out.epilogue + '</p>' : '')
             : '<p class="bt-over-sub">Phase ' + ((S.phase + 1) || 1) + ' / ' + (S.diff.phases.length || 1) + ' 에서 쓰러졌어요. 파티 포지션을 맞추고 카드를 키우면 훨씬 강해져요!</p>') +
           '<div class="bt-over-actions">' +
-            '<button class="solid-btn" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
+            /* ⚡ 다음 스테이지 · 다음 층 — 있으면 가장 눈에 띄는 첫 버튼으로 */
+            (won && out && out.nextLabel ? '<button class="solid-btn bt-over-next" id="tbNext" type="button">' + out.nextLabel + '</button>' : '') +
+            '<button class="' + (won && out && out.nextLabel ? 'ghost-btn' : 'solid-btn') + '" id="tbBack" type="button">' + ico('home') + ' 나가기</button>' +
             '<button class="ghost-btn" id="tbAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
             '<button class="ghost-btn" id="tbPartyBtn" type="button">' + ico('users') + ' 파티 편성</button>' +
           '</div>' +
         '</div>';
       q('#tbAgain').addEventListener('click', function () { startCustom(cfg); });
+      var nx = q('#tbNext');
+      if (nx) nx.addEventListener('click', function () {
+        if (out && typeof out.onNext === 'function') { try { window.Sound && window.Sound.ui && window.Sound.ui('open'); } catch (e) {} out.onNext(); }
+      });
       q('#tbPartyBtn').addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
       q('#tbBack').addEventListener('click', function () { if (cfg.onBack) cfg.onBack(); else renderPick(); });
       return;
@@ -1950,6 +2109,99 @@
     beginFirstTurn();
   }
 
+  /* ── 🎓 약점 격파 튜토리얼 — 실제 인게임 아레나 그대로 ─────────────────
+   *  · 내 파티(없으면 풀 카드)로 시작 · 리더는 반드시 딜러(강타 버튼)
+   *  · 조준 중인 적의 약점에 리더 속성을 넣고 강인성 36 (강타 2방 = 격파)
+   *  · 적 턴이 끼어들지 않고, 같은 아군이 계속 행동합니다 (finishAlly 분기) */
+  function tutParty() {
+    function posKey(m) {
+      if (m && m.position) return m.position;
+      try { return window.GachaParty ? GachaParty.of(m.card) : 'dealer'; } catch (e) { return 'dealer'; }
+    }
+    var list = partyMembers().slice(0, 4);
+    var leader = null;
+    list.forEach(function (m) { if (!leader && posKey(m) === 'dealer') leader = m; });
+    if (!leader) {
+      var owned = [];
+      try { owned = (window.GachaParty && GachaParty.ownedList) ? GachaParty.ownedList(B()) : []; } catch (e) { owned = []; }
+      owned.forEach(function (x) { if (!leader && x && x.card && posKey(x) === 'dealer') leader = x; });
+    }
+    if (!leader && list.length) leader = { id: list[0].id, card: list[0].card, owned: list[0].owned || 1, enh: list[0].enh || 0, position: 'dealer', stats: list[0].stats };
+    if (!leader) {
+      /* 아직 카드가 하나도 없는 계정 — 튜토리얼용으로 풀 카드를 빌려 씁니다 */
+      var pool = (B().pool() || []).filter(function (c) { return c && !c.deleted && /^SSS\+?$/.test(c.grade); });
+      if (!pool.length) pool = (B().pool() || []).filter(function (c) { return c && !c.deleted; });
+      if (!pool.length) return [];
+      leader = { id: pool[0].id, card: pool[0], owned: 1, enh: 0, position: 'dealer' };
+      list = [leader];
+    }
+    var out = [leader];
+    list.forEach(function (m) { if (out.length < 4 && m.card && m.card.id !== leader.card.id) out.push(m); });
+    return out;
+  }
+
+  function startTutorial(cfg) {
+    if (!breakOn() || !cfg || !cfg.panel) return false;
+    BR = cfg.bridge || BR || window.GachaBattleBridge;
+    if (!BR) return false;
+    root = cfg.panel;
+    mounted = true;
+    var list = tutParty();
+    if (!list.length) return false;
+    var bonus = partyBonus();
+    var lead = list[0];
+    var leadKey = elemKeyOf({ card: lead.card });
+    var others = (NC().ELEM_ORDER || []).filter(function (k) { return k !== leadKey; });
+    var pool = (B().byGrade('SSS+') || []).filter(function (c) { return c && !c.deleted; });
+    if (!pool.length) pool = (B().pool() || []).filter(function (c) { return c && !c.deleted; });
+    var cardA = pool[0], cardB = pool[1] || pool[0];
+    if (!cardA) return false;
+    var foes = [
+      { card: cardA, name: cardA.name, hpMul: 5.2, atkMul: 0.9, defMul: 1.0, boss: false, spGain: 12, skillCd: 2 },
+      { card: cardB, name: cardB.name, hpMul: 4.6, atkMul: 0.9, defMul: 1.0, boss: false, spGain: 12, skillCd: 2 }
+    ];
+    clearAuto();
+    autoOn = false;
+    S = {
+      diff: {
+        key: 'custom', label: ico('bolt') + ' 약점 격파 튜토리얼', icon: ico('bolt'), reward: 0,
+        phases: [{ foes: foes, label: '약점 격파 튜토리얼' }],
+        hpMul: 1, atkMul: 1, bossHp: 1, bossAtk: 1, skillMul: 1, tip: ''
+      },
+      phase: 0, round: 1, active: 0, target: 0,
+      over: false, busy: false, log: [], bonus: bonus, auto: false, foeMul: 1,
+      custom: { label: ico('bolt') + ' 약점 격파 튜토리얼', phases: [{ foes: foes, label: '약점 격파 튜토리얼' }] },
+      allies: [], enemies: [], tut: true,
+      tutorial: { onEvent: cfg.onEvent || null, allowAct: false, frozen: false, broke: false, step: 1 }
+    };
+    S.allies = list.map(function (m, i) { return makeAlly(m, i, bonus); });
+    S.allies.forEach(function (a) {
+      a.sp = 0; a.shield = 0; a.shieldT = 0; a.dupe = 0;
+    });
+    S.enemies = buildPhaseFoes(0);
+    /* 약점·강인성 고정 — 1번 적은 내 리더 속성이 약점, 2번 적은 다른 속성 */
+    S.enemies.forEach(function (f, i) {
+      if (!f) return;
+      /* 강인성 54 — 강타(18) 기준 2~3번에 걸쳐 줄어드는 과정을 눈으로 확인 */
+      f.toughness = 54; f.maxToughness = 54; f.broken = false;
+      f.weaknesses = (i === 0) ? [leadKey].concat(others.slice(0, 2)) : others.slice(2, 5);
+      if (!f.weaknesses.length) f.weaknesses = others.slice(0, 2);
+      f.skillCd = 99; f.sp = 0;
+    });
+    renderArena();
+    banner(ico('bolt') + ' 약점 격파 튜토리얼');
+    log(ico('bolt') + ' <b>약점 격파 튜토리얼</b> — 내 속성과 적 약점이 일치하면 강인성이 깎입니다!', 'warn');
+    beginFirstTurn();
+    return true;
+  }
+
+  function tutorialSetStep(n) {
+    if (!S || !S.tutorial) return;
+    S.tutorial.step = n;
+    S.tutorial.allowAct = (n >= 2) && !S.tutorial.broke && !S.tutorial.frozen;
+    refresh();
+  }
+
   /* ── 📖 스토리 · 🗼 던전 · 🐉 레이드 — 맞춤 적 전투 ─────────────────────
    *  cfg = { label, icon, phases: [{ foes: [{card, name, hpMul, atkMul, defMul, boss}] }],
    *          rewardText, tip, onWin(S) -> { lines:[], banner }, onLose(S), onBack() }
@@ -1994,6 +2246,15 @@
     S.busy = true;
     S.active = S.allies.length;
     refresh();
+    /* 🎓 튜토리얼 — 룰렛 없이 바로 내 파티 선공으로 시작합니다 */
+    if (S.tutorial) {
+      S.first = 'ally'; S.preFoe = false; S.busy = false; S.active = 0;
+      S.allies.forEach(function (a) { a.acted = false; });
+      refresh();
+      T(function () { if (S && !S.over) beginTurn(); }, 240);
+      tutEmit('ready');
+      return;
+    }
 
     function apply(who) {
       if (!S || S.over) return;
@@ -2073,6 +2334,12 @@
     start: function (k) { startBattle(k || 'easy'); },
     /* 📖 스토리 · 🗼 던전 · 🐉 레이드 — 맞춤 적 전투 시작 */
     startCustom: function (cfg) { return startCustom(cfg); },
+    /* 🎓 약점 격파 튜토리얼 — 실제 아레나에서 진행 */
+    startTutorial: function (cfg) { return startTutorial(cfg); },
+    tutorialSetStep: tutorialSetStep,
+    tutorialState: function () { return (S && S.tutorial) ? S.tutorial : null; },
+    isTutorial: function () { return !!(S && S.tutorial); },
+    endTutorial: function () { teardownSession(); setBattleModal(false); mounted = false; root = null; },
     diff: function (k) { return DIFFS[k]; },
     session: function () { return S; },
     force: function (opt) {

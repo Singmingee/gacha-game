@@ -160,6 +160,7 @@
       mediaType: rec.mediaType === 'video' ? 'video' : 'image',
       fit: rec.fit === 'contain' ? 'contain' : null,
       position: POS_KEYS[rec.position] ? rec.position : null,
+      element: (typeof rec.element === 'string' && rec.element) ? rec.element : null,
       stats: stats,
       skillName: txt(rec.skillName, 24),
       skillType: txt(rec.skillType, 16),

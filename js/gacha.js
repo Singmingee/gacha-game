@@ -390,7 +390,10 @@
     if (!state.equippedSupporters || typeof state.equippedSupporters !== 'object' || Array.isArray(state.equippedSupporters)) state.equippedSupporters = {};
     Object.keys(state.equippedSupporters).forEach(function (cid) {
       var sid = state.equippedSupporters[cid];
-      if (typeof sid !== 'string' || !sid) delete state.equippedSupporters[cid];
+      if (typeof sid !== 'string' || !sid) { delete state.equippedSupporters[cid]; return; }
+      /* 🛡️ 안전장치 — 전용 카드가 아닌 곳에 저장돼 있던 파트너(예: WE ARE THE Aespa)는 자동 해제 */
+      var _sup = supporterById(sid);
+      if (_sup && !canEquipSupporter(_sup, cid)) delete state.equippedSupporters[cid];
     });
     if (typeof state.supPity !== 'number' || !isFinite(state.supPity) || state.supPity < 0) state.supPity = 0;
     if (typeof state.supTotalPulls !== 'number' || !isFinite(state.supTotalPulls) || state.supTotalPulls < 0) state.supTotalPulls = 0;
@@ -1317,10 +1320,33 @@
   function equippedBonus(state, cardId) {
     return supporterBonus(equippedSupporter(state, cardId), cardId);
   }
-  /** 이 파트너를 이 카드에 장착할 수 있는가 (전용 대상 카드 제한) */
+  /* 🎤 WE ARE THE Aespa — '산타 카리나' 전용 파트너 (이름 기준 매칭) */
+  var AESPA_RE = /we\s*are\s*the\s*aespa|aespa/i;
+  var SANTA_RE = /산타\s*카리나/;
+  function isAespaPartner(sup) {
+    if (!sup) return false;
+    var t = String(sup.name || '') + ' ' + String(sup.id || '') + ' ' + String(sup.sub || '') + ' ' + String(sup.effect || '');
+    return AESPA_RE.test(t);
+  }
+  function isSantaKarinaCard(card) {
+    if (!card) return false;
+    return SANTA_RE.test(String(card.name || '') + ' ' + String(card.title || ''));
+  }
+  /** 이 파트너가 요구하는 카드 안내 문구 (없으면 '전체 카드') */
+  function supporterRequireLabel(sup) {
+    if (isAespaPartner(sup)) return '산타 카리나 전용';
+    if (sup && sup.targetCardId) {
+      var c = BY_ID[sup.targetCardId];
+      return (c ? c.name : '전용 카드') + ' 전용';
+    }
+    return '전체 카드';
+  }
+  /** 이 파트너를 이 카드에 장착할 수 있는가 (전용 대상 카드 · Aespa 전용 제한) */
   function canEquipSupporter(sup, cardId) {
     if (!sup || !cardId) return false;
-    return !sup.targetCardId || sup.targetCardId === cardId;
+    if (sup.targetCardId && sup.targetCardId !== cardId) return false;
+    if (isAespaPartner(sup)) return isSantaKarinaCard(BY_ID[cardId]);
+    return true;
   }
   /** 🌠 장착 등급 제한 — S · SS · SSS · SSS+ 카드에만 장착할 수 있습니다 */
   var SUPPORTER_EQUIP_MIN = 'S';
@@ -1386,6 +1412,7 @@
     equippedBonus: equippedBonus,
     canEquipSupporter: canEquipSupporter,
     canEquipSupporterOn: canEquipSupporterOn,
+    isAespaPartner: isAespaPartner, isSantaKarinaCard: isSantaKarinaCard, supporterRequireLabel: supporterRequireLabel,
     SUPPORTER_EQUIP_MIN: SUPPORTER_EQUIP_MIN,
     SUPPORTER_MATCH_MUL: SUPPORTER_MATCH_MUL,
     SUPPORTER_GRADE_MIN: SUPPORTER_GRADE_MIN,
