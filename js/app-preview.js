@@ -14211,14 +14211,14 @@
       titleEl.textContent = isPartner ? '스페셜 파트너' : 'Special Warp';
       titleEl.classList.remove('long');
       $('#bannerSub').textContent = isPartner ? '스페셜 파트너 준비 중' : '스페셜 캐릭터 준비 중';
-      niText($('#bannerNote'), ico('lock') + ' 관리자가 ' + (isPartner ? '스페셜 파트너' : '스페셜 캐릭터') +
-        '를 1명 이상 추가하면 이 칸이 <b>자동으로 열립니다.</b> (👑 편집 → 스페셜)');
+      $('#bannerNote').innerHTML = ico('lock') + ' 관리자가 ' + esc(isPartner ? '스페셜 파트너' : '스페셜 캐릭터') +
+        '를 1명 이상 추가하면 이 칸이 자동으로 열립니다. (' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜)';
       if (factsEl) factsEl.innerHTML =
         '<li><b>★5</b><span>최고 등급</span></li>' +
         '<li><b>100</b><span>뽑부터 확률 UP</span></li>' +
         '<li><b>0</b><span>등록된 ' + (isPartner ? '파트너' : '캐릭터') + '</span></li>';
       if (hero) hero.innerHTML = '<div class="spec-lock">' + ico('lock') + '<b>COMING SOON</b>' +
-        '<small>👑 편집 → 🌟 스페셜에서 추가하면 바로 열립니다</small></div>';
+        '<small>' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜에서 추가하면 바로 열립니다</small></div>';
       renderBannerTimer();
       return;
     }
@@ -14239,10 +14239,11 @@
       if (st.atk) line.push('공격 ' + fmt(st.atk));
       if (st.def) line.push('방어 ' + fmt(st.def));
     }
-    niText($('#bannerNote'), specStarsHtml(pick.stars) + ' ' +
-      (line.length ? line.join(' · ') + ' — ' : '') +
+    $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
+      (line.length ? esc(line.join(' · ')) + ' — ' : '') +
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
-      '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · <b>100뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>');
+      '★5 등장 시 <b>50% 픽업 · 50% 픽뚫</b>(픽뚫 뒤 다음 ★5는 확천) · ' +
+      '<b>100뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
       factsEl.innerHTML =
         '<li><b>★5</b><span>최고 등급</span></li>' +
