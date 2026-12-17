@@ -411,7 +411,7 @@
   var SHOT_MOTION = [
     { s0: 1.86, s1: 2.06, x0: -24, x1: 10, y0: -20, y1: -6, r0: -1.6, r1: 0.8, oy: '24%', blur: 3.0 },
     { s0: 1.72, s1: 1.90, x0: 20, x1: -16, y0: 18, y1: 6, r0: 1.9, r1: -0.9, oy: '74%', blur: 2.6 },
-    { s0: 1.26, s1: 1.10, x0: 5, x1: -3, y0: 14, y1: 2, r0: -1.0, r1: 0.2, oy: '56%', blur: 1.6 }
+    { s0: 1.26, s1: 1.10, x0: -5, x1: 3, y0: 5, y1: 0, r0: -1.0, r1: 0.2, oy: '50%', blur: 1.4, wide: true }
   ];
 
   /* ── 메인 재생 함수 ──────────────────────────────────────────────────── */
@@ -562,6 +562,11 @@
       }
       media.className = 'pv2-shot-media';
       media.style.objectPosition = '50% ' + mo.oy;
+      /* 마지막 컷은 조금 넓게 — 아트 전체 윤곽이 보이도록 (2배 크롭에서 1.3배로) */
+      if (mo.wide) {
+        media.style.width = '132%'; media.style.height = '132%';
+        media.style.left = '-16%'; media.style.top = '-16%';
+      }
       media.style.filter = 'blur(' + mo.blur + 'px) brightness(1.02) saturate(1.12) contrast(1.03)';
       shot.appendChild(media);
       var scrim = document.createElement('i');
