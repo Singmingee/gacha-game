@@ -373,6 +373,8 @@
       pickupPick: null,
       /* 🎬 신규 픽업 등장 PV 를 본 픽업 조합 키 (유저당 픽업당 1회) */
       pickupPvSeen: null,
+      /* 🆕 신규 픽업 캐릭터 소개 팝업을 본 키 (픽업 조합 + pickupUpdatedAt · 유저당 1회) */
+      pickupIntroSeen: null,
       charges: 0,              // 무료 충전 횟수
       pullByBanner: { pickup: 0, standard: 0, rerun: 0 },  // 배너별 누적 뽑기 횟수 (📊 기록 표시용)
       agg: {                   // SSS+ 누적 집계 (기록 목록이 잘려도 통계는 정확)
@@ -560,6 +562,7 @@
     if (typeof state.rerunPick !== 'string' || !BY_ID[state.rerunPick]) state.rerunPick = null;
     if (typeof state.pickupPick !== 'string' || !BY_ID[state.pickupPick]) state.pickupPick = null;
     if (typeof state.pickupPvSeen !== 'string') state.pickupPvSeen = null;
+    if (typeof state.pickupIntroSeen !== 'string') state.pickupIntroSeen = null;
     if (typeof state.suppRerunPick !== 'string') state.suppRerunPick = null;
     if (!state.redeemedCodes || typeof state.redeemedCodes !== 'object' || Array.isArray(state.redeemedCodes)) state.redeemedCodes = {};
     ['readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {

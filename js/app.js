@@ -10976,7 +10976,7 @@
   function showSystemNotices() {
     if (!auth.user || sysNotices.showing || !sysNotices.list.length) return;
     /* 타이틀 화면·다른 팝업과 겹치지 않게 잠시 미룹니다 */
-    if (titleOn || appDlgOpen()) {
+    if (titleOn || appDlgOpen() || (window.NebulaPickupIntro && window.NebulaPickupIntro.isOpen && window.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot')) {
       clearTimeout(sysNotices.timer);
       sysNotices.timer = setTimeout(showSystemNotices, 1500);
       return;
@@ -12818,6 +12818,7 @@
         { title: '🤖 스마트 AUTO와 적 타겟 분산', text: 'AUTO를 켜면 상황에 맞춰 움직여요 — 강공격 예고 + 체력 위험 시 막기, 힐러·서포터는 아군이 다쳤을 때 회복·보호막 스킬과 필살기, 딜러·섭딜은 약점이 맞는 적을 우선해서 필살기·스킬·공격을 씁니다. 적은 특정 아군만 노리지 않고 최근 피격이 적은 아군 위주로 골고루 공격하며, 위험한 아군은 확률이 낮아집니다.' },
         { title: '👤 내 프로필 바로가기 · 칭호·테두리 설정', text: '홈 상단에 아바타(장착 테두리) · 닉네임 · 칭호 · [내 프로필] 배지가 붙은 큰 버튼을 눈에 띄게 두었어요. 내 프로필에는 4×2로 가지런한 스탯 카드, 밝아진 글씨, 역할별로 나눈 액션 버튼(일반 / 관리자 도구)과 함께 [🏅 칭호 · 테두리 설정] 버튼을 넣어 한 번에 고르고 장착할 수 있습니다. 상단 계정 칩에도 장착 칭호와 테두리가 표시돼요.' },
         { title: '🆕 새 픽업 2시간 UP! 배지', text: '관리자 편집에서 메인 · 스페셜 · 파트너 픽업을 새로 지정하거나 변경하면 홈의 [도약 (뽑기)] 버튼에 작고 선명한 UP! 배지가 2시간 동안 반짝입니다. 2시간이 지나면 저절로 사라져요.' },
+        { title: '📣 새 픽업 캐릭터 소개 팝업', text: '새 픽업이 등록되면 카드 아트와 함께 포지션(딜러·섭딜·힐러·서포터) · 속성 · 고유 스킬명과 기 소모 · 스킬 효과를 한눈에 설명하는 소개 팝업이 유저당 한 번 열립니다. 더블 픽업이면 두 캐릭터를 나란히 보여 주고 [지금 도약하러 가기]로 바로 이동할 수 있어요. PV · 업데이트 안내 · 가이드 투어 · 약점 격파 튜토리얼 · 공지와는 절대 겹치지 않고 앞선 팝업이 끝난 뒤 순서대로 이어집니다.' },
         { title: '🖼️ 홈 지금 픽업 카드가 가려지지 않게', text: '홈 오른쪽 「지금 픽업」 카드 미리보기 위에 겹쳐 있던 이름 · 부제 글자를 걷어내 카드 그림이 시원하게 보입니다. 등급과 픽업 배지만 위쪽 모서리에 남기고, 이름과 설명은 카드 아래에 그대로 있어요.' },
         { title: '🔧 카드 목록 블러 버그 · 상단 가림 수정', text: '보유 카드 · 육성 목록에서 일부 카드(문성민 × 이로하 융합형 · 뽀뽀해 줄께~!! 등)가 뿌옇게 블러 처리되던 문제를 고쳤어요. 카드 배경 블러가 정면 이미지 위에 덮이던 것이 원인이었습니다. 또 상단 요약 · 티어 점프 바를 고정 헤더로 분리해 스크롤 목록 첫 줄(★5 카드)이 가려지지 않게 했습니다.' },
         { title: '← 카드 육성 상단에 [목록으로] · 시인성 UP', text: '카드 육성 화면 상단 헤더에 항상 보이는 [← 목록으로] 버튼을 넣었어요(도감에서 들어왔다면 [← 도감으로]). 누르면 목록으로 바로 돌아가고 ✕ 는 화면을 완전히 닫습니다. 속성 설명 · 스탯 라벨 · 고유 돌파 로드맵 글씨도 밝고 크게 정리했습니다.' }
@@ -13153,6 +13154,7 @@
       pickupPvEnabled = !(cfg && cfg.pickupPvEnabled === false);
       pickupUpdatedAt = Number(cfg && cfg.pickupUpdatedAt) || 0;
       updatePickupUpBadge();
+      if (typeof curScreen !== 'undefined' && curScreen === 'home') schedulePickupIntro(1500);
       /* ✨ 도약 피처드 카드 연출 — off / basic / grand (옛 bannerAuraEnabled true·false 도 그대로 호환) */
       var am = cfg ? cfg.bannerAuraMode : null;
       if (am === 'off' || am === 'basic' || am === 'grand') bannerAuraMode = am;
@@ -15167,7 +15169,7 @@
     if (mainEl) mainEl.hidden = (want !== 'warp');
     document.body.classList.toggle('home-on', want === 'home');
     document.body.classList.toggle('warp-on', want === 'warp');
-    if (want === 'home') renderHome();
+    if (want === 'home') { renderHome(); schedulePickupIntro(1700); }
     else { renderStatus(); renderBannerTimer(); }
     updateDealWidget();
     if (!(opts && opts.keepScroll)) { try { window.scrollTo(0, 0); } catch (e) {} }
@@ -17644,6 +17646,9 @@
       if (window.NebulaNewContent && window.NebulaNewContent.maybeShowWhatsNew) {
         try { window.NebulaNewContent.maybeShowWhatsNew(); } catch (e) {}
       }
+      if (window.NebulaPickupIntro && window.NebulaPickupIntro.maybeShow) {
+        try { window.NebulaPickupIntro.maybeShow(); } catch (e) {}
+      }
     }, 700);
   }
   function pvGoWarp() {
@@ -17710,6 +17715,202 @@
     seen: function () { return state ? state.pickupPvSeen : null; }
   };
 
+  /* ═══════════════════════════════════════════════════════════════════
+   *  🆕 신규 픽업 캐릭터 소개 팝업 — 포지션 · 속성 · 고유 스킬 설명
+   *  · 기준: 현재 메인 픽업 카드 + /gacha/config/pickupUpdatedAt (유저당 1회)
+   *  · 기존 팝업 순차 큐에 연결: PV → What's New → (이 팝업) → 약점 격파 튜토리얼 · 공지
+   *    앞선 팝업이 열려 있거나 대기 중이면 절대 겹치지 않고 닫힌 뒤 이어서 뜹니다.
+   * ================================================================= */
+  var pickupIntroOpen = false;
+  var pickupIntroTimer = null;
+  var pickupIntroRetry = 0;
+  function pickupIntroKey() {
+    var list = pickupPvCards();
+    if (!list.length || !(pickupUpdatedAt > 0)) return '';
+    return pickupPvKeyOf(list) + '@' + pickupUpdatedAt;
+  }
+  function pickupIntroWanted() {
+    if (!auth.user || pickupIntroOpen) return false;
+    var k = pickupIntroKey();
+    if (!k) return false;
+    if (state && state.pickupIntroSeen === k) return false;
+    return true;
+  }
+  function pickupIntroBusyReason() {
+    try {
+      var ts = document.getElementById('titleScreen');
+      if (ts && !ts.hidden && ts.getClientRects().length > 0 && getComputedStyle(ts).display !== 'none') return 'title';
+      if (window.NebulaPickupPv) {
+        if (window.NebulaPickupPv.isOpen && window.NebulaPickupPv.isOpen()) return 'pv';
+        if (window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) return 'pv-pending';
+      }
+      if (document.getElementById('pickupPvRoot') || document.body.classList.contains('pv-on')) return 'pv';
+      var NC = window.NebulaNewContent;
+      if (NC) {
+        if (NC.isWhatsNewOpen && NC.isWhatsNewOpen()) return 'whatsnew';
+        if (NC.isWhatsNewPending && NC.isWhatsNewPending()) return 'whatsnew-pending';
+        if (NC.isWeaknessTutOpen && NC.isWeaknessTutOpen()) return 'weakness-tut';
+      }
+      if (document.getElementById('ncWhatsNewRoot')) return 'whatsnew';
+      if (document.getElementById('ncWeakTutRoot')) return 'weakness-tut';
+      if (document.body.classList.contains('nc-wn-on') || document.body.classList.contains('ncwt-on') || document.body.classList.contains('tut-on')) return 'overlay';
+      if (tutActive) return 'tour';
+      var tov = document.getElementById('tutOverlay'); if (tov && !tov.hidden) return 'tour';
+      if (typeof titlePending !== 'undefined' && titlePending.tutorial) return 'tour-pending';
+      if (typeof titlePending !== 'undefined' && titlePending.pvDeferred) return 'pv';
+      if (typeof sysNotices !== 'undefined' && sysNotices && (sysNotices.showing || (sysNotices.list && sysNotices.list.length))) return 'notice';
+      if (typeof appDlgOpen === 'function' && appDlgOpen()) return 'dialog';
+      if (modalRoot && !modalRoot.hidden) return 'modal';
+      if (window.NebulaPv && window.NebulaPv.isOpen && window.NebulaPv.isOpen()) return 'pv';
+    } catch (e) {}
+    return '';
+  }
+  function schedulePickupIntro(delay) {
+    if (!pickupIntroWanted()) return;
+    if (pickupIntroTimer) { clearTimeout(pickupIntroTimer); pickupIntroTimer = null; }
+    pickupIntroTimer = setTimeout(function () {
+      pickupIntroTimer = null;
+      maybeShowPickupIntro();
+    }, delay == null ? 900 : delay);
+  }
+  function maybeShowPickupIntro() {
+    if (!pickupIntroWanted()) return false;
+    if (document.getElementById('pickupIntroRoot')) return false;
+    var why = pickupIntroBusyReason();
+    if (why) {
+      pickupIntroRetry += 1;
+      if (pickupIntroRetry <= 80 && !pickupIntroTimer) {
+        pickupIntroTimer = setTimeout(function () {
+          pickupIntroTimer = null;
+          maybeShowPickupIntro();
+        }, 1100);
+      }
+      return false;
+    }
+    pickupIntroRetry = 0;
+    return showPickupIntro();
+  }
+  function pickupIntroSkillOf(c) {
+    try { var sk = skillOf(c, 0); if (sk) return sk; } catch (e) {}
+    try { return (window.GachaSkills && window.GachaSkills.info) ? window.GachaSkills.info(c, 0, 1) : null; } catch (e) { return null; }
+  }
+  function pickupIntroCardHtml(c) {
+    var meta = META[c.grade] || META['SSS+'] || { color: '#ffd166' };
+    var posKey = c.position || (window.GachaParty && GachaParty.autoPosition ? GachaParty.autoPosition(c) : 'dealer');
+    var pm = (window.GachaParty && GachaParty.meta) ? GachaParty.meta(posKey) : null;
+    var posName = (pm && pm.name) || PV_POS_LABEL[posKey] || '딜러';
+    var posIco = (pm && pm.icon) ? pm.icon : ico('sword');
+    var posColor = (pm && pm.color) || '#ff9aa8';
+    var elemHtml = '';
+    try {
+      if (window.NebulaNewContent && window.NebulaNewContent.elementBadge) elemHtml = window.NebulaNewContent.elementBadge(c, 'pi-elbadge');
+    } catch (e) {}
+    if (!elemHtml) elemHtml = '<span class="pi-chip elem">' + esc(ELEM_LABEL[elemOf(c)] || '') + '</span>';
+    var sk = pickupIntroSkillOf(c);
+    var skHtml = sk
+      ? '<div class="pi-skill">' +
+          '<div class="pi-skill-head">' +
+            '<span class="pi-sk-ic" aria-hidden="true">' + sk.icon + '</span>' +
+            '<b>' + esc(sk.name) + '</b>' +
+            '<em>' + esc(sk.label || '고유 스킬') + '</em>' +
+            '<span class="pi-sp">' + ico('swirl') + ' 기 ' + sk.cost + ' 소모</span>' +
+          '</div>' +
+          '<ul class="pi-skill-lines">' + (sk.lines || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+        '</div>'
+      : '';
+    return '<article class="pi-card ' + gradeClass(c.grade) + '" style="--g:' + meta.color + '">' +
+      '<div class="pi-art" data-pi-art="' + esc(c.id) + '"></div>' +
+      '<div class="pi-info">' +
+        '<div class="pi-name-row">' +
+          '<span class="pi-grade">' + esc(c.grade) + '</span>' +
+          '<b class="pi-name">' + esc(c.name) + '</b>' +
+        '</div>' +
+        (c.title ? '<p class="pi-title">' + esc(c.title) + '</p>' : '') +
+        '<div class="pi-chips">' +
+          '<span class="pi-chip pos" style="--pc:' + posColor + '"><i aria-hidden="true">' + posIco + '</i> 포지션 · <b>' + esc(posName) + '</b></span>' +
+          '<span class="pi-chip elem-wrap"><span class="pi-chip-lb">속성</span>' + elemHtml + '</span>' +
+        '</div>' +
+        skHtml +
+      '</div>' +
+    '</article>';
+  }
+  function showPickupIntro() {
+    if (pickupIntroOpen) return false;
+    var list = pickupPvCards();
+    if (!list.length) return false;
+    pickupIntroOpen = true;
+    var root = document.createElement('div');
+    root.id = 'pickupIntroRoot';
+    root.className = 'pi-root';
+    root.innerHTML =
+      '<div class="pi-scrim" data-pi="close"></div>' +
+      '<div class="pi-dialog" role="dialog" aria-modal="true" aria-label="신규 픽업 캐릭터 소개">' +
+        '<div class="pi-head">' +
+          '<p class="pi-kicker">' + ico('sparkle') + ' NEW PICK-UP <b>신규 픽업</b> <span>· 캐릭터 소개</span></p>' +
+          '<h2>새 픽업 캐릭터를 소개합니다 <em class="pi-new">NEW!</em></h2>' +
+          '<p class="pi-sub">이번에 도약에 새로 합류한 캐릭터의 <b>포지션 · 속성 · 고유 스킬</b>을 확인해 보세요.</p>' +
+        '</div>' +
+        '<div class="pi-cards' + (list.length > 1 ? ' is-double' : '') + '">' + list.map(pickupIntroCardHtml).join('') + '</div>' +
+        '<div class="pi-foot">' +
+          '<p class="pi-more">' + ico('pickup') + ' 도약 화면에서 <b>픽업 확률 UP(74뽑) · 90뽑 확정</b>으로 만날 수 있어요!</p>' +
+          '<div class="pi-btns">' +
+            '<button class="ghost-btn" type="button" data-pi="close">' + ico('check') + ' 확인</button>' +
+            '<button class="solid-btn" type="button" data-pi="warp">' + ico('warp') + ' 지금 도약하러 가기 →</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(root);
+    document.body.classList.add('pi-on');
+    $$('[data-pi-art]', root).forEach(function (host) {
+      var c = E.BY_ID[host.getAttribute('data-pi-art')];
+      if (c) mountArt(host, c);
+    });
+    $$('[data-pi]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-pi');
+        closePickupIntro(k === 'warp');
+      });
+    });
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('open'); } catch (e) {} }
+    return true;
+  }
+  function closePickupIntro(goWarp) {
+    if (!pickupIntroOpen) return;
+    pickupIntroOpen = false;
+    var k = pickupIntroKey();
+    var root = document.getElementById('pickupIntroRoot');
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    document.body.classList.remove('pi-on');
+    if (auth.user && k) { state.pickupIntroSeen = k; saveState({ immediate: true }); }
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
+    if (goWarp) {
+      var list = pickupPvCards();
+      try { setBanner('pickup'); } catch (e) {}
+      showWarp('pickup');
+      if (list.length) { pickMainPickup(list[0].id); renderBanner(); renderStatus(); }
+    }
+    /* 이 팝업이 끝난 뒤 남아 있는 대기 팝업(약점 격파 튜토리얼 · 공지 · What's New)을 이어서 */
+    setTimeout(function () {
+      try { if (window.NebulaNewContent && NebulaNewContent.maybeStartWeaknessTutorial) NebulaNewContent.maybeStartWeaknessTutorial(); } catch (e) {}
+      try { if (window.NebulaNewContent && NebulaNewContent.maybeShowWhatsNew) NebulaNewContent.maybeShowWhatsNew(); } catch (e) {}
+      try { if (typeof showSystemNotices === 'function') showSystemNotices(); } catch (e) {}
+    }, 550);
+  }
+  document.addEventListener('keydown', function (ev) {
+    if (pickupIntroOpen && (ev.key === 'Escape' || ev.key === 'Esc')) { ev.preventDefault(); ev.stopPropagation(); closePickupIntro(false); }
+  }, true);
+  window.NebulaPickupIntro = {
+    isOpen: function () { return pickupIntroOpen; },
+    wanted: pickupIntroWanted,
+    key: pickupIntroKey,
+    seen: function () { return state ? state.pickupIntroSeen : null; },
+    show: function () { if (pickupIntroWanted()) return showPickupIntro(); return false; },
+    maybeShow: maybeShowPickupIntro,
+    schedule: schedulePickupIntro,
+    close: closePickupIntro,
+    busyReason: pickupIntroBusyReason
+  };
+
   function showTitle() {
     var el = $('#titleScreen');
     if (!el) return;
@@ -17741,6 +17942,7 @@
           scanMailNotifications();
         }
         showSystemNotices();
+        schedulePickupIntro(1400);
       }
       try {
         if (window.NebulaPickupPv && window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) {
@@ -18074,6 +18276,8 @@
       tutActive = false;
       var bub = $('#tutBubble'); if (bub) bub.hidden = true;
     }
+    /* 가이드 투어가 끝나면 뒤에 대기 중인 신규 픽업 소개 팝업을 이어서 */
+    schedulePickupIntro(800);
   }
 
   function startTutorial() { startTour({ first: true, force: true }); }

@@ -1125,7 +1125,7 @@
     version: 'v' + UPDATE_VER,
     date: '2026-12-18',
     title: 'PV 애태우는 템포 · 전투·스마트 AUTO · 내 프로필·칭호 · UP! 배지',
-    sub: '픽업 쇼케이스가 약 9초로 길어져 천천히 보여 주다가 공개 직전 숨을 멎고 한 번에 터집니다. 전투 화면 · 스마트 AUTO · 내 프로필과 칭호·테두리 · 새 픽업 UP! 배지 · 카드 목록 블러 수정까지 한 번에 담았어요.',
+    sub: '픽업 쇼케이스가 약 9초로 길어져 천천히 보여 주다가 공개 직전 숨을 멎고 한 번에 터집니다. 전투 화면 · 스마트 AUTO · 내 프로필과 칭호·테두리 · 새 픽업 UP! 배지와 캐릭터 소개 팝업 · 카드 목록 블러 수정까지 한 번에 담았어요.',
     items: [
       { ico: 'warp', title: '⏳ 애태우며 보여 주다가 짜잔!', text: '티저 컷 세 번이 컷당 약 1.4초로 여유 있게 이어지고, 어두운 실루엣과 부분 크롭 위로 카메라가 천천히 훑어요. 마법진과 빛줄기가 조여들다가 공개 직전 0.5초 동안 빛이 응축된 채 숨을 멎는 정지 서스펜스가 이어지고, 억눌린 빛이 터지며 스냅 줌아웃 · 3겹 충격파 · 3D 카드가 등장합니다.' },
       { ico: 'pickup', title: '🔊 사운드도 9초 타임라인에 딱 맞춰', text: '컷 전환 스윕 · 상승 라이저에 이어 정지 직전 0.5초는 심장 박동만 남기고, 공개 순간 임팩트 붐과 크리스탈 화음이 한 번에 터져요. 설정의 뽑기 연출 볼륨과 음소거를 그대로 따릅니다.' },
@@ -1135,6 +1135,7 @@
       { ico: 'sparkle', title: '🤖 스마트 AUTO · 적 타겟 분산', text: 'AUTO를 켜면 상황에 따라 막기 · 회복/보호막 스킬 · 필살기 · 약점 일치 대상 공격을 알아서 고릅니다. 적은 최근 피격이 적은 아군 위주로 골고루 공격해 특정 캐릭터만 맞지 않아요.' },
       { ico: 'user', title: '👤 홈에서 내 프로필 바로 열기 · 칭호 · 테두리 설정', text: '홈 상단에 아바타(테두리) · 닉네임 · 칭호 · [내 프로필] 배지가 붙은 큰 버튼이 생겼어요. 내 프로필은 넉넉한 폭 · 4×2 균형 스탯 · 밝은 글씨로 정리했고, [🏅 칭호 · 테두리 설정]으로 보유 칭호와 테두리를 한 번에 골라 장착할 수 있어요.' },
       { ico: 'pickup', title: '🆕 새 픽업 2시간 UP! 배지', text: '메인 · 스페셜 · 파트너 픽업을 새로 지정하거나 바꾸면 홈 [도약 (뽑기)] 버튼에 작은 UP! 배지가 2시간 동안 반짝이다가 저절로 사라져요.' },
+      { ico: 'megaphone', title: '📣 새 픽업 캐릭터 소개 팝업', text: '새 픽업이 등록되면 포지션 · 속성 · 고유 스킬명과 기 소모 · 스킬 효과를 정리한 소개 팝업이 유저당 한 번 열려요(더블 픽업은 두 캐릭터를 함께). PV · 업데이트 안내 · 튜토리얼 · 공지와 겹치지 않게 앞선 팝업이 끝난 뒤 순서대로 이어집니다.' },
       { ico: 'card', title: '🖼️ 홈 지금 픽업 카드 정면 글씨 제거 · 카드 목록 블러 수정', text: '홈 「지금 픽업」 카드 미리보기 위 이름 · 부제 오버레이를 걷어내 그림이 시원하게 보입니다. 보유 카드 · 육성 목록에서 일부 카드가 뿌옇게 보이던 블러 버그도 고치고, 상단 요약 바를 스크롤 영역과 분리해 첫 줄 카드가 가려지지 않게 했어요.' },
       { ico: 'pickup', title: '⭐⭐ 더블 픽업 — 메인 픽업 2명', text: '도약 화면에서 두 픽업 캐릭터를 나란히 보여 줘요. 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 되고, SSS+ 등장 시 선택한 캐릭터 50% (픽뚫이면 다음 SSS+는 선택한 캐릭터 100%) 로 동작합니다. 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
       { ico: 'sparkle', title: '✨ 모든 카드에 고유 돌파 효과', text: '카드마다 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과가 생겼어요. ★5 · SSS+ 는 +1~+10 매 단계마다 강해지고, 강화 탭에서 「다음 +N강 달성 시」 무엇이 좋아지는지와 +1~+10 로드맵을 바로 볼 수 있어요.' },
@@ -1196,6 +1197,7 @@
     if (!n) return false;
     if (!force && wnSeenKey(me && me.id, n.version) && wnGet(wnSeenKey(me && me.id, n.version)) === '1') return false;
     if (wnOpen) return false;
+    if (!force && ((global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot'))) return false;
     var old = document.getElementById('ncWhatsNewRoot');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     wnOpen = true;
@@ -1228,6 +1230,11 @@
       var el = document.getElementById('ncWhatsNewRoot');
       if (el && el.parentNode) el.parentNode.removeChild(el);
       document.body.classList.remove('nc-wn-on');
+      /* 🆕 이어서 대기 중인 신규 픽업 소개 팝업 · 약점 격파 튜토리얼을 순서대로 */
+      setTimeout(function () {
+        try { if (global.NebulaPickupIntro && NebulaPickupIntro.maybeShow) NebulaPickupIntro.maybeShow(); } catch (e) {}
+        try { if (!wnOpen) maybeStartWeaknessTutorial(); } catch (e) {}
+      }, 420);
     }
     root.querySelectorAll('[data-wn]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1257,7 +1264,21 @@
     if (document.getElementById('ncWeakTutRoot')) return true;
     /* 🎬 신규 픽업 PV 재생 중이면 끝난 뒤에 보여 줍니다 */
     if (window.NebulaPickupPv && window.NebulaPickupPv.isOpen && window.NebulaPickupPv.isOpen()) return true;
+    /* 🆕 신규 픽업 캐릭터 소개 팝업이 떠 있으면 끝난 뒤에 */
+    if (global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) return true;
+    if (document.getElementById('pickupIntroRoot')) return true;
     return wnTourActive();
+  }
+  /** What's New가 열려 있거나 곧 뜰 예정인지 — 다른 팝업(신규 픽업 소개)이 양보할 판단용 */
+  function whatsNewPending() {
+    if (wnOpen || document.getElementById('ncWhatsNewRoot')) return true;
+    var me = (BR() && BR().me) ? BR().me() : null;
+    if (!me) return false;
+    var n = noticeForMe();
+    if (!n) return false;
+    if (wnGet(wnSeenKey(me.id, n.version)) === '1') return false;
+    if (wnGet(wnSnoozeKey(me.id)) === kstDayKey()) return false;
+    return true;
   }
   /** 📋 패치노트 위치로 부드럽게 이동 — 문서 스크롤 · 내부 스크롤 컨테이너 모두 대응 */
   function scrollToPatchNotes() {
@@ -1462,6 +1483,7 @@
   function maybeStartWeaknessTutorial() {
     if (wtut.open || !wtutEnabled()) return;
     if (wnOpen || document.getElementById('ncWhatsNewRoot')) { armTutRetry(); return; }   // 업데이트 팝업과 겹치지 않게 순차 진행
+    if ((global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot')) { armTutRetry(); return; }   // 신규 픽업 소개 팝업 뒤에
     if (wnTourActive()) { armTutRetry(); return; }
     var br = BR(); if (!br || !br.me || !br.me()) return;
     var st = br.state; if (!st || st.weaknessTutDone) return;
@@ -1672,8 +1694,11 @@
     }
     if (window.Sound && window.Sound.ui) { try { window.Sound.ui('gold'); } catch (e) {} }
     if (br && br.toast) br.toast('약점 격파 튜토리얼 완료! 이제 약점을 노려 격파해 보세요.', 'gold');
-    /* 📣 튜토리얼을 닫은 뒤 업데이트 안내를 이어서 보여 줍니다 (방해되지 않게 잠깐 뒤) */
+    /* 📣 튜토리얼을 닫은 뒤 업데이트 안내 → 신규 픽업 소개 순서로 이어서 보여 줍니다 */
     setTimeout(function () { maybeShowWhatsNew(); }, 900);
+    setTimeout(function () {
+      try { if (global.NebulaPickupIntro && NebulaPickupIntro.schedule) NebulaPickupIntro.schedule(1200); } catch (e) {}
+    }, 1000);
   }
   function syncReplayButton() {
     var btn = document.getElementById('ncWeakTutOpen');
@@ -1726,6 +1751,7 @@
     WHATS_NEW: WHATS_NEW, showWhatsNew: showWhatsNew, maybeShowWhatsNew: maybeShowWhatsNew,
     noticeForMe: noticeForMe, publishUpdateNotice: publishUpdateNotice, loadUpdateNotice: loadUpdateNotice,
     isWhatsNewOpen: function () { return wnOpen; },
+    isWhatsNewPending: whatsNewPending,
     startWeaknessTutorial: startWeaknessTutorial, maybeStartWeaknessTutorial: maybeStartWeaknessTutorial,
     finishWeaknessTutorial: finishWeaknessTutorial, tutStep: function () { return wtut.step; },
     onUserReady: onUserReady, syncReplayButton: syncReplayButton, isWeaknessTutOpen: function () { return wtut.open; },
