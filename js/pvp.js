@@ -31,6 +31,7 @@
     mounted: false, mode: null,
     pickCard: null,
     seq: 0, logN: 0,
+    rrlLock: false, cutinLock: false, rrlShownFor: null,
     timer: null, busy: false,
     invite: null, inboxTimer: null, inboxBusy: false,
     seen: {}, shownResult: null
@@ -672,10 +673,13 @@
     if (!guest) return;
     if (btn) { btn.disabled = true; btn.textContent = '전투 준비 중…'; }
     var battle = { host: runtimeOf(d.host), guest: runtimeOf(guest) };
+    /* 🎡 선공 결정 — 수락한 쪽이 한 번 뽑아 duel.first 에 기록 → 양쪽이 같은 결과로 연출·턴 진행 */
+    var first = Math.random() < 0.5 ? 'host' : 'guest';
+    var firstNick = first === 'host' ? d.hostNick : P.me.nick;
     var upd = {
-      guest: guest, status: 'battle', turn: 'host', round: 1, seq: 2,
+      guest: guest, status: 'battle', turn: first, first: first, round: 1, seq: 2,
       battle: battle, updated: Date.now(),
-      log: [{ n: 2, t: ico('sword') + ' <b>' + esc(d.hostNick) + '</b> vs <b>' + esc(P.me.nick) + '</b> — 배틀 시작!', k: 'start' }],
+      log: [{ n: 2, t: ico('sword') + ' <b>' + esc(d.hostNick) + '</b> vs <b>' + esc(P.me.nick) + '</b> — ' + ico('sparkle') + ' 선공: <b>' + esc(firstNick) + '</b>', k: 'start' }],
       logN: 2,
       last: { seq: 2, by: 'guest', kind: 'start' }
     };
@@ -688,7 +692,7 @@
         startDuelPoll();
         B.logActivity('social', '⚔️ @' + d.hostId + ' 님과 친구 대결 시작 (' + guest.grade + ' ' + guest.name + ')',
           { target: '@' + d.hostId, card: guest.name, grade: guest.grade });
-        B.toast('배틀 시작! 상대 턴이에요.', 'gold');
+        B.toast(first === 'guest' ? '배틀 시작! 내 턴이에요.' : '배틀 시작! 상대 턴이에요.', 'gold');
       }, function () {
         if (btn) { btn.disabled = false; niText(btn, '⚔️ 전투 시작!'); }
         B.toast('배틀을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
@@ -794,7 +798,31 @@
       q('#pvLeave').addEventListener('click', function () { leaveBattle(); });
       renderLogs(true);
       refreshBattle();
+      /* 🎡 선공 룰렛 — 대결마다 한 번, 저장된 first 결과로 양쪽이 같은 연출 */
+      playFirstRoulette();
     });
+  }
+
+  /** 🎡 선공 룰렛 — 수락한 쪽이 정해 둔 first 를 그대로 연출 (양쪽 화면 동일) */
+  function playFirstRoulette() {
+    if (!P.duel || P.duel.status !== 'battle') return;
+    var key = P.duel.id + ':' + String(P.duel.seq || 0);
+    if (P.rrlShownFor === key) return;
+    P.rrlShownFor = key;
+    var first = P.duel.first === 'guest' ? 'guest' : 'host';
+    if (!window.GachaRoulette) return;
+    P.rrlLock = true;
+    window.GachaRoulette.play({ host: document.body, force: first === P.side ? 'ally' : 'foe' })
+      .then(function () {
+        P.rrlLock = false;
+        var b = q('#pvBanner');
+        if (b && P.duel) {
+          var mineFirst = P.duel.turn === P.side;
+          b.className = 'tb-banner is-on ' + (mineFirst ? 'buff' : 'warn');
+          niText(b, mineFirst ? '내 턴부터 시작!' : '상대 턴부터 시작!');
+        }
+        refreshBattle();
+      }, function () { P.rrlLock = false; });
   }
 
   function refreshBattle() {
@@ -911,9 +939,30 @@
   /* ── ⑥ 내 행동 ───────────────────────────────────────────────────────── */
   function act(kind) {
     if (!P.duel || P.duel.status !== 'battle' || P.busy) return;
+    if (P.rrlLock || P.cutinLock) return;          // 룰렛·컷인 연출 중에는 입력 잠금
     if (!myTurn()) { B.toast('아직 상대 턴이에요.', 'warn'); return; }
     var mine = myF(), rs = rt(P.side);
-    if (!mine || !rs.base) { /* noop */ }
+    if (!mine) return;
+    /* ⚡ 내 필살기 — 3.7초 풀스크린 컷인(내 파티 · ALLY ULTIMATE) 후 타격 */
+    if (kind === 'special' && window.GachaBattleFx) {
+      var cardF = B.card(mine.cardId);
+      var skF = cardF ? B.skillOf(cardF, mine.enhance || 0) : null;
+      P.cutinLock = true;
+      window.GachaBattleFx.cutin({
+        side: 'ally', pos: mine.position || 'dealer', card: cardF, enhance: mine.enhance || 0,
+        title: (skF && skF.name) || '필살기',
+        sub: (mine.nick || mine.id) + ' · 필살기',
+        badge: '내 파티 · ALLY ULTIMATE'
+      }, function () { P.cutinLock = false; actNow(kind); });
+      return;
+    }
+    actNow(kind);
+  }
+
+  function actNow(kind) {
+    if (!P.duel || P.duel.status !== 'battle' || P.busy) return;
+    if (!myTurn()) return;
+    var mine = myF(), rs = rt(P.side);
     if (!mine) return;
     var res = resolveAction(P.duel, P.side, kind);
     if (!res) { refreshBattle(); return; }
@@ -1031,7 +1080,7 @@
         P.duel = duel;
         renderLogs(false);
         if (Number(duel.seq) > oldSeq && duel.last && duel.last.by !== P.side) {
-          animateRemote();
+          animateRemote(duel.last);
           try { if (window.Sound && window.Sound.battle) window.Sound.battle.hit(); } catch (e) {}
         }
         refreshBattle();
@@ -1044,12 +1093,28 @@
       }
     }, function () { /* 다음 폴링에서 재시도 */ });
   }
-  function animateRemote() {
+  function animateRemote(last) {
     var el = q('#pvMeHero');
     var b = q('#pvBanner');
-    if (el) { el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit'); hitFx(el, 'slash2'); }
-    flashStage(false);
-    if (b) { b.className = 'tb-banner is-on warn'; niText(b, '💥 상대의 공격!'); }
+    var paint = function () {
+      if (el) { el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit'); hitFx(el, 'slash2'); }
+      flashStage(false);
+      if (b) { b.className = 'tb-banner is-on warn'; niText(b, '💥 상대의 공격!'); }
+    };
+    /* ⚡ 상대 필살기 — 적 필살기 풀스크린 컷인으로 누가 썼는지 확실히 알려 줍니다 */
+    if (last && last.kind === 'special' && window.GachaBattleFx) {
+      var theirs = foeF();
+      var cardF = theirs ? B.card(theirs.cardId) : null;
+      var skF = cardF ? B.skillOf(cardF, theirs.enhance || 0) : null;
+      window.GachaBattleFx.cutin({
+        side: 'foe', boss: false, card: cardF, enhance: theirs ? (theirs.enhance || 0) : 0,
+        title: (skF && skF.name) || '필살기',
+        sub: ((theirs && (theirs.nick || theirs.id)) || '상대') + ' · 적 필살기',
+        badge: '적 필살기 · ENEMY ULTIMATE'
+      }, paint);
+      return;
+    }
+    paint();
   }
 
 
@@ -1183,6 +1248,9 @@
       del(INBOX + '/' + d.guestId + '/' + d.id).catch(function () {});
     }
     P.mounted = false;
+    P.rrlLock = false; P.cutinLock = false;
+    if (window.GachaBattleFx && window.GachaBattleFx.dismiss) { try { window.GachaBattleFx.dismiss(); } catch (e) {} }
+    if (window.GachaRoulette && window.GachaRoulette.clear) { try { window.GachaRoulette.clear(); } catch (e) {} }
     body = null;
   }
 

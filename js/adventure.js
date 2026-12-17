@@ -368,7 +368,8 @@
     var lv = Math.max(1, Math.min(RAID_MAX_LEVEL, level)) - 1;
     var boss = raidBossCard(r);
     var idx = RAIDS.map(function (x) { return x.id; }).indexOf(r.id) + 1;   // 1 ~ 10
-    var phases = idx >= 8 ? 3 : 2;                                          // 8~10번 보스는 3페이즈
+    var top = idx >= 8;                                                     // 8~10번 = 최상위 보스
+    var phases = top ? 3 : 2;                                               // 최상위 보스는 3페이즈(각성)
     var minion = function (i, mul) {
       return {
         card: gradeCard('SS', i),
@@ -380,33 +381,51 @@
     var guard = function (i, m) {
       return { card: gradeCard('SS', i), hpMul: 0.95 + 0.18 * lv, atkMul: (0.9 + 0.15 * lv) * (m || 1), boss: false };
     };
+    /* 보스 호위 — 단계가 오르면 1 → 2 → 3 → 4명 */
     var escorts = function () {
       var list = [guard(2, 1)];
-      if (lv >= 3) list.push(guard(5, 1));
-      if (lv >= 7) list.push(guard(8, 1));
+      if (lv >= 1) list.push(guard(5, 1));
+      if (lv >= 4) list.push(guard(8, 1));
+      if (lv >= 8) list.push(guard(0, 1.05));
       return list;
     };
-    var bossFoe = function (mul) {
+    /* 1페이즈 정예 — 단계가 오르면 2 → 3 → 4 → 5명 */
+    var vanguard = function () {
+      var list = [minion(0, 1), minion(1, 1)];
+      if (lv >= 2) list.push(minion(2, 0.95));
+      if (lv >= 5) list.push(minion(3, 0.95));
+      if (lv >= 8) list.push(minion(4, 1.0));
+      return list;
+    };
+    var bossFoe = function (mul, awake) {
+      /* 최상위 보스는 공격력 상승 폭이 더 크고, 각성하면 한층 더 사나워집니다 */
+      var atkExp = top ? 1.24 : 1.18;
       return {
         card: boss,
-        name: r.name + (mul > 1 ? ' · 각성' : ''),
+        name: r.name + (awake ? ' · 각성' : ''),
         hpMul: 2.4 * Math.pow(1.32, lv) * (r.power || 1) * (mul || 1),
-        atkMul: 1.05 * Math.pow(1.18, lv) * (0.9 + 0.1 * (r.power || 1)) * (mul > 1 ? 1.15 : 1),
-        defMul: (1 + 0.10 * lv) * (0.95 + 0.05 * (r.power || 1)),
-        boss: true
+        atkMul: 1.05 * Math.pow(atkExp, lv) * (0.9 + 0.1 * (r.power || 1)) * (awake ? (top ? 1.35 : 1.2) : 1),
+        defMul: (1 + 0.10 * lv) * (0.95 + 0.05 * (r.power || 1)) * (awake ? 1.1 : 1),
+        boss: true,
+        /* 각성 패턴 — 기(SP)가 훨씬 빨리 차고 스킬 쿨이 짧아 연속 필살기를 씁니다 */
+        spGain: awake ? (top ? 26 : 20) : (top ? 18 : 16),
+        skillCd: awake ? 0 : 1
       };
     };
     var list = [
-      /* 1페이즈 — 정예 호위 */
-      { foes: [minion(0, 1), minion(1, 1)].concat(lv >= 4 ? [minion(2, 0.9)] : []), label: '정예 호위' },
-      /* 2페이즈 — 보스 본체 + 호위 */
-      { foes: [bossFoe(1)].concat(escorts()), label: '보스' }
+      /* 1페이즈 — 정예 호위 (최대 5명) */
+      { foes: vanguard(), label: '정예 호위' },
+      /* 2페이즈 — 보스 본체 + 호위 (최대 5명) */
+      { foes: [bossFoe(1, false)].concat(escorts()), label: '보스' }
     ];
     if (phases === 3) {
-      /* 3페이즈 — 각성 보스 + 재소환된 호위 */
-      list.push({ foes: [bossFoe(1.35), guard(3, 1.1), guard(6, 1.1)].concat(lv >= 6 ? [guard(9, 1.1)] : []), label: '각성' });
+      /* 3페이즈 — 각성 보스 + 재소환된 호위 (최대 5명) */
+      var aFoes = [bossFoe(1.35, true), guard(3, 1.1), guard(6, 1.1)];
+      if (lv >= 3) aFoes.push(guard(9, 1.1));
+      if (lv >= 6) aFoes.push(guard(1, 1.15));
+      list.push({ foes: aFoes, label: '각성' });
     }
-    return { phases: list, skillMul: 1 + 0.12 * lv };
+    return { phases: list, skillMul: 1 + (top ? 0.20 : 0.12) * lv };
   }
 
   /* ── 전투 시작 ───────────────────────────────────────────────────────── */
@@ -520,8 +539,9 @@
     var cfg = {
       label: ico('tower') + ' ' + dun.name + ' · ' + tier.label,
       icon: ico('tower'),
-      phases: [{ foes: resolveFoes(padFoes(tier.foes, tier.key === 'hard' ? 4 : (tier.key === 'normal' ? 3 : 2),
-        tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.3 : 1.15))) }],
+      /* 난이도가 오를수록 적이 더 많이 몰려옵니다 — 쉬움 2 · 보통 4 · 어려움 5(보스 + 호위 4) */
+      phases: [{ foes: resolveFoes(padFoes(tier.foes, tier.key === 'hard' ? 5 : (tier.key === 'normal' ? 4 : 2),
+        tier.key === 'hard' ? 1.32 : (tier.key === 'normal' ? 1.24 : 1.15))) }],
       foeMul: tier.key === 'hard' ? 1.45 : (tier.key === 'normal' ? 1.28 : 1.12),
       rewardText: '승리 보상 ' + rewardTextShort(tier.reward),
       tip: '던전 도전 횟수는 입장할 때 차감돼요 (남은 ' + dungeonLeft() + '회)',

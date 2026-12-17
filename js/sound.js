@@ -1236,6 +1236,57 @@
         tone({ t: t, f: 73.42, dur: 1.8, gain: 0.1, type: 'sine', attack: 0.1, hold: 0.6, release: 1.1, wet: 0.3 });
         noise({ t: t + 0.1, dur: 1.4, gain: 0.03, filter: 'lowpass', f: 700, f2: 200, attack: 0.2, hold: 0.3, release: 1.0 });
       });
+    },
+
+    /* ⚡ 필살기 풀스크린 컷인 — 2.5초 차징(긴장 상승) */
+    ultimateCharge: function (dark) {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        riser(t, 2.35, 0.07, dark ? 120 : 190, 6600);
+        tone({ t: t, f: dark ? 61.74 : 73.42, dur: 2.3, gain: 0.07, type: 'sawtooth', lp: 620, lp2: 2600, attack: 0.35, hold: 1.1, release: 0.85, wet: 0.35 });
+        [0.35, 0.85, 1.35, 1.85].forEach(function (d, i) {
+          thump(t + d, 0.1 + i * 0.035, dark ? 96 : 110, 44, 0.24);
+        });
+        heartbeat(t + 1.5, 0.17, true);
+        if (dark) {
+          tone({ t: t + 0.4, f: 233.08, f2: 116.54, dur: 1.9, gain: 0.045, type: 'sawtooth', lp: 1500, attack: 0.2, hold: 0.9, release: 0.8, wet: 0.4 });
+        }
+      });
+    },
+
+    /* 🎡 선공/후공 룰렛 — 시작 · 회전 틱 · 결과 */
+    rouletteStart: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.01;
+        riser(t, 0.45, 0.05, 260, 2600);
+        thump(t + 0.02, 0.16, 180, 70, 0.3);
+      });
+    },
+    rouletteTick: function () {
+      play(function () {
+        var t = ctx.currentTime + 0.002;
+        metalPing(t, 1760, 0.026, 0.05);
+      });
+    },
+    rouletteResult: function (allyFirst) {
+      play(function () {
+        var t = ctx.currentTime + 0.005;
+        if (allyFirst) {
+          /* 내 파티 선공 — 밝게 올라가는 4음 + 종소리 */
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+            pluck(t + i * 0.075, f, 0.06, 0.5, { lp: 4200 });
+          });
+          bell(t + 0.27, 1568, 0.05, 1.3);
+          thump(t + 0.02, 0.24, 120, 44, 0.5);
+          crash(t + 0.27, 0.09, 1.0);
+        } else {
+          /* 적 진영 선공 — 낮고 무거운 경고 */
+          tone({ t: t, f: 146.83, dur: 0.5, gain: 0.09, type: 'sawtooth', lp: 900, release: 0.42, wet: 0.3 });
+          tone({ t: t + 0.2, f: 110, dur: 0.75, gain: 0.1, type: 'sawtooth', lp: 1200, release: 0.6, wet: 0.32 });
+          thump(t, 0.38, 150, 38, 0.7);
+          noise({ t: t + 0.16, dur: 0.42, gain: 0.05, filter: 'bandpass', f: 900, f2: 400, q: 1.4, attack: 0.02, hold: 0.08, release: 0.32 });
+        }
+      });
     }
   };
 
