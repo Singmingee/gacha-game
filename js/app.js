@@ -1401,11 +1401,13 @@
         cg.addColorStop(0.7, 'hsla(' + ((t * 0.25) % 360).toFixed(0) + ',100%,68%,' + (coreA * 0.55).toFixed(3) + ')');
         cg.addColorStop(1, 'rgba(255,180,60,0)');
       } else if (pre) {
-        // 코어가 처음부터 찬란한 골드 오라로 변색 (무지개는 헤일로·광선·유성이 맡음)
+        // 🌈 SSS+ 전조 — 코어부터 무지개 프리즘으로 물듭니다 (금빛 대신 스펙트럼)
+        var ph = (t * 0.16) % 360;
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
-        cg.addColorStop(0.24, 'rgba(255,240,180,' + (coreA * 0.96).toFixed(3) + ')');
-        cg.addColorStop(0.55, 'rgba(255,196,74,' + (coreA * 0.6).toFixed(3) + ')');
-        cg.addColorStop(1, 'rgba(255,150,30,0)');
+        cg.addColorStop(0.22, 'hsla(' + ph.toFixed(0) + ',100%,74%,' + (coreA * 0.95).toFixed(3) + ')');
+        cg.addColorStop(0.5, 'hsla(' + ((ph + 110) % 360).toFixed(0) + ',100%,66%,' + (coreA * 0.66).toFixed(3) + ')');
+        cg.addColorStop(0.78, 'hsla(' + ((ph + 215) % 360).toFixed(0) + ',96%,62%,' + (coreA * 0.44).toFixed(3) + ')');
+        cg.addColorStop(1, 'hsla(' + ((ph + 300) % 360).toFixed(0) + ',100%,58%,0)');
       } else {
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
         cg.addColorStop(0.4, 'rgba(' + th().core2 + ',' + (coreA * 0.6).toFixed(3) + ')');
@@ -1418,9 +1420,10 @@
       if (pre) {
         var haloR = coreR * (2.15 + 0.22 * Math.sin(t * 0.005));
         var hg = ctx.createRadialGradient(cx, cy, coreR * 0.7, cx, cy, Math.max(coreR + 1, haloR));
-        hg.addColorStop(0, 'rgba(255,214,120,' + (0.18 * preIn).toFixed(3) + ')');
-        hg.addColorStop(0.45, 'hsla(' + (300 + (t * 0.12) % 60).toFixed(0) + ',100%,66%,' + (0.10 * preIn).toFixed(3) + ')');
-        hg.addColorStop(1, 'rgba(255,170,40,0)');
+        var hh = (t * 0.18) % 360;
+        hg.addColorStop(0, 'hsla(' + hh.toFixed(0) + ',100%,72%,' + (0.2 * preIn).toFixed(3) + ')');
+        hg.addColorStop(0.45, 'hsla(' + ((hh + 140) % 360).toFixed(0) + ',100%,66%,' + (0.11 * preIn).toFixed(3) + ')');
+        hg.addColorStop(1, 'hsla(' + ((hh + 260) % 360).toFixed(0) + ',100%,60%,0)');
         ctx.fillStyle = hg;
         ctx.beginPath(); ctx.arc(cx, cy, Math.max(coreR + 1, haloR), 0, Math.PI * 2); ctx.fill();
       }
@@ -1691,7 +1694,7 @@
       wrap.classList.toggle('is-standard', theme === 'standard');
       wrap.classList.toggle('is-supporter', theme === 'supporter');
       wrap.classList.toggle('is-sssp', preOn);
-      wrap.style.setProperty('--sc', preOn ? '#ffd166' : th().sc);
+      wrap.style.setProperty('--sc', preOn ? '#c9b4ff' : th().sc);
       $('#summonCaption').textContent = preOn
         ? th().ssspCap[0]
         : (theme === 'supporter' ? '성좌의 고리를 여는 중…' : (theme === 'standard' ? '별자리를 여는 중…' : '차원문을 여는 중…'));
