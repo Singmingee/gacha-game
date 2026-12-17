@@ -6313,7 +6313,7 @@
           '<span class="lg-lock">' + ico('lock') + ' 미도달 · 미해금</span>' +
         '</div>' +
         '<div class="bp-rows">' + rows + '</div>' +
-        '<p class="bp-note">Lv.' + BP_MAX_LEVEL + '까지 총 <b>' + fmt(BP_MAX_LEVEL * BP_XP_PER_LEVEL) + ' XP</b> · 일일 미션 최대 <b>100 XP</b> + 주간 미션 <b>400 XP</b> = 일주일 약 <b>1,100 XP</b></p>' +
+        '<p class="bp-note">Lv.' + BP_MAX_LEVEL + '까지 총 <b>' + fmt(BP_MAX_LEVEL * BP_XP_PER_LEVEL) + ' XP</b> · 일일 미션 최대 <b>' + fmt(BP_DAILY.reduce(function (a, m) { return a + (m.xp || 0); }, 0)) + ' XP</b> + 주간 미션 <b>' + fmt(BP_WEEKLY.reduce(function (a, m) { return a + (m.xp || 0); }, 0)) + ' XP</b></p>' +
       '</div>';
 
     body.innerHTML =
