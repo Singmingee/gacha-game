@@ -3783,6 +3783,7 @@
       mEl.classList.toggle('is-carddetail', full && id === 'carddetail');
     }
     modalRoot.hidden = false;
+    try { modalBody.scrollTop = 0; } catch (e) {}
     document.body.style.overflow = 'hidden';
     document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
     if (window.NebulaPerf) window.NebulaPerf.sync();   // 📱 캔버스 루프 즉시 정지
@@ -4479,7 +4480,9 @@
               '<div class="rost-grid">' + grp.list.map(function (c) {
                 var lv = cardLv(c.id), en = enhLevel(c.id);
                 var sup = (window.GachaEngine && E.equippedSupporter) ? E.equippedSupporter(state, c.id) : null;
-                return '<button class="rost-tile" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '">' +
+                var btTip = '';
+                try { if (window.GachaBT) btTip = ' · 돌파 ' + GachaBT.titleOf(c) + ' (' + lv + '/10)'; } catch (e) {}
+                return '<button class="rost-tile" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '" title="' + esc(c.name + btTip) + '">' +
                   '<span class="rost-art" data-rost-art="' + esc(c.id) + '"></span>' +
                   '<span class="rost-grade">' + esc(c.grade) + '</span>' +
                   (ownedCount(c.id) > 1 ? '<span class="rost-cnt">×' + fmt(ownedCount(c.id)) + '</span>' : '') +
@@ -4728,14 +4731,15 @@
     return (card.bannerRole === 'standard') ? 'standard' : 'pikddul';
   }
   function ssspStatMul(card) {
-    return ssspRoleOf(card) === 'pikddul' ? 0.88 : 1;
+    /* 픽뚫 SSS+ 는 픽업·상시 SSS+ 의 75% — 픽업을 뽑는 의미가 남도록 확실한 격차 */
+    return ssspRoleOf(card) === 'pikddul' ? 0.75 : 1;
   }
   function roleBadgeHtml(card, extraCls) {
     var r = ssspRoleOf(card);
     if (r === 'pickup') return '';
     var cls = 'role-badge ' + r + (extraCls ? ' ' + extraCls : '');
     if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
-    return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 88% (SSS·SS·S 보다 확실히 강함)">픽뚫 · 스탯 -12%</span>';
+    return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 75% · 돌파 효율도 72% (픽업 SSS+를 넘지 못합니다)">픽뚫 · 스탯 -25%</span>';
   }
   /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
   function posBadgeHtml(card, extraCls) {
@@ -5601,6 +5605,19 @@
     cardTab = (tab === 'enhance' || tab === 'level' || tab === 'partner' || tab === 'dismantle') ? tab : 'enhance';
     openModal('carddetail', ico('card') + ' 카드 육성', renderCardDetail, { full: true });
   }
+  /** ✨ 강화 직후 — 방금 열린/강화된 돌파 효과를 토스트로 체감 */
+  function btAnnounce(id, beforeLv) {
+    try {
+      if (!window.GachaBT) return;
+      var after = enhLevel(id);
+      if (after <= beforeLv) return;
+      var card = E.BY_ID[id];
+      if (!card) return;
+      var st = GachaBT.stageAt(card, after);
+      var tail = st ? ('「' + st.title + '」 ' + st.desc) : '';
+      toast('+' + after + '강 완료 — ' + tail, 'gold');
+    } catch (e) {}
+  }
   function cd2Refresh() {
     if (!currentModal || currentModal.id !== 'carddetail') return;
     var sc = modalBody.scrollTop;
@@ -5612,6 +5629,72 @@
     var d = (after == null) ? 0 : Math.round(after - val);
     return '<div class="cd2-stat"><i>' + ic + ' ' + label + '</i><b>' + fmt(val) + '</b>' +
       (d > 0 ? '<em>→ ' + fmt(after) + ' <u>+' + fmt(d) + '</u></em>' : (d < 0 ? '<em class="down">→ ' + fmt(after) + '</em>' : '')) +
+    '</div>';
+  }
+
+  /* ✨ 돌파(강화) 로드맵 — 카드마다 다른 고유 돌파 효과를 +1~+10 전 단계로 보여 줍니다 */
+  function btStagesSafe(card) {
+    try { return (window.GachaBT && GachaBT.stages) ? GachaBT.stages(card) : []; } catch (e) { return []; }
+  }
+  function btStageOf(card, lv) {
+    try { return (window.GachaBT && GachaBT.stageAt) ? GachaBT.stageAt(card, lv) : null; } catch (e) { return null; }
+  }
+  function btRoadmapHtml(card, lv) {
+    var list = btStagesSafe(card);
+    if (!list.length) return '';
+    var spec = null;
+    try { spec = GachaBT.spec(card); } catch (e) { spec = null; }
+    var every = spec && spec.every;
+    var nextLv = Math.min(ENH_MAX, lv + 1);
+    var rows = list.map(function (st) {
+      var on = lv >= st.lv;
+      var next = !on && st.lv === nextLv;
+      var cls = 'bt-step' + (on ? ' is-on' : (next ? ' is-next' : ' is-lock')) + (st.key ? ' is-key' : '');
+      return '<li class="' + cls + '">' +
+        '<span class="bt-lv">+' + st.lv + '</span>' +
+        '<span class="bt-main">' +
+          '<b class="bt-name">' + (st.key ? ico('sparkle') + ' ' : '') + esc(st.title) + '</b>' +
+          '<i class="bt-desc">' + esc(st.desc) + '</i>' +
+          (st.key || every ? '<em class="bt-what">' + esc(st.what) + '</em>' : '') +
+        '</span>' +
+        '<span class="bt-state">' + (on ? ico('check') + ' 활성' : (next ? '다음' : ico('lock') + ' 잠금')) + '</span>' +
+      '</li>';
+    }).join('');
+    return '<div class="bt-board">' +
+      '<div class="bt-head">' +
+        '<b>' + ico('sparkle') + ' 고유 돌파 — ' + esc(spec ? spec.title : '돌파') + '</b>' +
+        '<span class="bt-tier ' + (spec ? 't-' + spec.tier : '') + '">' + esc(spec ? (spec.tierLabel + ' · ' + (spec.every ? '+1~+10 매 단계' : '+1·+3·+6·+10')) : '') + '</span>' +
+      '</div>' +
+      '<ul class="bt-list">' + rows + '</ul>' +
+    '</div>';
+  }
+  /** 다음 강화에서 무엇이 강해지는지 — 버튼 바로 위 요약 */
+  function btNextBoxHtml(card, lv, ctx, pv, skDelta) {
+    if (lv >= ENH_MAX) return '';
+    var st = btStageOf(card, lv + 1);
+    var a = pv.before, b = pv.after;
+    var hp = Math.max(0, (b.hp || 0) - (a.hp || 0)), atk = Math.max(0, (b.atk || 0) - (a.atk || 0)), def = Math.max(0, (b.def || 0) - (a.def || 0));
+    var statLine = 'HP +' + fmt(hp) + ' · 공격 +' + fmt(atk) + ' · 방어 +' + fmt(def);
+    var skLine = (skDelta && skDelta.diffs.length) ? skDelta.diffs.join(' · ') : '';
+    return '<div class="bt-next">' +
+      '<div class="bt-next-h">' + ico('bolt') + ' <b>다음 +' + (lv + 1) + '강 달성 시</b>' +
+        '<span>' + statLine + (skLine ? ' · ' + esc(skLine) : '') + '</span></div>' +
+      (st ? '<div class="bt-next-body">' +
+        '<b class="bt-next-name">' + ico('sparkle') + ' ' + esc(st.title) + '</b>' +
+        '<i>' + esc(st.desc) + '</i>' +
+        '<em>' + esc(st.what) + '</em>' +
+      '</div>' : '') +
+    '</div>';
+  }
+  function btOwnSummaryHtml(card, own, lv) {
+    var dup = Math.max(0, own - 1);
+    var need = Math.max(0, ENH_MAX - lv);
+    var short = Math.max(0, need - dup);
+    return '<div class="bt-own">' +
+      '<span class="bt-own-cell"><i>총 보유</i><b>×' + fmt(own) + '</b></span>' +
+      '<span class="bt-own-cell"><i>원본 보호</i><b>1장</b></span>' +
+      '<span class="bt-own-cell hi"><i>강화용 중복</i><b>' + fmt(dup) + '장</b></span>' +
+      '<span class="bt-own-cell"><i>+10까지 필요</i><b>' + fmt(need) + '장' + (short ? ' <u>(' + fmt(short) + '장 부족)</u>' : ' <u>준비됨</u>') + '</b></span>' +
     '</div>';
   }
 
@@ -5652,6 +5735,7 @@
         '</div>';
 
     return '<div class="cd2-pane cd2-enh">' +
+      btOwnSummaryHtml(card, own, lv) +
       '<div class="cd2-enh-head">' +
         '<span class="cd2-enh-chip">' + ico('bolt') + ' 강화 <b>+' + lv + '</b></span><span class="cd2-enh-cap">/ +' + ENH_MAX + '</span>' +
         '<div class="cd2-pips" aria-hidden="true">' + pips + '</div>' +
@@ -5659,6 +5743,7 @@
           (dup && !max ? ' → 최대 <b class="gold">+' + (lv + steps) + '강</b>까지 가능' : '') + '</div>' +
       '</div>' +
       cmp +
+      btNextBoxHtml(card, lv, ctx, pv, (can ? (window.GachaSkills && GachaSkills.delta ? GachaSkills.delta(card, lv, ssspStatMul(card)) : null) : null)) +
       '<div class="cd2-btnrow">' +
         '<button class="solid-btn cd2-act" id="cd2Enh1" type="button"' + (can ? '' : ' disabled') + '>' +
           ico('bolt') + ' 1회 강화<small>중복 1장 · +' + (lv + 1) + '강</small></button>' +
@@ -5667,6 +5752,7 @@
       '</div>' +
       '<p class="cd2-note">' + ico('bulb') + ' 같은 카드를 소모해 <b>+1</b> 강화 — 원본 1장은 항상 남아요. 강화 1당 <b>HP +14% · 공격 +11% · 방어 +9%</b>, 고유 스킬 위력 +8% (3·6·9강마다 지속 턴 +1 · 3강마다 기 소모 -1)</p>' +
       (card.grade === 'SSS+' ? '<div class="cd2-perks">' + ssspPerksHtml(card, lv) + '</div>' : '') +
+      btRoadmapHtml(card, lv) +
     '</div>';
   }
 
@@ -5710,6 +5796,37 @@
       '</div>' +
       (p.max || anyPot ? '' : '<p class="cd2-empty-line">' + ico('potion') + ' 레벨업 물약이 없어요 — ' + ico('shop') + ' 상점 → 별빛 잔광에서 구매할 수 있어요. <button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
       '<p class="cd2-note">' + ico('bulb') + ' 레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b> — ' + ico('bolt') + ' 중복 강화와 따로 더해져 배틀 · 파티 · 친구 대전에 반영돼요.</p>' +
+      lvMilestoneHtml(card, p) +
+    '</div>';
+  }
+  /** 📈 레벨업 탭 — 주요 레벨 구간 예상 스탯 · 필요 경험치 대시보드 */
+  function lvMilestoneHtml(card, p) {
+    var marks = [20, 40, CARD_LV_MAX].filter(function (m) { return m > (p.lv || 1); });
+    if (!marks.length) return '';
+    var rows = marks.map(function (m) {
+      var st = cardStatsLvPreview(card, m);
+      if (!st) return '';
+      var need = 0;
+      for (var x = Math.max(1, p.lv); x < m; x++) need += lvNeed(x);
+      need -= (p.have || 0);
+      need = Math.max(0, need);
+      var pots = Math.ceil(need / LVUP_ITEMS[3].exp);
+      return '<tr>' +
+        '<td><b>Lv.' + m + '</b>' + (m === CARD_LV_MAX ? ' <em>MAX</em>' : '') + '</td>' +
+        '<td>' + fmt(st.hp) + '</td><td>' + fmt(st.atk) + '</td><td>' + fmt(st.def) + '</td>' +
+        '<td><b>' + fmt(combatPower(st)) + '</b></td>' +
+        '<td>' + (need ? fmt(need) + ' EXP<small>특급 ' + fmt(pots) + '개</small>' : '도달') + '</td>' +
+      '</tr>';
+    }).join('');
+    if (!rows) return '';
+    return '<div class="bt-board lv-board">' +
+      '<div class="bt-head"><b>' + ico('growth') + ' 주요 레벨 구간 예상</b>' +
+        '<span class="bt-tier">현재 Lv.' + (p.lv || 1) + ' 기준</span></div>' +
+      '<div class="lv-table-wrap"><table class="lv-table">' +
+        '<thead><tr><th>목표</th><th>체력</th><th>공격</th><th>방어</th><th>전투력</th><th>필요</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table></div>' +
+      '<p class="bt-foot">' + ico('bulb') + ' 물약은 상점 → ✨ 별빛 잔광에서 구매할 수 있어요. 특급 1개 = 4,800 EXP.</p>' +
     '</div>';
   }
 
@@ -5784,6 +5901,34 @@
     }
     return '<div class="cd2-pane cd2-pt">' + nowHtml + listHtml +
       (cur ? '' : '<p class="cd2-note">' + ico('bulb') + ' 파트너를 장착하면 보너스 HP · 공격력 · 방어력이 이 카드의 전투 스탯에 바로 더해져요. 전용 대상 카드와 일치하면 ×' + E.SUPPORTER_MATCH_MUL + ' 보너스!</p>') +
+      cd2AllPartnersHtml(card, ids) +
+    '</div>';
+  }
+  /** 🤝 파트너 탭 — 전체 파트너(미보유 포함) · 전용 제한 · 획득처 */
+  function cd2AllPartnersHtml(card, ownedIds) {
+    var all = (E.supporters ? E.supporters() : []).filter(function (sp) { return sp && sp.inGacha !== false; });
+    if (!all.length) return '';
+    var have = {};
+    (ownedIds || []).forEach(function (id) { have[id] = 1; });
+    var rows = all.map(function (sp) {
+      var can = E.canEquipSupporter(sp, card.id);
+      var own = have[sp.id];
+      var req = (E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '');
+      var meta = META[sp.grade] || META['SSS+'];
+      return '<li class="cd2-pt-all-item' + (can ? '' : ' is-locked') + (own ? ' is-own' : ' is-missing') + '" style="--g:' + meta.color + '">' +
+        '<span class="pa-g">' + esc(sp.grade) + '</span>' +
+        '<span class="pa-main"><b>' + esc(sp.name) + '</b>' +
+          '<i>' + esc(sp.effect || sp.sub || '') + '</i>' +
+          '<em>' + esc(E.supporterRequireLabel ? (can ? '이 카드에 장착 가능' : req + ' 전용') : '') + '</em>' +
+        '</span>' +
+        '<span class="pa-state">' + (own ? (can ? '장착 가능' : ico('lock') + ' 전용') : '미보유') + '</span>' +
+      '</li>';
+    }).join('');
+    return '<div class="bt-board pt-board">' +
+      '<div class="bt-head"><b>' + ico('warp') + ' 전체 파트너</b>' +
+        '<span class="bt-tier">' + fmt(all.length) + '종 · 보유 ' + fmt(ownedIds.length) + '종</span></div>' +
+      '<ul class="cd2-pt-all">' + rows + '</ul>' +
+      '<p class="bt-foot">' + ico('bulb') + ' 미보유 파트너는 🌠 파트너 뽑기 · 🍋 Special Partner 에서 만날 수 있어요. 전용 파트너는 지정 카드에만 장착됩니다.</p>' +
     '</div>';
   }
 
@@ -5824,6 +5969,32 @@
         '<button class="solid-btn sm" id="cd2DisAll" type="button"' + (dupTotal ? '' : ' disabled') + '>' + (dupTotal ? '일괄 분해 (+' + ico('jade') + ' ' + fmt(dupGems) + ')' : '분해할 중복 없음') + '</button>' +
       '</div>' +
       '<p class="cd2-danger-note">' + ico('warn') + ' 1장뿐인 카드를 분해하면 도감에서 사라지고 강화 · 레벨도 함께 초기화돼요. 보유 카드가 줄어들면 다시 뽑을 수 있어요.</p>' +
+      cd2DisGuideHtml(card, own, dup, g) +
+    '</div>';
+  }
+  /** ♻️ 분해 탭 — 단가 · 분해 후 재화 변화 · 강화 vs 분해 가이드 */
+  function cd2DisGuideHtml(card, own, dup, g) {
+    var gemsNow = Number(state.gems) || 0;
+    var lv = enhLevel(card.id);
+    var keepForMax = Math.max(0, ENH_MAX - lv);       // 최대 강화에 필요한 중복
+    var canMax = dup >= keepForMax && ENH_MAX > lv;
+    var rows = [1, Math.max(1, dup), own].filter(function (n, i, arr) { return arr.indexOf(n) === i; }).map(function (n) {
+      var total = n * g;
+      return '<li><b>' + fmt(n) + '장</b><span>' + ico('jade') + ' +' + fmt(total) + '</span>' +
+        '<i>분해 후 은하옥 ' + fmt(gemsNow + total) + '</i></li>';
+    }).join('');
+    return '<div class="bt-board dis-board">' +
+      '<div class="bt-head"><b>' + ico('recycle') + ' 분해 보상 · 재화 변화</b>' +
+        '<span class="bt-tier">장당 ' + ico('jade') + ' ' + fmt(g) + ' · 현재 은하옥 ' + fmt(gemsNow) + '</span></div>' +
+      '<ul class="dis-scale">' + rows + '</ul>' +
+      '<div class="dis-guide ' + (canMax ? 'is-warn' : '') + '">' +
+        '<b>' + ico(canMax ? 'bolt' : 'check') + ' 어떤 걸 고를까?</b>' +
+        '<p>' + (ENH_MAX <= lv
+          ? '이미 <b>최대 강화(+10)</b>예요 — 남은 중복은 분해해 은하옥으로 바꾸는 게 이득입니다.'
+          : (canMax
+            ? '중복 <b>' + fmt(dup) + '장</b>으로 <b>+' + (lv + keepForMax) + '강</b>까지 갈 수 있어요 — 강화를 먼저 하는 쪽을 추천합니다. (강화 1당 HP +14% · 공격 +11% · 방어 +9%)'
+            : '최대 강화까지 <b>' + fmt(keepForMax) + '장</b>이 더 필요해요. 중복 ' + fmt(dup) + '장을 모두 분해하면 은하옥 ' + ico('jade') + ' <b>' + fmt(dup * g) + '</b>을 얻습니다.')) + '</p>' +
+      '</div>' +
     '</div>';
   }
 
@@ -5893,6 +6064,7 @@
             '<span class="cd2-lvchip">' + ico('growth') + ' Lv.<b>' + cardLv(id) + '</b></span>' +
             '<span class="cd2-enhchip' + (lv >= ENH_MAX ? ' max' : '') + '">' + (lv >= ENH_MAX ? ico('sparkle') + ' MAX' : ico('bolt') + ' 강화 <b>+' + lv + '</b>') + '</span>' +
             '<span class="cd2-ownchip">보유 <b>×' + fmt(own) + '</b></span>' +
+            (window.GachaBT ? '<span class="cd2-btchip" title="' + esc(GachaBT.titleOf(card)) + '">' + ico('sparkle') + ' 돌파 <b>' + lv + '/10</b></span>' : '') +
           '</div>' +
           '<div class="cd2-stats">' +
             cd2StatTile('공격', ico('sword'), st.atk, null) +
@@ -5956,7 +6128,12 @@
 
     /* ⚡ 강화 탭 바인딩 */
     var enh1 = $('#cd2Enh1', body);
-    if (enh1) enh1.addEventListener('click', function () { if (enhanceCard(id)) cd2Refresh(); });
+    if (enh1) enh1.addEventListener('click', function () {
+      var before = enhLevel(id);
+      if (!enhanceCard(id)) return;
+      btAnnounce(id, before);
+      cd2Refresh();
+    });
     var enhM = $('#cd2EnhMax', body);
     if (enhM) enhM.addEventListener('click', async function () {
       var curLv = enhLevel(id), curOwn = ownedCount(id);
@@ -5968,7 +6145,9 @@
         confirmLabel: '최대 강화', cancelLabel: '취소'
       });
       if (!ok) return;
+      var beforeM = enhLevel(id);
       for (var k = 0; k < steps; k++) { if (!enhanceCard(id)) break; }
+      btAnnounce(id, beforeM);
       cd2Refresh();
     });
 
@@ -9148,6 +9327,11 @@
       var atk0 = custom ? custom.atk : gb.atk;
       var def0 = custom ? custom.def : gb.def;
       var lvm = { hp: 1 + LV_GAIN.hp * (cl - 1), atk: 1 + LV_GAIN.atk * (cl - 1), def: 1 + LV_GAIN.def * (cl - 1) };
+      /* ✨ 돌파(F) — 카드별 고유 돌파 효과의 능력치 상승분 */
+      var btK = 1;
+      try {
+        if (window.GachaBT && card && card.id) btK = GachaBT.statMul(card, e).hp || 1;
+      } catch (err) {}
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
@@ -9157,9 +9341,9 @@
         role: role,
         custom: !!custom,
         sup: sup ? { id: sup.id, name: sup.name, grade: sup.grade, bonus: supB } : null,
-        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult) + (supB ? supB.hp : 0),
-        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult) + (supB ? supB.atk : 0),
-        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult) + (supB ? supB.def : 0)
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult * btK) + (supB ? supB.hp : 0),
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult * btK) + (supB ? supB.atk : 0),
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult * btK) + (supB ? supB.def : 0)
       };
     }
 
@@ -12493,7 +12677,11 @@
         { title: '⏭️ 건너뛰기 · 다시 보기 그대로', text: '오른쪽 위 [건너뛰기]를 누르면 바로 최종 화면으로 넘어가고, [지금 도약 하러 가기] 버튼으로 그 픽업으로 이동합니다. 픽업마다 한 번만 재생되고, 관리자 설정에서 끌 수 있는 것도 그대로예요.' },
         { title: '🖥️ 보유 카드 · 육성이 전체화면으로 바뀌었습니다', text: '가운데 작은 팝업이 아니라 화면 전체를 채우는 페이지로 열립니다. 아이패드 · 휴대폰에서 카드가 훨씬 크게 보이고 한 줄에 더 많이 담깁니다. 위쪽 요약(보유 종수 · 총 장수 · 최고 레벨 · 강화 대기)과 티어 점프 칩으로 ★5 · SSS+ · SS 구간을 바로 찾아갈 수 있어요.' },
         { title: '🎴 카드 타일은 핵심 정보만 크게', text: '카드마다 작은 회색 안내 문구를 없애고 이름 · 레벨 · 강화 · 보유 수량 · 장착 파트너 · 강화 가능 표시만 또렷하게 남겼습니다. 강화할 수 있는 카드에는 금빛 「강화」 배지가 붙습니다.' },
-        { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 파트너, 오른쪽에는 강화 · 레벨업 · 파트너 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' }
+        { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 파트너, 오른쪽에는 강화 · 레벨업 · 파트너 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' },
+        { title: '✨ 모든 카드에 고유 돌파(강화) 효과', text: '103장 전 카드가 각자의 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과를 갖습니다. ★5 · SSS+ 는 +1강부터 +10강까지 매 단계마다 능력치와 스킬 수치가 오르고, +1 · +3 · +6 · +10 에서 그 카드만의 기믹이 열립니다. SSS 이하 등급은 매 단계 기본 성장에 +1 · +3 · +6 · +10 고유 효과가 더해집니다. 표시만 되는 게 아니라 배틀 · 파티 · 친구 대전의 실제 능력치와 고유 스킬 피해 · 회복 · 보호막 · 지속 피해 · 기 회복 · 방어 관통에 그대로 반영됩니다.' },
+        { title: '🧭 강화하면 뭐가 강해지는지 바로 보입니다', text: '강화 탭 맨 위에 총 보유 · 원본 1장 보호 · 강화용 중복 · +10까지 남은 장수를 정리했고, 버튼 바로 위에 「다음 +N강 달성 시」 카드로 능력치 상승분 · 스킬 계수 변화 · 이번 단계에서 열리는 돌파 효과를 적어 두었습니다. 그 아래로 +1~+10 돌파 로드맵이 활성 · 다음 목표 · 잠금으로 구분되어 나옵니다. 강화가 끝나면 방금 열린 효과가 알약 안내로 뜹니다.' },
+        { title: '⚖️ 픽뚫 SSS+ 는 확실히 아래로', text: '픽뚫 SSS+ 의 기본 체급을 한정 · 상시 SSS+ 의 75% 로 맞추고, 돌파 상승폭도 72% 로 절제했습니다. 같은 카드 · 같은 강화 +10 에서 픽업 SSS+ 가 HP · 공격 · 방어 모두 75% 우위, 고유 스킬 피해도 84% 수준으로 벌어집니다 — 픽업을 뽑는 의미가 남습니다.' },
+        { title: '📊 육성 탭마다 알찬 정보', text: '레벨업 탭에는 Lv.20 · 40 · 60 도달 시 예상 능력치와 필요한 경험치 · 물약 개수를 표로, 파트너 탭에는 보유 · 미보유 전체 파트너와 전용 제한 · 획득처를, 분해 탭에는 장당 단가와 분해 후 은하옥 변화 · 강화와 분해 중 무엇을 고를지 안내를 채웠습니다.' }
       ]
     },
     {

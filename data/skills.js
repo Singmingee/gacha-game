@@ -318,6 +318,9 @@
     if (ex.drain) fx.healFromDmg = Math.max(fx.healFromDmg, ex.drain);
     if (ex.sp) fx.spGain += Math.round(ex.sp * scale);
 
+    /* ✨ 돌파(강화) 고유 효과 — 카드마다 다른 돌파 효과를 스킬 수치에 반영 */
+    try { if (global.GachaBT) global.GachaBT.applyFx(card, e, fx); } catch (err) {}
+
     /* ── 사람이 읽는 설명 ── */
     var lines = [];
     if (fx.dmgPct) {
