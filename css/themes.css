@@ -1,0 +1,240 @@
+/* =============================================================================
+ *  css/themes.css  ·  🎨 꾸미기 상점 — 배경 테마 10종 (v204)
+ * -----------------------------------------------------------------------------
+ *  html[data-theme="<id>"] 로 켜집니다 (js/deco.js applyAll).
+ *  · 테마마다 배경 그라데이션 · 오브 · 패널 · 강조색(accent) 이 바뀝니다.
+ *  · 텍스트/버튼 대비는 유지 — 강조 버튼은 흰 글씨가 읽히는 채도로 맞췄습니다.
+ * ========================================================================== */
+
+/* ── 1. 네뷸라 나이트 (기본) ─────────────────────────────────────────── */
+html[data-theme="nebula"] {
+  --t-bg0: #06070f; --t-bg1: #171a3a; --t-bg2: #2a1230; --t-bg3: #05060d;
+  --t-o1: rgba(139, 125, 255, .5); --t-o2: rgba(255, 111, 181, .38); --t-o3: rgba(92, 225, 185, .22);
+  --t-acc: #8b7dff; --t-acc2: #ff6fb5; --t-acc3: #5ce1b9;
+  --t-line: rgba(122, 142, 220, .16); --t-line2: rgba(158, 178, 255, .3);
+  --t-muted: #9aa3c7;
+  --t-top1: rgba(6, 7, 15, .97); --t-top2: rgba(6, 7, 15, .82);
+  --t-panel1: rgba(22, 26, 50, .98); --t-panel2: rgba(8, 10, 22, .99);
+  --t-hero1: rgba(20, 24, 48, .92); --t-hero2: rgba(10, 13, 28, .92);
+  --t-card1: rgba(22, 26, 52, .9); --t-card2: rgba(12, 15, 31, .92);
+}
+
+/* ── 2. 오로라 프리즘 ────────────────────────────────────────────────── */
+html[data-theme="aurora"] {
+  --t-bg0: #050a14; --t-bg1: #0d2f3a; --t-bg2: #1a1a4d; --t-bg3: #04060e;
+  --t-o1: rgba(62, 240, 192, .42); --t-o2: rgba(90, 168, 255, .4); --t-o3: rgba(160, 107, 255, .32);
+  --t-acc: #16b8a6; --t-acc2: #5b74ff; --t-acc3: #3ef0c0;
+  --t-line: rgba(110, 220, 220, .17); --t-line2: rgba(130, 235, 220, .34);
+  --t-muted: #93aec7;
+  --t-top1: rgba(5, 10, 20, .97); --t-top2: rgba(5, 10, 20, .82);
+  --t-panel1: rgba(14, 38, 48, .98); --t-panel2: rgba(6, 12, 24, .99);
+  --t-hero1: rgba(12, 42, 50, .92); --t-hero2: rgba(7, 14, 26, .92);
+  --t-card1: rgba(14, 40, 50, .9); --t-card2: rgba(8, 16, 28, .92);
+}
+
+/* ── 3. 로즈 골드 벨벳 ───────────────────────────────────────────────── */
+html[data-theme="rosegold"] {
+  --t-bg0: #0e0509; --t-bg1: #3a1426; --t-bg2: #2a1220; --t-bg3: #080307;
+  --t-o1: rgba(255, 154, 168, .36); --t-o2: rgba(255, 211, 165, .26); --t-o3: rgba(176, 48, 96, .32);
+  --t-acc: #c96a80; --t-acc2: #d99a67; --t-acc3: #ffbfd0;
+  --t-line: rgba(230, 150, 170, .17); --t-line2: rgba(245, 190, 150, .34);
+  --t-muted: #c7a3ad;
+  --t-top1: rgba(14, 5, 9, .97); --t-top2: rgba(14, 5, 9, .82);
+  --t-panel1: rgba(48, 18, 30, .98); --t-panel2: rgba(14, 6, 10, .99);
+  --t-hero1: rgba(52, 20, 32, .92); --t-hero2: rgba(16, 7, 12, .92);
+  --t-card1: rgba(50, 20, 34, .9); --t-card2: rgba(16, 8, 13, .92);
+}
+
+/* ── 4. 사이버 네온 시티 ─────────────────────────────────────────────── */
+html[data-theme="cyber"] {
+  --t-bg0: #07030f; --t-bg1: #2a0b4a; --t-bg2: #0a2a4a; --t-bg3: #04020a;
+  --t-o1: rgba(255, 61, 240, .4); --t-o2: rgba(37, 232, 255, .32); --t-o3: rgba(125, 91, 255, .34);
+  --t-acc: #a34bff; --t-acc2: #e02bd0; --t-acc3: #25e8ff;
+  --t-line: rgba(200, 90, 255, .19); --t-line2: rgba(60, 230, 255, .36);
+  --t-muted: #9aa6d8;
+  --t-top1: rgba(7, 3, 15, .97); --t-top2: rgba(7, 3, 15, .82);
+  --t-panel1: rgba(28, 10, 48, .98); --t-panel2: rgba(7, 4, 16, .99);
+  --t-hero1: rgba(28, 12, 52, .92); --t-hero2: rgba(8, 5, 18, .92);
+  --t-card1: rgba(26, 12, 50, .9); --t-card2: rgba(9, 6, 20, .92);
+}
+
+/* ── 5. 딥 오션 어비스 ───────────────────────────────────────────────── */
+html[data-theme="abyss"] {
+  --t-bg0: #020814; --t-bg1: #0a2a52; --t-bg2: #062038; --t-bg3: #01050c;
+  --t-o1: rgba(42, 125, 255, .42); --t-o2: rgba(34, 211, 238, .3); --t-o3: rgba(20, 74, 138, .36);
+  --t-acc: #2a7dff; --t-acc2: #18a7c4; --t-acc3: #22d3ee;
+  --t-line: rgba(80, 150, 240, .18); --t-line2: rgba(90, 210, 250, .34);
+  --t-muted: #8ea8c9;
+  --t-top1: rgba(2, 8, 20, .97); --t-top2: rgba(2, 8, 20, .82);
+  --t-panel1: rgba(8, 30, 58, .98); --t-panel2: rgba(3, 9, 20, .99);
+  --t-hero1: rgba(8, 32, 60, .92); --t-hero2: rgba(3, 10, 22, .92);
+  --t-card1: rgba(8, 30, 60, .9); --t-card2: rgba(4, 11, 24, .92);
+}
+
+/* ── 6. 선셋 앰버 ────────────────────────────────────────────────────── */
+html[data-theme="sunset"] {
+  --t-bg0: #120609; --t-bg1: #4a1e2a; --t-bg2: #2a1a4a; --t-bg3: #0a0408;
+  --t-o1: rgba(255, 157, 77, .38); --t-o2: rgba(255, 93, 115, .28); --t-o3: rgba(123, 63, 160, .32);
+  --t-acc: #e8823a; --t-acc2: #e04a60; --t-acc3: #ffb347;
+  --t-line: rgba(240, 150, 120, .17); --t-line2: rgba(255, 180, 130, .34);
+  --t-muted: #cba7a0;
+  --t-top1: rgba(18, 6, 9, .97); --t-top2: rgba(18, 6, 9, .82);
+  --t-panel1: rgba(52, 24, 32, .98); --t-panel2: rgba(16, 7, 12, .99);
+  --t-hero1: rgba(54, 24, 32, .92); --t-hero2: rgba(18, 8, 13, .92);
+  --t-card1: rgba(52, 24, 34, .9); --t-card2: rgba(18, 9, 15, .92);
+}
+
+/* ── 7. 크리스탈 프로스트 ────────────────────────────────────────────── */
+html[data-theme="frost"] {
+  --t-bg0: #060b16; --t-bg1: #16345a; --t-bg2: #223a6a; --t-bg3: #04070f;
+  --t-o1: rgba(168, 236, 255, .3); --t-o2: rgba(214, 240, 255, .22); --t-o3: rgba(122, 168, 255, .32);
+  --t-acc: #4a88d8; --t-acc2: #5cb0d8; --t-acc3: #a8ecff;
+  --t-line: rgba(160, 220, 255, .2); --t-line2: rgba(190, 235, 255, .36);
+  --t-muted: #9db4cf;
+  --t-top1: rgba(6, 11, 22, .97); --t-top2: rgba(6, 11, 22, .82);
+  --t-panel1: rgba(18, 42, 72, .98); --t-panel2: rgba(7, 12, 24, .99);
+  --t-hero1: rgba(18, 44, 76, .92); --t-hero2: rgba(8, 14, 28, .92);
+  --t-card1: rgba(18, 44, 78, .9); --t-card2: rgba(10, 17, 32, .92);
+}
+
+/* ── 8. 체리 블라썸 미드나잇 ─────────────────────────────────────────── */
+html[data-theme="blossom"] {
+  --t-bg0: #0c0412; --t-bg1: #3a1440; --t-bg2: #2a1038; --t-bg3: #07020c;
+  --t-o1: rgba(255, 158, 203, .38); --t-o2: rgba(255, 194, 224, .24); --t-o3: rgba(139, 91, 255, .34);
+  --t-acc: #e06bb0; --t-acc2: #9b6bff; --t-acc3: #ff9ecb;
+  --t-line: rgba(240, 150, 210, .18); --t-line2: rgba(255, 190, 230, .34);
+  --t-muted: #c5a6cf;
+  --t-top1: rgba(12, 4, 18, .97); --t-top2: rgba(12, 4, 18, .82);
+  --t-panel1: rgba(46, 18, 56, .98); --t-panel2: rgba(13, 5, 20, .99);
+  --t-hero1: rgba(48, 18, 58, .92); --t-hero2: rgba(14, 6, 22, .92);
+  --t-card1: rgba(46, 19, 58, .9); --t-card2: rgba(15, 7, 24, .92);
+}
+
+/* ── 9. 에메랄드 포레스트 ────────────────────────────────────────────── */
+html[data-theme="emerald"] {
+  --t-bg0: #040d09; --t-bg1: #0f3a2a; --t-bg2: #123a22; --t-bg3: #020806;
+  --t-o1: rgba(67, 224, 138, .34); --t-o2: rgba(200, 245, 122, .24); --t-o3: rgba(31, 122, 92, .34);
+  --t-acc: #1f9e63; --t-acc2: #6aa83e; --t-acc3: #43e08a;
+  --t-line: rgba(100, 220, 150, .17); --t-line2: rgba(140, 235, 170, .34);
+  --t-muted: #93bca6;
+  --t-top1: rgba(4, 13, 9, .97); --t-top2: rgba(4, 13, 9, .82);
+  --t-panel1: rgba(14, 50, 36, .98); --t-panel2: rgba(5, 14, 10, .99);
+  --t-hero1: rgba(14, 52, 38, .92); --t-hero2: rgba(6, 16, 11, .92);
+  --t-card1: rgba(14, 52, 38, .9); --t-card2: rgba(7, 18, 13, .92);
+}
+
+/* ── 10. 이클립스 골드 ───────────────────────────────────────────────── */
+html[data-theme="eclipse"] {
+  --t-bg0: #070604; --t-bg1: #2a2314; --t-bg2: #1a1408; --t-bg3: #040302;
+  --t-o1: rgba(255, 209, 102, .32); --t-o2: rgba(255, 179, 71, .24); --t-o3: rgba(255, 122, 69, .28);
+  --t-acc: #c98a22; --t-acc2: #b05a1c; --t-acc3: #ffd166;
+  --t-line: rgba(230, 190, 110, .18); --t-line2: rgba(255, 215, 130, .36);
+  --t-muted: #c0b08f;
+  --t-top1: rgba(7, 6, 4, .97); --t-top2: rgba(7, 6, 4, .82);
+  --t-panel1: rgba(38, 30, 16, .98); --t-panel2: rgba(10, 8, 4, .99);
+  --t-hero1: rgba(40, 32, 16, .92); --t-hero2: rgba(11, 9, 5, .92);
+  --t-card1: rgba(40, 32, 17, .9); --t-card2: rgba(12, 10, 6, .92);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  공통 적용 — html[data-theme] 이 있으면 테마 토큰으로 표면을 덮어씁니다.
+ * ===================================================================== */
+html[data-theme] {
+  --accent: var(--t-acc);
+  --accent-2: var(--t-acc2);
+  --line: var(--t-line);
+  --line-2: var(--t-line2);
+  --muted: var(--t-muted);
+  color-scheme: dark;
+  background-color: var(--t-bg0);
+}
+
+html[data-theme] body {
+  background:
+    radial-gradient(1200px 700px at 15% -10%, var(--t-bg1) 0%, transparent 60%),
+    radial-gradient(900px 600px at 95% 0%, var(--t-bg2) 0%, transparent 55%),
+    radial-gradient(700px 520px at 50% 110%, color-mix(in srgb, var(--t-o3) 55%, transparent) 0%, transparent 62%),
+    linear-gradient(180deg, var(--t-bg0) 20%, var(--t-bg3) 100%);
+  background-attachment: fixed;
+}
+
+html[data-theme] .bg-deco .orb-1 { background: radial-gradient(circle, var(--t-o1), transparent 65%); }
+html[data-theme] .bg-deco .orb-2 { background: radial-gradient(circle, var(--t-o2), transparent 65%); }
+html[data-theme] .bg-deco .orb-3 { background: radial-gradient(circle, var(--t-o3), transparent 65%); }
+html[data-theme] .grid-lines {
+  background-image: linear-gradient(var(--t-line) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--t-line) 1px, transparent 1px);
+}
+
+html[data-theme] .topbar {
+  background: linear-gradient(180deg, var(--t-top1), var(--t-top2) 70%, transparent);
+}
+html[data-theme] .brand-mark {
+  background: conic-gradient(from 210deg, var(--t-acc2), var(--t-acc3), var(--t-acc), var(--t-acc2));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--t-acc3) 45%, transparent), inset 0 0 12px rgba(255, 255, 255, .45);
+}
+
+/* 모달 · 홈 · 도약 화면 표면 */
+html[data-theme] .modal {
+  background: linear-gradient(160deg, var(--t-panel1), var(--t-panel2));
+  border-color: var(--t-line2);
+}
+html[data-theme] .home-hero {
+  background:
+    radial-gradient(600px 260px at 8% -40%, var(--t-o1), transparent 65%),
+    radial-gradient(520px 240px at 100% 0%, var(--t-o2), transparent 60%),
+    linear-gradient(180deg, var(--t-hero1), var(--t-hero2));
+  border-color: var(--t-line2);
+}
+html[data-theme] .home-card {
+  background: linear-gradient(180deg, var(--t-card1), var(--t-card2));
+  border-color: var(--t-line);
+}
+html[data-theme] .home-card.warp {
+  border-color: color-mix(in srgb, var(--t-acc3) 32%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--t-bg2) 68%, var(--t-card1)), var(--t-card2));
+}
+html[data-theme] .home-card.adventure {
+  border-color: color-mix(in srgb, var(--t-acc) 32%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--t-bg1) 70%, var(--t-card1)), var(--t-card2));
+}
+html[data-theme] .home-card.rank {
+  border-color: color-mix(in srgb, var(--t-acc3) 34%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--t-bg1) 62%, var(--t-card1)), var(--t-card2));
+}
+html[data-theme] .home-card.earn {
+  border-color: color-mix(in srgb, var(--t-acc3) 26%, transparent);
+}
+html[data-theme] .hero {
+  border-color: var(--t-line2);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--t-acc2) 18%, transparent), transparent 45%),
+    radial-gradient(100% 120% at 100% 100%, color-mix(in srgb, var(--t-acc) 24%, transparent), transparent 55%),
+    linear-gradient(150deg, var(--t-panel1), var(--t-panel2));
+}
+html[data-theme] .hero-glow { background: radial-gradient(circle, color-mix(in srgb, var(--t-acc2) 26%, transparent), transparent 68%); }
+html[data-theme] .lower-main,
+html[data-theme] .lower-side {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--t-panel1) 88%, transparent), color-mix(in srgb, var(--t-panel2) 92%, transparent));
+  border-color: var(--t-line);
+}
+html[data-theme] .title-screen {
+  background:
+    radial-gradient(90% 70% at 50% 6%, color-mix(in srgb, var(--t-acc3) 26%, transparent), transparent 58%),
+    radial-gradient(70% 55% at 86% 22%, color-mix(in srgb, var(--t-acc2) 16%, transparent), transparent 62%),
+    radial-gradient(78% 62% at 10% 96%, color-mix(in srgb, var(--t-acc) 24%, transparent), transparent 60%),
+    radial-gradient(64% 58% at 96% 84%, color-mix(in srgb, var(--t-acc) 24%, transparent), transparent 58%),
+    linear-gradient(180deg, var(--t-bg3) 0%, var(--t-bg1) 44%, var(--t-bg0) 100%);
+}
+html[data-theme] .solid-btn {
+  background: linear-gradient(135deg, var(--t-acc2), var(--t-acc));
+  border-color: color-mix(in srgb, var(--t-acc2) 55%, #fff);
+  box-shadow: 0 10px 26px -12px color-mix(in srgb, var(--t-acc2) 85%, transparent);
+}
+html[data-theme] .presence-badge {
+  border-color: color-mix(in srgb, var(--t-acc3) 34%, transparent);
+}
+html[data-theme] .banner-tab.is-on {
+  border-color: color-mix(in srgb, var(--t-acc3) 55%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--t-acc2) 20%, transparent), color-mix(in srgb, var(--t-acc) 16%, transparent));
+}

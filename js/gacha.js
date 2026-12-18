@@ -377,7 +377,9 @@
       /* 👤 내 프로필 — 유저가 직접 편집하는 닉네임 · 아바타 · 한줄 소개
        *   · avatar: { type: 'initial' | 'card', cardId, color } (initial → 이니셜 + 색)
        *   · 서버 /gacha/profiles/{id} 로도 동기화되어 친구 목록 · 자랑 피드에 반영됩니다 */
-      profile: { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 },
+      profile: { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0, theme: '', nickGrad: '', cardAura: '' },
+      /* 🎨 v204 꾸미기 상점 — 구매한 테마 · 닉네임 그라데이션 · 카드 오로라 보관 { 'theme:aurora': ts } */
+      unlockedDecos: {},
       /* 🖼️ 프로필 사진 — 보유 카드 id ('' = 기본 글자 아이콘) · profile.avatar.cardId 와 자동 동기화 */
       avatarCardId: '',
       /* 🔁 유저가 복각 배너에서 고른 복각 대상 카드 id (복각 캐릭터 1~3명 중 선택) */
@@ -577,6 +579,11 @@
       pf.avatar.type = 'initial'; pf.avatar.cardId = '';
     }
     if (typeof pf.updatedAt !== 'number' || !isFinite(pf.updatedAt) || pf.updatedAt < 0) pf.updatedAt = 0;
+    /* 🎨 v204 꾸미기 — 장착값 검증 */
+    if (typeof pf.theme !== 'string') pf.theme = '';
+    if (typeof pf.nickGrad !== 'string') pf.nickGrad = '';
+    if (typeof pf.cardAura !== 'string') pf.cardAura = '';
+    if (!state.unlockedDecos || typeof state.unlockedDecos !== 'object' || Array.isArray(state.unlockedDecos)) state.unlockedDecos = {};
     if (!state.deals || typeof state.deals !== 'object' || Array.isArray(state.deals)) state.deals = { day: '', bought: {} };
     if (typeof state.deals.day !== 'string') state.deals.day = '';
     if (!state.deals.bought || typeof state.deals.bought !== 'object' || Array.isArray(state.deals.bought)) state.deals.bought = {};

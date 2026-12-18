@@ -66,6 +66,19 @@
     } catch (e) {}
     return '';
   }
+  /** 🎨 v204 내 닉네임 그라데이션 id (꾸미기 상점에서 장착) */
+  function myGrad() {
+    try {
+      var s = st();
+      return String((s && s.profile && s.profile.nickGrad) || '');
+    } catch (e) { return ''; }
+  }
+  function gradCls(g) {
+    try {
+      if (g && global.NebulaDeco && global.NebulaDeco.gradClass) return global.NebulaDeco.gradClass(g);
+    } catch (e) {}
+    return '';
+  }
 
   function parseMap(map) {
     var out = [];
@@ -77,7 +90,7 @@
       if (!text) return;
       out.push({
         key: k, uid: String(m.uid || ''), nick: String(m.nick || '플레이어').slice(0, 24),
-        title: String(m.title || '').slice(0, 30), text: text, at: Math.max(0, Number(m.at) || 0)
+        title: String(m.title || '').slice(0, 30), grad: String(m.grad || '').slice(0, 24), text: text, at: Math.max(0, Number(m.at) || 0)
       });
     });
     out.sort(function (a, b) { return (a.at - b.at) || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0)); });
@@ -141,7 +154,7 @@
       return false;
     }
     lastSentAt = Date.now();
-    var rec = { uid: u.id, nick: myNick(), title: myTitleName(), text: text, at: lastSentAt };
+    var rec = { uid: u.id, nick: myNick(), title: myTitleName(), grad: myGrad(), text: text, at: lastSentAt };
     draft = '';
     var optInput = document.getElementById('chInput');
     if (optInput) optInput.value = '';
@@ -150,7 +163,7 @@
     f.post(PATH, rec).then(function (res) {
       var key = (res && res.name) ? res.name : ('l' + Date.now());
       /* 낙관적 반영 — 서버 응답을 기다리지 않고 목록에 바로 표시 */
-      cache.push({ key: key, uid: rec.uid, nick: rec.nick, title: rec.title, text: rec.text, at: rec.at });
+      cache.push({ key: key, uid: rec.uid, nick: rec.nick, title: rec.title, grad: rec.grad, text: rec.text, at: rec.at });
       cache.sort(function (a, b) { return (a.at - b.at) || (a.key < b.key ? -1 : 1); });
       refreshPreview();
       if (modalIsOpen()) { renderList(); }
@@ -181,10 +194,11 @@
     var mine = myId && m.uid === myId;
     var initial = String(m.nick || '?').slice(0, 1);
     var isEmoteOnly = EMOTES.some(function (x) { return m.text === (x.e + ' ' + x.label) || m.text === x.e; });
+    var gc = gradCls(m.grad);
     return '<li class="ch-msg' + (mine ? ' is-me' : '') + (isEmoteOnly ? ' is-emote' : '') + '" data-ch-uid="' + esc(m.uid) + '">' +
       '<span class="ch-av" aria-hidden="true">' + esc(initial) + '</span>' +
       '<span class="ch-bubble">' +
-        '<span class="ch-meta"><b class="ch-nick">' + esc(m.nick) + '</b>' + (m.title ? '<em class="ch-title">' + esc(m.title) + '</em>' : '') + (mine ? '<em class="ch-me">나</em>' : '') + '<time class="ch-time">' + hhmm(m.at) + '</time></span>' +
+        '<span class="ch-meta"><b class="ch-nick' + (gc ? ' ' + gc : '') + '">' + esc(m.nick) + '</b>' + (m.title ? '<em class="ch-title">' + esc(m.title) + '</em>' : '') + (mine ? '<em class="ch-me">나</em>' : '') + '<time class="ch-time">' + hhmm(m.at) + '</time></span>' +
         '<span class="ch-text">' + esc(m.text) + '</span>' +
       '</span>' +
     '</li>';
@@ -301,7 +315,8 @@
         var last = cache[cache.length - 1];
         var t = String(last.text || '');
         if (t.length > 26) t = t.slice(0, 26) + '…';
-        sub.innerHTML = '<b>' + esc(last.nick) + '</b> : ' + esc(t) + ' <span class="ch-sub-n">· ' + cache.length + '건</span>';
+        var gcl = gradCls(last.grad);
+        sub.innerHTML = '<b' + (gcl ? ' class="' + gcl + '"' : '') + '>' + esc(last.nick) + '</b> : ' + esc(t) + ' <span class="ch-sub-n">· ' + cache.length + '건</span>';
       }
     }
     var card = document.getElementById('homeChat');
@@ -337,7 +352,7 @@
       count: cache.length, maxKeep: MAX_KEEP, maxLen: MAX_LEN, cooldownMs: COOLDOWN_MS,
       cooldownLeft: cooldownLeft(), lastSentAt: lastSentAt, draft: draft, modalOpen: modalIsOpen(),
       emotes: EMOTES.map(function (x) { return x.e + ' ' + x.label; }),
-      messages: cache.map(function (m) { return { key: m.key, uid: m.uid, nick: m.nick, title: m.title, text: m.text, at: m.at }; })
+      messages: cache.map(function (m) { return { key: m.key, uid: m.uid, nick: m.nick, title: m.title, grad: m.grad, text: m.text, at: m.at }; })
     };
   }
 

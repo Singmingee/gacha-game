@@ -34,6 +34,9 @@
   var MAX_MULT = 5.0;          // 1회 최대 배당 ×5
   var DECAY = 0.65;            // 연승마다 초과 배당 ×0.65 (잭팟 격리)
   var SUSPENSE_MS = 650;       // 서스펜스 카드 떨림 0.65초
+  /* ⚖️ v204 밸런스 — 하루 도전 제한 + 번개 에너지 소모 (돈이 너무 빨리 모이는 문제 방지) */
+  var DAILY_LIMIT = 10;        // 하루 최대 10판 (KST 자정 초기화)
+  var ENERGY_COST = 10;        // 판당 ⚡ 번개 에너지 10 소모
 
   var root = null, panelEl = null, bridge = null;
   var anim = null;             // { out, card, stage:'suspense'|'reveal' }
@@ -138,6 +141,12 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  state.highlow — 기록 · 진행 중인 판 (즉시 저장으로 새로고침 리세마라 차단)
    * ==================================================================== */
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  /** KST 날짜 키 (YYYY-MM-DD) — 하루 도전 횟수 초기화 기준 */
+  function kstDay(ts) {
+    var d = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate());
+  }
   function hlState(create) {
     var st = ST();
     if (!st) return null;
@@ -145,13 +154,19 @@
       if (!create) return null;
       st.highlow = {
         bestStreak: 0, bestWin: 0, plays: 0, wins: 0, losses: 0, pushes: 0, jackpots: 0,
-        bet: 10, active: null, last: null
+        bet: 10, active: null, last: null,
+        day: '', dailyCount: 0
       };
     }
     var h = st.highlow;
     ['bestStreak', 'bestWin', 'plays', 'wins', 'losses', 'pushes', 'jackpots'].forEach(function (k) {
       h[k] = Math.max(0, Math.floor(Number(h[k]) || 0));
     });
+    /* 📅 v204 하루 도전 횟수 — KST 날짜가 바뀌면 자동으로 0 으로 초기화 */
+    if (typeof h.day !== 'string') h.day = '';
+    h.dailyCount = Math.max(0, Math.floor(Number(h.dailyCount) || 0));
+    var today = kstDay();
+    if (h.day !== today) { h.day = today; h.dailyCount = 0; }
     if (PRESETS.indexOf(Number(h.bet)) < 0) h.bet = 10;
     if (h.active && (typeof h.active !== 'object' || !h.active.baseId)) h.active = null;
     if (h.active) {
@@ -213,15 +228,39 @@
     if (busy) return false;
     var h = hlState(true);
     if (h.active) { toast('진행 중인 판이 있어요 — 먼저 판을 마무리해 주세요.', 'warn'); return false; }
+    /* 📅 v204 하루 최대 10판 — KST 자정에 초기화 */
+    if ((h.dailyCount || 0) >= DAILY_LIMIT) {
+      toast('오늘의 하이로우 도전을 모두 사용했어요 (' + DAILY_LIMIT + '/' + DAILY_LIMIT + '판) — 내일 자정에 초기화돼요.', 'warn');
+      return false;
+    }
     bet = Math.floor(Number(bet) || 0);
     if (PRESETS.indexOf(bet) < 0) { toast('베팅 금액은 10 · 20 · 50 · 100 은하옥 중에서 골라 주세요.', 'warn'); return false; }
     if (gemsOf(st) < bet) { toast('은하옥이 부족해요 — 도전하려면 ' + bet + ' 은하옥이 필요해요.', 'warn'); return false; }
+    /* ⚡ v204 번개 에너지 10 소모 — 관리자 무한 번개(isOwner)면 소모 없이 통과 */
+    var b = BR();
+    var infused = false;
+    try { infused = !!(b && b.staminaInfinite && b.staminaInfinite()); } catch (e) { infused = false; }
+    if (!infused) {
+      var haveE = 0;
+      try { haveE = b && b.stamina ? Math.floor(Number(b.stamina()) || 0) : 0; } catch (e) { haveE = 0; }
+      if (haveE < ENERGY_COST) {
+        toast('⚡ 번개 에너지가 부족해요 — 하이로우 도전에는 ' + ENERGY_COST + '개가 필요해요 (보유 ' + haveE + ' · 10분마다 +1 자동 충전)', 'warn');
+        return false;
+      }
+    }
     var dist = distribution();
     var base = drawBaseCard(dist);
     if (!base) { toast('카드 풀을 불러오지 못했어요.', 'warn'); return false; }
-    /* ⚡ 도전 시작 즉시 판돈 차감 + 서버 저장 (새로고침 리세마라 차단) */
+    if (!infused) {
+      var paid = true;
+      try { paid = b && b.spendStamina ? b.spendStamina(ENERGY_COST) : true; } catch (e) { paid = false; }
+      if (paid === false) return false;
+    }
+    /* ⚡ 도전 시작 즉시 판돈 차감 · 도전 횟수 +1 + 서버 저장 (새로고침 리세마라 차단) */
     st.gems = gemsOf(st) - bet;
     h.plays = (h.plays || 0) + 1;
+    h.dailyCount = Math.min(DAILY_LIMIT, (h.dailyCount || 0) + 1);
+    h.day = kstDay();
     /* 🎯 v203 오늘의 현상금 — 하이로우 도전 · 은하옥 사용 */
     try { if (global.NebulaBounty) { global.NebulaBounty.bump('highlow', 1); global.NebulaBounty.bump('spend', bet); } } catch (e) {}
     h.bet = bet;
@@ -530,13 +569,33 @@
         return '<button class="hl-bet' + (sel === v ? ' is-on' : '') + '" type="button" data-hl="bet:' + v + '" data-bet="' + v + '" aria-pressed="' + (sel === v) + '">' +
           '<span>' + fmt(v) + '</span><i>은하옥</i>' + (i === PRESETS.length - 1 ? '<em>최대</em>' : '') + '</button>';
       }).join('');
-      var can = gemsOf(st) >= sel;
+      /* ⚖️ v204 — 오늘 남은 도전 N/10판 · ⚡ -10 표시 · 소진 시 잠금 */
+      var dailyCount = Math.max(0, Math.floor(Number(h && h.dailyCount) || 0));
+      var dailyLeft = Math.max(0, DAILY_LIMIT - dailyCount);
+      var dailyDone = dailyLeft <= 0;
+      var infused = false, haveE = 0;
+      var bb = BR();
+      try { infused = !!(bb && bb.staminaInfinite && bb.staminaInfinite()); } catch (e) { infused = false; }
+      try { haveE = (bb && bb.stamina) ? Math.floor(Number(bb.stamina()) || 0) : 0; } catch (e) { haveE = 0; }
+      var canGems = gemsOf(st) >= sel;
+      var canEnergy = infused || haveE >= ENERGY_COST;
+      var can = canGems && canEnergy && !dailyDone;
+      var startInner = dailyDone
+        ? (ico('clock') + ' 오늘 도전 완료 (내일 자정 초기화)')
+        : (ico('dice') + ' 도전 시작 — <b>' + fmt(sel) + ' 은하옥</b> · ⚡ -' + ENERGY_COST);
       return lastBannerHtml(h) +
+        '<div class="hl-daily' + (dailyDone ? ' is-done' : '') + '" data-hl="daily">' +
+          '<span class="hl-daily-txt">오늘 남은 도전 <b>' + dailyLeft + '/' + DAILY_LIMIT + '판</b></span>' +
+          '<span class="hl-daily-en">⚡ <b>-' + ENERGY_COST + '</b> 번개 에너지</span>' +
+          (infused ? '<span class="hl-daily-inf">∞ 무한 번개</span>' : '<span class="hl-daily-have">보유 ⚡ ' + fmt(haveE) + '</span>') +
+        '</div>' +
         '<div class="hl-bethead"><b>베팅 금액</b><span>보유 은하옥 <b>' + fmt(gemsOf(st)) + '</b> · 최대 상한 <b>1,600 은하옥</b> · 1회 최대 베팅 100</span></div>' +
         '<div class="hl-bets">' + betBtns + '</div>' +
-        '<button class="hl-start" type="button" data-hl="start"' + (can ? '' : ' disabled') + '>' +
-          ico('dice') + ' 도전 시작 — <b>' + fmt(sel) + ' 은하옥</b> 차감' + '</button>' +
-        '<p class="hl-note">' + ico('bolt') + ' 도전 시작을 누르면 판돈이 즉시 차감되고 서버에 저장돼요 (새로고침으로 되돌릴 수 없어요).</p>';
+        '<button class="hl-start" type="button" data-hl="start"' + (can ? '' : ' disabled') + '>' + startInner + '</button>' +
+        (dailyDone
+          ? '<p class="hl-note hl-done-note">' + ico('clock') + ' 오늘의 도전 ' + DAILY_LIMIT + '판을 모두 사용했어요 — <b>매일 자정(KST)</b>에 자동으로 다시 충전됩니다.</p>'
+          : '<p class="hl-note">' + ico('bolt') + ' 도전 시작을 누르면 판돈과 <b>⚡ 번개 에너지 ' + ENERGY_COST + '</b>이 즉시 차감되고 서버에 저장돼요 (새로고침으로 되돌릴 수 없어요).</p>' +
+            (!canEnergy ? '<p class="hl-note hl-warn">⚡ 번개 에너지가 부족해요 — 도전에는 <b>' + ENERGY_COST + '개</b>가 필요해요 (보유 ' + fmt(haveE) + ' · 10분마다 +1 자동 충전)</p>' : ''));
     }
     var dist = distribution();
     var sides = sidesFor(a.baseRank, a.streak, dist);
@@ -611,6 +670,7 @@
     var remain = a && a.pot > 0 && (a.phase === 'continue' || (anim && anim.stage === 'reveal' && anim.out.win)) ? ('남은 배수 ×' + (CAP / a.pot).toFixed(2)) : ('최대 ×' + (CAP / (Number(h.bet) || PRESETS[0])).toFixed(1) + ' 까지');
     var trackNote = a ? ((a.streak || 0) + '연승 진행 중') : '최대 상한 1,600 은하옥';
     var wl = (h.wins || 0) + '승 ' + (h.losses || 0) + '패' + (h.pushes ? ' · PUSH ' + h.pushes : '');
+    var dailyLeftTop = Math.max(0, DAILY_LIMIT - Math.max(0, Math.floor(Number(h.dailyCount) || 0)));
 
     root.innerHTML =
       '<div class="hl-bg" aria-hidden="true"><i></i><i></i><i></i></div>' +
@@ -630,6 +690,7 @@
               '<span class="hl-chip cap" data-hl="cap">최대 상한 1,600 은하옥</span>' +
               '<span class="hl-chip remain" data-hl="remain">' + remain + '</span>' +
               '<span class="hl-chip state" data-hl="statetxt">' + trackNote + '</span>' +
+              '<span class="hl-chip daily" data-hl="dailychip">오늘 남은 도전 ' + dailyLeftTop + '/' + DAILY_LIMIT + '판 · ⚡ -' + ENERGY_COST + '</span>' +
             '</div>' +
           '</div>' +
           '<div class="hl-pips" data-hl="pips">' + pipsHtml(h, a) + '</div>' +
@@ -817,10 +878,11 @@
   global.NebulaHighLow = {
     mount: mount, teardown: teardown, isActive: isActive, summaryLine: summaryLine,
     rules: function () {
-      return { presets: PRESETS.slice(), minBet: MIN_BET, maxBet: MAX_BET, cap: CAP, maxStreak: MAX_STREAK, rtp: RTP, maxMult: MAX_MULT, decay: DECAY, suspenseMs: SUSPENSE_MS, grades: ORDER.slice() };
+      return { presets: PRESETS.slice(), minBet: MIN_BET, maxBet: MAX_BET, cap: CAP, maxStreak: MAX_STREAK, rtp: RTP, maxMult: MAX_MULT, decay: DECAY, suspenseMs: SUSPENSE_MS, grades: ORDER.slice(), dailyLimit: DAILY_LIMIT, energyCost: ENERGY_COST };
     },
     debug: {
       state: function () { var h = hlState(false); return h ? JSON.parse(JSON.stringify(h)) : null; },
+      daily: function () { var h = hlState(true); return { day: h.day, dailyCount: h.dailyCount, left: Math.max(0, DAILY_LIMIT - (h.dailyCount || 0)), limit: DAILY_LIMIT, energyCost: ENERGY_COST, kstDay: kstDay() }; },
       active: function () { var h = hlState(false); return h && h.active ? JSON.parse(JSON.stringify(h.active)) : null; },
       gems: function () { return gemsOf(ST()); },
       dist: function () { var d = distribution(); return { total: d.total, counts: d.counts, grades: ORDER.slice(), labels: ORDER.map(gl) }; },

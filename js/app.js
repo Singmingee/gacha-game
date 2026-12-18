@@ -4060,7 +4060,9 @@
     if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
+    if (window.GachaPvp && GachaPvp.stopSpectate) { try { GachaPvp.stopSpectate(); } catch (e) {} }
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
+    if (window.NebulaCurrencyWar && NebulaCurrencyWar.stopSpectate) { try { NebulaCurrencyWar.stopSpectate(); } catch (e) {} }
     if (window.NebulaHighLow && NebulaHighLow.isActive && NebulaHighLow.isActive()) NebulaHighLow.teardown();
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
@@ -7669,10 +7671,11 @@
       return '<div class="friend-row">' +
         '<button class="friend-item" data-friend="' + esc(f.id) + '" type="button">' +
           avatarHtml(f.id, f.rawNick) +
-          '<span class="friend-body"><b>' + esc(f.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(f.id, f.rawNick) : '') + '</b><i>@' + esc(f.id) + '</i></span>' +
+          '<span class="friend-body"><b>' + gradSpan(f.nick, nickGradOf(f.id)) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(f.id, f.rawNick) : '') + '</b><i>@' + esc(f.id) + '</i></span>' +
           '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
         '</button>' +
         (ncOn('coopAndGift') && window.NebulaNewContent ? window.NebulaNewContent.giftBtnHtml(f.id) : '') +
+        (presence.list && presence.list[f.id] ? onlineWatchBtnHtml(presence.list[f.id], f.nick) : '') +
         '<button class="friend-duel" data-duel="' + esc(f.id) + '" data-duel-nick="' + esc(f.nick || f.id) + '" type="button" title="@' + esc(f.id) + ' 님과 1:1 실시간 카드 대결">' + ico('sword') + ' 대결</button>' +
         '</div>';
     }).join('') : '<p class="empty-note">아직 친구가 없어요. 위에서 @아이디로 친구 요청을 보내 보세요!</p>';
@@ -7692,6 +7695,7 @@
       '<h3 class="sub-h">받은 친구 요청 <span class="cnt-pill">' + inc.length + '</span></h3>' +
       '<div class="req-list">' + incHtml + '</div>' +
       '<div id="friendInvites"></div>' +
+      '<div id="friendDuelHist"></div>' +
       (outg.length ? '<h3 class="sub-h">보낸 친구 요청 <span class="cnt-pill">' + outg.length + '</span></h3><div class="req-list">' + outgHtml + '</div>' : '') +
       '<h3 class="sub-h">내 친구 <span class="cnt-pill">' + friends.length + '명</span></h3>' +
       '<div class="friend-list">' + friendsHtml + '</div>';
@@ -7715,6 +7719,11 @@
     if (window.GachaPvp && GachaPvp.renderInvitesInto) {
       GachaPvp.renderInvitesInto($('#friendInvites', body), function () { refreshModal(); });
     }
+    /* 📜 v204 최근 1:1 대결 기록 + 🥊 바로 복수전 */
+    if (window.GachaPvp && GachaPvp.renderHistoryInto) {
+      GachaPvp.renderHistoryInto($('#friendDuelHist', body));
+    }
+    bindOnlineActs(body);
 
     var form = $('#addFriendForm', body);
     form.addEventListener('submit', function (ev) {
@@ -8059,7 +8068,7 @@
   }
   function openShop(tab) {
     if (!auth.user) { showGate(); return; }
-    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember' || tab === 'star' || tab === 'title') ? tab : 'ember';
+    shopTab = (tab === 'code' || tab === 'gem' || tab === 'ember' || tab === 'star' || tab === 'title' || tab === 'deco') ? tab : 'ember';
     openModal('shop', ico('shop') + ' 상점 교환 — 별빛 잔광 · 찬란한 별빛 · 은하옥 · 충전 코드', renderShop);
   }
   function renderShop(body) {
@@ -8068,7 +8077,11 @@
     /* 🏅 칭호·테두리 상점 — titlesFrames 가 켜진 경우(관리자 또는 전체 공개)에만 탭 자체가 보입니다 */
     var titleShop = ncOn('titlesFrames') && !!window.NebulaNewContent;
     if (!titleShop && shopTab === 'title') shopTab = 'ember';
-    var isE = shopTab === 'ember', isG = shopTab === 'gem', isS = shopTab === 'star', isT = shopTab === 'title';
+    /* 🎨 v204 꾸미기 상점 — 테마 10종 · 닉네임 그라데이션 · 카드 테두리 오로라 */
+    var decoShop = !!window.NebulaDeco;
+    if (!decoShop && shopTab === 'deco') shopTab = 'ember';
+    var isE = shopTab === 'ember', isG = shopTab === 'gem', isS = shopTab === 'star', isT = shopTab === 'title', isD = shopTab === 'deco';
+    var shopTabN = 4 + (titleShop ? 1 : 0) + (decoShop ? 1 : 0);
     body.innerHTML =
       '<div class="wal-box">' +
         '<div class="wal-sum">' +
@@ -8082,10 +8095,11 @@
           '<span class="ws-sep">·</span>' +
           '<span class="ws-i">' + '<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
         '</div>' +
-        '<div class="wal-tabs ' + (titleShop ? 'wal-tabs5' : 'wal-tabs4') + '" role="tablist" aria-label="상점 교환">' +
+        '<div class="wal-tabs wal-tabs' + shopTabN + '" role="tablist" aria-label="상점 교환">' +
           '<button class="wal-tab' + (isE ? ' is-on' : '') + '" role="tab" aria-selected="' + (isE ? 'true' : 'false') + '" data-shoptab="ember" type="button">' + ico('sparkle') + ' 별빛 상점</button>' +
           '<button class="wal-tab starlight' + (isS ? ' is-on' : '') + '" role="tab" aria-selected="' + (isS ? 'true' : 'false') + '" data-shoptab="star" type="button">' + STAR_ICON + ' 찬란한 별빛</button>' +
           (titleShop ? '<button class="wal-tab titles' + (isT ? ' is-on' : '') + '" role="tab" aria-selected="' + (isT ? 'true' : 'false') + '" data-shoptab="title" type="button">' + ico('medal') + ' 칭호 · 테두리</button>' : '') +
+          (decoShop ? '<button class="wal-tab deco' + (isD ? ' is-on' : '') + '" role="tab" aria-selected="' + (isD ? 'true' : 'false') + '" data-shoptab="deco" type="button">' + ico('sparkle') + ' 꾸미기</button>' : '') +
           '<button class="wal-tab' + (isG ? ' is-on' : '') + '" role="tab" aria-selected="' + (isG ? 'true' : 'false') + '" data-shoptab="gem" type="button">' + ico('ticket') + ' 은하옥 교환</button>' +
           '<button class="wal-tab' + (shopTab === 'code' ? ' is-on' : '') + '" role="tab" aria-selected="' + (shopTab === 'code' ? 'true' : 'false') + '" data-shoptab="code" type="button">' + ico('coupon') + ' 충전 코드</button>' +
         '</div>' +
@@ -8104,6 +8118,7 @@
     if (isE) renderEmberShop(pane);
     else if (isS) renderStarShop(pane);
     else if (isT) window.NebulaNewContent.renderTitleShop(pane, refreshModal);
+    else if (isD) window.NebulaDeco.renderShop(pane, refreshModal);
     else if (isG) renderExchange(pane);
     else renderRedeem(pane);
   }
@@ -11180,6 +11195,7 @@
     addItem: function (key, n) { return addItem(key, n); },
     /* ⚡ 번개 에너지 — 카드 배틀 진입 제한 · 표시 갱신 */
     renderHome: function () { if (curScreen === 'home') renderHome(); },
+    renderAccount: function () { renderAccount(); },
     stamina: function () { return staminaNum(); },
     staminaNum: function () { return staminaLabel(); },
     staminaMax: STAMINA_MAX,
@@ -11209,6 +11225,9 @@
     ncTitleBadge: ncTitleBadge,
     ncTitleBadgeRaw: ncTitleBadgeRaw,
     ncFrameOf: ncFrameOf,
+    publishProfile: publishProfile,
+    presenceBeat: presenceBeat,
+    nickGradOf: nickGradOf,
     ncAvatar: function (uid, fbk, cls) { var p = profileOf(uid, fbk); return avatarSpecHtml(profileNick(uid, fbk), (p && p.avatar) || null, cls, (p && p.frame) || ''); }
   };
   window.GachaBattleBridge = BattleBridge;
@@ -13449,6 +13468,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🎨 꾸미기 상점 테마 10종 · 🥊 복수전·관전 · 👥 접속자 친구 추가 · 🔓 거리 제한 해제",
+      items: [
+        { title: "🎨 꾸미기 상점 — 세련된 배경 테마 10종", text: "상점의 [🎨 꾸미기] 탭에서 성운 크레딧으로 배경 테마 10종(네뷸라 나이트 · 오로라 프리즘 · 로즈 골드 벨벳 · 사이버 네온 시티 · 딥 오션 어비스 · 선셋 앰버 · 크리스탈 프로스트 · 체리 블라썸 미드나잇 · 에메랄드 포레스트 · 이클립스 골드)을 구매해 [적용하기]로 장착할 수 있습니다. 배경 · 별빛 · 패널 · 강조색이 홈 · 도약 · 모달 전체에 바뀌고, 적용한 테마는 다시 접속해도 그대로 유지됩니다." },
+        { title: "✨ 닉네임 그라데이션 · 🃏 카드 테두리 오로라", text: "닉네임 그라데이션 6종(오로라 · 선셋 · 로즈 · 오션 · 골드 · 프리즘)과 카드 테두리 오로라 3종(오로라 오라 · 이클립스 골드 · 크림슨 로즈)도 꾸미기 상점에 추가됐습니다. 닉네임 그라데이션은 홈 · 리더보드 · 미니 채팅 · 접속자 목록에, 카드 오로라는 모든 카드 테두리에 반짝이며 나타납니다. 전권 체험 계정은 구매 없이 [적용하기]로 바로 사용할 수 있어요." },
+        { title: "🥊 1:1 대결 「바로 복수전」", text: "친구 1:1 대결에서 패배하면 결과 창에 [🥊 바로 복수전] 버튼이 나타나 상대에게 즉시 재대결 신청을 보냅니다. 상대에게는 복수전 신청 알림이 뜨고, 친구 창의 최근 1:1 대결 기록에서도 패배한 상대에게 [🥊 바로 복수전]을 걸 수 있습니다." },
+        { title: "👁️ 1:1 대결 · 화폐전쟁 친구 방 실시간 관전", text: "접속 중인 친구가 1:1 대결 중이거나 화폐전쟁 친구 방에 있으면 접속자 목록 · 친구 목록 · 친구 방 목록 옆에 [👁️ 관전] 버튼이 나타납니다. 1:1 대결은 양쪽 카드 · HP · 기 · 라운드 · 턴 · 최근 전투 기록을, 화폐전쟁 친구 방은 참가자들의 실시간 HP · 단계 · 레벨 · 연승 · 등급을 스코어보드로 1.5초마다 새로고침하며 구경합니다." },
+        { title: "👥 접속 중인 사람 바로 친구 추가", text: "상단 [• N명 접속 중]을 누르면 열리는 접속자 목록에서 유저마다 [+ 친구 추가] 버튼이 생겼습니다. 이미 친구면 [친구], 요청을 보냈으면 [요청됨], 나에게 요청이 와 있으면 [수락]으로 표시되고 나 자신에게는 버튼이 없습니다. 누르는 즉시 기존 친구 시스템으로 요청이 전송됩니다." },
+        { title: "🔓 화폐전쟁 친구 방 — 거리 제한 해제", text: "화폐전쟁 친구 방의 거리 제한과 위치 권한 요구가 완전히 사라졌습니다. 이제 어디서든 열린 공개 친구 방 목록을 바로 보고 [입장]하거나 6자리 방 코드로 들어갈 수 있고, 플레이 중인 방은 [👁️ 관전]으로 구경할 수 있습니다. 위치 권한을 허용하지 않아도 목록이 즉시 표시됩니다." },
+        { title: "🎲 성운 하이로우 — 하루 10판 제한 · ⚡ 번개 에너지 10 소모", text: "하이로우가 너무 빠르게 돈을 벌지 않도록 하루 최대 10판(KST 자정 자동 초기화)으로 제한되고, 판당 번개 에너지 10이 함께 차감됩니다. 도전 시작 버튼 위에 [오늘 남은 도전 N/10판]과 [⚡ -10]이 항상 표시되며, 10판을 다 쓰면 버튼이 [오늘 도전 완료 (내일 자정 초기화)]로 잠깁니다. 번개 에너지가 부족하면 안내와 함께 시작이 막히고, 무한 번개 계정은 번개만 무한으로 처리됩니다." },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🌀 화폐전쟁 변칙 룰 모드 · 🎯 매일 현상금 3종 · 💬 미니 채팅 라운지",
       items: [
         { title: "🌀 화폐전쟁 변칙 룰 모드 — 오리지널과 완전 분리", text: "화폐전쟁 전용 홈에서 [오리지널 모드]와 [🌀 변칙 룰 모드]를 나눠 고를 수 있습니다. 오리지널 모드는 기존 룰·티어 시스템을 100% 그대로 유지하고, 변칙 룰 모드는 매일 KST 자정에 바뀌는 룰 1종이 적용됩니다. 입장 전 오늘의 룰 카드로 효과를 크게 확인하고 시작해요." },
@@ -16051,7 +16083,8 @@
   function renderHome() {
     if (!auth.user) return;
     var nick = myNick() || auth.user.nick || auth.user.id;
-    var eNick = $('#hNick'); if (eNick) eNick.textContent = nick;
+    var eNick = $('#hNick'); if (eNick) { eNick.className = nickGradCls(auth.user.id); eNick.textContent = nick; }
+    if (window.NebulaDeco) window.NebulaDeco.applyAll();
     syncHomeMoney();
     updateStaminaUI();
     updatePickupUpBadge();
@@ -16439,6 +16472,22 @@
     var p = profileOf(uid, fallback);
     return (p && p.nick) || fallback || uid || '?';
   }
+  /** 🎨 v204 꾸미기 — 닉네임 그라데이션 id (내 프로필 / 공개 프로필) */
+  function nickGradOf(uid) {
+    try {
+      if (auth.user && uid === auth.user.id) return myProfile().nickGrad || '';
+      var p = PROFILES[uid];
+      return (p && (p.grad || p.nickGrad)) || '';
+    } catch (e) { return ''; }
+  }
+  function nickGradCls(uid) {
+    var g = nickGradOf(uid);
+    return (g && window.NebulaDeco) ? window.NebulaDeco.gradClass(g) : '';
+  }
+  function gradSpan(nick, gradId) {
+    var cls = (gradId && window.NebulaDeco) ? window.NebulaDeco.gradClass(gradId) : '';
+    return cls ? '<span class="' + cls + '">' + esc(nick) + '</span>' : esc(nick);
+  }
   /** 아바타 HTML — 아바타 설정값(닉네임 · {type,cardId,color})으로 그림 */
   function avatarSpecHtml(nick, av, extraCls, frameId) {
     nick = String(nick || '?');
@@ -16480,7 +16529,7 @@
     var nick = myNick();
     var avCard = (p.avatar && p.avatar.type === 'card' && p.avatar.cardId) ? p.avatar.cardId : '';
     state.avatarCardId = avCard;
-    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, avatarCardId: avCard, bio: p.bio || '', title: p.title || '', frame: p.frame || '', t: Date.now(), lb: lbSummary(state) };
+    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, avatarCardId: avCard, bio: p.bio || '', title: p.title || '', frame: p.frame || '', theme: p.theme || '', grad: p.nickGrad || '', aura: p.cardAura || '', t: Date.now(), lb: lbSummary(state) };
     PROFILES[auth.user.id] = rec;
     var jobs = [FB.put('/profiles/' + encodeURIComponent(auth.user.id), rec).catch(function () {})];
     /* 👤 /gacha/users/{id} 루트에도 닉네임 · avatarCardId 를 함께 동기화 (state 안에도 avatarCardId 저장됨) */
@@ -16851,6 +16900,7 @@
           bio: p.bio || '',
           title: p.title || '',
           frame: p.frame || '',
+          grad: (auth.user && uid === auth.user.id) ? (myProfile().nickGrad || '') : (p.grad || ''),
           lb: lb,
           best: best,
           cw: lbCwNorm(cwRaw),
@@ -16995,7 +17045,7 @@
       return '<button class="lb-row' + (isStatTab ? ' lb-row-stat lb-row-' + LB_TAB : '') + (r.me ? ' is-me' : '') + (isTop3 ? ' top' + r.rank : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
         '<span class="lb-rank' + (isTop3 ? ' top' : '') + '">' + lbCrown(r.rank) + '<b>' + fmt(r.rank) + '</b></span>' +
         avatarSpecHtml(r.nick, r.avatar, 'lb-av', r.frame) +
-        '<span class="lb-id"><b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + (r.me ? ' <i class="lb-me">나</i>' : '') + '</b><i>@' + esc(r.id) + '</i></span>' +
+        '<span class="lb-id"><b>' + gradSpan(r.nick, r.grad) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + (r.me ? ' <i class="lb-me">나</i>' : '') + '</b><i>@' + esc(r.id) + '</i></span>' +
         midHtml + rightHtml +
       '</button>';
     }).join('') : '<p class="empty-note">아직 표시할 유저가 없어요.</p>';
@@ -17052,7 +17102,7 @@
           }
           return '<button class="lb-pod' + (r.rank === 1 ? ' first' : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
             lbCrown(r.rank) + avatarSpecHtml(r.nick, r.avatar, 'pod-av', r.frame) +
-            '<b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + '</b><i>' + sub + '</i>' +
+            '<b>' + gradSpan(r.nick, r.grad) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + '</b><i>' + sub + '</i>' +
             '<span>' + val + '</span></button>';
         }).join('') + '</div>'
       : '';
@@ -17063,7 +17113,7 @@
           '<div class="lb-hero-me">' +
             '<span class="lb-hero-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', myProfile().frame || '') + '</span>' +
             '<div class="lb-hero-tx"><i>내 순위</i><b>' + (mine ? '#' + fmt(mine.rank) : '—') + ' <span>/ ' + fmt(totalAll) + '명</span></b>' +
-              '<small>' + esc(myNick()) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' · @' + esc(auth.user.id) + '</small></div>' +
+              '<small>' + gradSpan(myNick(), myProfile().nickGrad || '') + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' · @' + esc(auth.user.id) + '</small></div>' +
           '</div>' +
           '<div class="lb-hero-best">' + heroRight + '</div>' +
         '</div>' +
@@ -17404,9 +17454,18 @@
    *  🟢 실시간 접속자 수 — /gacha/presence 하트비트(20초) + 60초 이내만 활성
    * ==================================================================== */
   var presence = { beat: null, poll: null, list: {}, count: 0 };
+  /** 👁️ 지금 1:1 대결 / 화폐전쟁 친구 방에 있으면 접속자들이 관전할 수 있게 상태를 알립니다 */
+  function presenceAct() {
+    try { if (window.GachaPvp && window.GachaPvp.activity) { var a = window.GachaPvp.activity(); if (a) return a; } } catch (e) {}
+    try { if (window.NebulaCurrencyWar && window.NebulaCurrencyWar.activity) { var b = window.NebulaCurrencyWar.activity(); if (b) return b; } } catch (e) {}
+    return null;
+  }
   function presenceBeat() {
     if (!auth.user) return;
-    FB.put('/presence/' + encodeURIComponent(auth.user.id), { t: Date.now(), nick: myNick() || auth.user.id })
+    var rec = { t: Date.now(), nick: myNick() || auth.user.id };
+    var act = presenceAct();
+    if (act) rec.act = act;
+    FB.put('/presence/' + encodeURIComponent(auth.user.id), rec)
       .catch(function () {});
   }
   function presenceLeave() {
@@ -17425,7 +17484,7 @@
         var t = (r && typeof r === 'object') ? (Number(r.t) || 0) : (Number(r) || 0);
         if (!t || now - t > 65000) return;              // 활성 판정 65초 (하트비트 20초의 3배 이상)
         if (isTestUserId(id)) return;                   // 검증용 계정은 접속자 수에서 제외
-        list[id] = { id: id, nick: (r && r.nick) || id, t: t };
+        list[id] = { id: id, nick: (r && r.nick) || id, t: t, act: (r && typeof r === 'object' && r.act && typeof r.act === 'object') ? r.act : null };
       });
       if (auth.user) {
         list[auth.user.id] = { id: auth.user.id, nick: myNick() || auth.user.id, t: now, me: true };
@@ -17479,9 +17538,65 @@
     if (!auth.user) { showGate(); return; }
     presencePoll();
     openModal('online', ico('online') + ' 실시간 접속자', renderOnline);
+    refreshSocial().then(function () {
+      if (currentModal && currentModal.id === 'online') refreshModal();
+    }).catch(function () {});
     loadProfiles(true).then(function () {
       if (currentModal && currentModal.id === 'online') refreshModal();
     }).catch(function () {});
+  }
+  /** 👥 v204 접속 중인 유저 친구 추가 버튼 — 친구 / 요청됨 / 수락 / + 친구 추가 (나 자신은 미표시) */
+  function onlineFriendBtnHtml(id, nick) {
+    if (!id) return '';
+    if (social.friends && social.friends[id]) return '<span class="on-fr is-friend">' + ico('check') + ' 친구</span>';
+    if (social.outgoing && social.outgoing[id]) return '<span class="on-fr is-sent">' + ico('clock') + ' 요청됨</span>';
+    if (social.incoming && social.incoming[id]) return '<button class="solid-btn sm on-addfr" type="button" data-onaddfr="' + esc(id) + '" data-onnick="' + esc(nick) + '" data-onmode="accept">' + ico('check') + ' 수락</button>';
+    return '<button class="ghost-btn sm on-addfr" type="button" data-onaddfr="' + esc(id) + '" data-onnick="' + esc(nick) + '" data-onmode="send">' + ico('plus') + ' 친구 추가</button>';
+  }
+  /** 👁️ v204 관전 버튼 — 접속자가 1:1 대결 중이거나 화폐전쟁 친구 방에 있으면 표시 */
+  function onlineWatchBtnHtml(u, nick) {
+    var a = (u && u.act) ? u.act : null;
+    if (!a || !a.kind) return '';
+    if (a.kind === 'pvp' && a.duelId) return '<button class="ghost-btn sm on-watch" type="button" data-onwatch="pvp" data-watch-id="' + esc(a.duelId) + '" data-onnick="' + esc(nick) + '" title="' + esc(nick) + ' 님의 1:1 대결을 실시간으로 구경해요">👁️ 관전</button>';
+    if (a.kind === 'cw' && a.code) return '<button class="ghost-btn sm on-watch" type="button" data-onwatch="cw" data-watch-id="' + esc(a.code) + '" data-onnick="' + esc(nick) + '" title="' + esc(nick) + ' 님의 화폐전쟁 친구 방을 구경해요">👁️ 관전</button>';
+    return '';
+  }
+  function bindOnlineActs(body) {
+    $$('[data-onwatch]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var kind = b.getAttribute('data-onwatch');
+        var id = b.getAttribute('data-watch-id');
+        var nick = b.getAttribute('data-onnick') || '';
+        if (!id) return;
+        if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+        if (kind === 'pvp') {
+          if (!window.GachaPvp || !GachaPvp.spectate) { toast('관전 모듈을 불러오지 못했어요.', 'warn'); return; }
+          GachaPvp.spectate(id, { nick: nick });
+        } else if (kind === 'cw') {
+          if (!window.NebulaCurrencyWar || !NebulaCurrencyWar.spectate) { toast('관전 모듈을 불러오지 못했어요.', 'warn'); return; }
+          NebulaCurrencyWar.spectate(id, { nick: nick });
+        }
+      });
+    });
+    $$('[data-onaddfr]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-onaddfr');
+        var mode = b.getAttribute('data-onmode') || 'send';
+        if (!id || (auth.user && id === auth.user.id)) return;
+        b.disabled = true;
+        var job = (mode === 'accept') ? acceptRequest(id) : sendFriendRequest(id);
+        job.then(function () {
+          toast(mode === 'accept' ? '친구가 되었어요! 🎉' : '+ 친구 요청을 보냈어요!', 'gold');
+          social.loaded = false;
+          return refreshSocial();
+        }).then(function () {
+          if (currentModal && currentModal.id === 'online') refreshModal();
+        }, function (err) {
+          b.disabled = false;
+          toast(errText(err), 'warn');
+        });
+      });
+    });
   }
   function renderOnline(body) {
     var now = Date.now();
@@ -17501,14 +17616,23 @@
           var p = profileOf(id, u.nick) || {};
           var tb = (ncOn('titlesFrames') && p.title) ? ncTitleBadgeRaw(p.title) : '';
           var av = avatarHtml(id, u.nick);
+          var nickTxt = profileNick(id, u.nick);
+          var gcls = nickGradCls(id);
+          var nickHtml = gcls ? '<span class="' + gcls + '">' + esc(nickTxt) + '</span>' : esc(nickTxt);
+          var actTxt = (u.act && u.act.kind === 'pvp') ? ' · ⚔️ 1:1 대결 중' : ((u.act && u.act.kind === 'cw') ? ' · 🪙 화폐전쟁 친구 방' : '');
+          var acts = '';
+          if (!u.me) {
+            acts = onlineWatchBtnHtml(u, nickTxt) + onlineFriendBtnHtml(id, nickTxt) +
+              '<button class="solid-btn sm on-duel" type="button" data-onduel="' + esc(id) + '" data-onnick="' + esc(nickTxt) + '" title="' + esc('@' + id + ' 님에게 1:1 대결 신청 — 친구가 아니어도 바로 신청할 수 있어요') + '">' + ico('sword') + ' 대결 신청</button>';
+          }
           return '<div class="on-row' + (u.me ? ' is-me' : '') + '">' + av +
-            '<span class="on-tx"><b>' + esc(profileNick(id, u.nick)) + (tb ? ' ' + tb : '') + '</b>' +
-              '<i>@' + esc(id) + (u.me ? ' · 나' : '') + '</i></span>' +
+            '<span class="on-tx"><b>' + nickHtml + (tb ? ' ' + tb : '') + '</b>' +
+              '<i>@' + esc(id) + (u.me ? ' · 나' : '') + actTxt + '</i></span>' +
             '<span class="on-live">' + (now - u.t < 25000 ? ico('online') + ' 접속 중' : ico('away') + ' ' + fmtAgo(u.t)) + '</span>' +
-            (u.me ? '' : '<button class="solid-btn sm on-duel" type="button" data-onduel="' + esc(id) + '" data-onnick="' + esc(profileNick(id, u.nick)) + '" title="' + esc('@' + id + ' 님에게 1:1 대결 신청 — 친구가 아니어도 바로 신청할 수 있어요') + '">' + ico('sword') + ' 대결 신청</button>') +
+            (acts ? '<span class="on-acts">' + acts + '</span>' : '') +
           '</div>';
         }).join('') + '</div>' : '<p class="empty-note">지금은 나만 접속 중이에요.</p>') +
-        '<p class="on-tip">' + ico('bulb') + ' 친구가 아니어도 <b>⚔️ 대결 신청</b>을 누르면 그 자리에서 1:1 대결 초대가 전송돼요. 상대가 수락하면 바로 배틀이 시작됩니다.</p>' +
+        '<p class="on-tip">' + ico('bulb') + ' 접속 중인 유저 옆 <b>+ 친구 추가</b>로 바로 친구가 될 수 있고, <b>👁️ 관전</b>을 누르면 1:1 대결 · 화폐전쟁 친구 방을 실시간으로 구경할 수 있어요. <b>⚔️ 대결 신청</b>은 친구가 아니어도 바로 보낼 수 있어요.</p>' +
         '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>' +
       '</div>';
     var rf = $('#onRefresh', body);
@@ -17526,6 +17650,7 @@
         GachaPvp.start({ id: id, nick: nick });
       });
     });
+    bindOnlineActs(body);
   }
 
   /* ════════════════════════════════════════════════════════════════════
@@ -18377,7 +18502,7 @@
     var p = myProfile();
     var avHost = $('#homeProfAv');
     if (avHost) avHost.innerHTML = avatarSpecHtml(myNick(), p.avatar || {}, 'md', p.frame || '');
-    var nk = $('#homeProfNick'); if (nk) nk.textContent = myNick();
+    var nk = $('#homeProfNick'); if (nk) { nk.className = nickGradCls(auth.user.id); nk.textContent = myNick(); }
     var tt = $('#homeProfTitle');
     if (tt) {
       var t = (ncOn('titlesFrames') && p.title && window.NebulaNewContent) ? window.NebulaNewContent.titleById(p.title) : null;
@@ -18413,10 +18538,11 @@
     var nickEl = $('#ucNick');
     if (nickEl) {
       var tb = (ncOn('titlesFrames') && myProfile().title && window.NebulaNewContent) ? window.NebulaNewContent.titleBadgeById(myProfile().title) : '';
-      nickEl.innerHTML = esc(nick) + (tb ? ' ' + tb : '');
+      nickEl.innerHTML = gradSpan(nick, myProfile().nickGrad || '') + (tb ? ' ' + tb : '');
     }
     var idEl = $('#ucId'); if (idEl) idEl.textContent = '@' + auth.user.id;
     renderHomeProfileBtn();
+    if (window.NebulaDeco) window.NebulaDeco.applyAll();
   }
 
   function showAuthTab(tab) {
@@ -19604,6 +19730,7 @@
     if (window.NebulaXmas && window.NebulaXmas.onUserReady) window.NebulaXmas.onUserReady();   // 🎄 크리스마스 이벤트
     if (window.NebulaBounty && window.NebulaBounty.onUserReady) window.NebulaBounty.onUserReady();   // 🎯 v203 오늘의 현상금
     if (window.NebulaChat && window.NebulaChat.onUserReady) window.NebulaChat.onUserReady();   // 💬 v203 미니 채팅 라운지
+    if (window.NebulaDeco && window.NebulaDeco.onUserReady) window.NebulaDeco.onUserReady();   // 🎨 v204 꾸미기 테마 적용
     if (window.NebulaNewContent && window.NebulaNewContent.loadFlags) {
       window.NebulaNewContent.loadFlags(true).then(function () {
         if (currentModal && ['adventure', 'friends', 'profile', 'profileEdit', 'admin'].indexOf(currentModal.id) >= 0) refreshModal();
@@ -19945,6 +20072,7 @@
     auth.user = null;
     beginnerDealSynced = false;
     state = E.createState();
+    if (window.NebulaDeco) window.NebulaDeco.applyAll();   // 🎨 로그아웃 시 기본 테마로 복귀
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
     codesCache = null;

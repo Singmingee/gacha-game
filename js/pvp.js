@@ -36,7 +36,9 @@
     rrlLock: false, cutinLock: false, rrlShownFor: null,
     timer: null, busy: false,
     invite: null, inboxTimer: null, inboxBusy: false,
-    seen: {}, notified: {}, dismissed: {}, shownResult: null
+    seen: {}, notified: {}, dismissed: {}, shownResult: null,
+    revenge: false,
+    spec: null            // 👁️ v204 관전 상태 { id, timer, data, busy }
   };
 
   function FB() { return window.GachaFB; }
@@ -455,7 +457,7 @@
   }
 
   /* ── ① 대결 신청 — 내 출전 카드 선택 ─────────────────────────────────── */
-  function start(friend) {
+  function start(friend, opts) {
     if (!friend || !friend.id) return;
     var me = B.me();
     if (!me) { B.toast('로그인이 필요해요.', 'warn'); return; }
@@ -466,7 +468,8 @@
     P.mode = 'pick';
     P.pickCard = defaultPick();
     P.shownResult = null;
-    openScreen('pvp', ico('sword') + ' 친구 대결 신청', renderPick);
+    P.revenge = !!(opts && opts.revenge);
+    openScreen('pvp', ico('sword') + (P.revenge ? ' 🥊 복수전 신청' : ' 친구 대결 신청'), renderPick);
   }
 
   function renderPick(el) {
@@ -477,16 +480,16 @@
     var note = (pb && pb.count > 1 && f2 && window.GachaParty.ids(B.state).indexOf(f2.cardId) >= 0)
       ? '<p class="pv-note">' + ico('users') + ' 파티 시너지 적용 — ' + [pb.atkPct ? '피해 +' + pb.atkPct + '%' : '', pb.followPct ? '추격타 +' + pb.followPct + '%' : '', pb.spStart ? '기 +' + pb.spStart : '', pb.healPct ? '회복 ' + pb.healPct + '%' : ''].filter(Boolean).join(' · ') + '</p>'
       : '';
-    el.innerHTML = headHtml(ico('sword') + ' @' + esc(f.id) + ' 님에게 대결 신청',
-      '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · ASTRA 중첩 해금 · 장비</b>까지 그대로 반영돼요.') +
+    el.innerHTML = headHtml(ico('sword') + ' @' + esc(f.id) + ' 님에게 ' + (P.revenge ? '🥊 복수전 신청' : '대결 신청'),
+      (P.revenge ? '🥊 방금 패배를 갚아 줄 카드를 1장 고르세요. ' : '출전할 카드를 1장 고르세요. ') + '<b>강화 레벨 · 고유 스킬 · ASTRA 중첩 해금 · 장비</b>까지 그대로 반영돼요.') +
       (f2 ? fighterHtml(f2, { cls: 'is-me' }) : '') + note +
       '<p class="bt-pick-sub">내 출전 카드 <span>(' + list.length + '종 보유)</span></p>' +
       '<div class="pick-grid pv-pickgrid">' + pickGridHtml() + '</div>' +
       '<div class="pv-row">' +
-        '<button class="solid-btn" id="pvSend" type="button"' + (f2 ? '' : ' disabled') + '>' + ico('sword') + ' 대결 신청 보내기</button>' +
+        '<button class="solid-btn' + (P.revenge ? ' pv-revenge' : '') + '" id="pvSend" type="button"' + (f2 ? '' : ' disabled') + '>' + (P.revenge ? '🥊 바로 복수전 신청 보내기' : ico('sword') + ' 대결 신청 보내기') + '</button>' +
         '<button class="ghost-btn" id="pvCancel" type="button">취소</button>' +
       '</div>' +
-      '<p class="pv-tip">상대가 수락하면 상대도 자기 카드를 고르고 바로 배틀이 시작돼요 · 승리 <b>+60 은하옥</b> · 참가 <b>+15 은하옥</b></p>';
+      '<p class="pv-tip">상대가 수락하면 상대도 자기 카드를 고르고 바로 ' + (P.revenge ? '복수전' : '배틀') + '이 시작돼요 · 승리 <b>+60 은하옥</b> · 참가 <b>+15 은하옥</b></p>';
     fillArt();
     qa('[data-pick]').forEach(function (b) {
       b.addEventListener('click', function () { P.pickCard = b.getAttribute('data-pick'); renderPick(el); });
@@ -503,14 +506,16 @@
     if (!meF) { B.toast('그 카드는 출전할 수 없어요.', 'warn'); return; }
     if (btn) { btn.disabled = true; btn.textContent = '신청 중…'; }
     var id = newId();
+    var rev = !!P.revenge;
     var duel = {
       id: id, created: Date.now(), updated: Date.now(), status: 'pending',
       hostId: P.me.id, hostNick: P.me.nick,
       guestId: P.friend.id, guestNick: P.friend.nick || P.friend.id,
       host: meF, guest: null,
+      rev: rev,
       turn: 'host', round: 1, seq: 1,
       battle: null,
-      log: [{ n: 1, t: ico('send') + ' <b>' + esc(P.me.nick) + '</b> 님이 대결을 신청했어요 — 수락을 기다리는 중…', k: 'wait' }],
+      log: [{ n: 1, t: (rev ? '🥊 <b>' + esc(P.me.nick) + '</b> 님이 복수전을 신청했어요 — 수락을 기다리는 중…' : ico('send') + ' <b>' + esc(P.me.nick) + '</b> 님이 대결을 신청했어요 — 수락을 기다리는 중…'), k: 'wait' }],
       logN: 1,
       last: { seq: 1, by: 'host', kind: 'invite' }
     };
@@ -521,11 +526,11 @@
         P.mode = 'wait';
         renderWait();
         startDuelPoll();
-        B.logActivity('social', '⚔️ @' + P.friend.id + ' 님에게 친구 대결 신청 (' + gl(meF.grade) + ' ' + meF.name + ')',
-          { target: '@' + P.friend.id, card: meF.name, grade: meF.grade });
+        B.logActivity('social', (rev ? '🥊 @' : '⚔️ @') + P.friend.id + ' 님에게 ' + (rev ? '복수전' : '친구 대결') + ' 신청 (' + gl(meF.grade) + ' ' + meF.name + ')',
+          { target: '@' + P.friend.id, card: meF.name, grade: meF.grade, revenge: rev });
         B.toast('대결 신청을 보냈어요! 상대의 수락을 기다리는 중…', 'gold');
       }, function (err) {
-        if (btn) { btn.disabled = false; niText(btn, '⚔️ 대결 신청 보내기'); }
+        if (btn) { btn.disabled = false; niText(btn, P.revenge ? '🥊 바로 복수전 신청 보내기' : '⚔️ 대결 신청 보내기'); }
         B.toast('신청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
         console.warn('pvp create failed', err);
       });
@@ -535,8 +540,8 @@
   function renderWait() {
     openScreen('pvp', ico('hourglass') + ' 대결 수락 대기', function (el) {
       var d = P.duel || {};
-      el.innerHTML = headHtml(ico('hourglass') + ' 수락을 기다리는 중…',
-        '@' + esc(d.guestId || '') + ' 님이 수락하면 바로 배틀이 시작돼요.') +
+      el.innerHTML = headHtml(ico('hourglass') + (d.rev ? ' 🥊 복수전 신청 — 수락을 기다리는 중…' : ' 수락을 기다리는 중…'),
+        '@' + esc(d.guestId || '') + ' 님이 수락하면 바로 ' + (d.rev ? '복수전' : '배틀') + '이 시작돼요.') +
         fighterHtml(d.host, { cls: 'is-me' }) +
         '<div class="pv-wait"><span class="pv-spin" aria-hidden="true"></span>' +
         '<p>상대 화면에 <b>초대 알림</b>이 떴어요 — 잠시만 기다려 주세요.</p>' +
@@ -630,9 +635,9 @@
     var me = B.me();
     if (!me) return;
     P.me = { id: me.id, nick: me.nick || me.id };
-    openScreen('pvp', ico('sword') + ' 대결 초대', function (el) {
-      el.innerHTML = headHtml(ico('sword') + ' @' + esc(duel.hostNick || duel.hostId) + ' 님의 대결 초대!',
-        '수락하면 내 출전 카드를 고르고 바로 1:1 배틀이 시작돼요.') +
+    openScreen('pvp', ico('sword') + (duel.rev ? ' 🥊 복수전 신청' : ' 대결 초대'), function (el) {
+      el.innerHTML = headHtml((duel.rev ? '🥊 ' : ico('sword') + ' ') + '@' + esc(duel.hostNick || duel.hostId) + (duel.rev ? ' 님의 복수전 신청!' : ' 님의 대결 초대!'),
+        '수락하면 내 출전 카드를 고르고 바로 1:1 ' + (duel.rev ? '복수전' : '배틀') + '이 시작돼요.') +
         fighterHtml(duel.host, { cls: 'is-foe' }) +
         '<div class="pv-invite-meta"><span>' + ico('trophy') + ' 승리 +' + REWARD.win + ' 은하옥</span><span>' + ico('pass') + ' 참가 +' + REWARD.lose + ' 은하옥</span></div>' +
         '<div class="pv-row">' +
@@ -719,6 +724,7 @@
         P.side = 'guest'; P.seq = 2; P.logN = 2; P.mode = 'battle';
         renderBattle();
         startDuelPoll();
+        bumpPresence();
         B.logActivity('social', '⚔️ @' + d.hostId + ' 님과 친구 대결 시작 (' + gl(guest.grade) + ' ' + guest.name + ')',
           { target: '@' + d.hostId, card: guest.name, grade: guest.grade });
         B.toast(first === 'guest' ? '배틀 시작! 내 턴이에요.' : '배틀 시작! 상대 턴이에요.', 'gold');
@@ -1096,6 +1102,7 @@
         if (duel.status === 'battle') {
           P.duel = duel; P.mode = 'battle'; P.logN = 0;
           renderBattle();
+          bumpPresence();
           B.toast('상대가 수락했어요! 배틀 시작!', 'gold');
           return;
         }
@@ -1155,12 +1162,14 @@
     if (st.pvpClaimed[duel.id]) return 0;
     var reward = won ? REWARD.win : REWARD.lose;
     var crReward = won ? REWARD_CREDITS.win : REWARD_CREDITS.lose;
-    st.pvpClaimed[duel.id] = { t: Date.now(), win: !!won, gems: reward, credits: crReward };
+    var oppId = P.side === 'host' ? duel.guestId : duel.hostId;
+    var opp = P.side === 'host' ? (duel.guestNick || duel.guestId) : (duel.hostNick || duel.hostId);
+    /* 📜 v204 대결 기록 — 상대 아이디·닉네임까지 저장해야 나중에 [🥊 바로 복수전] 신청 가능 */
+    st.pvpClaimed[duel.id] = { t: Date.now(), win: !!won, gems: reward, credits: crReward, oppId: oppId || '', opp: opp || '' };
     var keys = Object.keys(st.pvpClaimed);
     if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(function (k) { delete st.pvpClaimed[k]; });
     B.addGems(reward);
     st.credits = Math.max(0, (Number(st.credits) || 0) + crReward);   // 🪙 v188 친구 대결 보상 — 성운 크레딧
-    var opp = P.side === 'host' ? (duel.guestNick || duel.guestId) : (duel.hostNick || duel.hostId);
     B.logActivity('battle', '⚔️ 친구 대결 ' + (won ? '승리' : '패배') + ' vs @' + opp + ' · 은하옥 +' + fmt(reward) + ' · 성운 크레딧 +' + fmt(crReward),
       { opponent: '@' + opp, won: !!won, gems: reward, credits: crReward, mode: '친구 대결' });
     B.recordResult('battle', { win: !!won, mode: '친구 대결', reward: reward });
@@ -1170,6 +1179,7 @@
     if (!P.duel || P.shownResult === P.duel.id) return;
     P.shownResult = P.duel.id;
     stopDuelPoll();
+    bumpPresence();
     var won = !!(result && result.winner === P.side);
     var reward = claimReward(P.duel, won);
     showResult(won, reward, result || {});
@@ -1185,9 +1195,11 @@
         ? '<p class="bt-over-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 · ' + ico('credit') + ' +' + fmt(won ? REWARD_CREDITS.win : REWARD_CREDITS.lose) + ' ' + (won ? '획득!' : '참가 보상!') + '</p>'
         : '<p class="bt-over-sub">보상은 이미 지급됐어요.</p>') +
       '<div class="bt-over-actions">' +
-        '<button class="solid-btn" id="pvAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
+        (!won ? '<button class="solid-btn pv-revenge" id="pvRevenge" type="button">' + '🥊 바로 복수전</button>' : '') +
+        '<button class="' + (won ? 'solid-btn' : 'ghost-btn') + '" id="pvAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
         '<button class="ghost-btn" id="pvExit" type="button">나가기</button>' +
       '</div>' +
+      (!won ? '<p class="bt-over-sub pv-revenge-note">🥊 바로 복수전을 누르면 상대에게 즉시 재대결 신청이 보내져요.</p>' : '') +
     '</div>';
     var ov = q('#pvOver');
     if (ov) {
@@ -1201,18 +1213,22 @@
       });
     }
   }
+  function rematchOpponent(revenge) {
+    var d = P.duel || {};
+    var opp = P.side === 'host' ? { id: d.guestId, nick: d.guestNick } : { id: d.hostId, nick: d.hostNick };
+    stopDuelPoll();
+    bumpPresence();
+    P.shownResult = null;
+    B.closeModal();
+    if (opp && opp.id) setTimeout(function () { start(opp, { revenge: !!revenge }); }, 320);
+  }
   function bindResult(host) {
+    var rev = host.querySelector('#pvRevenge');
+    if (rev) rev.addEventListener('click', function () { rematchOpponent(true); });
     var again = host.querySelector('#pvAgain');
-    if (again) again.addEventListener('click', function () {
-      var d = P.duel || {};
-      var opp = P.side === 'host' ? { id: d.guestId, nick: d.guestNick } : { id: d.hostId, nick: d.hostNick };
-      stopDuelPoll();
-      P.shownResult = null;
-      B.closeModal();
-      if (opp && opp.id) setTimeout(function () { start(opp); }, 320);
-    });
+    if (again) again.addEventListener('click', function () { rematchOpponent(false); });
     var exit = host.querySelector('#pvExit');
-    if (exit) exit.addEventListener('click', function () { B.closeModal(); });
+    if (exit) exit.addEventListener('click', function () { bumpPresence(); B.closeModal(); });
   }
   function showResultForfeit() {
     P.shownResult = P.duel ? P.duel.id : null;
@@ -1237,6 +1253,7 @@
       B.toast('대결에서 나왔어요 — 상대 승리로 기록됩니다.', 'warn');
     }
     P.duel = null;
+    bumpPresence();
     B.closeModal();
   }
 
@@ -1279,6 +1296,7 @@
   }
   function teardown() {
     stopDuelPoll();
+    stopSpectate();
     setBattleModal(false);
     /* ⏳ 수락 대기를 기다리지 않고 창을 닫으면 신청을 자동 취소 (유령 초대 방지) */
     if (P.duel && P.duel.status === 'pending' && P.side === 'host') {
@@ -1296,6 +1314,7 @@
     }
     P.invite = null;
     P.mounted = false;
+    bumpPresence();
     P.rrlLock = false; P.cutinLock = false;
     if (window.GachaBattleFx && window.GachaBattleFx.dismiss) { try { window.GachaBattleFx.dismiss(); } catch (e) {} }
     if (window.GachaRoulette && window.GachaRoulette.clear) { try { window.GachaRoulette.clear(); } catch (e) {} }
@@ -1356,13 +1375,168 @@
     });
   }
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  👁️ v204 관전 · 접속 상태 · 🥊 복수전 기록
+   * ==================================================================== */
+  /** 접속자 하트비트에 실리는 상태 — 1:1 대결 배틀 중이면 관전 가능 */
+  function activity() {
+    try {
+      if (P.duel && P.duel.status === 'battle' && P.duel.id) return { kind: 'pvp', duelId: P.duel.id };
+    } catch (e) {}
+    return null;
+  }
+  function bumpPresence() {
+    try { if (B && B.presenceBeat) B.presenceBeat(); } catch (e) {}
+  }
+
+  function specRuntime(duel, side) {
+    var b = (duel && duel.battle && duel.battle[side]) ? duel.battle[side] : {};
+    return { hp: Math.max(0, Number(b.hp) || 0), maxHp: Math.max(1, Number(b.maxHp) || 1), sp: Math.max(0, Math.min(100, Number(b.sp) || 0)) };
+  }
+  function specSideHtml(duel, side) {
+    var f = duel[side] || {};
+    var r = specRuntime(duel, side);
+    var pct = Math.max(0, Math.min(100, Math.round(r.hp / r.maxHp * 100)));
+    var cls = side === 'host' ? 'is-host' : 'is-guest';
+    return '<div class="pv-spec-side ' + cls + '">' +
+      '<div class="pv-spec-fighter">' +
+        '<span class="pv-spec-art" data-art="' + esc(f.cardId || '') + '"></span>' +
+        '<span class="pv-spec-id"><b>' + esc(f.nick || f.id || (side === 'host' ? '도전자' : '상대')) + (B.ncTitleBadge ? ' ' + B.ncTitleBadge(f.id, f.nick) : '') + '</b>' +
+          '<i>' + esc(gl(f.grade || '')) + (f.enhance ? ' · +' + f.enhance : '') + ' · ' + esc(f.name || '') + '</i>' +
+          '<em>' + esc(side === 'host' ? '도전자' : '상대') + ' @' + esc(f.id || '') + '</em></span>' +
+      '</div>' +
+      '<div class="pv-spec-hp"><i class="' + (pct <= 25 ? 'low' : '') + '" style="width:' + pct + '%"></i></div>' +
+      '<div class="pv-spec-hp-num"><span>' + ico('heart') + ' HP ' + fmt(r.hp) + '</span><span>' + fmt(r.maxHp) + '</span></div>' +
+      '<div class="pv-spec-sp"><i style="width:' + r.sp + '%"></i></div>' +
+    '</div>';
+  }
+  function specPaint() {
+    var sp = P.spec;
+    if (!sp || !sp.el) return;
+    var root = sp.el.querySelector('#pvSpecRoot') || sp.el;
+    var duel = sp.data;
+    if (!duel || !duel.id) {
+      root.innerHTML = '<div class="pv-spec"><div class="pv-spec-msg">👁️ 대결을 찾을 수 없어요 — 이미 끝났거나 시작 전일 수 있어요.</div>' +
+        '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div></div>';
+      return;
+    }
+    var status = duel.status || '';
+    var isLive = status === 'battle';
+    var done = status === 'done' || status === 'canceled' || status === 'declined' || status === 'left';
+    var turnTxt = '';
+    if (isLive) turnTxt = (duel.turn === 'host' ? (duel.hostNick || duel.hostId) : (duel.guestNick || duel.guestId)) + ' 턴';
+    else if (status === 'pending') turnTxt = '수락 대기 중';
+    else if (done) {
+      var wn = duel.result && duel.result.winner;
+      turnTxt = wn ? ('🏆 승리: @' + (wn === 'host' ? (duel.hostNick || duel.hostId) : (duel.guestNick || duel.guestId))) : '종료';
+    }
+    var logs = (duel.log || []).slice(-6).reverse();
+    root.innerHTML =
+      '<div class="pv-spec">' +
+        '<div class="pv-spec-head"><span class="pv-spec-live">' + (isLive ? 'LIVE 관전 중' : (done ? '종료' : '대기')) + '</span>' +
+          '<span>@' + esc(duel.hostNick || duel.hostId || '') + ' vs @' + esc(duel.guestNick || duel.guestId || '') + '</span></div>' +
+        '<div class="pv-spec-arena">' +
+          specSideHtml(duel, 'host') +
+          '<div class="pv-spec-mid"><span class="pv-spec-vs">VS</span><span class="pv-spec-round">라운드 ' + (duel.round || 1) + '</span>' +
+            '<span class="pv-spec-turn">' + esc(turnTxt) + '</span>' +
+            '<span class="pv-spec-state' + (done ? ' done' : '') + '">' + (isLive ? '⚔️ 실시간 대결' : (done ? '🏁 대결 종료' : '⏳ 대기 중')) + '</span></div>' +
+          specSideHtml(duel, 'guest') +
+        '</div>' +
+        '<div class="pv-spec-log">' + (logs.length ? logs.map(function (l) { return '<p>' + (l.t || '') + '</p>'; }).join('') : '<p>아직 기록이 없어요.</p>') + '</div>' +
+        '<p class="pv-spec-note">' + ico('bulb') + ' 관전 전용 화면이에요 — 결과·보상에는 영향을 주지 않아요. 1.5초마다 자동으로 새로고침됩니다.</p>' +
+        '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>' +
+      '</div>';
+    Array.prototype.forEach.call(root.querySelectorAll('[data-art]'), function (host) {
+      var cid = host.getAttribute('data-art');
+      var c = B.card(cid);
+      if (!c) return;
+      host.innerHTML = '';
+      host.appendChild(B.buildCard(c, { enhance: B.enhLevel(cid) }));
+    });
+  }
+  function specLoad() {
+    var sp = P.spec;
+    if (!sp || sp.busy) return;
+    sp.busy = true;
+    get(ROOT + '/' + encodeURIComponent(sp.id)).then(function (duel) {
+      if (!P.spec || P.spec !== sp) return;
+      sp.busy = false;
+      sp.data = duel;
+      specPaint();
+    }, function () { if (P.spec === sp) sp.busy = false; });
+  }
+  function stopSpectate() {
+    if (P.spec) {
+      if (P.spec.timer) clearInterval(P.spec.timer);
+      P.spec = null;
+    }
+  }
+  /** 👁️ 관전 — 접속 중인 유저의 1:1 대결을 실시간으로 구경 (읽기 전용) */
+  function spectate(duelId, meta) {
+    if (!duelId || !B) return;
+    stopSpectate();
+    P.spec = { id: duelId, timer: null, busy: false, data: null, el: null, meta: meta || {} };
+    B.openModal('pvpSpectate', '👁️ 관전 — 1:1 대결', function (el) {
+      if (!P.spec) return;
+      P.spec.el = el;
+      el.innerHTML = '<div class="pv-spec" id="pvSpecRoot"><div class="pv-spec-msg">실시간 대결 현황을 불러오는 중…</div></div>';
+      specLoad();
+    });
+    P.spec.timer = setInterval(function () {
+      if (!P.spec) return;
+      var mr = document.getElementById('modalRoot');
+      if (!mr || mr.hidden) { stopSpectate(); return; }
+      if (document.hidden) return;
+      specLoad();
+    }, 1500);
+  }
+
+  /** 📜 최근 1:1 대결 기록 (state.pvpClaimed 최신순 6개) */
+  function historyRows() {
+    try {
+      var st = (B && B.state) ? B.state : {};
+      var m = st.pvpClaimed || {};
+      return Object.keys(m).map(function (k) {
+        var v = m[k] || {};
+        return { id: k, t: Number(v.t) || 0, win: !!v.win, oppId: v.oppId || '', opp: v.opp || '' };
+      }).filter(function (x) { return x.t > 0; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 6);
+    } catch (e) { return []; }
+  }
+  function renderHistoryInto(host) {
+    if (!host) return;
+    var rows = historyRows();
+    if (!rows.length) { host.innerHTML = ''; return; }
+    host.innerHTML = '<h3 class="sub-h">' + ico('sword') + ' 최근 1:1 대결 기록 <span class="cnt-pill">' + rows.length + '</span></h3>' +
+      '<div class="pv-hist">' + rows.map(function (r) {
+        var d = new Date(r.t);
+        var when = (d.getMonth() + 1) + '.' + d.getDate() + ' ' + (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+        var oppTxt = r.opp ? esc(r.opp) : (r.oppId ? esc(r.oppId) : '상대');
+        return '<div class="pv-hist-row ' + (r.win ? 'win' : 'lose') + '">' +
+          '<span class="pv-hist-res">' + (r.win ? '승리' : '패배') + '</span>' +
+          '<span class="pv-hist-tx"><b>vs @' + oppTxt + '</b><i>' + when + '</i></span>' +
+          (!r.win && r.oppId ? '<button class="solid-btn sm pv-revenge pv-hist-rev" type="button" data-pv-revenge="' + esc(r.oppId) + '" data-pv-revnick="' + esc(r.opp || r.oppId) + '">🥊 바로 복수전</button>' : '') +
+        '</div>';
+      }).join('') + '</div>';
+    Array.prototype.forEach.call(host.querySelectorAll('[data-pv-revenge]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-pv-revenge');
+        var nick = b.getAttribute('data-pv-revnick') || id;
+        if (!id) return;
+        start({ id: id, nick: nick }, { revenge: true });
+      });
+    });
+  }
+
   window.GachaPvp = {
     start: start, showInvite: showInvite,
     onLogin: onLogin, onLogout: onLogout, teardown: teardown,
-    isMounted: function () { return P.mounted; },
+    isMounted: function () { return P.mounted || !!P.spec; },
     pollInbox: pollInbox,
     pendingInvites: pendingInvites,
     renderInvitesInto: renderInvitesInto,
+    renderHistoryInto: renderHistoryInto,
+    activity: activity,
+    spectate: spectate, stopSpectate: stopSpectate,
     state: function () { return P; },
     bridge: function (b) { B = b; }
   };
@@ -1373,6 +1547,9 @@
     act: act,
     resolve: function (duel, side, kind) { return resolveAction(duel, side, kind); },
     fighterOf: fighterOf,
+    history: historyRows,
+    spec: function () { return P.spec ? { id: P.spec.id, data: P.spec.data } : null; },
+    onDone: onDone,
     reward: REWARD
   };
 })();

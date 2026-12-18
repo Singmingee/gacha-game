@@ -2219,7 +2219,9 @@
       if (act === 'roomOpen') { roomOpenFromLobby(); return; }
       if (act === 'roomBack') { roomBackToLobby(); return; }
       if (act === 'roomCreate') { createRoomFlow(); return; }
-      if (act === 'roomRefresh') { locateAndList(); return; }
+      if (act === 'roomRefresh') { refreshOpenRooms(); return; }
+      if (act.indexOf('spectate:') === 0) { openRoomSpectate(act.slice(9)); return; }
+      if (act === 'specClose') { stopSpectate(); closeOverlay(); return; }
       if (act === 'roomJoinCode') { var inp = document.getElementById('cwRoomCodeInput'); joinRoomByCode(inp ? inp.value : ''); return; }
       if (act.indexOf('roomJoin:') === 0) { joinRoomByCode(act.slice(9)); return; }
       if (act === 'roomReady') { toggleRoomReady(); return; }
@@ -2707,6 +2709,7 @@
     if (h) { h.hidden = true; h.innerHTML = ''; }
   }
   function closeOverlay() {
+    stopSpectate();
     pendingEquipRelic = null;
     pendingUnderCap = null;
     overlay = $('#cwOverlay') || overlay;
@@ -4030,7 +4033,6 @@
    * ==================================================================== */
   var ROOM_POLL_MS = 1500;
   var ROOM_MAX = 4;
-  var ROOM_RANGE_KM = 5;
   var ROOM_TTL_MS = 2 * 60 * 60 * 1000;
   var ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var room = null;              // 서버에서 받은 방 데이터
@@ -4039,12 +4041,12 @@
   var roomPollBusy = false;
   var tutSyncT = 0;                /* 튜토리얼 진행 동기화 타이머 (teardown 에서 정리) */
   var roomSyncT = null;
-  var roomGeo = { state: 'idle', lat: null, lng: null, msg: '' };
-  var roomNear = null;          // [{ code, hostNick, count, dist }]
+  var roomNear = null;          // 🔓 v204 열린 친구 방 [{ code, hostNick, count, status, variant, createdAt }]
   var roomNearMsg = '';
   var roomCreatePublic = true;
   var roomCreateVariant = false;     // 🌀 v203 — 친구 방 생성 시 모드 (false=오리지널 · true=변칙 룰)
   var roomRankSeen = false;
+  var specState = null;         // 👁️ v204 관전 상태 { code, timer, busy, el, room }
 
   function meInfo() {
     var b = BR();
@@ -4177,7 +4179,7 @@
             '</article>' +
           '</div>' +
           '<div class="cwh-acts">' +
-            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구 방</b><em>방 만들기 · 5km 주변 방 · 코드 입장 · 공유 기물 풀 · 오리지널 / 변칙 룰 선택</em></span></button>' +
+            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구 방</b><em>방 만들기 · 어디서든 열린 방 · 코드 입장 · 공유 기물 풀 · 오리지널 / 변칙 룰 선택</em></span></button>' +
           '</div>' +
           '<div class="cwh-mini">' +
             '<button type="button" class="cw-btn" data-cw="lobbyTut">' + ico('graduation') + ' 튜토리얼 다시하기</button>' +
@@ -4227,40 +4229,10 @@
     bindActions();
   }
 
-  /* ── 친구 방 — 위치 · 거리 ──────────────────────────────────────────── */
-  function haversineKm(a, b) {
-    if (!a || !b || a.lat == null || b.lat == null) return null;
-    var R = 6371, rad = Math.PI / 180;
-    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(Math.max(0, 1 - s)));
-  }
-  function locateMe(cb) {
-    if (!global.navigator || !navigator.geolocation) {
-      roomGeo.state = 'unsupported'; roomGeo.msg = '이 기기에서는 위치를 사용할 수 없어요 — 방 코드로 입장해 주세요.';
-      if (cb) cb(false); return;
-    }
-    roomGeo.state = 'loading'; roomGeo.msg = '현재 위치를 확인하는 중…';
-    if (cb) cb(false, true);
-    var done = false;
-    var finish = function (ok) { if (done) return; done = true; if (cb) cb(ok); };
-    var timer = setTimeout(function () { if (!done) { roomGeo.state = 'denied'; roomGeo.msg = '위치 확인이 늦어지고 있어요 — 다시 시도해 주세요.'; finish(false); } }, 9000);
-    try {
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        clearTimeout(timer);
-        roomGeo.state = 'ok'; roomGeo.lat = pos.coords.latitude; roomGeo.lng = pos.coords.longitude; roomGeo.msg = '현재 위치 확인됨';
-        finish(true);
-      }, function (err) {
-        clearTimeout(timer);
-        roomGeo.state = 'denied';
-        roomGeo.msg = (err && err.code === 1) ? '위치 권한이 거부됐어요 — 허용하면 5km 안의 친구 방을 찾을 수 있어요.' : '위치를 확인하지 못했어요 — 잠시 후 다시 시도해 주세요.';
-        finish(false);
-      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
-    } catch (e) { clearTimeout(timer); roomGeo.state = 'denied'; roomGeo.msg = '위치를 확인하지 못했어요.'; finish(false); }
-  }
-  function refreshNearbyRooms() {
+  /* ── 친구 방 — 열린 방 목록 (v204: 거리 제한 · 위치 권한 없이 어디서든 입장) ── */
+  function refreshOpenRooms() {
     var G = fb(); if (!G) return;
-    roomNear = null; roomNearMsg = '주변 방을 찾는 중…';
+    roomNear = null; roomNearMsg = '열린 친구 방을 찾는 중…';
     if (screen === 'room') render();
     G.get('/cwRooms').then(function (all) {
       var me = meInfo();
@@ -4269,38 +4241,30 @@
       Object.keys(all || {}).forEach(function (code) {
         var r = all[code];
         if (!r || typeof r !== 'object') return;
-        if (r.status !== 'waiting') return;
+        if (r.status !== 'waiting' && r.status !== 'playing') return;
         if (r.isPublic === false) return;
         if (r.host === (me && me.id)) return;
-        if (!r.loc || typeof r.loc.lat !== 'number' || typeof r.loc.lng !== 'number') return;
+        if (!r.host && !r.players) return;
         if (r.createdAt && now - r.createdAt > ROOM_TTL_MS) return;
-        if (roomGeo.lat == null) return;
-        var d = haversineKm({ lat: roomGeo.lat, lng: roomGeo.lng }, r.loc);
-        if (d == null || d > ROOM_RANGE_KM) return;
         var cnt = r.players ? Object.keys(r.players).length : 0;
-        if (cnt >= ROOM_MAX) return;
-        out.push({ code: code, hostNick: r.hostNick || '친구', count: cnt, dist: d, createdAt: r.createdAt || 0 });
+        if (r.status === 'waiting' && cnt >= ROOM_MAX) return;
+        if (r.status === 'playing' && cnt === 0) return;
+        out.push({ code: code, hostNick: r.hostNick || '친구', count: cnt, status: r.status, variant: r.variant || '', createdAt: r.createdAt || 0 });
       });
-      out.sort(function (a, b) { return a.dist - b.dist; });
+      out.sort(function (a, b) {
+        if (a.status !== b.status) return a.status === 'waiting' ? -1 : 1;   // 입장 가능한 대기실 먼저
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
       roomNear = out;
-      roomNearMsg = out.length ? '' : '5km 안에 대기 중인 친구 방이 없어요 — 방을 만들거나 방 코드로 입장해 보세요.';
+      roomNearMsg = out.length ? '' : '지금 열려 있는 친구 방이 없어요 — 방을 만들거나 방 코드로 입장해 보세요.';
       if (screen === 'room') render();
     }, function () {
-      roomNear = []; roomNearMsg = '주변 방 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+      roomNear = []; roomNearMsg = '열린 친구 방 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
       if (screen === 'room') render();
-    });
-  }
-  function locateAndList() {
-    roomNear = null; roomNearMsg = '현재 위치를 확인하는 중…';
-    if (screen === 'room') render();
-    locateMe(function (ok, loading) {
-      if (loading) return;
-      if (ok) refreshNearbyRooms();
-      else { roomNear = null; roomNearMsg = roomGeo.msg || '위치를 확인하지 못했어요.'; if (screen === 'room') render(); }
     });
   }
 
-  /* ── 친구 방 — 만들기 · 참가 · 대기실 ─────────────────────────────────── */
+  /* ── 친구 방 — 만들기 · 참가 · 대기실 ────────────────────────────────── */
   function genRoomCode() {
     var c = '';
     for (var i = 0; i < 6; i++) c += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
@@ -4350,13 +4314,13 @@
           code: code, host: me.id, hostNick: me.nick, createdAt: Date.now(), status: 'waiting',
           seed: Math.floor(Math.random() * 1e9), isPublic: !!roomCreatePublic, maxPlayers: ROOM_MAX,
           variant: rv ? rv.id : '', variantDay: rv ? kstDayKey() : '',
-          loc: (roomGeo.lat != null && roomGeo.lng != null) ? { lat: roomGeo.lat, lng: roomGeo.lng } : null,
           players: {}
         };
         payload.players[me.id] = roomPlayerRec(me, true, true);
         return G.put('/cwRooms/' + enc(code), payload).then(function () {
           roomCode = code; room = payload; roomRankSeen = false;
           startRoomPoll(); syncRoomPlayer(true);
+          bumpPresence();
           ui('gold'); toast('방을 만들었어요 — 코드 ' + code, 'gold');
           render();
         });
@@ -4366,8 +4330,7 @@
   }
   function createRoomFlow() {
     if (roomCode) return;
-    if (roomGeo.state === 'ok' || roomGeo.state === 'denied' || roomGeo.state === 'unsupported') { createRoomNow(); return; }
-    locateMe(function (ok, loading) { if (loading) return; createRoomNow(); });
+    createRoomNow();        // 🔓 v204 — 위치 권한 없이 바로 방 생성
   }
   function joinRoomByCode(raw) {
     var code = normCode(raw);
@@ -4391,6 +4354,7 @@
         if (!room.players[me.id]) room.players[me.id] = rec;
         roomRankSeen = false;
         startRoomPoll(); syncRoomPlayer(true);
+        bumpPresence();
         ui('gold'); toast('방에 참가했어요 — 코드 ' + code, 'gold');
         render();
       });
@@ -4444,6 +4408,7 @@
     room.seed = seed; room.status = 'playing'; room.startedAt = Date.now();
     var G = fb();
     if (G) G.patch('/cwRooms/' + enc(roomCode), { status: 'playing', startedAt: room.startedAt, seed: seed }).catch(function () {});
+    bumpPresence();
     enterRoomGame(room);
   }
   function enterRoomGame(r) {
@@ -4456,6 +4421,7 @@
     roomRankSeen = false;
     syncRoomPlayer(true);
     render();
+    bumpPresence();
     var rv2 = variantOf(run);
     toast(rv2 ? ('🌀 친구 방 시작 — 변칙 룰 [' + rv2.name + '] · 티어 변동 없음 · 같은 판에서 실시간으로 겨룹니다') : '친구 방 시작! 같은 판에서 실시간으로 겨룹니다', 'gold');
     startRoomPoll();
@@ -4555,6 +4521,7 @@
       }
     }
     roomCode = null; room = null;
+    bumpPresence();
     if (showToast !== false) toast('친구 방에서 나왔어요');
   }
 
@@ -4639,16 +4606,25 @@
   function roomMenuHtml() {
     var listHtml;
     if (roomNear === null) {
-      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '내 위치로 찾기를 누르면 5km 안의 대기 중인 방을 찾아 드려요.') + '</p>';
+      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '열린 친구 방을 찾는 중…') + '</p>';
     } else if (!roomNear.length) {
-      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '5km 안에 대기 중인 친구 방이 없어요.') + '</p>';
+      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '지금 열려 있는 친구 방이 없어요.') + '</p>';
     } else {
       listHtml = '<ul class="cwr-near">' + roomNear.map(function (r) {
-        return '<li><span class="cd">' + esc(r.code) + '</span><b>' + esc(r.hostNick) + '</b><em>' + r.count + '/' + ROOM_MAX + '명</em><i class="dist">' + (r.dist < 1 ? Math.round(r.dist * 1000) + 'm' : r.dist.toFixed(1) + 'km') + '</i>' +
-          '<button type="button" class="cw-btn on sm" data-cw="roomJoin:' + esc(r.code) + '">입장</button></li>';
+        var isPlay = r.status === 'playing';
+        var rv = r.variant ? variantById(r.variant) : null;
+        var btns = isPlay
+          ? '<button type="button" class="cw-btn sm" data-cw="spectate:' + esc(r.code) + '">👁️ 관전</button>'
+          : '<button type="button" class="cw-btn on sm" data-cw="roomJoin:' + esc(r.code) + '">입장</button>' +
+            '<button type="button" class="cw-btn sm" data-cw="spectate:' + esc(r.code) + '">👁️ 관전</button>';
+        return '<li class="cwr-near-row">' +
+          '<span class="cd">' + esc(r.code) + '</span><b>' + esc(r.hostNick) + '</b>' +
+          '<em>' + r.count + '/' + ROOM_MAX + '명</em>' +
+          '<span class="stt ' + (isPlay ? 'playing' : 'waiting') + '">' + (isPlay ? '플레이 중' : '대기 중') + '</span>' +
+          (rv ? '<span class="stt var">' + ico('swirl') + ' ' + esc(rv.name) + '</span>' : '') +
+          '<span class="cwr-near-btn">' + btns + '</span></li>';
       }).join('') + '</ul>';
     }
-    var geoNote = '<p class="cwr-geo">' + ico('pin') + ' ' + esc(roomGeo.state === 'ok' ? '현재 위치 확인됨 — 주변 방 찾기와 공개 방 만들기에 사용됩니다.' : (roomGeo.msg || '위치 권한을 허용하면 5km 안의 친구 방을 찾을 수 있어요.')) + '</p>';
     return '<header class="cwh-top">' +
         '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방</b><i>같은 판 · 실시간 HP 경쟁 · 공유 기물 풀 · 최종 순위</i></div></div>' +
         '<button type="button" class="cw-btn" data-cw="roomBack">' + ico('home') + ' 전용 홈으로</button>' +
@@ -4657,7 +4633,7 @@
         '<div class="cwr-grid">' +
           '<section class="cwh-card cwr-create">' +
             '<h3>' + ico('plus') + ' 방 파기 (방 만들기)</h3>' +
-            '<p class="cwh-note">6자리 방 코드가 만들어집니다. 최대 ' + ROOM_MAX + '명까지 함께 플레이합니다.</p>' +
+            '<p class="cwh-note">6자리 방 코드가 만들어집니다. 최대 ' + ROOM_MAX + '명까지 함께 플레이합니다. 위치 권한 없이 어디서든 열 수 있어요.</p>' +
             '<div class="cwr-varsel" role="group" aria-label="친구 방 모드 선택">' +
               '<span class="cwr-varsel-lb">' + ico('swirl') + ' 방 모드</span>' +
               '<button type="button" class="cwr-vbtn' + (roomCreateVariant ? '' : ' on') + '" data-cw="roomVar" data-v="orig">' + ico('shield') + ' 오리지널 모드</button>' +
@@ -4666,19 +4642,18 @@
             (roomCreateVariant
               ? variantRuleCardHtml(dailyVariant(), false) + '<p class="cwh-note">' + ico('bulb') + '<span>변칙 룰 방은 방장이 고른 오늘의 룰로 모두가 같은 판을 플레이합니다. <b>티어 · 랭킹 변동 없음</b> — 보상 중심!</span></p>'
               : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% 그대로 · 티어 변동 있음 (최종 승리 시 HP에 따라 +1 ~ +3).</span></p>') +
-            '<label class="cwr-toggle"><input type="checkbox" id="cwRoomPublic"' + (roomCreatePublic ? ' checked' : '') + ' data-cw="roomPublicToggle" /> <span><b>공개 방</b> — 위치를 공유하면 5km 안 주변 방 목록에 보입니다</span></label>' +
+            '<label class="cwr-toggle"><input type="checkbox" id="cwRoomPublic"' + (roomCreatePublic ? ' checked' : '') + ' data-cw="roomPublicToggle" /> <span><b>공개 방</b> — 열린 친구 방 목록에 보입니다 (끄면 코드로만 입장)</span></label>' +
             '<button type="button" class="cwh-btn primary' + (roomCreateVariant ? ' var' : '') + '" data-cw="roomCreate">' + ico('plus') + '<span><b>방 만들기</b><em>' + (roomCreateVariant ? ('변칙 룰 [' + dailyVariant().name + '] · ') : '오리지널 · ') + '6자리 코드 생성</em></span></button>' +
-            geoNote +
           '</section>' +
           '<section class="cwh-card cwr-find">' +
             '<h3>' + ico('search') + ' 방 찾아서 들어가기</h3>' +
-            '<div class="cwr-near-head"><b>주변 방 (5km 이내)</b><button type="button" class="cw-btn sm" data-cw="roomRefresh">' + ico('pin') + ((roomGeo.state === 'denied' || roomGeo.state === 'unsupported') ? ' 위치 권한 다시 시도' : ' 내 위치로 찾기') + '</button></div>' +
+            '<div class="cwr-near-head"><b>열린 친구 방 — 어디서든 입장</b><button type="button" class="cw-btn sm" data-cw="roomRefresh">' + ico('refresh') + ' 새로고침</button></div>' +
             listHtml +
             '<div class="cwr-codebox">' +
               '<input id="cwRoomCodeInput" class="cwr-codein" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="6자리 방 코드" aria-label="방 코드" />' +
               '<button type="button" class="cw-btn on" data-cw="roomJoinCode">' + ico('next') + ' 코드로 입장</button>' +
             '</div>' +
-            '<p class="cwh-note">' + ico('bulb') + ' 위치 권한을 허용하지 않아도 <b>방 코드</b>만 알면 어디서든 입장할 수 있어요.</p>' +
+            '<p class="cwh-note">' + ico('bulb') + '<span><b>거리 제한 없이</b> 어디서든 열린 공개 방 목록에서 바로 입장하거나, <b>방 코드</b>만 알면 비공개 방에도 들어갈 수 있어요. (위치 권한 필요 없음) 플레이 중인 방은 <b>👁️ 관전</b>으로 실시간 현황을 구경할 수 있어요.</span></p>' +
           '</section>' +
         '</div>' +
       '</div>' +
@@ -4714,7 +4689,7 @@
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-card cwr-wait">' +
-          '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><button type="button" class="cw-btn on sm cwr-copy" data-cw="roomCopy">' + ico('clipboard') + ' 방 코드 복사</button><span>같은 코드를 입력하거나, 5km 안이면 주변 방 목록에 뜹니다' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
+          '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><button type="button" class="cw-btn on sm cwr-copy" data-cw="roomCopy">' + ico('clipboard') + ' 방 코드 복사</button><span>같은 코드를 입력하거나, 열린 친구 방 목록에서도 입장할 수 있어요' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
           (rvRule
             ? variantRuleCardHtml(rvRule, false) + '<p class="cwh-warn">' + ico('warn') + ' 변칙 룰 방 — <b>티어 · 랭킹 변동 없음</b> · 보상 중심 모드입니다.</p>'
             : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% · 최종 승리 시 티어 EXP +1 ~ +3.</span></p>') +
@@ -4770,9 +4745,11 @@
     clearTimers();
     stopRoomPoll();
     cancelRoomSync();
+    stopSpectate();
     if (mode === 'room' && roomCode) leaveRoom(false);
     if (mode === 'room' && run && !run.__settled) { mode = 'solo'; run = null; }
     roomCode = null; room = null;
+    bumpPresence();
     clearTimeout(tutSyncT);
     clearDragMarks();
     battle = null;
@@ -4928,6 +4905,7 @@
   function roomOpenFromLobby() {
     screen = 'room';
     render();
+    refreshOpenRooms();    // 🔓 v204 — 거리 제한 없이 열린 친구 방 목록을 바로 불러옵니다
   }
   function roomBackToLobby() {
     if (roomCode) leaveRoom(false);
@@ -4963,6 +4941,135 @@
     closeOverlay();
     doSettle();
   }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  👁️ v204 친구 방 관전 (실시간 HP 스코어보드) · 접속 상태
+   * ==================================================================== */
+  /** 접속자 하트비트 상태 — 화폐전쟁 친구 방에 있으면 관전 가능 */
+  function activity() {
+    try {
+      if (isActive() && roomCode && room && (room.status === 'playing' || room.status === 'waiting') && (mode === 'room' || screen === 'room')) {
+        return { kind: 'cw', code: roomCode, phase: room.status };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function bumpPresence() {
+    try { var b = BR(); if (b && b.presenceBeat) b.presenceBeat(); } catch (e) {}
+  }
+  function specPlayersSorted(r) {
+    var list = Object.keys((r && r.players) || {}).map(function (k) {
+      var p = r.players[k]; if (!p || typeof p !== 'object') return null;
+      if (!p.uid) p.uid = k; if (!p.nick) p.nick = k;
+      return p;
+    }).filter(Boolean);
+    list.sort(function (a, b) {
+      var ga = a.finished ? gradeRank(a.grade) : 0, gb = b.finished ? gradeRank(b.grade) : 0;
+      if (gb !== ga) return gb - ga;
+      var fa = a.finished ? 1 : 0, fb2 = b.finished ? 1 : 0;
+      if (fa !== fb2) return fb2 - fa;
+      if ((b.nodesCleared || 0) !== (a.nodesCleared || 0)) return (b.nodesCleared || 0) - (a.nodesCleared || 0);
+      if ((b.hp || 0) !== (a.hp || 0)) return (b.hp || 0) - (a.hp || 0);
+      return (a.joinedAt || 0) - (b.joinedAt || 0);
+    });
+    return list;
+  }
+  function specPaint() {
+    var sp = specState; if (!sp) return;
+    var host = sp.el ? sp.el.querySelector('#cwSpecRoot') : null;
+    if (!host) return;
+    var r = sp.room;
+    if (!r || (!r.host && !r.players)) {
+      host.innerHTML = '<div class="cw-spec"><div class="cw-spec-msg">👁️ 방을 찾을 수 없어요 — 이미 닫혔거나 끝났을 수 있어요.</div>' +
+        '<div class="cw-spec-actions"><button type="button" class="cw-btn" data-cw="specClose" data-close="1">닫기</button></div></div>';
+      return;
+    }
+    var list = specPlayersSorted(r);
+    var isPlay = r.status === 'playing';
+    var rv = r.variant ? variantById(r.variant) : null;
+    var me = meInfo();
+    var rows = list.map(function (p, i) {
+      var hp = Math.max(0, Math.round(p.hp || 0));
+      var fin = !!p.finished;
+      var out = fin && p.left;
+      var stLabel = fin ? (p.left ? '나감' : (hp > 0 ? '완주' : '탈락')) : (hp > 0 ? '생존' : '탈락');
+      var cls = (fin ? ' fin' : '') + (hp <= 0 || p.left ? ' out' : '');
+      return '<div class="cw-spec-row' + cls + '">' +
+        '<span class="rk">' + (i + 1) + '</span>' +
+        '<span class="nick">' + esc(p.nick || p.uid) + (me && p.uid === me.id ? ' (나)' : '') + (p.uid === r.host ? ' 👑' : '') + '</span>' +
+        '<span class="hpwrap"><span class="hpbar"><i style="width:' + clamp(hp, 0, 100) + '%"></i></span>' +
+          '<span class="hpn">HP ' + hp + ' · ' + esc(p.stage || stageLabel(p.dim, p.idx)) + ' · Lv.' + (p.level || 1) + ' · 연승 ' + (p.streak || 0) + '</span></span>' +
+        '<span class="meta">' + (fin && p.grade ? ('등급 ' + esc(p.grade) + ' · 티어 ' + (p.tierGain > 0 ? '+' + p.tierGain : '+0')) : (p.nodesCleared ? p.nodesCleared + '노드 통과' : '')) + '</span>' +
+        '<span class="stt' + (fin ? ' fin' : (hp > 0 ? ' on' : '')) + '">' + stLabel + '</span>' +
+      '</div>';
+    }).join('');
+    host.innerHTML = '<div class="cw-spec">' +
+      '<div class="cw-spec-head"><span class="cw-spec-tag ' + (isPlay ? 'live' : 'wait') + '">' + (isPlay ? '● LIVE — 플레이 중' : '대기실 — 곧 시작') + '</span>' +
+        '<span>방 코드 <b>' + esc(sp.code) + '</b></span>' +
+        '<span>방장 ' + esc(r.hostNick || r.host || '') + '</span>' +
+        (rv ? '<span class="cw-spec-tag var">' + ico('swirl') + ' ' + esc(rv.name) + '</span>' : '') +
+        '<span>' + list.length + ' / ' + ROOM_MAX + '명</span></div>' +
+      '<div class="cw-spec-list">' + (rows || '<p class="cw-spec-msg">아직 참가자가 없어요.</p>') + '</div>' +
+      '<p class="cw-spec-note">' + ico('bulb') + ' 관전 전용 화면 — 실시간 HP · 단계 · 등급을 1.5초마다 새로고침해요. 나가거나 점수에 영향을 주지 않아요.</p>' +
+      '<div class="cw-spec-actions"><button type="button" class="cw-btn" data-cw="specClose" data-close="1">닫기</button></div>' +
+    '</div>';
+  }
+  function specLoad() {
+    var sp = specState;
+    if (!sp || sp.busy) return;
+    var G = fb(); if (!G) return;
+    sp.busy = true;
+    G.get('/cwRooms/' + enc(sp.code)).then(function (r) {
+      if (!specState || specState !== sp) return;
+      sp.busy = false;
+      sp.room = r;
+      specPaint();
+    }, function () { if (specState === sp) sp.busy = false; });
+  }
+  function stopSpectate() {
+    if (specState) {
+      if (specState.timer) clearInterval(specState.timer);
+      specState = null;
+    }
+  }
+  /** 👁️ 관전 (모달) — 접속자 목록에서 부를 때 */
+  function spectate(code, meta) {
+    code = normCode(code);
+    if (!code) return;
+    var b = BR();
+    if (!b || !b.openModal) return;
+    stopSpectate();
+    specState = { code: code, timer: null, busy: false, el: null, room: null, meta: meta || {} };
+    b.openModal('cwSpectate', '👁️ 관전 — 화폐전쟁 친구 방 ' + code, function (el) {
+      if (!specState) return;
+      specState.el = el;
+      el.innerHTML = '<div class="cw-spec" id="cwSpecRoot"><div class="cw-spec-msg">실시간 현황을 불러오는 중…</div></div>';
+      specLoad();
+    });
+    specState.timer = setInterval(function () {
+      if (!specState) return;
+      var mr = document.getElementById('modalRoot');
+      if (!mr || mr.hidden) { stopSpectate(); return; }
+      if (document.hidden) return;
+      specLoad();
+    }, 1500);
+  }
+  /** 👁️ 관전 (화폐전쟁 전용 홈 오버레이) — 친구 방 목록에서 부를 때 */
+  function openRoomSpectate(code) {
+    code = normCode(code);
+    if (!code) return;
+    if (!root || !isActive()) { spectate(code); return; }
+    stopSpectate();
+    specState = { code: code, timer: null, busy: false, el: root, room: null };
+    openOverlay('<div class="cw-spec" id="cwSpecRoot"><div class="cw-spec-msg">실시간 현황을 불러오는 중…</div></div>', 'spec');
+    specLoad();
+    specState.timer = setInterval(function () {
+      if (!specState) return;
+      var ov = document.getElementById('cwOverlay');
+      if (!ov || ov.hidden || !specState.el) { stopSpectate(); return; }
+      if (document.hidden) return;
+      specLoad();
+    }, 1500);
+  }
   function isActive() { return !!root && !!root.parentNode; }
 
   /* 상단 안내용 한 줄 요약 — 돈 벌기 탭 카드에서 사용 */
@@ -4979,6 +5086,7 @@
 
   global.NebulaCurrencyWar = {
     mount: mount, teardown: teardown, isActive: isActive, summaryLine: summaryLine,
+    activity: activity, spectate: spectate, openRoomSpectate: openRoomSpectate, stopSpectate: stopSpectate,
     /* 리더보드 · 전광판용 티어 표 (v202) */
     tierTable: function () {
       return TIERS.map(function (t, i) {
@@ -5038,7 +5146,7 @@
       deployLimit: function () { return run ? deployLimit(run) : 0; },
       deployedCount: function () { return run ? deployedCount(run) : 0; },
       setGold: function (n) { if (!run) return 0; run.gold = Math.max(0, Math.floor(Number(n) || 0)); saveRun(); if (root) render(); return run.gold; },
-      room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)) }; },
+      room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, spec: specState ? { code: specState.code, room: specState.room } : null }; },
       enemies: function () { return run ? simulateBattle(run, nodeTypeAt(run.dim, run.idx), {}) : null; },
       /* 🧩 v199 — 기물 풀 · 상점 확률 · 적 난이도 검증용 */
       odds: function () { var o = {}; for (var lv = 1; lv <= LEVEL_MAX; lv++) o[lv] = JSON.parse(JSON.stringify(SHOP_ODDS[lv])); return o; },
@@ -5074,7 +5182,7 @@
       tune: function (t) { if (t && typeof t === 'object') Object.keys(t).forEach(function (k) { if (ENEMY_TUNE[k] != null && isFinite(Number(t[k]))) ENEMY_TUNE[k] = Number(t[k]); }); return JSON.parse(JSON.stringify(ENEMY_TUNE)); },
       enemyBase: function (dim, idx, kind) { return enemyBase(dim, idx, kind || nodeTypeAt(dim, idx)); },
       setTier: function (i) { var t = tierState(); t.index = clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1); t.exp = 0; BR().saveState({ immediate: true }); syncTierNode(); if (root) render(); return t.index; },
-      view: function () { return { screen: screen, mode: mode, roomCode: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)), overlay: overlay ? overlay.className : '' }; },
+      view: function () { return { screen: screen, mode: mode, roomCode: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, overlay: overlay ? overlay.className : '' }; },
       /* 최종 승리 정산 검증 — 실제 settle 경로 그대로 */
       settleFull: function (hp) {
         if (!run) run = newRun({ tutorial: false });
