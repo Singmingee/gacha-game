@@ -1002,23 +1002,60 @@
           '<i aria-hidden="true">' + ico(el.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">속성</span>') + esc(el.name) + '</span>');
       }
     } catch (e) {}
-    /* 🌌 성흔 — 이번 픽업 카드의 별자리를 미리 볼 수 있게 */
+    /* 🌌 성흔 — 작은 목록(.sm)에서는 칩으로, 메인 도약 무대에서는 아래 대형 패널로 크게 보여 줍니다 */
     try {
       var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null;
-      if (dz) {
+      if (dz && opts && opts.sm) {
         out.push('<span class="wb-chip wb-destiny" style="--wc:' + dz.color + '" title="' + esc('성흔 · ' + dz.name + ' — ' + dz.desc) + '">' +
-          '<i aria-hidden="true">' + ico(dz.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">성흔</span>') + esc(dz.name) + '</span>');
+          '<i aria-hidden="true">' + ico(dz.ico) + '</i>' + esc(dz.name) + '</span>');
       }
     } catch (e) {}
     if (!out.length) return '';
     return '<div class="warp-badges' + (opts && opts.sm ? ' sm' : '') + '">' + out.join('') + '</div>';
   }
+  /** 🌌 v198 — 성흔 파티 유대 효과 요약 (2명 · 3명 · 4명) */
+  function destinyBonusSummary(dz) {
+    try {
+      var NC = window.NebulaNewContent;
+      var B = NC && NC.DESTINY_BONUS;
+      var b = B && dz && B[dz.key];
+      if (!b) return '';
+      var tiers = (NC && NC.DESTINY_TIERS) || [2, 3, 4];
+      var parts = [];
+      b.forEach(function (x, i) {
+        var seg = [];
+        if (x.atk) seg.push('공격 +' + x.atk + '%');
+        if (x.hp) seg.push('체력 +' + x.hp + '%');
+        if (x.def) seg.push('방어 +' + x.def + '%');
+        if (seg.length) parts.push(tiers[i] + '명 ' + seg.join(' · '));
+      });
+      return parts.join(' / ');
+    } catch (e) { return ''; }
+  }
+  /** 🌌 v198 — 도약(워프) 배너 성흔 대형 패널 — 문장 아이콘 + 이름 + 설명 + 효과 요약 */
+  function warpDestinyPanelHtml(card) {
+    try {
+      var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null;
+      if (!dz) return '';
+      var sum = destinyBonusSummary(dz);
+      return '<div class="wb-destiny-panel" data-destiny="' + esc(dz.key) + '" style="--dc:' + esc(dz.color || '#b9a8ff') + '">' +
+        '<span class="wb-dz-crest" aria-hidden="true">' + ico(dz.ico) + '</span>' +
+        '<span class="wb-dz-tx">' +
+          '<i class="wb-dz-k">' + ico('galaxy') + ' 성흔 · DESTINY</i>' +
+          '<b class="wb-dz-name">' + esc(dz.name) + '</b>' +
+          '<em class="wb-dz-desc">' + esc(dz.desc || '') + '</em>' +
+        '</span>' +
+        (sum ? '<span class="wb-dz-eff"><b>파티 성흔 유대</b><span>' + esc(sum) + '</span></span>' : '') +
+      '</div>';
+    } catch (e) { return ''; }
+  }
   function setWarpBadges(card, prefix) {
     var wb = $('#bannerBadges');
     if (!wb) return;
     var html = card ? warpRoleBadgesHtml(card) : '';
-    if (!html) { wb.hidden = true; wb.innerHTML = ''; return; }
-    wb.innerHTML = (prefix ? '<span class="wb-who">' + esc(prefix) + '</span>' : '') + html;
+    var panel = card ? warpDestinyPanelHtml(card) : '';
+    if (!html && !panel) { wb.hidden = true; wb.innerHTML = ''; return; }
+    wb.innerHTML = (prefix ? '<span class="wb-who">' + esc(prefix) + '</span>' : '') + html + panel;
     wb.hidden = false;
   }
 
@@ -1543,9 +1580,9 @@
       if (!card) return;
       var el = document.createElement('div');
       el.className = 'rchip ' + gradeClass(h.g);
-      el.innerHTML = '<span class="rg">' + h.g + '</span><span class="rn">' + card.name + '</span>'
+      el.innerHTML = '<span class="rg">' + esc(gl(h.g)) + '</span><span class="rn">' + card.name + '</span>'
         + (h.f ? '<span class="rf">★</span>' : '');
-      el.title = card.name + ' · ' + h.g + (h.f ? ' · 픽업' : '');
+      el.title = card.name + ' · ' + gl(h.g) + (h.f ? ' · 픽업' : '');
       box.appendChild(el);
     });
   }
@@ -1582,7 +1619,7 @@
       row.innerHTML =
         '<span class="li">#' + (h.i != null ? h.i : (state.history.indexOf(h) + 1)) + '</span>' +
         '<span class="ln">' + card.name + (h.f ? ' ★' : '') + '</span>' +
-        '<span class="lg">' + h.g + '</span>' +
+        '<span class="lg">' + esc(gl(h.g)) + '</span>' +
         '<span class="lt">' + (h.t ? nowTime(h.t) : '') + '</span>';
       box.appendChild(row);
     });
@@ -3021,7 +3058,7 @@
 
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
-    box.classList.remove('is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-out', 'is-kick', 'is-flare',
+    box.classList.remove('is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-impact', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-out', 'is-kick', 'is-flare',
       't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
     box.classList.add('t-' + themeKey);
     void box.offsetWidth;
@@ -3261,7 +3298,7 @@
         }
         box.hidden = true;
         box.setAttribute('aria-hidden', 'true');
-        box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-kick', 'is-flare',
+        box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-impact', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-kick', 'is-flare',
           't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
         /* 🎼 시네마틱 BGM 종료 — 원래 화면 BGM 으로 복귀 */
         if (window.Sound && window.Sound.ssspCinema && window.Sound.ssspCinema.stop) {
@@ -3524,7 +3561,7 @@
       if (el && !el.hidden) {
         el.hidden = true;
         el.setAttribute('aria-hidden', 'true');
-        el.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready',
+        el.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-impact', 'is-back', 'is-tension', 'is-flip', 'is-kick', 'is-flare', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready',
           't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
       }
     });
@@ -4101,6 +4138,68 @@
     openModal('settings', ico('sound-on') + ' 설정', renderSettings);
   }
 
+  /* ── 📊 v198 — 9단계 카드 등급 정리표 ────────────────────────────────
+   *  N → R → HR → SR → SSR → UR → MYTH → CELESTIA → ASTRA 를
+   *  등급 배지(색) · 별(★1~★5) · 기본 확률/획득처 · 주요 특징(코드 수치 기준)으로 정리 */
+  var GG_ROWS = [
+    { g: 'SSS+', star: 5, feat: '최고 등급 · <b>풀스크린 ASTRA 시네마틱(A·S·T·R·A)</b> · 기본 스탯 HP 428 / 공격 83 / 방어 36 · 돌파 +1~+10 <b>매 단계</b>마다 능력치 상승 · 픽뚫 ASTRA는 기본 체급 75% · 돌파 계수 72%로 픽업보다 낮음' },
+    { g: 'SSS',  star: 4, feat: '기본 스탯 HP 302 / 공격 57 / 방어 23 · 돌파 +1~+10 매 단계 기본 성장 + <b>+1/+3/+6/+10</b> 고유 돌파 효과 해금' },
+    { g: 'SS',   star: 4, feat: '기본 스탯 HP 272 / 공격 51 / 방어 21 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' },
+    { g: 'S',    star: 3, feat: '기본 스탯 HP 242 / 공격 45 / 방어 18 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' },
+    { g: 'A',    star: 3, feat: '기본 스탯 HP 212 / 공격 39 / 방어 15 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' },
+    { g: 'B',    star: 2, feat: '기본 스탯 HP 182 / 공격 33 / 방어 13 · <b>현재 카드 0장 · 비활성 등급</b> — 당첨 시 다른 활성 등급으로 대체' },
+    { g: 'C',    star: 2, feat: '기본 스탯 HP 152 / 공격 27 / 방어 10 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' },
+    { g: 'D',    star: 1, feat: '기본 스탯 HP 122 / 공격 21 / 방어 8 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' },
+    { g: 'E',    star: 1, feat: '기본 스탯 HP 92 / 공격 15 / 방어 5 · 돌파 +1~+10 매 단계 기본 성장 + +1/+3/+6/+10 고유 돌파 효과 해금' }
+  ];
+  var GG_SRC = {
+    'SSS+': '픽업 · 복각 · 상시(픽뚫) · Special Warp 하위 풀 — 74뽑부터 1뽑당 +6%p · 90뽑 확정 · 픽업/픽뚫 50:50 (픽뚫 후 다음 ASTRA 확천)',
+    'SSS':  '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'SS':   '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'S':    '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'A':    '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'B':    '현재 카드 0장 · 비활성(0%) — 당첨 시 다른 활성 등급으로 대체',
+    'C':    '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'D':    '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장',
+    'E':    '일반 뽑기(메인 픽업 · 복각 · 상시) · Special Warp ★5 미등장 시 같은 비율로 등장'
+  };
+  function ggRateOf(g) {
+    var list = window.RATES || (window.Engine && window.Engine.rateTable) || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].grade === g) return Number(list[i].rate) || 0;
+    return 0;
+  }
+  function ggStarsHtml(n) {
+    var out = '';
+    for (var i = 1; i <= 5; i++) out += (i <= n ? '<b>★</b>' : '<i>★</i>');
+    return out;
+  }
+  function renderGradeGuide(body) {
+    var rows = GG_ROWS.map(function (r) {
+      var meta = META[r.g] || { color: '#8f9cff' };
+      var label = gl(r.g);
+      var rate = ggRateOf(r.g);
+      var rateTxt = rate > 0 ? (rate < 1 ? rate.toFixed(2) : rate.toFixed(rate === Math.floor(rate) ? 1 : 2)) + '%' : '0%';
+      return '<div class="gg-row ' + gradeClass(r.g) + (r.g === 'SSS+' ? ' is-top' : '') + '" data-grade="' + r.g + '" data-label="' + esc(label) + '" style="--g:' + meta.color + '">' +
+        '<div class="gg-cell"><span class="gg-badge' + (label.length >= 7 ? ' is-long' : '') + '">' + esc(label) + '</span></div>' +
+        '<div class="gg-cell"><span class="gg-stars" aria-label="별 ' + r.star + '개">' + ggStarsHtml(r.star) + '<em>' + r.star + '/5</em></span></div>' +
+        '<div class="gg-cell gg-rate"><b>' + rateTxt + '<small>' + (rate > 0 ? '기본 확률' : '현재 비활성') + '</small></b><span>' + esc(GG_SRC[r.g] || '') + '</span></div>' +
+        '<div class="gg-cell gg-feat">' + r.feat + '</div>' +
+      '</div>';
+    }).join('');
+    body.innerHTML =
+      '<p class="gg-lead">' + ico('chart') + ' <b>9단계 카드 등급 정리표</b> — 높은 등급부터 한눈에 정리했어요. 등급 배지 색 · 별(★1~★5) · 기본 확률/획득처 · 주요 특징(기본 스탯 · 돌파 · 천장)을 등급별로 비교해 보세요.</p>' +
+      '<div class="gg-table" role="table" aria-label="9단계 카드 등급 정리표">' +
+        '<div class="gg-head" role="row"><span>등급</span><span>별</span><span>기본 확률 · 획득처</span><span>주요 특징</span></div>' +
+        rows +
+      '</div>' +
+      '<p class="gg-legend"><b>읽는 법</b> — ★1~★5는 등급별 희귀도 별척도입니다. 기본 확률은 천장 카운터가 0일 때 기준이며 합계 100%입니다. ' +
+        '돌파(+1~+10)는 같은 카드를 합쳐 올리며, ASTRA는 <b>매 단계</b> 능력치가 오르고 SSS 이하는 매 단계 기본 성장 + <b>+1/+3/+6/+10</b>에서 고유 돌파 효과가 열립니다. ' +
+        '<b>★5 스페셜</b>(Special Warp · Special Equipment)은 이 9단계와 별도로 운영되는 최상위 별 등급 — 1~179뽑 0.005% · 180뽑부터 확률 UP · 200뽑 확정 · 매 ★5마다 50:50입니다.</p>';
+  }
+  function openGradeGuide() {
+    openModal('gradeguide', '📊 카드 등급 정리표 — N ~ ASTRA 9단계', renderGradeGuide);
+  }
+
   /* 확률표 */
   function renderRates(body) {
     var rows = E.rateTable().map(function (r) {
@@ -4123,6 +4222,8 @@
     });
 
     body.innerHTML =
+      '<div class="gg-bar"><span>' + ico('chart') + ' 9단계 등급(<b>N → ASTRA</b>)을 한눈에 정리한 <b>등급표</b>에서 별·확률·특징을 비교해 보세요.</span>' +
+        '<button class="gg-open-btn" id="ratesGradeGuide" type="button">📊 등급표 열기</button></div>' +
       '<p class="sub-h">등급별 기본 확률</p>' +
       '<div class="rate-table">' + rows + '</div>' +
       '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. ASTRA 기본 확률은 <b>0.01%</b>(10연차 약 0.1% — 사실상 0%에 수렴)로 극악이며, 소프트 천장 구간(74뽑~)에서는 ASTRA 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
@@ -4143,6 +4244,8 @@
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
       '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥 80~200·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 <b>첫 10연차 1회만 7장 초보 할인</b>(한 번 사용하면 영구 종료)되고 <b>첫 ASTRA 획득 전까지 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+    var rgg = $('#ratesGradeGuide', body);
+    if (rgg) rgg.addEventListener('click', openGradeGuide);
   }
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + ASTRA 획득 회차 ── */
@@ -4195,7 +4298,7 @@
       return '<div class="plog-row ' + gradeClass(h.g) + (isS ? ' is-sss' : '') + '">' +
         '<span class="pl-i">#' + fmt(h.i) + '</span>' +
         '<span class="pl-b">' + bannerTag(h.b) + '</span>' +
-        '<span class="pl-g" style="--g:' + (META[h.g] ? META[h.g].color : '#8b7dff') + '">' + h.g + '</span>' +
+        '<span class="pl-g" style="--g:' + (META[h.g] ? META[h.g].color : '#8b7dff') + '">' + esc(gl(h.g)) + '</span>' +
         '<span class="pl-n" title="' + String(name).replace(/"/g, '&quot;') + '">' + name + (h.f ? ' <em>★</em>' : '') + '</span>' +
         '<span class="pl-c">' + (isS ? (h.bk ? ico('fire') + ' ' : ico('party') + ' ') + c + '뽑 만에 획득' : (hasP ? c + '뽑째' : '—')) + '</span>' +
         '<span class="pl-t">' + fmtWhen(h.t) + '</span>' +
@@ -4778,6 +4881,7 @@
       '</div>' +
       '<div class="col-tools">' +
         '<button class="solid-btn sm" id="colRosterGo" type="button">' + ico('card') + ' 보유 카드 · 육성 열기</button>' +
+        '<button class="gg-open-btn sm" id="colGradeGuide" type="button">📊 등급표</button>' +
         '<span class="col-hint">도감은 <b>수집 · 확률 · 기록</b> 확인용 — 육성(강화 · 레벨업 · 전용 장비 · 분해)은 <b>보유 카드 · 육성</b>에서 카드를 누르면 열려요</span>' +
       '</div>' +
       '<div class="col-content"></div>';
@@ -4839,6 +4943,8 @@
     /* ── 바인딩 ── */
     var colRosterGo = $('#colRosterGo', body);
     if (colRosterGo) colRosterGo.addEventListener('click', function () { closeModal(); openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true }); });
+    var colGG = $('#colGradeGuide', body);
+    if (colGG) colGG.addEventListener('click', function () { openModal('gradeguide', '📊 카드 등급 정리표 — N ~ ASTRA 9단계', renderGradeGuide); });
     $$('[data-ck]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         if (colKind === b.dataset.ck) return;
@@ -6872,7 +6978,7 @@
   function actCardChip(c) {
     var meta = META[c && c.g] || { color: '#9aa3c7' };
     return '<span class="alog-card ' + gradeClass(c.g) + '" style="--g:' + meta.color + '">' +
-      '<b>' + esc(c.g || '?') + '</b>' + esc(c.n || '') +
+      '<b>' + esc(c.g ? gl(c.g) : '?') + '</b>' + esc(c.n || '') +
       (c.f ? '<i class="star">★</i>' : '') + (c.nw ? '<i class="new">NEW</i>' : '') + '</span>';
   }
   function actRowHtml(r) {
@@ -7145,7 +7251,7 @@
           var meta = META[h.g] || { color: '#9aa3c7' };
           return '<div class="alog-hrow ' + gradeClass(h.g) + '" style="--g:' + meta.color + '">' +
             '<span class="alog-hnum">#' + fmt(h.i || '') + '</span>' +
-            '<span class="alog-hg">' + esc(h.g || '?') + '</span>' +
+            '<span class="alog-hg">' + esc(h.g ? gl(h.g) : '?') + '</span>' +
             '<span class="alog-hn">' + esc(card.name || h.id || '') + (h.f ? ' ★' : '') + '</span>' +
             '<span class="alog-ht">' + (h.t ? actStamp(h.t) : '') + '</span>' +
           '</div>';
@@ -12434,7 +12540,7 @@
     renderStatus();
     renderSupporterStage();
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
-    logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
+    logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + gl(res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade),
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
     /* 📢 실시간 대박 뽑기 알림 — SSS · ASTRA 장비 */
     postLiveAnnounce(res.results.map(function (r) {
@@ -13190,6 +13296,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "✨ ASTRA 시네마틱 웅장화 · 성흔 9종 리디자인 + 배경 이동 · 도약 성흔 패널 · 9단계 등급표",
+      items: [
+        { title: "✨ 성흔 9종 아이콘 전면 리디자인 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전", text: "선 몇 개로 그려져 밋밋하던 성흔 아이콘 9종을 하이엔드 게임의 고급 엠블럼(문장 · Crest)처럼 전부 다시 그렸습니다. 대칭 날개 · 궤도 링 · 코어 · 예리한 포인트와 다층 디테일을 넣어 작은 배지부터 시네마틱 대형 문양까지 선명하게 보입니다." },
+        { title: "🌌 ASTRA 시네마틱 — 성흔 문양이 카드 뒷면에서 배경으로 이동", text: "이제 카드 뒷면에는 기본 성운·별빛 카드 뒷면만 보이고, A · S · T · R · A 글자가 떠오르는 순간부터 시네마틱 배경(아스트롤라베·성운 뒤쪽)에 이번 카드의 성흔 문양이 크고 신비롭게 떠오릅니다. 배경 문양을 보고 픽업인지 픽뚫인지 미리 눈치챌 수 있어요." },
+        { title: "💥 ASTRA 시네마틱 · 사운드 웅장함 대폭 강화", text: "딥 스페이스 암전 속에서 거대한 중력 렌즈와 성운 소용돌이가 수축하고, A · S · T · R · A 글자마다 충격파·빛줄기와 화면 진동이 터집니다. 초신성 폭발 순간에는 대형 3D 광선·쏟아지는 별똥별·다중 충격파 링·강력한 카메라 진동이 쏟아지고, 사운드는 40~80Hz 서브베이스 드론 · 파이프 오르간·브라스 화음 스웰 · 5연타 팀파니 크레센도 · 공(gong)·심벌 크래시로 더 두껍고 웅장해졌습니다." },
+        { title: "🌠 도약(워프) 화면 — 픽업 성흔을 크게 표시", text: "도약 배너에서 이번 픽업 캐릭터의 성흔을 큰 문장 아이콘 + 이름 + 설명 + 파티 성흔 유대 효과(2명·3명·4명) 패널로 보여 줍니다. 아이패드·데스크톱·모바일 세로 모두에서 겹치지 않게 맞췄어요." },
+        { title: "📊 9단계 카드 등급 정리표 — N → R → HR → SR → SSR → UR → MYTH → CELESTIA → ASTRA", text: "도감 · 확률표 · 홈의 [📊 등급표] 버튼에서 9단계 등급 전체를 한눈에 볼 수 있습니다. 등급 배지 · 별(★1~★5) · 기본 확률/획득처 · 주요 특징(기본 스탯 · 돌파 · 천장 규칙)을 한 행씩 정리했어요." },
+        { title: "🪙 성운 화폐전쟁 전투 결과 — 보상 카드로 한눈에", text: "라운드 승리·패배 결과 화면의 작은 알약 보상을 큰 카드형 타일로 키웠습니다. 금화(골드) · 성운 크레딧(시안) · 파티 HP(그린/로즈) · 기본 장비(퍼플) · 경험치(블루)를 색으로 구분해 무엇을 받았는지 바로 보이고, 모바일에서는 2열로 깔끔하게 들어갑니다." },
+        { title: "🃏 뽑기 기록 · 통계 등급 이름 정리", text: "뽑기 기록·통계의 Special Warp 요약(UR · SSR …)과 회차별 기록 배지(ASTRA · CELESTIA · MYTH …), 홈 최근 획득·기록 미리보기까지 남아 있던 옛 등급 표기를 새 9단계 이름으로 모두 바꿨어요." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "📱 모바일 세로(390×844) 전 화면 UI 최적화 — 전투 · 약점 튜토리얼 · 화폐전쟁",
       items: [
         { title: "⚔️ 모바일 세로 전투 아레나 — 적 HUD · 적 카드 · 내 파티 · NOW · 내 HUD가 겹침 없이 차곡차곡", text: "아이폰 세로(390×844 · 375×667)에서 적 상태창·적 카드·내 파티·행동 순서·내 상태창이 한 칸씩 제자리에 쌓이도록 전투 무대를 다시 짰어요. 적이 여럿이어도 카드가 서로 겹치지 않고, NOW 턴 순서 바가 「약점 공략!」 배지를 덮던 문제와 내 파티 ALLY 배지·속성 배지가 아군 카드에 겹치던 문제를 고쳤습니다. 상단 바는 한 줄로 컴팩트하게 정리했어요." },
@@ -15627,6 +15746,7 @@
         if (!auth.user) { showGate(); return; }
         var id = b.dataset.open;
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
+        else if (id === 'gradeguide') openGradeGuide();
         else if (id === 'collection') openCollection();
         else if (id === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
         else if (id === 'stats') openModal('stats', ico('chart') + ' 뽑기 기록 · 통계', renderStats);
@@ -20010,8 +20130,8 @@
       '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
         '<b>' + specSoft() + '뽑부터 UP · ' + hard + '뽑 확정</b>' +
         ' · <b class="plc-guar">' + ico('sparkle') + ' 매 ★5마다 항상 50:50 (확천 없음)</b>' +
-        ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · CELESTIA ' + fmt(t.counts['SSS'] || 0) + ' · MYTH ' + fmt(t.counts['SS'] || 0) +
-        ' · S ' + fmt(t.counts['S'] || 0) + ' · A ' + fmt(t.counts['A'] || 0) +
+        ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · ' + gl('SSS') + ' ' + fmt(t.counts['SSS'] || 0) + ' · ' + gl('SS') + ' ' + fmt(t.counts['SS'] || 0) +
+        ' · ' + gl('S') + ' ' + fmt(t.counts['S'] || 0) + ' · ' + gl('A') + ' ' + fmt(t.counts['A'] || 0) +
         ' · 그 아래 ' + fmt((Number(t.counts['C']) || 0) + (Number(t.counts['D']) || 0) + (Number(t.counts['E']) || 0)) + '</p>' +
       '</div>';
   }

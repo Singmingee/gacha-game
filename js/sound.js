@@ -409,13 +409,13 @@
       try {
         /* 🎛️ 글루 컴프레서 — 여러 악기를 하나로 묶어 주는 부드러운 컴프레션 */
         var comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 3.4;
-        comp.attack.value = 0.004; comp.release.value = 0.24;
+        comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 3.8;
+        comp.attack.value = 0.003; comp.release.value = 0.22;
         /* 🛡️ 마스터 리미터 (v187) — 연속 스킵으로 소리가 겹쳐도 출력 피크가
          *    0dBFS 를 넘지 않게 막는 마지막 방어선. 마스터 게인 뒤에 둡니다. */
         limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 12;
-        limiter.attack.value = 0.002; limiter.release.value = 0.12;
+        limiter.threshold.value = -7; limiter.knee.value = 4; limiter.ratio.value = 16;
+        limiter.attack.value = 0.001; limiter.release.value = 0.08;
 
         master = gainNode(mixGainOf('master') || 0.0001);
         musicBus = gainNode(0.8); musicBus.__cat = 'bgm';
@@ -697,6 +697,25 @@
       trackSrc(src, g); trackSrc(lfo, null);
       lfo.start(t); lfo.stop(t + dur + 0.4);
       src.start(t); src.stop(t + dur + 0.4);
+    });
+  }
+
+  /* 파이프 오르간 — 배음이 풍성한 저역 화음 (v198 시네마틱) */
+  function organ(t, freqs, dur, v, o) {
+    if (!ctx) return;
+    o = o || {};
+    var each = (v == null ? 0.09 : v) / Math.pow(Math.max(1, freqs.length), 0.55);
+    var HAR = [[1, 1], [2, 0.55], [3, 0.34], [4, 0.2], [6, 0.12]];
+    freqs.forEach(function (f, i) {
+      HAR.forEach(function (h) {
+        tone({
+          t: t + (h[0] > 1 ? 0.008 * h[0] : 0), f: f * h[0], dur: dur, gain: each * h[1],
+          type: h[0] === 1 ? 'triangle' : 'sine',
+          attack: o.attack == null ? 0.4 : o.attack, hold: o.hold == null ? dur * 0.45 : o.hold,
+          release: o.release == null ? dur * 0.55 : o.release,
+          wet: o.wet == null ? 0.72 : o.wet, bus: o.bus, pan: (i % 2 ? 0.18 : -0.18)
+        });
+      });
     });
   }
 
@@ -1835,11 +1854,11 @@
     cineStartedAt = Date.now();
     var t = ctx.currentTime + 0.03;
     var bus = gainNode(0.0001);
-    try { bus.connect(catBus('gacha')); } catch (e) { return false; }
+    try { bus.__cat = 'gacha'; bus.connect(catBus('gacha')); } catch (e) { return false; }
     cineBus = bus;
     try {
       bus.gain.setValueAtTime(0.0001, t);
-      bus.gain.linearRampToValueAtTime(0.92, t + 0.45);
+      bus.gain.linearRampToValueAtTime(1.0, t + 0.4);
     } catch (e) {}
     ssspCineDuck(true);
 
@@ -1847,58 +1866,86 @@
     curCh = 'warp';
     routeBus = bus;
     try {
-      /* ① 드론 — 바닥을 깔아 주는 서브베이스 */
-      tone({ t: t, f: 36.71, dur: 5.6, gain: 0.17, type: 'sine', attack: 1.1, hold: 3.6, release: 1.6, wet: 0.22, bus: bus });
-      tone({ t: t, f: 55, dur: 5.4, gain: 0.11, type: 'sine', attack: 1.3, hold: 3.2, release: 1.5, wet: 0.22, bus: bus });
-      tone({ t: t + 0.06, f: 73.42, dur: 5.2, gain: 0.055, type: 'sawtooth', lp: 170, lp2: 560, attack: 1.5, hold: 2.6, release: 1.4, wet: 0.4, bus: bus });
+      /* ① 딥 스페이스 암전 — 40~80Hz 서브베이스 드론 + 중력 서브 드롭 */
+      tone({ t: t, f: 36.71, dur: 5.8, gain: 0.2, type: 'sine', attack: 1.0, hold: 3.8, release: 1.7, wet: 0.2, bus: bus });
+      tone({ t: t, f: 41.2, dur: 5.6, gain: 0.12, type: 'sine', attack: 1.2, hold: 3.4, release: 1.6, wet: 0.2, bus: bus });
+      tone({ t: t + 0.04, f: 55, dur: 5.5, gain: 0.13, type: 'sine', attack: 1.2, hold: 3.2, release: 1.6, wet: 0.24, bus: bus });
+      tone({ t: t + 0.08, f: 73.42, dur: 5.2, gain: 0.08, type: 'sawtooth', lp: 160, lp2: 620, attack: 1.4, hold: 2.6, release: 1.5, wet: 0.42, bus: bus });
+      /* 중력 수축 — 바닥을 쓸고 내려앉는 서브 드롭 */
+      tone({ t: t + 0.02, f: 94, f2: 27, dur: 2.3, gain: 0.26, type: 'sine', attack: 0.06, hold: 0.3, release: 1.9, wet: 0.18, bus: bus });
+      tone({ t: t + 0.85, f: 62, f2: 24.5, dur: 1.45, gain: 0.22, type: 'sine', attack: 0.05, hold: 0.2, release: 1.15, wet: 0.16, bus: bus });
 
-      /* ② 상승하는 와이드 스트링/브라스 패드 */
-      pad(t + 0.05, [146.83, 220, 293.66], 3.5, 0.09, { attack: 0.95, lp: 620, lp2: 3200, wet: 0.66, bus: bus });
-      pad(t + 1.05, [174.61, 261.63, 349.23], 2.3, 0.08, { attack: 0.7, hold: 0.9, release: 1.1, lp: 900, lp2: 4200, wet: 0.66, bus: bus });
-      choir(t + 0.5, [220, 293.66, 440], 3.0, 0.03, { attack: 1.2, wet: 0.8, bus: bus });
-      riser(t + 0.05, 2.7, 0.048, 110, 7600, { bus: bus });
-      noise({ t: t + 0.2, dur: 2.6, gain: 0.02, filter: 'highpass', f: 3000, f2: 9000, attack: 0.9, hold: 0.4, release: 0.9, wet: 0.4, bus: bus });
+      /* ② 파이프 오르간 · 저역 브라스 화음 스웰 + 성운 소용돌이 라이저 */
+      organ(t + 0.18, [110, 164.81, 220], 3.1, 0.085, { attack: 1.0, hold: 1.3, release: 1.3, wet: 0.72, bus: bus });
+      brass(t + 0.25, [65.41, 98, 130.81], 3.0, 0.12, { attack: 0.9, hold: 1.0, release: 1.5, lp: 900, wet: 0.55, bus: bus });
+      pad(t + 0.05, [146.83, 220, 293.66], 3.4, 0.085, { attack: 0.95, lp: 600, lp2: 3400, wet: 0.66, bus: bus });
+      pad(t + 1.02, [174.61, 261.63, 349.23, 440], 2.3, 0.085, { attack: 0.65, hold: 0.85, release: 1.05, lp: 900, lp2: 4600, wet: 0.66, bus: bus });
+      organ(t + 1.28, [146.83, 220, 293.66], 1.55, 0.075, { attack: 0.42, hold: 0.45, release: 0.62, wet: 0.7, bus: bus });
+      choir(t + 0.45, [220, 293.66, 440], 3.1, 0.036, { attack: 1.2, wet: 0.8, bus: bus });
+      choir(t + 1.35, [293.66, 369.99, 440], 1.25, 0.032, { attack: 0.5, hold: 0.4, release: 0.6, wet: 0.8, bus: bus });
+      riser(t + 0.05, 2.4, 0.06, 100, 8200, { bus: bus });
+      noise({ t: t + 0.15, dur: 2.45, gain: 0.028, filter: 'highpass', f: 2600, f2: 9800, attack: 0.9, hold: 0.35, release: 0.95, wet: 0.42, bus: bus });
 
-      /* ③ A · S · T · R · A — 묵직한 팀파니 5연타 + 금속 임팩트 (글자 타이밍) */
-      [0.82, 0.98, 1.14, 1.30, 1.46].forEach(function (d, i) {
-        thump(t + d, 0.28 + i * 0.065, 98 - i * 6, 30, 0.58 + i * 0.11, { bus: bus });
-        metalPing(t + d, 1568 + i * 392, 0.016 + i * 0.003, 0.28 + i * 0.02, { bus: bus });
-        if (i === 4) crash(t + d, 0.12, 1.6, { bus: bus });
+      /* 33 A · S · T · R · A — 점층적으로 음정과 타격감이 올라가는 팀파니 5연타 */
+      var LET = [0.82, 0.98, 1.14, 1.30, 1.46];
+      var TIMP = [55, 61.74, 65.41, 73.42, 82.41];
+      var CHIME = [523.25, 659.25, 783.99, 987.77, 1174.66];
+      LET.forEach(function (d, i) {
+        thump(t + d, 0.32 + i * 0.07, 106 - i * 5, 28, 0.62 + i * 0.12, { bus: bus });
+        bell(t + d, TIMP[i], 0.075 + i * 0.012, 1.15 + i * 0.22, { ratio: 2.01, index: 1.25, wet: 0.55, bus: bus });
+        bell(t + d + 0.008, CHIME[i] * 2, 0.032 + i * 0.006, 1.1 + i * 0.18, { ratio: 3.01, index: 0.8, wet: 0.55, bus: bus });
+        metalPing(t + d, 1568 + i * 392, 0.017 + i * 0.003, 0.3 + i * 0.025, { bus: bus });
+        noise({ t: t + d, dur: 0.1, gain: 0.045 + i * 0.012, filter: 'bandpass', f: 2000 + i * 900, f2: 7600, q: 1.1, attack: 0.002, hold: 0.01, release: 0.09, wet: 0.3, bus: bus });
+        if (i >= 2) brass(t + d, [TIMP[i], TIMP[i] * 2], 0.34, 0.05 + i * 0.014, { attack: 0.012, hold: 0.08, release: 0.26, lp: 2000 + i * 500, wet: 0.45, bus: bus });
+        if (i === 4) { crash(t + d, 0.15, 1.8, { bus: bus }); }
       });
 
-      /* ③-b 팀파니 롤 — 플립 직전을 향해 점점 빨라지며 조여 오는 저음 */
-      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (i) {
-        var p2 = i / 10;
-        thump(t + 1.84 + p2 * 1.32, 0.14 + p2 * 0.10, 84 - p2 * 16, 32, 0.20 + p2 * 0.42, { bus: bus });
+      /* 33-b 팀파니 롤 + 금관 상승 + 노이즈 빌드업 — 초신성 직전까지 조여 오는 긴장 */
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(function (i) {
+        var p2 = i / 11;
+        thump(t + 0.82 + p2 * 1.28, 0.13 + p2 * 0.12, 86 - p2 * 20, 30, 0.18 + p2 * 0.1, { bus: bus });
       });
-      /* ③-c 금관 상승 — 플립을 향해 반음씩 밀어 올리는 브라스 스웰 */
+      noise({ t: t + 1.5, dur: 0.62, gain: 0.05, filter: 'bandpass', f: 900, f2: 4200, q: 0.9, attack: 0.46, hold: 0.02, release: 0.14, wet: 0.3, bus: bus });
       [0, 1, 2].forEach(function (k) {
-        brass(t + 2.16 + k * 0.30, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
-          0.5, 0.075 + k * 0.018, { attack: 0.12, hold: 0.16, release: 0.3, lp: 2400 + k * 900, wet: 0.55, bus: bus });
-      });
-      /* ④ 3D 플립 — 대성당 같은 메이저 코드 크레센도 */
-      var hit = t + 3.16;
-      thump(hit, 0.5, 132, 26, 1.15, { bus: bus });
-      /* v192 — 서브 드롭 + 공(gong) + 이중 크래시로 임팩트를 두껍게 */
-      tone({ t: hit, f: 58, f2: 24.5, dur: 1.9, gain: 0.35, type: 'sine', attack: 0.005, hold: 0.18, release: 1.6, wet: 0.2, bus: bus });
-      crash(hit, 0.19, 3.0, { bus: bus });
-      crash(hit + 0.085, 0.13, 2.4, { bus: bus });
-      tone({ t: hit, f: 61.74, dur: 3.4, gain: 0.14, type: 'sine', attack: 0.01, hold: 0.9, release: 2.4, wet: 0.55, bus: bus });
-      bell(hit, 82.41, 0.10, 3.6, { ratio: 2.4, index: 1.6, wet: 0.7, bus: bus });
-      brass(hit + 0.02, [73.42, 110, 146.83], 3.2, 0.10, { attack: 0.02, hold: 0.7, release: 2.4, lp: 1800, wet: 0.5, bus: bus });
-      brass(hit, [146.83, 220, 293.66, 369.99, 587.33], 2.8, 0.17, { attack: 0.03, hold: 0.55, release: 2.3, lp: 4200, wet: 0.6, bus: bus });
-      choir(hit, [293.66, 369.99, 440], 3.0, 0.05, { attack: 0.32, wet: 0.78, bus: bus });
-      pad(hit, [146.83, 293.66, 440, 587.33], 3.4, 0.085, { attack: 0.06, hold: 1.3, release: 1.8, lp: 2600, wet: 0.6, bus: bus });
-      bell(hit + 0.01, 1174.66, 0.055, 2.6, { bus: bus });
-      [1396.91, 1760, 2093, 2349.32, 2793.83].forEach(function (f, i) {
-        bell(hit + 0.07 + i * 0.08, f, 0.042 - i * 0.004, 2.2, { bus: bus });
+        brass(t + 1.46 + k * 0.2, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
+          0.42, 0.07 + k * 0.02, { attack: 0.1, hold: 0.12, release: 0.24, lp: 2400 + k * 800, wet: 0.55, bus: bus });
       });
 
-      /* ⑤ 감상 여운 — 길게 이어지는 패드 + 은은한 아르페지오 */
-      pad(hit + 2.2, [146.83, 220, 293.66, 440], 7.5, 0.055, { attack: 1.4, hold: 4.0, release: 2.6, lp: 2200, wet: 0.7, bus: bus });
+      /* 34 초신성 폭발 (2.12s) — 중력 드롭 + 공(Gong) + 심벌 크래시 + 합주 코드 */
+      var nova = t + 2.12;
+      tone({ t: nova, f: 66, f2: 22, dur: 1.9, gain: 0.34, type: 'sine', attack: 0.004, hold: 0.16, release: 1.65, wet: 0.2, bus: bus });
+      thump(nova, 0.42, 124, 26, 0.95, { bus: bus });
+      crash(nova, 0.17, 2.6, { bus: bus });
+      bell(nova, 82.41, 0.11, 3.4, { ratio: 2.4, index: 1.7, wet: 0.7, bus: bus });
+      brass(nova, [146.83, 220, 293.66, 369.99, 440], 2.3, 0.16, { attack: 0.02, hold: 0.4, release: 1.9, lp: 4000, wet: 0.6, bus: bus });
+      organ(nova, [146.83, 293.66, 440], 2.4, 0.075, { attack: 0.05, hold: 0.7, release: 1.6, wet: 0.7, bus: bus });
+      choir(nova, [293.66, 369.99, 440], 2.6, 0.045, { attack: 0.26, wet: 0.78, bus: bus });
+
+      /* 35 3D 플립 (3.16s) — 대성당 같은 풀 앙상블 클라이맥스 */
+      var hit = t + 3.16;
+      thump(hit, 0.52, 134, 25, 1.2, { bus: bus });
+      tone({ t: hit, f: 58, f2: 23.5, dur: 2.0, gain: 0.36, type: 'sine', attack: 0.005, hold: 0.18, release: 1.7, wet: 0.2, bus: bus });
+      crash(hit, 0.2, 3.1, { bus: bus });
+      crash(hit + 0.085, 0.14, 2.5, { bus: bus });
+      tone({ t: hit, f: 61.74, dur: 3.5, gain: 0.15, type: 'sine', attack: 0.01, hold: 0.9, release: 2.5, wet: 0.55, bus: bus });
+      bell(hit, 82.41, 0.11, 3.8, { ratio: 2.4, index: 1.8, wet: 0.7, bus: bus });
+      bell(hit + 0.02, 164.81, 0.06, 2.6, { ratio: 3.01, index: 1.2, wet: 0.6, bus: bus });
+      brass(hit + 0.02, [73.42, 110, 146.83], 3.3, 0.11, { attack: 0.02, hold: 0.75, release: 2.5, lp: 1800, wet: 0.5, bus: bus });
+      brass(hit, [146.83, 220, 293.66, 369.99, 440, 587.33], 2.9, 0.19, { attack: 0.03, hold: 0.6, release: 2.4, lp: 4400, wet: 0.6, bus: bus });
+      organ(hit, [146.83, 220, 293.66, 440, 587.33], 3.2, 0.095, { attack: 0.04, hold: 1.0, release: 2.2, wet: 0.72, bus: bus });
+      choir(hit, [293.66, 369.99, 440, 587.33], 3.2, 0.058, { attack: 0.28, wet: 0.78, bus: bus });
+      pad(hit, [146.83, 293.66, 440, 587.33], 3.6, 0.09, { attack: 0.06, hold: 1.4, release: 1.9, lp: 2800, wet: 0.6, bus: bus });
+      bell(hit + 0.01, 1174.66, 0.06, 2.8, { bus: bus });
+      [1396.91, 1760, 2093, 2349.32, 2793.83, 3520].forEach(function (f, i) {
+        bell(hit + 0.07 + i * 0.075, f, 0.045 - i * 0.004, 2.3, { bus: bus });
+      });
+
+      /* 36 감상 여운 — 길게 이어지는 패드 + 은은한 아르페지오 */
+      pad(hit + 2.2, [146.83, 220, 293.66, 440], 7.6, 0.058, { attack: 1.4, hold: 4.0, release: 2.7, lp: 2300, wet: 0.7, bus: bus });
+      organ(hit + 2.4, [146.83, 220, 293.66], 5.4, 0.038, { attack: 1.6, hold: 1.6, release: 2.4, wet: 0.75, bus: bus });
       [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach(function (f, i) {
-        bell(hit + 1.0 + i * 0.62, f, 0.028, 2.6, { bus: bus });
-        pluck(hit + 1.0 + i * 0.62, f / 2, 0.02, 0.9, { lp: 2400, bus: bus });
+        bell(hit + 1.0 + i * 0.62, f, 0.03, 2.7, { bus: bus });
+        pluck(hit + 1.0 + i * 0.62, f / 2, 0.022, 0.95, { lp: 2500, bus: bus });
       });
     } finally {
       routeBus = prevRoute;
@@ -1916,14 +1963,18 @@
     i = Math.max(0, Math.min(4, i | 0));
     play(function () {
       var t = ctx.currentTime + 0.004;
-      var notes = [587.33, 739.99, 880.0, 987.77, 1174.66];
+      var notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
       var f = notes[i];
-      pluck(t, f, 0.085, 0.55, { lp: 5200 });
-      bell(t, f * 2, 0.055, 1.1, { ratio: 3.01, index: 0.9 });
-      metalPing(t, f * 3, 0.034, 0.16);
-      thump(t, 0.17 + i * 0.03, 150 + i * 10, 50, 0.22);
-      noise({ t: t, dur: 0.09, gain: 0.05 + i * 0.012, filter: 'bandpass', f: 2200 + i * 950, f2: 7200, q: 1.1, attack: 0.002, hold: 0.01, release: 0.08, wet: 0.3 });
-      if (i === 4) crash(t, 0.10, 1.0);
+      var bus = cineBus || undefined;
+      thump(t, 0.24 + i * 0.055, 118 + i * 12, 44, 0.32 + i * 0.03, { bus: bus });
+      bell(t, f / 2, 0.05 + i * 0.008, 1.2 + i * 0.15, { ratio: 2.01, index: 1.1, wet: 0.55, bus: bus });
+      pluck(t, f, 0.09 + i * 0.012, 0.6, { lp: 5400, bus: bus });
+      bell(t + 0.006, f * 2, 0.045 + i * 0.006, 1.05 + i * 0.12, { ratio: 3.01, index: 0.95, wet: 0.5, bus: bus });
+      metalPing(t, f * 3, 0.036 + i * 0.005, 0.2 + i * 0.02, { bus: bus });
+      noise({ t: t, dur: 0.11, gain: 0.05 + i * 0.013, filter: 'bandpass', f: 2100 + i * 950, f2: 7800, q: 1.1, attack: 0.002, hold: 0.01, release: 0.1, wet: 0.3, bus: bus });
+      tone({ t: t, f: 82.41 * Math.pow(2, i * 2 / 12), dur: 0.3, gain: 0.09 + i * 0.02, type: 'triangle', attack: 0.004, hold: 0.03, release: 0.28, wet: 0.35, bus: bus });
+      if (i >= 2) brass(t, [f / 4, f / 2], 0.3, 0.045 + i * 0.015, { attack: 0.01, hold: 0.07, release: 0.24, lp: 2200 + i * 450, wet: 0.45, bus: bus });
+      if (i === 4) { crash(t, 0.14, 1.5, { bus: bus }); bell(t + 0.02, 2349.32, 0.04, 1.8, { bus: bus }); }
     });
   }
 

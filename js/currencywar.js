@@ -3282,14 +3282,14 @@
       if (kind === 'creep') {
         var bc = pick(BASICS, rngOf(run, 1700 + run.idx));
         run.basics[bc.id] = (run.basics[bc.id] || 0) + 1;
-        extraGot.push({ ico: bc.ico, txt: '기본 장비 · ' + bc.name });
+        extraGot.push({ kind: 'item', ico: bc.ico, label: '기본 장비', value: bc.name, sub: '장비 1종 획득' });
       } else if (battle.diff >= 3) {
         var b = pick(BASICS, rngOf(run, 1500 + run.idx));
         run.basics[b.id] = (run.basics[b.id] || 0) + 1;
-        extraGot.push({ ico: b.ico, txt: '기본 장비 · ' + b.name });
+        extraGot.push({ kind: 'item', ico: b.ico, label: '기본 장비', value: b.name, sub: '장비 1종 획득' });
       } else if (battle.diff >= 1) {
         addXp(run, 3);
-        extraGot.push({ ico: 'growth', txt: '경험치 +3' });
+        extraGot.push({ kind: 'xp', ico: 'growth', label: '경험치', value: '+3', sub: '전투 경험치' });
       }
     } else {
       run.losses += 1;
@@ -3309,8 +3309,16 @@
     if (hpDelta > 0) chips.push({ ico: 'heart', txt: '파티 HP +' + hpDelta });
     if (hpDelta < 0) chips.push({ ico: 'skull', txt: '파티 HP ' + hpDelta });
     extraGot.forEach(function (x) { chips.push(x); });
+    /* 🪙 v198 — 결과 화면용 보상 카드 타일 (종류별 컬러 강조 · 큰 수치) */
+    var hpNow = Math.max(0, run.hp), hpMax = HP_MAX + (run.mods.hpMax || 0);
+    var rewards = [];
+    rewards.push({ kind: 'gold', ico: 'coin', label: '금화', value: '+' + fmt(goldGain), sub: win ? '전투 승리 보상' : '패배 위로 보상' });
+    rewards.push({ kind: 'credit', ico: 'credit', label: '성운 크레딧', value: '+' + fmt(credGain), sub: '완전 클리어 시 지급' });
+    if (hpDelta > 0) rewards.push({ kind: 'hp', ico: 'heart', label: '파티 HP', value: '+' + hpDelta, sub: '현재 HP ' + hpNow + ' / ' + hpMax });
+    if (hpDelta < 0) rewards.push({ kind: 'dmg', ico: 'skull', label: '파티 HP', value: String(hpDelta), sub: '현재 HP ' + hpNow + ' / ' + hpMax });
+    extraGot.forEach(function (x) { rewards.push(x); });
     addLog(run, (win ? '승리' : '패배') + ' — ' + run.dim + '-' + run.idx + ' · 금화 +' + goldGain + (win ? ' · 연승 ' + run.streak : ''));
-    battle.result = { win: win, chips: chips, kind: kind, gold: goldGain };
+    battle.result = { win: win, chips: chips, rewards: rewards, kind: kind, gold: goldGain };
     run.phase = 'result';
     saveRun();
     roomSyncSoon();
@@ -3321,13 +3329,25 @@
     var r = battle.result;
     if (!r) return;
     var sim = battle.sim;
+    var rwList = (r.rewards && r.rewards.length) ? r.rewards : (r.chips || []).map(function (c) {
+      var txt = String(c.txt || ''); var kind = /금화/.test(txt) ? 'gold' : /크레딧/.test(txt) ? 'credit' : /HP/.test(txt) ? (/\+/.test(txt) ? 'hp' : 'dmg') : /경험/.test(txt) ? 'xp' : 'item';
+      var m = txt.match(/^([^+\-0-9]+?)\s*([+\-]?[0-9,.]+)?\s*(.*)$/);
+      return { kind: kind, ico: c.ico, label: m ? m[1].trim() : '', value: m && m[2] ? m[2] : txt, sub: m && m[3] ? m[3].replace(/[()]/g, '').trim() : '' };
+    });
     overlay.innerHTML =
       '<div class="cw-battle done' + (r.win ? ' win' : ' lose') + '">' +
-        '<div class="cw-br-card">' +
+        '<div class="cw-br-card ' + (r.win ? 'win' : 'lose') + '">' +
           '<p class="cw-br-kick">' + (r.kind === 'boss' ? 'BOSS' : 'BATTLE') + ' RESULT</p>' +
           '<h3>' + (r.win ? ico('trophy') + ' 승리!' : ico('skull') + ' 패배') + '</h3>' +
           '<p class="cw-br-sub">' + (r.win ? '턴 ' + sim.rounds + ' / ' + sim.limit + ' 안에 적을 모두 쓰러뜨렸습니다' : '턴 ' + sim.rounds + ' / ' + sim.limit + ' — 적이 남았습니다 (진도 ' + Math.round(sim.progress * 100) + '%)') + '</p>' +
-          '<div class="cw-br-chips">' + r.chips.map(function (c) { return '<span>' + ico(c.ico) + ' ' + esc(c.txt) + '</span>'; }).join('') + '</div>' +
+          '<div class="cw-br-reward-cap"><i></i><span>획득 보상</span><i></i></div>' +
+          '<div class="cw-br-rewards">' + rwList.map(function (w) {
+            return '<div class="cw-rw ' + esc(w.kind || 'gold') + '" data-kind="' + esc(w.kind || 'gold') + '">' +
+              '<span class="cw-rw-ic" aria-hidden="true">' + ico(w.ico) + '</span>' +
+              '<span class="cw-rw-tx"><i>' + esc(w.label || '') + '</i><b>' + esc(w.value == null ? '' : w.value) + '</b>' +
+                (w.sub ? '<em>' + esc(w.sub) + '</em>' : '') + '</span>' +
+            '</div>';
+          }).join('') + '</div>' +
           (run.hp <= 0
             ? '<p class="cw-br-warn">' + ico('warn') + ' 파티 HP가 0이 되었습니다 — 결산으로 이동합니다.</p>' +
               '<button type="button" class="cw-go" data-cw="toSettle">' + ico('chart') + ' 결산 보기</button>'
