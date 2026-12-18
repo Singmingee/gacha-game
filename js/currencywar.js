@@ -1370,7 +1370,7 @@
   /* ── 작은 조각들 ─────────────────────────────────────────────────────── */
   function artHtml(card, cls) {
     var art = artOf(card);
-    if (art) return '<img class="' + cls + '" src="' + esc(art) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'" />';
+    if (art) return '<img class="' + cls + '" src="' + esc(art) + '" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'" />';
     return '';
   }
   function unitCardHtml(u, opts) {
@@ -1689,7 +1689,7 @@
     var el = document.createElement('div');
     el.className = 'cw-fly';
     var art = card ? artOf(card) : '';
-    el.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" />' : '<span class="cw-fly-blank"></span>') + '<i class="cw-fly-spark">' + ico('sparkle') + '</i>';
+    el.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" decoding="async" />' : '<span class="cw-fly-blank"></span>') + '<i class="cw-fly-spark">' + ico('sparkle') + '</i>';
     el.style.left = Math.round(dstRect.left) + 'px';
     el.style.top = Math.round(dstRect.top) + 'px';
     el.style.width = Math.round(dstRect.width) + 'px';
@@ -2201,7 +2201,7 @@
     g.style.width = w + 'px'; g.style.height = h + 'px';
     g.__w = w; g.__h = h;            /* offsetWidth/Height 를 매 프레임 읽지 않도록 캐싱 */
     var art = artOf(c);
-    g.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" />' : '') + '<span>' + esc(c ? c.name : '') + '</span>';
+    g.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" loading="lazy" decoding="async" />' : '') + '<span>' + esc(c ? c.name : '') + '</span>';
     g.style.transform = 'translate3d(' + (dragPos.x - w / 2) + 'px,' + (dragPos.y - h / 2) + 'px,0)';
     document.body.appendChild(g);
     return g;
@@ -3188,7 +3188,7 @@
     var c = m && m.cardId ? CARD(m.cardId) : null;
     var img = c ? artOf(c) : '';
     if (!img) return '<span class="ph">' + esc(String((m && m.name) || '?').slice(0, 1)) + '</span>';
-    return '<img src="' + esc(img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'" />';
+    return '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'" />';
   }
   function btSetTurn(activeMeta, isSkill, activeUid) {
     $$('.cw-bt-card.is-turn').forEach(function (c) { c.classList.remove('is-turn'); });

@@ -1159,7 +1159,7 @@
       var conquered = !!live.conquered && lv >= RAID_MAX_LEVEL;
       return '<section class="adv-raid' + (left > 0 ? ' is-locked' : '') + (conquered ? ' is-conquered' : '') + '">' +
         '<span class="adv-raid-art">' + (r.img
-          ? '<img src="' + esc(r.img) + '" alt="' + esc(r.name) + ' 일러스트" loading="lazy">'
+          ? '<img src="' + esc(r.img) + '" alt="' + esc(r.name) + ' 일러스트" loading="lazy" decoding="async">'
           : '') + '</span>' +
         '<div class="adv-raid-tx">' +
           '<b>' + r.icon + ' ' + esc(r.name) + ' <em>Lv.' + lv + '/' + RAID_MAX_LEVEL + '</em>' + (conquered ? ' <i class="adv-conquered">' + ico('trophy') + ' 정복</i>' : '') + '</b>' +

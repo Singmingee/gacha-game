@@ -1,0 +1,213 @@
+/* =============================================================================
+ *  css/perf.css  ·  ⚡ v200 구형 iPad / 저사양 Safari 렉 방지 최적화 + 저사양 모드
+ * -----------------------------------------------------------------------------
+ *  · 기본 상태에서도:
+ *      - backdrop-filter/blur 전면 제거 (며 배경이 거의 불투명해 시각 차이 없음)
+ *      - box-shadow / filter / background-position / conic-gradient 커스텀 속성을
+ *        매 프레임 다시 그리는 infinite 애니메이션 → 정지 또는 transform·opacity 로 교체
+ *      - 모달 · 전체화면 연출 · 시네마틱이 떠 있는 동안 뒤쪽 홈/타이틀의
+ *        모든 무한 애니메이션을 animation-play-state: paused 로 정지
+ *  · body.lite-mode (설정 → ⚡ 저사양(렉 방지) 모드):
+ *      - 블러 · 글로우 · 파티클 · 배경 모션 · 그림자 장식을 최소화해 초고속으로
+ * ========================================================================== */
+
+/* ── ① backdrop-filter 전면 제거 ─────────────────────────────────────── */
+.topbar,
+.live-ann, .la-float, .df-float, .deal-float, .presence-badge, .online-badge, .boot,
+.ab-head, .admin-top, .mixer-panel,
+.polish .topbar, .polish .live-ann,
+body.lite-mode *, body.lite-mode *::before, body.lite-mode *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ── ② 무한 box-shadow / filter / background-position 애니메이션 → GPU 친화 ── */
+
+/* 홈 메인 카드 테두리 발광 — conic-gradient 커스텀 속성(@property)을 매 프레임 재계산하던
+   mcRingSpin 을 멈추고 정적인 프리즘 링으로 둡니다 (구형 iPad 페인트 비용 대폭 절감). */
+#homeScreen .hc-glow { animation: none !important; }
+#homeScreen .home-card.is-main:hover .hc-glow { opacity: 1; }
+
+/* 타이틀 아스트롤라베 코어 — box-shadow 호흡 → ::after 헤일로의 opacity/scale 호흡 */
+.ts-em-core { animation: none !important; position: relative; }
+.ts-em-core::after {
+  content: ''; position: absolute; inset: -14px; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(circle, rgba(170, 200, 255, .55) 0%, rgba(150, 125, 255, .3) 46%, transparent 72%);
+  opacity: .55; transform: scale(.94);
+  animation: perfHaloBreath 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes perfHaloBreath {
+  0%, 100% { opacity: .5; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+/* 타이틀 카드 filter 호흡 → 정지 (정적 drop-shadow 유지) */
+.ts-banner .ts-card { animation: none !important; }
+
+/* 상단바 우편/강화 배지 — box-shadow·filter 펄스 → 정지 + ::after 링(opacity/scale) */
+.topbar .nav-btn.mail.has-mail { animation: none !important; box-shadow: 0 0 0 1px rgba(255, 209, 102, .55), 0 0 14px -4px rgba(255, 209, 102, .75); }
+.topbar .nav-btn.enhance.has-enh span, .nav-btn.enhance.has-enh span { animation: none !important; }
+.nav-btn.mail.has-mail span { animation: none !important; }
+.pulse-dot { animation: none !important; box-shadow: 0 0 0 2px rgba(255, 111, 181, .4); }
+.pb-dot { animation: none !important; box-shadow: 0 0 6px 1px rgba(55, 240, 176, .7); }
+.home-card.attend.is-ready { animation: none !important; }
+.home-card.attend.is-ready::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  border: 2px solid rgba(255, 209, 102, .55);
+  animation: perfRingPulse 2.4s ease-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes perfRingPulse {
+  0% { opacity: .7; transform: scale(1); }
+  70% { opacity: 0; transform: scale(1.035); }
+  100% { opacity: 0; transform: scale(1.035); }
+}
+/* 시네마틱 BGM 이 스는 동안 등 불필요한 장식 펄스 정지 */
+.cw-new-badge, .hl-new-badge, .cw-grant-take, .cw-oc.now { animation: none !important; }
+.cw .cw-unit.is-rec { animation: none !important; }
+.cw .cw-unit.is-rec::after {
+  content: ''; position: absolute; inset: -3px; border-radius: 12px; pointer-events: none;
+  border: 1.5px solid rgba(255, 209, 102, .8);
+  animation: perfRingPulse 1.8s ease-out infinite; will-change: transform, opacity;
+}
+.cw .cw-node.now { animation: none !important; }
+.cw .cw-tut-focus { animation: none !important; }
+
+/* 전투 약점 표시 — box-shadow/filter 펄스 → 정지(정적 강조는 유지) */
+.pkb-key.is-ready { animation: none !important; }
+.pkb-key.is-weakmatch { animation: none !important; }
+.nc-elem.is-match { animation: none !important; }
+.pkb-foe.is-weakmatch .pkb-foe-card { animation: pkbFloat 3.6s ease-in-out infinite !important; }
+.pkb-foe.is-weakmatch::after { animation: none !important; }
+.pkb-weakmark, .pkb-match-tag, .pkb-hero-match { animation: none !important; }
+.ncwt-spot { animation: none !important; }
+.ncwt-tip, .bt-over-next, .nc-elem.is-match { animation: none !important; }
+
+/* 연출 외 장식(투어 스포트라이트 등) 펄스 정지 */
+.tour-spot, .tour-actions .solid-btn.is-go, .ex-badge.is-ready, .ex-badge.is-ready::after { animation: none !important; }
+.pv2-root .pv2-go::after, .pv2-root.is-poster .pv2-cardbeam { animation: none !important; }
+.summon.is-supporter::before, .fxw-ring, .rsb-halo, .ts-em-ticks, .ts-em-ring, .ts-em-spin { animation-duration: 40s !important; }
+/* 위 회전 링은 transform 만 사용하므로 GPU 합성 가능 — 저사양에서는 아래 lite-mode 에서 완전 정지 */
+
+/* ── ③ 모달 · 전체화면 연출 중 뒤쪽 무한 애니메이션 일시 정지 ─────────── */
+body.modal-open #homeScreen *,
+body.modal-open #homeScreen *::before,
+body.modal-open #homeScreen *::after,
+body.modal-open #titleScreen *,
+body.modal-open #titleScreen *::before,
+body.modal-open #titleScreen *::after,
+body.cw-open #homeScreen *,
+body.hl-open #homeScreen *,
+body.cinema-open #titleScreen *,
+body.cinema-open #homeScreen *,
+body.pv-on #homeScreen *,
+body.pv-on #titleScreen *,
+body.pi-on #homeScreen *,
+body.tut-on #homeScreen * {
+  animation-play-state: paused !important;
+}
+/* 무거운 시네마틱 배경은 표시되지 않을 때 페인트하지 않음 */
+.sssp-cinema[hidden], .sssp-cinema[hidden] *, .five-cinema[hidden], .five-cinema[hidden] * { display: none !important; }
+
+/* ── ④ ⚡ 저사양(렉 방지) 모드 (body.lite-mode) ────────────────────────── */
+body.lite-mode #homeScreen *,
+body.lite-mode .topbar *,
+body.lite-mode .title-screen *,
+body.lite-mode .sssp-cinema *,
+body.lite-mode .five-cinema *,
+body.lite-mode .hl *,
+body.lite-mode .cw *,
+body.lite-mode .pv2-root * {
+  animation-duration: .001s !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: .12s !important;
+}
+/* 위 규칙이 기능상 꼭 필요한 등장/상태 표현까지 지우지 않도록 핵심만 되살림 */
+body.lite-mode .sssp-cinema.is-letters .scx-l {
+  animation: scxLetterLite .34s ease-out both !important;
+  animation-delay: calc(var(--i) * .1s) !important;
+}
+@keyframes scxLetterLite {
+  0% { opacity: 0; transform: scale(1.35); }
+  55% { opacity: 1; transform: scale(.97); }
+  100% { opacity: 1; transform: scale(1); }
+}
+body.lite-mode .sssp-cinema.is-nova .scx-flash { animation: scxNovaFlashLite .5s ease-out both !important; }
+@keyframes scxNovaFlashLite { 0% { opacity: 0; } 15% { opacity: .85; } 100% { opacity: 0; } }
+body.lite-mode .sssp-cinema.is-flip .scx-flash { animation: scxNovaFlashLite .45s ease-out both !important; }
+body.lite-mode .sssp-cinema.is-back .scx-back { opacity: 1 !important; animation: none !important; }
+body.lite-mode .sssp-cinema.is-flip .scx-card { opacity: 1 !important; animation: none !important; }
+body.lite-mode .sssp-cinema.is-card .scx-grade,
+body.lite-mode .sssp-cinema.is-card .scx-name,
+body.lite-mode .sssp-cinema.is-card .scx-skill { opacity: 1 !important; animation: none !important; }
+body.lite-mode .sssp-cinema.is-ready .scx-go { opacity: 1 !important; animation: none !important; }
+body.lite-mode .hl .hl-card-next.is-suspense { animation: hlShakeLite .65s linear both !important; animation-delay: 0s !important; }
+body.lite-mode .hl .hl-stamp.is-on { animation: hlStampLite .25s ease-out both !important; }
+@keyframes hlStampLite { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); } }
+body.lite-mode .hl .hl-card-inner { transition-duration: .28s !important; }
+body.lite-mode .toast { animation: none !important; }
+
+/* 저사양 모드 — 블러 · 글로우 · 파티클 · 배경 모션 제거 */
+body.lite-mode .hc-glow, body.lite-mode .hc-sweep,
+body.lite-mode .hero-glow, body.lite-mode .stage-aura, body.lite-mode .stage-spot,
+body.lite-mode .scx-vortex, body.lite-mode .scx-lens, body.lite-mode .scx-slashes,
+body.lite-mode .scx-shards, body.lite-mode .scx-cardaurora, body.lite-mode .scx-meteors,
+body.lite-mode .scx-warp, body.lite-mode .scx-orbits, body.lite-mode .scx-stars,
+body.lite-mode .scx-word-astro, body.lite-mode .scx-glints, body.lite-mode .scx-supernova,
+body.lite-mode .scx-kickwave, body.lite-mode .scx-beam, body.lite-mode .scx-surge,
+body.lite-mode .ts-em-rays, body.lite-mode .ts-em-orb::before, body.lite-mode .ts-nebula::after,
+body.lite-mode .cw-bg, body.lite-mode .hl-bg, body.lite-mode .hl-fx-prism,
+body.lite-mode .pv2-neb, body.lite-mode .pv2-grid, body.lite-mode .pv2-grain,
+body.lite-mode .fx-beam, body.lite-mode .beam-bg, body.lite-mode .ts-stars,
+body.lite-mode .card.holo::before, body.lite-mode .card-holo,
+body.lite-mode .rcard-aura, body.lite-mode .fxw-ring, body.lite-mode .rsb-halo,
+body.lite-mode .ts-em-sparkles, body.lite-mode .ts-em-spin { display: none !important; }
+body.lite-mode .sssp-cinema *,
+body.lite-mode .five-cinema *,
+body.lite-mode .pv2-root *,
+body.lite-mode .title-screen * { filter: none !important; mix-blend-mode: normal !important; text-shadow: none !important; }
+body.lite-mode .sssp-cinema .scx-l {
+  -webkit-text-stroke: 0 !important;
+  filter: none !important;
+  text-shadow: 0 0 12px rgba(255, 224, 150, .65) !important;
+  -webkit-text-fill-color: currentColor !important; color: #ffe9b0 !important;
+  background-image: none !important; background-clip: border-box !important;
+}
+body.lite-mode #homeScreen .home-card,
+body.lite-mode .card,
+body.lite-mode .modal,
+body.lite-mode .hl .hl-face,
+body.lite-mode .hl .hl-choice,
+body.lite-mode .hl .hl-start,
+body.lite-mode .hl .hl-more,
+body.lite-mode .hl .hl-cash { box-shadow: none !important; }
+body.lite-mode #homeScreen .home-card.is-main::before { display: none !important; }
+body.lite-mode .hl .hl-card-base .hl-face-in { background: #12162c !important; }
+body.lite-mode .hl .hl-art { image-rendering: auto; }
+body.lite-mode .scx-card { box-shadow: 0 0 0 2px rgba(255, 240, 200, .8) !important; }
+body.lite-mode .sssp-cinema .scx-cam,
+body.lite-mode .sssp-cinema .scx-stage,
+body.lite-mode .sssp-cinema .scx-letters { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-em-core::after, .home-card.attend.is-ready::after, .cw .cw-unit.is-rec::after { animation: none !important; }
+}
+
+/* ── ⚡ 설정 모달 — 저사양(렉 방지) 모드 토글 ───────────────────────────── */
+.lite-panel { margin-bottom: 14px; }
+.lite-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 13px;
+  border: 1.5px solid rgba(150, 175, 235, .28); background: rgba(16, 22, 46, .82);
+}
+.lite-row.is-on { border-color: rgba(255, 209, 102, .65); background: linear-gradient(140deg, rgba(255, 209, 102, .2), rgba(139, 125, 255, .22)); }
+.lite-ic {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px;
+  background: rgba(255, 209, 102, .16); border: 1px solid rgba(255, 209, 102, .4); font-size: 17px;
+}
+.lite-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.lite-tx b { font-size: 13.5px; font-weight: 900; color: #eef2ff; }
+.lite-tx small { font-size: 11px; color: #a9b5da; line-height: 1.35; }
+.lite-row .mix-sw { flex: none; }
+body.lite-mode .lite-row.is-on .lite-ic { animation: none !important; }

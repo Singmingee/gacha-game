@@ -937,7 +937,7 @@
   function orderArt(card) {
     var img = card && card.img ? String(card.img) : '';
     if (!img || /\.(mp4|webm|mov)$/i.test(img)) return '<span class="ph">' + esc(String((card && card.name) || '?').slice(0, 1)) + '</span>';
-    return '<img src="' + esc(img) + '" alt="" loading="lazy" />';
+    return '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async" />';
   }
   function renderOrder() {
     var host = q('#tbOrder');

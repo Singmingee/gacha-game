@@ -1,22 +1,35 @@
 /* =============================================================================
- *  js/perf.js  ·  📱 모바일 성능 코어 (v3.97)
+ *  js/perf.js  ·  📱 성능 코어 (v3.97 → v200)
  * -----------------------------------------------------------------------------
- *  · 모바일(좁은 화면)에서 캔버스 devicePixelRatio 상한을 1.5 로 제한
- *    → 390×844 화면에서 818×1772(2배) 대신 585×1266(1.5배) 로 그립니다.
- *  · 탭이 가려졌거나(document.hidden) 모달·연출이 떠 있는 동안에는
+ *  · 캔버스 devicePixelRatio 상한을 1.5 로 제한 (구형 iPad 2x → 1.5x, 픽셀 44% 절감)
+ *    · ⚡ 저사양(렉 방지) 모드(body.lite-mode)에서는 1.0 으로 낮춥니다.
+ *  · 탭이 가려졌거나(document.hidden) 모달·전체화면 연출이 떠 있는 동안에는
  *    캔버스 requestAnimationFrame 루프를 완전히 멈춥니다(cancelAnimationFrame).
  *  · 등록된 루프는 화면이 다시 돌아오면 스스로 이어서 그립니다.
- *  · prefers-reduced-motion 사용자 판정도 여기서 한 번만 계산합니다.
+ *  · prefers-reduced-motion · 저사양 모드(localStorage 저장) 판정을 제공합니다.
  * ========================================================================== */
 (function (global) {
   'use strict';
 
   var mqMobile = global.matchMedia ? global.matchMedia('(max-width: 640px)') : null;
   var mqReduce = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var LS_LITE = 'nebulaGacha.liteMode';
+  var liteOn = false;
 
   /* 캔버스 루프 등록부 — { name, active(), pause(), resume() } */
   var loops = [];
   var lastPaused = null;
+
+  function readLite() {
+    try { return global.localStorage && global.localStorage.getItem(LS_LITE) === '1'; } catch (e) { return false; }
+  }
+  function applyLiteClass() {
+    try {
+      if (!document.body) return;
+      document.body.classList.toggle('lite-mode', liteOn);
+      if (document.documentElement) document.documentElement.classList.toggle('lite-mode', liteOn);
+    } catch (e) {}
+  }
 
   var Perf = {
     /* 좁은 화면(아이폰 세로 · 소형 모바일)인가 */
@@ -26,11 +39,24 @@
       return !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches && (global.innerWidth || 9999) <= 900);
     },
     get reduced() { return !!(mqReduce && mqReduce.matches); },
+    /* ⚡ 저사양(렉 방지) 모드 — 설정에서 켜고 localStorage 에 저장 */
+    lite: function () { return liteOn; },
+    setLite: function (on, opts) {
+      liteOn = !!on;
+      applyLiteClass();
+      if (!(opts && opts.silent)) {
+        try { if (global.localStorage) global.localStorage.setItem(LS_LITE, liteOn ? '1' : '0'); } catch (e) {}
+      }
+      Perf.sync();
+      try { global.dispatchEvent(new CustomEvent('nebula:lite', { detail: { lite: liteOn } })); } catch (e) {}
+      return liteOn;
+    },
+    toggleLite: function () { return Perf.setLite(!liteOn); },
 
-    /* 📐 캔버스 픽셀 배율 — 모바일에서는 1.5 를 넘기지 않습니다 */
+    /* 📐 캔버스 픽셀 배율 — 모든 기기 1.5 상한 · 저사양 모드는 1.0 */
     dpr: function () {
       var raw = (global.devicePixelRatio || 1);
-      var cap = Perf.mobile ? 1.5 : 2;
+      var cap = liteOn ? 1.0 : 1.5;
       return Math.min(raw, cap);
     },
     /* 캔버스 크기를 한 번에 맞춥니다 (CSS 픽셀 기준 크기 유지) */
@@ -43,12 +69,18 @@
       return ratio;
     },
 
-    /* 🛑 지금 캔버스 루프를 멈춰야 하는가 */
+    /* 🛑 지금 캔버스 루프를 멈춰야 하는가 — 모달 · 전체화면 연출 · 숨김 탭 */
     paused: function () {
       if (document.hidden) return true;
       try {
         var mr = document.getElementById('modalRoot');
         if (mr && !mr.hidden) return true;
+        var ids = ['ssspCinema', 'fiveCinema', 'pickupPvRoot', 'pvRoot', 'cwRoot', 'hlRoot'];
+        for (var i = 0; i < ids.length; i++) {
+          var e = document.getElementById(ids[i]);
+          if (e && !e.hidden && e.style.display !== 'none') return true;
+        }
+        if (document.body && document.body.classList && document.body.classList.contains('modal-open')) return true;
       } catch (e) {}
       return false;
     },
@@ -88,6 +120,8 @@
       .observe(el, { attributes: true, attributeFilter: ['hidden'] });
   }
   function boot() {
+    liteOn = readLite();
+    applyLiteClass();
     watch(document.getElementById('modalRoot'));
     Perf.sync();
   }

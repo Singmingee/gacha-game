@@ -741,6 +741,28 @@
     thump(t + 0.165, (v == null ? 0.2 : v) * 0.62, deep ? 84 : 108, deep ? 30 : 42, 0.26, o);
   }
 
+  /* 🥁 v200 대북(Taiko) 어택 — 중저역 바디 + 단단한 스킨 노이즈 (태블릿 스피커에서도 들리는 110~440Hz) */
+  function taiko(t, v, f, o) {
+    if (!ctx) return;
+    f = f || 92;
+    v = v == null ? 0.22 : v;
+    thump(t, v, f * 1.7, f * 0.42, 0.56, o);
+    tone({ t: t, f: f, f2: f * 0.52, dur: 0.46, gain: v * 0.55, type: 'triangle', attack: 0.002, hold: 0.035, release: 0.4, wet: 0.34, bus: o && o.bus });
+    tone({ t: t + 0.004, f: f * 1.5, f2: f * 0.9, dur: 0.22, gain: v * 0.26, type: 'sawtooth', lp: 900, lp2: 280, attack: 0.002, hold: 0.02, release: 0.2, wet: 0.3, bus: o && o.bus });
+    noise({ t: t, dur: 0.1, gain: v * 0.5, filter: 'lowpass', f: 2800, f2: 420, q: 1.0, attack: 0.001, hold: 0.012, release: 0.085, wet: 0.3, bus: o && o.bus });
+  }
+  /* 🔔 v200 공(Gong) — 비화성 배음이 번지는 웅장한 여운 */
+  function gong(t, v, f, dur, o) {
+    if (!ctx) return;
+    f = f || 110;
+    v = v == null ? 0.12 : v;
+    [[1, 1], [1.48, .62], [2.03, .48], [2.76, .34], [3.61, .24], [4.55, .16]].forEach(function (h, i) {
+      bell(t + i * 0.012, f * h[0], v * h[1], (dur || 4.2) * (1 - i * 0.08), { ratio: 2.01, index: 1.5, wet: 0.72, bus: o && o.bus });
+    });
+    thump(t, v * 1.5, f * 1.5, f * 0.5, 0.95, o);
+    noise({ t: t, dur: 1.25, gain: v * 0.36, filter: 'bandpass', f: 900, f2: 3600, q: 0.7, attack: 0.04, hold: 0.1, release: 1.05, wet: 0.6, bus: o && o.bus });
+  }
+
   /* 심벌 크래시 */
   function crash(t, v, dur, o) {
     noise({ t: t, dur: dur || 1.8, gain: v == null ? 0.18 : v, filter: 'highpass', f: 3200, q: 0.6, attack: 0.004, hold: 0.03, release: dur || 1.8, wet: 0.5, bus: o && o.bus });
@@ -1875,6 +1897,14 @@
       tone({ t: t + 0.02, f: 94, f2: 27, dur: 2.3, gain: 0.26, type: 'sine', attack: 0.06, hold: 0.3, release: 1.9, wet: 0.18, bus: bus });
       tone({ t: t + 0.85, f: 62, f2: 24.5, dur: 1.45, gain: 0.22, type: 'sine', attack: 0.05, hold: 0.2, release: 1.15, wet: 0.16, bus: bus });
 
+      /* 🥁 v200 — 구형 iPad·아이폰 내장 스피커에서도 크게 들리는 110~220Hz 중저역 브라스 드론 + 여린 대북 */
+      brass(t + 0.1, [110, 164.81, 220], 3.2, 0.065, { attack: 1.1, hold: 1.2, release: 1.4, lp: 320, sweep: 1500, wet: 0.58, bus: bus });
+      brass(t + 0.5, [130.81, 196], 2.9, 0.05, { attack: 1.0, hold: 1.1, release: 1.3, lp: 420, sweep: 2100, wet: 0.55, bus: bus });
+      choir(t + 0.25, [146.83, 220, 293.66, 369.99], 3.0, 0.03, { attack: 1.0, wet: 0.8, bus: bus });
+      pad(t + 0.3, [110, 164.81, 246.94], 3.0, 0.06, { attack: 1.0, lp: 500, lp2: 2200, wet: 0.64, bus: bus });
+      taiko(t + 0.18, 0.09, 84, { bus: bus });
+      taiko(t + 0.86, 0.11, 82, { bus: bus });
+
       /* ② 파이프 오르간 · 저역 브라스 화음 스웰 + 성운 소용돌이 라이저 */
       organ(t + 0.18, [110, 164.81, 220], 3.1, 0.085, { attack: 1.0, hold: 1.3, release: 1.3, wet: 0.72, bus: bus });
       brass(t + 0.25, [65.41, 98, 130.81], 3.0, 0.12, { attack: 0.9, hold: 1.0, release: 1.5, lp: 900, wet: 0.55, bus: bus });
@@ -1897,43 +1927,69 @@
         metalPing(t + d, 1568 + i * 392, 0.017 + i * 0.003, 0.3 + i * 0.025, { bus: bus });
         noise({ t: t + d, dur: 0.1, gain: 0.045 + i * 0.012, filter: 'bandpass', f: 2000 + i * 900, f2: 7600, q: 1.1, attack: 0.002, hold: 0.01, release: 0.09, wet: 0.3, bus: bus });
         if (i >= 2) brass(t + d, [TIMP[i], TIMP[i] * 2], 0.34, 0.05 + i * 0.014, { attack: 0.012, hold: 0.08, release: 0.26, lp: 2000 + i * 500, wet: 0.45, bus: bus });
-        if (i === 4) { crash(t + d, 0.15, 1.8, { bus: bus }); }
+        /* 🥁 v200 — 대북 어택 + 중저역(110~440Hz) 브라스 워크스 + 공(Gong) 배음으로 타격감 강화 */
+        taiko(t + d, 0.17 + i * 0.05, 80 + i * 7, { bus: bus });
+        brass(t + d, [110 * Math.pow(2, i / 12), 164.81 * Math.pow(2, i / 12), 220 * Math.pow(2, i / 12), 329.63 * Math.pow(2, i / 12)],
+          0.46, 0.06 + i * 0.016, { attack: 0.008, hold: 0.07, release: 0.36, lp: 1600 + i * 520, sweep: 3400 + i * 300, wet: 0.52, bus: bus });
+        gong(t + d, 0.03 + i * 0.01, 82.41 * Math.pow(2, i / 12), 1.7 + i * 0.22, { bus: bus });
+        if (i === 4) { crash(t + d, 0.17, 1.9, { bus: bus }); gong(t + d, 0.08, 110, 2.8, { bus: bus }); }
       });
 
       /* 33-b 팀파니 롤 + 금관 상승 + 노이즈 빌드업 — 초신성 직전까지 조여 오는 긴장 */
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(function (i) {
         var p2 = i / 11;
         thump(t + 0.82 + p2 * 1.28, 0.13 + p2 * 0.12, 86 - p2 * 20, 30, 0.18 + p2 * 0.1, { bus: bus });
+        /* 🥁 v200 — 대북 롤 크레센도 (중저역 바디로 작은 스피커에서도 긴장이 차오름) */
+        if (i % 2 === 0) taiko(t + 0.82 + p2 * 1.28, 0.05 + p2 * 0.15, 70 + p2 * 26, { bus: bus });
       });
       noise({ t: t + 1.5, dur: 0.62, gain: 0.05, filter: 'bandpass', f: 900, f2: 4200, q: 0.9, attack: 0.46, hold: 0.02, release: 0.14, wet: 0.3, bus: bus });
       [0, 1, 2].forEach(function (k) {
         brass(t + 1.46 + k * 0.2, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
           0.42, 0.07 + k * 0.02, { attack: 0.1, hold: 0.12, release: 0.24, lp: 2400 + k * 800, wet: 0.55, bus: bus });
+        /* v200 디튠드 중저역 브라스 한 겹 더 + 합창 상승 */
+        brass(t + 1.46 + k * 0.2, [146.83 * Math.pow(2, k / 12), 196 * Math.pow(2, k / 12), 293.66 * Math.pow(2, k / 12)],
+          0.46, 0.06 + k * 0.02, { attack: 0.08, hold: 0.14, release: 0.26, lp: 1200, sweep: 4200 + k * 600, wet: 0.58, bus: bus });
+        choir(t + 1.4 + k * 0.2, [220 * Math.pow(2, k / 12), 293.66 * Math.pow(2, k / 12), 440 * Math.pow(2, k / 12)], 0.6, 0.03 + k * 0.012, { attack: 0.18, hold: 0.18, release: 0.32, wet: 0.78, bus: bus });
       });
+      riser(t + 1.5, 0.62, 0.06, 120, 5200, { bus: bus });
+      gong(t + 2.12, 0.12, 110, 4.2, { bus: bus });
 
       /* 34 초신성 폭발 (2.12s) — 중력 드롭 + 공(Gong) + 심벌 크래시 + 합주 코드 */
       var nova = t + 2.12;
       tone({ t: nova, f: 66, f2: 22, dur: 1.9, gain: 0.34, type: 'sine', attack: 0.004, hold: 0.16, release: 1.65, wet: 0.2, bus: bus });
       thump(nova, 0.42, 124, 26, 0.95, { bus: bus });
-      crash(nova, 0.17, 2.6, { bus: bus });
+      taiko(nova, 0.4, 74, { bus: bus });
+      taiko(nova + 0.12, 0.22, 86, { bus: bus });
+      crash(nova, 0.19, 2.8, { bus: bus });
       bell(nova, 82.41, 0.11, 3.4, { ratio: 2.4, index: 1.7, wet: 0.7, bus: bus });
       brass(nova, [146.83, 220, 293.66, 369.99, 440], 2.3, 0.16, { attack: 0.02, hold: 0.4, release: 1.9, lp: 4000, wet: 0.6, bus: bus });
+      /* v200 — 중저역 브라스 스웰 스윕 + 두꺼운 합창 2겹 + 공 여운 */
+      brass(nova, [110, 164.81, 220, 293.66], 2.6, 0.15, { attack: 0.02, hold: 0.5, release: 2.1, lp: 520, sweep: 3800, wet: 0.58, bus: bus });
+      choir(nova, [146.83, 220, 293.66, 369.99], 2.7, 0.05, { attack: 0.24, wet: 0.8, bus: bus });
       organ(nova, [146.83, 293.66, 440], 2.4, 0.075, { attack: 0.05, hold: 0.7, release: 1.6, wet: 0.7, bus: bus });
       choir(nova, [293.66, 369.99, 440], 2.6, 0.045, { attack: 0.26, wet: 0.78, bus: bus });
+      gong(nova, 0.11, 110, 4.6, { bus: bus });
 
       /* 35 3D 플립 (3.16s) — 대성당 같은 풀 앙상블 클라이맥스 */
       var hit = t + 3.16;
       thump(hit, 0.52, 134, 25, 1.2, { bus: bus });
+      taiko(hit, 0.52, 72, { bus: bus });
+      taiko(hit + 0.1, 0.34, 84, { bus: bus });
       tone({ t: hit, f: 58, f2: 23.5, dur: 2.0, gain: 0.36, type: 'sine', attack: 0.005, hold: 0.18, release: 1.7, wet: 0.2, bus: bus });
-      crash(hit, 0.2, 3.1, { bus: bus });
-      crash(hit + 0.085, 0.14, 2.5, { bus: bus });
+      crash(hit, 0.22, 3.3, { bus: bus });
+      crash(hit + 0.085, 0.16, 2.7, { bus: bus });
       tone({ t: hit, f: 61.74, dur: 3.5, gain: 0.15, type: 'sine', attack: 0.01, hold: 0.9, release: 2.5, wet: 0.55, bus: bus });
       bell(hit, 82.41, 0.11, 3.8, { ratio: 2.4, index: 1.8, wet: 0.7, bus: bus });
       bell(hit + 0.02, 164.81, 0.06, 2.6, { ratio: 3.01, index: 1.2, wet: 0.6, bus: bus });
       brass(hit + 0.02, [73.42, 110, 146.83], 3.3, 0.11, { attack: 0.02, hold: 0.75, release: 2.5, lp: 1800, wet: 0.5, bus: bus });
+      /* v200 — 클라이맥스: 중저역 브라스 스윕 + 두꺼운 합창 2겹 + 공 + 디튠된 8성 브라스 */
+      brass(hit, [110, 164.81, 220, 277.18, 329.63, 440], 3.3, 0.2, { attack: 0.02, hold: 0.8, release: 2.6, lp: 620, sweep: 4600, wet: 0.6, bus: bus });
       brass(hit, [146.83, 220, 293.66, 369.99, 440, 587.33], 2.9, 0.19, { attack: 0.03, hold: 0.6, release: 2.4, lp: 4400, wet: 0.6, bus: bus });
-      organ(hit, [146.83, 220, 293.66, 440, 587.33], 3.2, 0.095, { attack: 0.04, hold: 1.0, release: 2.2, wet: 0.72, bus: bus });
+      choir(hit, [146.83, 220, 293.66, 369.99, 440], 3.4, 0.062, { attack: 0.24, wet: 0.8, bus: bus });
+      organ(hit, [146.83, 220, 293.66, 440, 587.33, 739.99], 3.4, 0.1, { attack: 0.04, hold: 1.0, release: 2.3, wet: 0.72, bus: bus });
       choir(hit, [293.66, 369.99, 440, 587.33], 3.2, 0.058, { attack: 0.28, wet: 0.78, bus: bus });
+      gong(hit, 0.14, 110, 5.4, { bus: bus });
+      pad(hit, [110, 146.83, 220, 293.66], 4.0, 0.07, { attack: 0.08, hold: 1.6, release: 2.1, lp: 1800, wet: 0.6, bus: bus });
       pad(hit, [146.83, 293.66, 440, 587.33], 3.6, 0.09, { attack: 0.06, hold: 1.4, release: 1.9, lp: 2800, wet: 0.6, bus: bus });
       bell(hit + 0.01, 1174.66, 0.06, 2.8, { bus: bus });
       [1396.91, 1760, 2093, 2349.32, 2793.83, 3520].forEach(function (f, i) {
@@ -1974,7 +2030,12 @@
       noise({ t: t, dur: 0.11, gain: 0.05 + i * 0.013, filter: 'bandpass', f: 2100 + i * 950, f2: 7800, q: 1.1, attack: 0.002, hold: 0.01, release: 0.1, wet: 0.3, bus: bus });
       tone({ t: t, f: 82.41 * Math.pow(2, i * 2 / 12), dur: 0.3, gain: 0.09 + i * 0.02, type: 'triangle', attack: 0.004, hold: 0.03, release: 0.28, wet: 0.35, bus: bus });
       if (i >= 2) brass(t, [f / 4, f / 2], 0.3, 0.045 + i * 0.015, { attack: 0.01, hold: 0.07, release: 0.24, lp: 2200 + i * 450, wet: 0.45, bus: bus });
-      if (i === 4) { crash(t, 0.14, 1.5, { bus: bus }); bell(t + 0.02, 2349.32, 0.04, 1.8, { bus: bus }); }
+      /* v200 — 글자마다 대북 + 110~440Hz 중저역 브라스 + 공 배음 (작은 스피커에서도 묵직하게) */
+      taiko(t, 0.16 + i * 0.05, 78 + i * 8, { bus: bus });
+      brass(t, [110 * Math.pow(2, i * 2 / 12), 164.81 * Math.pow(2, i * 2 / 12), 220 * Math.pow(2, i * 2 / 12), 329.63 * Math.pow(2, i * 2 / 12)],
+        0.42, 0.06 + i * 0.016, { attack: 0.008, hold: 0.07, release: 0.33, lp: 1500 + i * 480, sweep: 3200 + i * 420, wet: 0.52, bus: bus });
+      gong(t, 0.03 + i * 0.012, 82.41 * Math.pow(2, i * 2 / 12), 1.5 + i * 0.25, { bus: bus });
+      if (i === 4) { crash(t, 0.17, 1.8, { bus: bus }); bell(t + 0.02, 2349.32, 0.04, 1.8, { bus: bus }); gong(t, 0.085, 110, 2.8, { bus: bus }); }
     });
   }
 
@@ -2676,6 +2737,70 @@
     }); }
   };
 
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🎲 v200 — 성운 하이로우 효과음 (Sound.hl)
+   *  · start · suspense(0.65초 심장박동 lub-dub) · win · push · lose · cash · jackpot
+   *  · 모두 짧고 깔끔하게 합성하며, 마스터 리미터와 'ui'(SFX) 설정을 따릅니다
+   * ===================================================================== */
+  var Hl = {
+    start: function () { play(function (t) {
+      thump(t, 0.18, 150, 60, 0.3);
+      bell(t + 0.03, 523.25, 0.05, 0.9, { ratio: 2.01, index: 1.1 });
+      bell(t + 0.09, 783.99, 0.05, 1.0, { ratio: 2.01, index: 1.1 });
+      noise({ t: t, dur: 0.22, gain: 0.02, filter: 'bandpass', f: 1600, f2: 3600, q: 1.0, attack: 0.03, hold: 0.02, release: 0.16, wet: 0.3 });
+    }); },
+    suspense: function () { play(function (t) {
+      /* 0.65초 서스펜스 — 두근… 두근… 두근… (lub-dub) + 긴장 라이저 */
+      heartbeat(t + 0.02, 0.22, true);
+      heartbeat(t + 0.23, 0.27, true);
+      heartbeat(t + 0.44, 0.22, true);
+      riser(t, 0.6, 0.032, 180, 1250);
+      noise({ t: t, dur: 0.58, gain: 0.018, filter: 'bandpass', f: 560, f2: 2500, q: 1.0, attack: 0.3, hold: 0.04, release: 0.24, wet: 0.3 });
+    }); },
+    win: function (streak) {
+      streak = Math.max(1, Math.min(7, Math.floor(Number(streak) || 1)));
+      play(function (t) {
+        var scale = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093];
+        var base = scale[Math.min(scale.length - 1, streak - 1)];
+        thump(t, 0.24, 150, 48, 0.4);
+        bell(t, base, 0.08, 1.3, { ratio: 2.0, index: 1.1, wet: 0.5 });
+        bell(t + 0.06, base * 1.5, 0.055, 1.1, { ratio: 2.0, index: 1.0, wet: 0.5 });
+        bell(t + 0.12, base * 2, 0.045, 1.0, { ratio: 2.4, index: 1.2, wet: 0.5 });
+        pluck(t, base, 0.055, 0.5, { lp: 5400 });
+        if (streak >= 3) brass(t, [base / 4, base / 2], 0.42, 0.05 + streak * 0.01, { attack: 0.012, hold: 0.08, release: 0.34, lp: 2400 + streak * 320, wet: 0.5 });
+        if (streak >= 4) crash(t, 0.06 + streak * 0.012, 1.1);
+      });
+    },
+    push: function () { play(function (t) {
+      tone({ t: t, f: 440, f2: 392, dur: 0.26, gain: 0.06, type: 'triangle', attack: 0.01, hold: 0.05, release: 0.2, wet: 0.4 });
+      bell(t + 0.1, 659.25, 0.045, 0.7, { ratio: 2.0, index: 0.9 });
+    }); },
+    lose: function () { play(function (t) {
+      thump(t, 0.34, 120, 34, 0.7);
+      tone({ t: t, f: 196, f2: 98, dur: 0.5, gain: 0.085, type: 'sawtooth', lp: 900, lp2: 220, attack: 0.008, hold: 0.1, release: 0.4, wet: 0.35 });
+      tone({ t: t + 0.16, f: 146.83, f2: 73.42, dur: 0.55, gain: 0.08, type: 'triangle', attack: 0.01, hold: 0.1, release: 0.45, wet: 0.35 });
+      noise({ t: t, dur: 0.4, gain: 0.04, filter: 'lowpass', f: 600, f2: 120, q: 0.7, attack: 0.004, hold: 0.05, release: 0.35, wet: 0.25 });
+    }); },
+    cash: function () { play(function (t) {
+      [783.99, 1046.5, 1318.51, 1567.98, 2093].forEach(function (f, i) {
+        bell(t + i * 0.055, f, 0.06, 1.3, { ratio: 2.01, index: 1.1 });
+      });
+      thump(t + 0.05, 0.18, 150, 60, 0.35);
+      noise({ t: t + 0.05, dur: 0.45, gain: 0.025, filter: 'highpass', f: 6000, attack: 0.08, hold: 0.06, release: 0.3, wet: 0.6 });
+    }); },
+    jackpot: function () { play(function (t) {
+      thump(t, 0.44, 140, 30, 1.0);
+      crash(t, 0.16, 2.2);
+      bell(t, 82.41, 0.1, 3.0, { ratio: 2.4, index: 1.6, wet: 0.65 });
+      brass(t, [146.83, 220, 293.66, 369.99, 440], 1.9, 0.14, { attack: 0.02, hold: 0.32, release: 1.5, lp: 4200, wet: 0.55 });
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093, 2637].forEach(function (f, i) {
+        bell(t + 0.09 + i * 0.07, f, 0.05, 1.9, { ratio: 2.01, index: 1.05 });
+      });
+      noise({ t: t + 0.1, dur: 1.2, gain: 0.03, filter: 'highpass', f: 5600, attack: 0.2, hold: 0.2, release: 0.8, wet: 0.65 });
+    }); },
+    stop: function () { /* 짧은 효과음은 자연 감쇠 — 별도 정리 없음 */ }
+  };
+
   /* ── 공개 API ──────────────────────────────────────────────────────── */
   function cancelSummonSfx(fade) { return cancelChannel('warp', fade == null ? 0.015 : fade); }
 
@@ -2744,6 +2869,7 @@
     },
     /* 💰 v190 — 성운 화폐전쟁 액션 효과음 */
     cw: Cw,
+    hl: Hl,
     /* ✨ 타이틀(메인) 화면 BGM — 크고 풍성하게 */
     titleBgm: {
       start: function () { return titleBgmStart(); },
@@ -2927,6 +3053,7 @@
     wrapGroup(Sound.battle, 'battle', 'battle');
     wrapGroup(Sound.uno, 'battle', 'battle');
     wrapGroup(Sound.cw, 'ui', 'ui');
+    wrapGroup(Sound.hl, 'ui', 'ui');
     var rawUi = Sound.ui;
     Sound.ui = function (kind) {
       var prev = curCat, prevCh = curCh, prevKey = curKey;

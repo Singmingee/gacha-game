@@ -44,7 +44,6 @@
   var BANNER = window.BANNER;
   var SK = window.GachaSkills;   // 🌀 카드 고유 스킬 (data/skills.js)
 
-  var IMG_KEY = 'nebulaGacha.images.v1';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -85,6 +84,10 @@
   var CW_NEW_UNTIL = Date.parse('2026-12-19T14:00:00+09:00');
   function cwIsNew() { try { return Date.now() < CW_NEW_UNTIL; } catch (e) { return false; } }
   function cwxNewBadge() { return cwIsNew() ? '<span class="cw-new-badge" title="새로 추가된 모드">NEW</span>' : ''; }
+  /** 🆕 v200 성운 하이로우 신규 배지 */
+  var HL_NEW_UNTIL = Date.parse('2026-12-19T14:00:00+09:00');
+  function hlIsNew() { try { return Date.now() < HL_NEW_UNTIL; } catch (e) { return false; } }
+  function hlNewBadge() { return hlIsNew() ? '<span class="cw-new-badge hl-new-badge" title="새로 추가된 모드">NEW</span>' : ''; }
 
   /* ── ⚡ 번개 에너지(스태미나) — 카드 배틀 제한 · 10분당 +1 자동 충전 (자동 상한 100 · 보상 최대 300) ── */
   var STAMINA_MAX = (CFG.staminaMax != null ? CFG.staminaMax : 100);
@@ -219,8 +222,6 @@
     return m.replace(/^firebase\s*/, 'Firebase ').slice(0, 120);
   }
   var SESS_KEY = 'nebulaGacha.session.v2';
-  var IMG_KEY = 'nebulaGacha.images.v1';
-
   var storageOK = true;
   try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); }
   catch (e) { storageOK = false; }
@@ -300,19 +301,6 @@
   /* 🟢 접속자 — 탭을 닫거나 다른 곳으로 이동하면 바로 내 접속 기록을 지웁니다 */
   window.addEventListener('pagehide', function () { presenceLeave(); });
   window.addEventListener('beforeunload', function () { presenceLeave(); });
-
-  function loadImages() {
-    if (!storageOK) return {};
-    try { return JSON.parse(localStorage.getItem(IMG_KEY) || '{}') || {}; }
-    catch (e) { return {}; }
-  }
-  var images = loadImages();
-
-  function saveImages() {
-    if (!storageOK) { toast('이 브라우저에서는 이미지를 저장할 수 없습니다.', 'warn'); return false; }
-    try { localStorage.setItem(IMG_KEY, JSON.stringify(images)); return true; }
-    catch (e) { toast('이미지 저장 공간이 가득 찼습니다. 일부를 초기화해 주세요.', 'warn'); return false; }
-  }
 
   /* ── 카드 아트 (사진 or SVG 플레이스홀더) ───────────────────────────── */
   function placeholderSVG(card, meta) {
@@ -565,6 +553,9 @@
   /* ── 토스트 ──────────────────────────────────────────────────────────── */
   function toast(msg, kind) {
     var box = $('#toasts');
+    if (!box) return;
+    /* 📦 v200 — 토스트 DOM 상한 4개 (오래 켜 둬도 노드가 쌓이지 않게) */
+    while (box.children.length >= 4) box.removeChild(box.firstElementChild);
     var el = document.createElement('div');
     el.className = 'toast' + (kind ? ' ' + kind : '');
     el.innerHTML = niRich(msg);
@@ -608,7 +599,7 @@
     if (b.def) chips += '<span class="prc-st def">' + ico('shield') + ' 방어 +' + fmt(b.def) + '</span>';
     el.innerHTML =
       '<div class="prc-art">' + (sup.img
-        ? '<img class="prc-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
+        ? '<img class="prc-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" loading="lazy" decoding="async" />'
         : '<span class="prc-fallback">' + ico('warp') + '</span>') + '</div>' +
       '<span class="prc-badge">' + ico('warp') + ' 장비</span>' +
       '<span class="prc-grade">' + esc(gl(sup.grade || 'SSS+')) + '</span>' +
@@ -621,14 +612,7 @@
     return el;
   }
 
-  /** 🌀 스킬 이름 뱃지 (목록 · 카드 상세 · 강화 창에서 공용) */
-  function skillChipHtml(card, enh) {
-    var s = skillOf(card, enh);
-    if (!s) return '';
-    return '<span class="sk-chip" title="' + esc(s.brief) + '">' + s.icon + ' ' + esc(s.name) +
-      ' <span class="sk-t">' + esc(s.label) + '</span></span>';
-  }
-  /** 🌠 전용 장비 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
+  /** 🌀 스킬 이름 뱃지 (목록 · 카드 상세 · 강화 창에서 공용) */  /** 🌠 전용 장비 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
   function supporterSlotHtml(opts) {
     opts = opts || {};
     var cardId = opts.cardId || '';
@@ -2995,6 +2979,7 @@
     /* 🎲 랜덤 상자처럼 결과 카드 그리드가 없는 곳에서도 재생 — wrap 은 잠금 표시용(없으면 임시 노드) */
     if (!wrap) wrap = document.createElement('div');
     cinemaNow = { r: r, wrap: wrap, kind: 'sssp', onDone: (opts && typeof opts.onDone === 'function') ? opts.onDone : null };
+    var cSelf = cinemaNow;
     var resBox = $('#results');
     if (resBox) resBox.classList.add('is-cinema');
 
@@ -3058,6 +3043,7 @@
 
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
+    try { document.body.classList.add('cinema-on'); } catch (e) {}
     box.classList.remove('is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-impact', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-out', 'is-kick', 'is-flare',
       't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
     box.classList.add('t-' + themeKey);
@@ -3097,7 +3083,7 @@
       for (var li = 0; li < 5; li++) {
         (function (idx) {
           revealTimers.push(setTimeout(function () {
-            if (!cinemaNow) return;
+            if (cinemaNow !== cSelf) return;
             if (idx === 0) box.classList.add('is-letters');
             /* 🎯 v190 — 글자별 등장은 CSS(scxLetterIn · --i × 0.16s)가 한 글자씩 촤라락 담당하고,
                여기서는 타이밍에 맞춰 화면 진동·광휘 플레어·사운드만 터뜨립니다 (전체 글자 동시 등장 방지) */
@@ -3106,7 +3092,7 @@
             void box.offsetWidth;
             box.classList.add('is-kick', 'is-flare');
             revealTimers.push(setTimeout(function () {
-              if (!cinemaNow) return;
+              if (cinemaNow !== cSelf) return;
               box.classList.remove('is-flare');
             }, 240));
             if (window.Sound && window.Sound.reveal && window.Sound.reveal.letter) {
@@ -3118,7 +3104,7 @@
     }
     /* 초신성 → 글씨 확산 → 카드 '뒷면' 등장 (앞면은 아직 안 보임) */
     revealTimers.push(setTimeout(function () {
-      if (!cinemaNow) return;
+      if (cinemaNow !== cSelf) return;
       box.classList.add('is-flash', 'is-nova', 'is-back');
       startSsspFx();                 // 폭발 순간 파티클 재발사
       if (window.Sound && window.Sound.reveal && window.Sound.reveal.flip) {
@@ -3127,7 +3113,7 @@
     }, T.nova));
     /* 뒷면 긴장 — 점점 세게 떨리고 빛나기 */
     revealTimers.push(setTimeout(function () {
-      if (!cinemaNow) return;
+      if (cinemaNow !== cSelf) return;
       box.classList.add('is-tension');
       if (window.Sound && window.Sound.reveal && window.Sound.reveal.suspense) {
         try { window.Sound.reveal.suspense(); } catch (e) {}
@@ -3135,7 +3121,7 @@
     }, T.tension));
     /* 3D 플립 — 앞면 공개 */
     revealTimers.push(setTimeout(function () {
-      if (!cinemaNow) return;
+      if (cinemaNow !== cSelf) return;
       box.classList.remove('is-tension');
       /* 💥 v192 — 플립 직전 정적 후 강력한 카메라 셰이크 · 황금/프리즘 섬광 폭발 */
       box.classList.add('is-impact');
@@ -3147,11 +3133,11 @@
       }
     }, T.flip));
     revealTimers.push(setTimeout(function () {
-      if (!cinemaNow) return;
+      if (cinemaNow !== cSelf) return;
       box.classList.add('is-card');
     }, T.card));
     revealTimers.push(setTimeout(function () {
-      if (!cinemaNow) return;
+      if (cinemaNow !== cSelf) return;
       box.classList.add('is-ready');
       var go = $('#scGo');
       if (go) { try { go.focus({ preventScroll: true }); } catch (e) {} }
@@ -3172,6 +3158,7 @@
     var box = $('#fiveCinema');
     if (!box || !r || cinemaNow) return;
     cinemaNow = { r: r, wrap: wrap, kind: 'five' };
+    var cSelf5 = cinemaNow;
     var resultsEl = $('#results');
     if (resultsEl) resultsEl.classList.add('is-cinema');
 
@@ -3220,6 +3207,7 @@
 
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
+    try { document.body.classList.add('cinema-on'); } catch (e) {}
     box.classList.remove('is-out', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready');
     void box.offsetWidth;
     box.classList.add('is-converge');
@@ -3288,6 +3276,7 @@
       if (isFive) {
         box.hidden = true;
         box.setAttribute('aria-hidden', 'true');
+        try { var astr5 = $('#ssspCinema'); if (!astr5 || astr5.hidden) document.body.classList.remove('cinema-on'); } catch (e) {}
         box.classList.remove('is-out', 'is-converge', 'is-const', 'is-burst', 'is-card', 'is-ready');
         var tr = $('#fcTrails'); if (tr) tr.innerHTML = '';
         var fcc = $('#fcCard'); if (fcc) fcc.innerHTML = '';
@@ -3298,6 +3287,7 @@
         }
         box.hidden = true;
         box.setAttribute('aria-hidden', 'true');
+        try { var f5 = $('#fiveCinema'); if (!f5 || f5.hidden) document.body.classList.remove('cinema-on'); } catch (e) {}
         box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-impact', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-kick', 'is-flare',
           't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
         /* 🎼 시네마틱 BGM 종료 — 원래 화면 BGM 으로 복귀 */
@@ -3517,9 +3507,6 @@
     var ctx = cv.getContext('2d');
     if (!ctx) return;
     scFx.cv = cv; scFx.ctx = ctx; scFx.w = w; scFx.h = h; scFx.dpr = dpr;
-    scFx.sil = $('#ssspCinema .sc-sil-card');
-    scFx.silStart = 0;
-    if (scFx.sil) scFx.sil.style.transform = '';
     scFx.sprite = scFx.sprite || scGlowSprite();
     scFx.parts = reducedMotion() ? [] : scSpawnBurst(w, h);
     scFx.gather = 0; scFx.last = 0; scFx.t0 = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -3549,7 +3536,6 @@
     }
     scFx.parts = [];
     scFx.ctx = null;
-    if (scFx.sil) { scFx.sil.style.transform = ''; scFx.sil = null; }
     scFx.silStart = 0;
   }
 
@@ -3565,6 +3551,7 @@
           't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
       }
     });
+    try { document.body.classList.remove('cinema-on'); } catch (e) {}
     cinemaQueue = [];
     if (window.Sound) {
       window.Sound.summon.stop(0.5);
@@ -4022,6 +4009,7 @@
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
+    if (window.NebulaHighLow && NebulaHighLow.isActive && NebulaHighLow.isActive()) NebulaHighLow.teardown();
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
@@ -4077,7 +4065,17 @@
         '<b class="mix-val" data-mix-val="' + m.k + '">' + pct + '%</b>' +
         '</div>';
     }).join('');
+    var liteOn = !!(window.NebulaPerf && window.NebulaPerf.lite && window.NebulaPerf.lite());
     body.innerHTML =
+      '<div class="mixer-panel lite-panel" id="litePanel">' +
+        '<p class="sub-h">⚡ 저사양(렉 방지) 모드</p>' +
+        '<p class="settings-note">구형 iPad · 저사양 기기에서 블러 · 글로우 · 파티클 · 배경 모션을 최소화해 렉을 줄입니다. 설정은 이 기기에 저장됩니다.</p>' +
+        '<div class="lite-row' + (liteOn ? ' is-on' : '') + '">' +
+          '<span class="lite-ic" aria-hidden="true">⚡</span>' +
+          '<span class="lite-tx"><b>저사양 모드</b><small id="liteStateTxt">' + (liteOn ? '켜짐 — 가볍게 동작 중 (블러 · 글로우 · 파티클 최소)' : '꺼짐 — 최적화된 기본 화면') + '</small></span>' +
+          '<button class="mix-sw' + (liteOn ? ' is-on' : '') + '" id="liteToggle" type="button" aria-pressed="' + (liteOn ? 'true' : 'false') + '" title="저사양 모드 켜기/끄기">' + (liteOn ? 'ON' : 'OFF') + '</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="mixer-panel">' +
         '<p class="sub-h">' + ico('sound-on') + ' 사운드 세부 조절</p>' +
         '<p class="settings-note">종류별로 켜고 끄거나 볼륨을 따로 맞출 수 있어요 — 설정은 이 기기에 저장됩니다.</p>' +
@@ -4120,6 +4118,21 @@
         if (on) { try { window.Sound.setMix(k, { v: Math.max(0.05, cur.v) }, { silent: true }); var r = body.querySelector('[data-mix-range="' + k + '"]'); if (r && Number(r.value) === 0) { r.value = 5; var vb = body.querySelector('[data-mix-val="' + k + '"]'); if (vb) vb.textContent = '5%'; } } catch (e) {} }
         try { window.Sound.ui(on ? 'on' : 'off'); } catch (e) {}
       });
+    });
+    var liteBtn = body.querySelector('#liteToggle');
+    if (liteBtn) liteBtn.addEventListener('click', function () {
+      var on = !(window.NebulaPerf && window.NebulaPerf.lite && window.NebulaPerf.lite());
+      if (window.NebulaPerf && window.NebulaPerf.setLite) window.NebulaPerf.setLite(on);
+      else { try { localStorage.setItem('nebulaGacha.liteMode', on ? '1' : '0'); } catch (e) {} if (document.body) document.body.classList.toggle('lite-mode', on); }
+      liteBtn.classList.toggle('is-on', on);
+      liteBtn.textContent = on ? 'ON' : 'OFF';
+      liteBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var row = liteBtn.closest ? liteBtn.closest('.lite-row') : null;
+      if (row) row.classList.toggle('is-on', on);
+      var stx = body.querySelector('#liteStateTxt');
+      if (stx) stx.textContent = on ? '켜짐 — 가볍게 동작 중 (블러 · 글로우 · 파티클 최소)' : '꺼짐 — 최적화된 기본 화면';
+      if (window.Sound && window.Sound.ui) { try { window.Sound.ui(on ? 'on' : 'off'); } catch (e) {} }
+      toast(on ? '⚡ 저사양(렉 방지) 모드 켜짐 — 블러 · 글로우 · 파티클을 최소화했어요.' : '저사양 모드 꺼짐 — 기본 최적화 화면으로 돌아왔어요.', on ? 'gold' : undefined);
     });
     var testBtn = body.querySelector('#mixTest');
     if (testBtn) testBtn.addEventListener('click', function () {
@@ -4678,7 +4691,7 @@
           '</div>'
         : '');
     var artHost = tile.querySelector('.card-art');
-    if (cnt) mountArt(artHost, c); else artHost.innerHTML = placeholderSVG(c, meta);
+    if (cnt) mountArt(artHost, c, { lazy: true }); else artHost.innerHTML = placeholderSVG(c, meta);
 
     var cap = document.createElement('div');
     cap.className = 'col-cap';
@@ -4803,7 +4816,7 @@
 
     $$('[data-rost-art]', body).forEach(function (host) {
       var c = E.BY_ID[host.getAttribute('data-rost-art')];
-      if (c) mountArt(host, c);
+      if (c) mountArt(host, c, { lazy: true });
     });
     $$('[data-jump]', body).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -5132,12 +5145,6 @@
       after: Battle.stats(card.grade, Math.max(1, own - 1), 1, lv + 1, card)
     };
   }
-  function statDeltaRow(label, icon, a, b) {
-    var d = b - a;
-    return '<span class="cd-stat"><i>' + icon + ' ' + label + '</i><b>' + fmt(a) + '</b>' +
-      (d > 0 ? '<em class="up">→ ' + fmt(b) + ' (+' + fmt(d) + ')</em>' : '') + '</span>';
-  }
-
   /** 📦 보유 카드 N / 200 미터 (상단 상태 영역 · 모달 공용) */
   function capBarHtml(tot) {
     var n = (tot == null) ? ownedTotal() : tot;
@@ -6585,87 +6592,6 @@
   }
 
   /* 카드 이미지 관리 */
-  function renderImages(body) {
-    var loaded = Object.keys(images).length;
-    var items = E.POOL.map(function (c) {
-      var has = !!images[c.id];
-      return '<div class="img-item ' + gradeClass(c.grade) + '">' +
-        '<div class="thumb" data-thumb="' + c.id + '">' + (has ? '' : placeholderSVG(c, META[c.grade])) + '</div>' +
-        '<div class="meta"><b>' + c.name + '</b><span>' + gl(c.grade) + '</span></div>' +
-        '<div class="meta" style="color:#6d759b;font-size:10px;font-family:var(--font-disp)">' + c.id + '</div>' +
-        '<div class="row">' +
-          '<button data-up="' + c.id + '">사진 선택</button>' +
-          '<button data-rm="' + c.id + '" class="' + (has ? 'loaded' : '') + '">' + (has ? '초기화 ✓' : '초기화') + '</button>' +
-        '</div>' +
-        '<input type="file" accept="image/*" hidden data-input="' + c.id + '">' +
-        '</div>';
-    }).join('');
-
-    body.innerHTML =
-      '<div class="img-note">사진을 미리 넣어보는 화면입니다. 고른 이미지는 <b>이 브라우저에만</b> 저장되며(localStorage), 업로드한 카드는 배너 · 뽑기 결과 · 도감에 바로 반영됩니다.<br>' +
-      '영구 반영은 저장소의 <code>assets/cards/</code> 폴더에 <code>[카드ID].webp</code>(또는 .png/.jpg)로 넣고 <code>data/pool.js</code>의 <code>img</code> 값을 경로로 바꾸면 됩니다.</div>' +
-      '<p class="img-count">업로드된 이미지 <b style="color:#5ce1b9">' + loaded + '</b> / ' + E.POOL.length + '장' + (storageOK ? '' : ' · 이 브라우저는 저장이 지원되지 않습니다') + '</p>' +
-      '<div class="img-grid">' + items + '</div>' +
-      (loaded ? '<div class="actions-row"><button class="danger-btn" id="btnResetImages">업로드 이미지 전체 초기화</button></div>' : '');
-
-    $$('[data-thumb]', body).forEach(function (thumb) {
-      var id = thumb.dataset.thumb;
-      if (images[id]) {
-        var img = new Image();
-        img.src = images[id];
-        img.alt = '';
-        thumb.appendChild(img);
-      }
-    });
-
-    $$('[data-up]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var inp = $('[data-input="' + btn.dataset.up + '"]', body);
-        if (inp) inp.click();
-      });
-    });
-
-    $$('[data-input]', body).forEach(function (inp) {
-      inp.addEventListener('change', function () {
-        var file = inp.files && inp.files[0];
-        if (!file) return;
-        if (!/^image\//.test(file.type)) { toast('이미지 파일만 올릴 수 있습니다.', 'warn'); return; }
-        readImage(file, function (dataUrl) {
-          images[inp.dataset.input] = dataUrl;
-          if (!saveImages()) { delete images[inp.dataset.input]; return; }
-          renderBanner();
-          renderStatus();
-          refreshModal();
-          toast('이미지를 적용했습니다.');
-        });
-      });
-    });
-
-    $$('[data-rm]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var id = btn.dataset.rm;
-        if (!images[id]) { toast('업로드된 이미지가 없습니다.'); return; }
-        delete images[id];
-        saveImages();
-        renderBanner();
-        renderStatus();
-        refreshModal();
-        toast('이미지를 초기화했습니다.');
-      });
-    });
-
-    var resetAll = $('#btnResetImages', body);
-    if (resetAll) resetAll.addEventListener('click', async function () {
-      if (!(await appConfirm({ title: '업로드 이미지 초기화', tone: 'danger', icon: ico('image'), message: '업로드한 카드 이미지를 모두 지울까요?', confirmLabel: '모두 지우기', cancelLabel: '취소' }))) return;
-      images = {};
-      saveImages();
-      renderBanner();
-      renderStatus();
-      refreshModal();
-      toast('업로드 이미지를 모두 초기화했습니다.');
-    });
-  }
-
   /** 🖼️ 관리자 이미지 업로드 공통 — 캔버스로 최대 maxDim(기본 720px) · JPEG 0.82 자동 압축
    *  · iPad 사진(3~10MB)을 그대로 base64 로 보내면 12초 타임아웃/용량 초과로 저장이 실패합니다 */
   function compressImageFile(file, cb, opts) {
@@ -9527,38 +9453,6 @@
     if (kind === 'standard' || kind === 'pickup' || kind === 'supporter' || kind === 'special') exKind = kind;
     openShop(tab === 'code' ? 'code' : 'gem');   // 🛍️ 상점 모달의 탭으로 통합
   }
-  function renderWallet(body) {
-    if (!auth.user) return;
-    var isEx = walletTab !== 'code';
-    body.innerHTML =
-      '<div class="wal-box">' +
-        '<div class="wal-sum">' +
-          '<span class="ws-i">' + PICK_ICON + ' 픽업 <b>' + fmt(state.tickets) + '</b></span>' +
-          '<span class="ws-sep">·</span>' +
-          '<span class="ws-i">' + STD_ICON + ' 상시 <b>' + fmt(state.stdTickets || 0) + '</b></span>' +
-          '<span class="ws-sep">·</span>' +
-          '<span class="ws-i"><i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(state.gems) + '</b></span>' +
-        '</div>' +
-        '<div class="wal-tabs" role="tablist" aria-label="티켓 · 은하옥 관리">' +
-          '<button class="wal-tab' + (isEx ? ' is-on' : '') + '" role="tab" aria-selected="' + (isEx ? 'true' : 'false') + '" data-waltab="exchange" type="button">' + ico('ticket') + ' 은하옥 → 티켓 교환</button>' +
-          '<button class="wal-tab' + (!isEx ? ' is-on' : '') + '" role="tab" aria-selected="' + (!isEx ? 'true' : 'false') + '" data-waltab="code" type="button">' + ico('coupon') + ' 충전 코드 입력</button>' +
-        '</div>' +
-        '<div class="wal-pane" id="walPane"></div>' +
-      '</div>';
-    $$('[data-waltab]', body).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var t = b.dataset.waltab === 'code' ? 'code' : 'exchange';
-        if (t === walletTab) return;
-        walletTab = t;
-        refreshModal();
-      });
-    });
-    var pane = $('#walPane', body);
-    if (!pane) return;
-    if (isEx) renderExchange(pane);
-    else renderRedeem(pane);
-  }
-
   function renderExchange(body) {
     var isSupp = exKind === 'supporter';
     var isSpecX = exKind === 'special';
@@ -10979,7 +10873,7 @@
     featureOn: ncOn,
     /* 💰 성운 화폐전쟁 — 나가기 → 돈 벌기 로비(탭)로 복귀 */
     earnMode: function (m) {
-      if (m === 'battle' || m === 'adventure' || m === 'currency') earnMode = m;
+      if (m === 'battle' || m === 'adventure' || m === 'currency' || m === 'highlow') earnMode = m;
       return earnMode;
     },
     isAdmin: function () { return isOwner(); },
@@ -10991,17 +10885,18 @@
   };
   window.GachaBattleBridge = BattleBridge;
 
-  var earnMode = 'battle';      // 'battle' | 'adventure' | 'currency'
+  var earnMode = 'battle';      // 'battle' | 'adventure' | 'currency' | 'highlow'
   /** 돈 벌기 모달 열기 (모드 지정) */
   function openEarnModal(mode) {
-    if (mode === 'battle' || mode === 'adventure' || mode === 'currency') earnMode = mode;
-    openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+    if (mode === 'battle' || mode === 'adventure' || mode === 'currency' || mode === 'highlow') earnMode = mode;
+    openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
   }
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
+    if (window.NebulaHighLow && NebulaHighLow.isActive()) NebulaHighLow.teardown();
 
     body.innerHTML =
       '<div class="earn-stamina" data-stamina-bar role="status" aria-label="번개 에너지">' +
@@ -11010,13 +10905,15 @@
           '<i data-stamina-timer>' + staminaTimerText(Date.now()) + '</i></span>' +
         '<span class="es-note">카드 배틀 시작 시 ' + ico('stamina') + ' -10 / -15 / -20 (쉬움·보통·어려움) · 10분마다 +1 자동 충전 (100 미만일 때) · 보상 최대 300</span>' +
       '</div>' +
-      '<div class="earn-switch earn-3" role="tablist" aria-label="배틀 · 모험 · 화폐전쟁 선택">' +
+      '<div class="earn-switch earn-4" role="tablist" aria-label="배틀 · 모험 · 화폐전쟁 · 하이로우 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
           '<span class="et-emoji">' + ico('sword') + '</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀 · 반복 보상</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'adventure' ? ' is-on' : '') + '" data-emode="adventure" type="button" role="tab" aria-selected="' + (earnMode === 'adventure') + '">' +
           '<span class="et-emoji">' + ico('map') + '</span><span class="et-txt"><b>모험</b><i>스토리 · 던전 · 보스 레이드</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'currency' ? ' is-on' : '') + '" data-emode="currency" type="button" role="tab" aria-selected="' + (earnMode === 'currency') + '">' +
           '<span class="et-emoji">' + ico('coin') + '</span><span class="et-txt"><b>성운 화폐전쟁' + cwxNewBadge() + '</b><i>' + (window.NebulaCurrencyWar ? NebulaCurrencyWar.summaryLine() : '상점 · 합체 · 유대 · 유물') + '</i></span></button>' +
+        '<button class="earn-tab' + (earnMode === 'highlow' ? ' is-on' : '') + '" data-emode="highlow" type="button" role="tab" aria-selected="' + (earnMode === 'highlow') + '">' +
+          '<span class="et-emoji">🎲</span><span class="et-txt"><b>성운 하이로우' + hlNewBadge() + '</b><i>' + (window.NebulaHighLow ? NebulaHighLow.summaryLine() : '은하옥 베팅 · 최대 1,600 잭팟') + '</i></span></button>' +
       '</div>' +
       '<div id="earnPanel"></div>';
 
@@ -11034,6 +10931,13 @@
         window.NebulaCurrencyWar.mount(panel, BattleBridge);
       } else {
         panel.innerHTML = '<p class="rate-note">성운 화폐전쟁 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
+      }
+    } else if (earnMode === 'highlow') {
+      if (window.NebulaHighLow) {
+        body.querySelector('.earn-stamina').style.display = 'none';
+        window.NebulaHighLow.mount(panel, BattleBridge);
+      } else {
+        panel.innerHTML = '<p class="rate-note">성운 하이로우 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
       }
     } else if (earnMode === 'adventure') {
       if (window.GachaAdventure) window.GachaAdventure.mount(panel, BattleBridge);
@@ -12330,7 +12234,7 @@
     var grade = (sup && sup.grade) || 'A';
     var meta = META[grade] || META['A'];
     var body = (sup && sup.img)
-      ? '<img class="sa-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
+      ? '<img class="sa-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" loading="lazy" decoding="async" />'
       : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">' + ico('warp') + '</b>';
     return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
       '<span class="sa-grade">' + esc(gl(grade)) + '</span></div>';
@@ -12585,74 +12489,6 @@
   }
 
   /* ── 🌠 장비 획득 결과 ───────────────────────────────────────────── */
-  function showSupporterResults(results, count, opts) {
-    opts = opts || {};
-    supReturn = null;
-    openModal('supresult', ico('warp') + ' 장비 뽑기 결과', function (body) {
-      var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
-      var supN = results.filter(function (r) { return r.kind !== 'card'; }).length;
-      var cardN = results.length - supN;
-      var cards = results.map(function (r) {
-        /* 🌠 ASTRA 아래 등급 — 일반 카드 */
-        if (r.kind === 'card') {
-          var c = r.card || E.BY_ID[r.cardId];
-          if (!c) return '';
-          var ownC = ownedCount(c.id);
-          return '<div class="sr-item ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '">' +
-              '<div class="sr-artwrap">' + thumbHtml(c) +
-                (r.isNew ? '<b class="sr-new">NEW</b>' : '') +
-                '<b class="sr-card-tag">' + ico('card') + ' 카드</b>' +
-              '</div>' +
-              '<div class="sr-info">' +
-                '<div class="sr-head"><span class="sr-g">' + esc(gl(c.grade)) + '</span><b>' + esc(c.name) + '</b></div>' +
-                '<p class="sr-sub">' + esc(c.title || '') + '</p>' +
-                '<p class="sr-own">보유 <b>×' + fmt(ownC) + '</b> · ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업에 사용할 수 있어요</p>' +
-              '</div>' +
-            '</div>';
-        }
-        var sup = r.supporter || E.supporterById(r.supporterId);
-        if (!sup) return '';
-        var own = supOwned(sup.id);
-        return '<div class="sr-item ' + gradeClass(sup.grade) + '" style="--g:' + META[sup.grade].color + '">' +
-            '<div class="sr-artwrap">' + supArtHtml(sup, 'sr-art') +
-              (r.isNew ? '<b class="sr-new">NEW</b>' : '') +
-              (r.featured ? '<b class="sr-pick">픽업</b>' : '') +
-            '</div>' +
-            '<div class="sr-info">' +
-              '<div class="sr-head"><span class="sr-g">' + esc(gl(sup.grade)) + '</span><b>' + esc(sup.name) + '</b>' +
-                (r.guaranteed ? '<i class="sr-guar">✦ 확천</i>' : '') + '</div>' +
-              '<p class="sr-sub">' + esc(sup.sub || '') + '</p>' +
-              supBonusChips(sup.bonus) +
-              (sup.effect ? '<p class="sr-effect">' + ico('warp') + ' ' + esc(sup.effect) + '</p>' : '') +
-              '<p class="sr-own">' + esc(supTargetLabel(sup)) + ' · 보유 <b>×' + fmt(own) + '</b></p>' +
-            '</div>' +
-          '</div>';
-      }).join('');
-      var bestName = (best.kind === 'card') ? ((best.card && best.card.name) || best.name || '') : (best.name || '');
-      body.innerHTML =
-        '<p class="sr-lead">' + ico('warp') + ' ' + count + '회 뽑기 결과 · ' +
-          '최고 등급 <b>' + esc(gl(best.grade)) + '</b> — ' + esc(bestName) + '!' +
-          (lastEmberGain ? ' <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
-          (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
-          ' <span class="sr-lead-note">' + (supN
-            ? '장비 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 장비는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
-            : 'ASTRA 등장 시에만 장비가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
-        '<div class="sr-grid">' + cards + '</div>' +
-        '<div class="p-actions">' +
-          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 장비</button>' +
-          '<button class="ghost-btn" id="srAgain" type="button">한 번 더</button>' +
-        '</div>';
-      var mine = $('#srMine', body);
-      if (mine) mine.addEventListener('click', function () { openSupporterBox(); });
-      var again = $('#srAgain', body);
-      if (again) again.addEventListener('click', function () {
-        var n = count;
-        closeModal();
-        doSupporterPull(n);
-      });
-    });
-  }
-
   /* ── 🌠 보유 장비 · 장착 화면 ─────────────────────────────────────── */
   /** 현재 모달을 기억해 두고 다른 화면으로 이동 (← 돌아오기용) */
   function supPushReturn() {
@@ -12937,16 +12773,7 @@
         if (curScreen === 'home') { try { renderHome(); } catch (e) {} }
       }, Math.min(left + 80, 2147483000));
     }
-  }
-  function markPickupUpdated() {
-    pickupUpdatedAt = Date.now();
-    /* 서버 기록 — 실패해도 로컬 배지는 유지 */
-    var job = FB.put('/config/pickupUpdatedAt', pickupUpdatedAt);
-    if (job && job.catch) job.catch(function () {});
-    updatePickupUpBadge();
-    return job;
-  }
-  var bannerAuraMode = 'basic';  // ✨ /gacha/config/bannerAuraMode — 도약 피처드 카드 연출: off | basic | grand(화려함)
+  }  var bannerAuraMode = 'basic';  // ✨ /gacha/config/bannerAuraMode — 도약 피처드 카드 연출: off | basic | grand(화려함)
   function auraOn() { return bannerAuraMode === 'basic' || bannerAuraMode === 'grand'; }
   function auraHyper() { return bannerAuraMode === 'grand'; }
   /* 💾 마지막 픽업 설정 캐시 — 앱을 켜자마자 '기본 픽업 카드'가 잠깐 떴다가 실제 픽업으로
@@ -13287,15 +13114,26 @@
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
   /* 🌠 장비(광휘) 티켓 — 장비 뽑기 재화 */
   var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
-  var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';
-  function suppTicketHtml() { return SUPP_ICON; }
-  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/장비)
+  var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/장비)
   var STAR_PRICE_SPEC = 120;                // 🌟 스페셜 티켓 1장당 찬란한 별빛 (더 귀하게)
   function starPriceOf(key) { return key === 'spec_ticket' ? STAR_PRICE_SPEC : STAR_PRICE; }
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🎲 성운 하이로우 — 은하옥 더블 오어 낫싱 · ✨ ASTRA 시네마틱 임팩트 · ⚡ 구형 iPad 저사양 최적화",
+      items: [
+        { title: "🎲 성운 하이로우 — 돈 벌기 탭 · 홈에서 바로 진입", text: "은하옥을 걸고 다음 카드가 기준 카드보다 높을지(HIGH) 낮을지(LOW) 맞히는 더블 오어 낫싱 미니게임이 열렸습니다. 돈 벌기 모달의 4번째 탭 [성운 하이로우] 또는 홈 돈 벌기 카드의 [🎲 성운 하이로우] 칩으로 바로 들어갈 수 있어요. 베팅은 10 · 20 · 50 · 100 은하옥 중에서 고르고, [도전 시작]을 누르는 즉시 판돈이 차감되어 서버에 저장됩니다 — 새로고침으로 판돈을 되돌릴 수 없어요." },
+        { title: "🃏 N~ASTRA 9단계 · 실시간 동적 배당 — 활성 카드 풀 기준", text: "현재 실제로 등장 가능한 활성 카드 풀에서 카드를 뽑고, 카드가 0장인 등급은 확률에서 자동으로 빠집니다. HIGH · LOW 버튼 위에 성공 확률에 맞춘 예상 배당이 실시간으로 표시되어, 확률이 낮은 쪽을 맞히면 더 큰 배당(최대 ×5)을 받아요. 같은 등급이 나오면 무승부(PUSH) — 연승과 판돈을 유지한 채 다시 도전합니다." },
+        { title: "🔥 연승 더블 오어 낫싱 — 최대 7연승 · 판당 1,600 은하옥 하드 캡", text: "맞히면 누적 당첨금에 배당이 곱해지고 [🔥 한 번 더 도전]과 [💰 지금 챙기기] 중 선택합니다. 틀리면 판돈과 누적 당첨금이 즉시 0! 기본 환원율 92%에 연승 보정(초과 배당 ×0.65)이 더해져 1,600 은하옥(하드 캡)은 진짜 극악의 확률로만 도달할 수 있습니다. 누적 당첨금이 1,600에 닿거나 7연승을 달성하면 잭팟 자동 정산! 최고 연승 · 최고 당첨 · 전적도 저장돼요." },
+        { title: "💓 서스펜스 카드 플립 — 0.65초 떨림 · 빛 스캔 · 심장박동 → 3D 플립", text: "HIGH · LOW를 고르면 다음 카드 뒷면이 0.65초 동안 떨리며 빛이 스캔되고 심장박동(lub-dub)이 울린 뒤 3D로 뒤집혀 공개됩니다. 성공하면 골드·프리즘 플래시와 함께 누적 당첨금이 카운트업되고, 실패하면 붉은 암전과 저음 부저가 울립니다. 3연승 이상·잭팟에는 화면이 크게 터지는 대형 연출이 이어져요." },
+        { title: "✨ ASTRA 시네마틱 임팩트 · Cinzel Decorative 폰트 · 프리즘 오로라", text: "ASTRA 카드 등장 시 A · S · T · R · A 다섯 글자가 2.3배 확대에서 1.0배로 꽂히는 슬램과 차원 균열 슬래시 라인, 커진 화면 진동으로 찍힙니다. 초신성 폭발과 3D 플립 순간에는 화이트-골드-프리즘 블룸 플래시, 사방으로 뻗는 16개 스파크 파편, 카드 테두리를 감싸는 전류/프리즘 오로라가 터지고, 전용 럭셔리 세리프 디스플레이 폰트(Cinzel Decorative)로 웅장한 존재감을 줍니다. ASTRA 브금도 중저역(brass · choir · taiko · gong)을 두껍게 보강해 태블릿 스피커에서도 크게 울립니다." },
+        { title: "⚡ 저사양(렉 방지) 모드 · 구형 iPad Safari 최적화", text: "설정에서 [⚡ 저사양 모드]를 켜면 블러 · 글로우 · 파티클 · 배경 모션을 최소화해 오래된 iPad에서도 부드럽게 돌아갑니다. 기본 상태에서도 홈 테두리 발광을 GPU 친화적인 회전 방식으로 바꾸고, 모달 · 화면 전환 중에는 뒤쪽 무한 애니메이션을 멈추며, 카드 이미지는 화면에 들어올 때만 불러오고(loading=lazy · decoding=async) 캔버스 해상도 상한을 1.5배로 낮췄습니다." },
+        { title: "🧹 저장소 · 메모리 경량화 — 오래된 캐시 자동 정리", text: "쓰지 않는 레거시 코드와 데이터를 정리하고, 오래된 localStorage 키와 만료된 캐시는 자동으로 청소합니다. 뽑기 기록 · 활동 로그 · 토스트 · 카드 목록 DOM 상한을 확인해 오래 켜 둬도 메모리가 쌓이지 않게 했어요." },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "👥 화폐전쟁 친구 방 정식 오픈 · 🧩 공유 기물 풀 · 난이도/확률 밸런스 · 🛡️ 보유 유물 창",
       items: [
         { title: "👥 화폐전쟁 친구 방 정식 오픈 — 방 코드 복사 · 5km 주변 방 · 실시간 경쟁", text: "전용 홈의 [친구 방] 버튼으로 방을 만들면 6자리 코드가 만들어지고, [방 코드 복사]로 바로 친구에게 보낼 수 있습니다. 같은 위치(5km 이내)면 주변 방 목록에 뜨고, 위치 권한이 없어도 코드만 입력하면 어디서든 입장! 대기실에서 준비를 누르면 방장이 시작하고, 인게임 상단 스트립에서 친구들의 HP·라운드·레벨·연승·생존/탈락이 실시간으로 보이며 최종 순위까지 자동 갱신됩니다." },
@@ -15116,7 +14954,7 @@
       if (!preview) return;
       var src = supForm.img || '';
       preview.innerHTML = src
-        ? '<img src="' + esc(src) + '" alt="전용 장비 미리보기" />'
+        ? '<img src="' + esc(src) + '" alt="전용 장비 미리보기" decoding="async" />'
         : '<span>아직 선택한 일러스트가 없어요 (없으면 ' + ico('warp') + ' 기본 아이콘으로 표시)</span>';
       preview.classList.toggle('has-img', !!src);
     }
@@ -15665,7 +15503,7 @@
     if (pillSt) pillSt.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
     });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
@@ -15731,7 +15569,16 @@
       closeSsspCinema();
     });
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn); });
+    /* 🎲 v200 — 홈 돈 벌기 카드의 성운 하이로우 바로가기 칩 */
+    $$('[data-earn-go]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!auth.user) { showGate(); return; }
+        if (window.Sound) window.Sound.ui('open');
+        openEarnModal(b.getAttribute('data-earn-go'));
+      });
+    });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -15767,7 +15614,7 @@
         else if (id === 'friends') { social.loaded = false; openModal('friends', ico('users') + ' 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', ico('trophy') + ' 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
-        else if (id === 'earn') openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+        else if (id === 'earn') openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
         else if (id === 'adventure') openModal('adventure', ico('map') + ' 모험 — 스토리 · 던전 · 보스 레이드', renderAdventure);
         else if (id === 'attendance') openAttendance();
         else if (id === 'leaderboard') openLeaderboard();
@@ -15888,7 +15735,7 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 · ' + ico('coin') + ' <b>성운 화폐전쟁</b>' + cwxNewBadge() +
+    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 · ' + ico('coin') + ' 화폐전쟁 · 🎲 <b>성운 하이로우</b>' + hlNewBadge() +
       ' — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
 
     /* 🗺️ 모험 */
@@ -16076,7 +15923,7 @@
     var hst = $('#hPillStamina'); if (hst) hst.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
     });
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
@@ -16237,7 +16084,7 @@
     var style = '--ac:' + (color || (card ? META[card.grade].color : AVATAR_COLORS[0])) + ';';
     if (src) style += 'background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;);';
     return '<span class="' + cls + '" style="' + style + '" title="' + esc(nick + (card ? ' · ' + card.name : '')) + '">' +
-      (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()" />' : '') +
+      (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()" />' : '') +
       '<b>' + esc(nick.slice(0, 1) || '?') + '</b></span>';
   }
   function avatarHtml(uid, fallbackNick, extraCls) {
@@ -17385,7 +17232,7 @@
     /* 💰 돈 벌기 모달 (검증용 — 탭 전환 포함) */
     openEarn: function (mode) {
       if (mode) earnMode = mode;
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
       return earnMode;
     },
     /* ✨ ASTRA 시네마틱 검증용 — 실제 카드로 연출을 띄웁니다 */
@@ -17441,6 +17288,11 @@
     loadNotices: function () { return loadSystemNotices(true); },
     /* ⚙️ 설정 · 🍋 스페셜 BGM 검증용 */
     settings: function () { openSettings(); return true; },
+    liteMode: function (on) {
+      if (on === undefined) return !!(window.NebulaPerf && window.NebulaPerf.lite && window.NebulaPerf.lite());
+      return window.NebulaPerf && window.NebulaPerf.setLite ? window.NebulaPerf.setLite(!!on) : null;
+    },
+    cleanupStorage: function () { return cleanupClientStorage(); },
     /* 🔍 UI 검증용 임시 사용자 (메모리에만 — 서버 저장·계정 생성 없음, 네트워크 차단 상태에서만 사용) */
     mockUser: function (id, nick) {
       auth.user = { id: String(id || 'qa_preview'), nick: String(nick || '미리보기') };
@@ -17752,7 +17604,7 @@
       el.style.background = '';
       el.style.backgroundImage = '';
       if (!src2) el.style.background = 'linear-gradient(135deg,' + (av.color || '#ff6fb5') + ',#2a1b4d)';
-      el.innerHTML = (src2 ? '<img src="' + esc(src2) + '" alt="" />' : '') + '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
+      el.innerHTML = (src2 ? '<img src="' + esc(src2) + '" alt="" loading="lazy" decoding="async" />' : '') + '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
     }
     var nickEl = $('#ucNick');
     if (nickEl) {
@@ -17956,7 +17808,7 @@
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     var cx = cv.getContext('2d');
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    titleFx.cv = cv; titleFx.lite = !!(window.NebulaPerf && window.NebulaPerf.mobile);
+    titleFx.cv = cv; titleFx.lite = !!(window.NebulaPerf && (window.NebulaPerf.mobile || window.NebulaPerf.lite()));
     titleFx.w = w; titleFx.h = h;
     /* 별 3층 + 부유 파티클 — 모바일은 개수를 줄이고 밝기 구간을 묶어 그립니다 */
     var n = titleFx.lite
@@ -18332,6 +18184,11 @@
     if (!titleFx._bound) {
       titleFx._bound = true;
       window.addEventListener('resize', function () { if (titleOn) { titleFxResize(cv); titleFxDraw(cv); } });
+      /* ⚡ v200 — 저사양 모드 토글 시 캔버스 해상도(DPR 1.0) 즉시 반영 */
+      window.addEventListener('nebula:lite', function () {
+        if (!titleOn || !titleFx.cv) return;
+        try { titleFxResize(titleFx.cv); if (titleFx.paused) titleFxDraw(titleFx.cv); } catch (e) {}
+      });
       /* ✨ 손가락·마우스를 따라오는 별가루 (타이틀에서만 · 최대 90개) */
       var tsEl = $('#titleScreen');
       if (tsEl) {
@@ -18855,10 +18712,44 @@
     });
   }
 
+  /** 🧹 v200 — 오래된 구버전 localStorage 키 · 만료 캐시 자동 정리 (저사양 iPad 저장소 경량화) */
+  function cleanupClientStorage() {
+    if (!storageOK) return 0;
+    var removed = 0;
+    try {
+      var curVer = (window.NebulaNewContent && window.NebulaNewContent.WHATS_NEW) ? window.NebulaNewContent.WHATS_NEW.version : '';
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) { try { keys.push(localStorage.key(i)); } catch (e) {} }
+      keys.forEach(function (k) {
+        if (!k) return;
+        var del = false;
+        /* 1) 예전 버전 What's New 시청 기록 — 현재 버전만 남김 */
+        if (k.indexOf('nebulaGacha.wn.seen.') === 0 && curVer && k.indexOf('.' + curVer) < 0) del = true;
+        /* 2) 임시 스누즈 기록 — 오래된 것 정리 */
+        if (k.indexOf('nebulaGacha.wn.snooze.') === 0) {
+          try {
+            var sl = JSON.parse(localStorage.getItem(k) || 'null');
+            if (typeof sl === 'number' && Date.now() - sl > 14 * 86400000) del = true;
+            else if (sl === null || (typeof sl === 'string' && sl.length > 32)) del = true;
+          } catch (e) { del = true; }
+        }
+        /* 3) 구버전 이미지 캐시(관리자 로컬 이미지 편집 — 더 이상 쓰지 않음) */
+        if (k === 'nebulaGacha.images.v1' || /^nebulaGacha\.(img|cardImg|cache)\./i.test(k)) del = true;
+        /* 4) 만료된 세션 (30일 이상 지난 것) */
+        if (k === SESS_KEY) {
+          try { var ss = JSON.parse(localStorage.getItem(k) || 'null'); if (ss && ss.t && Date.now() - ss.t > 30 * 86400000) del = true; } catch (e) { del = true; }
+        }
+        if (del) { try { localStorage.removeItem(k); removed += 1; } catch (e) {} }
+      });
+    } catch (e) {}
+    return removed;
+  }
+
   function applyUser(rec) {
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
     state = E.normalize(st);
+    try { cleanupClientStorage(); } catch (e) {}
     /* 🔒 초보 7장 할인 — 서버의 잠금 전용 노드(/users/{uid}/beginnerDeal)를 state 보다 우선해 유지 (되돌림·재접속 무관) */
     var _bd = rec.beginnerDeal;
     beginnerDealSynced = !!(_bd && (_bd === true || _bd.used === true));
@@ -19437,7 +19328,7 @@
     var grade = (p && p.grade) || '★1';
     var meta = META[grade] || META['★1'] || { color: '#ffd166' };
     var body = (p && p.img)
-      ? '<img class="sa-img" src="' + esc(p.img) + '" alt="' + esc((p.name || '') + ' 일러스트') + '" />'
+      ? '<img class="sa-img" src="' + esc(p.img) + '" alt="' + esc((p.name || '') + ' 일러스트') + '" loading="lazy" decoding="async" />'
       : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">' + ico('warp') + '</b>';
     return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
       '<span class="sa-grade">' + esc(gl(grade)) + '</span></div>';
@@ -19675,12 +19566,7 @@
     });
   }
 
-  /* ── 내 스페셜 보관함 (캐릭터 + 장비) ─────────────────────────────────── */
-  function openSpecialBox() {
-    if (!auth.user) { showGate(); return; }
-    openModal('specbox', ico('brightstar') + ' 내 스페셜', renderSpecialBox);
-  }
-  function renderSpecialBox(body) {
+  /* ── 내 스페셜 보관함 (캐릭터 + 장비) ─────────────────────────────────── */  function renderSpecialBox(body) {
     var chars = (SPE.characters() || []).filter(function (c) { return ownedCount(c.id) > 0; });
     var parts = (SPE.partners() || []).filter(function (p) { return SPE.invOf(state, p.id) > 0; });
     var charHtml = chars.length ? chars.map(function (c) {
@@ -19850,7 +19736,7 @@
       var src = specForm.img || '';
       var isVid = /^(data:video|.*\.(mp4|webm))/.test(src);
       preview.innerHTML = src
-        ? (isVid ? '<video src="' + esc(src) + '" muted loop autoplay playsinline></video>' : '<img src="' + esc(src) + '" alt="미리보기" />')
+        ? (isVid ? '<video src="' + esc(src) + '" muted loop autoplay playsinline></video>' : '<img src="' + esc(src) + '" alt="미리보기" decoding="async" />')
         : '<span>아직 선택한 일러스트가 없어요 (없으면 기본 아이콘)</span>';
       preview.classList.toggle('has-img', !!src);
     }
@@ -20125,11 +20011,6 @@
   }
 
   /** 도감 등급 목록 — ★5~★1(카드가 있을 때만) 뒤에 E~ASTRA */
-  function allGradeList() {
-    var stars = ['★5', '★4', '★3', '★2', '★1'].filter(function (g) { return (E.BY_GRADE[g] || []).length; });
-    return stars.concat(ORDER.slice().reverse());
-  }
-
   /** 📊 뽑기 기록 — 스페셜 전용 스택 카드 */
   function specStackCard(kind) {
     var isP = kind === 'partner';
