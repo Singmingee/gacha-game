@@ -134,19 +134,19 @@
     });
     b.defDownPct = Math.min(24, b.defDownPct);
     b.atkPct = Math.min(60, b.atkPct);
-    /* 🌌 성좌 유대 — 같은 성좌 2/3/4명 */
+    /* 🌌 성흔 유대 — 같은 성흔 2/3/4명 */
     try {
       b.destiny = (BR && BR.destinySynergy) ? BR.destinySynergy(list.map(function (m) { return m.id; })) : null;
     } catch (e) { b.destiny = null; }
     return b;
   }
   /** 파티 시너지 요약 한 줄 */
-  /** 🌌 성좌 유대 패널 — 지금 파티에 모인 성좌와 단계 */
+  /** 🌌 성흔 유대 패널 — 지금 파티에 모인 성흔와 단계 */
   function destinyBoardHtml(b) {
     var dz = b && b.destiny;
     if (!dz) return '';
     var present = dz.list.filter(function (x) { return x.count > 0; });
-    if (!present.length) return '<div class="pp-dz"><p class="pp-dz-empty">' + ico('moon') + ' 성좌 유대 — 같은 성좌 카드 <b>2명</b>을 모으면 공격·체력·방어가 함께 올라요.</p></div>';
+    if (!present.length) return '<div class="pp-dz"><p class="pp-dz-empty">' + ico('moon') + ' 성흔 유대 — 같은 성흔 카드 <b>2명</b>을 모으면 공격·체력·방어가 함께 올라요.</p></div>';
     present.sort(function (a, c) { return c.count - a.count; });
     return '<div class="pp-dz">' +
       present.map(function (x) {
@@ -172,9 +172,9 @@
     if (b.healPct) chips.push('<span class="pp-syn healer">' + ico('heal') + ' 턴마다 아군 회복 ' + b.healPct + '%</span>');
     if (b.destiny && b.destiny.mods) {
       var dm = b.destiny.mods;
-      if (dm.atk) chips.push('<span class="pp-syn destiny">' + ico('d_ruin') + ' 성좌 유대 · 공격 +' + dm.atk + '%</span>');
-      if (dm.hp) chips.push('<span class="pp-syn destiny">' + ico('d_harmony') + ' 성좌 유대 · 체력 +' + dm.hp + '%</span>');
-      if (dm.def) chips.push('<span class="pp-syn destiny">' + ico('d_preserve') + ' 성좌 유대 · 방어 +' + dm.def + '%</span>');
+      if (dm.atk) chips.push('<span class="pp-syn destiny">' + ico('d_ruin') + ' 성흔 유대 · 공격 +' + dm.atk + '%</span>');
+      if (dm.hp) chips.push('<span class="pp-syn destiny">' + ico('d_harmony') + ' 성흔 유대 · 체력 +' + dm.hp + '%</span>');
+      if (dm.def) chips.push('<span class="pp-syn destiny">' + ico('d_preserve') + ' 성흔 유대 · 방어 +' + dm.def + '%</span>');
     }
     return '<div class="pp-syn-row">' + chips.join('') + '</div>' + destinyBoardHtml(b);
   }
@@ -243,7 +243,7 @@
       '<span class="pp-slot-art" data-art="' + esc(member.id) + '"></span>' +
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
       '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + elemBadge(member.card, 'sm') +
-        ((BR && BR.destiny) ? (function () { var d = BR.destiny(member.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '" title="' + esc('성좌 · ' + d.name) + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
+        ((BR && BR.destiny) ? (function () { var d = BR.destiny(member.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '" title="' + esc('성흔 · ' + d.name) + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
       '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';

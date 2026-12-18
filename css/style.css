@@ -7489,11 +7489,11 @@ i.jade-credit, .credit-chip {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
- *  🌌 v189 — SSS+ 시네마틱 성좌(운명) 문양 힌트
+ *  🌌 v189 — SSS+ 시네마틱 성흔 문양 힌트
  * --------------------------------------------------------------------------
  *  · 글자가 촤라락 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 카드 뒤에서
- *    이번에 당첨된 카드의 성좌 문양이 웅장하게 떠오릅니다.
- *  · 같은 픽업 성좌면 "이번 픽업이다!", 다른 성좌면 "어… 픽뚫인가?" 하고
+ *    이번에 당첨된 카드의 성흔 문양이 웅장하게 떠오릅니다.
+ *  · 같은 픽업 성흔면 "이번 픽업이다!", 다른 성흔면 "어… 픽뚫인가?" 하고
  *    카드가 뒤집히기 전에 심장이 먼저 반응하게 만드는 장치입니다.
  * ======================================================================== */
 .scx-destiny {
@@ -7538,3 +7538,45 @@ i.jade-credit, .credit-chip {
 @media (prefers-reduced-motion: reduce) {
   .sssp-cinema.is-tension .scx-destiny { animation: none; opacity: .9; transform: translate(-50%, -50%); }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  🌠 v189 — SSS+ 임팩트 강화 (암전 · 균열 · 글자 타격 · 플립 클라이맥스)
+ * ======================================================================== */
+.sssp-cinema.is-crack { filter: brightness(.28) saturate(.5); }
+.sssp-cinema.is-letters { filter: none; }
+.sssp-cinema .scx-slash {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .96) 46%, rgba(160, 230, 255, .9) 52%, transparent);
+  box-shadow: 0 0 40px rgba(180, 240, 255, .9), 0 0 90px rgba(120, 180, 255, .6);
+}
+.sssp-cinema.is-crack .scx-slash { animation: scxSlashIn .5s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes scxSlashIn {
+  0% { transform: scaleX(0) rotate(-14deg); opacity: 0; }
+  40% { transform: scaleX(1.15) rotate(-9deg); opacity: 1; }
+  100% { transform: scaleX(1) rotate(-9deg); opacity: .9; }
+}
+/* 글자 타격 — 더 큰 바운스 */
+.sssp-cinema .scx-l { will-change: transform, opacity, filter; }
+.sssp-cinema.is-kick .scx-l { animation: scxKick .34s cubic-bezier(.2, .9, .2, 1) both; }
+@keyframes scxKick {
+  0% { transform: translateY(22px) scale(1.65); opacity: 0; filter: blur(6px) brightness(2.4); }
+  55% { transform: translateY(-6px) scale(.94); opacity: 1; filter: blur(0) brightness(1.5); }
+  100% { transform: translateY(0) scale(1); filter: none; }
+}
+.sssp-cinema .scx-l.is-plus { text-shadow: 0 0 26px #fff, 0 0 60px #ffe9a8, 0 0 110px #ffd166; }
+.sssp-cinema .scx-shock i { box-shadow: 0 0 0 2px rgba(255, 255, 255, .9), 0 0 40px rgba(160, 230, 255, .9); }
+/* 플립 클라이맥스 — 강한 플래시 + 셰이크 */
+.sssp-cinema.is-flip .scx-flash { animation: scxFlashBig .7s ease-out both; }
+@keyframes scxFlashBig {
+  0% { opacity: 0; }
+  12% { opacity: 1; filter: brightness(2.2); }
+  100% { opacity: 0; }
+}
+.sssp-cinema.is-flip .scx-cam { animation: scxCamShake .7s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes scxCamShake {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.06); }
+  12% { transform: translate3d(-16px, 10px, 0) scale(1.1) rotate(-.8deg); }
+  28% { transform: translate3d(14px, -8px, 0) scale(1.08) rotate(.7deg); }
+  46% { transform: translate3d(-10px, 6px, 0) scale(1.05) rotate(-.5deg); }
+  68% { transform: translate3d(7px, -4px, 0) scale(1.03); }
+}
+.sssp-cinema.is-nova .scx-surge { box-shadow: 0 0 120px 40px rgba(180, 230, 255, .55); }

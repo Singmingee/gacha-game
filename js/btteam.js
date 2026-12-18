@@ -571,7 +571,18 @@
     if (!isFinite(dmgOut)) dmgOut = 1;
     res.dmg = Math.max(0, dmgOut);
     if (!isFinite(Number(target.hp))) target.hp = Math.max(1, Math.round(target.maxHp) || 1);
-    target.hp = Math.max(0, target.hp - res.dmg);
+    var nextHp = Math.max(0, target.hp - res.dmg);
+    /* 🎓 약점 격파 튜토리얼 — 격파 전에는 적이 죽지 않도록 HP를 30% 이상으로 붙잡습니다 */
+    try {
+      if (target.side === 'foe' && window.NebulaNewContent && NebulaNewContent.isWeaknessTutOpen && NebulaNewContent.isWeaknessTutOpen()) {
+        var brokenNow = (Number(target.toughness) || 0) <= 0;
+        if (!brokenNow) {
+          var floorHp = Math.max(1, Math.round((Number(target.maxHp) || 1) * 0.3));
+          if (nextHp < floorHp) { res.dmg = Math.max(0, target.hp - floorHp); nextHp = floorHp; }
+        }
+      }
+    } catch (e) {}
+    target.hp = nextHp;
     var el = target.side === 'foe' ? foeEl(target) : allyEl(target);
     if (res.absorbed) popup(el, ico('shield') + ' ' + res.absorbed, 'block');
     if (res.dmg) popup(el, '-' + res.dmg, opts.kind || 'dmg');

@@ -510,7 +510,7 @@
 .tbx .tb-log-line { font-size: 12.5px; line-height: 1.55; }
 .tbx .tb-log-line.is-last { color: #fff; font-weight: 700; }
 
-/* ── 🌌 v189 성좌(운명) 배지 · 성좌 유대 패널 ───────────────────────────── */
+/* ── 🌌 v189 성흔 배지 · 성흔 유대 패널 ───────────────────────────── */
 .pp-syn.destiny { color: #cbb8ff; border-color: rgba(180, 160, 255, .45); background: rgba(90, 70, 160, .18); }
 .pp-dz { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pp-dz-empty { margin: 0; font-size: 10.5px; color: var(--dim); display: inline-flex; align-items: center; gap: 4px; }
@@ -540,5 +540,5 @@
 .pp-dzmini .ni { width: 11px; height: 11px; }
 .pp-card-elem { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: center; }
 
-/* 도약 배지 안 성좌 칩 */
+/* 도약 배지 안 성흔 칩 */
 .wb-chip.wb-destiny { --wc: #b9a8ff; }

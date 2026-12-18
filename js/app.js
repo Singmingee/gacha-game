@@ -79,6 +79,11 @@
     return nowDate(t);
   }
 
+  /** 🆕 성운 화폐전쟁 신규 배지 — 2026-12-19 14:00(KST) 까지만 표시 */
+  var CW_NEW_UNTIL = Date.parse('2026-12-19T14:00:00+09:00');
+  function cwIsNew() { try { return Date.now() < CW_NEW_UNTIL; } catch (e) { return false; } }
+  function cwxNewBadge() { return cwIsNew() ? '<span class="cw-new-badge" title="새로 추가된 모드">NEW</span>' : ''; }
+
   /* ── ⚡ 번개 에너지(스태미나) — 카드 배틀 제한 · 10분당 +1 자동 충전 (자동 상한 100 · 보상 최대 300) ── */
   var STAMINA_MAX = (CFG.staminaMax != null ? CFG.staminaMax : 100);
   var STAMINA_CAP = (CFG.staminaCap != null ? CFG.staminaCap : 300);
@@ -995,12 +1000,12 @@
           '<i aria-hidden="true">' + ico(el.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">속성</span>') + esc(el.name) + '</span>');
       }
     } catch (e) {}
-    /* 🌌 성좌(운명) — 이번 픽업 카드의 별자리를 미리 볼 수 있게 */
+    /* 🌌 성흔 — 이번 픽업 카드의 별자리를 미리 볼 수 있게 */
     try {
       var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null;
       if (dz) {
-        out.push('<span class="wb-chip wb-destiny" style="--wc:' + dz.color + '" title="' + esc('성좌 · ' + dz.name + ' — ' + dz.desc) + '">' +
-          '<i aria-hidden="true">' + ico(dz.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">성좌</span>') + esc(dz.name) + '</span>');
+        out.push('<span class="wb-chip wb-destiny" style="--wc:' + dz.color + '" title="' + esc('성흔 · ' + dz.name + ' — ' + dz.desc) + '">' +
+          '<i aria-hidden="true">' + ico(dz.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">성흔</span>') + esc(dz.name) + '</span>');
       }
     } catch (e) {}
     if (!out.length) return '';
@@ -1624,10 +1629,10 @@
         ring1: '215,190,255', ring2: '170,150,255', orbit: '205,180,255',
         core2: '220,200,255', core3: '120,80,220',
         invite: '230,215,255', openA: '225,205,255', openB: '130,90,230',
-        cap: ['1 / 4 · 성좌의 고리가 회전한다', '2 / 4 · 프리즘 궤도가 공명한다', '3 / 4 · 광휘의 별빛이 모인다', '4 / 4 · 성좌의 문이 열렸다'],
-        ssspCap: ['✦ 성좌가 뒤틀리며 무지개 프리즘이 솟는다… ✦', '2 / 4 · 무지개 프리즘 궤도가 폭주한다', '3 / 4 · 성좌 코어가 무지개로 공명한다'],
-        readyCap: '✦ 성좌의 문이 활짝 열렸다 ✦',
-        readyTitle: '✦ 성좌 공명 · 프리즘 문이 열렸다 ✦'
+        cap: ['1 / 4 · 성흔의 고리가 회전한다', '2 / 4 · 프리즘 궤도가 공명한다', '3 / 4 · 광휘의 별빛이 모인다', '4 / 4 · 성흔의 문이 열렸다'],
+        ssspCap: ['✦ 성흔가 뒤틀리며 무지개 프리즘이 솟는다… ✦', '2 / 4 · 무지개 프리즘 궤도가 폭주한다', '3 / 4 · 성흔 코어가 무지개로 공명한다'],
+        readyCap: '✦ 성흔의 문이 활짝 열렸다 ✦',
+        readyTitle: '✦ 성흔 공명 · 프리즘 문이 열렸다 ✦'
       },
       standard: {
         sc: '#3fe0c8', particleHues: [168, 205], nebula: [172, 208],
@@ -2391,7 +2396,7 @@
       wrap.style.setProperty('--sc', preOn ? '#c9b4ff' : th().sc);
       $('#summonCaption').textContent = preOn
         ? ((five && th().fiveCap) ? th().fiveCap[0] : th().ssspCap[0])
-        : (theme === 'supporter' ? '성좌의 고리를 여는 중…'
+        : (theme === 'supporter' ? '성흔의 고리를 여는 중…'
           : (theme === 'standard' ? '별자리를 여는 중…'
             : (theme === 'special' ? '성단의 문을 여는 중…' : '차원문을 여는 중…')));
       var touchEl = $('#summonTouch');
@@ -2975,7 +2980,7 @@
     $('#scSkill').innerHTML = (r.card && r.card.__supporter)
       ? (ico('warp') + ' ' + esc(r.card.effect || '장비 전용 효과'))
       : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
-    /* 🌌 성좌(운명) 문양 — 카드 뒷면 뒤에서 빛나며 "픽업인지 픽뚫인지"를 은근히 알려 줍니다 */
+    /* 🌌 성흔 문양 — 카드 뒷면 뒤에서 빛나며 "픽업인지 픽뚫인지"를 은근히 알려 줍니다 */
     try {
       var dzEl = $('#scDestiny'), dzG = $('#scDestinyGlyph'), dzN = $('#scDestinyName');
       var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(r.card) : null;
@@ -9620,7 +9625,7 @@
         if (window.GachaBT && card && card.id) btK = GachaBT.statMul(card, e).hp || 1;
       } catch (err) {}
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
-      /* 🌌 성좌 유대 — 내 파티에 같은 성좌 2명 이상이면 실제 전투 스탯에 반영 */
+      /* 🌌 성흔 유대 — 내 파티에 같은 성흔 2명 이상이면 실제 전투 스탯에 반영 */
       var dzB = (!noSup && card && card.id) ? destinyPartyBonusFor(card.id) : null;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
@@ -9637,7 +9642,7 @@
       };
     }
 
-    /** 🌌 파티 성좌 유대 — state.party 안의 카드에만 적용되는 보너스(%) */
+    /** 🌌 파티 성흔 유대 — state.party 안의 카드에만 적용되는 보너스(%) */
     var _dzCache = { key: '', mods: null };
     function destinyPartyBonusFor(cardId) {
       var party = [];
@@ -10105,7 +10110,18 @@
       opts = opts || {};
       var inc = S.foe.vuln ? Math.round(raw * (1 + S.foe.vuln.p / 100)) : raw;
       var res = absorbDmg(S.foe, inc);
-      S.foe.hp = Math.max(0, S.foe.hp - res.dmg);
+      var nextHp = Math.max(0, S.foe.hp - res.dmg);
+      /* 🎓 약점 격파 튜토리얼 — 격파(Break) 전에는 적이 죽지 않게 HP를 붙잡아 둡니다 */
+      try {
+        if (window.NebulaNewContent && NebulaNewContent.isWeaknessTutOpen && NebulaNewContent.isWeaknessTutOpen()) {
+          var broken = !!(S.foe.toughness != null && S.foe.maxToughness && S.foe.toughness <= 0);
+          if (!broken) {
+            var floorHp = Math.max(1, Math.round((S.foe.maxHp || 1) * 0.3));
+            if (nextHp < floorHp) { nextHp = floorHp; res.dmg = Math.max(0, S.foe.hp - nextHp); }
+          }
+        }
+      } catch (e) {}
+      S.foe.hp = nextHp;
       hit('#btFoe');
       if (res.absorbed) popup('#btFoe', ico('shield') + ' ' + res.absorbed, 'block');
       if (res.dmg) popup('#btFoe', '-' + res.dmg, opts.kind || 'dmg');
@@ -10760,7 +10776,7 @@
     stats: function (card, owned, mult, enh, lv) { return Battle.stats(card.grade, owned == null ? 1 : owned, mult == null ? 1 : mult, enh || 0, card, false, lv); },
     skillOf: skillOf,
     perkOf: limitPerkOf,
-    /* 🌌 성좌 유대 — 파티 편성 화면·검증용 */
+    /* 🌌 성흔 유대 — 파티 편성 화면·검증용 */
     destiny: function (card) {
       try { return (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null; } catch (e) { return null; }
     },
@@ -10835,7 +10851,7 @@
         '<button class="earn-tab' + (earnMode === 'adventure' ? ' is-on' : '') + '" data-emode="adventure" type="button" role="tab" aria-selected="' + (earnMode === 'adventure') + '">' +
           '<span class="et-emoji">' + ico('map') + '</span><span class="et-txt"><b>모험</b><i>스토리 · 던전 · 보스 레이드</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'currency' ? ' is-on' : '') + '" data-emode="currency" type="button" role="tab" aria-selected="' + (earnMode === 'currency') + '">' +
-          '<span class="et-emoji">' + ico('coin') + '</span><span class="et-txt"><b>성운 화폐전쟁</b><i>' + (window.NebulaCurrencyWar ? NebulaCurrencyWar.summaryLine() : '상점 · 합체 · 유대 · 유물') + '</i></span></button>' +
+          '<span class="et-emoji">' + ico('coin') + '</span><span class="et-txt"><b>성운 화폐전쟁' + cwxNewBadge() + '</b><i>' + (window.NebulaCurrencyWar ? NebulaCurrencyWar.summaryLine() : '상점 · 합체 · 유대 · 유물') + '</i></span></button>' +
       '</div>' +
       '<div id="earnPanel"></div>';
 
@@ -12367,7 +12383,7 @@
     }), 'supporter');
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
-    /* 🌠 소환 연출만 장비 전용(성좌 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
+    /* 🌠 소환 연출만 장비 전용(성흔 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
     var reveal = res.results.map(function (r) {
       if (r.kind === 'card') return r;
       var sup = r.supporter || E.supporterById(r.supporterId);
@@ -13114,19 +13130,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
-      title: "💰 성운 화폐전쟁 · 🌌 성좌(운명) 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
+      title: "💰 성운 화폐전쟁 · 🌌 성흔 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
       items: [
         { title: '💰 성운 화폐전쟁 — 스테이지 · 증강체 · 아레나 자동전투', text: '돈 벌기 모달의 세 번째 탭입니다. 파티 HP 100으로 1차원 6 · 2차원 7 · 3차원 7 라운드를 진행합니다. 1-1~1-3은 크립(중립 몬스터) 라운드로 골드와 기본 장비를 모으고, 2-1 · 3-1은 실버·골드·프리즘 증강체 3택1, 중간중간 보물·보급·조우 라운드가 이어지며 마지막은 보스입니다. 상점에는 레벨별 코스트 등장 확률표가 나오고, 잠금으로 상점을 유지하며, 이자(10골드당 +1, 최대 +5)와 연승·연패 보너스를 함께 받습니다. 전투는 적·아군 진영이 마주 보는 아레나에서 HP와 마나가 차오르고 마나 100에서 스킬이 터지는 자동전투로, 1× · 2× · 결과 보기로 볼 수 있습니다. 상단 [하는 법]에서 언제든 규칙을 다시 볼 수 있어요.' },
         { title: '🛍️ 상점 · 자동 합체 · 전후방 배치 · 유대 · 유물', text: '상점 5칸에 1~5코스트 카드가 나오고 리롤 2골드 · 잠금 · 경험치 구매(레벨 = 출전 인원) · 판매를 지원합니다. 같은 카드 3장은 자동 ★2, ★2 3장은 ★3으로 합체되고, 전방 4 · 후방 6 · 대기석 9에 배치합니다. 카드마다 적정 자리가 있어 맞게 놓으면 역량 강화 +18%, 어긋나면 경고가 뜹니다. 유대는 10종으로 2/4/6명마다 단계가 오르고, 기본 장비 5종을 2개 합치면 고급 유물 15종이 됩니다. 투자 환경·전략 노드에서는 3택1로 이자 상한·리롤 비용·유대 효과 같은 규칙을 바꿉니다.' },
         { title: '📖 시너지·공략 가이드 — 켜면 뭘 살지 알려 줍니다', text: '유대 도감(조건·효과·포함 카드), 장비 조합표(기본 2개 → 고급 유물), 추천 공략 6종을 한 창에 모았습니다. [공략 적용]을 켜면 상점과 대기석의 필요한 카드가 반짝이는 테두리와 추천 배지로 표시되고, 상단 체크리스트에 지금 모아야 할 기본 장비 → 만들 고급 유물 → 장착 추천 캐릭터가 실시간으로 갱신됩니다. 장비 창에서도 추천 합성과 장착 대상이 강조됩니다.' },
         { title: '🎓 첫 입장 전용 튜토리얼 · ❓ 다시보기', text: '홈이나 로그인 화면에서는 뜨지 않습니다. 성운 화폐전쟁에 처음 들어갔을 때만 고용 → ★2 합체 → 전후방 배치와 유대 → 공략 적용 → 유물 합성·장착 → 전투 시작 순서의 6단계 튜토리얼이 자동으로 시작되고, 상단 ? 버튼으로 언제든 다시 볼 수 있습니다.' },
         { title: '🪙 결산 보상 — 은하옥 + 성운 크레딧', text: '노드를 통과할 때마다 성운 크레딧이 쌓이고, 결산에서 진도(차원·노드)에 따라 은하옥과 성운 크레딧을 받습니다. 3차원을 완전히 돌파하면 추가 보상이 있습니다.' },
-        { title: '🌌 성좌(운명) 유대 — 카드마다 새겨진 별자리', text: '모든 카드에 성좌가 하나씩 새겨집니다 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전. 카드의 포지션과 속성에 맞춰 배정되고, 4인 파티에 같은 성좌 카드가 2 / 3 / 4명 모이면 성좌 유대가 발동해 실제 전투의 공격 · 체력 · 방어가 올라갑니다. 파티 편성 화면에서 지금 모인 성좌와 단계를 한눈에 볼 수 있고, 도약 배너에서는 이번 픽업 카드의 성좌를 미리 확인할 수 있습니다. 성운 화폐전쟁에서도 같은 성좌 2/4/6명 유대가 그대로 작동합니다.' },
-        { title: '🌠 SSS+ 연출 성좌 문양 — 뒤집기 전에 오는 예감', text: 'SSS+ 연출에서 S · S · S · + 가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성좌 문양과 이름이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성좌와 같으면 이번 픽업, 다른 성좌면 픽뚫이라는 것을 카드가 뒤집히기 전에 은근히 알 수 있습니다.' },
+        { title: '🌌 성흔 유대 — 카드마다 새겨진 별자리', text: '모든 카드에 성흔가 하나씩 새겨집니다 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전. 카드의 포지션과 속성에 맞춰 배정되고, 4인 파티에 같은 성흔 카드가 2 / 3 / 4명 모이면 성흔 유대가 발동해 실제 전투의 공격 · 체력 · 방어가 올라갑니다. 파티 편성 화면에서 지금 모인 성흔와 단계를 한눈에 볼 수 있고, 도약 배너에서는 이번 픽업 카드의 성흔를 미리 확인할 수 있습니다. 성운 화폐전쟁에서도 같은 성흔 2/4/6명 유대가 그대로 작동합니다.' },
+        { title: '🌠 SSS+ 연출 성흔 문양 — 뒤집기 전에 오는 예감', text: 'SSS+ 연출에서 S · S · S · + 가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성흔 문양과 이름이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성흔와 같으면 이번 픽업, 다른 성흔면 픽뚫이라는 것을 카드가 뒤집히기 전에 은근히 알 수 있습니다.' },
         { title: '🎨 속성 이름 정리 — 작열 · 빙결 · 뇌전 · 질풍 · 균열 · 성광 · 강타', text: '7속성의 표시 이름을 게임만의 이름으로 정리했습니다. 배지 · 파티 편성 · 화폐전쟁 유대 · 약점 격파 안내에 모두 반영되며, 내부 속성 키와 아이콘은 그대로라 저장된 카드·전적·파티에는 영향이 없습니다.' },
         { title: "📄 What's New 팝업 페이지 넘김", text: '업데이트 팝업 항목이 많아 화면 밖으로 잘리던 문제를 고쳤습니다. 화면 높이에 맞춰 3~4개씩 나눠 보여 주고, 아래에 ← 이전 · 1 / N · 다음 장 → · 확인 · 시작하기 버튼을 두었습니다.' },
         { title: '🪙 성운 크레딧 — 모든 콘텐츠에서 지급', text: '크리스마스 이벤트 미션 8종과 성운 화폐전쟁에도 성운 크레딧이 붙었습니다. 카드 배틀 성운 크레딧은 쉬움 130 · 보통 260 · 어려움 580으로, 스토리·던전·레이드·심연·월드 보스도 조금 더 넉넉해졌습니다. 한 판에 수만 개가 쌓이지 않도록 구간별로 나눠 지급합니다.' },
-        { title: '✨ SSS+ 시네마틱 — 웅장함 업그레이드', text: '거대하게 회전하는 성운·블랙홀 코어, 다층 아스트롤라베 링, 성좌 줌인 카메라를 더했습니다. S → S → S → + 가 찍힐 때마다 묵직한 화면 진동과 플래티넘 광휘가 터지고, 플립 순간 오로라 파동·3D 후광·별빛이 화면 전체로 퍼집니다. 전용 시네마틱 사운드는 서브베이스 드론 위로 와이드 패드가 고조되고 팀파니 4연타 뒤 플립에서 메이저 코드 크레센도로 터지며, 종료 시 부드럽게 원래 배경음악으로 돌아갑니다.' }
+        { title: '✨ SSS+ 시네마틱 — 웅장함 업그레이드', text: '거대하게 회전하는 성운·블랙홀 코어, 다층 아스트롤라베 링, 성흔 줌인 카메라를 더했습니다. S → S → S → + 가 찍힐 때마다 묵직한 화면 진동과 플래티넘 광휘가 터지고, 플립 순간 오로라 파동·3D 후광·별빛이 화면 전체로 퍼집니다. 전용 시네마틱 사운드는 서브베이스 드론 위로 와이드 패드가 고조되고 팀파니 4연타 뒤 플립에서 메이저 코드 크레센도로 터지며, 종료 시 부드럽게 원래 배경음악으로 돌아갑니다.' }
       ]
     },
     {
@@ -13267,7 +13283,7 @@
       title: '📖 스토리 챕터 구조 개편 — 챕터 1(1~8장) · 챕터 2·3 예고 · ✨ 스페셜 SSS+ 픽뚫',
       items: [
         { title: '📖 스토리가 챕터 구조로 바뀌고, 챕터 2·3이 열렸습니다', text: '모험 → 스토리 맨 위에 챕터 카드가 생겼어요. 기존 1장~8장(24스테이지)은 「챕터 1 · 성운의 서막」이 되고, 이어서 「챕터 2 · 은하의 잔향」(9~16장)과 「챕터 3 · 심연의 역류」(17~24장)가 새로 열렸습니다. 챕터마다 8장 · 24스테이지, 모두 합쳐 72스테이지예요. 스테이지 번호(1-1 ~ 24-3)와 기존 클리어 기록 · 첫 클리어 보상은 그대로이고, 홈 화면의 스토리 진행도도 X/72로 정확히 집계됩니다.' },
-        { title: '📚 챕터 2·3 — 이야기가 이어집니다', text: '챕터 2 「은하의 잔향」은 마지막 페이지가 넘어간 뒤, 지워졌던 자리(서가 · 항구 · 성좌 · 정류장 · 경매소 · 유원지 · 별의 무덤)를 잔향으로 다시 걷는 이야기예요. 챕터 3 「심연의 역류」는 성운이 거꾸로 흐르며 과거의 파티와 마주치는 8장입니다. 챕터가 올라갈수록 적이 확실히 강해지고, 보상도 그만큼 올라갑니다.' },
+        { title: '📚 챕터 2·3 — 이야기가 이어집니다', text: '챕터 2 「은하의 잔향」은 마지막 페이지가 넘어간 뒤, 지워졌던 자리(서가 · 항구 · 성흔 · 정류장 · 경매소 · 유원지 · 별의 무덤)를 잔향으로 다시 걷는 이야기예요. 챕터 3 「심연의 역류」는 성운이 거꾸로 흐르며 과거의 파티와 마주치는 8장입니다. 챕터가 올라갈수록 적이 확실히 강해지고, 보상도 그만큼 올라갑니다.' },
         { title: '🧩 새 챕터는 코드 한 줄로 열립니다', text: '스토리 데이터가 「챕터 → 장 → 스테이지」 3단 구조로 바뀌어서, 앞으로는 챕터 목록에 새 챕터와 장 · 스테이지를 적어 넣기만 하면 장 탭 · 전투 · 보상이 1~8장과 똑같이 동작합니다.' },
         { title: '✨ 스페셜 뽑기에서도 SSS+ 카드가 나옵니다', text: 'Special Warp · Special Equipment에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 SSS+ 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 SSS+ 픽뚫 풀이 표시됩니다.' }
       ]
@@ -15637,7 +15653,8 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 · ' + ico('coin') + ' 화폐전쟁 — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
+    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 · ' + ico('coin') + ' <b>성운 화폐전쟁</b>' + cwxNewBadge() +
+      ' — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
 
     /* 🗺️ 모험 */
     var advSub = $('#hAdvSub');
@@ -17852,7 +17869,7 @@
     }
     cx.globalAlpha = 1;
 
-    /* ② 아스트롤라베 — 서로 다른 기울기로 도는 다중 궤도 링 · 눈금 · 성좌 노드 */
+    /* ② 아스트롤라베 — 서로 다른 기울기로 도는 다중 궤도 링 · 눈금 · 성흔 노드 */
     var rings = titleFx.rings || [];
     for (var r = 0; r < rings.length; r++) {
       var R = rings[r];
@@ -17891,7 +17908,7 @@
         cx.lineWidth = 1;
         cx.stroke();
       }
-      /* 성좌 노드 + 이웃 연결선 */
+      /* 성흔 노드 + 이웃 연결선 */
       if (R.nodes && R.nodes.length > 1) {
         cx.beginPath();
         for (var n2 = 0; n2 < R.nodes.length; n2++) {

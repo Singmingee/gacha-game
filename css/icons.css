@@ -242,7 +242,7 @@
   100% { opacity: 1; transform: scale(1); }
 }
 
-/* ── 🌠 서포터 전용 소환 — 성좌 · 프리즘 궤도 ───────────────────────────── */
+/* ── 🌠 서포터 전용 소환 — 성흔 · 프리즘 궤도 ───────────────────────────── */
 .summon.is-supporter { --sc: #c7a6ff; }
 .summon.is-supporter .fx-vignette {
   background: radial-gradient(circle at 50% 52%, rgba(200, 170, 255, .18), rgba(24, 12, 52, .82) 62%, rgba(6, 4, 18, .96) 100%);
