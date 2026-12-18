@@ -294,7 +294,7 @@
   /* 미보유 카드 — blur 필터 없이 (blur 은 카드마다 새 레이어를 만듭니다) */
   .card.locked .card-art { filter: grayscale(1) brightness(.32); }
   /* backdrop-filter — 모바일 GPU에서 가장 비싼 속성 */
-  .presence-badge, .deal-float, .df-float, .online-badge, .live-ann, .boot {
+  .presence-badge, .deal-float, .df-float, .online-badge, .live-ann, .live-ticker, .boot {
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
   /* box-shadow 를 매 프레임 다시 그리는 반짝임은 투명도만 남깁니다 */

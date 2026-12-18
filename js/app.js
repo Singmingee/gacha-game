@@ -3833,6 +3833,7 @@
     var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
 
     // 첫 뽑기 완료 → 튜토리얼 완료 처리
+    var wasTutPull = !!(tutActive || !state.tutorialDone);
     if (tutActive || !state.tutorialDone) {
       state.tutorialDone = true;
       var ov = $('#tutOverlay'); if (ov) ov.hidden = true;
@@ -3864,7 +3865,7 @@
     else saveState();
     schedulePublishProfile(1200);     // 🏆 리더보드 최고 카드/전투력 요약 갱신
     renderStatus();
-    logPullActivity(results, n, banner);
+    logPullActivity(results, n, banner, { tutorial: wasTutPull });
     bpBump('pull', n);      // 🎖️ 배틀패스 — 일일 '뽑기 5회'
     bpBump('pull10', n);    // 🎖️ 배틀패스 — 일일 '카드 10회 뽑기'
     bpBump('wpull', n);     // 🎖️ 배틀패스 — 주간 '뽑기 30회'
@@ -6842,7 +6843,8 @@
   window.GachaLog = logActivity;
 
   /** 뽑기 결과 상세 로그 — 뽑은 카드 전부(등급·이름·NEW·픽업) */
-  function logPullActivity(results, n, banner) {
+  function logPullActivity(results, n, banner, opts) {
+    opts = opts || {};
     if (!results || !results.length) return;
     var top = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
     var sssp = results.filter(function (r) { return r.grade === 'SSS+'; });
@@ -6862,10 +6864,8 @@
       pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
       sssp: sssp.length, bityk: isBityk(results), cards: cards
     });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · ASTRA 획득을 접속 중인 모두에게 */
-    postLiveAnnounce(results.map(function (r) {
-      return { grade: r.grade, name: r.name, cardId: r.cardId || (r.card && r.card.id) || '' };
-    }), 'card');
+    /* 📢 v202 실시간 전광판 — ASTRA 획득을 접속 중인 모두에게 (튜토리얼·시뮬레이션 제외 · 한 뽑기 대표 1건) */
+    try { if (window.GachaTicker) window.GachaTicker.announcePull(results, 'card', { tutorial: !!opts.tutorial, sim: !!opts.sim }); } catch (e) {}
   }
 
   /* ── 로그 조회 ─────────────────────────────────────────────────────── */
@@ -8396,6 +8396,279 @@
       '</div>';
     var btn = $('#attClaim', body);
     if (btn) btn.addEventListener('click', function () { claimAttendance(); });
+  }
+
+
+  /* ════════════════════════════════════════════════════════════════════
+   *  🎰 v202 10일 행운 출석 — 매일 1회 · 최대 10일 · 하루 1번 선택
+   *   · [확정 수령] 100 은하옥  |  [도박 도전!] 5% → 600 · 95% → 60 은하옥
+   *   · 기존 은하옥 출석(state.attendance) · 크리스마스 이벤트 원장과 완전히 분리
+   *   · state.luckyAttend + 전용 노드 /users/{uid}/luckyAttend 에 즉시 기록(리세마라 차단)
+   *   · 600 은하옥(5%) 당첨 시 실시간 전광판 공지(GachaTicker.announceLucky) 축하
+   * ==================================================================== */
+  var LUCKY_MAX_DAYS = 10;
+  var LUCKY_SAFE = 100, LUCKY_JACKPOT = 600, LUCKY_SMALL = 60, LUCKY_WIN_RATE = 0.05;
+  var luckyAutoShown = false, luckyAutoTimer = null;
+  var luckyAnim = null, luckyAnimTimer = null, luckyForce = null, luckyLedgerSynced = '';
+  var LUCKY_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function luckyNorm(raw) {
+    raw = (raw && typeof raw === 'object') ? raw : {};
+    var days = Math.max(0, Math.min(LUCKY_MAX_DAYS, Math.floor(Number(raw.daysClaimed) || 0)));
+    var hist = Array.isArray(raw.history) ? raw.history.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+      return {
+        date: typeof x.date === 'string' ? x.date.slice(0, 10) : '',
+        day: Math.max(1, Math.min(LUCKY_MAX_DAYS, Math.floor(Number(x.day) || 1))),
+        pick: x.pick === 'safe' ? 'safe' : 'gamble',
+        reward: Math.max(0, Math.floor(Number(x.reward) || 0)),
+        jackpot: !!x.jackpot, at: Math.max(0, Math.floor(Number(x.at) || 0))
+      };
+    }).slice(-LUCKY_MAX_DAYS) : [];
+    return {
+      lastDate: (typeof raw.lastDate === 'string' && LUCKY_DAY_RE.test(raw.lastDate.slice(0, 10))) ? raw.lastDate.slice(0, 10) : '',
+      daysClaimed: days, history: hist,
+      totalGems: Math.max(0, Math.floor(Number(raw.totalGems) || 0)),
+      jackpots: Math.max(0, Math.floor(Number(raw.jackpots) || 0)),
+      lastPick: raw.lastPick === 'safe' ? 'safe' : (raw.lastPick === 'gamble' ? 'gamble' : ''),
+      lastReward: Math.max(0, Math.floor(Number(raw.lastReward) || 0)),
+      updatedAt: Math.max(0, Math.floor(Number(raw.updatedAt) || 0))
+    };
+  }
+  function luckyState(create) {
+    var s = (typeof state !== 'undefined' && state) ? state : null;
+    if (!s) return luckyNorm(null);
+    if (!s.luckyAttend || typeof s.luckyAttend !== 'object' || Array.isArray(s.luckyAttend)) {
+      if (!create) return luckyNorm(null);
+      s.luckyAttend = luckyNorm(null);
+    }
+    s.luckyAttend = luckyNorm(s.luckyAttend);
+    return s.luckyAttend;
+  }
+  function luckyInfo() {
+    var l = luckyState(false);
+    var today = kstDayKey();
+    var done = l.daysClaimed >= LUCKY_MAX_DAYS;
+    var claimedToday = !!l.lastDate && l.lastDate === today;
+    return {
+      lastDate: l.lastDate, today: today, daysClaimed: l.daysClaimed,
+      claimedToday: claimedToday, done: done, available: !done && !claimedToday,
+      remaining: Math.max(0, LUCKY_MAX_DAYS - l.daysClaimed),
+      totalGems: l.totalGems, jackpots: l.jackpots, lastPick: l.lastPick, lastReward: l.lastReward, history: l.history
+    };
+  }
+  /** 전용 노드 /users/{uid}/luckyAttend — state 통째 저장이 롤백돼도 10일 기록 유지 */
+  function pushLuckyLedger() {
+    if (!auth.user || !window.GachaFB) return Promise.resolve(null);
+    var l = luckyState(true);
+    try {
+      return FB.patch('/users/' + encodeURIComponent(auth.user.id) + '/luckyAttend', {
+        lastDate: l.lastDate, daysClaimed: l.daysClaimed, totalGems: l.totalGems, jackpots: l.jackpots,
+        lastPick: l.lastPick, lastReward: l.lastReward, history: l.history.slice(-LUCKY_MAX_DAYS), updatedAt: l.updatedAt
+      }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  /** 로그인 후 전용 노드를 읽어 더 진행된 기록을 state 에 병합 (다른 기기 · 롤백 대비) */
+  function syncLuckyFromServer() {
+    if (!auth.user || !window.GachaFB) return Promise.resolve(null);
+    var uid = auth.user.id;
+    if (luckyLedgerSynced === uid) return Promise.resolve(null);
+    luckyLedgerSynced = uid;
+    return FB.get('/users/' + encodeURIComponent(uid) + '/luckyAttend').then(function (raw) {
+      if (!raw || !auth.user || auth.user.id !== uid) return null;
+      var server = luckyNorm(raw), mine = luckyState(false);
+      var serverNewer = server.daysClaimed > mine.daysClaimed ||
+        (server.daysClaimed === mine.daysClaimed && (server.updatedAt || 0) > (mine.updatedAt || 0) && server.lastDate >= mine.lastDate);
+      if (serverNewer && server.daysClaimed > 0) {
+        state.luckyAttend = server;
+        saveState({ immediate: true });
+        renderStatus(); updateLuckyDot();
+        if (curScreen === 'home') renderHomeBadges();
+        try { if (currentModal && currentModal.id === 'luckyAttend' && !(luckyAnim && luckyAnim.stage === 'rolling')) refreshModal(); } catch (e) {}
+      }
+      return state.luckyAttend;
+    }, function () { luckyLedgerSynced = ''; return null; });
+  }
+  function luckyRollResult(mode) {
+    if (mode === 'safe') return { pick: 'safe', reward: LUCKY_SAFE, jackpot: false };
+    var win;
+    if (luckyForce === 'win' || luckyForce === '600' || luckyForce === 600) win = true;
+    else if (luckyForce === 'lose' || luckyForce === '60' || luckyForce === 60) win = false;
+    else win = Math.random() < LUCKY_WIN_RATE;
+    return { pick: 'gamble', reward: win ? LUCKY_JACKPOT : LUCKY_SMALL, jackpot: win };
+  }
+  function claimLucky(mode) {
+    if (!auth.user) { showGate(); return false; }
+    mode = mode === 'safe' ? 'safe' : 'gamble';
+    var info = luckyInfo();
+    if (info.done) { toast('10일 행운 출석을 모두 마쳤어요! 🎉', 'warn'); return false; }
+    if (info.claimedToday) { toast('오늘의 행운 출석은 이미 선택했어요 — KST 자정에 다시 열려요 🌙', 'warn'); return false; }
+    if (luckyAnim && luckyAnim.stage === 'rolling') return false;   // 롤 연출 중 중복 클릭 차단
+    var res = luckyRollResult(mode);
+    /* 버튼을 누르는 즉시 오늘 날짜 · 누적 일수 · 결과를 확정 저장 — 새로고침 리세마라 차단 */
+    var l = luckyState(true);
+    var today = kstDayKey();
+    var dayNo = l.daysClaimed + 1;
+    l.lastDate = today;
+    l.daysClaimed = dayNo;
+    l.lastPick = res.pick;
+    l.lastReward = res.reward;
+    l.totalGems = (l.totalGems || 0) + res.reward;
+    if (res.jackpot) l.jackpots = (l.jackpots || 0) + 1;
+    l.history.push({ date: today, day: dayNo, pick: res.pick, reward: res.reward, jackpot: !!res.jackpot, at: Date.now() });
+    if (l.history.length > LUCKY_MAX_DAYS) l.history = l.history.slice(-LUCKY_MAX_DAYS);
+    l.updatedAt = Date.now();
+    state.gems = Math.max(0, Math.floor(Number(state.gems) || 0) + res.reward);
+    saveState({ immediate: true });
+    pushLuckyLedger();
+    renderStatus(); updateLuckyDot();
+    if (curScreen === 'home') { try { renderHomeBadges(); } catch (e) {} }
+    try {
+      logActivity('attendance', '🎰 10일 행운 출석 ' + dayNo + '일차 · ' + (res.pick === 'safe' ? '확정 수령' : (res.jackpot ? '도박 5% 잭팟' : '도박 도전')) + ' · 은하옥 +' + fmt(res.reward) + (res.jackpot ? ' 💎' : ''),
+        { luckyAttend: true, day: dayNo, pick: res.pick, reward: res.reward, jackpot: !!res.jackpot });
+    } catch (e) {}
+    /* 🎉 600 은하옥(5%) 당첨 — 이번 v202 실시간 전광판 공지로 축하 */
+    if (res.jackpot) {
+      try { if (window.GachaTicker && window.GachaTicker.announceLucky) window.GachaTicker.announceLucky({ reward: res.reward, day: dayNo }); } catch (e) {}
+    }
+    /* 짧은 롤 → 결과 연출 + 효과음 */
+    luckyAnim = { stage: 'rolling', mode: res.pick, reward: res.reward, jackpot: !!res.jackpot, day: dayNo };
+    try { if (window.Sound && window.Sound.hl && window.Sound.hl.suspense) window.Sound.hl.suspense(); } catch (e) {}
+    if (currentModal && currentModal.id === 'luckyAttend') refreshModal();
+    clearTimeout(luckyAnimTimer);
+    luckyAnimTimer = setTimeout(function () {
+      if (!luckyAnim) return;
+      luckyAnim.stage = 'result';
+      try {
+        if (window.Sound && window.Sound.hl) {
+          if (res.jackpot && Sound.hl.jackpot) Sound.hl.jackpot();
+          else if (res.pick === 'safe' && Sound.hl.cash) Sound.hl.cash();
+          else if (Sound.hl.win) Sound.hl.win(2);
+        }
+      } catch (e) {}
+      if (currentModal && currentModal.id === 'luckyAttend') refreshModal();
+      toast(res.jackpot ? '🎉 5% 잭팟!! 은하옥 +' + fmt(res.reward) + ' 획득!' :
+        (res.pick === 'safe' ? '🍀 확정 수령! 은하옥 +' + fmt(res.reward) :
+          '🎰 도박 결과! 은하옥 +' + fmt(res.reward) + ' 획득'), (res.jackpot || res.pick === 'safe') ? 'gold' : '');
+    }, res.pick === 'gamble' ? 900 : 550);
+    return true;
+  }
+  function updateLuckyDot() {
+    var info = luckyInfo();
+    var show = !!(auth.user && info.available);
+    var dot = $('#luckyDot');
+    if (dot) { dot.hidden = !show; dot.textContent = '도박'; }
+    var card = $('#homeLucky'); if (card) card.classList.toggle('is-ready', show);
+    var nav = $('#btnHomeLucky'); if (nav) nav.classList.toggle('is-ready', show);
+  }
+  function luckyResultBoxHtml(res, rolling, extraSub) {
+    res = res || {};
+    var pick = res.pick || res.mode || 'gamble';
+    if (rolling) {
+      return '<div class="lk-result is-rolling" id="lkResult" role="status" aria-live="polite">' +
+        '<span class="lk-res-ic lk-dice-roll" aria-hidden="true">' + ico('dice') + '</span>' +
+        '<i class="lk-res-kicker">' + (pick === 'safe' ? '확정 수령' : '도박 도전!') + '</i>' +
+        '<b class="lk-res-num is-wait">' + (pick === 'safe' ? '+100 은하옥' : '두구두구…') + '</b>' +
+        '<em class="lk-res-sub">' + (pick === 'safe' ? '100 은하옥을 챙기는 중…' : '운명의 주사위를 굴리는 중!') + '</em>' +
+      '</div>';
+    }
+    var jack = !!res.jackpot || res.reward >= LUCKY_JACKPOT;
+    var safe = pick === 'safe';
+    return '<div class="lk-result ' + (jack ? 'is-jackpot' : (safe ? 'is-safe' : 'is-small')) + '" id="lkResult" role="status" aria-live="polite">' +
+      '<span class="lk-res-ic" aria-hidden="true">' + (jack ? ico('trophy') : ico('jade')) + '</span>' +
+      '<i class="lk-res-kicker">' + (jack ? '5% 잭팟!!' : (safe ? '확정 수령 완료' : '도박 결과')) + '</i>' +
+      '<b class="lk-res-num">+' + fmt(res.reward) + ' <span>은하옥</span></b>' +
+      '<em class="lk-res-sub">' + (extraSub || (jack ? '600 은하옥 대박! 전광판에도 축하가 떴어요.' : (safe ? '안전하게 100 은하옥을 챙겼어요.' : '아쉽지만 60 은하옥도 쏠쏠해요. 내일 다시 도전!'))) + '</em>' +
+    '</div>';
+  }
+  function openLuckyAttend(auto) {
+    if (!auth.user) { showGate(); return; }
+    if (!auto) { luckyAutoShown = true; stopLuckyAuto(); }
+    if (luckyAnim && luckyAnim.stage !== 'rolling') luckyAnim = null;
+    openModal('luckyAttend', ico('dice') + ' 10일 행운 출석', renderLuckyAttend);
+  }
+  function renderLuckyAttend(body) {
+    if (!auth.user) return;
+    var l = luckyState(true);
+    var info = luckyInfo();
+    var rollingNow = !!(luckyAnim && luckyAnim.stage === 'rolling');
+    var cells = '';
+    for (var d = 1; d <= LUCKY_MAX_DAYS; d++) {
+      var h = null;
+      for (var i = 0; i < l.history.length; i++) { if (Number(l.history[i].day) === d) { h = l.history[i]; break; } }
+      var done = !!h || d <= info.daysClaimed;
+      var today = info.claimedToday && d === info.daysClaimed;
+      cells += '<div class="lk-cell' + (done ? ' is-done' : '') + (today ? ' is-today' : '') + (h && h.jackpot ? ' is-jackpot' : '') + '">' +
+        '<span class="lk-day">' + d + '일차</span>' +
+        '<span class="lk-cell-ic" aria-hidden="true">' + (h && h.jackpot ? ico('trophy') : (done ? ico('check') : ico('dice'))) + '</span>' +
+        '<span class="lk-cell-v">' + (h ? '+' + fmt(h.reward) : (done ? '완료' : '?')) + '</span>' +
+      '</div>';
+    }
+    var resultHtml = '';
+    if (rollingNow) resultHtml = luckyResultBoxHtml({ mode: luckyAnim.mode, reward: luckyAnim.reward, jackpot: luckyAnim.jackpot }, true);
+    else if (luckyAnim && luckyAnim.stage === 'result') resultHtml = luckyResultBoxHtml(luckyAnim, false);
+    else if (info.claimedToday && info.lastReward) {
+      resultHtml = luckyResultBoxHtml({ pick: info.lastPick, reward: info.lastReward, jackpot: info.lastReward >= LUCKY_JACKPOT }, false,
+        info.done ? '10일 행운 출석을 모두 마쳤어요! 🎉' : 'KST 자정이 지나면 내일 다시 도전할 수 있어요.');
+    }
+    var footHtml = '';
+    if (info.done) {
+      footHtml = '<div class="lk-done" id="lkDone">' + ico('trophy') + '<b>10일 행운 출석 완료!</b>' +
+        '<span>총 <i class="jade" aria-hidden="true"></i> ' + fmt(info.totalGems) + ' 은하옥 획득 · 5% 잭팟 ' + fmt(info.jackpots) + '회</span></div>';
+    } else if (info.available && !rollingNow && !(luckyAnim && luckyAnim.stage === 'rolling')) {
+      footHtml = '<div class="lk-acts">' +
+          '<button class="lk-btn safe" id="luckySafe" type="button">' + ico('jade') + '<span><b>확정 수령</b><em>100 은하옥 바로 받기</em></span></button>' +
+          '<button class="lk-btn gamble" id="luckyGamble" type="button">' + ico('dice') + '<span><b>도박 도전!</b><em>5% → 600 · 95% → 60 은하옥</em></span></button>' +
+        '</div>' +
+        '<p class="lk-warn">' + ico('warn') + ' 선택하는 즉시 오늘 날짜와 결과가 서버에 저장돼요 — 새로고침해도 다시 도전할 수 없어요!</p>';
+    } else if (rollingNow) {
+      footHtml = '<p class="lk-warn">' + ico('hourglass') + ' 결과를 정하는 중…</p>';
+    } else {
+      footHtml = '<div class="lk-locked" id="lkLocked">' + ico('check') + '<b>오늘 선택 완료</b><span>다음 도전까지 <b>' + fmtHms(kstMidnightLeft()) + '</b> · 내일 KST 자정에 다시 열려요</span></div>';
+    }
+    body.innerHTML =
+      '<div class="lk-box">' +
+        '<div class="lk-head">' +
+          '<div class="lk-head-tx"><b>' + ico('dice') + ' 10일 행운 출석</b>' +
+            '<p>매일 KST 하루 1번, <b>10일 동안</b> 선택해요 — <b>확정 +100 은하옥</b> 또는 <b>도박 도전!</b> (5% → <b>+600</b> · 95% → <b>+60</b>)</p></div>' +
+          '<div class="lk-count"><i>진행</i><b>' + fmt(info.daysClaimed) + ' <span>/ ' + LUCKY_MAX_DAYS + '일</span></b></div>' +
+        '</div>' +
+        '<div class="lk-board">' + cells + '</div>' +
+        resultHtml +
+        '<div class="lk-foot">' + footHtml + '</div>' +
+        '<p class="lk-note">' + ico('bulb') + ' 기존 출석 보상과는 별도로 진행되는 이벤트예요 · 하루 1회 · 총 10회차까지 · 현재 보유 <b><i class="jade" aria-hidden="true"></i> ' + fmt(state.gems || 0) + '</b></p>' +
+      '</div>';
+    var sb = $('#luckySafe', body), gb = $('#luckyGamble', body);
+    if (sb) sb.addEventListener('click', function () { claimLucky('safe'); });
+    if (gb) gb.addEventListener('click', function () { claimLucky('gamble'); });
+  }
+  /* 로그인 직후 오늘 아직 선택 전이면 자동으로 눈에 띄는 팝업 — 다른 팝업/연출이 끝난 뒤 한 번만 */
+  function stopLuckyAuto() { clearTimeout(luckyAutoTimer); luckyAutoTimer = null; }
+  function luckyAutoBusy() {
+    if (!auth.user || document.hidden || curScreen !== 'home') return true;
+    var ag = $('#authGate'); if (ag && !ag.hidden) return true;
+    var ts = $('#titleScreen'); if (ts && !ts.hidden) return true;
+    if (tutActive) return true;
+    var to = $('#tutOverlay'); if (to && !to.hidden) return true;
+    var sk = $('#tourSkip'); if (sk && sk.getClientRects && sk.getClientRects().length) return true;
+    if (document.querySelector('#ncWhatsNewRoot, #ncWeakTutRoot, #pickupIntroRoot')) return true;
+    if (window.NebulaPickupPv && NebulaPickupPv.isOpen && NebulaPickupPv.isOpen()) return true;
+    var mr = $('#modalRoot'); if (mr && !mr.hidden) return true;
+    try { if (isRevealing()) return true; } catch (e) {}
+    return false;
+  }
+  function startLuckyAuto() {
+    stopLuckyAuto();
+    if (!auth.user || luckyAutoShown) return;
+    var tries = 0;
+    function tick() {
+      luckyAutoTimer = null;
+      if (!auth.user || luckyAutoShown) return;
+      if (!luckyInfo().available) return;
+      if (luckyAutoBusy()) { if (++tries < 40) luckyAutoTimer = setTimeout(tick, 900); return; }
+      luckyAutoShown = true;
+      openLuckyAttend(true);
+    }
+    luckyAutoTimer = setTimeout(tick, 1500);
   }
 
   /* ════════════════════════════════════════════════════════════════════
@@ -12497,11 +12770,8 @@
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
     logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + gl(res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade),
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · ASTRA 장비 */
-    postLiveAnnounce(res.results.map(function (r) {
-      var s = r.supporter || E.supporterById(r.supporterId);
-      return { grade: r.grade, name: (s && s.name) || r.supporterId || '장비' };
-    }), 'supporter');
+    /* 📢 v202 실시간 전광판 — ASTRA 장비 획득 */
+    try { if (window.GachaTicker) window.GachaTicker.announcePull(res.results, 'supporter', {}); } catch (e) {}
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
     /* 🌠 소환 연출만 장비 전용(성흔 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
@@ -13172,6 +13442,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "📢 실시간 전광판 공지 & 🏆 화폐전쟁·하이로우 랭킹보드",
+      items: [
+        { title: "📢 실시간 전광판 — 대박 소식이 모두의 화면 상단에", text: "ASTRA 카드 획득, 성운 하이로우 5연승 이상·1,600 은하옥 잭팟, 성운 화폐전쟁 SSS 우승·티어 승급 같은 대박 소식이 접속 중인 모든 유저의 화면 상단에 반투명 골드·프리즘 전광판으로 슬라이드 인됩니다. 몇 초 뒤 저절로 사라지고, 10연차에서 ASTRA가 여러 장 떠도 한 번의 뽑기당 대표 1건으로 묶어 도배되지 않으며, 접속 직후 지난 공지가 한꺼번에 쏟아지지 않습니다." },
+        { title: "🏆 화폐전쟁 티어 순위 — 누가 가장 높은 티어인지 한눈에", text: "리더보드에 [화폐전쟁 티어] 탭이 새로 생겼습니다. 아이언부터 챌린저까지 현재 티어가 높은 순, 같은 티어면 티어 EXP, 완전 클리어 횟수 순으로 정렬되고 각 유저의 티어 배지와 티어 EXP가 함께 보여요. 내 순위는 상단 요약과 목록에서 강조 표시됩니다." },
+        { title: "🎲 하이로우 랭킹 — 최고 당첨금 · 최고 연승 · 잭팟 횟수", text: "리더보드의 [하이로우] 탭에서는 최고 당첨금, 최고 연승, 잭팟 횟수를 기준으로 친구들의 성운 하이로우 기록을 비교할 수 있습니다. 탭 안의 [최고 당첨금] · [최고 연승] · [잭팟 횟수] 버튼으로 정렬 기준을 바로 바꿀 수 있고, 기록이 없는 유저는 0으로 안전하게 표시돼요." },
+        { title: "🔔 도배 방지 — 같은 유저의 연속 발송은 잠시 쉬어 갑니다", text: "전광판은 같은 유저가 짧은 시간에 여러 번 띄우지 못하도록 종류별 쿨다운과 중복 방지 장치를 두었고, 최근 20건만 서버에 보관합니다. 이미 본 공지는 다시 표시되지 않으며, 상단 바와 터치 버튼을 가리지 않도록 배치해 아이패드·휴대폰에서도 불편 없이 플레이할 수 있어요." },
+        { title: "📊 리더보드 새 탭도 내 순위 강조 · 화면 크기별 최적화", text: "화폐전쟁 티어·하이로우 탭에서도 1~3위 왕관과 포디엄, 내 줄 하이라이트가 그대로 적용됩니다. 데스크톱, 아이패드 가로, 휴대폰 세로 화면 모두에서 목록이 잘리지 않게 정리했고, 전광판은 닫기 버튼만 눌리도록 해 실수로 가려지는 일이 없습니다." },
+        { title: "🎰 10일 행운 출석 — 매일 확정 100 은하옥 또는 5% 600 도박!", text: "접속하면 매일 KST 하루 1번, 10일 동안 [확정 수령] 100 은하옥 또는 [도박 도전!] 5% 확률 600 은하옥 · 95% 확률 60 은하옥 중 하나를 고를 수 있습니다. 선택 즉시 오늘 날짜와 결과가 서버에 바로 저장되어 새로고침으로 다시 도전할 수 없고, 600 은하옥 5% 잭팟에 당첨되면 실시간 전광판에도 축하가 떠요. 10일을 모두 채우면 완료 표시와 함께 잠깁니다." },
+        { title: "🎁 홈 [10일 행운 출석] 카드 · 접속 시 자동 팝업", text: "홈 로비에 10일 행운 출석 전용 카드와 도박 배지가 추가되고, 오늘 아직 선택하지 않았다면 로그인 직후 눈에 띄는 행운 출석 팝업이 떠서 바로 고를 수 있어요. 기존 출석 보상과 크리스마스 이벤트 기록은 그대로 유지되며 행운 출석만 별도 기록으로 저장됩니다." },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🐛 돈 벌기 배너 · 홈 진입 버그 수정 — 일반 돈 벌기 진입은 항상 카드 배틀 탭부터",
       items: [
         { title: "🐛 '돈 벌기 · 모험' 배너가 성운 하이로우로 바로 가던 버그 수정", text: "성운 하이로우를 한 번 열었다 닫은 뒤 도약 화면 위의 [돈 벌기 · 모험] 배너나 홈의 [돈 벌기] 카드를 누르면 4개 탭이 있는 일반 돈 벌기 모달이 아니라 직전에 보던 성운 하이로우가 바로 열리던 문제를 고쳤습니다. 이제 일반 돈 벌기 진입은 항상 카드 배틀 탭에서 열리고, 성운 하이로우는 홈 돈 벌기 카드의 [🎲 성운 하이로우] 칩 또는 모달의 [성운 하이로우] 탭을 직접 눌렀을 때만 열립니다." },
@@ -15856,6 +16139,15 @@
       : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> · <b>' + ico('credit') + ' +' + fmt(aInfo.credits || 0) + '</b> · <b>' + ico('stamina') + ' +' + fmt(aInfo.stamina) + '</b> 받기';
     updateAttDot();
 
+    /* 🎰 10일 행운 출석 */
+    var lkSub = $('#hLuckySub'), lkInfo = luckyInfo();
+    if (lkSub) lkSub.innerHTML = lkInfo.done
+      ? '10일 완료 · 총 <b><i class="jade" aria-hidden="true"></i> ' + fmt(lkInfo.totalGems) + '</b> 획득!' + (lkInfo.jackpots ? ' · 5% 잭팟 <b>' + fmt(lkInfo.jackpots) + '회</b>' : '')
+      : (lkInfo.claimedToday
+        ? '오늘 완료 (<b>' + fmt(lkInfo.daysClaimed) + '/10일</b>) · 내일 다시 도전!'
+        : '<b>' + fmt(lkInfo.daysClaimed) + '/10일</b> · 확정 <b>100</b> vs 도박 <b>5% 600</b> · 오늘 선택하기');
+    updateLuckyDot();
+
     /* 🎖️ 배틀패스 */
     var bpSub = $('#hBpSub');
     if (bpSub) {
@@ -16010,15 +16302,16 @@
       if (window.Sound) window.Sound.ui('open');
       openShop('ember');
     });
-    var laClose = $('#liveAnnClose');
+    var laClose = $('#liveTickerClose');
     if (laClose) laClose.addEventListener('click', function () {
-      clearTimeout(liveAnn.timer);
-      var el = $('#liveAnn');
+      clearTimeout(tk.timer);
+      var el = $('#liveTicker');
       if (el) { el.hidden = true; el.classList.add('is-out'); }
-      liveAnn.busy = false;
-      liveAnnNext();
+      tk.busy = false;
+      tkNext();
     });
     var att = $('#homeAttend'); if (att) att.addEventListener('click', function () { openAttendance(); });
+    var luckyCard = $('#homeLucky'); if (luckyCard) luckyCard.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openLuckyAttend(false); });
     /* 🔗 친구에게 공유 — 서버 주소 복사 + Web Share */
     var shareUrlEl = $('#homeShareUrl');
     if (shareUrlEl) shareUrlEl.textContent = gameShareUrl().replace(/^https?:\/\//, '');
@@ -16354,7 +16647,8 @@
    *   · 요약이 비어 있는 기존 유저는 /gacha/users/{id}/state 에서 안전하게 계산
    *   · 순위 기준: 가장 강한 카드의 전투력(등급·레벨·강화 반영) → 등급 → 레벨 → 강화 → 도감 수
    * ==================================================================== */
-  var LB_TAB = 'power';          // 'power' | 'cards'
+  var LB_TAB = 'power';          // 'power' | 'cards' | 'cw' | 'hl'
+  var LB_HL_SORT = 'win';        // 하이로우 정렬: 'win' | 'streak' | 'jackpot'
   var LB_FRIENDS_ONLY = false;
   var lbState = { list: null, loading: null, err: '' };
   var lbProfileView = null;
@@ -16440,6 +16734,57 @@
     if (/검증|테스트/i.test(nick)) return true;               // 남아 있는 검증용 계정 닉네임
     return false;
   }
+  /* ══ v202 — 화폐전쟁 티어 · 하이로우 랭킹용 정규화 ══════════════════════
+   *  · 화폐전쟁 티어: /users/{uid}/cwTier (전용 노드) 또는 /users/{uid}/state/cwTier
+   *  · 하이로우 기록: /users/{uid}/state/highlow (bestStreak · bestWin · jackpots …)
+   *  · 기록이 없는 유저는 모두 0 기본값으로 안전하게 처리 */
+  var LB_TIER_FALLBACK = [
+    { name: '아이언', ico: 'shield', color: '#b6c2d8', need: 3 }, { name: '브론즈', ico: 'medal', color: '#e09a62', need: 5 },
+    { name: '실버', ico: 'moon', color: '#dbe7f7', need: 8 }, { name: '골드', ico: 'trophy', color: '#ffd166', need: 12 },
+    { name: '플래티넘', ico: 'brightstar', color: '#9ff0e2', need: 17 }, { name: '에메랄드', ico: 'gem', color: '#66f2a6', need: 23 },
+    { name: '다이아몬드', ico: 'orb', color: '#8fd4ff', need: 30 }, { name: '마스터', ico: 'crown', color: '#c9a2ff', need: 40 },
+    { name: '그랜드마스터', ico: 'galaxy', color: '#ff9ad5', need: 55 }, { name: '챌린저', ico: 'flame', color: '#ffb347', need: 0 }
+  ];
+  function lbTierTable() {
+    try {
+      if (window.NebulaCurrencyWar && window.NebulaCurrencyWar.tierTable) {
+        var t = window.NebulaCurrencyWar.tierTable();
+        if (t && t.length) return t;
+      }
+    } catch (e) {}
+    return LB_TIER_FALLBACK;
+  }
+  function lbTierAt(idx) {
+    var t = lbTierTable();
+    idx = Math.max(0, Math.min(t.length - 1, Math.floor(Number(idx) || 0)));
+    return t[idx] || t[0] || { name: '아이언', ico: 'shield', color: '#cfd5f5', need: 3 };
+  }
+  function lbCwNorm(r) {
+    r = (r && typeof r === 'object') ? r : {};
+    var t = lbTierTable();
+    var idx = Math.max(0, Math.min(t.length - 1, Math.floor(Number(r.index) || 0)));
+    var exp = Math.max(0, Math.floor(Number(r.exp) || 0));
+    var need = Math.max(0, Math.floor(Number(lbTierAt(idx).need) || 0));
+    var g = 0;
+    while (idx < t.length - 1 && need > 0 && exp >= need && g++ < 20) { exp -= need; idx += 1; need = Math.max(0, Math.floor(Number(lbTierAt(idx).need) || 0)); }
+    if (idx >= t.length - 1) exp = 0;
+    return {
+      index: idx, exp: exp, need: need,
+      bestHp: Math.max(0, Math.floor(Number(r.bestHp) || 0)),
+      wins: Math.max(0, Math.floor(Number(r.wins) || 0)),
+      bestStage: typeof r.bestStage === 'string' ? r.bestStage : ''
+    };
+  }
+  function lbHlNorm(r) {
+    r = (r && typeof r === 'object') ? r : {};
+    return {
+      bestStreak: Math.max(0, Math.floor(Number(r.bestStreak) || 0)),
+      bestWin: Math.max(0, Math.floor(Number(r.bestWin) || 0)),
+      jackpots: Math.max(0, Math.floor(Number(r.jackpots) || 0)),
+      wins: Math.max(0, Math.floor(Number(r.wins) || 0)),
+      plays: Math.max(0, Math.floor(Number(r.plays) || 0))
+    };
+  }
   /** /gacha/profiles + /gacha/users 를 한 번에 읽어 리더보드 목록 구성 */
   function loadLeaderboard(force) {
     if (lbState.loading) return lbState.loading;
@@ -16467,6 +16812,16 @@
         var avSrc = (p.avatar && typeof p.avatar === 'object') ? p.avatar : ((st && st.profile && st.profile.avatar) || null);
         var avCard = p.avatarCardId || (avSrc && avSrc.cardId) || (st && st.avatarCardId) || (rec && rec.avatarCardId) || '';
         if (avCard && (!avSrc || avSrc.type !== 'card' || !avSrc.cardId)) avSrc = { type: 'card', cardId: avCard, color: (avSrc && avSrc.color) || '' };
+        /* 🏆 화폐전쟁 티어 — 전용 노드 /users/{uid}/cwTier 우선, 없으면 state.cwTier */
+        var cwRaw = (rec && rec.cwTier && typeof rec.cwTier === 'object') ? rec.cwTier
+          : ((st && st.cwTier && typeof st.cwTier === 'object') ? st.cwTier : null);
+        /* 🎲 하이로우 기록 — /users/{uid}/state/highlow */
+        var hlRaw = (st && st.highlow && typeof st.highlow === 'object') ? st.highlow : null;
+        /* 내 줄은 지금 내 상태로 계산해 정확하게 (발행·저장 지연과 무관) */
+        if (auth.user && uid === auth.user.id) {
+          if (state.cwTier && typeof state.cwTier === 'object') cwRaw = state.cwTier;
+          if (state.highlow && typeof state.highlow === 'object') hlRaw = state.highlow;
+        }
         list.push({
           id: uid,
           nick: String(p.nick || (rec && rec.nick) || uid),
@@ -16477,6 +16832,8 @@
           frame: p.frame || '',
           lb: lb,
           best: best,
+          cw: lbCwNorm(cwRaw),
+          hl: lbHlNorm(hlRaw),
           me: !!(auth.user && uid === auth.user.id)
         });
       });
@@ -16497,7 +16854,22 @@
     if (LB_FRIENDS_ONLY && !ignoreFilters) {
       arr = arr.filter(function (r) { return r.me || (social.friends && social.friends[r.id]); });
     }
-    if (LB_TAB === 'cards') {
+    if (LB_TAB === 'cw') {
+      arr.sort(function (a, b) {
+        var ca = a.cw || lbCwNorm(null), cb = b.cw || lbCwNorm(null);
+        return lbSortNum(ca.index, cb.index) || lbSortNum(ca.exp, cb.exp) || lbSortNum(ca.wins, cb.wins) ||
+          lbSortNum(ca.bestHp, cb.bestHp) || lbSortNum(a.lb.bestPower, b.lb.bestPower) || String(a.id).localeCompare(String(b.id));
+      });
+    } else if (LB_TAB === 'hl') {
+      arr.sort(function (a, b) {
+        var ha = a.hl || lbHlNorm(null), hb = b.hl || lbHlNorm(null);
+        var ka, kb;
+        if (LB_HL_SORT === 'streak') { ka = [ha.bestStreak, ha.bestWin, ha.jackpots]; kb = [hb.bestStreak, hb.bestWin, hb.jackpots]; }
+        else if (LB_HL_SORT === 'jackpot') { ka = [ha.jackpots, ha.bestWin, ha.bestStreak]; kb = [hb.jackpots, hb.bestWin, hb.bestStreak]; }
+        else { ka = [ha.bestWin, ha.bestStreak, ha.jackpots]; kb = [hb.bestWin, hb.bestStreak, hb.jackpots]; }
+        return lbSortNum(ka[0], kb[0]) || lbSortNum(ka[1], kb[1]) || lbSortNum(ka[2], kb[2]) || String(a.id).localeCompare(String(b.id));
+      });
+    } else if (LB_TAB === 'cards') {
       arr.sort(function (a, b) {
         return lbSortNum(a.lb.kinds, b.lb.kinds) || lbSortNum(a.lb.copies, b.lb.copies) ||
           lbSortNum(a.lb.bestPower, b.lb.bestPower) || String(a.id).localeCompare(String(b.id));
@@ -16553,22 +16925,116 @@
     allRanked.forEach(function (r) { if (r.me) mine = r; });
     var myLb = lbSummary(state);
     var myBest = myLb.bestId ? (E.BY_ID[myLb.bestId] || null) : null;
+    var myCw = lbCwNorm(state.cwTier);
+    var myHl = lbHlNorm(state.highlow);
+    var tierTotal = lbTierTable().length;
     var top = ranked.slice(0, 3);
+    var isStatTab = (LB_TAB === 'cw' || LB_TAB === 'hl');
+
     var listHtml = ranked.length ? ranked.map(function (r) {
       var lb = r.lb || {};
       var isTop3 = r.rank <= 3;
-      return '<button class="lb-row' + (r.me ? ' is-me' : '') + (isTop3 ? ' top' + r.rank : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
+      var midHtml = '', rightHtml = '';
+      if (LB_TAB === 'cw') {
+        var cw = r.cw || lbCwNorm(null);
+        var tier = lbTierAt(cw.index);
+        var hasCw = !!(cw.index || cw.exp || cw.wins || cw.bestHp || cw.bestStage);
+        var atMax = cw.index >= tierTotal - 1;
+        midHtml = '<span class="lb-stat-box lb-cw-box">' +
+            '<span class="lb-tier-badge' + (hasCw ? '' : ' is-empty') + '" style="--tc:' + esc(tier.color || '#cfd5f5') + '">' +
+              '<i>' + ico(tier.ico || 'medal') + '</i><b>' + esc(tier.name) + '</b><em>' + (cw.index + 1) + '/' + tierTotal + '</em></span>' +
+            '<span class="lb-stat-sub">' + (hasCw
+              ? ('티어 EXP ' + fmt(cw.exp) + (atMax ? ' · MAX' : ' / ' + fmt(cw.need)) + ' · 완전 클리어 ' + fmt(cw.wins) + '회')
+              : '아직 화폐전쟁 기록이 없어요') + '</span>' +
+          '</span>';
+        rightHtml = '<span class="lb-power"><i>완전 클리어</i><b>' + fmt(cw.wins) + '회</b></span>';
+      } else if (LB_TAB === 'hl') {
+        var hl = r.hl || lbHlNorm(null);
+        var hasHl = !!(hl.bestStreak || hl.bestWin || hl.jackpots || hl.plays);
+        var rl = LB_HL_SORT === 'streak' ? '최고 연승' : (LB_HL_SORT === 'jackpot' ? '잭팟 횟수' : '최고 당첨금');
+        var rv = LB_HL_SORT === 'streak' ? (fmt(hl.bestStreak) + '연승')
+          : (LB_HL_SORT === 'jackpot' ? (fmt(hl.jackpots) + '회') : (fmt(hl.bestWin) + ' 은하옥'));
+        midHtml = '<span class="lb-stat-box lb-hl-box' + (hasHl ? '' : ' is-empty') + '">' +
+            '<span class="lb-hl-chips">' +
+              '<em class="' + (LB_HL_SORT === 'streak' ? 'on' : '') + '"><i>최고 연승</i><b>' + fmt(hl.bestStreak) + '연승</b></em>' +
+              '<em class="' + (LB_HL_SORT === 'win' ? 'on' : '') + '"><i>최고 당첨</i><b>' + fmt(hl.bestWin) + '</b></em>' +
+              '<em class="' + (LB_HL_SORT === 'jackpot' ? 'on' : '') + '"><i>잭팟</i><b>' + fmt(hl.jackpots) + '회</b></em>' +
+            '</span>' +
+            (hasHl ? '' : '<span class="lb-stat-sub">아직 하이로우 기록이 없어요</span>') +
+          '</span>';
+        rightHtml = '<span class="lb-power"><i>' + rl + '</i><b>' + rv + '</b></span>';
+      } else {
+        midHtml = '<span class="lb-best">' + lbMiniCard(r) +
+            '<span class="lb-best-tx"><b>' + esc(r.best ? r.best.name : '아직 카드가 없어요') + '</b>' +
+              '<i>' + lbGradeChip(lb.bestGrade) + (lb.bestLv ? ' <em>Lv.' + fmt(lb.bestLv) + '</em>' : '') +
+              (lb.bestEnh ? ' <em class="enh">+' + fmt(lb.bestEnh) + '</em>' : '') + '</i></span>' +
+          '</span>';
+        rightHtml = '<span class="lb-power"><i>전투력</i><b>' + lbPowerTxt(lb.bestPower) + '</b></span>';
+      }
+      return '<button class="lb-row' + (isStatTab ? ' lb-row-stat lb-row-' + LB_TAB : '') + (r.me ? ' is-me' : '') + (isTop3 ? ' top' + r.rank : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
         '<span class="lb-rank' + (isTop3 ? ' top' : '') + '">' + lbCrown(r.rank) + '<b>' + fmt(r.rank) + '</b></span>' +
         avatarSpecHtml(r.nick, r.avatar, 'lb-av', r.frame) +
         '<span class="lb-id"><b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + (r.me ? ' <i class="lb-me">나</i>' : '') + '</b><i>@' + esc(r.id) + '</i></span>' +
-        '<span class="lb-best">' + lbMiniCard(r) +
-          '<span class="lb-best-tx"><b>' + esc(r.best ? r.best.name : '아직 카드가 없어요') + '</b>' +
-            '<i>' + lbGradeChip(lb.bestGrade) + (lb.bestLv ? ' <em>Lv.' + fmt(lb.bestLv) + '</em>' : '') +
-            (lb.bestEnh ? ' <em class="enh">+' + fmt(lb.bestEnh) + '</em>' : '') + '</i></span>' +
-        '</span>' +
-        '<span class="lb-power"><i>전투력</i><b>' + lbPowerTxt(lb.bestPower) + '</b></span>' +
+        midHtml + rightHtml +
       '</button>';
     }).join('') : '<p class="empty-note">아직 표시할 유저가 없어요.</p>';
+
+    /* 히어로 우측 — 탭에 맞는 내 대표 기록 */
+    var heroRight;
+    if (LB_TAB === 'cw') {
+      var mt = lbTierAt(myCw.index), mMax = myCw.index >= tierTotal - 1;
+      heroRight = '<span class="lb-tier-badge big" style="--tc:' + esc(mt.color || '#cfd5f5') + '"><i>' + ico(mt.ico || 'medal') + '</i><b>' + esc(mt.name) + '</b><em>' + (myCw.index + 1) + '/' + tierTotal + '</em></span>' +
+        '<div class="lb-hero-best-tx"><i>내 화폐전쟁 티어</i><b>' + esc(mt.name) + ' · ' + fmt(myCw.wins) + '회 우승</b>' +
+          '<small>티어 EXP ' + fmt(myCw.exp) + (mMax ? ' · MAX' : ' / ' + fmt(myCw.need)) + '</small></div>';
+    } else if (LB_TAB === 'hl') {
+      heroRight = '<span class="lb-mini">' + ico('dice') + '</span>' +
+        '<div class="lb-hero-best-tx"><i>내 하이로우 최고 기록</i><b>최고 ' + fmt(myHl.bestStreak) + '연승 · ' + fmt(myHl.bestWin) + ' 은하옥</b>' +
+          '<small>잭팟 ' + fmt(myHl.jackpots) + '회 · 플레이 ' + fmt(myHl.plays) + '판</small></div>';
+    } else {
+      heroRight = (myBest ? thumbHtml(myBest) : '') +
+        '<div class="lb-hero-best-tx"><i>내 최고 카드</i><b>' + esc(myBest ? myBest.name : '아직 카드가 없어요') + '</b>' +
+          '<small>' + (myBest ? lbGradeChip(myBest.grade) : '') + ' 전투력 <b>' + lbPowerTxt(myLb.bestPower) + '</b></small></div>';
+    }
+
+    var ruleHtml;
+    if (LB_TAB === 'cw') {
+      ruleHtml = '<p class="lb-rule">' + ico('trophy') + ' <b>순위 기준</b> — 성운 화폐전쟁 <b>티어</b>가 높은 순 → 같은 티어면 <b>티어 EXP</b> → 완전 클리어 횟수 → 최고 남은 HP → 최고 카드 전투력 순으로 비교해요. ' +
+        ico('users') + ' 지금 <b>' + fmt(total) + '명</b>이 순위에 있어요 (검증용 계정 제외).</p>';
+    } else if (LB_TAB === 'hl') {
+      ruleHtml = '<p class="lb-rule">' + ico('dice') + ' <b>순위 기준</b> — ' +
+        (LB_HL_SORT === 'streak' ? '<b>최고 연승</b> → 최고 당첨금 → 잭팟 횟수' :
+          (LB_HL_SORT === 'jackpot' ? '<b>잭팟 횟수</b> → 최고 당첨금 → 최고 연승' : '<b>최고 당첨금</b> → 최고 연승 → 잭팟 횟수')) +
+        ' 순으로 비교해요. 기록이 없는 유저는 0으로 표시돼요. ' +
+        ico('users') + ' 지금 <b>' + fmt(total) + '명</b>이 순위에 있어요 (검증용 계정 제외).</p>';
+    } else if (LB_TAB === 'cards') {
+      ruleHtml = '<p class="lb-rule">' + ico('book') + ' <b>순위 기준</b> — 보유한 <b>카드 종류 수</b> → 보유 장수 → 최고 카드 전투력 순으로 비교해요. ' +
+        ico('users') + ' 지금 <b>' + fmt(total) + '명</b>이 순위에 있어요 (검증용 계정 제외).</p>';
+    } else {
+      ruleHtml = '<p class="lb-rule">' + ico('medal') + ' <b>순위 기준</b> — 가장 강한 카드의 <b>전투력</b>(등급 · 레벨 · +강화 반영) → 등급 → 레벨 → 강화 → 도감 수 순으로 비교해요. ' +
+        ico('users') + ' 지금 <b>' + fmt(total) + '명</b>이 순위에 있어요 (검증용 계정 제외).</p>';
+    }
+
+    var podHtml = (top.length === 3 && !LB_FRIENDS_ONLY && LB_TAB !== 'cards')
+      ? '<div class="lb-podium">' + [top[1], top[0], top[2]].map(function (r) {
+          if (!r) return '';
+          var sub = '—', val = '';
+          if (LB_TAB === 'cw') {
+            var pt = lbTierAt(r.cw.index);
+            sub = pt.name + ' · ' + (r.cw.index + 1) + '/' + tierTotal;
+            val = '클리어 ' + fmt(r.cw.wins) + '회';
+          } else if (LB_TAB === 'hl') {
+            sub = '최고 ' + fmt(r.hl.bestStreak) + '연승 · ' + fmt(r.hl.bestWin) + ' 은하옥';
+            val = '잭팟 ' + fmt(r.hl.jackpots) + '회';
+          } else {
+            sub = r.best ? esc(r.best.name) : '—';
+            val = lbPowerTxt(r.lb.bestPower);
+          }
+          return '<button class="lb-pod' + (r.rank === 1 ? ' first' : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
+            lbCrown(r.rank) + avatarSpecHtml(r.nick, r.avatar, 'pod-av', r.frame) +
+            '<b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + '</b><i>' + sub + '</i>' +
+            '<span>' + val + '</span></button>';
+        }).join('') + '</div>'
+      : '';
 
     body.innerHTML =
       '<div class="lb-wrap">' +
@@ -16578,37 +17044,42 @@
             '<div class="lb-hero-tx"><i>내 순위</i><b>' + (mine ? '#' + fmt(mine.rank) : '—') + ' <span>/ ' + fmt(totalAll) + '명</span></b>' +
               '<small>' + esc(myNick()) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' · @' + esc(auth.user.id) + '</small></div>' +
           '</div>' +
-          '<div class="lb-hero-best">' +
-            (myBest ? thumbHtml(myBest) : '') +
-            '<div class="lb-hero-best-tx"><i>내 최고 카드</i><b>' + esc(myBest ? myBest.name : '아직 카드가 없어요') + '</b>' +
-              '<small>' + (myBest ? lbGradeChip(myBest.grade) : '') + ' 전투력 <b>' + lbPowerTxt(myLb.bestPower) + '</b></small></div>' +
-          '</div>' +
+          '<div class="lb-hero-best">' + heroRight + '</div>' +
         '</div>' +
-        '<p class="lb-rule">' + ico('medal') + ' <b>순위 기준</b> — 가장 강한 카드의 <b>전투력</b>(등급 · 레벨 · +강화 반영) → 등급 → 레벨 → 강화 → 도감 수 순으로 비교해요. ' +
-          ico('users') + ' 지금 <b>' + fmt(total) + '명</b>이 순위에 있어요 (검증용 계정 제외).</p>' +
+        ruleHtml +
         '<div class="lb-tabs">' +
           '<button class="lb-tab' + (LB_TAB === 'power' ? ' is-on' : '') + '" type="button" data-lbsort="power">' + ico('trophy') + ' 최고 카드 순</button>' +
           '<button class="lb-tab' + (LB_TAB === 'cards' ? ' is-on' : '') + '" type="button" data-lbsort="cards">' + ico('book') + ' 보유 카드 수</button>' +
+          '<button class="lb-tab cw' + (LB_TAB === 'cw' ? ' is-on' : '') + '" type="button" data-lbsort="cw">' + ico('medal') + ' 화폐전쟁 티어</button>' +
+          '<button class="lb-tab hl' + (LB_TAB === 'hl' ? ' is-on' : '') + '" type="button" data-lbsort="hl">' + ico('dice') + ' 하이로우</button>' +
           '<button class="lb-tab friend' + (LB_FRIENDS_ONLY ? ' is-on' : '') + '" type="button" data-lbfriends="1">' + ico('users') + ' 친구만</button>' +
           '<button class="lb-tab refresh" type="button" data-lbrefresh="1" title="새로고침">' + ico('refresh') + '</button>' +
         '</div>' +
-        (lbState.err ? '<p class="lb-err">' + ico('warn') + ' ' + esc(lbState.err) + '</p>' : '') +
-        (top.length === 3 && LB_TAB === 'power' && !LB_FRIENDS_ONLY
-          ? '<div class="lb-podium">' + [top[1], top[0], top[2]].map(function (r) {
-              if (!r) return '';
-              return '<button class="lb-pod' + (r.rank === 1 ? ' first' : '') + '" type="button" data-lb="' + esc(r.id) + '">' +
-                lbCrown(r.rank) + avatarSpecHtml(r.nick, r.avatar, 'pod-av', r.frame) +
-                '<b>' + esc(r.nick) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(r.title) : '') + '</b><i>' + (r.best ? esc(r.best.name) : '—') + '</i>' +
-                '<span>' + lbPowerTxt(r.lb.bestPower) + '</span></button>';
-            }).join('') + '</div>'
+        (LB_TAB === 'hl'
+          ? '<div class="lb-subs" role="group" aria-label="하이로우 정렬 기준">' +
+              '<button class="lb-sub' + (LB_HL_SORT === 'win' ? ' is-on' : '') + '" type="button" data-lbhl="win">' + ico('jade') + ' 최고 당첨금</button>' +
+              '<button class="lb-sub' + (LB_HL_SORT === 'streak' ? ' is-on' : '') + '" type="button" data-lbhl="streak">' + ico('fire') + ' 최고 연승</button>' +
+              '<button class="lb-sub' + (LB_HL_SORT === 'jackpot' ? ' is-on' : '') + '" type="button" data-lbhl="jackpot">' + ico('sparkle') + ' 잭팟 횟수</button>' +
+            '</div>'
           : '') +
+        (lbState.err ? '<p class="lb-err">' + ico('warn') + ' ' + esc(lbState.err) + '</p>' : '') +
+        podHtml +
         '<div class="lb-list">' + listHtml + '</div>' +
         '<p class="lb-note">' + ico('tap') + ' 유저를 누르면 프로필 · 최고 카드 · 전적을 볼 수 있고, 친구 추가나 1:1 대결도 바로 걸 수 있어요.</p>' +
       '</div>';
 
     $$('[data-lbsort]', body).forEach(function (b) {
       b.addEventListener('click', function () {
-        LB_TAB = b.dataset.lbsort === 'cards' ? 'cards' : 'power';
+        var v = b.dataset.lbsort;
+        LB_TAB = (v === 'cards' || v === 'cw' || v === 'hl') ? v : 'power';
+        if (window.Sound) window.Sound.ui('tap');
+        refreshModal();
+      });
+    });
+    $$('[data-lbhl]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.dataset.lbhl;
+        LB_HL_SORT = (v === 'streak' || v === 'jackpot') ? v : 'win';
         if (window.Sound) window.Sound.ui('tap');
         refreshModal();
       });
@@ -17037,101 +17508,330 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
-   *  📢 실시간 대박 뽑기 알림 — /gacha/liveAnnouncements 폴링
-   *   · SSS · ASTRA (카드 · 장비) 획득을 접속 중인 모두의 상단에 5초간 표시
-   *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/ASTRA) 중엔 잠시 보류
+   *  📢 v202 실시간 전광판 — /gacha/ticker
+   *   · ASTRA 획득(한 뽑기당 대표 1건) · 성운 하이로우 5연승 이상 / 1,600 잭팟 ·
+   *     성운 화폐전쟁 SSS 우승 / 티어 승급을 접속 중인 모두의 화면 상단에 표시
+   *   · 접속 직후 과거 공지 폭탄 금지 — 접속 이후 새 공지 또는 최근 2분 내 최신 1건만
+   *     (이미 본 공지는 localStorage 로 기억해 다시 띄우지 않음)
+   *   · 같은 유저 짧은 시간 내 연속 발송 쿨다운 + 중복 ID 가드 + 최근 20건만 보관
+   *   · pointer-events: none (닫기 버튼만 클릭) — 상단 바/터치 버튼을 가리지 않음
    * ==================================================================== */
-  var liveAnn = { startKey: '', primed: false, queue: [], busy: false, timer: null, poll: null, loginAt: 0 };
-  function isRevealing() {
-    var s = $('#summon'), r = $('#results'), c = $('#ssspCinema');
-    return !!(tutActive || (s && !s.hidden) || (r && !r.hidden) || (c && !c.hidden));
+  var TICKER_PATH = '/ticker';
+  var TICKER_SHOW_MS = 5600, TICKER_FADE_MS = 480, TICKER_POLL_MS = 5000;
+  var TICKER_KEEP = 20, TICKER_FETCH = 12, TICKER_RECENT_MS = 120000;
+  var TICKER_COOLDOWN = { gacha: 8000, highlow: 15000, cw: 30000, lucky: 10000 };
+  var TICKER_SEEN_KEY = 'ng_ticker_seen_v2';
+  var tk = { primed: false, known: {}, seen: {}, queued: {}, queue: [], busy: false, timer: null, poll: null, loginAt: 0, watermark: 0 };
+  var tkSentAt = {}, tkSentIds = {}, tkPruneAt = 0;
+
+  function tkSeenLoad() {
+    var m = null;
+    try { m = JSON.parse(localStorage.getItem(TICKER_SEEN_KEY) || 'null'); } catch (e) { m = null; }
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return {};
+    var now = Date.now(), out = {}, keys = Object.keys(m);
+    keys.sort(function (a, b) { return (Number(m[b]) || 0) - (Number(m[a]) || 0); });
+    keys.slice(0, 120).forEach(function (k) { if (now - (Number(m[k]) || 0) < 86400000) out[k] = Number(m[k]) || now; });
+    return out;
   }
-  function announceGradeOk(g) { return rank(String(g || '')) >= rank('SSS'); }
-  /** 뽑기 결과 중 SSS / ASTRA 를 서버에 알림으로 올립니다 */
-  function postLiveAnnounce(results, kind) {
-    if (!auth.user || !results || !results.length) return;
-    results.forEach(function (r) {
-      if (!r || !announceGradeOk(r.grade)) return;
-      var name = r.name || (r.card && r.card.name) || (r.supporter && r.supporter.name) || '???';
-      var rec = {
-        uid: auth.user.id, nick: myNick() || auth.user.id, grade: r.grade, name: String(name).slice(0, 40),
-        cardId: r.id || r.cardId || '', kind: kind || 'card', t: Date.now()
-      };
-      try { FB.post('/liveAnnouncements', rec).catch(function () {}); } catch (e) {}
+  function tkSeenSave() {
+    try {
+      var now = Date.now(), out = {}, keys = Object.keys(tk.seen || {});
+      keys.sort(function (a, b) { return (tk.seen[b] || 0) - (tk.seen[a] || 0); });
+      keys.slice(0, 120).forEach(function (k) { if (now - (tk.seen[k] || 0) < 86400000) out[k] = tk.seen[k]; });
+      localStorage.setItem(TICKER_SEEN_KEY, JSON.stringify(out));
+    } catch (e) {}
+  }
+  function tkSeenMark(id) { if (!id) return; tk.seen[id] = Date.now(); tkSeenSave(); }
+
+  /** 전광판 문구용 화폐전쟁 티어 표 (currencywar.js 가 있으면 그 표를 그대로 사용) */
+  var TK_TIER_FALLBACK = [
+    { name: '아이언', ico: 'shield', color: '#b6c2d8' }, { name: '브론즈', ico: 'medal', color: '#e09a62' },
+    { name: '실버', ico: 'moon', color: '#dbe7f7' }, { name: '골드', ico: 'trophy', color: '#ffd166' },
+    { name: '플래티넘', ico: 'brightstar', color: '#9ff0e2' }, { name: '에메랄드', ico: 'gem', color: '#66f2a6' },
+    { name: '다이아몬드', ico: 'orb', color: '#8fd4ff' }, { name: '마스터', ico: 'crown', color: '#c9a2ff' },
+    { name: '그랜드마스터', ico: 'galaxy', color: '#ff9ad5' }, { name: '챌린저', ico: 'flame', color: '#ffb347' }
+  ];
+  function tkTierTable() {
+    try {
+      if (window.NebulaCurrencyWar && window.NebulaCurrencyWar.tierTable) {
+        var t = window.NebulaCurrencyWar.tierTable();
+        if (t && t.length) return t;
+      }
+    } catch (e) {}
+    return TK_TIER_FALLBACK;
+  }
+  function tkTierAt(idx) {
+    var t = tkTierTable();
+    idx = Math.max(0, Math.min(t.length - 1, Math.floor(Number(idx) || 0)));
+    return t[idx] || t[0] || { name: '아이언', color: '#cfd5f5', ico: 'shield' };
+  }
+
+  /** 전광판 1건 발행 — 쿨다운 · 중복 ID 가드 통과 시에만 /gacha/ticker 에 POST */
+  function tkPost(rec) {
+    if (!auth.user || !window.GachaFB || !rec) return Promise.resolve(null);
+    var now = Date.now();
+    rec.uid = auth.user.id;
+    rec.nick = myNick() || auth.user.id;
+    rec.t = now;
+    rec.kind = String(rec.kind || 'gacha');
+    if (!rec.id) rec.id = 'tk-' + rec.kind + '-' + rec.uid + '-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    var cd = TICKER_COOLDOWN[rec.kind] || 8000;
+    var ck = rec.uid + ':' + rec.kind;
+    if (tkSentAt[ck] && now - tkSentAt[ck] < cd) return Promise.resolve(null);
+    Object.keys(tkSentIds).forEach(function (id) { if (now - tkSentIds[id] > 60000) delete tkSentIds[id]; });
+    if (tkSentIds[rec.id]) return Promise.resolve(null);
+    tkSentAt[ck] = now; tkSentIds[rec.id] = now;
+    try {
+      return FB.post(TICKER_PATH, rec).then(function (r) { tkPruneOld(); return r; }, function () { delete tkSentAt[ck]; delete tkSentIds[rec.id]; return null; });
+    } catch (e) { delete tkSentAt[ck]; delete tkSentIds[rec.id]; return Promise.resolve(null); }
+  }
+  /** 최근 20건만 남기고 오래된 전광판 기록 정리 (10초에 한 번 · 실패해도 조용히 무시) */
+  function tkPruneOld() {
+    var now = Date.now();
+    if (now - tkPruneAt < 10000) return;
+    tkPruneAt = now;
+    try {
+      FB.getQuery(TICKER_PATH, '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=40').then(function (obj) {
+        var keys = obj && typeof obj === 'object' ? Object.keys(obj) : [];
+        if (keys.length <= TICKER_KEEP) return;
+        keys.sort(function (a, b) { return ((obj[a] && obj[a].t) || 0) - ((obj[b] && obj[b].t) || 0) || (a < b ? -1 : 1); });
+        keys.slice(0, keys.length - TICKER_KEEP).forEach(function (k) {
+          try { FB.del(TICKER_PATH + '/' + encodeURIComponent(k)).catch(function () {}); } catch (e) {}
+        });
+      }, function () {});
+    } catch (e) {}
+  }
+
+  /** ① 뽑기 — ASTRA(SSS+) 카드/장비 획득. 10연차 다중 ASTRA 는 대표 1건으로 묶음 */
+  function announcePull(results, kind, opts) {
+    opts = opts || {};
+    if (opts.tutorial || opts.sim) return Promise.resolve(null);   // 튜토리얼 · 시뮬레이션 제외
+    if (!results || !results.length) return Promise.resolve(null);
+    var tops = results.filter(function (r) { return r && r.grade === 'SSS+'; });
+    if (!tops.length) return Promise.resolve(null);
+    var rep = tops.filter(function (r) { return r.featured; })[0] || tops[0];
+    var supporter = (kind === 'supporter') || rep.kind === 'supporter' || !!rep.supporterId;
+    var name = rep.name || (rep.card && rep.card.name) || (rep.supporter && rep.supporter.name) || '???';
+    return tkPost({
+      kind: 'gacha', grade: 'SSS+', itemType: supporter ? 'supporter' : 'card',
+      name: String(name).slice(0, 40), cardId: rep.cardId || rep.supporterId || (rep.card && rep.card.id) || '',
+      count: tops.length, featured: !!rep.featured
     });
   }
-  function liveAnnPoll() {
+  /** ② 성운 하이로우 — 5연승 이상 챙기기 또는 1,600 은하옥 잭팟 */
+  function announceHighLow(info) {
+    info = info || {};
+    var streak = Math.max(0, Math.floor(Number(info.streak) || 0));
+    var amount = Math.max(0, Math.floor(Number(info.amount) || 0));
+    var jackpot = info.type === 'jackpot' || amount >= 1600;
+    if (!jackpot && streak < 5) return Promise.resolve(null);
+    return tkPost({ kind: 'highlow', streak: streak, amount: amount, jackpot: jackpot, mode: String(info.type || 'cash') });
+  }
+  /** ③ 성운 화폐전쟁 — SSS 우승 또는 티어 승급 */
+  function announceCurrencyWar(info) {
+    info = info || {};
+    if (info.tutorial) return Promise.resolve(null);
+    var gain = Math.max(0, Math.floor(Number(info.gain) || 0));
+    var sss = !!info.full && String(info.grade || '') === 'SSS';
+    var promote = gain > 0;
+    if (!sss && !promote) return Promise.resolve(null);
+    var nextIdx = Math.max(0, Math.floor(Number(info.nextTier != null ? info.nextTier : info.tierIndex) || 0));
+    var prevIdx = Math.max(0, Math.floor(Number(info.prevTier != null ? info.prevTier : nextIdx) || 0));
+    return tkPost({
+      kind: 'cw', grade: String(info.grade || ''), sss: sss, promote: promote, gain: gain,
+      prevTier: prevIdx, nextTier: nextIdx, hp: Math.max(0, Math.floor(Number(info.hp) || 0))
+    });
+  }
+
+  /** ④ 10일 행운 출석 — 도박 5% 600 은하옥 잭팟 */
+  function announceLucky(info) {
+    info = info || {};
+    var reward = Math.max(0, Math.floor(Number(info.reward) || 0));
+    if (reward < 600) return Promise.resolve(null);
+    return tkPost({ kind: 'lucky', reward: reward, day: Math.max(1, Math.floor(Number(info.day) || 1)) });
+  }
+
+  /** 내 소환/뒤집기/ASTRA 연출 중에는 전광판을 잠시 보류 (연출을 가리지 않음) */
+  function isRevealing() {
+    var s = $('#summon'), r = $('#results'), c = $('#ssspCinema'), c5 = $('#fiveCinema');
+    return !!(tutActive || (s && !s.hidden) || (r && !r.hidden) || (c && !c.hidden) || (c5 && !c5.hidden));
+  }
+  function tkKicker(it) {
+    if (it.kind === 'highlow') return '실시간 전광판 · 성운 하이로우';
+    if (it.kind === 'cw') return '실시간 전광판 · 성운 화폐전쟁';
+    if (it.kind === 'lucky') return '실시간 전광판 · 10일 행운 출석';
+    return '실시간 전광판 · ASTRA';
+  }
+  function tkLineHtml(it) {
+    var who = '<b class="tk-who">' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b>';
+    if (it.kind === 'lucky') {
+      return ico('trophy') + ' ' + who + ' 10일 행운 출석 <b class="tk-gold">5% 잭팟</b> · <b>' + fmt(it.reward || 600) + ' 은하옥</b> 획득!';
+    }
+    if (it.kind === 'highlow') {
+      if (it.jackpot) {
+        return ico('jade') + ' ' + who + ' <b class="tk-gold">1,600 은하옥 잭팟</b>' +
+          (it.streak ? ' · <b>' + fmt(it.streak) + '연승</b>' : '') + ' 달성!';
+      }
+      return ico('dice') + ' ' + who + ' 성운 하이로우 <b class="tk-gold">' + fmt(it.streak) + '연승</b> · <b>' + fmt(it.amount) + ' 은하옥</b> 챙기기!';
+    }
+    if (it.kind === 'cw') {
+      var nt = tkTierAt(it.nextTier);
+      var parts = [];
+      if (it.sss) parts.push('성운 화폐전쟁 <b class="tk-gold">SSS 우승</b>');
+      if (it.promote) parts.push('<b class="tk-tier" style="--tc:' + esc(nt.color || '#ffd166') + '">' + esc(nt.name) + '</b> 티어 승급' + (it.gain > 1 ? ' <i class="tk-more">+' + fmt(it.gain) + '</i>' : ''));
+      return ico('trophy') + ' ' + who + ' ' + parts.join(' · ') + '!';
+    }
+    var g = gl(it.grade || 'SSS+');
+    var extra = (it.count > 1) ? ' <i class="tk-more">외 ' + fmt(it.count - 1) + '장</i>' : '';
+    return ico('sparkle') + ' ' + who + ' <b class="tk-grade ' + gradeClass(it.grade || 'SSS+') + '">' + esc(g) + '</b> ' +
+      (it.itemType === 'supporter' ? '장비 ' : '') + '<b class="tk-name">' + esc(it.name || '???') + '</b>' + extra + ' 획득!';
+  }
+  function tkItem(r) {
+    return {
+      id: r.id || r._key || '', key: r._key || '', kind: String(r.kind || 'gacha'),
+      uid: r.uid || '', nick: r.nick || r.uid || '누군가', t: Number(r.t) || 0,
+      me: !!(auth.user && r.uid === auth.user.id), grade: String(r.grade || ''), name: String(r.name || ''),
+      cardId: r.cardId || '', count: Math.max(1, Math.floor(Number(r.count) || 1)), itemType: r.itemType === 'supporter' ? 'supporter' : 'card',
+      featured: !!r.featured, streak: Math.max(0, Math.floor(Number(r.streak) || 0)), amount: Math.max(0, Math.floor(Number(r.amount) || 0)),
+      jackpot: !!r.jackpot, sss: !!r.sss, promote: !!r.promote, gain: Math.max(0, Math.floor(Number(r.gain) || 0)),
+      prevTier: Math.max(0, Math.floor(Number(r.prevTier) || 0)), nextTier: Math.max(0, Math.floor(Number(r.nextTier) || 0)),
+      hp: Math.max(0, Math.floor(Number(r.hp) || 0)), reward: Math.max(0, Math.floor(Number(r.reward) || 0)), day: Math.max(1, Math.floor(Number(r.day) || 1))
+    };
+  }
+  function tkPosition() {
+    var el = $('#liveTicker');
+    if (!el) return;
+    var tb = document.querySelector('.topbar');
+    var top = 0;
+    if (tb) {
+      var r = tb.getBoundingClientRect();
+      if (r && r.height > 0 && r.bottom > 0 && r.bottom < 220) top = Math.round(r.bottom + 8);
+    }
+    /* topbar 가 화면 밖이면 CSS 기본값(안전 영역 + 10px)으로 — standalone 상단 여백 확보 */
+    el.style.top = top ? (top + 'px') : '';
+  }
+  function tkNext() {
+    if (tk.busy || !tk.queue.length) return;
+    var it = tk.queue.shift();
+    var el = $('#liveTicker'), tx = $('#liveTickerTx'), ic = $('#liveTickerIc');
+    if (!el || !tx) { tk.queue = []; return; }
+    if (document.hidden) { setTimeout(tkNext, 2000); return; }
+    if (isRevealing()) { setTimeout(tkNext, 1500); return; }
+    tk.busy = true;
+    el.dataset.kind = it.kind || 'gacha';
+    el.classList.remove('is-out');
+    tkPosition();
+    tx.innerHTML = '<span class="tk-kicker">' + ico('megaphone') + ' ' + esc(tkKicker(it)) + '</span>' +
+      '<span class="tk-line">' + tkLineHtml(it) + '</span>';
+    if (ic) ic.innerHTML = ico(it.kind === 'highlow' ? 'dice' : (it.kind === 'cw' || it.kind === 'lucky' ? 'trophy' : 'sparkle'));
+    el.hidden = false;
+    clearTimeout(tk.timer);
+    tk.timer = setTimeout(function () {
+      el.classList.add('is-out');
+      tk.timer = setTimeout(function () {
+        el.hidden = true;
+        tk.busy = false;
+        tkNext();
+      }, TICKER_FADE_MS);
+    }, TICKER_SHOW_MS);
+  }
+  function tkPoll() {
     if (!auth.user || document.hidden) return;
-    FB.getQuery('/liveAnnouncements', '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=12')
+    FB.getQuery(TICKER_PATH, '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=' + TICKER_FETCH)
       .then(function (obj) {
-        var keys = Object.keys(obj || {}).sort();
-        if (!keys.length) { liveAnn.primed = true; return; }
-        if (!liveAnn.primed) {
-          liveAnn.startKey = keys[keys.length - 1];
-          liveAnn.primed = true;
+        var arr = [];
+        if (obj && typeof obj === 'object') {
+          Object.keys(obj).forEach(function (k) {
+            var r = obj[k];
+            if (r && typeof r === 'object') { r._key = k; arr.push(r); }
+          });
+        }
+        arr.sort(function (a, b) { return (Number(a.t) || 0) - (Number(b.t) || 0) || (a._key < b._key ? -1 : 1); });
+        if (arr.length > TICKER_FETCH) arr = arr.slice(arr.length - TICKER_FETCH);
+        var now = Date.now();
+        if (!tk.primed) {
+          tk.primed = true;
+          tk.loginAt = now;
+          arr.forEach(function (r) {
+            var id = r.id || r._key;
+            tk.known[r._key] = 1; tk.known['id:' + id] = 1;
+            tk.watermark = Math.max(tk.watermark, Number(r.t) || 0);
+          });
+          /* 접속 직후엔 과거 공지 폭탄 대신 — 최근 2분 이내 최신 1건만 (이미 본 공지는 제외) */
+          var last = null;
+          for (var i = arr.length - 1; i >= 0; i--) {
+            var r0 = arr[i], id0 = r0.id || r0._key;
+            if (!r0.id || !r0.kind) continue;
+            var age = now - (Number(r0.t) || 0);
+            if (age >= 0 && age <= TICKER_RECENT_MS) { last = r0; break; }
+          }
+          if (last) {
+            var lid = last.id || last._key;
+            if (!tk.seen[lid] && !tk.queued[lid]) {
+              tk.queued[lid] = 1; tkSeenMark(lid);
+              tk.queue.push(tkItem(last));
+              setTimeout(tkNext, 650);
+            }
+          }
           return;
         }
-        var now = Date.now(), fresh = [];
-        keys.forEach(function (k) {
-          if (liveAnn.startKey && k <= liveAnn.startKey) return;
-          var r = obj[k];
-          if (!r || typeof r !== 'object') return;
+        var fresh = [];
+        arr.forEach(function (r) {
+          var k = r._key, id = r.id || k;
+          if (tk.known[k] || tk.known['id:' + id]) return;
+          tk.known[k] = 1; tk.known['id:' + id] = 1;
+          if (!r.id || !r.kind) return;
           var t = Number(r.t) || 0;
-          if (!t || now - t > 180000) return;              // 3분 지난 기록은 무시
-          if (liveAnn.loginAt && t < liveAnn.loginAt - 5000) return;   // 앱 켜기 전 기록은 표시 안 함
-          fresh.push({ key: k, uid: r.uid || '', nick: r.nick || r.uid || '누군가', grade: String(r.grade || ''), name: String(r.name || ''), kind: r.kind || 'card', me: !!(auth.user && r.uid === auth.user.id) });
+          if (!t || now - t > 180000 || t < tk.loginAt - 2000) return;
+          if (tk.seen[id] || tk.queued[id]) return;
+          fresh.push(r);
         });
-        liveAnn.startKey = keys[keys.length - 1];
-        fresh.forEach(function (it) { liveAnn.queue.push(it); });
-        if (fresh.length) liveAnnNext();
+        fresh.sort(function (a, b) { return (Number(a.t) || 0) - (Number(b.t) || 0); });
+        fresh.forEach(function (r) {
+          var id = r.id || r._key;
+          tk.queued[id] = 1; tkSeenMark(id);
+          tk.queue.push(tkItem(r));
+        });
+        if (fresh.length) tkNext();
       }, function () {});
   }
-  function liveAnnNext() {
-    if (liveAnn.busy) return;
-    if (!liveAnn.queue.length) return;
-    var el = $('#liveAnn'), tx = $('#liveAnnTx');
-    if (!el || !tx) { liveAnn.queue = []; return; }
-    if (document.hidden) { setTimeout(liveAnnNext, 2000); return; }
-    if (isRevealing()) { setTimeout(liveAnnNext, 1500); return; }
-    var it = liveAnn.queue.shift();
-    liveAnn.busy = true;
-    tx.innerHTML = '<span class="la-kicker">' + ico('megaphone') + ' 실시간 뽑기 알림</span>' +
-      '<span class="la-line">' + ico('sparkle') + ' <b>' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b> ' +
-        (it.kind === 'supporter' ? '장비 ' : '') +
-        '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(gl(it.grade)) + ' ' + esc(it.name) + '</b>' +
-        '을(를) 뽑았습니다!</span>';
-    el.hidden = false;
-    el.classList.remove('is-out');
-    clearTimeout(liveAnn.timer);
-    liveAnn.timer = setTimeout(function () {
-      el.classList.add('is-out');
-      liveAnn.timer = setTimeout(function () {
-        el.hidden = true;
-        liveAnn.busy = false;
-        liveAnnNext();
-      }, 420);
-    }, 5000);
-  }
+  function tkOnVis() { if (!document.hidden && auth.user) tkPoll(); }
   function startLiveAnnouncements() {
     stopLiveAnnouncements();
     if (!auth.user) return;
-    liveAnn.loginAt = Date.now();
-    liveAnn.primed = false;
-    liveAnn.startKey = '';
-    liveAnn.queue = [];
-    liveAnn.busy = false;
-    liveAnnPoll();
-    liveAnn.poll = setInterval(function () { if (!document.hidden) liveAnnPoll(); }, 7000);
+    tk.primed = false; tk.known = {}; tk.queued = {}; tk.queue = []; tk.busy = false; tk.watermark = 0;
+    tk.seen = tkSeenLoad();
+    tk.loginAt = Date.now();
+    tkPoll();
+    tk.poll = setInterval(function () { if (!document.hidden) tkPoll(); }, TICKER_POLL_MS);
+    document.addEventListener('visibilitychange', tkOnVis);
   }
   function stopLiveAnnouncements() {
-    if (liveAnn.poll) { clearInterval(liveAnn.poll); liveAnn.poll = null; }
-    clearTimeout(liveAnn.timer);
-    liveAnn.queue = [];
-    liveAnn.busy = false;
-    var el = $('#liveAnn');
+    if (tk.poll) { clearInterval(tk.poll); tk.poll = null; }
+    clearTimeout(tk.timer);
+    tk.queue = [];
+    tk.busy = false;
+    try { document.removeEventListener('visibilitychange', tkOnVis); } catch (e) {}
+    var el = $('#liveTicker');
     if (el) { el.hidden = true; el.classList.add('is-out'); }
   }
-
+  window.GachaTicker = {
+    announcePull: announcePull,
+    announceHighLow: announceHighLow,
+    announceCurrencyWar: announceCurrencyWar,
+    announceLucky: announceLucky,
+    post: tkPost,
+    poll: tkPoll,
+    tierTable: tkTierTable,
+    debug: {
+      state: function () { return { primed: tk.primed, queue: tk.queue.length, busy: tk.busy, loginAt: tk.loginAt, seen: Object.keys(tk.seen || {}).length, known: Object.keys(tk.known || {}).length }; },
+      resetCooldown: function () { tkSentAt = {}; tkSentIds = {}; tkPruneAt = 0; return true; },
+      resetSeen: function () { tk.seen = {}; try { localStorage.removeItem(TICKER_SEEN_KEY); } catch (e) {} return true; },
+      showing: function () { var e = $('#liveTicker'); return !!(e && !e.hidden); },
+      text: function () { var e = $('#liveTicker'); return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; },
+      rect: function () { var e = $('#liveTicker'); if (!e || e.hidden) return null; var r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height), pe: getComputedStyle(e).pointerEvents }; }
+    }
+  };
   /* ════════════════════════════════════════════════════════════════════
    *  🔥 오늘의 특가 로테이션 위젯 (홈 로비 우측 하단 · 4.5초마다 부드럽게 교체)
    * ==================================================================== */
@@ -17435,13 +18135,38 @@
     openOnline: function () { openOnline(); },
     online: function () { return { count: presence.count, ids: Object.keys(presence.list || {}) }; },
     duelOnline: function (uid) { if (window.GachaPvp) GachaPvp.start({ id: uid, nick: profileNick(uid, uid) }); return true; },
-    liveAnn: function () { return { primed: liveAnn.primed, startKey: liveAnn.startKey, queue: liveAnn.queue.length, busy: liveAnn.busy }; },
+    liveAnn: function () { return { primed: tk.primed, startKey: '', queue: tk.queue.length, busy: tk.busy }; },
     pushLiveAnn: function (rec) {
-      var base = { t: Date.now(), uid: 'debug_bot', nick: '테스트봇', kind: 'card', grade: 'SSS+', name: '검증카드' };
+      var base = { id: 'tk-debug-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), t: Date.now(), kind: 'gacha', grade: 'SSS+', name: '검증카드', itemType: 'card', count: 1 };
       if (rec) Object.keys(rec).forEach(function (k) { base[k] = rec[k]; });
-      return FB.post('/liveAnnouncements', base);
+      return tkPost(base);
     },
-    liveAnnPoll: function () { liveAnnPoll(); },
+    liveAnnPoll: function () { tkPoll(); },
+    ticker: function () { return window.GachaTicker.debug.state(); },
+    tickerResetCooldown: function () { return window.GachaTicker.debug.resetCooldown(); },
+    tickerResetSeen: function () { return window.GachaTicker.debug.resetSeen(); },
+    tickerText: function () { return window.GachaTicker.debug.text(); },
+    tickerShowing: function () { return window.GachaTicker.debug.showing(); },
+    tickerRect: function () { return window.GachaTicker.debug.rect(); },
+    /* 🎰 10일 행운 출석 검증용 */
+    lucky: function () { return JSON.parse(JSON.stringify(luckyInfo())); },
+    luckyState: function () { return JSON.parse(JSON.stringify(luckyState(true))); },
+    luckyOpen: function () { luckyAutoShown = true; stopLuckyAuto(); openLuckyAttend(true); return true; },
+    luckyClaim: function (mode) { return claimLucky(mode); },
+    luckyForce: function (v) { luckyForce = (v == null || v === '') ? null : v; return luckyForce; },
+    luckyRoll: function (mode) { return luckyRollResult(mode); },
+    luckySeed: function (obj) {
+      luckyAnim = null; clearTimeout(luckyAnimTimer);
+      state.luckyAttend = luckyNorm(obj); saveState({ immediate: true }); pushLuckyLedger();
+      updateLuckyDot(); if (curScreen === 'home') renderHomeBadges();
+      if (currentModal && currentModal.id === 'luckyAttend') refreshModal();
+      return luckyInfo();
+    },
+    luckyLedger: function () { return JSON.parse(JSON.stringify(luckyState(true))); },
+    luckySync: function () { luckyLedgerSynced = ''; return syncLuckyFromServer(); },
+    luckyAnim: function () { return luckyAnim ? JSON.parse(JSON.stringify(luckyAnim)) : null; },
+    luckyAutoOff: function () { luckyAutoShown = true; stopLuckyAuto(); return true; },
+    luckyAuto: function () { return { shown: luckyAutoShown, timer: !!luckyAutoTimer, busy: luckyAutoBusy(), modal: (function(){var mr=$('#modalRoot'); return !!(mr && !mr.hidden);})(), screen: curScreen }; },
     deals: function () { return dailyDeals(); },
     itemLeft: function (key) { var d = emberItemDef(key); return d ? itemLimitLeft(d) : null; },
     shopBought: function () { return shopCycleInfo().bought; },
@@ -18864,6 +19589,7 @@
     startScheduleWatch();                                  // ⏰ 픽업 자동 전환 예약 감시
     startPresence();                                       // 🟢 실시간 접속자 수
     startLiveAnnouncements();                              // 📢 실시간 대박 뽑기 알림
+    syncLuckyFromServer().then(function () { startLuckyAuto(); }, function () { startLuckyAuto(); });   // 🎰 10일 행운 출석 — 서버 기록 병합 후 자동 팝업
     startDealWidget();                                     // 🔥 오늘의 특가 로테이션
     loadProfiles().then(function () {
       if (!auth.user) return;
@@ -19191,6 +19917,7 @@
     presenceLeave();
     stopPresence();
     stopLiveAnnouncements();
+    stopLuckyAuto(); clearTimeout(luckyAnimTimer); luckyAnim = null; luckyAutoShown = false; luckyLedgerSynced = '';
     clearTimeout(pushTimer);
     auth.user = null;
     beginnerDealSynced = false;

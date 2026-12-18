@@ -1313,6 +1313,12 @@
     try { if (global.NebulaXmas && full) global.NebulaXmas.bump('clear', 1); } catch (e) {}
     BR().saveState({ immediate: true });
     syncTierNode();
+    /* 📢 v202 실시간 전광판 — SSS 우승 또는 티어 승급 (튜토리얼 제외) */
+    try {
+      if (global.GachaTicker) global.GachaTicker.announceCurrencyWar({
+        full: full, grade: grade, gain: gain, prevTier: prevIdx, nextTier: nextIdx, hp: hp, tutorial: !!(r && r.tutorial)
+      });
+    } catch (e) {}
     return {
       gems: gems, credits: credits, full: full, cleared: cleared, dims: dims, hp: hp,
       grade: grade, gradeDesc: gmeta ? gmeta.desc : '', gradeRank: gmeta ? gmeta.rank : 0,
@@ -4711,6 +4717,12 @@
 
   global.NebulaCurrencyWar = {
     mount: mount, teardown: teardown, isActive: isActive, summaryLine: summaryLine,
+    /* 리더보드 · 전광판용 티어 표 (v202) */
+    tierTable: function () {
+      return TIERS.map(function (t, i) {
+        return { index: i, key: t.key, name: t.name, ico: t.ico, color: t.color, glow: t.glow, need: tierNeed(i) };
+      });
+    },
     /* 검증용 */
     debug: {
       run: function () { return run ? JSON.parse(JSON.stringify(run)) : null; },

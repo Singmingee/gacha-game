@@ -380,6 +380,8 @@
     renderStatus();
     var label = type === 'cash' ? '정산' : (type === 'jackpot' ? '1,600 잭팟' : '7연승 잭팟');
     logActivity('highlow', '🎲 성운 하이로우 ' + label + ' · +' + amount + ' 은하옥 (' + (streak || 0) + '연승)', { amount: amount, streak: streak || 0, type: type });
+    /* 📢 v202 실시간 전광판 — 5연승 이상 챙기기 또는 1,600 은하옥 잭팟 */
+    try { if (global.GachaTicker) global.GachaTicker.announceHighLow({ amount: amount, streak: streak || 0, type: type }); } catch (e) {}
   }
 
   function backToIdle() {
