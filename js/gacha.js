@@ -402,6 +402,8 @@
   function normalize(state) {
     var fresh = createState();
     if (!state || typeof state !== 'object') return fresh;
+    /* 🪙 v188 — 기존 계정(저장 상태에 credits 필드가 아예 없음) 판별: fresh 채우기 전에 확인해야 합니다 */
+    var _legacyNoCredits = !(typeof state.credits === 'number' && isFinite(state.credits) && state.credits >= 0);
     /* 배너별 누적 뽑기 수 — 기존 계정은 남아 있는 뽑기 기록(최대 400회)에서 복원하고 추정치로 표시 */
     if (!state.pullByBanner || typeof state.pullByBanner !== 'object' || Array.isArray(state.pullByBanner)) {
       var pb = { pickup: 0, standard: 0, rerun: 0, estimated: !!state.totalPulls };
@@ -428,12 +430,13 @@
     if (typeof state.suppTickets !== 'number' || !isFinite(state.suppTickets) || state.suppTickets < 0) state.suppTickets = 0;
     if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
     if (typeof state.embers !== 'number' || !isFinite(state.embers) || state.embers < 0) state.embers = 0;
-    /* 🪙 v188 성운 크레딧 — 기존 유저에게는 처음 한 번 넉넉한 환영 크레딧을 적립(이후엔 보유량 유지) */
-    if (typeof state.credits !== 'number' || !isFinite(state.credits) || state.credits < 0) {
-      state.credits = 3000;
+    /* 🪙 v188 성운 크레딧 — 기존 유저에게는 처음 한 번 넉넉한 환영 크레딧(3,000)을 적립(이후엔 보유량 유지) */
+    if (_legacyNoCredits) {
+      state.credits = Math.max(3000, Number(state.credits) || 0);
       if (state.creditsWelcome !== true) { state.creditsWelcome = true; state.creditsWelcomeAt = Date.now(); }
     }
-    if (typeof state.credits !== 'number' || !isFinite(state.credits)) state.credits = 0;
+    if (typeof state.credits !== 'number' || !isFinite(state.credits) || state.credits < 0) state.credits = 0;
+    state.credits = Math.floor(state.credits);
     if (typeof state.starlight !== 'number' || !isFinite(state.starlight) || state.starlight < 0) state.starlight = 0;
     /* ⚡ 번개 에너지 — 신규/기존 계정 모두 기본 100 으로 시작, 보상 적립 포함 최대 300 */
     var stMax = (CFG.staminaMax != null ? CFG.staminaMax : 100);
