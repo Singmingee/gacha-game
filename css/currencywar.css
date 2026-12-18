@@ -3409,3 +3409,50 @@ html.cw-open, body.cw-open {
 }
 /* 토스트는 화폐전쟁 레이어·전투 아레나 위 */
 html.cw-open .toasts, body.cw-open .toasts { z-index: 3700 !important; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  📱 v197 · 화폐전쟁 모바일 세로(390×844 · 375×667) 최적화
+ *   · 대기석 9칸: 가로 스크롤 대신 5열 × 2줄로 전부 보이게
+ *   · 낮은 화면: 보드 줄 높이 · 대기석 · 상점 팝업 압축
+ * ======================================================================== */
+@media (max-width: 640px) {
+  .cw .cw-benchrow {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 54px;
+    height: auto;
+    overflow: visible;
+    scrollbar-width: none;
+  }
+  .cw .cw-benchrow::-webkit-scrollbar { display: none; }
+  .cw .cw-benchrow .cw-unit,
+  .cw .cw-benchrow .cw-slot { width: auto; min-width: 0; height: 54px; }
+  .cw .cw-benchrow .cw-u-name { font-size: 9px; line-height: 1.15; }
+  .cw .cw-bench { padding: 4px 6px; }
+  .cw .cw-benchside { min-width: 40px; }
+}
+@media (max-width: 640px) and (max-height: 700px) {
+  .cw .cw-top { padding: 4px 6px; gap: 4px; }
+  .cw .cw-main { gap: 4px; }
+  .cw .cw-arena { padding: 4px 5px 4px; }
+  .cw .cw-arena-top { min-height: 0; padding-bottom: 2px; }
+  .cw .cw-board { grid-template-rows: repeat(3, minmax(0, 1fr)) !important; min-height: 0 !important; gap: 4px; }
+  .cw .cw-brow { min-height: 0; }
+  .cw .cw-rowcells { height: auto !important; min-height: 0; }
+  .cw .cw-benchrow { grid-auto-rows: 44px; }
+  .cw .cw-benchrow .cw-unit,
+  .cw .cw-benchrow .cw-slot { height: 44px; }
+  .cw .cw-benchrow .cw-u-name { font-size: 8px; }
+  .cw .cw-dock { padding: 4px 6px; gap: 4px; }
+  .cw .cw-dk-lv { min-height: 0; }
+  .cw .cw-hi.lv { padding: 2px 7px; }
+  .cw .cw-hi.lv .cwlv { font-size: 18px !important; }
+  .cw .cw-ab.xp { height: 34px; min-height: 0; }
+  .cw .cw-ab.shop { height: 32px; }
+  .cw .cw-ab.go { min-height: 32px; height: 34px; }
+  .cw .cw-ov-card { max-height: calc(100dvh - 12px); }
+  .cw .cw-ov-head { padding: 7px 9px; }
+  .cw .cw-ov-body { padding: 8px 9px 10px; }
+  .cw .cw-shop-grid { gap: 6px; }
+  .cw .cw-shop-slot { padding: 5px; }
+  .cw .cw-settle-body { padding: 8px 9px 10px; }
+}

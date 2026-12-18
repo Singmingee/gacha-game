@@ -874,7 +874,7 @@
     var host = q('#tbFoes');
     if (!host || !S) return;
     /* 적이 많을수록 카드를 자동으로 줄여 한 줄에 들어오게 (4명 many · 5명 crowd) */
-    host.className = 'pkb-foes';   /* v184 — 5명까지도 겹치지 않게 충분한 폭 · 간격으로 배치 */
+    host.className = 'pkb-foes n-' + Math.max(1, Math.min(5, (S.enemies || []).length));   /* v184 — 5명까지도 겹치지 않게 충분한 폭 · 간격으로 배치 (v197 모바일: 적 수별 폭) */
     host.innerHTML = S.enemies.map(foeCardHtml).join('');
     qa('.pkb-foe').forEach(function (el) {
       var uid = el.getAttribute('data-foe');

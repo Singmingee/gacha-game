@@ -593,3 +593,285 @@ body.nc-wn-on { overflow: hidden !important; }
   50% { box-shadow: 0 18px 44px -12px rgba(255, 220, 140, 1), 0 0 0 6px rgba(255, 220, 140, .18), inset 0 1px 0 rgba(255, 255, 255, .85); }
 }
 .tb-over .bt-over-actions > button#tbBack.ghost-btn { order: 2; min-height: 46px; font-size: 15px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  📱 v197 · 모바일 세로(≤700px) 전 화면 UI 최적화
+ *   · 전투 아레나: 단일 컬럼 5행 그리드 확정 (적 HUD → 적 카드 → 내 파티 → NOW → 내 HUD)
+ *   · 적/아군 카드 · 속성 배지 · 약점 배지 · NOW 바 · 약점 공략! 배지 겹침 0
+ *   · 약점 격파 튜토리얼: 안내 카드를 하단 도크로 내려 전투 화면을 가리지 않게
+ *   · 보유 카드·육성 빠른 이동 칩: 모바일에서 줄바꿈
+ * ======================================================================== */
+@media (max-width: 700px) {
+  /* ── 전투 아레나 그리드 확정 ───────────────────────────────────────── */
+  .pkb .pkb-stage {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto minmax(0, 1fr) 44px auto !important;
+    grid-template-areas: "foehud" "foes" "ally" "order" "allyhud" !important;
+    gap: 4px !important;
+    padding: 4px 8px 2px !important;
+    align-content: stretch;
+  }
+  .pkb .pkb-foehud { grid-area: foehud; width: 100% !important; justify-self: stretch; align-self: start; }
+  .pkb .pkb-foezone { grid-area: foes; width: 100% !important; justify-self: stretch; justify-content: center !important; align-self: end; padding: 16px 0 6px !important; }
+  .pkb .pkb-allyzone { grid-area: ally; width: 100% !important; justify-self: stretch; justify-content: flex-start !important; align-self: end; padding: 17px 0 29px !important; }
+  .pkb .pkb-order { grid-area: order; }
+  .pkb .pkb-allyhud { grid-area: allyhud; width: 100% !important; justify-self: stretch; align-self: end; }
+  .pkb.pkb-duel .pkb-foezone { justify-content: flex-end !important; }
+  .pkb.pkb-duel .pkb-stage {
+    grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "foehud" "foes" "ally" "allyhud" !important;
+  }
+  .pkb.pkb-duel .pkb-foes { justify-content: flex-end; }
+
+  /* ── 상단 바 — 한 줄로 컴팩트 ───────────────────────────────────────── */
+  .pkb .pkb-bar { flex-wrap: nowrap; gap: 4px; padding: 4px 8px; }
+  .pkb .pkb-bar .tb-phase { font-size: 10px; padding: 2px 6px; gap: 3px; }
+  .pkb .pkb-bar .tb-round { font-size: 10px; white-space: nowrap; }
+  .pkb .pkb-bar .tb-round b { font-size: 11px; }
+  .pkb .pkb-bar .tb-reward { display: none; }
+  .pkb .pkb-bar .tb-stam { font-size: 10px; padding: 2px 5px; white-space: nowrap; }
+  .pkb .pkb-auto { padding: 3px 7px; gap: 4px; flex: 0 0 auto; }
+  .pkb .pkb-auto em { display: none; }
+  .pkb .pkb-auto i { font-size: 11px; letter-spacing: .05em; }
+  .pkb .pkb-help-btn { padding: 3px 6px; font-size: 10px; flex: 0 0 auto; }
+  .pkb .pkb-bar .tb-quit { padding: 3px 7px; font-size: 10px; flex: 0 0 auto; }
+  .pkb .pkb-bar-gap { min-width: 0; flex: 1 1 0; }
+
+  /* ── 구역 배지 — 카드와 겹치지 않게 예약된 윗줄에 ─────────────────── */
+  .pkb .pkb-zone-tag { top: 0 !important; font-size: 8px; padding: 0 5px; line-height: 1.35; gap: 3px; }
+  .pkb .pkb-zone-tag .ni { width: 9px; height: 9px; }
+
+  /* ── 적 상태창 (컴팩트 · HP 수치는 바 위에 겹쳐 표시) ───────────── */
+  .pkb .pkb-foehud .pkb-hud,
+  .pkb .pkb-allyhud .pkb-hud { padding: 4px 8px 5px; border-radius: 11px; border-width: 1.5px; }
+  .pkb .pkb-hud-head { gap: 5px; }
+  .pkb .pkb-foehud .pkb-hud-head b { font-size: 12.5px; }
+  .pkb .pkb-foehud .pkb-hud-lv { font-size: 9.5px; }
+  .pkb .pkb-foehud .pkb-hud-lv .ni { width: 9px; height: 9px; }
+  .pkb .pkb-foehud .pkb-hpbar,
+  .pkb .pkb-allyhud .pkb-hpbar { height: 16px; margin-top: 2px; }
+  .pkb .pkb-foehud .pkb-hp-num,
+  .pkb .pkb-allyhud .pkb-hp-num {
+    position: relative; z-index: 2; height: 0; margin: 0; padding: 0 5px 0 0;
+    display: flex; justify-content: flex-end; align-items: center; gap: 2px;
+    top: -15px; pointer-events: none;
+  }
+  .pkb .pkb-foehud .pkb-hp-num b { font-size: 11px; line-height: 1; text-shadow: 0 1px 3px rgba(4, 8, 20, .95); }
+  .pkb .pkb-foehud .pkb-hp-num span { font-size: 8.5px; color: #e6eeff; text-shadow: 0 1px 3px rgba(4, 8, 20, .95); }
+  .pkb .pkb-allyhud .pkb-hp-num b { font-size: 11.5px; line-height: 1; text-shadow: 0 1px 3px rgba(4, 8, 20, .95); }
+  .pkb .pkb-allyhud .pkb-hp-num span { font-size: 9px; color: #eef4ff; text-shadow: 0 1px 3px rgba(4, 8, 20, .95); }
+  .pkb .pkb-foehud .pkb-hud-intent { font-size: 10px; padding: 1px 7px; margin-top: 3px; gap: 3px; }
+  .pkb .pkb-foehud .pkb-hud-intent .ni { width: 10px; height: 10px; }
+  .pkb .pkb-foehud .pkb-hud-match { display: none; }   /* 약점 일치는 금빛 테두리 · 배지 · [약점 공략!] 버튼으로 표시 */
+  .pkb .pkb-hud-break { gap: 2px; margin: 2px 0 0; }
+  .pkb .pkb-hud-break .tb-breakbox { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 0; }
+  .pkb .pkb-hud-break .tb-breakrow { flex: 1 1 150px; gap: 4px; }
+  .pkb .pkb-hud-break .tb-tough-lb { font-size: 10px; padding: 1px 5px 1px 3px; gap: 2px; border-width: 1px; }
+  .pkb .pkb-hud-break .tb-tough-lb .ni { width: 10px; height: 10px; }
+  .pkb .pkb-hud-break .tb-tough { height: 10px; }
+  .pkb .pkb-hud-break .tb-tough-num { font-size: 11px; min-width: 38px; }
+  .pkb .pkb-hud-break .tb-tough-num small { font-size: 8px; }
+  .pkb .pkb-hud-break .tb-weak-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 3px; width: auto; max-width: 100%; }
+  .pkb .pkb-hud-break .tb-weak { gap: 2px; flex-wrap: wrap; }
+  .pkb .pkb-hud-break .nc-elem { font-size: 9.5px; padding: 1px 5px 1px 3px; gap: 2px; border-width: 1px; }
+  .pkb .pkb-hud-break .nc-elem .nc-elem-ic { width: 12px; height: 12px; }
+  .pkb .pkb-hud-break .tb-tough-state { display: none; }
+  .pkb .pkb-foehud .pkb-act-hint,
+  .pkb .pkb-allyhud .pkb-act-hint { display: none; }
+  /* 상태 칩은 모바일에서 카드·HUD 높이를 키우지 않도록 숨김 (격파·약점은 배지/테두리로 표시) */
+  .pkb .pkb-foehud .pkb-hud-chips,
+  .pkb .pkb-allyhud .pkb-hud-chips { display: none; }
+
+  /* 내 HUD — 속성 행 · HP · 기 · 상태 칩 */
+  .pkb .pkb-allyhud .pkb-hud-head b { font-size: 12px; }
+  .pkb .pkb-allyhud .pkb-hud-lv { font-size: 9.5px; }
+  .pkb .pkb-allyhud .pkb-hud-lv .ni { width: 9px; height: 9px; }
+  .pkb .pkb-allyhud .pkb-hud-elemrow { margin: 2px 0 0; gap: 4px; }
+  .pkb .pkb-allyhud .pkb-hud-elem .nc-elem,
+  .pkb .pkb-allyhud .pkb-hud-elem .nc-elem.sm { font-size: 9.5px; padding: 1px 5px 1px 3px; gap: 2px; }
+  .pkb .pkb-allyhud .pkb-hud-elem .nc-elem .nc-elem-ic,
+  .pkb .pkb-allyhud .pkb-hud-elem .nc-elem.sm .nc-elem-ic { width: 12px; height: 12px; }
+  .pkb .pkb-allyhud .pkb-match-tag { font-size: 8.5px; padding: 1px 5px; }
+  .pkb .pkb-allyhud .pkb-sp-row { margin-top: 3px; gap: 4px; }
+  .pkb .pkb-allyhud .pkb-spbar { height: 6px; }
+  .pkb .pkb-allyhud .pkb-sp-txt { font-size: 9px; }
+  .pkb .pkb-allyhud .pkb-hud-chips { margin-top: 2px; gap: 2px; }
+  .pkb .pkb-hud .tb-chip { font-size: 8px; padding: 0 4px; }
+
+  /* ── NOW 턴 순서 바 ──────────────────────────────────────────────────── */
+  .pkb .pkb-order { height: 44px !important; min-height: 44px; max-height: 44px; padding: 3px 8px !important; gap: 5px; }
+  .pkb .pkb-order-tag { font-size: 8px; }
+  .pkb .pkb-order-col { gap: 4px; }
+  .pkb .pkb-oc { width: 32px; height: 32px; border-radius: 8px; }
+  .pkb .pkb-oc.now { width: 36px; height: 36px; }
+
+  /* ── 적 카드 — 적 수에 맞춘 폭 · 컴팩트 정보 ─────────────────────────── */
+  .pkb .pkb-foes { justify-content: center; flex-wrap: nowrap; gap: 6px; max-width: 100%; }
+  .pkb .pkb-foe { flex: 0 0 auto; gap: 2px; overflow: visible; }
+  .pkb .pkb-foes.n-1 .pkb-foe { width: clamp(76px, 21vw, 104px); }
+  .pkb .pkb-foes.n-2 .pkb-foe { width: clamp(66px, 19vw, 90px); }
+  .pkb .pkb-foes.n-3 .pkb-foe { width: clamp(58px, 16vw, 76px); }
+  .pkb .pkb-foes.n-4 .pkb-foe,
+  .pkb .pkb-foes.n-5 .pkb-foe { width: clamp(48px, 12.5vw, 60px); }
+  .pkb .pkb-foe-info { padding: 3px 3px 2px; gap: 2px; border-radius: 7px; }
+  .pkb .pkb-foe-name { font-size: 9.5px; line-height: 1.2; min-height: 0; -webkit-line-clamp: 1; }
+  .pkb .pkb-foe .pkb-foe-meta { gap: 2px; }
+  .pkb .pkb-foe .pkb-foe-meta > i.tb-grade { display: none; }
+  .pkb .pkb-foe .pkb-foe-meta .tb-hp { height: 5px; min-width: 8px; }
+  .pkb .pkb-foe .pkb-foe-meta .tb-foe-hp { font-size: 9px; }
+  .pkb .pkb-foe .pkb-foe-meta .tb-foe-hp small { font-size: 7px; }
+  .pkb .pkb-foe .tb-breakbox { gap: 2px; margin-top: 0; padding-top: 2px; }
+  .pkb .pkb-foe .tb-breakrow { gap: 2px; }
+  .pkb .pkb-foe .tb-tough-lb { display: none; }
+  .pkb .pkb-foe .tb-tough { height: 6px; min-width: 8px; }
+  .pkb .pkb-foe .tb-tough-num { font-size: 8.5px; min-width: 0; line-height: 1.1; }
+  .pkb .pkb-foe .tb-tough-num small { font-size: 7px; }
+  .pkb .pkb-foe .tb-weak { gap: 2px; }
+  .pkb .pkb-foe .tb-weak .nc-elem { padding: 1px; border-radius: 5px; border-width: 1px; gap: 0; }
+  .pkb .pkb-foe .tb-weak .nc-elem .nc-elem-ic { width: 13px; height: 13px; }
+  .pkb .pkb-foe-foot { min-height: 0; gap: 2px; }
+  .pkb .pkb-foe .tb-foe-chips { display: none; }   /* 카드가 커지지 않게 — 상태 칩은 적 HUD 에 표시 */
+  .pkb .pkb-foe .tb-foe-intent { font-size: 8px; padding: 0 4px; gap: 2px; }
+  .pkb .pkb-foe .tb-foe-intent .ni { width: 8px; height: 8px; }
+  .pkb .pkb-foe .pkb-target-mark { top: -8px; right: -2px; font-size: 8px; padding: 1px 5px; }
+  .pkb .pkb-foe .pkb-weakmark { top: -9px; font-size: 8.5px; padding: 1px 6px; }
+  .pkb .pkb-foe .pkb-foe-crown { top: -6px; left: -4px; width: 18px; height: 18px; }
+  .pkb .pkb-foe.is-target::after { inset: -3px; border-radius: 10px; }
+
+  /* ── 내 파티 — 히어로 카드 · 벤치 · 속성 배지 · 약점 공략! ───────────── */
+  .pkb .pkb-allies { gap: 7px; align-items: flex-end; max-width: 100%; }
+  .pkb .pkb-hero { width: clamp(48px, 13.5vw, 72px); }
+  .pkb .pkb-hero-plate { left: 0; transform: none; bottom: -13px; font-size: 8.5px; padding: 1px 6px; max-width: 150px; }
+  .pkb.pkb-duel .pkb-foezone .pkb-hero-plate { left: auto; right: 0; transform: none; }
+  .pkb .pkb-hero-elem { top: auto !important; right: 3px !important; bottom: 3px !important; left: auto !important; }
+  .pkb .pkb-hero-elem .nc-elem.hero { padding: 1px 5px 1px 3px; font-size: 8.5px; gap: 2px; border-width: 1.5px; }
+  .pkb .pkb-hero-elem .nc-elem.hero .nc-elem-ic { width: 11px; height: 11px; }
+  .pkb .pkb-hero-match { bottom: -27px; font-size: 8.5px; padding: 1px 6px; }
+  .pkb .pkb-benchs { gap: 5px; }
+  .pkb .pkb-bench { width: clamp(25px, 7vw, 38px); }
+  .pkb .pkb-bench .card-grade { display: none; }
+  .pkb .pkb-bench-elem { top: -4px; left: -3px; }
+  .pkb .pkb-bench-elem .nc-elem.xs { padding: 2px; border-radius: 6px; }
+  .pkb .pkb-bench-elem .nc-elem.xs .nc-elem-ic { width: 13px; height: 13px; }
+  .pkb .pkb-bench .card-grade { font-size: 6.5px; padding: 0 3px; left: 1px; top: 1px; }
+
+  /* ── 하단 대사창 · 2×2 커맨드 패드 컴팩트 ───────────────────────────── */
+  .pkb .pkb-footer { padding: 5px 8px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 4px; }
+  .pkb .pkb-dialog { min-height: 56px; padding: 5px 9px 6px; gap: 2px; border-width: 1.5px; border-radius: 11px; }
+  .pkb .pkb-dlg-who { font-size: 9px; padding: 0 6px; }
+  .pkb .pkb-line { font-size: 12px; line-height: 1.35; }
+  .pkb .pkb-line:not(.is-last) { display: none; }
+  .pkb .pkb-pad { gap: 5px; }
+  .pkb .pkb-key { min-height: 46px; border-radius: 11px; font-size: 13px; padding: 4px 6px; }
+  .pkb .pkb-key small { display: none; }
+
+  /* ── 🎓 약점 격파 튜토리얼 — 안내 카드를 하단 도크로, 전투 화면은 위 ── */
+  .ncwt-root { padding: 0 !important; align-items: flex-start !important; justify-content: flex-start !important; background: radial-gradient(ellipse at 50% 24%, #141c3c 0%, #03050c 78%) !important; }
+  .ncwt-shell { width: 100% !important; height: calc(100dvh - 170px) !important; border-radius: 0 !important; border-left: 0; border-right: 0; border-top: 0; }
+  .ncwt-head { padding: 4px 9px; gap: 6px; }
+  .ncwt-kicker { font-size: 10.5px; }
+  .ncwt-stepno { font-size: 10px; padding: 1px 8px; }
+  .ncwt-noskip { display: none; }
+  .ncwt-arena { padding: 0; }
+  .ncwt-tip {
+    position: fixed !important;
+    left: 6px !important; right: 6px !important;
+    top: auto !important; bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important; max-width: none !important; max-height: 162px; overflow: hidden;
+    padding: 8px 10px 9px !important; border-radius: 14px;
+  }
+  .ncwt-tip-step { margin-bottom: 2px; font-size: 9.5px; }
+  .ncwt-tip h4 { font-size: 12.5px; margin-bottom: 3px; gap: 4px; line-height: 1.3; }
+  .ncwt-tip h4 .ni { width: 14px; height: 14px; }
+  .ncwt-tip-body { font-size: 10.5px; line-height: 1.45; margin-bottom: 4px; }
+  .ncwt-tip-foot { font-size: 9.5px; line-height: 1.35; gap: 3px; }
+  .ncwt-tip-foot .ni { width: 10px; height: 10px; }
+  .ncwt-actions { margin-top: 5px; }
+  .ncwt-next { min-width: 92px; min-height: 34px; padding: 6px 12px; font-size: 12px; }
+
+  /* 튜토리얼 전투 화면: 상단 바 · NOW · 대사창은 안내 카드가 대신하므로 숨기고 공간 확보 */
+  .pkb.is-tutorial .pkb-bar { display: none; }
+  .pkb.is-tutorial .pkb-dialog { display: none; }
+  .pkb.is-tutorial #tbOrder { display: none; }
+  .pkb.is-tutorial .pkb-stage {
+    grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+    grid-template-areas: "foehud" "foes" "ally" "allyhud" !important;
+    gap: 3px !important;
+    padding: 2px 6px 0 !important;
+  }
+  .pkb.is-tutorial .pkb-foezone { padding: 14px 0 4px !important; }
+  .pkb.is-tutorial .pkb-allyzone { padding: 15px 0 27px !important; }
+  .pkb.is-tutorial .pkb-footer { padding: 4px 8px calc(5px + env(safe-area-inset-bottom, 0px)) !important; }
+  .pkb.is-tutorial .pkb-key { min-height: 44px; }
+
+  /* 보유 카드 · 육성 빠른 이동 칩 — 가로 스크롤 대신 줄바꿈 */
+  .is-roster .rost-jump { flex-wrap: wrap; overflow-x: visible; padding-bottom: 2px; gap: 6px; }
+  .is-roster .rost-jump-chip { padding: 6px 10px; gap: 5px; }
+  .is-roster .rost-jump-chip b { font-size: 12.5px; }
+
+  /* ⚔️ 1:1 친구 대전 — 카드 크기 확정 */
+  .pkb.pkb-duel .pkb-hero { width: clamp(52px, 15vw, 84px); }
+}
+
+/* 아주 낮은 화면(375×667 iPhone SE 급) — 전투 · 튜토리얼 추가 압축 */
+@media (max-width: 700px) and (max-height: 700px) {
+  .pkb .pkb-bar { padding: 3px 8px; }
+  .pkb .pkb-stage { gap: 3px !important; padding: 3px 7px 1px !important; }
+  .pkb .pkb-foezone { padding: 13px 0 4px !important; }
+  .pkb .pkb-allyzone { padding: 14px 0 25px !important; }
+  .pkb .pkb-foehud .pkb-hud,
+  .pkb .pkb-allyhud .pkb-hud { padding: 3px 8px 4px; }
+  .pkb .pkb-foehud .pkb-hud-intent { margin-top: 2px; font-size: 9.5px; padding: 0 6px; }
+  .pkb .pkb-hud-break { margin: 1px 0 0; }
+  .pkb .pkb-hud-break .tb-tough { height: 8px; }
+  .pkb .pkb-hud-break .nc-elem { font-size: 9px; padding: 1px 4px 1px 2px; }
+  .pkb .pkb-hud-break .nc-elem .nc-elem-ic { width: 11px; height: 11px; }
+  .pkb .pkb-foehud .pkb-hpbar,
+  .pkb .pkb-allyhud .pkb-hpbar { height: 12px; }
+  .pkb .pkb-foehud .pkb-hp-num,
+  .pkb .pkb-allyhud .pkb-hp-num { top: -11px; }
+  .pkb .pkb-foe .pkb-foe-name { font-size: 9px; }
+  .pkb .pkb-foe .pkb-foe-meta .tb-foe-hp { font-size: 8.5px; }
+  .pkb .pkb-foe .tb-weak .nc-elem { padding: 1px; }
+  .pkb .pkb-foe .tb-weak .nc-elem .nc-elem-ic { width: 11px; height: 11px; }
+  .pkb .pkb-order { height: 36px !important; min-height: 36px; max-height: 36px; padding: 2px 7px !important; }
+  .pkb .pkb-oc { width: 28px; height: 28px; }
+  .pkb .pkb-oc.now { width: 32px; height: 32px; }
+  .pkb .pkb-foes.n-2 .pkb-foe { width: clamp(52px, 15.5vw, 64px); }
+  .pkb .pkb-foes.n-3 .pkb-foe { width: clamp(48px, 14vw, 60px); }
+  .pkb .pkb-foes.n-4 .pkb-foe,
+  .pkb .pkb-foes.n-5 .pkb-foe { width: clamp(42px, 11.5vw, 54px); }
+  .pkb .pkb-foehud .pkb-hud-intent { display: none; }
+  .pkb .pkb-foezone { padding: 14px 0 2px !important; }
+  .pkb .pkb-allyzone { padding: 14px 0 21px !important; }
+  .pkb .pkb-hero { width: clamp(40px, 11.5vw, 54px); }
+  .pkb .pkb-hero-plate { bottom: -12px; font-size: 7.5px; }
+  .pkb .pkb-hero-match { bottom: -24px; font-size: 8px; }
+  .pkb .pkb-bench { width: clamp(22px, 6.2vw, 34px); }
+  .pkb .pkb-dialog { min-height: 46px; padding: 4px 8px 4px; }
+  .pkb .pkb-line { font-size: 11.5px; }
+  .pkb .pkb-key { min-height: 38px; font-size: 12.5px; border-radius: 10px; }
+  .pkb .pkb-footer { padding: 4px 8px calc(5px + env(safe-area-inset-bottom, 0px)); gap: 3px; }
+  .pkb.is-tutorial .pkb-key { min-height: 36px; }
+  .pkb.is-tutorial .pkb-stage { gap: 2px !important; padding: 2px 6px 0 !important; }
+  .pkb.is-tutorial .pkb-foezone { padding: 12px 0 2px !important; }
+  .pkb.is-tutorial .pkb-allyzone { padding: 13px 0 24px !important; }
+
+  .ncwt-shell { height: calc(100dvh - 148px) !important; }
+  .ncwt-head { padding: 3px 8px; }
+  .ncwt-tip { max-height: 142px; padding: 6px 9px 7px !important; bottom: calc(4px + env(safe-area-inset-bottom, 0px)) !important; }
+  .ncwt-tip-step { font-size: 9px; margin-bottom: 1px; }
+  .ncwt-tip h4 { font-size: 11.5px; margin-bottom: 2px; }
+  .ncwt-tip h4 .ni { width: 13px; height: 13px; }
+  .ncwt-tip-body { font-size: 10px; line-height: 1.38; margin-bottom: 3px; }
+  .ncwt-tip-foot { font-size: 9px; line-height: 1.3; }
+  .ncwt-actions { margin-top: 3px; }
+  .ncwt-next { min-height: 30px; padding: 4px 10px; font-size: 11.5px; }
+}
+
+/* 390×844 처럼 세로 여유가 있는 폰 — 적 이름 두 줄까지 (375×667 은 한 줄 유지) */
+@media (max-width: 700px) and (min-height: 701px) {
+  .pkb .pkb-foe-name { -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; line-height: 1.18; }
+  .pkb .pkb-foe .tb-foe-chips { display: none; }
+  .pkb .pkb-allyhud .pkb-hud { padding-bottom: 6px; }
+}
