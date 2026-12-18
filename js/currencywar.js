@@ -226,10 +226,16 @@
     if (!e || !e.BY_ID) return null;
     return (e.BY_ID && e.BY_ID[id]) || null;
   }
+  /** 🚫 화폐전쟁 등장 금지 카드 — 너무 강해 밸런스가 무너지는 카드 (v191 · 산타 카리나) */
+  var CW_BAN_RE = /산타\s*카리나/;
+  function cwBanned(c) {
+    if (!c) return true;
+    return CW_BAN_RE.test(String(c.name || '') + ' ' + String(c.title || '') + ' ' + String(c.id || ''));
+  }
   function allCards() {
     var e = engine();
     if (!e || !e.POOL) return [];
-    return e.POOL.filter(function (c) { return c && !c.deleted; });
+    return e.POOL.filter(function (c) { return c && !c.deleted && !cwBanned(c); });
   }
   function elementOf(card) {
     try {
@@ -569,7 +575,7 @@
       dim: 1, idx: 1, hp: HP_MAX, gold: tut ? 14 : 10, level: 3, xp: 0,
       wins: 0, losses: 0, streak: 0, lossStreak: 0, bestStreak: 0,
       nodesCleared: 0, dimsCleared: 0, creditsEarned: 0,
-      units: [], basics: {}, relics: {}, benchUnlockAt: 0,
+      units: [], grantUnits: [], basics: {}, relics: {}, benchUnlockAt: 0,
       shop: [], shopLocked: false, rerolls: 0,
       strategy: null, mods: {}, investTaken: [], log: [],
       phase: 'map', tutorial: tut, tutStep: tut ? 1 : 0,
@@ -590,14 +596,13 @@
       var mate = null;
       var pool2 = low.filter(function (c) { return c.id !== X.id && elementOf(c).key === el; });
       if (pool2.length) mate = pick(pool2, rngOf(r, 13));
-      if (mate) addUnit(r, mate.id, 'bench', { free: true });
-      else addUnit(r, X.id, 'bench', { free: true });
+      r.grantUnits = [mate ? mate.id : X.id];
       r.shopSeed = { X: X.id, mate: mate ? mate.id : X.id };
     } else {
       r.shop = rollShop(r, 5);
       /* 시작 유닛 2명 — 첫 상점만으로는 전투가 너무 어렵습니다 */
       var starters = shuffle(poolByCost(1), rngOf(r, 7)).slice(0, 2);
-      starters.forEach(function (c) { addUnit(r, c.id, 'bench', { free: true }); });
+      r.grantUnits = starters.map(function (c) { return c.id; });
     }
     return r;
   }
@@ -1209,6 +1214,7 @@
       if (!run.relics) run.relics = {};
       if (!run.log) run.log = [];
       if (!run.uidSeq) run.uidSeq = run.units.length + 1;
+      if (!Array.isArray(run.grantUnits)) run.grantUnits = [];
     }
   }
 
@@ -1244,6 +1250,7 @@
     return run.units.filter(function (u) { return u.zone === 'board' && u.slot === slot; })[0] || null;
   }
   /** 롤체식 통합 전술 보드 — 3행 × 6열 자유 배치 */
+  /** 롤체식 통합 전술 보드 — 3행 × 6열 자유 배치 */
   function boardGridHtml() {
     var cells = '';
     for (var r = 0; r < BOARD_ROWS; r++) {
@@ -1255,12 +1262,9 @@
       }
       cells += '</div></div>';
     }
-    return '<div class="cw-board">' +
-      '<div class="cw-board-head"><b>' + ico('users') + ' 전술 보드</b>' +
-        '<span class="cw-deploy">출전 <b>' + deployedCount(run) + '/' + deployLimit(run) + '</b></span>' +
-        '<span class="cw-board-hint">1열이 적을 막고, 2·3열이 안전하게 스킬을 씁니다</span>' +
-      '</div>' + cells + '</div>';
+    return '<div class="cw-board" aria-label="전술 보드">' + cells + '</div>';
   }
+  /** 하단 독 중앙 — 대기석 9칸 한 줄 (옆에 판매 토글) */
   function benchHtml() {
     var list = run.units.filter(function (u) { return u.zone === 'bench'; });
     var out = '';
@@ -1268,7 +1272,11 @@
       out += list[i] ? unitCardHtml(list[i])
         : '<button type="button" class="cw-slot bench" data-cw="slot" data-slot="bench-' + i + '" aria-label="대기석"><i>' + ico('plus') + '</i></button>';
     }
-    return '<div class="cw-bench"><header><b>' + ico('box') + ' 대기석</b><em>' + list.length + '/' + BENCH_MAX + '</em></header>' +
+    return '<div class="cw-bench">' +
+      '<div class="cw-benchside">' +
+        '<b>대기석</b><em>' + list.length + '/' + BENCH_MAX + '</em>' +
+        '<button type="button" class="cw-ab sell' + (sellMode ? ' on' : '') + '" data-cw="sellmode" title="판매 모드 — 유닛을 누르면 골드로 환급합니다">' + ico('coin') + '<b>판매</b></button>' +
+      '</div>' +
       '<div class="cw-benchrow">' + out + '</div></div>';
   }
 
@@ -1321,93 +1329,74 @@
     return score;
   }
 
+  /** 상단 바 — 좌: 나가기 · 내 티어 / 중앙: 준비 단계 · 타임라인 · 파티 HP / 우: 유틸 아이콘 */
+  /** 가로 스테이지 타임라인 — 지난 노드 · 현재 노드(강조) · 보스 */
+  function stageTimelineHtml() {
+    var p = dimPlan(run.dim);
+    var out = [];
+    p.nodes.forEach(function (kind, i) {
+      var idx = i + 1;
+      var m = NODE_META[kind] || NODE_META.combat;
+      var st = idx < run.idx ? ' done' : (idx === run.idx ? ' now' : '');
+      out.push('<span class="cw-tln' + st + (kind === 'boss' ? ' boss' : '') + '" style="--nc:' + m.color + '" title="' + esc(run.dim + '-' + idx + ' ' + m.name) + '">' + ico(m.ico) + '</span>');
+      if (i < p.nodes.length - 1) out.push('<i class="cw-tll' + (idx < run.idx ? ' done' : '') + '"></i>');
+    });
+    return '<div class="cw-tltrack" aria-label="스테이지 진행">' + out.join('') + '</div>';
+  }
   function hudHtml() {
     var hpMax = HP_MAX + (run.mods.hpMax || 0);
-    var hpPct = Math.round(run.hp / Math.max(1, hpMax) * 100);
-    var intEl = interestOf(run);
+    var hp = Math.max(0, Math.round(run.hp));
     var kind = nodeTypeAt(run.dim, run.idx);
     var km = NODE_META[kind] || NODE_META.combat;
-    var need = xpNeed(run.level);
-    var isMax = run.level >= LEVEL_MAX;
-    var xpNow = isMax ? 0 : (run.xp || 0);
-    var xpLeft = isMax ? 0 : Math.max(0, need - xpNow);
-    var xpTxt = isMax ? 'MAX' : ('EXP ' + xpNow + '/' + need + ' (다음까지 ' + xpLeft + ')');
-    var xpPct = isMax ? 100 : Math.round(xpNow / Math.max(1, need) * 100);
+    var tier = tierState();
+    var cur = tierDef(tier.index);
     var partyBtn = (mode === 'room' && roomCode)
-      ? '<button class="cw-btn party in" type="button" data-cw="party" title="친구 방 현황 · 나가기"><span>' + ico('users') + ' 친구 방</span><em>' + esc(roomCode) + '</em></button>'
-      : '<button class="cw-btn party" type="button" data-cw="party" title="친구와 같이하기 — 방 만들기 · 참가"><span>' + ico('users') + ' 친구랑 같이하기</span></button>';
-    return '<div class="cw-title">' +
-        '<span class="cw-logo" aria-hidden="true">' + ico('coin') + '</span>' +
-        '<span class="cw-title-tx"><b>성운 화폐전쟁</b><i>파티 HP ' + Math.max(0, Math.round(run.hp)) + ' / ' + hpMax + ' · ' + (run.streak || run.lossStreak || 0) + (run.lossStreak ? '연패' : '연승') + '</i></span>' +
+      ? '<button class="cw-btn party in" type="button" data-cw="party" title="친구 방 현황 · 나가기"><span>' + ico('users') + '</span><b>친구 방</b><em>' + esc(roomCode) + '</em></button>'
+      : '<button class="cw-btn party" type="button" data-cw="party" title="친구와 같이하기 — 방 만들기 · 참가"><span>' + ico('users') + '</span><b>친구랑 같이하기</b></button>';
+    return '<div class="cw-tl">' +
+        '<button class="cw-btn exit" type="button" data-cw="exit" title="나가기 — 저장하거나 포기할 수 있어요">' + ico('home') + '<span>나가기</span></button>' +
+        '<button class="cw-tiermine" type="button" data-cw="tierJump" style="--tc:' + cur.color + ';--tg:' + cur.glow + '" title="' + esc('내 티어 — ' + cur.name + ' (' + (tier.index + 1) + '/' + TIERS.length + ') · 티어표 보기') + '">' +
+          '<i>' + ico(cur.ico) + '</i><b>' + esc(cur.name) + '</b><em>' + (tier.index + 1) + '/' + TIERS.length + '</em>' +
+        '</button>' +
       '</div>' +
-      '<div class="cw-stage" title="현재 라운드">' +
-        '<b style="--ec:' + km.color + '">' + ico(km.ico) + ' ' + run.dim + '-' + run.idx + ' ' + km.name + '</b>' +
-        '<span class="cw-dots">' + dimPlan(run.dim).nodes.map(function (k, i) {
-          var on = (i + 1) < run.idx, cur = (i + 1) === run.idx;
-          return '<i class="' + (on ? 'done' : (cur ? 'cur' : '')) + '"></i>';
-        }).join('') + '</span>' +
-      '</div>' +
-      '<div class="cw-hud">' +
-        '<span class="cw-hi hp" title="파티 HP"><i>파티 HP</i><b>' + Math.max(0, Math.round(run.hp)) + '</b><span class="cw-bar"><i style="width:' + clamp(hpPct, 0, 100) + '%"></i></span></span>' +
-        '<span class="cw-hi gold" title="보유 골드">' + ico('coin') + '<b>' + fmt(run.gold) + '</b><i>G</i></span>' +
-        '<span class="cw-hi int" title="다음 라운드에 받는 이자 (10골드당 +1, 최대 +5)">' + ico('credit') + '<i>이자</i><b>+' + intEl + '</b>' + (intEl >= (run.mods.interestCap || 5) ? '<em>MAX</em>' : '') + '</span>' +
-        '<span class="cw-hi lv" title="레벨 = 출전 가능 인원 · 경험치 ' + xpTxt + '">' +
-          ico('users') + '<b class="cwlv">Lv.' + run.level + '</b><em class="cwdeploy">출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</em>' +
-          '<span class="cw-xpwrap"><span class="cw-xpbar mini"><i style="width:' + xpPct + '%"></i></span><em class="cwxp">' + xpTxt + '</em></span>' +
+      '<div class="cw-tm">' +
+        '<span class="cw-stage-lb" style="--ec:' + km.color + '">' +
+          '<i>' + ico(km.ico) + '</i>' +
+          '<span><b>준비 단계</b><em>' + run.dim + '-' + run.idx + '</em></span>' +
         '</span>' +
-        '<span class="cw-hi streak' + (run.streak ? ' on' : (run.lossStreak ? ' cold' : '')) + '" title="연승·연패 보너스 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3">' +
-          ico(run.lossStreak ? 'snow' : 'fire') + '<b>' + (run.streak || run.lossStreak || 0) + (run.lossStreak ? '연패' : '연승') + '</b>' +
-          (streakBonus(run) ? '<em>+' + streakBonus(run) + 'G</em>' : '') + '</span>' +
+        stageTimelineHtml() +
+        '<span class="cw-hi hp" title="파티 HP — 0이 되면 도전 실패">' + ico('heart') + '<b>' + hp + '</b><em>/' + hpMax + '</em></span>' +
       '</div>' +
       '<div class="cw-acts">' +
-        '<button class="cw-btn howto" type="button" data-cw="howto">' + ico('bulb') + ' 하는 법</button>' +
-        '<button class="cw-btn guide" type="button" data-cw="guide">' + ico('book') + ' 시너지·공략</button>' +
-        '<button class="cw-btn gear" type="button" data-cw="gear">' + ico('shield') + ' 장비</button>' +
+        '<button class="cw-btn howto" type="button" data-cw="howto" title="하는 법">' + ico('bulb') + '<span>하는 법</span></button>' +
+        '<button class="cw-btn guide" type="button" data-cw="guide" title="시너지·공략">' + ico('book') + '<span>시너지·공략</span></button>' +
+        '<button class="cw-btn gear" type="button" data-cw="gear" title="장비 · 유물">' + ico('shield') + '<span>장비</span></button>' +
         partyBtn +
         '<button class="cw-btn tut" type="button" data-cw="tut" title="튜토리얼 다시보기">?</button>' +
-        '<button class="cw-btn exit" type="button" data-cw="exit" title="나가기 — 저장하거나 포기할 수 있어요">' + ico('home') + '<span>나가기</span></button>' +
       '</div>';
   }
-  function synPanelHtml() { return synColumnHtml(); }
+
   function synColumnHtml() {
     var syn = synergyOf(run);
     var list = syn.list.filter(function (x) { return x.count > 0 || x.lv > 0; });
     list.sort(function (a, b) { return (b.lv - a.lv) || (b.count - a.count); });
+    var head = '<header class="cw-syn-h">' + ico('sparkle') + '<b>유대</b><em>' + list.filter(function (x) { return x.lv; }).length + '</em></header>';
     if (!list.length) {
-      return '<aside class="cw-syncol"><h4>' + ico('sparkle') + ' 유대</h4>' +
+      return '<aside class="cw-syncol">' + head +
         '<p class="cw-syncol-empty">같은 <b>성흔</b>나 <b>속성</b>을 2명 이상 모으면 유대가 켜집니다.</p></aside>';
     }
-    return '<aside class="cw-syncol"><h4>' + ico('sparkle') + ' 유대 <em>' + list.filter(function (x) { return x.lv; }).length + '</em></h4>' +
+    return '<aside class="cw-syncol">' + head +
       list.map(function (x) {
         var s2 = x.syn;
-        return '<span class="cw-syncol-chip' + (x.lv ? ' on' : '') + '" style="--ec:' + s2.color + '" title="' + esc(s2.desc) + '">' +
-          ico(s2.ico) + '<b>' + esc(s2.name.replace(/의 .*$/, '')) + '</b>' +
-          '<em>' + x.count + (x.next ? '/' + x.next : '') + '</em>' +
-          (x.lv ? '<i class="lv">' + x.lv + '</i>' : '') +
+        var tiers = (s2.tiers || []).map(function (n) {
+          return '<b class="' + (x.count >= n ? 'on' : '') + '">' + n + '</b>';
+        }).join('<em>/</em>');
+        var tip = s2.name + (x.lv && s2.tiers_desc ? ' · ' + s2.tiers_desc[x.lv - 1] : (s2.desc ? ' · ' + s2.desc : ''));
+        return '<span class="cw-syn-item' + (x.lv ? ' on' : '') + '" style="--ec:' + s2.color + '" title="' + esc(tip) + '">' +
+          '<i class="cw-syn-dia"><u></u><span>' + ico(s2.ico) + '</span><b>' + x.count + '</b></i>' +
+          '<span class="cw-syn-tx"><b>' + esc(s2.name.replace(/의 .*$/, '')) + '</b><em class="cw-syn-tval">' + tiers + '</em></span>' +
         '</span>';
       }).join('') + '</aside>';
-  }
-  function synPanelHtmlOld() {
-    var syn = synergyOf(run);
-    var chips = syn.list.filter(function (x) { return x.syn.kind !== 'destiny' || x.count > 0; }).map(function (x) {
-      var on = x.lv > 0;
-      var next = x.next ? ('다음 ' + x.next + '명') : '최대';
-      return '<span class="cw-syn-chip' + (on ? ' on lv' + x.lv : '') + '" style="--ec:' + x.syn.color + '" title="' + esc(x.syn.name + ' · ' + x.syn.tiers_desc[Math.max(0, x.lv - 1)] + (on ? '' : ' / ' + next)) + '">' +
-        '<i>' + ico(x.syn.ico) + '</i><b>' + esc(x.syn.name) + '</b><em>' + x.count + (on ? ' · ' + x.lv : '') + '</em></span>';
-    }).join('');
-    return '<div class="cw-syn" aria-label="유대 시너지">' + chips + '</div>';
-  }
-  function trackHtml() {
-    var p = dimPlan(run.dim);
-    var nodes = p.nodes.map(function (kind, i) {
-      var idx = i + 1;
-      var state = idx < run.idx ? 'done' : (idx === run.idx ? 'now' : 'next');
-      var m = NODE_META[kind];
-      return '<span class="cw-node ' + state + ' ' + kind + '" style="--nc:' + m.color + '">' +
-        '<i>' + ico(m.ico) + '</i><b>' + m.name + '</b><em>' + run.dim + '-' + idx + '</em>' +
-      '</span>' + (i < p.nodes.length - 1 ? '<span class="cw-link' + (idx < run.idx ? ' done' : '') + '"></span>' : '');
-    }).join('');
-    return '<div class="cw-track">' + nodes + '</div>';
   }
   function boardHtml() { return boardGridHtml(); }
   function shopCardHtml(s, i) {
@@ -1439,6 +1428,151 @@
       '<span class="cw-sh-buy">' + (s.sold ? '판매 완료' : (can ? ico('coin') + ' 구매' : '골드 부족')) + '</span>' +
     '</button>';
   }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🎴 v191 — 카드가 대기석으로 날아가 꽂히는 연출 (GPU transform/opacity)
+   * ==================================================================== */
+  var grantBusy = false;
+  function flyLayer() {
+    var l = document.getElementById('cwFlyFx');
+    if (!l) {
+      l = document.createElement('div');
+      l.id = 'cwFlyFx'; l.className = 'cw-flyfx';
+      l.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(l);
+    }
+    return l;
+  }
+  function flyReduced() {
+    try { return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+  /** srcRect → dstRect 로 카드 한 장이 날아갑니다. done 은 착지(또는 생략) 시 호출 */
+  function flyCard(srcRect, dstRect, card, delay, done) {
+    var end = function () { if (done) { var f = done; done = null; f(); } };
+    if (!srcRect || !dstRect || !srcRect.width || !dstRect.width || flyReduced()) { end(); return; }
+    var layer = flyLayer();
+    var el = document.createElement('div');
+    el.className = 'cw-fly';
+    var art = card ? artOf(card) : '';
+    el.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" />' : '<span class="cw-fly-blank"></span>') + '<i class="cw-fly-spark">' + ico('sparkle') + '</i>';
+    el.style.left = Math.round(dstRect.left) + 'px';
+    el.style.top = Math.round(dstRect.top) + 'px';
+    el.style.width = Math.round(dstRect.width) + 'px';
+    el.style.height = Math.round(dstRect.height) + 'px';
+    layer.appendChild(el);
+    var dx = Math.round((srcRect.left + srcRect.width / 2) - (dstRect.left + dstRect.width / 2));
+    var dy = Math.round((srcRect.top + srcRect.height / 2) - (dstRect.top + dstRect.height / 2));
+    var sx = Math.max(0.28, Math.min(2.2, srcRect.width / Math.max(1, dstRect.width)));
+    var sy = Math.max(0.28, Math.min(2.2, srcRect.height / Math.max(1, dstRect.height)));
+    var mx = Math.round(dx * 0.42), my = Math.round(dy * 0.42 - 34);
+    var anim;
+    try {
+      anim = el.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ') rotate(-7deg)', opacity: 0.15, offset: 0 },
+        { transform: 'translate(' + mx + 'px,' + my + 'px) scale(' + ((sx + 1) / 2).toFixed(3) + ',' + ((sy + 1) / 2).toFixed(3) + ') rotate(4deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(0,0) scale(1,1) rotate(0deg)', opacity: 1, offset: 1 }
+      ], { duration: 470, delay: delay || 0, easing: 'cubic-bezier(.3,.05,.2,1)', fill: 'both' });
+    } catch (e) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      end(); return;
+    }
+    anim.onfinish = function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (dstRect.left != null) landRing(dstRect);
+      end();
+    };
+  }
+  /** 착지 지점에 짧은 빛 링 */
+  function landRing(rect) {
+    if (flyReduced()) return;
+    var layer = flyLayer();
+    var ring = document.createElement('span');
+    ring.className = 'cw-fly-land';
+    ring.style.left = Math.round(rect.left + rect.width / 2) + 'px';
+    ring.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+    ring.style.width = Math.round(rect.width) + 'px';
+    ring.style.height = Math.round(rect.height) + 'px';
+    layer.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 460);
+  }
+  /** 지금 화면에서 이 유닛 카드의 자리 (합체로 사라졌으면 대기석 줄) */
+  function cardFlyDest(u) {
+    if (u) {
+      var el = $('[data-uid="' + u.uid + '"]');
+      if (el) return el.getBoundingClientRect();
+    }
+    var row = $('.cw-benchrow');
+    return row ? row.getBoundingClientRect() : null;
+  }
+  /** 상점 → 대기석 비행 */
+  function flyCardTo(dstRect, srcRect, card) {
+    if (!dstRect) return;
+    flyCard(srcRect, dstRect, card, 0, null);
+    cwSfx('equip');
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🎁 v191 — 처음 캐릭터 얻기 → 대기석으로 차라락!
+   * ==================================================================== */
+  function grantCardHtml(c, i) {
+    var el = elementOf(c), dz = destinyOfCard(c);
+    return '<span class="cw-grant-card" data-gi="' + i + '" style="--ec:' + el.color + '">' +
+      '<span class="cw-gc-art">' + artHtml(c, 'cw-gc-img') +
+        '<i class="cw-gc-el">' + ico(el.ico) + '</i>' +
+        '<i class="cw-gc-dz" style="--dc:' + dz.color + '">' + ico(dz.ico) + '</i>' +
+      '</span>' +
+      '<span class="cw-gc-grade">' + esc(c.grade || '') + '</span>' +
+      '<span class="cw-gc-name">' + esc(c.name) + '</span>' +
+      '<span class="cw-gc-chips"><i style="--ec:' + el.color + '">' + ico(el.ico) + esc(el.name) + '</i><i style="--dc:' + dz.color + '">' + ico(dz.ico) + esc(dz.name) + '</i></span>' +
+    '</span>';
+  }
+  function openGrant() {
+    if (!run || grantBusy) return;
+    if (!run.grantUnits || !run.grantUnits.length) return;
+    if (overlay && overlay.className.indexOf('grant') >= 0 && !overlay.hidden) return;
+    var cards = run.grantUnits.map(function (id) { return CARD(id); }).filter(Boolean);
+    if (!cards.length) { run.grantUnits = []; return; }
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('gift') + ' 처음 캐릭터 얻기</h3>' +
+        '<span class="cw-ov-tag">' + ico('sparkle') + ' 시작 캐릭터 ' + cards.length + '명</span></div>' +
+      '<div class="cw-ov-body cw-grant-body">' +
+        '<p class="cw-grant-lead">' + ico('sparkle') + ' 여정을 함께할 <b>시작 캐릭터</b>예요. 받으면 <b>대기석</b>으로 들어갑니다.</p>' +
+        '<div class="cw-grant-cards">' + cards.map(grantCardHtml).join('') + '</div>' +
+        '<p class="cw-grant-note">' + ico('bulb') + ' 대기석 카드를 누른 뒤 <b>1열·2열·3열</b> 칸을 누르면 출전합니다.</p>' +
+        '<div class="cw-grant-foot"><button class="cw-grant-take" type="button" data-cw="grantTake">' + ico('sparkle') + '<b>캐릭터 획득</b></button></div>' +
+      '</div>', 'grant');
+    cwSfx('augment');
+  }
+  function takeGrant() {
+    if (!run || grantBusy) return;
+    if (!run.grantUnits || !run.grantUnits.length) return;
+    grantBusy = true;
+    if (root) root.classList.add('cw-granting');
+    var ids = run.grantUnits.slice();
+    var srcRects = $$('#cwOverlay .cw-grant-card').map(function (e) { return e.getBoundingClientRect(); });
+    var fallback = (function () { var c = $('#cwOverlay .cw-ov-card'); return c ? c.getBoundingClientRect() : null; })();
+    run.grantUnits = [];
+    closeOverlay();
+    ui('open');
+    var landed = 0;
+    ids.forEach(function (id, i) {
+      T(function () {
+        if (!run) return;
+        var u = addUnit(run, id, 'bench', { free: true });
+        saveRun(); render();
+        var dst = cardFlyDest(u);
+        flyCard(srcRects[i] || srcRects[0] || fallback, dst, CARD(id), 0, function () {
+          landed += 1;
+          cwSfx('buy');
+          if (landed >= ids.length) {
+            grantBusy = false;
+            if (root) root.classList.remove('cw-granting');
+            saveRun(); render();
+          }
+        });
+      }, i * 150);
+    });
+  }
+
   /** 상점 팝업 — 큰 카드 5장 + 확률표 + 리롤/잠금 */
   function openShop() {
     var rates = tierRates(run), total = 0, k;
@@ -1468,19 +1602,31 @@
     }
   }
   /** 하단 액션 바 */
+  /** 하단 일체형 독 — 좌: Lv · EXP · 레벨업 / 중앙: 대기석 / 우: 연승 · 골드 · 상점 */
   function actionBarHtml() {
-    var kind = nodeTypeAt(run.dim, run.idx);
-    var km = NODE_META[kind] || NODE_META.combat;
-    var label = kind === 'combat' ? '전투 시작' : kind === 'boss' ? '보스 도전' : kind === 'reward' ? '보물 열기'
-      : kind === 'supply' ? '보급 열기' : (kind === 'invest' || kind === 'augment') ? '증강체 3택1' : kind === 'creep' ? '크립 시작' : '전투 시작';
-    return '<div class="cw-actionbar">' +
-      '<button type="button" class="cw-ab shop" data-cw="shopOpen">' + ico('shop') + '<b>상점</b>' +
-        '<em>' + fmt(run.gold) + 'G · Lv.' + run.level + (run.shopLocked ? ' · 잠김' : '') + '</em></button>' +
-      '<button type="button" class="cw-ab xp" data-cw="xp"' + (run.gold < XP_COST || run.level >= LEVEL_MAX ? ' disabled' : '') + '>' + ico('growth') + '<b>레벨업</b><em>' + XP_COST + 'G · ' + (run.level >= LEVEL_MAX ? 'MAX' : 'EXP ' + (run.xp || 0) + '/' + xpNeed(run.level) + ' (' + Math.max(0, xpNeed(run.level) - (run.xp || 0)) + ' 남음)') + '</em></button>' +
-      '<button type="button" class="cw-ab sell' + (sellMode ? ' on' : '') + '" data-cw="sellmode">' + ico('coin') + '<b>판매</b><em>유닛 환급</em></button>' +
-      '<button type="button" class="cw-ab gear" data-cw="gear">' + ico('shield') + '<b>장비</b><em>' + Object.keys(run.relics || {}).filter(function (k2) { return run.relics[k2] > 0; }).length + '개 보유</em></button>' +
-      '<button type="button" class="cw-ab go" data-cw="node" style="--ec:' + km.color + '">' + ico(km.ico) + '<b>' + label + '</b><em>' + run.dim + '-' + run.idx + ' ' + km.name + '</em></button>' +
-    '</div>';
+    var isMax = run.level >= LEVEL_MAX;
+    var need = xpNeed(run.level);
+    var xpNow = isMax ? 0 : (run.xp || 0);
+    var xpLeft = isMax ? 0 : Math.max(0, need - xpNow);
+    var xpTxt = isMax ? 'EXP MAX' : ('EXP ' + xpNow + '/' + need + ' · ' + xpLeft + ' 남음');
+    var xpPct = isMax ? 100 : Math.round(xpNow / Math.max(1, need) * 100);
+    var st = run.streak || run.lossStreak || 0;
+    return '<div class="cw-dk-lv">' +
+        '<span class="cw-hi lv" title="레벨 = 최대 출전 인원 · 경험치는 레벨업 버튼으로 삽니다">' +
+          '<b class="cwlv">Lv.' + run.level + '</b>' +
+          '<span class="cw-xpwrap"><span class="cw-xpbar mini"><i style="width:' + xpPct + '%"></i></span><em class="cwxp">' + xpTxt + '</em></span>' +
+        '</span>' +
+        '<button class="cw-ab xp" type="button" data-cw="xp"' + (run.gold < XP_COST || isMax ? ' disabled' : '') + ' title="경험치 ' + XP_GAIN + '을 사서 레벨을 올립니다">' +
+          ico('growth') + '<b>레벨업</b><em>' + XP_COST + 'G</em></button>' +
+      '</div>' +
+      benchHtml() +
+      '<div class="cw-dk-rt">' +
+        '<span class="cw-hi streak' + (run.streak ? ' on' : (run.lossStreak ? ' cold' : '')) + '" title="연승·연패 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3 골드">' +
+          ico(run.lossStreak ? 'snow' : 'fire') + '<b>' + st + '</b></span>' +
+        '<span class="cw-hi gold" title="보유 골드 · 다음 라운드 이자 (10골드당 +1, 최대 +' + (run.mods.interestCap || 5) + ')">' +
+          ico('coin') + '<b>' + fmt(run.gold) + '</b><i>G</i><em>이자 +' + interestOf(run) + '</em></span>' +
+        '<button class="cw-ab shop" type="button" data-cw="shopOpen" title="상점 — 카드 5장 · 리롤 · 잠금">' + ico('shop') + '<b>상점</b></button>' +
+      '</div>';
   }
   function shopHtml() { return actionBarHtml(); }
   function stratBarHtml() {
@@ -1495,11 +1641,32 @@
       '<button type="button" class="cw-btn sm" data-cw="guide">바꾸기</button>' +
     '</div>';
   }
-  function sideInfoHtml() {
+  /** 우측 사이드 안내 — 시작 버튼은 하단 독의 [전투 시작/크립 시작] 한 곳에만 둡니다 (v190 중복 버튼 제거) */
+  /** 무대 우측 가장자리 오렌지-골드 CTA — 이 화면의 유일한 [data-cw=node] 버튼 */
+  /** 중앙 아레나 무대 — 큰 출전 수 · 3×6 보드 · 우측 CTA */
+  /** 노드 종류별 출전 버튼 문구 */
+  function nodeCtaWord(kind) {
+    if (kind === 'boss') return '보스 도전';
+    if (kind === 'reward') return '보물 열기';
+    if (kind === 'supply') return '보급 열기';
+    if (kind === 'invest' || kind === 'augment') return '증강체 선택';
+    return '출전';
+  }
+  function arenaHtml() {
+    var dep = deployedCount(run), lim = deployLimit(run);
+    return '<div class="cw-arena">' +
+      '<div class="cw-arena-top">' +
+        '<span class="cw-deploybig' + (dep >= lim ? ' full' : '') + '" title="출전 ' + dep + ' / 최대 ' + lim + ' — 레벨이 오르면 더 많이 출전합니다">' +
+          '<i>' + ico('users') + '</i><b>' + dep + '</b><em>/' + lim + '</em></span>' +
+        '<span class="cw-arena-cap">전술 보드</span>' +
+      '</div>' +
+      '<div class="cw-arena-body">' + boardGridHtml() + ctaHtml() + '</div>' +
+      logHtml() +
+    '</div>';
+  }
+  function ctaHtml() {
     var kind = nodeTypeAt(run.dim, run.idx);
-    var m = NODE_META[kind];
-    var syn = activeSyn(run);
-    var dep = deployedCount(run);
+    var m = NODE_META[kind] || NODE_META.combat;
     var tips = {
       creep: '중립 몬스터 라운드 — 승리하면 골드와 기본 장비를 얻습니다.',
       augment: '증강체 3택1 — 이자 상한 · 리롤 비용 · 유대 효과 같은 판의 규칙을 바꿉니다.',
@@ -1510,34 +1677,13 @@
       invest: '증강체 3택1 — 판의 규칙을 바꿉니다.',
       encounter: '상대 덱과의 전투 — 강할수록 보상이 커집니다.'
     };
-    return '<div class="cw-side">' +
-      '<div class="cw-side-head"><span>' + ico(m.ico) + ' 다음 노드</span><b style="color:' + m.color + '">' + m.name + ' ' + run.dim + '-' + run.idx + '</b></div>' +
-      '<p class="cw-side-tip">' + esc(tips[kind] || '') + '</p>' +
-      '<div class="cw-side-grid">' +
-        '<span>출전 <b>' + dep + '/' + deployLimit(run) + '</b></span>' +
-        '<span>유대 <b>' + syn.length + '</b>종</span>' +
-        '<span>이자 <b>+' + interestOf(run) + '</b></span>' +
-        '<span>연승 <b>' + run.streak + '</b></span>' +
-      '</div>' +
-      (syn.length ? '<p class="cw-side-syn">' + syn.map(function (x) { return '<span style="--ec:' + x.syn.color + '">' + ico(x.syn.ico) + esc(x.syn.name) + ' ' + x.lv + '</span>'; }).join('') + '</p>' : '') +
-    '</div>';
-  }
-  /** 우측 사이드 안내 — 시작 버튼은 하단 독의 [전투 시작/크립 시작] 한 곳에만 둡니다 (v190 중복 버튼 제거) */
-  function ctaHtml() {
-    var kind = nodeTypeAt(run.dim, run.idx);
-    var m = NODE_META[kind];
-    var hint = kind === 'boss' ? '스테이지의 마지막 관문 — 파티 HP를 크게 회복합니다'
-      : kind === 'creep' ? '중립 몬스터 — 가볍게 이기고 유닛·기본 장비·골드를 챙기세요'
-      : (kind === 'invest' || kind === 'augment') ? '실버 · 골드 · 프리즘 3장 중 하나를 골라 판의 규칙을 바꿉니다'
-      : kind === 'reward' ? '수정 캡슐을 열어 금화 · 경험치 · 기본 장비를 얻습니다'
-      : kind === 'supply' ? '카드나 기본 장비 중 하나를 무료로 받습니다'
-      : '이 라운드를 통과하면 금화 이자와 연속 보너스를 받습니다';
-    return '<div class="cw-cta cw-cta-tip">' +
-      '<span class="cw-go-sub">' + ico('tap') + ' 아래 <b>' + esc(run.dim + '-' + run.idx + ' ' + m.name) + '</b> 버튼을 누르면 시작 — ' + esc(hint) + '</span>' +
-    '</div>';
+    return '<button type="button" class="cw-ab go" data-cw="node" style="--ec:' + m.color + '" title="' + esc((m.name + ' ' + run.dim + '-' + run.idx) + ' — ' + (tips[kind] || '')) + '">' +
+      '<i>' + ico(kind === 'boss' ? 'crown' : 'sword') + '</i>' +
+      '<span><b>' + nodeCtaWord(kind) + '</b><em>(' + run.dim + '-' + run.idx + ' ' + m.name + ')</em></span>' +
+    '</button>';
   }
   function logHtml() {
-    var list = (run.log || []).slice(0, 4);
+    var list = (run.log || []).slice(0, 3);
     if (!list.length) return '<div class="cw-log"><span class="cw-log-empty">' + ico('bulb') + ' 상점에서 카드를 고용해 1열·2열·3열 보드에 배치해 보세요.</span></div>';
     return '<div class="cw-log">' + list.map(function (l) { return '<span class="cw-log-li">' + esc(l.text) + '</span>'; }).join('') + '</div>';
   }
@@ -1563,8 +1709,7 @@
       stratBarHtml() +
       '<div class="cw-main">' +
         synColumnHtml() +
-        '<div class="cw-center">' + boardHtml() + benchHtml() + '</div>' +
-        '<aside class="cw-side">' + sideInfoHtml() + ctaHtml() + logHtml() + '</aside>' +
+        '<div class="cw-center">' + arenaHtml() + '</div>' +
       '</div>' +
       '<div class="cw-dock">' + actionBarHtml() + '</div>' +
       '<div class="cw-overlay" id="cwOverlay" hidden></div>' +
@@ -1581,6 +1726,7 @@
     if (battle && battle.running && !battle.done) renderBattle();
     renderTutorial();
     if (run.phase === 'battle' && battle) renderBattle();
+    if (run.grantUnits && run.grantUnits.length) openGrant();
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -1625,6 +1771,7 @@
       if (act === 'sellmode') { sellMode = !sellMode; ui('tab'); render(); return; }
     if (act === 'howto') { openHowto(); return; }
       if (act === 'shopOpen') { openShop(); return; }
+      if (act === 'grantTake') { takeGrant(); return; }
     if (act === 'node') { enterNode(); return; }
       if (act === 'guide') { openGuide(guideTab); return; }
       if (act === 'guide-syn') { openGuide('syn'); return; }
@@ -1665,7 +1812,13 @@
       if (act === 'lobbyHowto') { openHowto(); return; }
       if (act === 'tutYes') { closeOverlay(); startTutorial(true); return; }
       if (act === 'lobbyTutFromHowto') { closeOverlay(); if (run && !run.__settled && mode === 'solo') lobbyNewConfirmTut(); else startTutorial(true); return; }
-      if (act === 'tierJump') { var tt = document.getElementById('cwTierTable'); if (tt && tt.scrollIntoView) { try { tt.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } return; }
+      if (act === 'tierJump') {
+        var tt = document.getElementById('cwTierTable');
+        if (tt && tt.scrollIntoView) { try { tt.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} return; }
+        var tnow = tierState();
+        toast('🏅 내 티어 — ' + tierDef(tnow.index).name + ' (' + (tnow.index + 1) + '/' + TIERS.length + ') · 최고 라운드 ' + (tnow.bestStage || '-'), 'gold');
+        return;
+      }
       if (act === 'roomOpen') { roomOpenFromLobby(); return; }
       if (act === 'roomBack') { roomBackToLobby(); return; }
       if (act === 'roomCreate') { createRoomFlow(); return; }
@@ -1695,18 +1848,23 @@
     var s = run.shop[i];
     if (!s || s.sold || !s.cardId) return;
     var c = CARD(s.cardId);
+    /* 🎴 구매한 카드가 대기석으로 날아가는 연출 — 클릭한 상점 카드 위치를 먼저 잡아 둡니다 */
+    var srcEl = document.querySelector('#cwOverlay .cw-shop-grid [data-cw="buy"][data-i="' + i + '"]');
+    var srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
     var cost = costOf(c);
     if (run.gold < cost) { toast('금화가 부족해요 (필요 ' + cost + ')', 'warn'); ui('off'); return; }
     var same = countOf(run, s.cardId, 1);
     if (benchFreeSlots(run) <= 0 && same < 2) { toast('대기석이 가득 찼어요 — 유닛을 팔거나 배치해 주세요', 'warn'); return; }
     run.gold -= cost;
     s.sold = true;
-    addUnit(run, s.cardId);
+    var boughtU = addUnit(run, s.cardId);
     ui('on');
     cwSfx('buy');
     if (run.tutorial && run.tutStep === 1 && countOf(run, s.cardId, 2) >= 1) { /* 합체 완료 */ }
     saveRun(); render();
     coinFx(-cost, null);
+    /* 🎴 대기석(또는 합체 결과)으로 카드가 날아가 꽂히는 연출 */
+    flyCardTo(cardFlyDest(boughtU), srcRect, c);
     if (run.tutorial) tutAdvanceCheck();
     /* 상점 팝업을 열어 둔 채 샀다면 팝업을 새 상태로 다시 그립니다 */
     if (reopen && (!run.tutorial || run.tutStep === 1)) openShop();
@@ -2745,19 +2903,19 @@
    *  🎓 튜토리얼
    * ==================================================================== */
   var TUT_STEPS = [
-    { key: 'buy', title: '① 상점 열기 → 유닛 3장 구매', focus: '[data-cw="shopOpen"]',
+    { pos: 'top', key: 'buy', title: '① 상점 열기 → 유닛 3장 구매', focus: '[data-cw="shopOpen"]',
       text: '아래 <b>🛒 상점</b> 버튼을 누르면 카드 5장이 큰 팝업으로 열립니다. 카드를 누르면 골드를 내고 바로 고용돼요. 오늘은 <b>같은 카드가 3장</b> 있으니 3장 모두 사서 ★2로 합쳐 봅시다! 사고 싶은 카드가 있는데 골드가 모자라면 팝업의 <b>' + ico('lock') + ' 잠금</b>으로 상점을 다음 라운드까지 유지할 수 있어요.' },
-    { key: 'merge', title: '② 3장 합체 → ★2 승급 · 판매', focus: '.cw-bench',
+    { pos: 'top', key: 'merge', title: '② 3장 합체 → ★2 승급 · 판매', focus: '.cw-bench',
       text: '같은 카드 3장이 모이면 <b>자동으로 ★2</b>로 합체됩니다. 능력치가 크게 오르고, ★2 3장을 모으면 ★3까지 올라가요. 안 쓰는 유닛은 상점의 <b>판매</b> 버튼을 켜고 눌러 골드로 되돌릴 수 있습니다.' },
-    { key: 'place', title: '③ 전술 보드에 배치 + 유대', focus: '.cw-board',
+    { pos: 'top', key: 'place', title: '③ 전술 보드에 배치 + 유대', focus: '.cw-board',
       text: '전장은 <b>3줄 × 6칸 하나의 보드</b>입니다 — <b>1열·2열·3열</b> 어디에나 자유롭게 놓을 수 있어요. 유닛을 누르고 칸을 누르면 이동! <b>1열</b>에 단단한 유닛을 세우면 적의 공격을 먼저 받아 주고, <b>2·3열</b>의 딜러·서포터가 안전하게 스킬을 씁니다. 같은 <b>성흔</b>이나 <b>속성</b> 2명을 올리면 왼쪽에 <b>유대</b>가 켜집니다.' },
-    { key: 'econ', title: '④ 이자 · 연승/연패 · 레벨업', focus: '[data-cw="xp"]',
+    { pos: 'top', key: 'econ', title: '④ 이자 · 연승/연패 · 레벨업', focus: '[data-cw="xp"]',
       text: '골드를 <b>10개</b> 남길 때마다 매 라운드 <b>이자 +1</b>(최대 +5)을 받습니다. 이기거나 계속 지면 <b>연승/연패 보너스</b>도 붙어요. 아래 <b>경험치 +4</b> 버튼을 눌러 <b>레벨</b>을 올려 보세요 — 레벨이 곧 전장에 올릴 수 있는 인원입니다.' },
-    { key: 'strat', title: '⑤ 유대 & 공략 가이드', focus: '[data-cw="guide"]',
+    { pos: 'bc', key: 'strat', title: '⑤ 유대 & 공략 가이드', focus: '[data-cw="guide"]',
       text: '상단 <b>시너지·공략</b>을 열어 추천 공략에 <b>[공략 적용]</b>을 눌러 보세요. 그러면 상점의 필요한 카드가 <b>추천</b>으로 반짝이고, 무엇을 사고 어떤 유물을 만들지 위쪽 체크리스트에 표시됩니다. 궁금하면 <b>' + ico('bulb') + ' 하는 법</b>을 언제든 열 수 있어요.' },
-    { key: 'gear', title: '⑥ 장비 조합 · 장착', focus: '[data-cw="gear"]',
+    { pos: 'bc', key: 'gear', title: '⑥ 장비 조합 · 장착', focus: '[data-cw="gear"]',
       text: '<b>장비</b> 창에서 <b>기본 장비 2개</b>를 합쳐 고급 유물을 만들고, [장착]을 누른 뒤 캐릭터를 선택하세요. 유닛당 2개까지 장착되고, 공략에 맞는 조합에는 <b>추천</b> 배지가 붙습니다.' },
-    { key: 'battle', title: '⑦ 증강체 · 전투 시작', focus: '[data-cw="node"]',
+    { pos: 'bc', key: 'battle', title: '⑦ 증강체 · 전투 시작', focus: '[data-cw="node"]',
       text: '준비 끝! <b>2-1 · 3-1</b>에서는 <b>증강체</b>(실버·골드·프리즘) 3장 중 하나를 골라 판의 규칙을 바꿉니다. 이제 아래 <b>전투 시작</b>을 눌러 첫 크립 라운드에 도전하세요. 전투 중에는 <b>마나가 100</b>이 되면 스킬이 자동으로 터집니다.' }
   ];
   var tutStepAt = Date.now();
@@ -2766,6 +2924,8 @@
     return TUT_STEPS[clamp(run.tutStep, 1, TUT_STEPS.length) - 1] || null;
   }
   function renderTutorial() {
+    /* 🎁 처음 캐릭터 얻기 팝업·비행 연출 중에는 튜토리얼을 겹쳐 띄우지 않습니다 */
+    if (grantBusy || (run && run.grantUnits && run.grantUnits.length)) return;
     if (!tutEl) tutEl = $('#cwTut');
     if (!tutEl) return;
     var step = tutStepDef();
@@ -2778,8 +2938,7 @@
     }
     tutEl.hidden = false;
     /* 말풍선 위치 — 지금 안내하는 대상이 가려지지 않게 단계마다 자리를 바꿉니다 */
-    tutEl.className = 'cw-tut ' + (step.key === 'place' ? 'pos-top'
-      : (step.key === 'econ' || step.key === 'strat' || step.key === 'gear') ? 'pos-bl' : 'pos-bc');
+    tutEl.className = 'cw-tut pos-' + (step.pos || 'bc') + ' cw-tut-' + step.key;
     var idx = run.tutStep;
     var manual = (step.key === 'merge' || step.key === 'strat' || step.key === 'gear');
     var canSkip = (Date.now() - tutStepAt) > 45000;
@@ -2807,12 +2966,34 @@
     if (run.tutStep >= TUT_STEPS.length) { endTutorial(); return; }
     run.tutStep += 1;
     tutStepAt = Date.now();
+    /* 🚪 이전 단계에서 열어 둔 팝업(상점·공략·장비)이 보드·대기석을 가리지 않게 정리 */
+    closeOverlay();
     if (TUT_STEPS[run.tutStep - 1].key === 'gear') ensureTutGear();
+    if (TUT_STEPS[run.tutStep - 1].key === 'place') ensureTutPair();
     saveRun();
     renderTutorial();
     var bar = $('.cw-stratbar');
     if (bar) bar.outerHTML = stratBarHtml();
     bindActions();
+  }
+  /** ③ 배치 단계 — 합체로 유닛이 하나만 남아도 막히지 않게 같은 속성 유닛을 한 명 보충 */
+  function ensureTutPair() {
+    if (!run || !run.units.length) return;
+    var byEl = {};
+    run.units.forEach(function (u) {
+      var c = CARD(u.cardId);
+      if (c) { var k = elementOf(c).key; byEl[k] = (byEl[k] || 0) + 1; }
+    });
+    var hasPair = Object.keys(byEl).some(function (k) { return byEl[k] >= 2; });
+    if (hasPair) return;
+    var base = CARD(run.units[0].cardId);
+    if (!base) return;
+    var el = elementOf(base).key;
+    var cand = allCards().filter(function (c) { return elementOf(c).key === el; });
+    var pc = cand.length ? cand[0] : base;
+    addUnit(run, pc.id, 'bench', { free: true, silent: true });
+    addLog(run, '튜토리얼 — 같은 속성 유닛을 한 명 더 받았어요');
+    toast('같은 속성 유닛을 한 명 더 받았어요 — 둘 다 올리면 유대가 켜집니다', 'gold');
   }
   function ensureTutGear() {
     var st = run.strategy ? stratById(run.strategy) : STRATS[0];
@@ -2876,6 +3057,7 @@
   var roomCode = null;
   var roomPollTimer = null;
   var roomPollBusy = false;
+  var tutSyncT = 0;                /* 튜토리얼 진행 동기화 타이머 (teardown 에서 정리) */
   var roomSyncT = null;
   var roomGeo = { state: 'idle', lat: null, lng: null, msg: '' };
   var roomNear = null;          // [{ code, hostNick, count, dist }]
@@ -2937,7 +3119,7 @@
         '<li class="r1"><b>HP 1 ~ 39</b><span>티어 <strong>+1</strong></span><em>게임 등급 S</em></li>' +
         '<li class="r0"><b>HP 0 (도전 실패 / 포기)</b><span>티어 <strong>+0</strong> (변동 없음 · 보상 없음)</span><em>게임 등급 A · B · C</em></li>' +
       '</ul>' +
-      '<p class="cwh-note">' + ico('bulb') + ' 최종 승리(완전 클리어 · 남은 HP 1 이상)에서만 남은 HP에 따라 티어가 오르고 보상을 받습니다. <b>HP 0 도전 실패 · 중도 포기</b>는 티어가 오르지도 내리지도 않고 <b>보상도 없습니다</b> (+0). 남은 HP는 최종 보스 격파 직후(보스 격파 회복 +14 포함) 기준입니다.</p>';
+      '<p class="cwh-note">' + ico('bulb') + '<span>최종 승리(완전 클리어 · 남은 HP 1 이상)에서만 남은 HP에 따라 티어가 오르고 보상을 받습니다. <b>HP 0 도전 실패 · 중도 포기</b>는 티어가 오르지도 내리지도 않고 <b>보상도 없습니다</b> (+0). 남은 HP는 최종 보스 격파 직후(보스 격파 회복 +14 포함) 기준입니다.</span></p>';
   }
 
   /* ── 전용 풀스크린 홈 ─────────────────────────────────────────────────── */
@@ -3764,7 +3946,16 @@
       },
       roleOf: function (card) { return roleOf(card).key; },
       battle: function () { return battle ? { pos: battle.pos, len: (battle.sim.events || []).length, running: !!battle.running, done: !!battle.done, fast: !!battle.fast } : null; },
-      skipTutorial: function () { if (run) { run.tutorial = false; run.tutStep = 0; cwState().seenTut = true; saveRun(true); if (root) render(); } },
+      skipTutorial: function () {
+        if (run && run.grantUnits && run.grantUnits.length) {
+          run.grantUnits.forEach(function (id) { addUnit(run, id, 'bench', { free: true }); });
+          run.grantUnits = []; closeOverlay();
+        }
+        if (run) { run.tutorial = false; run.tutStep = 0; cwState().seenTut = true; saveRun(true); if (root) render(); }
+      },
+      grantTake: function () { takeGrant(); return true; },
+      grant: function () { return run ? { units: (run.units || []).length, pending: (run.grantUnits || []).slice(), popup: !!(overlay && overlay.className.indexOf('grant') >= 0 && !overlay.hidden), busy: grantBusy } : null; },
+      pool: function () { return allCards().map(function (c) { return c.name; }); },
       setStrategy: function (id) { if (run) { run.strategy = id; saveRun(); if (root) render(); } },
       setHp: function (v) { if (run) { run.hp = Math.max(0, Math.min(HP_MAX + (run.mods.hpMax || 0), Math.floor(v))); saveRun(); if (root) render(); } return run ? run.hp : 0; },
       settleNow: function () { if (!run) return null; doSettle(); return true; },
