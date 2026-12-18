@@ -1,7 +1,7 @@
 {
-  "name": "NEBULA GACHA · 성운 뽑기",
-  "short_name": "NEBULA GACHA",
-  "description": "서브컬쳐 스타일 뽑기 확률 게임 — 74뽑부터 확률 UP · 최대 160뽑 확정",
+  "name": "은하: 양일고등학교 · NEBULA: YANGIL HIGH SCHOOL",
+  "short_name": "은하: 양일고등학교",
+  "description": "양일고등학교를 무대로 펼쳐지는 서브컬쳐 스타일 뽑기 확률 게임 — 74뽑부터 확률 UP · 최대 160뽑 확정",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

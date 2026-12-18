@@ -481,6 +481,13 @@
     a.bestFloor = Math.max(0, Math.min(ABYSS_FLOORS, Math.floor(Number(a.bestFloor) || 0)));
     return a;
   }
+  /** 🌌 v187 — 이번 시즌 12층 정복 완료 (다음 리셋까지 어떤 층도 재도전 금지) */
+  function abyssSeasonComplete(a) {
+    a = a || abyssState();
+    if ((Number(a.bestFloor) || 0) >= ABYSS_FLOORS) return true;
+    for (var i = 1; i <= ABYSS_FLOORS; i++) { if (!(Number(a.floorStars && a.floorStars[i]) || 0)) return false; }
+    return true;
+  }
   function abyssTotalStarsOf(a) {
     var n = 0; Object.keys(a.floorStars || {}).forEach(function (k) { n += Math.max(0, Math.min(3, Number(a.floorStars[k]) || 0)); }); return n;
   }
@@ -598,12 +605,14 @@
     var sea = abyssSeason(), a = abyssState();
     var totalStars = abyssTotalStarsOf(a);
     var canAdmin = isAdmin();
+    var seasonDone = abyssSeasonComplete(a);
     var floorsHtml = '';
     for (var f = 1; f <= ABYSS_FLOORS; f++) {
       var def = abyssFloorDef(f);
       var st = Number(a.floorStars[f]) || 0;
       var cleared = !!st;
-      var unlocked = canAdmin || f === 1 || !!a.floorStars[f - 1];
+      /* ✅ 이미 깬 층은 재도전 불가 · 🌌 12층 완주 후에는 다음 시즌까지 전체 잠금 */
+      var unlocked = !seasonDone && !cleared && (canAdmin || f === 1 || !!a.floorStars[f - 1]);
       var rew = abyssFirstReward(f);
       var rewardChips = '<span class="nc-arw">' + ico('jade') + '+' + fmt(rew.gems) + '</span><span class="nc-arw">' + ico('sparkle') + '+' + fmt(rew.embers) + '</span>' +
         (rew.stamina ? '<span class="nc-arw">' + ico('stamina') + '+' + rew.stamina + '</span>' : '') +
@@ -616,7 +625,10 @@
           (a.bestTurns[f] ? ' · 최소 ' + a.bestTurns[f] + '턴' : '') + '</div>' +
         '<div class="nc-fl-rw">' + rewardChips + (cleared ? '<span class="nc-fl-done">' + ico('check') + ' 첫 클리어 수령</span>' : '') + '</div>' +
         '<button class="' + (unlocked ? 'solid-btn' : 'ghost-btn') + ' sm nc-floor-go" type="button" data-abyss-floor="' + f + '"' + (unlocked ? '' : ' disabled') + '>' +
-          (unlocked ? (cleared ? ico('rerun') + ' 재도전' : ico('sword') + ' 도전') : ico('lock') + ' 이전 층 클리어 필요') + '</button>' +
+          (seasonDone ? ico('lock') + ' 다음 시즌 대기'
+            : cleared ? ico('check') + ' 클리어 완료'
+              : unlocked ? ico('sword') + ' 도전'
+                : ico('lock') + ' 이전 층 클리어 필요') + '</button>' +
       '</div>';
     }
     var tiersHtml = ABYSS_STAR_TIERS.map(function (t) {
@@ -660,6 +672,7 @@
         '<div class="nc-ab-sum"><i>이번 시즌 클리어</i><b>' + Object.keys(a.floorStars).length + ' <small>층</small></b></div>' +
         '<button class="ghost-btn sm nc-ab-refresh" type="button" data-abyss-refresh="1">' + ico('refresh') + ' 랭킹 새로고침</button>' +
       '</div>' +
+      (seasonDone ? '<div class="nc-ab-lock">' + ico('lock') + ' <b>12층 정복 완료</b> — 다음 초기화(시즌)까지 어떤 층도 재도전할 수 없어요. <i>리셋까지 ' + fmtLeft(sea.left) + '</i></div>' : '') +
       '<h4 class="nc-sec-title">' + ico('tower') + ' 1 ~ 12층 도전</h4>' +
       '<div class="nc-floor-grid">' + floorsHtml + '</div>' +
       '<h4 class="nc-sec-title">' + ico('gift') + ' 총 별 달성 보상</h4>' +
@@ -700,7 +713,11 @@
     if (!isEnabled('abyss')) return;
     if (!global.GachaTeamBattle) { BR().toast('배틀 모듈을 불러오지 못했어요.', 'warn'); return; }
     var a = abyssState();
-    var unlocked = isAdmin() || floor === 1 || !!a.floorStars[floor - 1];
+    /* 🌌 12층 완주 후 — 다음 리셋까지 전 층 잠금 */
+    if (abyssSeasonComplete(a)) { BR().toast('🌀 12층 정복 완료 — 다음 심연 초기화(시즌)까지 재도전할 수 없어요.', 'warn'); return; }
+    /* ✅ 이미 클리어한 층은 다시 도전 불가 */
+    if (Number(a.floorStars[floor]) > 0) { BR().toast('이미 클리어한 ' + floor + '층이에요 — 다음 층에 도전해 주세요!', 'warn'); return; }
+    var unlocked = floor === 1 || !!a.floorStars[floor - 1];
     if (!unlocked) { BR().toast('이전 층을 먼저 클리어해야 해요!', 'warn'); return; }
     try {
       var ids = global.GachaParty ? global.GachaParty.ids(BR().state) : [];
@@ -737,7 +754,7 @@
           title: ico('swirl') + ' 심연 ' + floor + '층 클리어!',
           lines: ['<b>별 평가</b> ' + abyssStarsHtml(stars) + ' — ' + [stars >= 1 ? '승리' : '', turn <= def.turnLimit ? def.turnLimit + '턴 이내 승리' : def.turnLimit + '턴 초과(' + turn + '턴)', allAlive ? '아군 전원 생존' : '아군 전사 발생'].filter(Boolean).join(' · ')]
             .concat(lines.length ? lines : [ico('check') + ' 첫 클리어 보상은 이미 받았어요 — 더 높은 별에 다시 도전해 보세요!']),
-          epilogue: floor < ABYSS_FLOORS ? '다음 ' + (floor + 1) + '층이 열렸어요!' : '심연의 정점에 도달했어요!'
+          epilogue: floor < ABYSS_FLOORS ? '다음 ' + (floor + 1) + '층이 열렸어요!' : '심연의 정점에 도달했어요! 12층 정복 완료 — 다음 초기화(시즌)까지 재도전이 잠깁니다.'
         };
         /* ⚡ 바로 다음 층으로 — 1~11층 클리어 시 승리 팝업의 가장 큰 버튼 */
         if (floor < ABYSS_FLOORS) {
@@ -1257,8 +1274,13 @@
   function wnTutorialBusy() {
     if (wtut && wtut.open) return true;
     if (document.getElementById('ncWeakTutRoot')) return true;
-    /* 🎬 신규 픽업 PV 재생 중이면 끝난 뒤에 보여 줍니다 */
+    /* 🎬 신규 픽업 PV 가 재생 중이거나 곧 재생될 예정이면 그 뒤에 보여 줍니다 */
     if (window.NebulaPickupPv && window.NebulaPickupPv.isOpen && window.NebulaPickupPv.isOpen()) return true;
+    try {
+      if (global.NebulaOverlays && global.NebulaOverlays.pvBlocking && global.NebulaOverlays.pvBlocking()) return true;
+      /* 🎬 SSS+ · ★5 풀스크린 시네마틱 위로 업데이트 팝업이 올라오지 않게 */
+      if (global.NebulaOverlays && global.NebulaOverlays.cinemaBusy && global.NebulaOverlays.cinemaBusy()) return true;
+    } catch (e) {}
     /* 🆕 신규 픽업 캐릭터 소개 팝업이 떠 있으면 끝난 뒤에 */
     if (global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) return true;
     if (document.getElementById('pickupIntroRoot')) return true;
@@ -1475,8 +1497,24 @@
       maybeStartWeaknessTutorial();
     }, 5000);
   }
+  /** 🧭 한 곳에서 묻는 오버레이 게이트 — PV · 가이드 투어 · What's New · 소개 팝업이
+   *  떠 있거나 곧 뜰 예정이면 튜토리얼은 시작하지 않고 순서를 기다립니다. */
+  function overlayBusyNow() {
+    try {
+      var ov = global.NebulaOverlays;
+      if (ov && ov.busy) {
+        /* PV 는 '떠 있거나 곧 뜰 예정'일 때만 막습니다 (단순히 아직 안 본 상태로 오래 기다리지 않게) */
+        if (ov.pvBlocking && ov.pvBlocking()) return 'pv';
+        var why = ov.busyReason ? ov.busyReason('pv') : '';
+        if (why && why !== 'pv' && why !== 'pv-pending') return why;
+      }
+    } catch (e) {}
+    return '';
+  }
   function maybeStartWeaknessTutorial() {
     if (wtut.open || !wtutEnabled()) return;
+    /* 🎬 PV · 가이드 투어 · What's New · 소개 팝업 뒤로 순차 진행 */
+    if (overlayBusyNow()) { armTutRetry(); return; }
     if (wnOpen || document.getElementById('ncWhatsNewRoot')) { armTutRetry(); return; }   // 업데이트 팝업과 겹치지 않게 순차 진행
     if ((global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot')) { armTutRetry(); return; }   // 신규 픽업 소개 팝업 뒤에
     if (wnTourActive()) { armTutRetry(); return; }
@@ -1488,6 +1526,11 @@
     wtut.timer = setTimeout(function () {
       wtut.timer = null;
       if (wtut.open || !wtutEnabled()) return;
+      /* ⏱️ 예약한 뒤 그 사이 PV · 가이드 투어 · 팝업이 열렸을 수 있으니 시작 직전에 다시 확인 */
+      if (overlayBusyNow()) { armTutRetry(); return; }
+      if (wnOpen || document.getElementById('ncWhatsNewRoot')) { armTutRetry(); return; }
+      if ((global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot')) { armTutRetry(); return; }
+      if (wnTourActive()) { armTutRetry(); return; }
       var br2 = BR(); if (!br2 || !br2.me || !br2.me()) return;
       var s2 = br2.state; if (!s2 || s2.weaknessTutDone) return;
       if (wtutBattleBusy()) { armTutRetry(); return; }

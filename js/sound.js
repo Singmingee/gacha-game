@@ -28,7 +28,7 @@
   var LS_MUTED_OLD = 'nebulaGacha.sound.muted.v1';
 
   var ctx = null;
-  var master = null, musicBus = null, sfxBus = null, reverb = null, noiseBuf = null;
+  var master = null, limiter = null, musicBus = null, sfxBus = null, reverb = null, noiseBuf = null;
   var analyser = null, meterData = null;
   var muted = readMuted();
 
@@ -132,6 +132,140 @@
   function noteError(e) {
     lastSoundError = String((e && e.message) || e);
     try { if (window.console && console.warn) console.warn('[Sound]', e); } catch (e2) {}
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🎚️ 채널 · 보이스 관리 (v187) — 연속 스킵·연타에도 소리가 깨지지 않게
+   * ---------------------------------------------------------------------
+   *  · 모든 음원(오실레이터 · 노이즈 버퍼)은 만들어지는 순간 채널 레지스트리에
+   *    등록되고, 재생이 끝나면 onended 에서 스스로 빠지며 disconnect 됩니다.
+   *  · 채널 — warp(뽑기 연출) · battle(전투) · ui(화면) · bgm(배경음악)
+   *  · 채널마다 동시 발음 '이벤트'(play() 1회) 상한과 노드 상한을 두어, 스킵을
+   *    초당 수십 번 눌러도 Web Audio 그래프가 무한정 불어나지 않습니다.
+   *  · Sound.cancelChannel('warp') — 스킵 · 새 뽑기 시작 때 진행 중인 타이머와
+   *    노드를 15ms 페이드로 즉시 정리합니다 (찌지직 끊김 없이).
+   * ==================================================================== */
+  var CHANNELS = ['warp', 'battle', 'ui', 'bgm'];
+  var chVoices = {}, chEvents = {}, chTimers = {};
+  var curCh = 'ui';            // 지금 만들고 있는 소리의 채널
+  var curKey = '';             // 지금 만들고 있는 소리의 이름 (연타 쿨다운 키)
+  var curEvt = null;           // 지금 재생 중인 발음 이벤트
+  var lastFire = {};           // key → ctx.currentTime (최소 간격)
+  var MAX_EVENTS = 12;         // 채널별 동시 발음 이벤트 상한 (초과 시 가장 오래된 것 정리)
+  var MAX_VOICES = 72;         // 채널별 동시 활성 노드 하드 상한
+  var DEBOUNCE_MS = 35;        // 같은 효과음 최소 간격 (초고속 연타 방지)
+  CHANNELS.forEach(function (k) { chVoices[k] = []; chEvents[k] = []; chTimers[k] = []; });
+  function chList(map, ch) { return map[ch] || (map[ch] = []); }
+
+  /** 채널 타이머 — 취소 시 함께 정리합니다. kind:'play' 는 버리고, 'stop'(노드 해제)은 즉시 실행 */
+  function later(fn, ms, ch, kind) {
+    var rec = { id: 0, ch: ch || curCh, kind: kind || 'play', fn: fn };
+    rec.id = setTimeout(function () {
+      var a = chList(chTimers, rec.ch);
+      var i = a.indexOf(rec);
+      if (i >= 0) a.splice(i, 1);
+      try { fn(); } catch (e) { noteError(e); }
+    }, ms);
+    chList(chTimers, rec.ch).push(rec);
+    return rec;
+  }
+
+  /** 음원 하나를 15ms 페이드로 끝냅니다 (딸깍 소리 없이) */
+  function killVoice(rec, fade) {
+    if (!rec || !ctx) return;
+    var t = ctx.currentTime;
+    var f = Math.max(0.005, fade == null ? 0.015 : fade);
+    if (rec.amp) {
+      try {
+        var g = rec.amp.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(Math.max(0.0001, g.value), t);
+        g.exponentialRampToValueAtTime(0.0001, t + f);
+      } catch (e) {}
+    }
+    try { rec.src.stop(t + f); } catch (e) {}
+  }
+
+  /** 음원 등록 — 재생이 끝나면 레지스트리에서 빠지고 연결도 확실히 해제됩니다 */
+  function trackSrc(src, amp, ch) {
+    if (!src || !ctx) return null;
+    ch = ch || curCh;
+    var rec = { src: src, amp: amp || null, ch: ch, at: ctx.currentTime, ev: curEvt };
+    var list = chList(chVoices, ch);
+    list.push(rec);
+    if (curEvt && curEvt.srcs) curEvt.srcs.push(rec);
+    try {
+      src.onended = function () {
+        try { src.onended = null; } catch (e) {}
+        var i = list.indexOf(rec);
+        if (i >= 0) list.splice(i, 1);
+        if (rec.ev && rec.ev.srcs) {
+          var k = rec.ev.srcs.indexOf(rec);
+          if (k >= 0) rec.ev.srcs.splice(k, 1);
+        }
+        try { src.disconnect(); } catch (e) {}
+        if (amp) { try { amp.disconnect(); } catch (e) {} }
+      };
+    } catch (e) {}
+    /* 하드 상한 — 그래도 넘치면 가장 오래된 음원부터 20ms 페이드로 정리 */
+    var over = list.length - MAX_VOICES;
+    for (var n = 0; n < over && n < list.length; n++) killVoice(list[n], 0.02);
+    return rec;
+  }
+
+  /** 발음 이벤트(play() 1회) 시작 · 종료 — 채널별 동시 발음 상한 관리 */
+  function beginEvent(key, ch) {
+    if (!ctx) return null;
+    ch = ch || curCh;
+    var ev = { ch: ch, key: key || '', srcs: [], at: ctx.currentTime };
+    var list = chList(chEvents, ch);
+    for (var i = list.length - 1; i >= 0; i--) { if (!list[i].srcs.length) list.splice(i, 1); }
+    list.push(ev);
+    while (list.length > MAX_EVENTS) cancelEvent(list.shift(), 0.02);
+    curEvt = ev;
+    return ev;
+  }
+  function endEvent() { curEvt = null; }
+  function cancelEvent(ev, fade) {
+    if (!ev || !ev.srcs) return;
+    var srcs = ev.srcs.slice();
+    for (var i = 0; i < srcs.length; i++) killVoice(srcs[i], fade);
+  }
+
+  /** 🛑 채널 전체 정리 — 진행 중인 타이머 · 이벤트 · 노드를 한 번에 끊습니다 */
+  function cancelChannel(ch, fade) {
+    ch = ch || 'warp';
+    var f = fade == null ? 0.015 : fade;
+    /* ① 먼저 예약된 타이머를 정리합니다. 'stop'(노드 해제) 타이머는 즉시 실행해
+     *    누수가 없게 하고, 소리를 내는 타이머는 버립니다.
+     *    (그룹 페이드아웃 타이머보다 먼저 비워야 디스커넥트가 페이드보다 앞서지 않습니다) */
+    var timers = chList(chTimers, ch).slice();
+    chTimers[ch] = [];
+    timers.forEach(function (rec) {
+      clearTimeout(rec.id);
+      if (rec.kind === 'stop') { try { rec.fn(); } catch (e) {} }
+    });
+    /* ② 진행 중인 연주체(스코어 · 앰비언트 · 서스펜스 · PV · BGM) 정지 */
+    if (ch === 'warp') {
+      if (score) { try { score.stop(f); } catch (e) {} score = null; }
+      try { ambienceStop(f); } catch (e) {}
+      try { suspenseStop(f); } catch (e) {}
+      try { pvStop(f); } catch (e) {}
+    } else if (ch === 'bgm') {
+      var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
+      try { bgmStop('warp', f); } catch (e) {}
+      try { bgmStop('title', f); } catch (e) {}
+      try { specialBgmStop(f); } catch (e) {}
+      BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks;
+    }
+    /* ③ 이벤트 · 음원 — 하나씩 15ms 페이드로 끓고 stop() */
+    var evs = chList(chEvents, ch).slice();
+    chEvents[ch] = [];
+    evs.forEach(function (ev) { cancelEvent(ev, f); });
+    var vs = chList(chVoices, ch).slice();
+    for (var i = 0; i < vs.length; i++) killVoice(vs[i], f);
+    if (curEvt && curEvt.ch === ch) curEvt = null;
+    return vs.length;
   }
 
   /* 🎧 iOS 오디오 깨우기 — <audio> 무한 루프를 쓰지 않습니다.
@@ -257,8 +391,11 @@
       } catch (e) {}
       score = null; amb = null; suspBus = null;
       BGM.warp.inst = null; BGM.title.inst = null; BGM.special.inst = null;
-      ctx = null; master = null; musicBus = null; sfxBus = null; reverb = null; noiseBuf = null; catIn = null; catWet = null;
+      ctx = null; master = null; limiter = null; musicBus = null; sfxBus = null; reverb = null; noiseBuf = null; catIn = null; catWet = null;
       analyser = null; meterData = null; unlocked = false;
+      /* 새 컨텍스트에는 이전 그래프의 레지스트리가 의미 없습니다 — 비우고 시작 */
+      CHANNELS.forEach(function (k) { chVoices[k] = []; chEvents[k] = []; chTimers[k] = []; });
+      curEvt = null;
     }
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -266,9 +403,15 @@
       try { ctx = new AC(); } catch (e) { ctx = null; noteError(e); return null; }
 
       try {
+        /* 🎛️ 글루 컴프레서 — 여러 악기를 하나로 묶어 주는 부드러운 컴프레션 */
         var comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 3.4;
         comp.attack.value = 0.004; comp.release.value = 0.24;
+        /* 🛡️ 마스터 리미터 (v187) — 연속 스킵으로 소리가 겹쳐도 출력 피크가
+         *    0dBFS 를 넘지 않게 막는 마지막 방어선. 마스터 게인 뒤에 둡니다. */
+        limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 12;
+        limiter.attack.value = 0.002; limiter.release.value = 0.12;
 
         master = gainNode(mixGainOf('master') || 0.0001);
         musicBus = gainNode(0.8); musicBus.__cat = 'bgm';
@@ -293,7 +436,8 @@
         for (var ck in catIn) { catIn[ck].connect(comp); catWet[ck].connect(reverb); }
         reverb.connect(wet); wet.connect(comp);
         comp.connect(master);
-        master.connect(analyser);
+        master.connect(limiter);
+        limiter.connect(analyser);
         analyser.connect(ctx.destination);
 
         noiseBuf = makeNoise(2);
@@ -388,6 +532,8 @@
     try { if (score) { score.stop(0.1); } } catch (e) {}
     try { ambienceStop(0.1); } catch (e) {}
     try { pvStop(0.08); } catch (e) {}
+    /* 🛑 창을 가릴 때 진행 중인 뽑기 연출음도 함께 정리 (복귀 시 겹쳐 터지지 않게) */
+    try { cancelChannel('warp', 0.05); } catch (e) {}
     var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
     try { mainBgmStop(0.1); } catch (e) {}
     try { titleBgmStop(0.1); } catch (e) {}
@@ -431,7 +577,9 @@
       var lg = gainNode(o.vib.depth == null ? 4 : o.vib.depth);
       lfo.connect(lg); lg.connect(src.frequency);
       lfo.start(t); lfo.stop(t + attack + hold + release + 0.2);
+      trackSrc(lfo, null);
     }
+    trackSrc(src, g);
     src.start(t);
     src.stop(t + attack + hold + release + 0.15);
   }
@@ -457,6 +605,7 @@
     node.connect(g);
     ampEnv(g, t, o.gain == null ? 0.15 : o.gain, attack, hold, release);
     out(g, o);
+    trackSrc(src, g);
     try { src.start(t, Math.random() * 1.4); } catch (e) { src.start(t); }
     src.stop(t + attack + hold + release + 0.1);
   }
@@ -477,6 +626,7 @@
     car.connect(g);
     ampEnv(g, t, v == null ? 0.1 : v, 0.004, 0.02, dur);
     out(g, { wet: 0.55, bus: o.bus });
+    trackSrc(car, g); trackSrc(mod, null);
     mod.start(t); mod.stop(t + dur + 0.2);
     car.start(t); car.stop(t + dur + 0.2);
 
@@ -499,6 +649,7 @@
       src.connect(lp); lp.connect(g);
       ampEnv(g, t, each * (i === 0 ? 1.2 : 1), o.attack == null ? 0.03 : o.attack, o.hold == null ? 0.1 : o.hold, o.release == null ? dur : o.release);
       out(g, { wet: o.wet == null ? 0.42 : o.wet, bus: o.bus });
+      trackSrc(src, g);
       src.start(t); src.stop(t + (o.attack || 0.03) + (o.hold || 0.1) + (o.release == null ? dur : o.release) + 0.2);
     });
   }
@@ -518,6 +669,7 @@
         src.connect(lp); lp.connect(g);
         ampEnv(g, t, each * (k ? 0.6 : 1), o.attack == null ? 0.6 : o.attack, o.hold == null ? dur * 0.5 : o.hold, o.release == null ? dur * 0.6 : o.release);
         out(g, { wet: o.wet == null ? 0.5 : o.wet, bus: o.bus, pan: (i % 2 ? 0.22 : -0.22) });
+        trackSrc(src, g);
         src.start(t); src.stop(t + (o.attack || 0.6) + (o.hold == null ? dur * 0.5 : o.hold) + (o.release == null ? dur * 0.6 : o.release) + 0.2);
       });
     });
@@ -537,6 +689,7 @@
       lfo.connect(lg); lg.connect(src.frequency);
       ampEnv(g, t, (v == null ? 0.05 : v) / Math.pow(freqs.length, 0.5), o.attack == null ? 0.4 : o.attack, o.hold == null ? dur * 0.5 : o.hold, o.release == null ? dur * 0.6 : o.release);
       out(g, { wet: 0.6, bus: o.bus });
+      trackSrc(src, g); trackSrc(lfo, null);
       lfo.start(t); lfo.stop(t + dur + 0.4);
       src.start(t); src.stop(t + dur + 0.4);
     });
@@ -553,6 +706,7 @@
     src.connect(g);
     ampEnv(g, t, v == null ? 0.3 : v, 0.003, 0.015, dur);
     out(g, { wet: 0.22, bus: o && o.bus });
+    trackSrc(src, g);
     src.start(t); src.stop(t + dur + 0.1);
     noise({ t: t, dur: Math.min(0.1, dur), gain: (v == null ? 0.3 : v) * 0.3, filter: 'lowpass', f: 1100, f2: 260, attack: 0.002, hold: 0.004, release: Math.min(0.1, dur), bus: o && o.bus });
   }
@@ -656,13 +810,14 @@
     var el = (ctx.currentTime - this.t0) * 1000;
     var horizon = el + 180;
     routeBus = this.gainNode;
+    var prevCh = curCh; curCh = 'warp';
     try {
       while (this.i < this.events.length && this.events[this.i].at <= horizon) {
         var ev = this.events[this.i++];
         try { ev.fn(this.t0 + Math.max(0, ev.at) / 1000); } catch (e) {}
       }
       if (this.looping) this.loopTick(el);
-    } finally { routeBus = null; }
+    } finally { routeBus = null; curCh = prevCh; }
   };
 
   Score.prototype.loopTick = function (el) {
@@ -705,6 +860,7 @@
       g.gain.linearRampToValueAtTime(0.36, t + 8.92);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 9.4);
       out(g, { wet: 0.14 });
+      trackSrc(a, g); trackSrc(b, g); trackSrc(c, g);
       a.start(t); b.start(t); c.start(t);
       a.stop(t + 9.5); b.stop(t + 9.5); c.stop(t + 9.5);
     });
@@ -851,7 +1007,7 @@
       g.setValueAtTime(0.9, t + 2.7);
       g.exponentialRampToValueAtTime(0.0001, t + 4.6);
     } catch (e) {}
-    setTimeout(function () { try { self.gainNode.disconnect(); } catch (e) {} }, 5000);
+    later(function () { try { self.gainNode.disconnect(); } catch (e) {} }, 5000, 'warp', 'stop');
   };
 
   Score.prototype.fanfare = function (t) {
@@ -898,7 +1054,7 @@
       g.setValueAtTime(0.9, t);
       g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
     } catch (e) {}
-    setTimeout(function () { try { self.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+    later(function () { try { self.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, 'warp', 'stop');
   };
 
   /* ── 재생 헬퍼 ─────────────────────────────────────────────────────── */
@@ -932,11 +1088,13 @@
     if (!ctx || this.ended) return;
     var nowMs = (ctx.currentTime - this.t0) * 1000;
     var horizon = nowMs + 500;
+    var prevCh = curCh; curCh = 'warp';
     while (!this.ended && this.nextAt < horizon) {
       var at = this.nextAt;
       try { this.schedule(at); } catch (e) {}
       this.nextAt += 3200;            // 3.2초마다 화성 이동
     }
+    curCh = prevCh;
   };
 
   Ambience.prototype.schedule = function (ms) {
@@ -985,6 +1143,7 @@
     amb = null;
     a.ended = true;
     if (a.timer) { clearInterval(a.timer); a.timer = null; }
+    var ch = 'warp';
     var f = fade == null ? 1.1 : fade;
     var t = ctx.currentTime;
     try {
@@ -993,7 +1152,7 @@
       g.setValueAtTime(Math.max(0.0001, g.value), t);
       g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
     } catch (e) {}
-    setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+    later(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, ch, 'stop');
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
@@ -1067,10 +1226,12 @@
     if (!ctx || this.ended) return;
     var nowMs = (ctx.currentTime - this.t0) * 1000;
     var horizon = nowMs + 1800;
+    var prevCh = curCh; curCh = 'bgm';
     while (!this.ended && this.nextAt < horizon) {
       try { this.schedule(this.nextAt); } catch (e) {}
       this.nextAt += this.cfg.bar * 1000;
     }
+    curCh = prevCh;
   };
   BgmLoop.prototype.schedule = function (ms) {
     var cfg = this.cfg;
@@ -1136,6 +1297,7 @@
     o.connect(g);
     ampEnv(g, t, v == null ? 0.5 : v, 0.002, 0.02, 0.38);
     out(g, { bus: bus });
+    trackSrc(o, g);
     o.start(t); o.stop(t + 0.55);
     noise({ t: t, dur: 0.04, gain: 0.09, filter: 'lowpass', f: 2200, f2: 400, attack: 0.001, hold: 0.004, release: 0.035, bus: bus });
   }
@@ -1169,10 +1331,12 @@
     if (!ctx || this.ended) return;
     var nowMs = (ctx.currentTime - this.t0) * 1000;
     var horizon = nowMs + 1000;
+    var prevCh = curCh; curCh = 'bgm';
     while (!this.ended && this.nextAt < horizon) {
       try { this.schedule(this.nextAt); } catch (e) {}
       this.nextAt += this.cfg.barSec * 1000;
     }
+    curCh = prevCh;
   };
   var SP_KICK = [[0, 6, 10], [0, 6, 9, 13], [0, 7, 10], [0, 6, 10, 14]];
   var SP_RIFF = [
@@ -1280,6 +1444,7 @@
     b.inst = null;
     a.ended = true;
     if (a.timer) { clearInterval(a.timer); a.timer = null; }
+    var ch = 'bgm';
     var f = fade == null ? 1.4 : fade;
     var t = ctx.currentTime;
     try {
@@ -1288,7 +1453,7 @@
       g.setValueAtTime(Math.max(0.0001, g.value), t);
       g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
     } catch (e) {}
-    setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+    later(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, ch, 'stop');
   }
 
   /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 비트 ────────── */
@@ -1318,6 +1483,7 @@
     b.inst = null;
     a.ended = true;
     if (a.timer) { clearInterval(a.timer); a.timer = null; }
+    var ch = 'bgm';
     var f = fade == null ? 0.9 : fade;
     var t = ctx.currentTime;
     try {
@@ -1326,7 +1492,7 @@
       g.setValueAtTime(Math.max(0.0001, g.value), t);
       g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
     } catch (e) {}
-    setTimeout(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000);
+    later(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, ch, 'stop');
   }
 
   /* 레거시 이름 유지 (메인 = 도약 화면 BGM) */
@@ -1338,14 +1504,27 @@
   function titleBgmDuck(on) { bgmDuck('title', on); }
   function titleBgmStop(fade) { bgmStop('title', fade); }
 
-  function play(fn) {
+  function play(fn, key) {
     if (muted) return;
-    var myCat = curCat;
+    var myCat = curCat, myCh = curCh, myKey = key || curKey || '';
     var inner = fn;
-    fn = function (t) { var prev = curCat; curCat = myCat; try { inner(t); } finally { curCat = prev; } };
+    fn = function (t) {
+      var prevCat = curCat; curCat = myCat;
+      var prevCh = curCh; curCh = myCh;
+      beginEvent(myKey, myCh);
+      try { inner(t); } catch (e) { noteError(e); } finally { endEvent(); curCat = prevCat; curCh = prevCh; }
+    };
     ensureAudioSession();
     var c = ensure();                        // 컨텍스트 보장 + suspend/interrupted 면 resume 시도
     if (!c) return;                          // Web Audio 미지원
+    /* 🔁 초고속 연타 방지 — 같은 효과음이 35ms 안에 다시 불리면 무시합니다.
+     *    (스킵·결과 닫기 연타로 수십 개가 한꺼번에 울리던 클리핑 원인) */
+    if (myKey) {
+      var nowS = ctx.currentTime;
+      var last = lastFire[myKey];
+      if (last != null && (nowS - last) * 1000 < DEBOUNCE_MS) return;
+      lastFire[myKey] = nowS;
+    }
     if (c.state === 'running') {
       try { fn(ctx.currentTime); } catch (e) { noteError(e); }
       return;
@@ -1353,20 +1532,20 @@
     /* 🔓 아직 잠겨 있을 때(iOS 첫 터치 직후 · 백그라운드 복귀 직후 · resume 비동기)
        — 소리를 버리지 않고 대기열에 넣어 두었다가 running 이 되는 순간 바로 재생합니다. */
     pending.push(fn);
-    if (pending.length > 24) pending.shift();
+    if (pending.length > 10) pending.shift();   // 대기열이 한꺼번에 터지지 않게 작게 유지
     tryResume();
-    setTimeout(function () {
+    later(function () {
       var i = pending.indexOf(fn);
       if (i < 0) return;                     // 그 사이 flushPending 으로 재생됨
       if (ctx && ctx.state === 'running') { flushPending(); return; }
       tryResume();
-      setTimeout(function () {
+      later(function () {
         var j = pending.indexOf(fn);
         if (j < 0) return;
         if (ctx && ctx.state === 'running') flushPending();
         else pending.splice(j, 1);           // 끝내 깨우지 못하면 정리 (다음 제스처에 새로 재생)
       }, 420);
-    }, 120);
+    }, 120, myCh);
   }
 
   /* ── ⑤ UI 클릭감 ───────────────────────────────────────────────────── */
@@ -1441,16 +1620,17 @@
     } finally { routeBus = prev; }
   }
 
-  function suspenseStop() {
-    if (!suspBus) return;
+  function suspenseStop(fade) {
+    if (!suspBus || !ctx) return;
     var g = suspBus, t = ctx.currentTime;
+    var f = fade == null ? 0.09 : fade;
     suspBus = null;
     try {
       g.gain.cancelScheduledValues(t);
-      g.gain.setValueAtTime(1, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.01, f));
     } catch (e) {}
-    setTimeout(function () { try { g.disconnect(); } catch (e) {} }, 260);
+    later(function () { try { g.disconnect(); } catch (e) {} }, (f + 0.05) * 1000, 'warp', 'stop');
   }
 
   function revealFlip(grade) {
@@ -1988,6 +2168,7 @@
     lp.frequency.setValueAtTime(170, t);
     try { lp.frequency.exponentialRampToValueAtTime(820, t + dur * 0.8); } catch (e) {}
     out(g, { wet: 0.28 });
+    trackSrc(a, g); trackSrc(b, g); trackSrc(c, g);
     [a, b, c].forEach(function (o) { o.start(t); o.stop(t + dur + 0.2); });
   }
 
@@ -2167,7 +2348,7 @@
       g.setValueAtTime(Math.max(0.0001, g.value), t);
       g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
     } catch (e) {}
-    setTimeout(function () { try { v.g.disconnect(); } catch (e) {} }, (f + 0.5) * 1000);
+    later(function () { try { v.g.disconnect(); } catch (e) {} }, (f + 0.5) * 1000, 'warp', 'stop');
     /* 눌러 두었던 앰비언트 · 홈 BGM 을 원래대로 */
     if (v.ambDuck) {
       try {
@@ -2187,6 +2368,8 @@
   }
 
   /* ── 공개 API ──────────────────────────────────────────────────────── */
+  function cancelSummonSfx(fade) { return cancelChannel('warp', fade == null ? 0.015 : fade); }
+
   var Sound = {
     summon: {
       start: function (opts) {
@@ -2194,12 +2377,16 @@
         if (muted) return;
         if (!ensure()) return;
         if (ctx.state !== 'running') tryResume();
-        if (score) { score.stop(0.25); score = null; }
+        /* 🔁 연속 스킵 → 새 뽑기 — 이전 연출의 잔여 노드·타이머를 먼저 정리해
+         *   두 번의 뽑기 소리가 겹치지 않게 합니다 (클리핑·깨짐 방지) */
+        cancelChannel('warp');
         try { score = new Score(opts); } catch (e) { score = null; noteError(e); }
       },
       ready: function () { if (score) score.ready(); },
       open: function () { if (score) score.open(); },
       stop: function (fade) { if (score) { score.stop(fade); score = null; } },
+      /* ⏭️ 스킵 — 진행 중인 소환·연출 사운드를 15ms 페이드로 즉시 정리 */
+      cancel: function () { return cancelSummonSfx(); },
       isPlaying: function () { return !!score && !score.ended; }
     },
     reveal: {
@@ -2243,6 +2430,10 @@
     },
     battle: Battle,
     uno: Uno,
+    /* 🛑 채널 단위 일괄 정리 — 'warp' 뽑기 연출 · 'battle' 전투 · 'ui' 화면 · 'bgm' 배경음악.
+     *   스킵·새 뽑기·화면 전환에서 진행 중인 타이머·이벤트·노드를 15ms 페이드로 정리합니다. */
+    cancelChannel: function (ch, fade) { return cancelChannel(ch, fade); },
+    cancelSummonSfx: cancelSummonSfx,
     /* 🎬 신규 픽업 PV 전용 사운드 — js/pv.js 가 막마다 cue() 를 호출 */
     pv: {
       start: pvStart,
@@ -2336,15 +2527,39 @@
         pending: pending.length,
         lastError: lastSoundError,
         summonPlaying: !!score && !score.ended,
-        ambienceOn: !!amb,
-        mediaUnlock: !!(ctx && ctx.state === 'running'),
+        ambienceOn: !!amb,        mediaUnlock: !!(ctx && ctx.state === 'running'),
         bgmInsts: (BGM.title.inst ? 1 : 0) + (BGM.warp.inst ? 1 : 0),
         mainBgmOn: !!BGM.warp.inst,
         mainBgmLevel: BGM.warp.inst ? BGM.warp.inst.level : 0,
         titleBgmOn: !!BGM.title.inst,
         titleBgmLevel: BGM.title.inst ? BGM.title.inst.level : 0,
-        scoreEvents: score ? score.events.length : 0
+        scoreEvents: score ? score.events.length : 0,
+        /* 🎚️ v187 진단 — 마스터 리미터 · 동시 발음 · 타이머 (검증용) */
+        limiter: limiter ? {
+          connected: true,
+          threshold: limiter.threshold.value,
+          knee: limiter.knee.value,
+          ratio: limiter.ratio.value,
+          attack: limiter.attack.value,
+          release: limiter.release.value
+        } : null,
+        voices: (function () { var o = {}; CHANNELS.forEach(function (k) { o[k] = chVoices[k].length; }); return o; })(),
+        events: (function () { var o = {}; CHANNELS.forEach(function (k) { o[k] = chEvents[k].filter(function (e) { return e.srcs.length; }).length; }); return o; })(),
+        timers: (function () { var o = {}; CHANNELS.forEach(function (k) { o[k] = chTimers[k].length; }); return o; })(),
+        debounceMs: DEBOUNCE_MS,
+        maxEvents: MAX_EVENTS,
+        maxVoices: MAX_VOICES
       };
+    },
+    /* 검증용: 마스터(리미터 통과) 출력의 순간 최대 진폭 — 1.0 이상이면 디지털 클리핑 */
+    peak: function () {
+      if (!ctx || !analyser) return 0;
+      try {
+        analyser.getFloatTimeDomainData(meterData);
+        var p = 0;
+        for (var i = 0; i < meterData.length; i++) { var v = meterData[i] < 0 ? -meterData[i] : meterData[i]; if (v > p) p = v; }
+        return p;
+      } catch (e) { return 0; }
     },
     /* 검증용: 마스터 버스 출력 레벨(RMS) — 실제로 소리가 나는지 확인 */
     meter: function () {
@@ -2361,28 +2576,28 @@
   /* 🎚️ 공개 API 호출에 카테고리를 붙입니다 — 내부의 수많은 합성 호출을 건드리지 않고도
    *   뽑기 연출 · 전투 · UI 소리가 각자의 볼륨 버스로 정확히 흘러갑니다. */
   (function tagCategories() {
-    function wrapGroup(obj, cat) {
+    function wrapGroup(obj, cat, ch) {
       if (!obj) return;
       Object.keys(obj).forEach(function (k) {
         var v = obj[k];
         if (typeof v !== 'function') return;
         obj[k] = function () {
-          var prev = curCat;
-          curCat = cat;
-          try { return v.apply(this, arguments); } finally { curCat = prev; }
+          var prev = curCat, prevCh = curCh, prevKey = curKey;
+          curCat = cat; curCh = ch; curKey = ch + '.' + k;
+          try { return v.apply(this, arguments); } finally { curCat = prev; curCh = prevCh; curKey = prevKey; }
         };
       });
     }
-    wrapGroup(Sound.summon, 'gacha');
-    wrapGroup(Sound.reveal, 'gacha');
-    wrapGroup(Sound.pv, 'gacha');
-    wrapGroup(Sound.battle, 'battle');
-    wrapGroup(Sound.uno, 'battle');
+    wrapGroup(Sound.summon, 'gacha', 'warp');
+    wrapGroup(Sound.reveal, 'gacha', 'warp');
+    wrapGroup(Sound.pv, 'gacha', 'warp');
+    wrapGroup(Sound.battle, 'battle', 'battle');
+    wrapGroup(Sound.uno, 'battle', 'battle');
     var rawUi = Sound.ui;
-    Sound.ui = function () {
-      var prev = curCat;
-      curCat = 'ui';
-      try { return rawUi.apply(this, arguments); } finally { curCat = prev; }
+    Sound.ui = function (kind) {
+      var prev = curCat, prevCh = curCh, prevKey = curKey;
+      curCat = 'ui'; curCh = 'ui'; curKey = 'ui.' + (kind || 'tap');
+      try { return rawUi.apply(this, arguments); } finally { curCat = prev; curCh = prevCh; curKey = prevKey; }
     };
   })();
 

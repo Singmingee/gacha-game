@@ -6402,3 +6402,224 @@ button.cd2-supmini:hover { border-color: rgba(160, 210, 255, .7); background: rg
 }
 .sp-lock-note .ni { width: 13px; height: 13px; }
 .sp-lock-note b { color: #fff; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+ *  ✨ v187 — 새 게임 이름 '은하: 양일고등학교' / 'NEBULA: YANGIL HIGH SCHOOL'
+ *  · 한글 제목은 자간을 좁혀 한 줄로 자연스럽게, 영문 서브타이틀은 아래에
+ *  · 휴대폰(390) ~ 아이패드(1024) ~ 데스크톱(1280) 모두에서 줄바꿈 없이 표시
+ * ==================================================================== */
+.ts-logo {
+  font-size: clamp(22px, 4.2vw, 44px);
+  letter-spacing: .01em;
+  line-height: 1.12;
+  word-break: keep-all;
+  text-align: center;
+}
+.tsk-star { color: #ffd9ee; opacity: .95; text-shadow: 0 0 18px rgba(255, 140, 220, .8); }
+.brand-text b { letter-spacing: .01em; }
+.ts-kicker { letter-spacing: .26em; }
+@media (max-width: 640px) {
+  .ts-logo { font-size: clamp(22px, 7vw, 32px); }
+  .ts-kicker { font-size: 9.5px; letter-spacing: .18em; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  ✨ v187 — SSS+ 시네마틱 모던 업그레이드 (#ssspCinema 전용)
+ *  · 구조 그대로: S·S·S·+ 촤라락 → 카드 뒷면 긴장 → 3D 플립
+ *  · 원색 무지개 대신 펄 · 샴페인 골드 · 아이리스 프리즘 + 아나모픽 광선
+ *  · 금속/글래스 광택 타이포 · 스프링 이징 · 카드 앞면 스페큘러 시트
+ *  · ⚠️ 스페셜 5성 연출(#fiveCinema)은 이 블록의 영향을 받지 않습니다
+ * ======================================================================== */
+
+/* ① 팔레트 — 채도 낮춘 펄 · 골드 · 아이리스 */
+.sssp-cinema.t-pickup   { --l1: #fffaf0; --l2: #efdcb0; --l3: #b9a6ff; --lglow: rgba(244, 226, 186, .70); --lglow2: rgba(158, 150, 255, .48); }
+.sssp-cinema.t-rerun    { --l1: #f7fbff; --l2: #aecdf2; --l3: #c2b2ff; --lglow: rgba(176, 206, 243, .68); --lglow2: rgba(180, 168, 255, .48); }
+.sssp-cinema.t-standard { --l1: #f5fcff; --l2: #a9dbd1; --l3: #adb5ff; --lglow: rgba(172, 222, 214, .66); --lglow2: rgba(150, 158, 255, .46); }
+.sssp-cinema.t-partner  { --l1: #fffaf0; --l2: #efdcb0; --l3: #a8e0d4; --lglow: rgba(244, 226, 186, .68); --lglow2: rgba(162, 218, 206, .48); }
+.sssp-cinema.t-special  { --l1: #fbf9ff; --l2: #c8b9ff; --l3: #a2d9f2; --lglow: rgba(190, 176, 255, .70); --lglow2: rgba(150, 208, 242, .48); }
+
+/* ② 배경 — 더 깊은 우주 + 은은한 볼류메트릭 헤이즈 */
+.sssp-cinema .sc-sky {
+  background:
+    radial-gradient(120% 92% at 50% 44%, #161a30 0%, #0a0d1c 46%, #04050c 76%, #000 100%);
+}
+.sssp-cinema .sc-sky::before {
+  content: ''; position: absolute; inset: -12%; pointer-events: none;
+  background:
+    radial-gradient(58% 38% at 50% 38%, rgba(122, 132, 255, .12), transparent 70%),
+    radial-gradient(52% 32% at 50% 64%, rgba(244, 220, 170, .09), transparent 74%);
+  filter: blur(14px);
+}
+/* 광선 — 가늘고 정제된 골드/아이리스 */
+.sssp-cinema .sc-rays-spin {
+  background: repeating-conic-gradient(from 0deg,
+    rgba(248, 234, 198, .42) 0deg 0.5deg,
+    rgba(190, 178, 255, .10) 0.5deg 1.6deg,
+    transparent 1.6deg 9deg);
+  filter: blur(8px);
+}
+.sssp-cinema .sc-rays-spin.r2 {
+  background: repeating-conic-gradient(from 12deg, rgba(178, 200, 255, .26) 0deg 0.4deg, transparent 0.4deg 15deg);
+  filter: blur(7px); opacity: .3;
+}
+
+/* ③ 섬광 — 순백 대신 펄/아이리스, 아나모픽 가로 광선 한 줄기 */
+.sssp-cinema .sc-flash {
+  background:
+    radial-gradient(58% 42% at 50% 46%, rgba(250, 246, 255, .78) 0%, rgba(206, 196, 255, .52) 30%,
+      rgba(160, 196, 255, .3) 52%, rgba(244, 216, 168, .16) 72%, rgba(120, 110, 220, 0) 88%),
+    radial-gradient(70% 12% at 50% 46%, rgba(200, 214, 255, .5), transparent 78%);
+}
+.sssp-cinema .sc-flash::after {
+  content: ''; position: absolute; left: 50%; top: 46%; width: min(150vw, 1600px); height: 2px;
+  transform: translate(-50%, -50%) scaleX(.2);
+  background: linear-gradient(90deg, transparent, rgba(214, 226, 255, .85) 18%, rgba(255, 250, 236, .95) 50%, rgba(214, 226, 255, .85) 82%, transparent);
+  box-shadow: 0 0 26px rgba(210, 222, 255, .8), 0 0 70px rgba(160, 180, 255, .5);
+  mix-blend-mode: screen;
+}
+.sssp-cinema.is-flash .sc-flash::after { animation: scAnamorphic 1.05s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes scAnamorphic {
+  0% { opacity: 0; transform: translate(-50%, -50%) scaleX(.15); }
+  16% { opacity: .95; transform: translate(-50%, -50%) scaleX(.9); }
+  40% { opacity: .7; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scaleX(1.3); }
+}
+.sssp-cinema.is-nova .sc-word { animation: scWordNovaV2 .66s cubic-bezier(.22, .78, .22, 1) both; }
+@keyframes scWordNovaV2 {
+  0% { transform: translateY(-2vh) scale(1); opacity: 1; filter: brightness(1); }
+  18% { transform: translateY(-2vh) scale(1.1); opacity: 1; filter: brightness(1.75); }
+  100% { transform: translateY(-2vh) scale(2.1); opacity: 0; filter: brightness(2.1); }
+}
+
+/* ④ 충격파 링 — 얇고 깨끗한 펄 링 */
+.sssp-cinema .sc-rings i {
+  width: 34vmin; height: 34vmin; margin: -17vmin 0 0 -17vmin;
+  border: 1.5px solid rgba(250, 242, 214, .72);
+  box-shadow: 0 0 22px rgba(244, 226, 180, .5), inset 0 0 26px rgba(240, 236, 255, .22);
+}
+.sssp-cinema .sc-rings i:nth-child(2) { border-color: rgba(190, 208, 255, .6); }
+.sssp-cinema .sc-rings i:nth-child(3) { border-color: rgba(206, 190, 255, .5); }
+
+/* ⑤ 타이포 — 메탈릭/글래스 광택 + 스프링 스탬프 */
+.sssp-cinema .sc-l {
+  background-image: linear-gradient(176deg, var(--l1) 0%, var(--l2) 40%, var(--l3) 86%, var(--l1) 100%);
+  background-size: 100% 220%;
+  /* ⚠️ background 셔트핸드는 background-clip 까지 초기화합니다 — 글자 모양 클립을 다시 지정 */
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  letter-spacing: -.012em;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .28)) drop-shadow(0 0 16px var(--lglow)) drop-shadow(0 0 48px var(--lglow2));
+}
+.sssp-cinema.is-letters .sc-l {
+  animation: scLetterStampV2 .5s cubic-bezier(.18, 1.34, .32, 1) both;
+  animation-delay: calc(var(--i) * .125s);
+}
+@keyframes scLetterStampV2 {
+  0% { opacity: 0; transform: scale(1.85) translateY(-8px); filter: brightness(1.85) blur(9px) drop-shadow(0 0 24px var(--lglow)); }
+  38% { opacity: 1; filter: brightness(1.45) blur(0) drop-shadow(0 0 20px var(--lglow)); }
+  60% { transform: scale(.952) translateY(2px); opacity: 1; }
+  82% { transform: scale(1.032) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); filter: brightness(1) blur(0) drop-shadow(0 0 14px var(--lglow)) drop-shadow(0 0 40px var(--lglow2)); }
+}
+/* 글자를 가로지르는 얇은 글래스 시트 (기존 섬광을 정제) */
+.sssp-cinema .sc-l::after {
+  top: 48%; height: 6%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9) 38%, var(--l2) 50%, rgba(255, 255, 255, .9) 62%, transparent);
+  filter: blur(.6px);
+}
+.sssp-cinema.is-letters .sc-l::before { animation: scLetterFlashV2 .5s ease-out both; animation-delay: calc(var(--i) * .155s); }
+@keyframes scLetterFlashV2 {
+  0% { opacity: 0; transform: scale(.25); }
+  18% { opacity: .8; }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+.sssp-cinema .sc-lines i {
+  height: 1.6px; margin-top: -.8px;
+  background: linear-gradient(90deg, transparent, var(--l2) 20%, rgba(255, 255, 255, .92) 50%, var(--l3) 80%, transparent);
+  filter: drop-shadow(0 0 5px var(--lglow));
+}
+
+/* ⑥ 카드 — perspective 1200px · 스프링 긴장/뒤집기 */
+.sssp-cinema .sc-cardwrap { perspective: 1200px; }
+.sssp-cinema .sc-cardwrap::after { opacity: .2; filter: blur(3px); }
+.sssp-cinema.is-tension .sc-flip { animation: scTensionV2 1s cubic-bezier(.42, 0, .58, 1) both; }
+@keyframes scTensionV2 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); filter: brightness(1); }
+  22% { transform: translate3d(-1.5px, 1px, 0) rotate(-.3deg) scale(1.004); filter: brightness(1.06); }
+  44% { transform: translate3d(1.5px, -1px, 0) rotate(.4deg) scale(1.008); filter: brightness(1.16); }
+  64% { transform: translate3d(-2px, 1.5px, 0) rotate(-.55deg) scale(1.012); filter: brightness(1.3); }
+  84% { transform: translate3d(2px, -1.5px, 0) rotate(.6deg) scale(1.016); filter: brightness(1.46); }
+  100% { transform: translate3d(-1px, 1px, 0) rotate(-.5deg) scale(1.022); filter: brightness(1.6); }
+}
+.sssp-cinema.is-flip .sc-flip { animation: scFlipV2 1.06s cubic-bezier(.32, .9, .24, 1) both; }
+@keyframes scFlipV2 {
+  0% { transform: rotateY(0deg) scale(1); }
+  42% { transform: rotateY(82deg) scale(1.055); }
+  68% { transform: rotateY(184deg) scale(1.018); }
+  84% { transform: rotateY(177deg) scale(1.006); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+.sssp-cinema .sc-back {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(246, 226, 182, .22), transparent 60%),
+    linear-gradient(158deg, #1e2340 0%, #10131f 52%, #171a2e 100%);
+  border: 1px solid rgba(246, 230, 190, .46);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 236, .12), 0 22px 60px -24px rgba(196, 200, 255, .5);
+}
+/* 앞면 스페큘러 시트 — 뒤집히는 순간 카드 위로 빛이 한 번 훑고 지나갑니다 */
+.sssp-cinema .sc-card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  background: linear-gradient(112deg, transparent 32%, rgba(255, 255, 255, .46) 47%, rgba(255, 246, 220, .2) 54%, transparent 68%);
+  background-size: 280% 100%; background-position: 170% 0;
+  mix-blend-mode: screen; opacity: 0;
+}
+.sssp-cinema.is-card .sc-card::after { animation: scCardSheenV2 1.2s cubic-bezier(.3, .7, .2, 1) .05s both; }
+@keyframes scCardSheenV2 {
+  0% { opacity: 0; background-position: 170% 0; }
+  22% { opacity: .8; }
+  100% { opacity: 0; background-position: -90% 0; }
+}
+.sssp-cinema .sc-card .card {
+  box-shadow: 0 0 0 1px rgba(255, 246, 222, .55), 0 0 36px -8px rgba(242, 224, 180, .78), 0 0 90px -18px rgba(180, 176, 255, .6);
+}
+.sssp-cinema .sc-cardwrap::before {
+  background: radial-gradient(circle at 50% 50%, rgba(246, 228, 186, .42), rgba(180, 176, 255, .18) 44%, transparent 70%);
+  filter: blur(18px);
+}
+/* 실루엣 긴장 — 황금/프리즘에서 아이리스/골드로 */
+.sssp-cinema .sc-sil-leak {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(246, 228, 186, .4), rgba(180, 176, 255, .14) 42%, transparent 68%),
+    conic-gradient(from 0deg, rgba(240, 220, 176, .24), rgba(176, 190, 255, .18), rgba(200, 184, 255, .2), rgba(240, 220, 176, .24));
+  filter: blur(24px) saturate(1.1);
+}
+.sssp-cinema .sc-grade {
+  background: linear-gradient(96deg, #fffdf6 0%, var(--l2) 26%, #ffffff 44%, var(--l3) 60%, #fffdf6 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 18px var(--lglow)) drop-shadow(0 0 44px var(--lglow2));
+}
+.sssp-cinema .sc-name { text-shadow: 0 0 22px var(--lglow); }
+@media (prefers-reduced-motion: reduce) {
+  .sssp-cinema .sc-flash::after,
+  .sssp-cinema.is-card .sc-card::after { animation: none !important; opacity: 0 !important; }
+}
+
+/* 🌌 v187 — 성운의 심연: 클리어/시즌 완주 잠금 안내 */
+.nc-ab-lock {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin: 4px 0 12px; padding: 11px 14px; border-radius: 14px;
+  border: 1px solid rgba(180, 160, 255, .42);
+  background: linear-gradient(135deg, rgba(46, 38, 84, .82), rgba(18, 16, 38, .88));
+  color: #e7e1ff; font-size: 12.5px; font-weight: 700; line-height: 1.5;
+}
+.nc-ab-lock b { color: #fff; }
+.nc-ab-lock i { font-style: normal; color: #b9c2ee; font-weight: 600; }
+.nc-ab-lock .ni { width: 15px; height: 15px; vertical-align: -2px; color: #c9b4ff; }
+.nc-floor.is-clear .nc-floor-go[disabled] { opacity: .72; }
+
+/* 🎬 v187 — SSS+ 시네마틱은 어떤 팝업(업데이트 안내 z 99970 등)보다 위에 그려집니다 */
+.sssp-cinema { z-index: 99990; }

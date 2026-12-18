@@ -21,8 +21,8 @@
         document.body.innerHTML =
           '<div class="host-lock">' +
             '<div class="hl-card">' +
-              '<p class="hl-kicker">NEBULA GACHA</p>' +
-              '<h1>성운 뽑기는 공식 서버에서만</h1>' +
+              '<p class="hl-kicker">NEBULA: YANGIL HIGH SCHOOL</p>' +
+              '<h1>은하: 양일고등학교는 공식 서버에서만</h1>' +
               '<p>이 게임은 <b>공식 서버(singmingee.github.io/gacha-game)</b> 에서만 이용할 수 있습니다.</p>' +
               '<p class="hl-sub">다른 주소로 복제된 페이지에서는 계정·카드·뽑기 기록이 열리지 않아요.</p>' +
               '<a class="hl-go" href="https://singmingee.github.io/gacha-game/" rel="noopener">공식 서버로 이동 →</a>' +
@@ -2392,7 +2392,12 @@
 
     function skip() {
       skipped = true;
-      if (window.Sound) window.Sound.summon.stop(0.45);   // SKIP → BGM 부드럽게 페이드아웃
+      /* ⏭️ SKIP — 소환 BGM 은 짧게 페이드아웃하고, 진행 중인 소환·연출 효과음(타이머·노드)은
+       *   15ms 페이드로 즉시 정리합니다. 연속 스킵해도 이전 소리가 겹쳐 깨지지 않아요. */
+      if (window.Sound) {
+        try { if (window.Sound.cancelSummonSfx) window.Sound.cancelSummonSfx(0.02); } catch (e) {}
+        try { window.Sound.summon.stop(0.18); } catch (e) {}
+      }
       if (finishFn) finishFn();
     }
 
@@ -2894,11 +2899,14 @@
   }
 
   /* ── SSS+ 풀스크린 시네마틱 ──────────────────────────────────────────── */
-  function openSsspCinema(r, wrap) {
+  function openSsspCinema(r, wrap, opts) {
     var box = $('#ssspCinema');
     if (!box || !r || cinemaNow) return;
-    cinemaNow = { r: r, wrap: wrap, kind: 'sssp' };
-    $('#results').classList.add('is-cinema');
+    /* 🎲 랜덤 상자처럼 결과 카드 그리드가 없는 곳에서도 재생 — wrap 은 잠금 표시용(없으면 임시 노드) */
+    if (!wrap) wrap = document.createElement('div');
+    cinemaNow = { r: r, wrap: wrap, kind: 'sssp', onDone: (opts && typeof opts.onDone === 'function') ? opts.onDone : null };
+    var resBox = $('#results');
+    if (resBox) resBox.classList.add('is-cinema');
 
     var cardHost = $('#scCard');
     cardHost.innerHTML = '';
@@ -3145,6 +3153,7 @@
     opts = opts || {};
     if (!cinemaNow) return;
     var c = cinemaNow;
+    var onDone = c.onDone;
     cinemaNow = null;
     var isFive = (c.kind === 'five');
     if (opts.skipRest) cinemaQueue = [];
@@ -3170,7 +3179,9 @@
       }
       var resEl = $('#results');
       if (resEl) resEl.classList.remove('is-cinema');
-      c.wrap.classList.remove('is-locked');
+      try { c.wrap.classList.remove('is-locked'); } catch (e) {}
+      /* 🎲 상자 개봉처럼 '연출 뒤에 결과 창을 열어야 하는' 호출자를 위해 콜백 실행 */
+      if (onDone) { try { setTimeout(onDone, 140); } catch (e) {} }
       if (opts.hard || !revealState) return;
       markCardOpen(c.wrap, true);
       if (window.Sound && window.Sound.ambience) {
@@ -8965,15 +8976,31 @@
       var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
       logActivity('box', '🎲 ' + label + ' — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
         { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
-      openModal('box', ico('dice') + ' ' + label + ' 결과', function (body) {
-        body.innerHTML = '<div class="box-result">' +
-          '<p class="br-head">' + ico('dice') + ' ' + esc(label) + '에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
-          '<div class="br-grid">' + got.map(function (x) {
-            return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
-              thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
-          }).join('') + '</div>' +
-          '<button class="solid-btn" type="button" data-close="1">' + ico('check') + ' 확인</button></div>';
-      });
+      var showBoxResult = function () {
+        openModal('box', ico('dice') + ' ' + label + ' 결과', function (body) {
+          body.innerHTML = '<div class="box-result">' +
+            '<p class="br-head">' + ico('dice') + ' ' + esc(label) + '에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
+            '<div class="br-grid">' + got.map(function (x) {
+              return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
+                thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
+            }).join('') + '</div>' +
+            '<button class="solid-btn" type="button" data-close="1">' + ico('check') + ' 확인</button></div>';
+        });
+      };
+      /* ✨ SSS+ 당첨 — 일반 뽑기와 똑같은 풀스크린 시네마틱(S·S·S·+ → 카드 플립) 뒤에 결과 창을 엽니다 */
+      var plusHit = got.filter(function (x) { return x.card && x.card.grade === 'SSS+'; })[0];
+      var played = false;
+      if (plusHit && !cinemaNow && $('#ssspCinema')) {
+        try {
+          openSsspCinema({
+            card: plusHit.card, cardId: plusHit.card.id, name: plusHit.card.name,
+            title: '랜덤 카드 상자', grade: 'SSS+', isNew: !!plusHit.isNew,
+            banner: 'pickup', kind: 'card'
+          }, null, { onDone: showBoxResult });
+          played = true;
+        } catch (e) { played = false; }
+      }
+      if (!played) showBoxResult();
       if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
     }
   }
@@ -13001,7 +13028,7 @@
       title: '✨ 타이틀 · 홈 화면 새 단장 — 화려해진 시작 화면 · 여백 없는 홈 메뉴 · 선명한 UI',
       items: [
         { title: '🌌 타이틀 화면 — 더 화려해진 성운과 궤도', text: '시작 화면에 보라 · 청록 · 금빛 빛줄기가 층층이 흘러요. 아스트롤라베 궤도 링을 이중으로 키우고 그 위를 빛의 구체가 돌며, 밝은 별에는 4각 십자 반짝임이 켜지고 유성은 꼬리를 더 길게 끌고 지나갑니다.' },
-        { title: '🃏 픽업 카드 · 로고 · 시작 버튼 연출', text: '지금 픽업 카드가 부드럽게 떠오르며 홀로그램 빛이 카드 위를 지나가요. 카드 뒤에는 은은한 오라가 번지고, NEBULA GACHA 로고에는 네온 헤일로와 광택이 흐르며, [클릭하여 게임 시작] 버튼에는 쉬머 빛이 지나갑니다. 휴대폰 · 아이패드에서는 움직임을 줄여 부드럽게 유지합니다.' },
+        { title: '🃏 픽업 카드 · 로고 · 시작 버튼 연출', text: '지금 픽업 카드가 부드럽게 떠오르며 홀로그램 빛이 카드 위를 지나가요. 카드 뒤에는 은은한 오라가 번지고, 은하: 양일고등학교 로고에는 네온 헤일로와 광택이 흐르며, [클릭하여 게임 시작] 버튼에는 쉬머 빛이 지나갑니다. 휴대폰 · 아이패드에서는 움직임을 줄여 부드럽게 유지합니다.' },
         { title: '🏠 홈 메뉴 카드가 내용 높이에 딱 맞게', text: '옆 카드 높이에 맞춰 늘어나거나 아래에 비어 있던 공간을 없앴어요. 이제 카드는 내용만큼만 차지하고, 남는 자리는 다음 카드가 바로 이어 받습니다.' },
         { title: '🧩 커뮤니티는 한 줄 전체로', text: '업적 · 친구·대결 · 버그 제보 · 리더보드 · 자랑 피드 · 내 프로필 칩이 한 줄에 펼쳐지고, 마지막 줄에 큰 빈 칸이 남지 않습니다.' },
         { title: '🎨 버튼 · 카드 · 창 표면 통일', text: '상단 재화 바 · 홈 메뉴 · 버튼 · 목록 카드 · 팝업 창의 테두리와 색을 하나로 맞추고, 어둡고 탁했던 색감을 차분한 우주색으로 정돈했어요.' },
@@ -13299,13 +13326,12 @@
       if (typeof curScreen !== 'undefined' && curScreen === 'home') schedulePickupIntro(1500);
       /* 설정이 늦게 도착했고 PV가 켜져 있으면, 다른 팝업이 없을 때만 이어서 재생 */
       if (pickupPvEnabled && pickupPvWanted() && typeof curScreen !== 'undefined' && curScreen === 'home' && !titleOn) {
+        pvPending = true;                       // 🎬 곧 PV — 다른 팝업은 이 뒤로 양보
         setTimeout(function () {
           try {
-            if (!pickupPvWanted() || titleOn) return;
-            if (document.getElementById('pickupIntroRoot') || document.getElementById('ncWhatsNewRoot') || document.getElementById('ncWeakTutRoot')) return;
-            if (modalRoot && !modalRoot.hidden) return;
-            showPickupPv({});
-          } catch (e) {}
+            if (!pickupPvWanted() || titleOn) { pvPending = false; return; }
+            if (!showPickupPv({})) pvPending = false;
+          } catch (e) { pvPending = false; }
         }, 450);
       }
       /* ✨ 도약 피처드 카드 연출 — off / basic / grand (옛 bannerAuraEnabled true·false 도 그대로 호환) */
@@ -15648,7 +15674,7 @@
     if (shareBtn) shareBtn.addEventListener('click', function () {
       var url = gameShareUrl();
       if (navigator.share) {
-        navigator.share({ title: 'NEBULA GACHA · 성운 뽑기', text: '성운 뽑기 카드 게임 — 같이 해요! ✦', url: url })
+        navigator.share({ title: '은하: 양일고등학교 · NEBULA: YANGIL HIGH SCHOOL', text: '은하: 양일고등학교 카드 뽑기 게임 — 같이 해요! ✦', url: url })
           .catch(function () { copyGameUrl(); });
       } else {
         copyGameUrl();
@@ -17874,6 +17900,11 @@
   var pvCtrl = null;
   var pvKeyNow = '';
   var pvSeenOnClose = false;
+  /* 🎬 v187 — PV 가 '곧 재생될 예정'인 상태. 이 동안에는 약점 격파 튜토리얼 · 가이드 투어 ·
+   *   What's New · 소개 팝업이 절대 먼저 뜨지 않고 PV 가 끝난 뒤로 순서를 미룹니다. */
+  var pvPending = false;
+  var pvRetryTimer = null;
+  var pvRetry = 0;
   function pickupPvCards() { try { return (E.pickupList ? E.pickupList() : []).slice(0, 2); } catch (e) { return []; } }
   function pickupPvKeyOf(list) { return (list || []).map(function (c) { return c.id; }).slice().sort().join('|'); }
   function pickupPvWanted() {
@@ -17909,6 +17940,7 @@
     };
   }
   function closePickupPv(opts) {
+    pvPending = false;
     if (!pvOpen) return;
     pvOpen = false;
     if (pvCtrl) { try { pvCtrl.destroy(); } catch (e) {} pvCtrl = null; }
@@ -17937,6 +17969,10 @@
       if (window.NebulaPickupIntro && window.NebulaPickupIntro.maybeShow) {
         try { window.NebulaPickupIntro.maybeShow(); } catch (e) {}
       }
+      /* 🎓 PV 가 끝난 뒤에야 약점 격파 튜토리얼 — (앞선 팝업이 있으면 튜토리얼 쪽에서 다시 양보) */
+      if (window.NebulaNewContent && window.NebulaNewContent.maybeStartWeaknessTutorial) {
+        try { window.NebulaNewContent.maybeStartWeaknessTutorial(); } catch (e) {}
+      }
     }, 700);
   }
   function pvGoWarp() {
@@ -17953,6 +17989,24 @@
   /** 신규 픽업 PV 재생 — opts.preview 면 관리자 미리보기(시청 기록 X)
    *  화면 연출은 js/pv.js (카메라 무빙 · 파티클 · 시네마틱) 가 맡고,
    *  이 함수는 열림/닫힘 · 시청 기록 · [도약으로 이동] 라우팅만 담당합니다. */
+  /** PV 를 지금 띄우면 안 되는 이유 — 자기가 이미 떠 있는 경우(pv)는 제외하고 판단 */
+  function pvBlockedByOverlay() {
+    try { return pickupIntroBusyReason('pv') || ''; } catch (e) { return ''; }
+  }
+  /** 뒤에 대기 중인 다른 오버레이가 끝나면 PV 를 다시 시도합니다 (최대 20회) */
+  function pvArmRetry() {
+    if (pvRetryTimer || pvRetry >= 20) return;
+    pvRetry += 1;
+    pvRetryTimer = setTimeout(function () {
+      pvRetryTimer = null;
+      try {
+        if (!pickupPvWanted()) { pvPending = false; return; }
+        if (typeof titleOn !== 'undefined' && titleOn) return;
+        if (curScreen !== 'home') return;
+        showPickupPv({});
+      } catch (e) {}
+    }, 1200);
+  }
   function showPickupPv(opts) {
     opts = opts || {};
     var list = pickupPvCards();
@@ -17960,7 +18014,16 @@
     if (pvOpen) return false;
     if (!opts.preview && !pickupPvWanted()) return false;
     if (!window.NebulaPv || !window.NebulaPv.play) return false;
+    /* 🚫 v187 — 가이드 투어 · 약점 격파 튜토리얼 · What's New · 소개 팝업이 이미 떠 있으면
+     *   그 위에 덮치지 않고, 그것이 끝난 뒤 순서대로 이어서 재생합니다. */
+    if (!opts.preview) {
+      var why = pvBlockedByOverlay();
+      if (why) { pvPending = false; pvArmRetry(); return false; }
+    }
     pvOpen = true;
+    pvPending = false;
+    pvRetry = 0;
+    if (pvRetryTimer) { clearTimeout(pvRetryTimer); pvRetryTimer = null; }
     pvKeyNow = pickupPvKeyOf(list);
     pvSeenOnClose = !opts.preview;
     var isDouble = list.length > 1;
@@ -18000,7 +18063,47 @@
     wanted: pickupPvWanted,
     enabled: function () { return pickupPvReady === true && pickupPvEnabled === true; },
     key: function () { return pickupPvKeyOf(pickupPvCards()); },
-    seen: function () { return state ? state.pickupPvSeen : null; }
+    seen: function () { return state ? state.pickupPvSeen : null; },
+    /* 🎬 v187 — PV 가 떠 있거나 곧 뜰 예정 (다른 팝업이 반드시 양보해야 하는 상태) */
+    pending: function () { return !!pvPending; },
+    blocking: function () { return pvBlocking(); }
+  };
+
+  /* ═══════════════════════════════════════════════════════════════════
+   *  🧭 오버레이 단일 게이트 (v187)
+   *  · PV · 가이드 투어 · 약점 격파 튜토리얼 · What's New · 픽업 소개 · 공지 ·
+   *    모달이 서로 겹치지 않도록, 모든 팝업이 '지금 열어도 되는지' 를
+   *    이 한 곳에 물어봅니다.
+   * ================================================================= */
+  function pvBlocking() {
+    try {
+      if (pvPending) return true;
+      /* 실제 화면에 남아 있는지(DOM)를 기준으로 판단 — 내부 플래그만 남아 다른 팝업을 영영 막지 않게 */
+      if (document.getElementById('pickupPvRoot') || document.body.classList.contains('pv-on')) return true;
+    } catch (e) {}
+    return false;
+  }
+  /** 🎬 SSS+ · ★5 풀스크린 시네마틱이 떠 있는가 — 다른 팝업이 위로 올라오면 안 됩니다 */
+  function cinemaBusy() {
+    try {
+      if (cinemaNow) return true;
+      var a = document.getElementById('ssspCinema');
+      if (a && !a.hidden) return true;
+      var b = document.getElementById('fiveCinema');
+      if (b && !b.hidden) return true;
+    } catch (e) {}
+    return false;
+  }
+  window.NebulaOverlays = {
+    /* PV 가 떠 있거나 곧 뜰 예정인가 */
+    pvBlocking: pvBlocking,
+    /* 🎬 풀스크린 시네마틱(SSS+ · ★5)이 떠 있는가 */
+    cinemaBusy: cinemaBusy,
+    /* 지금 열면 겹치는 오버레이가 있는가 — skip 에 'pv' 를 주면 PV 판단만 건너뜀 */
+    busyReason: function (skip) { try { return pickupIntroBusyReason(skip || '') || ''; } catch (e) { return ''; } },
+    busy: function (skip) { return !!window.NebulaOverlays.busyReason(skip); },
+    /* PV 를 뺀 나머지(튜토리얼·투어·팝업)가 떠 있는지 — PV 쪽이 양보 판단에 사용 */
+    othersBusy: function () { return !!window.NebulaOverlays.busyReason('pv'); }
   };
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -18024,15 +18127,18 @@
     if (state && state.pickupIntroSeen === k) return false;
     return true;
   }
-  function pickupIntroBusyReason() {
+  /** 지금 다른 오버레이(팝업·튜토리얼)가 떠 있거나 곧 떠서 양보해야 하는지.
+   *  skip 에 'pv' 를 주면 PV 자신에 대한 판단은 건너뜁니다 (PV 가 스스로 물어볼 때). */
+  function pickupIntroBusyReason(skip) {
+    skip = skip || '';
     try {
       var ts = document.getElementById('titleScreen');
       if (ts && !ts.hidden && ts.getClientRects().length > 0 && getComputedStyle(ts).display !== 'none') return 'title';
-      if (window.NebulaPickupPv) {
-        if (window.NebulaPickupPv.isOpen && window.NebulaPickupPv.isOpen()) return 'pv';
-        if (window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) return 'pv-pending';
+      if (skip !== 'pv') {
+        if (pvPending || pvBlocking()) return 'pv';
+        if (window.NebulaPickupPv && window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) return 'pv-pending';
       }
-      if (document.getElementById('pickupPvRoot') || document.body.classList.contains('pv-on')) return 'pv';
+      if (cinemaBusy()) return 'cinema';
       var NC = window.NebulaNewContent;
       if (NC) {
         if (NC.isWhatsNewOpen && NC.isWhatsNewOpen()) return 'whatsnew';
@@ -18235,10 +18341,12 @@
       try {
         if (window.NebulaPickupPv && window.NebulaPickupPv.wanted && window.NebulaPickupPv.wanted()) {
           titlePending.pvDeferred = runDeferred;
+          pvPending = true;                     // 🎬 PV 우선 — 튜토리얼·가이드는 PV 뒤에
           if (window.NebulaPickupPv.show({})) return;
           titlePending.pvDeferred = null;
+          pvPending = false;
         }
-      } catch (e) { titlePending.pvDeferred = null; }
+      } catch (e) { titlePending.pvDeferred = null; pvPending = false; }
       runDeferred();
     }, 420);
   }
@@ -18523,6 +18631,18 @@
     opts = opts || {};
     if (!auth.user) { toast('로그인하면 가이드를 볼 수 있어요.', 'warn'); return; }
     /* 📣 업데이트 안내 팝업 · 약점 격파 튜토리얼과 겹치지 않게 — 둘이 끝난 뒤에 가이드를 시작합니다 */
+    /* 🎬 신규 픽업 PV 가 떠 있거나 곧 뜨면, PV 가 끝난 뒤에 가이드를 시작합니다 */
+    if (window.NebulaOverlays && window.NebulaOverlays.pvBlocking && window.NebulaOverlays.pvBlocking()) {
+      var pvTries = (opts._pvTries || 0) + 1;
+      if (pvTries <= 40) {
+        setTimeout(function () {
+          var po = {}; for (var pk in opts) po[pk] = opts[pk];
+          po._pvTries = pvTries;
+          startTour(po);
+        }, 1200);
+        return;
+      }
+    }
     if (window.NebulaNewContent && ((window.NebulaNewContent.isWhatsNewOpen && window.NebulaNewContent.isWhatsNewOpen()) ||
         (window.NebulaNewContent.isWeaknessTutOpen && window.NebulaNewContent.isWeaknessTutOpen()))) {
       var tries = (opts._waitTries || 0) + 1;

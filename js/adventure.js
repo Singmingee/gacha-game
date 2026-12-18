@@ -527,6 +527,33 @@
     return null;
   }
 
+  /** 📖 v187 — 다음 스토리 스테이지 (장 경계 1-3 → 2-1 · 챕터 경계 8-3 → 9-1 도 자연스럽게 연결)
+   *  마지막 스테이지(24-3)면 null → 승리 팝업에 '다음 스테이지' 버튼을 띄우지 않습니다. */
+  function nextStageOf(id) {
+    var f = findStage(id);
+    if (!f) return null;
+    var acts = actsOf(f.ch);
+    var cur = actStages(acts[f.ai]);
+    if (f.no < cur.length) {
+      return { ch: f.ch, ci: f.ci, act: f.act, ai: f.ai, stage: cur[f.no], no: f.no + 1 };
+    }
+    if (f.ai + 1 < acts.length) {
+      var na = acts[f.ai + 1], ns = actStages(na);
+      if (ns.length) return { ch: f.ch, ci: f.ci, act: na, ai: f.ai + 1, stage: ns[0], no: 1 };
+    }
+    for (var i = f.ci + 1; i < CHAPTERS.length; i++) {
+      if (chapterLocked(CHAPTERS[i])) continue;
+      var a2 = actsOf(CHAPTERS[i]);
+      if (!a2.length) continue;
+      var s2 = actStages(a2[0]);
+      if (!s2.length) continue;
+      return { ch: CHAPTERS[i], ci: i, act: a2[0], ai: 0, stage: s2[0], no: 1 };
+    }
+    return null;
+  }
+  /** 🟢 스토리 입장 번개 에너지 소모 (0 = 무료 · 돈벌이 모드라 소모 없음) */
+  var STORY_STAMINA_COST = 0;
+
   /** 📖 화면에서 고른 위치 — { ch: 챕터 index, act: 장 index } */
   var storyPick = null;
   /** 아직 안 깬 다음 스테이지의 위치 — 전부 깼으면 마지막 오픈 챕터의 마지막 장 */
@@ -788,6 +815,25 @@
     if (back) back.addEventListener('click', render);
   }
 
+  /** 🟢 승리 팝업의 [다음 스테이지로] 버튼 문구 */
+  function nextLabelFor(nxt) {
+    if (!nxt || !nxt.stage) return '';
+    return ico('sword') + ' 다음 스테이지로 (' + nxt.stage.id + ')';
+  }
+
+  /** 🟢 승리 팝업에서 바로 다음 스토리 스테이지 전투로 — 목록을 거치지 않습니다 */
+  function goNextStage(nxt) {
+    if (!nxt || !nxt.stage) return;
+    try { if (window.GachaTeamBattle && GachaTeamBattle.teardown) GachaTeamBattle.teardown(); } catch (e) {}
+    stopTick();
+    storyPick = { ch: nxt.ci, act: nxt.ai };
+    if (partyEmpty()) { toast('출전할 카드가 없어요. 뽑기로 카드를 먼저 모아 주세요!', 'warn'); render(); return; }
+    /* ⚡ 번개 에너지(설정된 경우) — 부족하면 안내 후 스토리 목록으로 */
+    if (STORY_STAMINA_COST > 0 && BR.spendStamina && !BR.spendStamina(STORY_STAMINA_COST)) { render(); return; }
+    if (window.Sound && window.Sound.ui) { try { window.Sound.ui('open'); } catch (e) {} }
+    startStageBattle(nxt);
+  }
+
   function startStageBattle(found) {
     var ch = found.ch, stage = found.stage;
     var cleared = storyCleared(stage.id);
@@ -802,10 +848,13 @@
       tip: stage.tip || '',
       onWin: function () {
         var a = adv();
+        var nxt = nextStageOf(stage.id);
         if (a.storyCleared[stage.id]) {
           var rep = grantReward(REPLAY_REWARD, ico('book') + ' 스토리 재도전');
           BR.recordResult('adventure', { win: true, mode: '스토리 ' + stage.id, reward: REPLAY_REWARD.gems });
-          return { title: '승리! (재도전)', lines: rep.concat([ico('rerun') + ' 재도전 보상이에요 — 첫 클리어 보상은 이미 받았어요']), epilogue: stage.after };
+          var repOut = { title: '승리! (재도전)', lines: rep.concat([ico('rerun') + ' 재도전 보상이에요 — 첫 클리어 보상은 이미 받았어요']), epilogue: stage.after };
+          if (nxt) { repOut.nextLabel = nextLabelFor(nxt); repOut.onNext = function () { goNextStage(nxt); }; }
+          return repOut;
         }
         a.storyCleared[stage.id] = Date.now();
         a.stats.storyWins = (a.stats.storyWins || 0) + 1;
@@ -815,7 +864,9 @@
         BR.logActivity('adventure', '📖 스토리 ' + stage.id + ' 「' + stage.name + '」 첫 클리어 · ' + rewardTextPlain(stage.reward),
           { kind: 'story', stage: stage.id, name: stage.name, gems: stage.reward.gems || 0, embers: stage.reward.embers || 0 });
         BR.recordResult('adventure', { win: true, mode: '스토리 ' + stage.id, reward: stage.reward.gems || 0 });
-        return { title: ico('party') + ' 첫 클리어!', lines: lines.length ? lines : ['보상 없음'], epilogue: stage.after };
+        var out = { title: ico('party') + ' 첫 클리어!', lines: lines.length ? lines : ['보상 없음'], epilogue: stage.after };
+        if (nxt) { out.nextLabel = nextLabelFor(nxt); out.onNext = function () { goNextStage(nxt); }; }
+        return out;
       },
       onLose: function () {
         BR.recordResult('adventure', { win: false, mode: '스토리 ' + stage.id, reward: 0 });
@@ -1227,6 +1278,8 @@
     openAct: function (no) { if (mounted) { if (!storyPick) storyPick = nextStoryPick(); storyPick.act = Math.max(0, Number(no || 1) - 1); render(); } },
     dungeons: function () { return DUNGEONS; },
     raids: function () { return RAIDS; },
+    /* 🟢 v187 — 승리 팝업 [다음 스테이지로] 검증용 */
+    nextOf: function (id) { var f = nextStageOf(id); return f ? { id: f.stage.id, ch: f.ch.no, act: f.act.no, name: f.stage.name } : null; },
     /* 🔎 검증용 */
     left: function () { return dungeonLeft(); },
     story: function () { return storyProgress(); },
