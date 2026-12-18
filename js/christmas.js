@@ -25,21 +25,21 @@
   /* ── 미션 정의 (idx = 1-based, 수령 키는 'C' + idx) ───────────────────── */
   var MISSIONS = [
     { key: 'C1', id: 'login', ico: 'tree', name: '크리스마스 접속하기', sub: '이벤트 기간 중 접속하면 완료', goal: 1,
-      rewards: [{ kind: 'gems', n: 80 }] },
+      rewards: [{ kind: 'gems', n: 80 }, { kind: 'credits', n: 400 }] },
     { key: 'C2', id: 'attend', ico: 'calendar', name: '출석 보상 받기', sub: '은하옥 출석 보상 1회 수령', goal: 1,
-      rewards: [{ kind: 'stdTicket', n: 1 }] },
+      rewards: [{ kind: 'stdTicket', n: 1 }, { kind: 'credits', n: 400 }] },
     { key: 'C3', id: 'pull', ico: 'warp', name: '도약(뽑기) 30회', sub: '어느 배너든 뽑기 30회', goal: 30,
-      rewards: [{ kind: 'stdTicket', n: 2 }] },
+      rewards: [{ kind: 'stdTicket', n: 2 }, { kind: 'credits', n: 700 }] },
     { key: 'C4', id: 'clear', ico: 'sword', name: '카드 배틀 · 모험 클리어 10회', sub: '카드 배틀 · 스토리 · 던전 · 레이드 승리', goal: 10,
-      rewards: [{ kind: 'ticket', n: 2 }] },
+      rewards: [{ kind: 'ticket', n: 2 }, { kind: 'credits', n: 700 }] },
     { key: 'C5', id: 'weak', ico: 'bolt', name: '약점 격파 15회', sub: '적의 약점 속성으로 강인성을 0으로', goal: 15,
-      rewards: [{ kind: 'gems', n: 150 }] },
+      rewards: [{ kind: 'gems', n: 150 }, { kind: 'credits', n: 600 }] },
     { key: 'C6', id: 'upgrade', ico: 'wrench', name: '카드 강화 · 레벨업 10회', sub: '중복 강화 또는 레벨업 10회', goal: 10,
-      rewards: [{ kind: 'suppTicket', n: 2 }] },
+      rewards: [{ kind: 'suppTicket', n: 2 }, { kind: 'credits', n: 600 }] },
     { key: 'C7', id: 'story', ico: 'book', name: '스토리 스테이지 클리어 5회', sub: '스토리 첫 클리어 5스테이지', goal: 5,
-      rewards: [{ kind: 'gems', n: 120 }] },
+      rewards: [{ kind: 'gems', n: 120 }, { kind: 'credits', n: 550 }] },
     { key: 'C8', id: 'all', ico: 'gift', name: '크리스마스 미션 올클리어', sub: '위 미션 7개 보상을 모두 받으면 완료', goal: 7,
-      rewards: [{ kind: 'ticket', n: 1 }, { kind: 'gems', n: 150 }] }
+      rewards: [{ kind: 'ticket', n: 1 }, { kind: 'gems', n: 150 }, { kind: 'credits', n: 1600 }] }
   ];
 
   var tickTimer = null;
@@ -197,6 +197,7 @@
       else if (r.kind === 'ticket') { s.tickets = Math.max(0, (Number(s.tickets) || 0) + n); labels.push('픽업 티켓 ×' + fmt(n)); }
       else if (r.kind === 'stdTicket') { s.stdTickets = Math.max(0, (Number(s.stdTickets) || 0) + n); labels.push('상시 티켓 ×' + fmt(n)); }
       else if (r.kind === 'suppTicket') { s.suppTickets = Math.max(0, (Number(s.suppTickets) || 0) + n); labels.push('장비 티켓 ×' + fmt(n)); }
+      else if (r.kind === 'credits') { s.credits = Math.max(0, (Number(s.credits) || 0) + n); labels.push(icoSafe('credit') + ' 성운 크레딧 +' + fmt(n)); }
     });
     return labels;
   }
@@ -206,6 +207,7 @@
     if (r.kind === 'ticket') return icoSafe('ticket') + ' 픽업 티켓 ×' + fmt(n);
     if (r.kind === 'stdTicket') return icoSafe('galaxy') + ' 상시 티켓 ×' + fmt(n);
     if (r.kind === 'suppTicket') return '<i class="suppt" aria-hidden="true"></i> 장비 티켓 ×' + fmt(n);
+    if (r.kind === 'credits') return icoSafe('credit') + ' 성운 크레딧 +' + fmt(n);
     return '';
   }
   function rewardTextPlain(r) {
@@ -214,6 +216,7 @@
     if (r.kind === 'ticket') return '픽업 티켓 ×' + fmt(n);
     if (r.kind === 'stdTicket') return '상시 티켓 ×' + fmt(n);
     if (r.kind === 'suppTicket') return '장비 티켓 ×' + fmt(n);
+    if (r.kind === 'credits') return '성운 크레딧 +' + fmt(n);
     return '';
   }
 
@@ -328,9 +331,9 @@
     var isOn = active();
     var rc = readyCount(), cc = claimedCount();
     var totalRewardTxt = '';
-    var totalGems = 0, totalTickets = 0;
-    MISSIONS.forEach(function (m) { m.rewards.forEach(function (r) { if (r.kind === 'gems') totalGems += r.n; else totalTickets += r.n; }); });
-    totalRewardTxt = '은하옥 ' + fmt(totalGems) + ' · 뽑기권 ' + fmt(totalTickets) + '장';
+    var totalGems = 0, totalTickets = 0, totalCredits = 0;
+    MISSIONS.forEach(function (m) { m.rewards.forEach(function (r) { if (r.kind === 'gems') totalGems += r.n; else if (r.kind === 'credits') totalCredits += r.n; else totalTickets += r.n; }); });
+    totalRewardTxt = '은하옥 ' + fmt(totalGems) + ' · 뽑기권 ' + fmt(totalTickets) + '장 · 성운 크레딧 ' + fmt(totalCredits);
     body.innerHTML =
       '<div class="xm-box">' +
         '<div class="xm-hero">' +
@@ -338,7 +341,7 @@
           '<div class="xm-hero-tx">' +
             '<p class="xm-kicker">MERRY CHRISTMAS · 2026.12.18 ~ 12.31 23:59 KST</p>' +
             '<h3>🎄 크리스마스 기념 이벤트</h3>' +
-            '<p class="xm-sub">미션을 깨고 <b>뽑기권</b>과 <b>은하옥</b>을 받아가세요! 기간이 끝나면 자동으로 종료됩니다.</p>' +
+            '<p class="xm-sub">미션을 깨고 <b>뽑기권</b>·<b>은하옥</b>·<b>성운 크레딧</b>을 받아가세요! 기간이 끝나면 자동으로 종료됩니다.</p>' +
             '<div class="xm-hero-pills">' +
               '<span class="xm-pill time">' + icoSafe('hourglass') + ' 남은 시간 <b data-xmas-left>' + (isOn ? leftText(leftMs()) : '00:00:00') + '</b></span>' +
               '<span class="xm-pill">' + icoSafe('gift') + ' 보상 수령 <b>' + fmt(cc) + ' / ' + fmt(MISSIONS.length) + '</b></span>' +

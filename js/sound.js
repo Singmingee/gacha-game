@@ -251,6 +251,7 @@
       try { ambienceStop(f); } catch (e) {}
       try { suspenseStop(f); } catch (e) {}
       try { pvStop(f); } catch (e) {}
+      try { ssspCineStop(f); } catch (e) {}
     } else if (ch === 'bgm') {
       var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
       try { bgmStop('warp', f); } catch (e) {}
@@ -1682,50 +1683,103 @@
    *  3.1~3.4s  화이트/골드 폭발 — 금관 클라이맥스 + 크래시 + 차임 캐스케이드
    *  4.1s~     감상용 은은한 프리즘 아르페지오
    * -------------------------------------------------------------------- */
-  function revealCinematic() {
-    if (muted) return;
-    if (!ensure()) return;
+  function revealCinematic() { return ssspCineStart(); }
+
+  /* ── ②-b v189 · SSS+ 전용 「웅장한」 시네마틱 스코어 ─────────────────────
+   *  · 깊은 서브베이스 드론 위로 고조되는 와이드 패드/브라스/콰이어
+   *  · S · S · S · + 네 번의 묵직한 팀파니 + 금속 임팩트 (글자 타이밍 0.82/0.98/1.14/1.30s)
+   *  · 2.86s 3D 플립 — 크래시 + 메이저 코드 크레센도 + 차임 캐스케이드
+   *  · 이후 감상용 여운 패드·아르페지오, 종료 시 부드럽게 페이드아웃
+   *  · 도약 BGM 은 재생 중일 때만 잠시 눌러 두고(0.03) 끝나면 원래 음량으로
+   * -------------------------------------------------------------------- */
+  var cineBus = null;
+  var cineStartedAt = 0;
+
+  function ssspCineDuck(on) {
+    try {
+      var b = BGM.warp;
+      if (!ctx || !b || !b.inst) return;
+      bgmRamp('warp', on ? 0.03 : b.cfg.gain, on ? 0.4 : 1.2);
+    } catch (e) {}
+  }
+
+  function ssspCineStop(fade) {
+    var g = cineBus;
+    cineBus = null;
+    ssspCineDuck(false);
+    if (!g || !ctx) return;
+    var t = ctx.currentTime;
+    var f = fade == null ? 0.5 : fade;
+    try {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.06, f));
+    } catch (e) {}
+    later(function () { try { g.disconnect(); } catch (e) {} }, (f + 0.5) * 1000, 'warp', 'stop');
+  }
+
+  function ssspCineStart() {
+    if (muted) return false;
+    if (!ensure()) return false;
     if (ctx.state !== 'running') { tryResume(); }
-    suspenseStop();
-    play(function () {
-      var t = ctx.currentTime + 0.03;
+    if (cineBus) return true;                       // 이미 재생 중 — 중복 재생 금지
+    cineStartedAt = Date.now();
+    var t = ctx.currentTime + 0.03;
+    var bus = gainNode(0.0001);
+    try { bus.connect(catBus('gacha')); } catch (e) { return false; }
+    cineBus = bus;
+    try {
+      bus.gain.setValueAtTime(0.0001, t);
+      bus.gain.linearRampToValueAtTime(0.92, t + 0.45);
+    } catch (e) {}
+    ssspCineDuck(true);
 
-      /* ① 암전 · 차원 균열 */
-      thump(t, 0.3, 92, 32, 1.4);
-      pad(t, [73.42, 110, 146.83], 1.4, 0.1, { attack: 0.4, lp: 620, wet: 0.6 });
-      tone({ t: t, f: 55, f2: 43.65, dur: 1.2, gain: 0.07, type: 'sine', attack: 0.1, hold: 0.7, release: 0.5, wet: 0.3 });
-      riser(t + 0.05, 1.2, 0.08, 260, 6800);
-      [0.1, 0.26, 0.42, 0.58, 0.74, 0.9, 1.06].forEach(function (d, i) {
-        noise({ t: t + d, dur: 0.15, gain: 0.055 - i * 0.004, filter: 'bandpass', f: 3300 + i * 900, q: 2.6, attack: 0.002, hold: 0.006, release: 0.13, wet: 0.5 });
-        if (i % 2 === 0) metalPing(t + d, 2200 + i * 260, 0.026, 0.22);
+    var prevCh = curCh, prevRoute = routeBus;
+    curCh = 'warp';
+    routeBus = bus;
+    try {
+      /* ① 드론 — 바닥을 깔아 주는 서브베이스 */
+      tone({ t: t, f: 36.71, dur: 5.6, gain: 0.17, type: 'sine', attack: 1.1, hold: 3.6, release: 1.6, wet: 0.22, bus: bus });
+      tone({ t: t, f: 55, dur: 5.4, gain: 0.11, type: 'sine', attack: 1.3, hold: 3.2, release: 1.5, wet: 0.22, bus: bus });
+      tone({ t: t + 0.06, f: 73.42, dur: 5.2, gain: 0.055, type: 'sawtooth', lp: 170, lp2: 560, attack: 1.5, hold: 2.6, release: 1.4, wet: 0.4, bus: bus });
+
+      /* ② 상승하는 와이드 스트링/브라스 패드 */
+      pad(t + 0.05, [146.83, 220, 293.66], 3.5, 0.09, { attack: 0.95, lp: 620, lp2: 3200, wet: 0.66, bus: bus });
+      pad(t + 1.05, [174.61, 261.63, 349.23], 2.3, 0.08, { attack: 0.7, hold: 0.9, release: 1.1, lp: 900, lp2: 4200, wet: 0.66, bus: bus });
+      choir(t + 0.5, [220, 293.66, 440], 3.0, 0.03, { attack: 1.2, wet: 0.8, bus: bus });
+      riser(t + 0.05, 2.7, 0.048, 110, 7600, { bus: bus });
+      noise({ t: t + 0.2, dur: 2.6, gain: 0.02, filter: 'highpass', f: 3000, f2: 9000, attack: 0.9, hold: 0.4, release: 0.9, wet: 0.4, bus: bus });
+
+      /* ③ S · S · S · + — 묵직한 팀파니 4연타 + 금속 임팩트 (글자 타이밍) */
+      [0.82, 0.98, 1.14, 1.30].forEach(function (d, i) {
+        thump(t + d, 0.30 + i * 0.07, 96 - i * 7, 30, 0.62 + i * 0.12, { bus: bus });
+        metalPing(t + d, 1700 + i * 460, 0.017 + i * 0.003, 0.3, { bus: bus });
+        if (i === 3) crash(t + d, 0.11, 1.5, { bus: bus });
       });
 
-      /* ② 실루엣 맥동 — 점점 빨라지는 심장 박동 + 크레센도 */
-      [[1.34, 0.11], [1.70, 0.13], [2.02, 0.15], [2.30, 0.18], [2.54, 0.21], [2.74, 0.24], [2.92, 0.28], [3.04, 0.31]]
-        .forEach(function (b) { heartbeat(t + b[0], b[1], true); });
-      tone({ t: t + 1.32, f: 110, f2: 330, dur: 1.82, gain: 0.055, type: 'sawtooth', lp: 900, lp2: 5200, attack: 0.55, hold: 0.8, release: 0.45, wet: 0.4, vib: { rate: 5.5, depth: 5 } });
-      tone({ t: t + 1.4, f: 233.08, f2: 440, dur: 1.7, gain: 0.03, type: 'triangle', attack: 0.7, hold: 0.6, release: 0.4, wet: 0.5 });
-      riser(t + 1.34, 1.74, 0.085, 320, 8400);
-      noise({ t: t + 1.35, dur: 1.7, gain: 0.03, filter: 'highpass', f: 2800, f2: 8600, attack: 0.6, hold: 0.5, release: 0.6, wet: 0.35 });
-      bell(t + 2.62, 1568, 0.028, 1.4, { ratio: 3.01, index: 0.7 });
-
-      /* ③ 폭발 (3.12s) — 금관 클라이맥스 · 크래시 · 차임 캐스케이드 */
-      var hit = t + 3.12;
-      thump(hit, 0.52, 140, 26, 1.35);
-      crash(hit, 0.22, 3.0);
-      brass(hit, [146.83, 220, 293.66, 369.99, 587.33], 2.2, 0.2, { attack: 0.015, hold: 0.45, release: 1.9, lp: 4400, wet: 0.55 });
-      choir(hit, [293.66, 369.99, 440], 2.4, 0.055, { attack: 0.3, wet: 0.7 });
-      bell(hit + 0.01, 1174.66, 0.06, 2.6);
-      [1396.91, 1760, 2093, 2349.32, 2793.83, 3520].forEach(function (f, i) {
-        bell(hit + 0.06 + i * 0.075, f, 0.05 - i * 0.005, 2.2);
+      /* ④ 3D 플립 — 대성당 같은 메이저 코드 크레센도 */
+      var hit = t + 2.86;
+      thump(hit, 0.5, 132, 26, 1.15, { bus: bus });
+      crash(hit, 0.19, 3.0, { bus: bus });
+      brass(hit, [146.83, 220, 293.66, 369.99, 587.33], 2.8, 0.17, { attack: 0.03, hold: 0.55, release: 2.3, lp: 4200, wet: 0.6, bus: bus });
+      choir(hit, [293.66, 369.99, 440], 3.0, 0.05, { attack: 0.32, wet: 0.78, bus: bus });
+      pad(hit, [146.83, 293.66, 440, 587.33], 3.4, 0.085, { attack: 0.06, hold: 1.3, release: 1.8, lp: 2600, wet: 0.6, bus: bus });
+      bell(hit + 0.01, 1174.66, 0.055, 2.6, { bus: bus });
+      [1396.91, 1760, 2093, 2349.32, 2793.83].forEach(function (f, i) {
+        bell(hit + 0.07 + i * 0.08, f, 0.042 - i * 0.004, 2.2, { bus: bus });
       });
 
-      /* ④ 감상 여운 — 은은한 프리즘 아르페지오 */
-      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
-        bell(hit + 1.0 + i * 0.27, f, 0.032, 2.4);
-        pluck(hit + 1.0 + i * 0.27, f / 2, 0.022, 0.8, { lp: 2600 });
+      /* ⑤ 감상 여운 — 길게 이어지는 패드 + 은은한 아르페지오 */
+      pad(hit + 2.2, [146.83, 220, 293.66, 440], 7.5, 0.055, { attack: 1.4, hold: 4.0, release: 2.6, lp: 2200, wet: 0.7, bus: bus });
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach(function (f, i) {
+        bell(hit + 1.0 + i * 0.62, f, 0.028, 2.6, { bus: bus });
+        pluck(hit + 1.0 + i * 0.62, f / 2, 0.02, 0.9, { lp: 2400, bus: bus });
       });
-    });
+    } finally {
+      routeBus = prevRoute;
+      curCh = prevCh;
+    }
+    return true;
   }
 
   /* ── ②-b SSS+ 글씨 촤라락 — S → S → S → + 0.16초 간격 스탬프 차임 ───────
@@ -2400,6 +2454,13 @@
       cinematic: revealCinematic,
       five: revealFive,
       letter: revealLetter
+    },
+    /* 🎼 v189 — SSS+ 전용 웅장한 시네마틱 스코어 (시작/종료) */
+    ssspCinema: {
+      start: function () { return ssspCineStart(); },
+      stop: function (fade) { return ssspCineStop(fade); },
+      isOn: function () { return !!cineBus; },
+      level: function () { return cineBus ? cineBus.gain.value : 0; }
     },
     /* 🌌 도약(뽑기) 화면 BGM — 들릴 듯 말 듯 */
     /* 🏠🌌 v188 — 홈/뽑기 BGM 단독 재생 검증·제어용 공개 API ('home' = 타이틀·홈 메인 테마) */

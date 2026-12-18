@@ -995,6 +995,14 @@
           '<i aria-hidden="true">' + ico(el.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">속성</span>') + esc(el.name) + '</span>');
       }
     } catch (e) {}
+    /* 🌌 성좌(운명) — 이번 픽업 카드의 별자리를 미리 볼 수 있게 */
+    try {
+      var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null;
+      if (dz) {
+        out.push('<span class="wb-chip wb-destiny" style="--wc:' + dz.color + '" title="' + esc('성좌 · ' + dz.name + ' — ' + dz.desc) + '">' +
+          '<i aria-hidden="true">' + ico(dz.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">성좌</span>') + esc(dz.name) + '</span>');
+      }
+    } catch (e) {}
     if (!out.length) return '';
     return '<div class="warp-badges' + (opts && opts.sm ? ' sm' : '') + '">' + out.join('') + '</div>';
   }
@@ -2967,6 +2975,22 @@
     $('#scSkill').innerHTML = (r.card && r.card.__supporter)
       ? (ico('warp') + ' ' + esc(r.card.effect || '장비 전용 효과'))
       : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
+    /* 🌌 성좌(운명) 문양 — 카드 뒷면 뒤에서 빛나며 "픽업인지 픽뚫인지"를 은근히 알려 줍니다 */
+    try {
+      var dzEl = $('#scDestiny'), dzG = $('#scDestinyGlyph'), dzN = $('#scDestinyName');
+      var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(r.card) : null;
+      if (dzEl && dz) {
+        dzEl.style.setProperty('--dz', dz.color || '#b9a8ff');
+        dzEl.style.opacity = '';
+        if (dzG) dzG.innerHTML = ico(dz.ico);
+        if (dzN) dzN.textContent = dz.name;
+        box.setAttribute('data-destiny', dz.key);
+        box.setAttribute('data-destiny-name', dz.name);
+      } else if (dzEl) {
+        dzEl.style.opacity = '0';
+        box.removeAttribute('data-destiny');
+      }
+    } catch (e) {}
     /* 🎨 배너 테마 — 픽업(⭐) · 상시(🌌) · 장비(🤝) · 복각 · 스페셜 각자의 색으로 글씨를 새깁니다 */
     var bn = r.banner || '';
     var isPartnerTheme = (bn === 'supporter' || bn === 'supprerun' || bn === 'specialpartner' || r.kind === 'partner' || r.kind === 'supporter');
@@ -2990,7 +3014,7 @@
 
     box.hidden = false;
     box.setAttribute('aria-hidden', 'false');
-    box.classList.remove('is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-out',
+    box.classList.remove('is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-out', 'is-kick', 'is-flare',
       't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
     box.classList.add('t-' + themeKey);
     void box.offsetWidth;
@@ -3000,6 +3024,10 @@
     if (window.Sound) {
       if (window.Sound.ambience) window.Sound.ambience.stop(0.5);
       if (window.Sound.reveal && window.Sound.reveal.cinematic) window.Sound.reveal.cinematic();
+      /* 🎼 v189 — 웅장한 전용 시네마틱 BGM (도약 BGM 은 잠시 눌러 둡니다) */
+      if (window.Sound.ssspCinema && window.Sound.ssspCinema.start) {
+        try { window.Sound.ssspCinema.start(); } catch (e) {}
+      }
     }
     startSsspFx();
 
@@ -3026,6 +3054,14 @@
           revealTimers.push(setTimeout(function () {
             if (!cinemaNow) return;
             if (idx === 0) box.classList.add('is-letters');
+            /* 💥 글자마다 묵직한 화면 진동 + 플래티넘 광휘 플레어 */
+            box.classList.remove('is-kick');
+            void box.offsetWidth;
+            box.classList.add('is-kick', 'is-flare');
+            revealTimers.push(setTimeout(function () {
+              if (!cinemaNow) return;
+              box.classList.remove('is-flare');
+            }, 240));
             if (window.Sound && window.Sound.reveal && window.Sound.reveal.letter) {
               try { window.Sound.reveal.letter(idx); } catch (e) {}
             }
@@ -3212,8 +3248,12 @@
         }
         box.hidden = true;
         box.setAttribute('aria-hidden', 'true');
-        box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready',
+        box.classList.remove('is-out', 'is-crack', 'is-suspense', 'is-letters', 'is-nova', 'is-flash', 'is-back', 'is-tension', 'is-flip', 'is-card', 'is-ready', 'is-kick', 'is-flare',
           't-pickup', 't-rerun', 't-standard', 't-partner', 't-special');
+        /* 🎼 시네마틱 BGM 종료 — 원래 화면 BGM 으로 복귀 */
+        if (window.Sound && window.Sound.ssspCinema && window.Sound.ssspCinema.stop) {
+          try { window.Sound.ssspCinema.stop(0.54); } catch (e) {}
+        }
       }
       var resEl = $('#results');
       if (resEl) resEl.classList.remove('is-cinema');
@@ -3478,6 +3518,7 @@
     cinemaQueue = [];
     if (window.Sound) {
       window.Sound.summon.stop(0.5);
+      if (window.Sound.ssspCinema && window.Sound.ssspCinema.stop) { try { window.Sound.ssspCinema.stop(0.3); } catch (e) {} }
       if (window.Sound.ambience) window.Sound.ambience.stop(1.0);
       window.Sound.ui('close');
     }
@@ -9532,9 +9573,9 @@
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, credits: 100, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
-      normal: { key: 'normal', label: ico('fire') + ' 보통',  icon: ico('fire'), reward: 60, credits: 200, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, credits: 450, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
+      easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, credits: 130, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
+      normal: { key: 'normal', label: ico('fire') + ' 보통',  icon: ico('fire'), reward: 60, credits: 260, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, credits: 580, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -9579,6 +9620,8 @@
         if (window.GachaBT && card && card.id) btK = GachaBT.statMul(card, e).hp || 1;
       } catch (err) {}
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
+      /* 🌌 성좌 유대 — 내 파티에 같은 성좌 2명 이상이면 실제 전투 스탯에 반영 */
+      var dzB = (!noSup && card && card.id) ? destinyPartyBonusFor(card.id) : null;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
         level: lv,
@@ -9587,10 +9630,27 @@
         role: role,
         custom: !!custom,
         sup: sup ? { id: sup.id, name: sup.name, grade: sup.grade, bonus: supB } : null,
-        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult * btK) + (supB ? supB.hp : 0),
-        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult * btK) + (supB ? supB.atk : 0),
-        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult * btK) + (supB ? supB.def : 0)
+        destiny: dzB,
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult * btK * (1 + (dzB ? dzB.hp : 0) / 100)) + (supB ? supB.hp : 0),
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult * btK * (1 + (dzB ? dzB.atk : 0) / 100)) + (supB ? supB.atk : 0),
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult * btK * (1 + (dzB ? dzB.def : 0) / 100)) + (supB ? supB.def : 0)
       };
+    }
+
+    /** 🌌 파티 성좌 유대 — state.party 안의 카드에만 적용되는 보너스(%) */
+    var _dzCache = { key: '', mods: null };
+    function destinyPartyBonusFor(cardId) {
+      var party = [];
+      try { party = (window.GachaParty && GachaParty.ids) ? GachaParty.ids(state) : (Array.isArray(state.party) ? state.party : []); } catch (e) { party = []; }
+      if (!party.length || party.indexOf(cardId) < 0) return null;
+      var key = party.join('|');
+      if (_dzCache.key !== key) {
+        var syn = null;
+        try { syn = (window.NebulaNewContent && NebulaNewContent.destinySynergy) ? NebulaNewContent.destinySynergy(party) : null; } catch (e) { syn = null; }
+        _dzCache.key = key;
+        _dzCache.mods = (syn && syn.mods && (syn.mods.atk || syn.mods.hp || syn.mods.def)) ? syn.mods : null;
+      }
+      return _dzCache.mods;
     }
 
     function ownedCards() {
@@ -10700,6 +10760,13 @@
     stats: function (card, owned, mult, enh, lv) { return Battle.stats(card.grade, owned == null ? 1 : owned, mult == null ? 1 : mult, enh || 0, card, false, lv); },
     skillOf: skillOf,
     perkOf: limitPerkOf,
+    /* 🌌 성좌 유대 — 파티 편성 화면·검증용 */
+    destiny: function (card) {
+      try { return (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(card) : null; } catch (e) { return null; }
+    },
+    destinySynergy: function (ids) {
+      try { return (window.NebulaNewContent && NebulaNewContent.destinySynergy) ? NebulaNewContent.destinySynergy(ids) : null; } catch (e) { return null; }
+    },
     perkData: function (id) { var c = E.BY_ID[id]; var p = c ? limitPerkOf(c) : null; return p && p.perk ? p.perk : null; },
     supporterOf: function (cardId) { return E.equippedSupporter(state, cardId); },
     buildCard: buildCard,
@@ -10734,6 +10801,11 @@
     modeLabel: function (k) { return PLAY_MODE_LABEL[k] || k; },
     /* 🧪 신규 4대 콘텐츠 브리지 */
     featureOn: ncOn,
+    /* 💰 성운 화폐전쟁 — 나가기 → 돈 벌기 로비(탭)로 복귀 */
+    earnMode: function (m) {
+      if (m === 'battle' || m === 'adventure' || m === 'currency') earnMode = m;
+      return earnMode;
+    },
     isAdmin: function () { return isOwner(); },
     addStamina: function (n) { return grantStamina(n, { immediate: true }); },
     ncTitleBadge: ncTitleBadge,
@@ -10743,11 +10815,12 @@
   };
   window.GachaBattleBridge = BattleBridge;
 
-  var earnMode = 'battle';      // 'battle' | 'adventure'
+  var earnMode = 'battle';      // 'battle' | 'adventure' | 'currency'
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
+    if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
 
     body.innerHTML =
       '<div class="earn-stamina" data-stamina-bar role="status" aria-label="번개 에너지">' +
@@ -10756,11 +10829,13 @@
           '<i data-stamina-timer>' + staminaTimerText(Date.now()) + '</i></span>' +
         '<span class="es-note">카드 배틀 시작 시 ' + ico('stamina') + ' -10 / -15 / -20 (쉬움·보통·어려움) · 10분마다 +1 자동 충전 (100 미만일 때) · 보상 최대 300</span>' +
       '</div>' +
-      '<div class="earn-switch earn-2" role="tablist" aria-label="배틀 · 모험 선택">' +
+      '<div class="earn-switch earn-3" role="tablist" aria-label="배틀 · 모험 · 화폐전쟁 선택">' +
         '<button class="earn-tab' + (earnMode === 'battle' ? ' is-on' : '') + '" data-emode="battle" type="button" role="tab" aria-selected="' + (earnMode === 'battle') + '">' +
           '<span class="et-emoji">' + ico('sword') + '</span><span class="et-txt"><b>카드 배틀</b><i>4인 파티 · 페이즈 배틀 · 반복 보상</i></span></button>' +
         '<button class="earn-tab' + (earnMode === 'adventure' ? ' is-on' : '') + '" data-emode="adventure" type="button" role="tab" aria-selected="' + (earnMode === 'adventure') + '">' +
           '<span class="et-emoji">' + ico('map') + '</span><span class="et-txt"><b>모험</b><i>스토리 · 던전 · 보스 레이드</i></span></button>' +
+        '<button class="earn-tab' + (earnMode === 'currency' ? ' is-on' : '') + '" data-emode="currency" type="button" role="tab" aria-selected="' + (earnMode === 'currency') + '">' +
+          '<span class="et-emoji">' + ico('coin') + '</span><span class="et-txt"><b>성운 화폐전쟁</b><i>' + (window.NebulaCurrencyWar ? NebulaCurrencyWar.summaryLine() : '상점 · 합체 · 유대 · 유물') + '</i></span></button>' +
       '</div>' +
       '<div id="earnPanel"></div>';
 
@@ -10772,7 +10847,14 @@
         renderEarn(body);
       });
     });
-    if (earnMode === 'adventure') {
+    if (earnMode === 'currency') {
+      if (window.NebulaCurrencyWar) {
+        body.querySelector('.earn-stamina').style.display = 'none';
+        window.NebulaCurrencyWar.mount(panel, BattleBridge);
+      } else {
+        panel.innerHTML = '<p class="rate-note">성운 화폐전쟁 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
+      }
+    } else if (earnMode === 'adventure') {
       if (window.GachaAdventure) window.GachaAdventure.mount(panel, BattleBridge);
       else panel.innerHTML = '<p class="rate-note">모험 모듈을 불러오지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.</p>';
     } else {
@@ -12737,7 +12819,7 @@
   var POS_KEYS = { dealer: 1, sub: 1, support: 1, healer: 1 };
   /* ⚡ 7속성 — 관리자 카드 편집에서 직접 지정 (js/newcontent.js 의 ELEMENTS 와 같은 키) */
   var ELEM_KEY_OK = { fire: 1, ice: 1, lightning: 1, wind: 1, quantum: 1, imaginary: 1, physical: 1 };
-  var ELEM_LABEL = { fire: '화염', ice: '빙결', lightning: '번개', wind: '바람', quantum: '양자', imaginary: '허수', physical: '물리' };
+  var ELEM_LABEL = { fire: '작열', ice: '빙결', lightning: '뇌전', wind: '질풍', quantum: '균열', imaginary: '성광', physical: '강타' };
   var ELEM_KEYS = ['fire', 'ice', 'lightning', 'wind', 'quantum', 'imaginary', 'physical'];
   function elemOf(card) {
     if (!card) return 'physical';
@@ -13032,13 +13114,30 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "💰 성운 화폐전쟁 · 🌌 성좌(운명) 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
+      items: [
+        { title: '💰 성운 화폐전쟁 — 스테이지 · 증강체 · 아레나 자동전투', text: '돈 벌기 모달의 세 번째 탭입니다. 파티 HP 100으로 1차원 6 · 2차원 7 · 3차원 7 라운드를 진행합니다. 1-1~1-3은 크립(중립 몬스터) 라운드로 골드와 기본 장비를 모으고, 2-1 · 3-1은 실버·골드·프리즘 증강체 3택1, 중간중간 보물·보급·조우 라운드가 이어지며 마지막은 보스입니다. 상점에는 레벨별 코스트 등장 확률표가 나오고, 잠금으로 상점을 유지하며, 이자(10골드당 +1, 최대 +5)와 연승·연패 보너스를 함께 받습니다. 전투는 적·아군 진영이 마주 보는 아레나에서 HP와 마나가 차오르고 마나 100에서 스킬이 터지는 자동전투로, 1× · 2× · 결과 보기로 볼 수 있습니다. 상단 [하는 법]에서 언제든 규칙을 다시 볼 수 있어요.' },
+        { title: '🛍️ 상점 · 자동 합체 · 전후방 배치 · 유대 · 유물', text: '상점 5칸에 1~5코스트 카드가 나오고 리롤 2골드 · 잠금 · 경험치 구매(레벨 = 출전 인원) · 판매를 지원합니다. 같은 카드 3장은 자동 ★2, ★2 3장은 ★3으로 합체되고, 전방 4 · 후방 6 · 대기석 9에 배치합니다. 카드마다 적정 자리가 있어 맞게 놓으면 역량 강화 +18%, 어긋나면 경고가 뜹니다. 유대는 10종으로 2/4/6명마다 단계가 오르고, 기본 장비 5종을 2개 합치면 고급 유물 15종이 됩니다. 투자 환경·전략 노드에서는 3택1로 이자 상한·리롤 비용·유대 효과 같은 규칙을 바꿉니다.' },
+        { title: '📖 시너지·공략 가이드 — 켜면 뭘 살지 알려 줍니다', text: '유대 도감(조건·효과·포함 카드), 장비 조합표(기본 2개 → 고급 유물), 추천 공략 6종을 한 창에 모았습니다. [공략 적용]을 켜면 상점과 대기석의 필요한 카드가 반짝이는 테두리와 추천 배지로 표시되고, 상단 체크리스트에 지금 모아야 할 기본 장비 → 만들 고급 유물 → 장착 추천 캐릭터가 실시간으로 갱신됩니다. 장비 창에서도 추천 합성과 장착 대상이 강조됩니다.' },
+        { title: '🎓 첫 입장 전용 튜토리얼 · ❓ 다시보기', text: '홈이나 로그인 화면에서는 뜨지 않습니다. 성운 화폐전쟁에 처음 들어갔을 때만 고용 → ★2 합체 → 전후방 배치와 유대 → 공략 적용 → 유물 합성·장착 → 전투 시작 순서의 6단계 튜토리얼이 자동으로 시작되고, 상단 ? 버튼으로 언제든 다시 볼 수 있습니다.' },
+        { title: '🪙 결산 보상 — 은하옥 + 성운 크레딧', text: '노드를 통과할 때마다 성운 크레딧이 쌓이고, 결산에서 진도(차원·노드)에 따라 은하옥과 성운 크레딧을 받습니다. 3차원을 완전히 돌파하면 추가 보상이 있습니다.' },
+        { title: '🌌 성좌(운명) 유대 — 카드마다 새겨진 별자리', text: '모든 카드에 성좌가 하나씩 새겨집니다 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전. 카드의 포지션과 속성에 맞춰 배정되고, 4인 파티에 같은 성좌 카드가 2 / 3 / 4명 모이면 성좌 유대가 발동해 실제 전투의 공격 · 체력 · 방어가 올라갑니다. 파티 편성 화면에서 지금 모인 성좌와 단계를 한눈에 볼 수 있고, 도약 배너에서는 이번 픽업 카드의 성좌를 미리 확인할 수 있습니다. 성운 화폐전쟁에서도 같은 성좌 2/4/6명 유대가 그대로 작동합니다.' },
+        { title: '🌠 SSS+ 연출 성좌 문양 — 뒤집기 전에 오는 예감', text: 'SSS+ 연출에서 S · S · S · + 가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성좌 문양과 이름이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성좌와 같으면 이번 픽업, 다른 성좌면 픽뚫이라는 것을 카드가 뒤집히기 전에 은근히 알 수 있습니다.' },
+        { title: '🎨 속성 이름 정리 — 작열 · 빙결 · 뇌전 · 질풍 · 균열 · 성광 · 강타', text: '7속성의 표시 이름을 게임만의 이름으로 정리했습니다. 배지 · 파티 편성 · 화폐전쟁 유대 · 약점 격파 안내에 모두 반영되며, 내부 속성 키와 아이콘은 그대로라 저장된 카드·전적·파티에는 영향이 없습니다.' },
+        { title: "📄 What's New 팝업 페이지 넘김", text: '업데이트 팝업 항목이 많아 화면 밖으로 잘리던 문제를 고쳤습니다. 화면 높이에 맞춰 3~4개씩 나눠 보여 주고, 아래에 ← 이전 · 1 / N · 다음 장 → · 확인 · 시작하기 버튼을 두었습니다.' },
+        { title: '🪙 성운 크레딧 — 모든 콘텐츠에서 지급', text: '크리스마스 이벤트 미션 8종과 성운 화폐전쟁에도 성운 크레딧이 붙었습니다. 카드 배틀 성운 크레딧은 쉬움 130 · 보통 260 · 어려움 580으로, 스토리·던전·레이드·심연·월드 보스도 조금 더 넉넉해졌습니다. 한 판에 수만 개가 쌓이지 않도록 구간별로 나눠 지급합니다.' },
+        { title: '✨ SSS+ 시네마틱 — 웅장함 업그레이드', text: '거대하게 회전하는 성운·블랙홀 코어, 다층 아스트롤라베 링, 성좌 줌인 카메라를 더했습니다. S → S → S → + 가 찍힐 때마다 묵직한 화면 진동과 플래티넘 광휘가 터지고, 플립 순간 오로라 파동·3D 후광·별빛이 화면 전체로 퍼집니다. 전용 시네마틱 사운드는 서브베이스 드론 위로 와이드 패드가 고조되고 팀파니 4연타 뒤 플립에서 메이저 코드 크레센도로 터지며, 종료 시 부드럽게 원래 배경음악으로 돌아갑니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🪙 성운 크레딧 · 📱 홈 화면 앱 상단 여백 · ⚔️ 1:1 대결 수정 · 🎯 워프 포지션·속성 배지 · ✨ SSS+ 시네마틱 개편",
       items: [
         { title: "🪙 새 재화 「성운 크레딧」 — 레벨업·편의·꾸미기 전용", text: "레벨업 물약 전 종류와 번개 에너지 충전, 상점의 칭호·프로필 테두리를 새 재화 성운 크레딧으로 구매합니다. 카드 배틀(쉬움 100 · 보통 200 · 어려움 450), 스토리·던전·보스 레이드, 성운의 심연, 출석 보상, 중복 분해, 배틀패스, 업적, 친구 대결에서 넉넉하게 모을 수 있고, 기존 계정에는 3,000개가 첫 환영 크레딧으로 바로 적립됩니다." },
         { title: "🛍️ 상점 품목 분리 — 뽑기 경제는 그대로", text: "픽업·상시·장비·스페셜 티켓, 랜덤 카드 상자, 은하옥 주머니, 픽뚫 SSS+ 선택 교환은 기존처럼 은하옥·별빛 잔광·찬란한 별빛을 씁니다. 물약·번개 충전·칭호·테두리만 성운 크레딧으로 옮겨 뽑기 재화와 육성 재화를 분리했어요." },
         { title: "📱 홈 화면에 추가(PWA) — 상단 버튼 가림 수정", text: "아이패드 홈 화면 앱에서 상태바 아래로 상단 버튼이 겹쳐 눌리지 않던 문제를 고쳤습니다. 상태바 스타일을 black으로 바꾸고, 이미 홈 화면에 추가해 둔 기기에서도 최소 32px(아이폰 노치·다이내믹 아일랜드는 안전 영역만큼) 안전 여백을 확보해 홈·타이틀·설정·우편함·접속자·계정 버튼과 전체화면 모달의 ← 목록으로 · ✕ 가 항상 눌립니다." },
         { title: "⚔️ 친구 1:1 대결 신청 버그 수정", text: "초대 확인 주기를 7초에서 2.5초로 줄이고, 친구·대결 버튼에 받은 초대 배지가 실제로 표시되게 고쳤습니다. 받은 초대 창을 실수로 닫아도 초대는 유지되며 친구 목록에서 수락할 수 있고, 전투 중에는 방해하지 않도록 전투가 끝난 뒤 이어서 알려 줍니다." },
-        { title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) SSS+ 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(화염·빙결·번개·바람·양자·허수·물리) 배지를 한눈에 보여 줍니다." },
+        { title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) SSS+ 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(작열·빙결·뇌전·질풍·균열·성광·강타) 배지를 한눈에 보여 줍니다." },
         { title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 SSS+(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
         { title: "🎵 뽑기 중에는 뽑기 BGM만 — 홈 BGM 완전 분리", text: "홈에서 도약(뽑기)으로 들어가거나 뽑기 소환·시네마틱을 시작하면 홈(타이틀) BGM이 즉시 정지하고 도약 BGM·소환 사운드만 재생됩니다. 다시 홈으로 돌아오면 홈 BGM이 자연스럽게 이어집니다." },
         { title: "✨ SSS+ 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. S → S → S → + 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
@@ -13135,7 +13234,7 @@
       tag: '이전 패치',
       title: '⚡ 7속성 · 약점 격파 전면 개편 — 내 카드 속성 · 약점 일치 깜빡임 · 실전 튜토리얼',
       items: [
-        { title: '⚡ 모든 카드에 7속성 — 내 캐릭터도 약점을 노린다', text: '화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리 7속성이 게임의 모든 카드(기본 · 스페셜 ★5 · 커스텀 카드)에 7분의 1씩 고르게 배정됐어요. 도감 · 파티 편성 · 전투의 내 카드와 우측 하단 행동 HUD 에 속성 배지가 표시됩니다.' },
+        { title: '⚡ 모든 카드에 7속성 — 내 캐릭터도 약점을 노린다', text: '작열 · 빙결 · 뇌전 · 질풍 · 균열 · 성광 · 강타 7속성이 게임의 모든 카드(기본 · 스페셜 ★5 · 커스텀 카드)에 7분의 1씩 고르게 배정됐어요. 도감 · 파티 편성 · 전투의 내 카드와 우측 하단 행동 HUD 에 속성 배지가 표시됩니다.' },
         { title: '🛡️ 강인성 게이지 · 약점 배지가 확실히 보이게', text: '적 카드/HUD 의 흰색 강인성 게이지를 두껍고 밝은 발광 바로 키우고 「강인성 45 / 45」 수치를 붙였어요. 약점 속성 배지도 크기와 대비를 올려 어두운 배경에서도 한눈에 읽힙니다.' },
         { title: '⚡ 약점 일치 = 약점 공략! 깜빡임', text: '지금 행동 차례인 내 카드의 속성이 조준 중인 적의 약점과 같으면, 그 적 카드와 HUD · 일치하는 약점 배지 · 강타/고유 스킬 버튼이 금빛으로 깜빡이며 「약점 공략!」 을 알려줘요. 다른 적을 누르면 즉시 새 타겟 기준으로 갱신됩니다.' },
         { title: '🎓 약점 격파 튜토리얼이 실제 전투 화면 그대로', text: '별도 팝업이 아니라 진짜 전투 아레나(내 파티 · 적 카드 · 강인성 게이지 · 2×2 커맨드) 위에서 4단계로 진행돼요. 강타를 직접 눌러 강인성을 0으로 만들어 약점 격파를 터뜨려야 다음 단계로 넘어갑니다 (건너뛰기 · 닫기 없음).' },
@@ -15316,7 +15415,7 @@
     if (pillSt) pillSt.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn);
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
     });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
@@ -15382,7 +15481,7 @@
       closeSsspCinema();
     });
     $('#btnBrag').addEventListener('click', doBrag);
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn); });
+    $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -15417,7 +15516,7 @@
         else if (id === 'friends') { social.loaded = false; openModal('friends', ico('users') + ' 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', ico('trophy') + ' 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
-        else if (id === 'earn') openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn);
+        else if (id === 'earn') openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
         else if (id === 'adventure') openModal('adventure', ico('map') + ' 모험 — 스토리 · 던전 · 보스 레이드', renderAdventure);
         else if (id === 'attendance') openAttendance();
         else if (id === 'leaderboard') openLeaderboard();
@@ -15538,7 +15637,7 @@
 
     /* 🎮 돈 벌기 */
     var earnSub = $('#hEarnSub');
-    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
+    if (earnSub) earnSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('map') + ' 모험 · ' + ico('coin') + ' 화폐전쟁 — ' + ico('stamina') + ' 번개 <b data-stamina-cur>' + staminaLabel() + '</b> · 은하옥 <b>' + fmt(state.gems || 0) + '</b>';
 
     /* 🗺️ 모험 */
     var advSub = $('#hAdvSub');
@@ -15723,7 +15822,7 @@
     var hst = $('#hPillStamina'); if (hst) hst.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험', renderEarn);
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
     });
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
@@ -17028,6 +17127,31 @@
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
     stats: function () { return E.computeStats(state); },
     battle: Battle,
+    /* 💰 돈 벌기 모달 (검증용 — 탭 전환 포함) */
+    openEarn: function (mode) {
+      if (mode) earnMode = mode;
+      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+      return earnMode;
+    },
+    /* ✨ SSS+ 시네마틱 검증용 — 실제 카드로 연출을 띄웁니다 */
+    showCinema: function (cardId) {
+      var c = E.BY_ID[cardId || 'sssp_01'] || E.POOL[0];
+      if (!c) return false;
+      openSsspCinema({ card: c, cardId: c.id, name: c.name, title: c.title, grade: c.grade, banner: 'pickup', featured: true, isNew: true }, document.createElement('div'));
+      return true;
+    },
+    cinemaState: function () {
+      var b = $('#ssspCinema');
+      return {
+        open: !!(b && !b.hidden),
+        cls: b ? b.className : '',
+        canvas: !!(b && b.querySelector('#ssspCanvas')),
+        bgm: !!(window.Sound && Sound.ssspCinema && Sound.ssspCinema.isOn()),
+        audio: (function () { try { return Sound.status(); } catch (e) { return null; } })(),
+        letters: !!(b && b.querySelector('.scx-letters')),
+        cam: !!(b && b.querySelector('.scx-cam'))
+      };
+    },
     /* 🌠 장비 · 🌟 찬란한 별빛 검증용 */
     supporters: function () { return E.supporters(); },
     suppRerun: function () { return (E.supporterRerun ? E.supporterRerun() : []).map(function (x) { return x.id; }); },

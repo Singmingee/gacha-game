@@ -12,25 +12,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=188" />
-<link rel="stylesheet" href="css/icons.css?v=188" />
-<link rel="stylesheet" href="css/adventure.css?v=188" />
-<link rel="stylesheet" href="css/admin.css?v=188" />
-<link rel="stylesheet" href="css/battle2.css?v=188" />
-<link rel="stylesheet" href="css/battlefield.css?v=188" />
-<link rel="stylesheet" href="css/standalone.css?v=188" />
-<link rel="stylesheet" href="css/home.css?v=188" />
-  <link rel="stylesheet" href="css/special.css?v=188" />
-<link rel="stylesheet" href="css/mobile.css?v=188" />
-<link rel="stylesheet" href="css/newcontent.css?v=188" />
-<link rel="stylesheet" href="css/polish.css?v=188" />
-<link rel="stylesheet" href="css/pv.css?v=188" />
-<link rel="stylesheet" href="css/grow.css?v=188" />
-<link rel="stylesheet" href="css/xmas.css?v=188" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=188" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=188" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=188" />
-<link rel="manifest" href="manifest.webmanifest?v=188" />
+<link rel="stylesheet" href="css/style.css?v=189" />
+<link rel="stylesheet" href="css/icons.css?v=189" />
+<link rel="stylesheet" href="css/adventure.css?v=189" />
+<link rel="stylesheet" href="css/admin.css?v=189" />
+<link rel="stylesheet" href="css/battle2.css?v=189" />
+<link rel="stylesheet" href="css/battlefield.css?v=189" />
+<link rel="stylesheet" href="css/standalone.css?v=189" />
+<link rel="stylesheet" href="css/home.css?v=189" />
+  <link rel="stylesheet" href="css/special.css?v=189" />
+<link rel="stylesheet" href="css/mobile.css?v=189" />
+<link rel="stylesheet" href="css/newcontent.css?v=189" />
+<link rel="stylesheet" href="css/polish.css?v=189" />
+<link rel="stylesheet" href="css/pv.css?v=189" />
+<link rel="stylesheet" href="css/grow.css?v=189" />
+<link rel="stylesheet" href="css/xmas.css?v=189" />
+<link rel="stylesheet" href="css/currencywar.css?v=189" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=189" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=189" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=189" />
+<link rel="manifest" href="manifest.webmanifest?v=189" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -705,44 +706,56 @@
 
 <!-- ============================ 🃏 SSS+ 풀스크린 시네마틱 ============================ -->
 <div class="sssp-cinema" id="ssspCinema" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="SSS+ 획득 연출">
-  <div class="scx-world" aria-hidden="true">
-    <div class="scx-sky"></div>
-    <div class="scx-stars"></div>
-    <div class="scx-orbits"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="o4"></i></div>
-    <div class="scx-glints"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i class="g5"></i><i class="g6"></i></div>
-    <div class="scx-slash"></div>
-    <div class="scx-vline"></div>
-    <div class="scx-rift"><i></i></div>
-    <!-- ✦ S → S → S → + 촤라락 — 날카로운 지오메트릭 디스플레이 · 플래티넘-샴페인 메탈 -->
-    <div class="scx-letters" id="scLetters">
-      <div class="scx-word">
-        <span class="scx-l" style="--i:0">S</span>
-        <span class="scx-l" style="--i:1">S</span>
-        <span class="scx-l" style="--i:2">S</span>
-        <span class="scx-l is-plus" style="--i:3">+</span>
-      </div>
-      <i class="scx-sweep"></i>
-    </div>
-    <div class="scx-shock"><i></i><i></i></div>
-    <div class="scx-flash"></div>
-  </div>
-  <div class="scx-stage">
-    <p class="scx-kicker" id="scKicker">LIMITED · PICK-UP</p>
-    <h3 class="scx-grade" aria-label="SSS 플러스">SSS<span>+</span></h3>
-    <div class="scx-cardwrap">
-      <div class="scx-flip" id="scFlip">
-        <div class="scx-back" id="scBack" aria-hidden="true">
-          <i class="scx-back-halo"></i>
-          <span class="scx-back-rings"><i></i><i></i><i></i></span>
-          <b class="scx-back-mark">SSS<span>+</span></b>
-          <span class="scx-back-rim"></span>
+  <div class="scx-cam" id="scxCam">
+    <div class="scx-world" aria-hidden="true">
+      <div class="scx-sky"></div>
+      <div class="scx-nebula"><i class="n1"></i><i class="n2"></i><i class="n3"></i></div>
+      <div class="scx-core"><i></i></div>
+      <div class="scx-astro"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+      <div class="scx-stars"></div>
+      <div class="scx-orbits"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="o4"></i></div>
+      <div class="scx-glints"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i class="g5"></i><i class="g6"></i></div>
+      <div class="scx-slash"></div>
+      <div class="scx-vline"></div>
+      <div class="scx-rift"><i></i></div>
+      <!-- ✦ S → S → S → + 촤라락 — 날카로운 지오메트릭 디스플레이 · 플래티넘-샴페인 메탈 -->
+      <div class="scx-letters" id="scLetters">
+        <div class="scx-word">
+          <span class="scx-l" style="--i:0">S</span>
+          <span class="scx-l" style="--i:1">S</span>
+          <span class="scx-l" style="--i:2">S</span>
+          <span class="scx-l is-plus" style="--i:3">+</span>
         </div>
-        <div class="scx-card" id="scCard"></div>
+        <i class="scx-sweep"></i>
       </div>
+      <div class="scx-flare" id="scFlare"></div>
+      <div class="scx-aurora"><i></i><i></i><i></i></div>
+      <div class="scx-surge"></div>
+      <div class="scx-shock"><i></i><i></i></div>
+      <div class="scx-flash"></div>
+      <canvas class="scx-canvas" id="ssspCanvas" aria-hidden="true"></canvas>
     </div>
-    <p class="scx-name" id="scName"></p>
-    <p class="scx-skill" id="scSkill"></p>
-    <button class="scx-go" id="scGo" type="button">✦ 감상 완료 · 계속</button>
+    <div class="scx-stage">
+      <p class="scx-kicker" id="scKicker">LIMITED · PICK-UP</p>
+      <h3 class="scx-grade" aria-label="SSS 플러스">SSS<span>+</span></h3>
+      <div class="scx-cardwrap">
+        <i class="scx-halo" aria-hidden="true"></i>
+        <div class="scx-flip" id="scFlip">
+          <div class="scx-back" id="scBack" aria-hidden="true">
+            <i class="scx-back-halo"></i>
+            <span class="scx-back-rings"><i></i><i></i><i></i></span>
+            <!-- 🌌 이번 카드의 성좌(운명) 문양 — 카드가 뒤집히기 전에 픽뚫 여부를 은근히 알려 줍니다 -->
+            <i class="scx-destiny" id="scDestiny"><i class="scx-dz-glyph" id="scDestinyGlyph"></i><b id="scDestinyName"></b></i>
+            <b class="scx-back-mark">SSS<span>+</span></b>
+            <span class="scx-back-rim"></span>
+          </div>
+          <div class="scx-card" id="scCard"></div>
+        </div>
+      </div>
+      <p class="scx-name" id="scName"></p>
+      <p class="scx-skill" id="scSkill"></p>
+      <button class="scx-go" id="scGo" type="button">✦ 감상 완료 · 계속</button>
+    </div>
   </div>
   <button class="scx-skip" id="scSkip" type="button">SKIP ▶▶</button>
 </div>
@@ -799,24 +812,25 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/perf.js?v=188"></script>
-<script src="js/icons.js?v=188"></script>
-<script src="data/pool.js?v=188"></script>
-<script src="data/breakthrough.js?v=188"></script>
-<script src="data/skills.js?v=188"></script>
-<script src="js/gacha.js?v=188"></script>
-  <script src="js/special.js?v=188"></script>
-<script src="js/fb.js?v=188"></script>
-<script src="js/app.js?v=188"></script>
-<script src="js/party.js?v=188"></script>
-<script src="js/roulette.js?v=188"></script>
-<script src="js/battlefx.js?v=188"></script>
-<script src="js/btteam.js?v=188"></script>
-<script src="js/pvp.js?v=188"></script>
-<script src="js/adventure.js?v=188"></script>
-<script src="js/newcontent.js?v=188"></script>
-<script src="js/christmas.js?v=188"></script>
-<script src="js/pv.js?v=188"></script>
-<script src="js/sound.js?v=188"></script>
+<script src="js/perf.js?v=189"></script>
+<script src="js/icons.js?v=189"></script>
+<script src="data/pool.js?v=189"></script>
+<script src="data/breakthrough.js?v=189"></script>
+<script src="data/skills.js?v=189"></script>
+<script src="js/gacha.js?v=189"></script>
+  <script src="js/special.js?v=189"></script>
+<script src="js/fb.js?v=189"></script>
+<script src="js/app.js?v=189"></script>
+<script src="js/party.js?v=189"></script>
+<script src="js/roulette.js?v=189"></script>
+<script src="js/battlefx.js?v=189"></script>
+<script src="js/btteam.js?v=189"></script>
+<script src="js/pvp.js?v=189"></script>
+<script src="js/adventure.js?v=189"></script>
+<script src="js/newcontent.js?v=189"></script>
+<script src="js/currencywar.js?v=189"></script>
+<script src="js/christmas.js?v=189"></script>
+<script src="js/pv.js?v=189"></script>
+<script src="js/sound.js?v=189"></script>
 </body>
 </html>

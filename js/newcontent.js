@@ -98,13 +98,13 @@
    * ==================================================================== */
   var ELEM_ORDER = ['fire', 'ice', 'lightning', 'wind', 'quantum', 'imaginary', 'physical'];
   var ELEMENTS = {
-    fire:      { key: 'fire',      name: '화염', color: '#ff6b4a', ico: 'fire' },
+    fire:      { key: 'fire',      name: '작열', color: '#ff6b4a', ico: 'fire' },
     ice:       { key: 'ice',       name: '빙결', color: '#6ee0ff', ico: 'snow' },
-    lightning: { key: 'lightning', name: '번개', color: '#b48cff', ico: 'bolt' },
-    wind:      { key: 'wind',      name: '바람', color: '#6cf2a4', ico: 'swirl' },
-    quantum:   { key: 'quantum',   name: '양자', color: '#6c7dff', ico: 'orb' },
-    imaginary: { key: 'imaginary', name: '허수', color: '#ffd35c', ico: 'sparkle' },
-    physical:  { key: 'physical',  name: '물리', color: '#d9dee8', ico: 'impact' }
+    lightning: { key: 'lightning', name: '뇌전', color: '#b48cff', ico: 'bolt' },
+    wind:      { key: 'wind',      name: '질풍', color: '#6cf2a4', ico: 'swirl' },
+    quantum:   { key: 'quantum',   name: '균열', color: '#6c7dff', ico: 'orb' },
+    imaginary: { key: 'imaginary', name: '성광', color: '#ffd35c', ico: 'sparkle' },
+    physical:  { key: 'physical',  name: '강타', color: '#d9dee8', ico: 'impact' }
   };
   function elementOf(card) {
     if (!card) return ELEMENTS.physical;
@@ -152,6 +152,113 @@
       '<i class="nc-elem-ic" aria-hidden="true">' + ico(m.ico) + '</i>' + m.name + '</span>';
   }
   function elementBadge(card, extraCls) { return elementBadgeKey(elementOf(card).key, extraCls); }
+
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🌌 성좌(운명) — 카드마다 하나씩 새겨진 별자리 계열
+   * ----------------------------------------------------------------------
+   *  · 9종: 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전
+   *  · 카드의 포지션(딜러·섭딜·서포터·힐러)과 속성에 따라 결정론적으로 배정
+   *  · 파티에 같은 성좌 2명 이상 모이면 성좌 유대가 발동해 실제 전투 스탯이 올라갑니다
+   * ==================================================================== */
+  var DESTINY_ORDER = ['ruin', 'hunt', 'knowledge', 'harmony', 'void', 'preserve', 'abundance', 'memory', 'elation'];
+  var DESTINIES = {
+    ruin:      { key: 'ruin',      name: '섬멸', ico: 'd_ruin',      color: '#ff7a8a', desc: '부서지고 다시 타오르는 별 — 공격적인 힘' },
+    hunt:      { key: 'hunt',      name: '유성', ico: 'd_hunt',      color: '#8ff0b8', desc: '먼 곳의 표적을 꿰뚫는 별 — 빠른 추격' },
+    knowledge: { key: 'knowledge', name: '성찰', ico: 'd_knowledge', color: '#8fd4ff', desc: '기록과 깨달음의 별 — 지원과 통찰' },
+    harmony:   { key: 'harmony',   name: '공명', ico: 'd_harmony',   color: '#ffd166', desc: '서로 다른 빛이 겹치는 별 — 단단한 결속' },
+    void:      { key: 'void',      name: '공허', ico: 'd_void',      color: '#b48cff', desc: '경계를 지우는 별 — 방어를 꿰뚫는 힘' },
+    preserve:  { key: 'preserve',  name: '수호', ico: 'd_preserve',  color: '#9fe0ff', desc: '끝까지 지켜내는 별 — 흔들리지 않는 방패' },
+    abundance: { key: 'abundance', name: '개화', ico: 'd_abundance', color: '#ffcf6b', desc: '가득 채워지는 별 — 끊임없는 생명력' },
+    memory:    { key: 'memory',    name: '잔향', ico: 'd_memory',    color: '#cbb8ff', desc: '지나간 순간을 담는 별 — 쌓이는 힘' },
+    elation:   { key: 'elation',   name: '축전', ico: 'd_elation',   color: '#ff9ad8', desc: '웃음과 변수가 터지는 별 — 예측할 수 없는 반전' }
+  };
+  var DESTINY_BY_KEY = DESTINIES;
+  /* 포지션별 기본 성좌 후보 + 속성 대표 성좌 (합쳐서 결정론적으로 선택) */
+  var DESTINY_ROLE = {
+    dealer:  ['ruin', 'hunt', 'elation'],
+    sub:     ['hunt', 'void', 'elation'],
+    support: ['knowledge', 'harmony', 'memory'],
+    healer:  ['preserve', 'abundance', 'harmony']
+  };
+  var DESTINY_ELEM = {
+    fire: ['ruin'], ice: ['preserve'], lightning: ['hunt'], wind: ['elation'],
+    quantum: ['void'], imaginary: ['memory'], physical: ['abundance']
+  };
+  function destinyRoleOf(card) {
+    try {
+      if (global.GachaParty && global.GachaParty.of) return global.GachaParty.of(card);
+    } catch (e) {}
+    return (card && card.position) || 'dealer';
+  }
+  function destinyKeyOf(card) {
+    if (!card) return 'ruin';
+    if (card.destiny && DESTINIES[card.destiny]) return card.destiny;
+    var id = String(card.id || card.name || '?');
+    var role = destinyRoleOf(card);
+    var elem = elementOf(card).key;
+    var pool = (DESTINY_ROLE[role] || DESTINY_ROLE.dealer).slice();
+    (DESTINY_ELEM[elem] || []).forEach(function (k) { if (pool.indexOf(k) < 0) pool.push(k); });
+    /* 같은 포지션·속성이어도 카드마다 골고루 퍼지도록 id 해시로 선택 */
+    return pool[hash(id + ':destiny') % pool.length];
+  }
+  function destinyOf(card) { return DESTINIES[destinyKeyOf(card)] || DESTINIES.ruin; }
+  function destinyBadge(card, extraCls) {
+    var d = destinyOf(card);
+    if (!d) return '';
+    return '<span class="nc-destiny' + (extraCls ? ' ' + extraCls : '') + '" data-destiny="' + d.key + '" style="--dc:' + d.color + '" title="' + esc(d.name + ' 성좌 · ' + d.desc) + '">' +
+      '<i aria-hidden="true">' + ico(d.ico) + '</i>' + d.name + '</span>';
+  }
+  /** 풀 전체에 성좌를 확정 부여 (관리자 카드 추가 직후에도 호출) */
+  function ensureDestinies() {
+    poolCardsForBalance().forEach(function (c) {
+      if (!c) return;
+      if (!(c.destiny && DESTINIES[c.destiny])) c.destiny = destinyKeyOf(c);
+    });
+    return true;
+  }
+  /** 성좌 유대 — 같은 성좌 2 / 3 / 4명 (파티 4인 기준) */
+  var DESTINY_TIERS = [2, 3, 4];
+  var DESTINY_BONUS = {
+    ruin:      [{ atk: 8,  hp: 0,  def: 0 },  { atk: 14, hp: 0,  def: 0 },  { atk: 22, hp: 0,  def: 0 }],
+    hunt:      [{ atk: 5,  hp: 0,  def: 4 },  { atk: 9,  hp: 0,  def: 7 },  { atk: 14, hp: 0,  def: 10 }],
+    knowledge: [{ atk: 6,  hp: 0,  def: 0 },  { atk: 10, hp: 4,  def: 0 },  { atk: 16, hp: 7,  def: 0 }],
+    harmony:   [{ atk: 0,  hp: 10, def: 0 },  { atk: 4,  hp: 16, def: 0 },  { atk: 7,  hp: 24, def: 0 }],
+    void:      [{ atk: 10, hp: 0,  def: 0 },  { atk: 17, hp: 0,  def: 0 },  { atk: 26, hp: 0,  def: 0 }],
+    preserve:  [{ atk: 0,  hp: 4,  def: 12 }, { atk: 0,  hp: 7,  def: 20 }, { atk: 0,  hp: 10, def: 30 }],
+    abundance: [{ atk: 0,  hp: 6,  def: 6 },  { atk: 0,  hp: 10, def: 10 }, { atk: 4,  hp: 16, def: 16 }],
+    memory:    [{ atk: 4,  hp: 8,  def: 0 },  { atk: 7,  hp: 13, def: 0 },  { atk: 11, hp: 20, def: 0 }],
+    elation:   [{ atk: 7,  hp: 5,  def: 0 },  { atk: 12, hp: 8,  def: 0 },  { atk: 19, hp: 12, def: 0 }]
+  };
+  function destinyTierOf(count) {
+    var lv = 0;
+    for (var i = 0; i < DESTINY_TIERS.length; i++) if (count >= DESTINY_TIERS[i]) lv = i + 1;
+    return lv;
+  }
+  /** 카드 id 배열 → { list: [{destiny, count, lv, bonus}], byKey, mods:{atk,hp,def} } */
+  function destinySynergy(cardIds) {
+    var counts = {};
+    (cardIds || []).forEach(function (id) {
+      var c = (global.GachaEngine && GachaEngine.BY_ID) ? GachaEngine.BY_ID[id] : null;
+      if (!c) return;
+      var k = destinyKeyOf(c);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    var out = { list: [], byKey: counts, mods: { atk: 0, hp: 0, def: 0 } };
+    DESTINY_ORDER.forEach(function (k) {
+      var n = counts[k] || 0;
+      var lv = destinyTierOf(n);
+      var d = DESTINIES[k];
+      var bonus = lv ? DESTINY_BONUS[k][lv - 1] : null;
+      if (bonus) {
+        out.mods.atk = Math.max(out.mods.atk, bonus.atk);
+        out.mods.hp = Math.max(out.mods.hp, bonus.hp);
+        out.mods.def = Math.max(out.mods.def, bonus.def);
+      }
+      out.list.push({ destiny: d, count: n, lv: lv, bonus: bonus, next: lv < DESTINY_TIERS.length ? DESTINY_TIERS[lv] : 0 });
+    });
+    return out;
+  }
+
   /** 적 약점 속성 2~3개 — 카드·인덱스·페이즈 기반 결정론 */
   function weaknessesFor(card, idx, phase, boss) {
     var seed = hash(String((card && card.id) || 'x') + ':' + (idx || 0) + ':' + (phase || 0));
@@ -1149,23 +1256,22 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '188';
+  var UPDATE_VER = '189';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-18',
-    title: "🪙 성운 크레딧 · 📱 홈 화면 앱 상단 여백 · ⚔️ 1:1 대결 수정 · 🎯 워프 포지션·속성 배지 · ✨ SSS+ 시네마틱 개편",
-    sub: "새 재화 성운 크레딧으로 레벨업 물약·번개 충전·칭호/테두리를 사고, 뽑기 관련 품목은 기존 재화로 유지했습니다. 홈 화면에 추가한 기기에서 상단 버튼이 상태바에 가리던 문제, 1:1 대결 초대가 안 뜨던 문제, Special Warp 픽뚫이 안 나오던 문제를 고쳤고, 도약 화면에 포지션·속성 배지와 SSS+ 풀스크린 시네마틱 전면 개편이 들어갔습니다.",
+    title: "💰 성운 화폐전쟁 · 🌌 성좌(운명) 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
+    sub: "카드마다 성좌(운명)가 새겨지고, 같은 성좌를 모으면 파티와 화폐전쟁이 함께 강해집니다. 돈 벌기의 「성운 화폐전쟁」이 오토배틀 감각으로 크게 바뀌었습니다 — 초반 크립 라운드로 유닛·기본 장비를 모으고, 2-1에서 실버·골드·프리즘 증강체 3택1을 고른 뒤, 상점 잠금·코스트 확률표·연승/연패 보너스를 활용해 판을 키웁니다. 전투는 적 진영과 내 진영이 마주 보는 아레나에서 HP·마나가 차오르며 1×·2×·결과 보기로 진행되는 실시간 자동전투입니다. 공략 가이드를 켜면 무엇을 사고 어떤 유물을 만들지 알려 주고, 처음 입장하면 튜토리얼부터 시작합니다. 업데이트 팝업은 3~4개씩 넘겨 볼 수 있게 나눴고, SSS+ 연출은 웅장한 성운·아스트롤라베와 전용 시네마틱 사운드로 다시 키웠습니다.",
     items: [
-      { ico: 'credit', title: "🪙 새 재화 「성운 크레딧」 — 레벨업·편의·꾸미기 전용", text: "레벨업 물약 전 종류와 번개 에너지 충전, 상점의 칭호·프로필 테두리를 새 재화 성운 크레딧으로 구매합니다. 카드 배틀(쉬움 100 · 보통 200 · 어려움 450), 스토리·던전·보스 레이드, 성운의 심연, 출석 보상, 중복 분해, 배틀패스, 업적, 친구 대결에서 넉넉하게 모을 수 있고, 기존 계정에는 3,000개가 첫 환영 크레딧으로 바로 적립됩니다." },
-      { ico: 'shop', title: "🛍️ 상점 품목 분리 — 뽑기 경제는 그대로", text: "픽업·상시·장비·스페셜 티켓, 랜덤 카드 상자, 은하옥 주머니, 픽뚫 SSS+ 선택 교환은 기존처럼 은하옥·별빛 잔광·찬란한 별빛을 씁니다. 물약·번개 충전·칭호·테두리만 성운 크레딧으로 옮겨 뽑기 재화와 육성 재화를 분리했어요." },
-      { ico: 'home', title: "📱 홈 화면에 추가(PWA) — 상단 버튼 가림 수정", text: "아이패드 홈 화면 앱에서 상태바 아래로 상단 버튼이 겹쳐 눌리지 않던 문제를 고쳤습니다. 상태바 스타일을 black으로 바꾸고, 이미 홈 화면에 추가해 둔 기기에서도 최소 32px(아이폰 노치·다이내믹 아일랜드는 안전 영역만큼) 안전 여백을 확보해 홈·타이틀·설정·우편함·접속자·계정 버튼과 전체화면 모달의 ← 목록으로 · ✕ 가 항상 눌립니다." },
-      { ico: 'sword', title: "⚔️ 친구 1:1 대결 신청 버그 수정", text: "초대 확인 주기를 7초에서 2.5초로 줄이고, 친구·대결 버튼에 받은 초대 배지가 실제로 표시되게 고쳤습니다. 받은 초대 창을 실수로 닫아도 초대는 유지되며 친구 목록에서 수락할 수 있고, 전투 중에는 방해하지 않도록 전투가 끝난 뒤 이어서 알려 줍니다." },
-      { ico: 'warp', title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) SSS+ 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(화염·빙결·번개·바람·양자·허수·물리) 배지를 한눈에 보여 줍니다." },
-      { ico: 'brightstar', title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 SSS+(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
-      { ico: 'music', title: "🎵 뽑기 중에는 뽑기 BGM만 — 홈 BGM 완전 분리", text: "홈에서 도약(뽑기)으로 들어가거나 뽑기 소환·시네마틱을 시작하면 홈(타이틀) BGM이 즉시 정지하고 도약 BGM·소환 사운드만 재생됩니다. 다시 홈으로 돌아오면 홈 BGM이 자연스럽게 이어집니다." },
-      { ico: 'sparkle', title: "✨ SSS+ 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. S → S → S → + 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
-      { ico: 'pickup', title: "🏷️ 타이틀 위계 교체 — NEBULA: YANGIL HIGH SCHOOL", text: "타이틀 화면 · 로그인 게이트 · 상단 바 로고에서 큰 메인 타이틀이 NEBULA: YANGIL HIGH SCHOOL, 아래 작은 한글 부제가 은하: 양일고등학교로 바뀌었습니다." },
-      { ico: 'sound-on', title: "🔊 v187 개선도 함께 — 뽑기 소리·스토리 다음 스테이지·심연 잠금", text: "뽑기 연속 스킵 시 소리가 겹치거나 찌그러지지 않도록 마스터 리미터와 채널 정리를 넣었고, 스토리 승리 팝업에 [다음 스테이지로] 버튼, 랜덤 상자 SSS+ 시네마틱, 성운의 심연 재도전 잠금이 추가되었습니다." }
+      { ico: 'coin', title: "💰 성운 화폐전쟁 — 크립 → 증강체 → 보물 → 보스 아레나", text: "1-1~1-3 크립 라운드로 유닛과 기본 장비를 모으고, 2-1 · 3-1에서 실버·골드·프리즘 증강체 3택1로 판의 규칙을 정합니다. 상점에는 레벨별 코스트 확률표가 표시되고, 잠금으로 다음 라운드까지 상점을 붙잡아 둘 수 있어요. 이자(10골드당 +1, 최대 +5)에 연승·연패 보너스(2연속 +1 · 4연속 +2 · 5연속 이상 +3)가 붙고, 판매 버튼을 켜면 유닛을 눌러 바로 골드로 바꿀 수 있습니다. 전투는 적 진영과 내 진영이 마주 보는 아레나에서 HP·마나가 차오르며 스킬이 터지는 자동전투(1× · 2× · 결과 보기)입니다." },
+      { ico: 'shop', title: "🛍️ 상점 · 합체 · 유대 · 유물 — 성장의 네 축", text: "상점 5칸(1~5코스트)에서 카드를 고용하고 리롤(2골드) · 잠금 · 경험치 구매로 판을 굴립니다. 같은 카드 3장이 모이면 자동으로 ★2, ★2 3장이면 ★3으로 합체 승급되고, 카드마다 잘 맞는 전방/후방 자리에서 역량 강화가 켜집니다. 유대 10종은 2/4/6명 단위로 단계가 올라가고, 기본 장비 2개를 합치면 고급 유물 15종이 됩니다." },
+      { ico: 'book', title: "📖 시너지·공략 가이드 + [공략 적용] 하이라이트", text: "화면 위 시너지·공략 버튼 하나로 유대 도감 · 장비 조합표 · 추천 공략 6종을 봅니다. 공략을 적용하면 상점과 대기석의 필요한 카드가 반짝이는 테두리와 추천 배지로 표시되고, 위 체크리스트에 지금 모아야 할 기본 장비 → 만들 고급 유물 → 장착 추천 캐릭터가 실시간으로 뜹니다." },
+      { ico: 'graduation', title: "🎓 첫 입장 튜토리얼 — 홈에서는 뜨지 않습니다", text: "성운 화폐전쟁에 처음 들어갈 때만 6단계 튜토리얼이 시작됩니다(고용 → ★2 합체 → 전후방 배치와 유대 → 공략 적용 → 유물 합성·장착 → 전투). 홈·로그인 화면에서는 절대 뜨지 않고, 상단 ? 버튼으로 언제든 다시 볼 수 있어요." },
+      { ico: 'clipboard', title: "📄 업데이트 팝업 페이지 넘김 — 잘리지 않게", text: "패치 후 처음 뜨는 업데이트 팝업이 길어 화면 밖으로 잘리던 문제를 고쳤습니다. 항목을 화면 높이에 맞춰 3~4개씩 나누고 아래에 ← 이전 · 1 / N · 다음 장 → 버튼과 확인 · 시작하기를 두어 데스크톱·아이패드·휴대폰 어디서든 한 화면에 들어옵니다." },
+      { ico: 'credit', title: "🪙 성운 크레딧 — 이제 모든 콘텐츠에서", text: "카드 배틀·스토리·던전·레이드·심연·월드 보스·친구 대결·출석·배틀패스·업적·중복 분해에 이어 크리스마스 이벤트 미션과 성운 화폐전쟁에서도 성운 크레딧을 받습니다. 지급량은 조금 더 넉넉해졌지만 한 판에 수만 개가 쌓이지 않도록 구간을 나눴어요." },
+      { ico: 'moon', title: "🌌 성좌(운명) 유대 — 카드마다 새겨진 별자리", text: "모든 카드에 성좌가 하나씩 새겨집니다 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전. 파티에 같은 성좌 카드가 2 / 3 / 4명 모이면 성좌 유대가 발동해 실제 전투의 공격 · 체력 · 방어가 함께 올라갑니다. 도약 배너에서 픽업 카드의 성좌를 미리 볼 수 있고, 성운 화폐전쟁에서도 같은 성좌 2/4/6명 유대가 작동합니다." },
+      { ico: 'portal', title: "🌠 SSS+ 연출 속 성좌 문양 — 픽뚫 예감", text: "SSS+ 연출에서 S · S · S · + 글자가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성좌 문양이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성좌와 같으면 ‘이번 픽업이다!’, 다른 성좌면 ‘어… 픽뚫인가?’ 하고 카드가 뒤집히기 전에 심장이 먼저 반응합니다." },
+      { ico: 'sparkle', title: "✨ SSS+ 시네마틱 — 웅장함을 되찾다", text: "거대하게 회전하는 성운과 블랙홀 코어, 다층 아스트롤라베 링, 성좌 줌인 카메라를 더했습니다. S · S · S · + 가 찍힐 때마다 묵직한 화면 진동과 플래티넘 광휘가 터지고, 카드가 뒤집히는 순간 오로라 파동과 3D 후광이 화면 전체로 퍼집니다. 전용 시네마틱 사운드(서브베이스 드론 · 상승하는 와이드 패드 · 팀파니 4연타 · 플립 크레센도)도 함께 재생되고 끝나면 원래 배경음악으로 돌아옵니다." }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)
@@ -1216,29 +1322,47 @@
       '<span class="nc-wn-tx"><b>' + esc(it.title || '') + '</b>' + (it.text ? '<i>' + esc(it.text) + '</i>' : '') + '</span>' +
     '</li>';
   }
+  /* 📄 What's New — 한 장에 다 담지 않고 3~4개씩 끊어서 보여 줍니다.
+   *   · 화면 높이가 낮으면 3개, 넉넉하면 4개 — 어떤 화면에서도 팝업이 잘리지 않습니다
+   *   · 아래에 ← 이전 · 1 / N · 다음 장 → 버튼, 마지막 장에서 확인 */
+  function wnPerPage() {
+    var h = window.innerHeight || 700;
+    return h >= 820 ? 4 : 3;
+  }
   function showWhatsNew(force) {
     var me = (BR() && BR().me) ? BR().me() : null;
     var n = noticeForMe();
     if (!n) return false;
     if (!force && wnSeenKey(me && me.id, n.version) && wnGet(wnSeenKey(me && me.id, n.version)) === '1') return false;
     if (wnOpen) return false;
-    if (!force && ((global.NebulaPickupIntro && global.NebulaPickupIntro.isOpen && global.NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot'))) return false;
+    if (!force && ((global.NebulaPickupIntro && NebulaPickupIntro.isOpen && NebulaPickupIntro.isOpen()) || document.getElementById('pickupIntroRoot'))) return false;
     var old = document.getElementById('ncWhatsNewRoot');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     wnOpen = true;
     var root = document.createElement('div');
     root.id = 'ncWhatsNewRoot';
     root.className = 'nc-wn-root';
+    var items = n.items || [];
+    var per = wnPerPage();
+    var pages = [];
+    for (var pi = 0; pi < items.length; pi += per) pages.push(items.slice(pi, pi + per));
+    if (!pages.length) pages.push([]);
+    var paged = pages.length > 1;
     root.innerHTML =
       '<div class="nc-wn-scrim"></div>' +
-      '<div class="nc-wn-card" role="dialog" aria-modal="true" aria-label="업데이트 안내">' +
+      '<div class="nc-wn-card' + (paged ? ' is-paged' : '') + '" role="dialog" aria-modal="true" aria-label="업데이트 안내">' +
         '<div class="nc-wn-head">' +
           '<p class="nc-wn-kicker">' + ico('sparkle') + ' UPDATE <b>' + esc(n.display || n.version) + '</b>' + (n.date ? ' <span>' + esc(n.date) + '</span>' : '') + (isAdmin() && !n.published ? ' <em class="nc-wn-admin">관리자 프리뷰</em>' : '') + '</p>' +
           '<h3>' + esc(n.title) + '</h3>' +
           (n.sub ? '<p class="nc-wn-sub">' + esc(n.sub) + '</p>' : '') +
         '</div>' +
-        '<ul class="nc-wn-list">' + n.items.map(wnItemHtml).join('') + '</ul>' +
+        '<ul class="nc-wn-list" id="ncWnList">' + pages[0].map(wnItemHtml).join('') + '</ul>' +
         '<div class="nc-wn-foot">' +
+          (paged ? '<div class="nc-wn-pager">' +
+            '<button class="ghost-btn sm nc-wn-prev" type="button" data-wn="prev" aria-label="이전 장">← 이전</button>' +
+            '<span class="nc-wn-count" id="ncWnCount">1 / ' + pages.length + '</span>' +
+            '<button class="ghost-btn sm nc-wn-next" type="button" data-wn="next" aria-label="다음 장">다음 장 →</button>' +
+          '</div>' : '') +
           '<p class="nc-wn-more">' + ico('clipboard') + ' 자세한 내용은 <b>패치노트</b>에서 확인해 주세요!</p>' +
           '<div class="nc-wn-btns">' +
             '<button class="ghost-btn sm nc-wn-snooze" type="button" data-wn="snooze">오늘 그만 보기</button>' +
@@ -1250,6 +1374,30 @@
     document.body.appendChild(root);
     document.body.classList.add('nc-wn-on');
     var meId = me && me.id;
+    var page = 0;
+    function renderPage() {
+      var list = document.getElementById('ncWnList');
+      if (list) {
+        list.innerHTML = pages[page].map(wnItemHtml).join('');
+        list.scrollTop = 0;
+      }
+      var cnt = document.getElementById('ncWnCount');
+      if (cnt) cnt.textContent = (page + 1) + ' / ' + pages.length;
+      var prev = root.querySelector('[data-wn="prev"]');
+      var next = root.querySelector('[data-wn="next"]');
+      if (prev) prev.disabled = page <= 0;
+      if (next) next.disabled = page >= pages.length - 1;
+      var ok = root.querySelector('[data-wn="ok"]');
+      if (ok) ok.innerHTML = ico('check') + ' ' + (page >= pages.length - 1 ? '확인 · 시작하기' : '확인');
+    }
+    function goto(p) {
+      var nx = Math.max(0, Math.min(pages.length - 1, p));
+      if (nx === page) return;
+      page = nx;
+      renderPage();
+      if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tab'); } catch (e) {} }
+    }
+    if (paged) renderPage();
     function close() {
       wnOpen = false;
       var el = document.getElementById('ncWhatsNewRoot');
@@ -1264,6 +1412,8 @@
     root.querySelectorAll('[data-wn]').forEach(function (b) {
       b.addEventListener('click', function () {
         var k = b.getAttribute('data-wn');
+        if (k === 'prev') { goto(page - 1); return; }
+        if (k === 'next') { goto(page + 1); return; }
         if (k === 'snooze') { wnSet(wnSnoozeKey(meId), kstDayKey()); close(); return; }
         if (k === 'notes') {
           wnSet(wnSeenKey(meId, n.version), '1');
@@ -1562,7 +1712,7 @@
       return {
         title: ico('sparkle') + ' 내 카드 속성 배지 · 적 약점 · 강인성',
         body: '내 카드(왼쪽 큰 카드 · 오른쪽 아래 <b>HUD</b>)에 <b>속성 배지</b>가 있고, 적 카드 위에는 <b>약점 속성 배지</b>와 흰색 <b>강인성 게이지</b>가 있어요.',
-        foot: ico('bulb') + ' 7속성 — 화염 · 빙결 · 번개 · 바람 · 양자 · 허수 · 물리',
+        foot: ico('bulb') + ' 7속성 — 작열 · 빙결 · 뇌전 · 질풍 · 균열 · 성광 · 강타',
         next: '다음 →'
       };
     }
@@ -1789,6 +1939,9 @@
     FLAG_KEYS: FLAG_KEYS, FLAG_META: FLAG_META, FLAGS: function () { return FLAGS; },
     isAdmin: isAdmin, flagOn: flagOn, isEnabled: isEnabled, loadFlags: loadFlags, setFlag: setFlag, saveFlags: saveFlags,
     ELEMENTS: ELEMENTS, ELEM_ORDER: ELEM_ORDER, elementOf: elementOf, elementKeyOf: elementKeyOf, elementBadge: elementBadge, elementBadgeKey: elementBadgeKey,
+    DESTINIES: DESTINIES, DESTINY_ORDER: DESTINY_ORDER, DESTINY_TIERS: DESTINY_TIERS,
+    destinyOf: destinyOf, destinyKeyOf: destinyKeyOf, destinyBadge: destinyBadge,
+    ensureDestinies: ensureDestinies, destinySynergy: destinySynergy,
     ensureElements: ensureElements, assignedElementKey: assignedElementKey,
     weaknessesFor: weaknessesFor,
     TITLES: TITLES, FRAMES: FRAMES, titleById: titleById, frameById: frameById, titleUnlocked: titleUnlocked, frameUnlocked: frameUnlocked,
