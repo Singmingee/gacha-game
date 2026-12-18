@@ -7582,8 +7582,16 @@ i.jade-credit, .credit-chip {
   transform: translate(-50%, -50%) scale(.82);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1%;
   color: var(--dz, #b9a8ff);
-  pointer-events: none; opacity: 0; z-index: 0;
+  pointer-events: none; opacity: 0;
+  /* v201 — 성흔 아이콘 가시성 상향: 배경 성운·캔버스(z3) 위, 글자(z7)·카드 무대(z5) 아래 */
+  z-index: 4;
+  --dzs: .42; --dzy: -31vh;
   will-change: transform, opacity, filter;
+}
+/* v201 — 성흔 아이콘 뒤 어두운 대비판: 밝은 성운·글자 광휘 위에서도 아이콘 윤곽이 또렷하게 */
+.scx-destiny-bg::before {
+  content: ''; position: absolute; inset: 12%; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(4, 5, 16, .74) 0%, rgba(4, 5, 16, .46) 46%, transparent 71%);
 }
 .scx-dz-halo {
   position: absolute; inset: -16%; border-radius: 50%; pointer-events: none;
@@ -7613,22 +7621,23 @@ i.jade-credit, .credit-chip {
   width: 68%; height: auto; aspect-ratio: 1 / 1; flex: 0 0 auto;
 }
 .scx-destiny-bg .scx-dz-glyph .ni {
-  width: 100%; height: 100%; stroke-width: 1.15;
-  filter: drop-shadow(0 0 26px color-mix(in srgb, var(--dz, #b9a8ff) 85%, transparent)) drop-shadow(0 0 72px currentColor);
-  opacity: .95;
+  width: 100%; height: 100%; stroke-width: 1.3;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, .95)) drop-shadow(0 0 18px color-mix(in srgb, var(--dz, #b9a8ff) 90%, transparent)) drop-shadow(0 0 58px currentColor);
+  opacity: 1;
 }
-.scx-dz-name {
-  position: relative; z-index: 1; margin-top: -1%;
-  font-family: var(--font-disp); font-weight: 600;
-  font-size: clamp(15px, 3.2vmin, 30px); letter-spacing: .46em; text-indent: .46em;
-  color: #fff; opacity: .95; white-space: nowrap;
-  text-shadow: 0 0 18px var(--dz, #b9a8ff), 0 0 46px color-mix(in srgb, var(--dz, #b9a8ff) 72%, transparent);
-}
+/* v201 — 한글 성흔 이름 텍스트는 제거: 성흔은 아이콘만 표시 */
+/* v201 — A·S·T·R·A 글자 구간: 성흔 아이콘을 글자 위 상단으로 올려 선명하게 보여 줍니다 */
 .sssp-cinema.is-letters .scx-destiny-bg { animation: scxDzRise 1.35s cubic-bezier(.16, .82, .24, 1) both; }
 @keyframes scxDzRise {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.70) rotate(-7deg); filter: blur(10px); }
-  42%  { opacity: .96; transform: translate(-50%, -50%) scale(1.03) rotate(1deg); filter: blur(0); }
-  100% { opacity: .9; transform: translate(-50%, -50%) scale(1) rotate(0deg); filter: none; }
+  0%   { opacity: 0; transform: translate(-50%, -50%) translateY(calc(var(--dzy) * .72)) scale(.26) rotate(-7deg); filter: blur(8px); }
+  42%  { opacity: 1; transform: translate(-50%, -50%) translateY(var(--dzy)) scale(calc(var(--dzs) * 1.1)) rotate(1deg); filter: blur(0); }
+  100% { opacity: 1; transform: translate(-50%, -50%) translateY(var(--dzy)) scale(var(--dzs)) rotate(0deg); filter: none; }
+}
+/* v201 — 초신성(카드 뒷면 등장)부터는 카드 뒤 중앙 배경 성흔으로 자연스럽게 복귀 */
+.sssp-cinema.is-back .scx-destiny-bg { animation: scxDzBack .72s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes scxDzBack {
+  0%   { opacity: 1; transform: translate(-50%, -50%) translateY(var(--dzy)) scale(var(--dzs)); }
+  100% { opacity: .58; transform: translate(-50%, -50%) scale(1); }
 }
 .sssp-cinema.is-flip .scx-destiny-bg { animation: scxDzBurst 1.5s cubic-bezier(.16, .82, .24, 1) both; }
 @keyframes scxDzBurst {
@@ -7817,7 +7826,7 @@ i.jade-credit, .credit-chip {
 }
 
 @media (max-width: 640px) {
-  .scx-destiny-bg { width: clamp(210px, 76vmin, 420px); }
+  .scx-destiny-bg { width: clamp(210px, 76vmin, 420px); --dzs: .58; --dzy: -30vh; }
   .scx-word { font-size: clamp(58px, 19.4vw, 108px); }
   .scx-meteors i { height: 24vh; }
 }

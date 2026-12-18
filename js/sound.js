@@ -150,6 +150,7 @@
   var curCh = 'ui';            // 지금 만들고 있는 소리의 채널
   var curKey = '';             // 지금 만들고 있는 소리의 이름 (연타 쿨다운 키)
   var curEvt = null;           // 지금 재생 중인 발음 이벤트
+  var schedScore = false;      // 🎬 v201 — 시네마틱 스코어를 미래 시각으로 대량 예약하는 중 (보이스 상한 정리 제외)
   var lastFire = {};           // key → ctx.currentTime (최소 간격)
   var MAX_EVENTS = 12;         // 채널별 동시 발음 이벤트 상한 (초과 시 가장 오래된 것 정리)
   var MAX_VOICES = 72;         // 채널별 동시 활성 노드 하드 상한
@@ -190,7 +191,7 @@
   function trackSrc(src, amp, ch) {
     if (!src || !ctx) return null;
     ch = ch || curCh;
-    var rec = { src: src, amp: amp || null, ch: ch, at: ctx.currentTime, ev: curEvt };
+    var rec = { src: src, amp: amp || null, ch: ch, at: ctx.currentTime, ev: curEvt, keep: schedScore, dead: false };
     var list = chList(chVoices, ch);
     list.push(rec);
     if (curEvt && curEvt.srcs) curEvt.srcs.push(rec);
@@ -207,9 +208,22 @@
         if (amp) { try { amp.disconnect(); } catch (e) {} }
       };
     } catch (e) {}
-    /* 하드 상한 — 그래도 넘치면 가장 오래된 음원부터 20ms 페이드로 정리 */
-    var over = list.length - MAX_VOICES;
-    for (var n = 0; n < over && n < list.length; n++) killVoice(list[n], 0.02);
+    /* 🐛 v201 — 하드 상한은 '연타로 쌓인 짧은 효과음'만 정리합니다.
+       시네마틱 스코어(schedScore)처럼 한 번에 미래 시각으로 대량 예약되는 음원까지
+       정리하면 예약 즉시 stop 되어 소리가 통째로 사라집니다(플립 '펑!' 무음의 원인).
+       keep 음원은 상한에서 제외하고, 이미 정리한 음원을 다시 죽이지도 않습니다. */
+    if (!rec.keep) {
+      var live = 0;
+      for (var k = 0; k < list.length; k++) if (!list[k].keep && !list[k].dead) live++;
+      var over = live - MAX_VOICES;
+      for (var n = 0; n < list.length && over > 0; n++) {
+        var oldRec = list[n];
+        if (oldRec.keep || oldRec.dead) continue;
+        oldRec.dead = true;
+        killVoice(oldRec, 0.02);
+        over--;
+      }
+    }
     return rec;
   }
 
@@ -1884,9 +1898,10 @@
     } catch (e) {}
     ssspCineDuck(true);
 
-    var prevCh = curCh, prevRoute = routeBus;
+    var prevCh = curCh, prevRoute = routeBus, prevSched = schedScore;
     curCh = 'warp';
     routeBus = bus;
+    schedScore = true;                             /* 🎬 v201 — 대량 예약 스코어: 보이스 상한 정리에서 제외 */
     try {
       /* ① 딥 스페이스 암전 — 40~80Hz 서브베이스 드론 + 중력 서브 드롭 */
       tone({ t: t, f: 36.71, dur: 5.8, gain: 0.2, type: 'sine', attack: 1.0, hold: 3.8, release: 1.7, wet: 0.2, bus: bus });
@@ -1970,31 +1985,10 @@
       choir(nova, [293.66, 369.99, 440], 2.6, 0.045, { attack: 0.26, wet: 0.78, bus: bus });
       gong(nova, 0.11, 110, 4.6, { bus: bus });
 
-      /* 35 3D 플립 (3.16s) — 대성당 같은 풀 앙상블 클라이맥스 */
+      /* 35 3D 플립 (3.16s) — 클라이맥스 '펑!' 폭발 임팩트는 app.js 가 is-flip 을 붙이는
+         바로 그 순간 Sound.ssspCinema.flip() → ssspCineFlipImpact() 로 터뜨립니다 (v201).
+         (미리 예약해 두면 보이스 상한·타이밍 어긋남에 취약해 정확한 시점에 직접 호출) */
       var hit = t + 3.16;
-      thump(hit, 0.52, 134, 25, 1.2, { bus: bus });
-      taiko(hit, 0.52, 72, { bus: bus });
-      taiko(hit + 0.1, 0.34, 84, { bus: bus });
-      tone({ t: hit, f: 58, f2: 23.5, dur: 2.0, gain: 0.36, type: 'sine', attack: 0.005, hold: 0.18, release: 1.7, wet: 0.2, bus: bus });
-      crash(hit, 0.22, 3.3, { bus: bus });
-      crash(hit + 0.085, 0.16, 2.7, { bus: bus });
-      tone({ t: hit, f: 61.74, dur: 3.5, gain: 0.15, type: 'sine', attack: 0.01, hold: 0.9, release: 2.5, wet: 0.55, bus: bus });
-      bell(hit, 82.41, 0.11, 3.8, { ratio: 2.4, index: 1.8, wet: 0.7, bus: bus });
-      bell(hit + 0.02, 164.81, 0.06, 2.6, { ratio: 3.01, index: 1.2, wet: 0.6, bus: bus });
-      brass(hit + 0.02, [73.42, 110, 146.83], 3.3, 0.11, { attack: 0.02, hold: 0.75, release: 2.5, lp: 1800, wet: 0.5, bus: bus });
-      /* v200 — 클라이맥스: 중저역 브라스 스윕 + 두꺼운 합창 2겹 + 공 + 디튠된 8성 브라스 */
-      brass(hit, [110, 164.81, 220, 277.18, 329.63, 440], 3.3, 0.2, { attack: 0.02, hold: 0.8, release: 2.6, lp: 620, sweep: 4600, wet: 0.6, bus: bus });
-      brass(hit, [146.83, 220, 293.66, 369.99, 440, 587.33], 2.9, 0.19, { attack: 0.03, hold: 0.6, release: 2.4, lp: 4400, wet: 0.6, bus: bus });
-      choir(hit, [146.83, 220, 293.66, 369.99, 440], 3.4, 0.062, { attack: 0.24, wet: 0.8, bus: bus });
-      organ(hit, [146.83, 220, 293.66, 440, 587.33, 739.99], 3.4, 0.1, { attack: 0.04, hold: 1.0, release: 2.3, wet: 0.72, bus: bus });
-      choir(hit, [293.66, 369.99, 440, 587.33], 3.2, 0.058, { attack: 0.28, wet: 0.78, bus: bus });
-      gong(hit, 0.14, 110, 5.4, { bus: bus });
-      pad(hit, [110, 146.83, 220, 293.66], 4.0, 0.07, { attack: 0.08, hold: 1.6, release: 2.1, lp: 1800, wet: 0.6, bus: bus });
-      pad(hit, [146.83, 293.66, 440, 587.33], 3.6, 0.09, { attack: 0.06, hold: 1.4, release: 1.9, lp: 2800, wet: 0.6, bus: bus });
-      bell(hit + 0.01, 1174.66, 0.06, 2.8, { bus: bus });
-      [1396.91, 1760, 2093, 2349.32, 2793.83, 3520].forEach(function (f, i) {
-        bell(hit + 0.07 + i * 0.075, f, 0.045 - i * 0.004, 2.3, { bus: bus });
-      });
 
       /* 36 감상 여운 — 길게 이어지는 패드 + 은은한 아르페지오 */
       pad(hit + 2.2, [146.83, 220, 293.66, 440], 7.6, 0.058, { attack: 1.4, hold: 4.0, release: 2.7, lp: 2300, wet: 0.7, bus: bus });
@@ -2004,6 +1998,70 @@
         pluck(hit + 1.0 + i * 0.62, f / 2, 0.022, 0.95, { lp: 2500, bus: bus });
       });
     } finally {
+      schedScore = prevSched;
+      routeBus = prevRoute;
+      curCh = prevCh;
+    }
+    return true;
+  }
+
+  /* ── ②-b-2 v201 — ASTRA 3D 플립 '펑!' 임팩트 (정확한 플립 타이밍 전용) ──────
+   *  app.js 가 #ssspCinema 에 is-impact / is-flip 을 붙이는 바로 그 순간
+   *  Sound.ssspCinema.flip() 으로 호출됩니다 — 미리 예약하지 않고 제때 터뜨려
+   *  보이스 상한·오디오 지연과 무관하게 확실히 들리게 합니다.
+   *  · ① 저중역 펀치 : 서브 드롭 + 팀파니 + 대북 3연타
+   *  · ② 노이즈 버스트 : 심벌 크래시 2겹 + 광대역 폭발 노이즈
+   *  · ③ 승전 화음 : 금관 8성 + 합창 2겹 + 오르간 + 공(Gong) + 패드
+   *  · ④ 스타라이트 차임 : 고역 반짝이는 차임 캐스케이드 + 하이 스파클
+   *  · 시네마틱 버스(cineBus)로 라우팅 — 종료 페이드 · 볼륨 믹서 · 마스터 리미터 유지
+   * ------------------------------------------------------------------------ */
+  function ssspCineFlipImpact() {
+    if (muted) return false;
+    if (!ensure()) return false;
+    if (ctx.state !== 'running') { tryResume(); }
+    var t = ctx.currentTime + 0.008;
+    var prevCh = curCh, prevRoute = routeBus, prevSched = schedScore;
+    var bus = cineBus || catBus('gacha');
+    curCh = 'warp';
+    routeBus = bus;
+    schedScore = true;
+    try {
+      /* ① 저중역 펀치 — 배를 밀어내는 서브 드롭 + 팀파니 + 대북 */
+      thump(t, 0.62, 150, 26, 1.3, { bus: bus });
+      tone({ t: t, f: 64, f2: 21, dur: 2.1, gain: 0.42, type: 'sine', attack: 0.004, hold: 0.18, release: 1.8, wet: 0.2, bus: bus });
+      tone({ t: t, f: 58.27, dur: 3.6, gain: 0.17, type: 'sine', attack: 0.01, hold: 0.9, release: 2.6, wet: 0.55, bus: bus });
+      taiko(t, 0.6, 70, { bus: bus });
+      taiko(t + 0.085, 0.4, 84, { bus: bus });
+      taiko(t + 0.17, 0.24, 96, { bus: bus });
+
+      /* ② 노이즈 버스트 — 심벌 크래시 + 광대역 폭발 ('펑!') */
+      crash(t, 0.26, 3.4, { bus: bus });
+      crash(t + 0.08, 0.18, 2.8, { bus: bus });
+      noise({ t: t, dur: 0.42, gain: 0.24, filter: 'bandpass', f: 520, f2: 9200, q: 0.55, attack: 0.002, hold: 0.05, release: 0.36, wet: 0.4, bus: bus });
+      noise({ t: t, dur: 0.85, gain: 0.12, filter: 'lowpass', f: 5200, f2: 420, q: 0.7, attack: 0.002, hold: 0.06, release: 0.78, wet: 0.35, bus: bus });
+
+      /* ③ 승전 화음 — 금관 · 합창 · 오르간 · 공 */
+      brass(t, [73.42, 110, 146.83], 3.3, 0.13, { attack: 0.015, hold: 0.75, release: 2.5, lp: 1700, wet: 0.5, bus: bus });
+      brass(t, [110, 164.81, 220, 277.18, 329.63, 440], 3.3, 0.23, { attack: 0.015, hold: 0.85, release: 2.6, lp: 640, sweep: 4800, wet: 0.6, bus: bus });
+      brass(t, [146.83, 220, 293.66, 369.99, 440, 587.33], 2.9, 0.21, { attack: 0.025, hold: 0.65, release: 2.4, lp: 4600, wet: 0.6, bus: bus });
+      choir(t, [146.83, 220, 293.66, 369.99, 440], 3.4, 0.07, { attack: 0.22, wet: 0.8, bus: bus });
+      choir(t, [293.66, 369.99, 440, 587.33], 3.2, 0.06, { attack: 0.26, wet: 0.78, bus: bus });
+      organ(t, [146.83, 220, 293.66, 440, 587.33, 739.99], 3.4, 0.11, { attack: 0.035, hold: 1.0, release: 2.3, wet: 0.72, bus: bus });
+      gong(t, 0.15, 110, 5.4, { bus: bus });
+      pad(t, [110, 146.83, 220, 293.66], 4.0, 0.075, { attack: 0.07, hold: 1.6, release: 2.1, lp: 1800, wet: 0.6, bus: bus });
+      pad(t, [146.83, 293.66, 440, 587.33], 3.6, 0.095, { attack: 0.06, hold: 1.4, release: 1.9, lp: 2800, wet: 0.6, bus: bus });
+
+      /* ④ 스타라이트 차임 — 반짝이는 고역 차임 캐스케이드 */
+      bell(t + 0.005, 1174.66, 0.075, 2.9, { bus: bus });
+      bell(t + 0.02, 1876.96, 0.06, 2.4, { ratio: 2.01, index: 1.2, wet: 0.55, bus: bus });
+      [1567.98, 1975.53, 2349.32, 2793.83, 3135.96, 3729.31, 4186.01].forEach(function (f, i) {
+        bell(t + 0.055 + i * 0.062, f, 0.062 - i * 0.005, 2.4, { bus: bus });
+        metalPing(t + 0.05 + i * 0.062, f, 0.018, 0.26, { bus: bus });
+      });
+      noise({ t: t + 0.04, dur: 1.3, gain: 0.075, filter: 'highpass', f: 5200, f2: 9800, attack: 0.02, hold: 0.12, release: 1.1, wet: 0.5, bus: bus });
+    } catch (e) { noteError(e); }
+    finally {
+      schedScore = prevSched;
       routeBus = prevRoute;
       curCh = prevCh;
     }
@@ -2836,6 +2894,7 @@
     ssspCinema: {
       start: function () { return ssspCineStart(); },
       stop: function (fade) { return ssspCineStop(fade); },
+      flip: function () { return ssspCineFlipImpact(); },   /* 💥 v201 — 3D 플립 '펑!' 임팩트 (is-flip 순간 호출) */
       isOn: function () { return !!cineBus; },
       level: function () { return cineBus ? cineBus.gain.value : 0; }
     },

@@ -2682,8 +2682,13 @@
     results.forEach(function (r, i) { grid.appendChild(buildResultCard(r, i)); });
 
     var box = $('#results');
-    box.hidden = false;
-    box.setAttribute('aria-hidden', 'false');
+    /* 🎬 v201 — ASTRA 가 첫 카드이거나 (SKIP 경로로) 시네마틱이 곧바로 열리는 뽑기는
+       시네마틱 페이드인(0.3초) 동안에도 결과 카드·정체가 먼저 보이지 않도록
+       결과 화면은 시네마틱이 끝난 뒤에 엽니다 */
+    var topFirst = isTopG(results[0].grade) || (opts.skip && results.some(function (r) { return isTopG(r.grade); }));
+    revealState.cinemaFirstHidden = !!topFirst;
+    box.hidden = !!topFirst;
+    box.setAttribute('aria-hidden', topFirst ? 'true' : 'false');
     box.classList.remove('is-cinema', 'is-summary');
     box.scrollTop = 0;
     document.body.style.overflow = 'hidden';
@@ -2781,6 +2786,17 @@
     if (!wrap || wrap.classList.contains('flip')) { updateRevealUI(); return; }
     var i = +wrap.dataset.i;
     var r = rs ? rs.results[i] : null;
+    /* 🎬 v201 — 시네마틱 뒤에 처음 공개되는 ASTRA 단독 카드: 비어 있는 soloSlot 에 앞면 카드로 올립니다 */
+    if (!wrap.parentNode && wrap.classList.contains('solo-card')) {
+      var slotNow = $('#soloSlot');
+      if (slotNow) {
+        slotNow.innerHTML = '';
+        slotNow.appendChild(wrap);
+        slotNow.classList.remove('pop');
+        void slotNow.offsetWidth;
+        slotNow.classList.add('pop');
+      }
+    }
     wrap.classList.add('flip');
     wrap.classList.remove('face-down', 'needs-open');
     var fr = wrap.querySelector('.rcard-front');
@@ -2854,8 +2870,30 @@
     banner.className = 'solo-banner';
     banner.textContent = '이번 카드는…?';
 
+    $('#soloHint').textContent = '카드 공개 중…';
+    var next = $('#btnSoloNext');
+    next.hidden = true;
+    niText(next, (i >= n - 1) ? '🏁 전체 결과 보기 →' : '다음 카드 →');
+    if (window.Sound) window.Sound.ui('open');
+
     var slot = $('#soloSlot');
     slot.innerHTML = '';
+
+    /* 🎬 v201 — ASTRA(최고 등급)는 결과 카드(뒷면·성흔 오라)를 먼저 보여 주지 않습니다.
+       곧바로 풀스크린 A·S·T·R·A 시네마틱을 처음부터 끝까지 재생하고, 클라이맥스의
+       3D 플립(is-flip)에서만 카드 정체를 공개한 뒤, 시네마틱이 닫힐 때 soloSlot 에
+       앞면 카드로 올립니다 (markCardOpen). */
+    if (isTopG(r.grade)) {
+      var wTop = buildResultCard(r, i);
+      wTop.classList.add('solo-card');
+      openTopCinema(r, wTop);
+      if (cinemaNow) return;
+      /* 시네마틱을 열 수 없으면(요소 없음 등) 일반 흐름으로 안전하게 폴백 */
+      slot.appendChild(wTop);
+      markCardOpen(wTop, true);
+      return;
+    }
+
     var w = buildResultCard(r, i);
     w.classList.add('solo-card');
     slot.appendChild(w);
@@ -2863,15 +2901,8 @@
     void slot.offsetWidth;
     slot.classList.add('pop');
 
-    $('#soloHint').textContent = '카드 공개 중…';
-    var next = $('#btnSoloNext');
-    next.hidden = true;
-    niText(next, (i >= n - 1) ? '🏁 전체 결과 보기 →' : '다음 카드 →');
-    if (window.Sound) window.Sound.ui('open');
-
-    /* 🎬 넘어오자마자 잠깐의 뜸(뒷면 · 등급빛) 뒤 자동으로 3D 플립 —
-       ASTRA 는 추가 클릭 없이 곧바로 전용 풀스크린 연출이 터집니다 */
-    var wait = reducedMotion() ? 60 : (isTopG(r.grade) ? 430 : 480);
+    /* 🎬 넘어오자마자 잠깐의 뜸(뒷면 · 등급빛) 뒤 자동으로 3D 플립 */
+    var wait = reducedMotion() ? 60 : 480;
     revealTimers.push(setTimeout(function () {
       if (!soloState || soloState.index !== i || soloState.flipped) return;
       soloFlip();
@@ -3006,15 +3037,14 @@
       : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
     /* 🌌 성흔 문양 — 카드 뒷면 뒤에서 빛나며 "픽업인지 픽뚫인지"를 은근히 알려 줍니다 */
     try {
-      var dzEl = $('#scDestiny'), dzG = $('#scDestinyGlyph'), dzN = $('#scDestinyName');
+      /* 🌌 v201 — 성흔은 아이콘만 (한글 이름 텍스트 제거) · 배경 성흔으로 선명하게 표시 */
+      var dzEl = $('#scDestiny'), dzG = $('#scDestinyGlyph');
       var dz = (window.NebulaNewContent && NebulaNewContent.destinyOf) ? NebulaNewContent.destinyOf(r.card) : null;
       if (dzEl && dz) {
         dzEl.style.setProperty('--dz', dz.color || '#b9a8ff');
         dzEl.style.opacity = '';
         if (dzG) dzG.innerHTML = ico(dz.ico);
-        if (dzN) dzN.textContent = dz.name;
         box.setAttribute('data-destiny', dz.key);
-        box.setAttribute('data-destiny-name', dz.name);
       } else if (dzEl) {
         dzEl.style.opacity = '0';
         box.removeAttribute('data-destiny');
@@ -3129,8 +3159,19 @@
       box.classList.add('is-flip');
       if (window.Sound && window.Sound.reveal) {
         try { if (window.Sound.reveal.suspenseStop) window.Sound.reveal.suspenseStop(); } catch (e) {}
-        try { if (window.Sound.reveal.card) window.Sound.reveal.card(); } catch (e) {}
       }
+      /* 💥 v201 — 정확한 플립 타이밍(is-flip)에 묵직한 폭발 임팩트 사운드를 터뜨립니다.
+         다음 프레임(is-flip 이 실제로 처음 그려지는 순간)에 맞춰 재생해
+         무거운 파티클 프레임에서도 화면의 '펑!' 과 소리가 어긋나지 않게 합니다. */
+      var fireFlipSfx = function () {
+        if (cinemaNow !== cSelf) return;
+        try {
+          if (window.Sound && window.Sound.ssspCinema && window.Sound.ssspCinema.flip) window.Sound.ssspCinema.flip();
+          else if (window.Sound && window.Sound.reveal && window.Sound.reveal.card) window.Sound.reveal.card();
+        } catch (e) {}
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { fireFlipSfx(); });
+      else setTimeout(fireFlipSfx, 16);
     }, T.flip));
     revealTimers.push(setTimeout(function () {
       if (cinemaNow !== cSelf) return;
@@ -3297,6 +3338,14 @@
       }
       var resEl = $('#results');
       if (resEl) resEl.classList.remove('is-cinema');
+      /* 🎬 v201 — 시네마틱을 먼저 재생하느라 감춰 둔 결과 화면을 이제 엽니다 */
+      if (resEl && resEl.hidden && revealState && revealState.cinemaFirstHidden) {
+        revealState.cinemaFirstHidden = false;
+        resEl.hidden = false;
+        resEl.setAttribute('aria-hidden', 'false');
+        resEl.scrollTop = 0;
+        document.body.style.overflow = 'hidden';
+      }
       try { c.wrap.classList.remove('is-locked'); } catch (e) {}
       /* 🎲 상자 개봉처럼 '연출 뒤에 결과 창을 열어야 하는' 호출자를 위해 콜백 실행 */
       if (onDone) { try { setTimeout(onDone, 140); } catch (e) {} }
@@ -4018,6 +4067,7 @@
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
     if (modalBack) modalBack.hidden = true;
+    if (currentModal && currentModal.id === 'earn') earnMode = 'battle';   /* v201 — 돈 벌기 모달을 닫으면 다음 일반 진입은 항상 카드 배틀 탭 */
     currentModal = null;
     unlockModalScroll();
     document.body.classList.remove('modal-open');
@@ -10886,9 +10936,10 @@
   window.GachaBattleBridge = BattleBridge;
 
   var earnMode = 'battle';      // 'battle' | 'adventure' | 'currency' | 'highlow'
-  /** 돈 벌기 모달 열기 (모드 지정) */
+  /** 돈 벌기 모달 열기 — 모드를 명시하지 않은 일반 진입(배너·홈 카드·에너지 알약)은 항상 기본 '카드 배틀' 탭
+   *  🐛 v201 — 직전에 열었던 탭(특히 성운 하이로우)이 남아 다음 일반 진입 때 바로 뜨던 버그 수정 */
   function openEarnModal(mode) {
-    if (mode === 'battle' || mode === 'adventure' || mode === 'currency' || mode === 'highlow') earnMode = mode;
+    earnMode = (mode === 'battle' || mode === 'adventure' || mode === 'currency' || mode === 'highlow') ? mode : 'battle';
     openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
   }
   function renderEarn(body) {
@@ -13121,6 +13172,13 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🐛 돈 벌기 배너 · 홈 진입 버그 수정 — 일반 돈 벌기 진입은 항상 카드 배틀 탭부터",
+      items: [
+        { title: "🐛 '돈 벌기 · 모험' 배너가 성운 하이로우로 바로 가던 버그 수정", text: "성운 하이로우를 한 번 열었다 닫은 뒤 도약 화면 위의 [돈 벌기 · 모험] 배너나 홈의 [돈 벌기] 카드를 누르면 4개 탭이 있는 일반 돈 벌기 모달이 아니라 직전에 보던 성운 하이로우가 바로 열리던 문제를 고쳤습니다. 이제 일반 돈 벌기 진입은 항상 카드 배틀 탭에서 열리고, 성운 하이로우는 홈 돈 벌기 카드의 [🎲 성운 하이로우] 칩 또는 모달의 [성운 하이로우] 탭을 직접 눌렀을 때만 열립니다." },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🎲 성운 하이로우 — 은하옥 더블 오어 낫싱 · ✨ ASTRA 시네마틱 임팩트 · ⚡ 구형 iPad 저사양 최적화",
       items: [
         { title: "🎲 성운 하이로우 — 돈 벌기 탭 · 홈에서 바로 진입", text: "은하옥을 걸고 다음 카드가 기준 카드보다 높을지(HIGH) 낮을지(LOW) 맞히는 더블 오어 낫싱 미니게임이 열렸습니다. 돈 벌기 모달의 4번째 탭 [성운 하이로우] 또는 홈 돈 벌기 카드의 [🎲 성운 하이로우] 칩으로 바로 들어갈 수 있어요. 베팅은 10 · 20 · 50 · 100 은하옥 중에서 고르고, [도전 시작]을 누르는 즉시 판돈이 차감되어 서버에 저장됩니다 — 새로고침으로 판돈을 되돌릴 수 없어요." },
@@ -15503,7 +15561,7 @@
     if (pillSt) pillSt.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
+      openEarnModal('battle');
     });
 
     $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
@@ -15578,7 +15636,8 @@
         openEarnModal(b.getAttribute('data-earn-go'));
       });
     });
-    $('#btnEarn').addEventListener('click', function () { openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn); });
+    /* ⚔️ 돈 벌기 · 모험 배너 — 항상 일반 돈 벌기 모달(카드 배틀 탭)로 (v201) */
+    $('#btnEarn').addEventListener('click', function () { openEarnModal('battle'); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
     $('#btnLogout').addEventListener('click', logout);
@@ -15614,7 +15673,7 @@
         else if (id === 'friends') { social.loaded = false; openModal('friends', ico('users') + ' 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', ico('trophy') + ' 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
-        else if (id === 'earn') openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
+        else if (id === 'earn') openEarnModal('battle');   /* v201 — 홈 돈 벌기 카드 일반 클릭은 항상 카드 배틀 탭 */
         else if (id === 'adventure') openModal('adventure', ico('map') + ' 모험 — 스토리 · 던전 · 보스 레이드', renderAdventure);
         else if (id === 'attendance') openAttendance();
         else if (id === 'leaderboard') openLeaderboard();
@@ -15923,7 +15982,7 @@
     var hst = $('#hPillStamina'); if (hst) hst.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
+      openEarnModal('battle');
     });
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
@@ -17231,8 +17290,7 @@
     battle: Battle,
     /* 💰 돈 벌기 모달 (검증용 — 탭 전환 포함) */
     openEarn: function (mode) {
-      if (mode) earnMode = mode;
-      openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁 · 하이로우', renderEarn);
+      openEarnModal(mode);
       return earnMode;
     },
     /* ✨ ASTRA 시네마틱 검증용 — 실제 카드로 연출을 띄웁니다 */
