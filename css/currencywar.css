@@ -3809,3 +3809,6 @@ html.cw-open .toasts, body.cw-open .toasts { z-index: 3700 !important; }
 }
 .cw-tiermine.var b { font-size: 12px; }
 .cw-tiermine.var { cursor: pointer; }
+/* 변칙 룰 입장 확인 오버레이 — 안내 문단을 한 덩어리로 (flex 로 <b> 마다 열이 갈라지지 않게) */
+.cw-var-confirm .cw-ov-note { display: block; }
+.cw-var-confirm .cw-ov-note .ni { display: inline-block; vertical-align: -2px; margin-right: 4px; }
