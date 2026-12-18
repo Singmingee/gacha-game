@@ -21,8 +21,8 @@
         document.body.innerHTML =
           '<div class="host-lock">' +
             '<div class="hl-card">' +
-              '<p class="hl-kicker">은하: 양일고등학교</p>' +
-              '<h1>NEBULA: YANGIL HIGH SCHOOL — 공식 서버에서만</h1>' +
+              '<p class="hl-kicker">아스트라: 별빛의 기록</p>' +
+              '<h1>ASTRA: STARLIGHT — 공식 서버에서만</h1>' +
               '<p>이 게임은 <b>공식 서버(singmingee.github.io/gacha-game)</b> 에서만 이용할 수 있습니다.</p>' +
               '<p class="hl-sub">다른 주소로 복제된 페이지에서는 계정·카드·뽑기 기록이 열리지 않아요.</p>' +
               '<a class="hl-go" href="https://singmingee.github.io/gacha-game/" rel="noopener">공식 서버로 이동 →</a>' +
@@ -13188,7 +13188,7 @@
         { title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 SSS+(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
         { title: "🎵 뽑기 중에는 뽑기 BGM만 — 홈 BGM 완전 분리", text: "홈에서 도약(뽑기)으로 들어가거나 뽑기 소환·시네마틱을 시작하면 홈(타이틀) BGM이 즉시 정지하고 도약 BGM·소환 사운드만 재생됩니다. 다시 홈으로 돌아오면 홈 BGM이 자연스럽게 이어집니다." },
         { title: "✨ SSS+ 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. S → S → S → + 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
-        { title: "🏷️ 타이틀 위계 교체 — NEBULA: YANGIL HIGH SCHOOL", text: "타이틀 화면 · 로그인 게이트 · 상단 바 로고에서 큰 메인 타이틀이 NEBULA: YANGIL HIGH SCHOOL, 아래 작은 한글 부제가 은하: 양일고등학교로 바뀌었습니다." },
+        { title: "🏷️ 타이틀 위계 교체 — ASTRA: STARLIGHT", text: "타이틀 화면 · 로그인 게이트 · 상단 바 로고에서 큰 메인 타이틀이 ASTRA: STARLIGHT, 아래 작은 한글 부제가 아스트라: 별빛의 기록으로 바뀌었습니다." },
         { title: "🔊 v187 개선도 함께 — 뽑기 소리·스토리 다음 스테이지·심연 잠금", text: "뽑기 연속 스킵 시 소리가 겹치거나 찌그러지지 않도록 마스터 리미터와 채널 정리를 넣었고, 스토리 승리 팝업에 [다음 스테이지로] 버튼, 랜덤 상자 SSS+ 시네마틱, 성운의 심연 재도전 잠금이 추가되었습니다." }
       ]
     },
@@ -13268,7 +13268,7 @@
       title: '✨ 타이틀 · 홈 화면 새 단장 — 화려해진 시작 화면 · 여백 없는 홈 메뉴 · 선명한 UI',
       items: [
         { title: '🌌 타이틀 화면 — 더 화려해진 성운과 궤도', text: '시작 화면에 보라 · 청록 · 금빛 빛줄기가 층층이 흘러요. 아스트롤라베 궤도 링을 이중으로 키우고 그 위를 빛의 구체가 돌며, 밝은 별에는 4각 십자 반짝임이 켜지고 유성은 꼬리를 더 길게 끌고 지나갑니다.' },
-        { title: '🃏 픽업 카드 · 로고 · 시작 버튼 연출', text: '지금 픽업 카드가 부드럽게 떠오르며 홀로그램 빛이 카드 위를 지나가요. 카드 뒤에는 은은한 오라가 번지고, 은하: 양일고등학교 로고에는 네온 헤일로와 광택이 흐르며, [클릭하여 게임 시작] 버튼에는 쉬머 빛이 지나갑니다. 휴대폰 · 아이패드에서는 움직임을 줄여 부드럽게 유지합니다.' },
+        { title: '🃏 픽업 카드 · 로고 · 시작 버튼 연출', text: '지금 픽업 카드가 부드럽게 떠오르며 홀로그램 빛이 카드 위를 지나가요. 카드 뒤에는 은은한 오라가 번지고, 아스트라: 별빛의 기록 로고에는 네온 헤일로와 광택이 흐르며, [클릭하여 게임 시작] 버튼에는 쉬머 빛이 지나갑니다. 휴대폰 · 아이패드에서는 움직임을 줄여 부드럽게 유지합니다.' },
         { title: '🏠 홈 메뉴 카드가 내용 높이에 딱 맞게', text: '옆 카드 높이에 맞춰 늘어나거나 아래에 비어 있던 공간을 없앴어요. 이제 카드는 내용만큼만 차지하고, 남는 자리는 다음 카드가 바로 이어 받습니다.' },
         { title: '🧩 커뮤니티는 한 줄 전체로', text: '업적 · 친구·대결 · 버그 제보 · 리더보드 · 자랑 피드 · 내 프로필 칩이 한 줄에 펼쳐지고, 마지막 줄에 큰 빈 칸이 남지 않습니다.' },
         { title: '🎨 버튼 · 카드 · 창 표면 통일', text: '상단 재화 바 · 홈 메뉴 · 버튼 · 목록 카드 · 팝업 창의 테두리와 색을 하나로 맞추고, 어둡고 탁했던 색감을 차분한 우주색으로 정돈했어요.' },
@@ -15918,7 +15918,7 @@
     if (shareBtn) shareBtn.addEventListener('click', function () {
       var url = gameShareUrl();
       if (navigator.share) {
-        navigator.share({ title: 'NEBULA: YANGIL HIGH SCHOOL · 은하: 양일고등학교', text: 'NEBULA: YANGIL HIGH SCHOOL (은하: 양일고등학교) 카드 뽑기 게임 — 같이 해요! ✦', url: url })
+        navigator.share({ title: 'ASTRA: STARLIGHT · 아스트라: 별빛의 기록', text: 'ASTRA: STARLIGHT (아스트라: 별빛의 기록) 카드 뽑기 게임 — 같이 해요! ✦', url: url })
           .catch(function () { copyGameUrl(); });
       } else {
         copyGameUrl();
@@ -17672,17 +17672,21 @@
     host.hidden = false;
     host.classList.remove('is-duo');
     host.classList.add('is-emblem');
-    /* v194 — 카드 박스 없이 성운 위에 떠 있는 투명 아스트롤라베 엠블럼 + 얇은 한 줄 칩
-       (상단 키커와 중복되는 YANGIL STARLIGHT ARCHIVE 문구는 넣지 않습니다) */
+    /* v195 — 웅장한 다중 성좌 아스트롤라베(210~260px) : 역회전 궤도 링 · 성광 · 행성/별 입자 · 4각 별 파편 */
     host.innerHTML =
-      '<div class="ts-emblem" aria-label="성운 아스트롤라베">' +
+      '<div class="ts-emblem" aria-label="아스트라 성좌 아스트롤라베">' +
         '<span class="ts-em-orb" aria-hidden="true">' +
+          '<span class="ts-em-rays"></span>' +
           '<span class="ts-em-ticks"></span>' +
+          '<span class="ts-em-ticks b"></span>' +
           '<span class="ts-em-ring a"></span>' +
           '<span class="ts-em-ring b"></span>' +
-          '<span class="ts-em-spin a"><i></i></span>' +
-          '<span class="ts-em-spin b"><i></i></span>' +
-          '<span class="ts-em-core">' + ico('warp') + '</span>' +
+          '<span class="ts-em-ring c"></span>' +
+          '<span class="ts-em-orbit a"><i class="ts-em-planet"></i><i class="ts-em-star"></i></span>' +
+          '<span class="ts-em-orbit b"><i class="ts-em-planet"></i><i class="ts-em-star"></i></span>' +
+          '<span class="ts-em-orbit c"><i class="ts-em-planet"></i><i class="ts-em-star"></i></span>' +
+          '<span class="ts-em-sparkles"><i></i><i></i><i></i><i></i><i></i><i></i></span>' +
+          '<span class="ts-em-core"><i class="ts-em-core-halo"></i>' + ico('warp') + '</span>' +
         '</span>' +
         '<span class="ts-em-chip">성운 아레나 · 도약 · 모험</span>' +
       '</div>';

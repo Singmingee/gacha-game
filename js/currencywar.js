@@ -597,7 +597,7 @@
     var seed = (opts.seed != null && isFinite(Number(opts.seed))) ? (Math.floor(Number(opts.seed)) >>> 0) : Math.floor(Math.random() * 1e9);
     var r = {
       v: 1, seed: seed, startedAt: Date.now(),
-      dim: 1, idx: 1, hp: HP_MAX, gold: tut ? 14 : 10, level: 3, xp: 0,
+      dim: 1, idx: 1, hp: HP_MAX, gold: tut ? 14 : 10, level: 1, xp: 0,
       wins: 0, losses: 0, streak: 0, lossStreak: 0, bestStreak: 0,
       nodesCleared: 0, dimsCleared: 0, creditsEarned: 0,
       units: [], grantUnits: [], basics: {}, relics: {}, benchUnlockAt: 0,
@@ -734,7 +734,9 @@
   }
   function cardName(id) { var c = CARD(id); return c ? c.name : '알 수 없는 카드'; }
   function zoneUsed(r, zone) { return r.units.filter(function (u) { return u.zone === zone; }).length; }
-  function deployLimit(r) { return clamp(r.level, 1, LEVEL_MAX); }
+  /* 🪖 v195 — 최대 출전 인원 = 레벨 + 2 (Lv.1 3명 → Lv.2 4명 → … → Lv.10 12명) */
+  var DEPLOY_BASE = 2, DEPLOY_CAP = 12;
+  function deployLimit(r) { return clamp((r && r.level ? Math.floor(r.level) : 1) + DEPLOY_BASE, 1 + DEPLOY_BASE, DEPLOY_CAP); }
   function deployedCount(r) { return r.units.filter(function (u) { return u.zone === 'board'; }).length; }
   function zoneCap(zone) { return zone === 'bench' ? BENCH_MAX : BOARD_MAX; }
   function canPlace(r, unit) {
@@ -767,7 +769,7 @@
     while (r.level < LEVEL_MAX && r.xp >= xpNeed(r.level)) {
       r.xp -= xpNeed(r.level);
       r.level += 1;
-      addLog(r, '레벨 업! Lv.' + r.level + ' — 출전 한도 ' + r.level + '명');
+      addLog(r, '레벨 업! Lv.' + r.level + ' — 출전 한도 ' + deployLimit(r) + '명');
       sfx('win');
       cwSfx('levelup');
     }
@@ -1698,7 +1700,7 @@
     }
   }
   /** 하단 액션 바 */
-  /** 하단 일체형 독 — 좌: Lv · EXP · 레벨업 / 중앙: 대기석 / 우: 연승 · 골드 · 상점 */
+  /** 하단 일체형 독 — 좌: Lv · EXP · 레벨업 / 중앙: 대기석 / 우: 연승 · 골드 · 상점 · 출전 */
   function actionBarHtml() {
     var isMax = run.level >= LEVEL_MAX;
     var need = xpNeed(run.level);
@@ -1706,9 +1708,10 @@
     var xpLeft = isMax ? 0 : Math.max(0, need - xpNow);
     var xpTxt = isMax ? 'EXP MAX' : ('EXP ' + xpNow + '/' + need + ' · ' + xpLeft + ' 남음');
     var xpPct = isMax ? 100 : Math.round(xpNow / Math.max(1, need) * 100);
-    var st = run.streak || run.lossStreak || 0;
+    /* 🔥 v195 — 연승/연패 배지에 라벨 명기 (1연승 · 연승 0 · 1연패) */
+    var streakTxt = run.lossStreak ? (run.lossStreak + '연패') : (run.streak ? (run.streak + '연승') : '연승 0');
     return '<div class="cw-dk-lv">' +
-        '<span class="cw-hi lv" title="레벨 = 최대 출전 인원 · 경험치는 레벨업 버튼으로 삽니다">' +
+        '<span class="cw-hi lv" title="레벨 + 2 = 최대 출전 인원(3~12명) · 경험치는 레벨업 버튼으로 삽니다">' +
           '<b class="cwlv">Lv.' + run.level + '</b>' +
           '<span class="cw-xpwrap"><span class="cw-xpbar mini"><i style="width:' + xpPct + '%"></i></span><em class="cwxp">' + xpTxt + '</em></span>' +
         '</span>' +
@@ -1718,10 +1721,11 @@
       benchHtml() +
       '<div class="cw-dk-rt">' +
         '<span class="cw-hi streak' + (run.streak ? ' on' : (run.lossStreak ? ' cold' : '')) + '" title="연승·연패 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3 골드">' +
-          ico(run.lossStreak ? 'snow' : 'fire') + '<b>' + st + '</b></span>' +
+          ico(run.lossStreak ? 'snow' : 'fire') + '<b>' + streakTxt + '</b></span>' +
         '<span class="cw-hi gold" title="보유 골드 · 다음 라운드 이자 (10골드당 +1, 최대 +' + (run.mods.interestCap || 5) + ')">' +
           ico('coin') + '<b>' + fmt(run.gold) + '</b><i>G</i><em>이자 +' + interestOf(run) + '</em></span>' +
         '<button class="cw-ab shop" type="button" data-cw="shopOpen" title="상점 — 카드 5장 · 리롤 · 잠금">' + ico('shop') + '<b>상점</b></button>' +
+        ctaHtml() +
       '</div>';
   }
   function shopHtml() { return actionBarHtml(); }
@@ -1756,10 +1760,11 @@
           '<i>' + ico('users') + '</i><b>' + dep + '</b><em>/' + lim + '</em></span>' +
         '<span class="cw-arena-cap">전술 보드</span>' +
       '</div>' +
-      '<div class="cw-arena-body">' + boardGridHtml() + ctaHtml() + '</div>' +
+      '<div class="cw-arena-body">' + boardGridHtml() + '</div>' +
       logHtml() +
     '</div>';
   }
+  /** v195 — [출전] CTA는 하단 독 오른쪽([상점] 옆)으로 이동 (보드 우측 레일 제거) */
   function ctaHtml() {
     var kind = nodeTypeAt(run.dim, run.idx);
     var m = NODE_META[kind] || NODE_META.combat;
@@ -1871,7 +1876,9 @@
       if (act === 'shopOpen') { openShop(); return; }
       if (act === 'synOpen') { openSyn(btn.getAttribute('data-syn')); return; }
       if (act === 'grantTake') { takeGrant(); return; }
-    if (act === 'node') { enterNode(); return; }
+      if (act === 'node') { enterNode(); return; }
+      if (act === 'underCapCancel') { underCapCancel(); return; }
+      if (act === 'underCapGo') { underCapGo(); return; }
       if (act === 'guide') { openGuide(guideTab); return; }
       if (act === 'guide-syn') { openGuide('syn'); return; }
       if (act === 'guide-gear') { openGuide('gear'); return; }
@@ -2024,7 +2031,7 @@
     if (!u) return;
     if (u.zone === 'bench') {
       if (deployedCount(run) >= deployLimit(run)) {
-        toast('출전 한도 Lv.' + deployLimit(run) + ' — [레벨업]으로 레벨을 올려 주세요', 'warn');
+        toast('출전 한도 ' + deployLimit(run) + '명 (Lv.' + run.level + ' + 2) — [레벨업]으로 레벨을 올려 주세요', 'warn');
         return;
       }
       var slot = -1;
@@ -2258,7 +2265,7 @@
     } else {
       var slot = clamp(Number(ref) || 0, 0, BOARD_MAX - 1);
       if (u.zone !== 'board' && deployedCount(run) >= deployLimit(run)) {
-        toast('출전 한도 Lv.' + deployLimit(run) + ' — [레벨업]으로 레벨을 올리면 더 많이 나갈 수 있어요', 'warn');
+        toast('출전 한도 ' + deployLimit(run) + '명 (Lv.' + run.level + ' + 2) — [레벨업]으로 레벨을 올리면 더 많이 나갈 수 있어요', 'warn');
         return false;
       }
       var occ = slotUnit(slot);
@@ -2406,6 +2413,7 @@
   }
   function closeOverlay() {
     pendingEquipRelic = null;
+    pendingUnderCap = null;
     overlay = $('#cwOverlay') || overlay;
     if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
     /* 전투 중이 아니면 아레나 레이어도 정리 */
@@ -2433,7 +2441,7 @@
           '<ul class="cw-how-list">' +
             '<li>' + ico('coin') + ' 이자 — <b>10골드당 +1</b>, 최대 <b>+5</b> (50골드를 남기면 매 라운드 +5)</li>' +
             '<li>' + ico('fire') + ' 연승 / ' + ico('snow') + ' 연패 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3</li>' +
-            '<li>' + ico('growth') + ' 경험치 구매(4골드) → <b>레벨 = 전장에 올릴 수 있는 인원</b></li>' +
+            '<li>' + ico('growth') + ' 경험치 구매(4골드) → <b>최대 출전 인원 = 레벨 + 2명</b> (Lv.1 3명 → Lv.10 12명)</li>' +
             '<li>' + ico('coin') + ' 판매 — 상점의 <b>판매</b> 버튼을 켜고 유닛을 누르면 즉시 골드 회수</li>' +
           '</ul></section>' +
         '<section class="cw-how-sec"><h4>' + ico('users') + ' 3. 배치 · 3장 합체</h4>' +
@@ -2818,12 +2826,48 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  전투
    * ==================================================================== */
-  function startBattle(kind, extra) {
+  /** ⚔️ v195 — 최대 출전 인원(Lv + 2) 미만인데 출전할 때 확인 모달
+   *   · 튜토리얼 진행 중이거나 run.skipUnderCapWarn === true 면 묻지 않고 바로 출전
+   *   · [그대로 출전] + '이번 게임에서 보지 않기' 체크 → 이번 판 동안 유지 (새 게임에서 초기화) */
+  var pendingUnderCap = null;
+  function underCapGuard(kind, extra) {
+    if (!run || run.tutorial || run.skipUnderCapWarn) return false;
+    var dep = deployedCount(run), cap = deployLimit(run);
+    if (dep < 1 || dep >= cap) return false;
+    pendingUnderCap = { kind: kind, extra: extra || {} };
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('sword') + ' 최대 인원수가 아닌데 전투에 출전할까요?</h3>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-undercap">' +
+        '<p class="cw-ucc-sub">' + ico('users') + ' 현재 <b>' + dep + ' / ' + cap + '</b>명 배치됨 · 빈 자리에 유닛을 더 올릴 수 있습니다</p>' +
+        '<span class="cw-ucc-bar" aria-hidden="true"><i style="width:' + Math.round(dep / Math.max(1, cap) * 100) + '%"></i></span>' +
+        '<label class="cw-ucc-check"><input type="checkbox" id="cwUnderCapSkip" /><span>이번 게임에서 보지 않기</span></label>' +
+        '<div class="cw-ucc-acts">' +
+          '<button type="button" class="cw-btn" data-cw="underCapCancel">' + ico('users') + ' 더 배치하기</button>' +
+          '<button type="button" class="cw-go sm" data-cw="underCapGo">' + ico('sword') + ' 그대로 출전</button>' +
+        '</div>' +
+      '</div>', 'undercap');
+    return true;
+  }
+  function underCapCancel() {
+    pendingUnderCap = null;
+    closeOverlay();
+  }
+  function underCapGo() {
+    var p = pendingUnderCap;
+    pendingUnderCap = null;
+    var skipEl = document.getElementById('cwUnderCapSkip');
+    if (run && skipEl && skipEl.checked) { run.skipUnderCapWarn = true; saveRun(); }
+    closeOverlay();
+    if (p) startBattle(p.kind, p.extra, true);
+  }
+  function startBattle(kind, extra, skipGuard) {
     extra = extra || {};
     if (!run.units.some(function (u) { return u.zone === 'board' || u.zone === 'front' || u.zone === 'back'; })) {
       toast('전장에 유닛을 먼저 배치해 주세요 — 대기석 유닛을 눌러 보드 칸에 놓으면 됩니다', 'warn');
       return;
     }
+    if (!skipGuard && underCapGuard(kind, extra)) return;
     var sim = simulateBattle(run, kind, { scale: extra.diff ? (extra.diff - 1) * 0.12 : 0, salt: extra.diff || 0 });
     cwSfx('round');
     battle = {
@@ -2910,13 +2954,14 @@
           '<span class="cw-bt-node">' + ico(NODE_META[battle.kind] ? NODE_META[battle.kind].ico : 'sword') + ' ' + run.dim + '-' + run.idx + ' ' + kindName + (battle.diff ? ' · 난이도 ' + battle.diff : '') + '</span>' +
           '<span class="cw-bt-turn">라운드 <b id="cwTurn">0</b> / ' + sim.limit + '</span>' +
           '<span class="cw-bt-hp">' + ico('heart') + ' 파티 HP <b id="cwParty">' + Math.round(run.hp) + '</b></span>' +
-          '<span class="cw-bt-order" id="cwBtOrder" aria-label="턴 순서"><em class="cw-bt-ordlbl">턴 순서</em></span>' +
           '<span class="cw-bt-btns">' +
             '<button type="button" class="cw-btn sm spd' + (battle.fast ? '' : ' on') + '" data-cw="battleSpd" data-spd="1">1×</button>' +
             '<button type="button" class="cw-btn sm spd' + (battle.fast ? ' on' : '') + '" data-cw="battleSpd" data-spd="2">2×</button>' +
             '<button type="button" class="cw-btn sm" data-cw="battleSkip">' + ico('next') + ' 결과 보기</button>' +
           '</span>' +
         '</div>' +
+        /* 🖼️ v195 — 좌측 세로 이미지 턴 순서 바 (모바일은 상단 아래 가로 스트립) */
+        '<div class="cw-bt-orderbar" id="cwBtOrder" aria-label="턴 순서"></div>' +
         '<div class="cw-bt-arena" id="cwBtArena">' +
           '<div class="cw-bt-side foe">' +
             '<h4>' + ico('ogre') + ' 적 진영 <em>' + foeN + '</em><i class="cw-bt-line" aria-hidden="true"></i></h4>' +
@@ -2933,7 +2978,8 @@
         '</div>' +
         '<div class="cw-bt-foot"><span id="cwBtMsg">자동 전투 — 마나가 100이 되면 스킬이 자동으로 발동합니다</span></div>' +
       '</div>';
-    /* 첫 중계 문구 */
+    /* 첫 중계 문구 · 좌측 턴 순서 바 첫 채우기 */
+    btSetTurn(null, false, null);
     T(function () { if (battle && battle.running) btSay('⚔️ <b>' + esc(kindName) + '</b> 시작 — ' + foeN + ' vs ' + allyN); }, 40);
   }
   function hpBarCls(pct) { return pct > 55 ? '' : (pct > 25 ? ' mid' : ' low'); }
@@ -2980,27 +3026,56 @@
     cardEl.classList.add('is-prep');
     setTimeout(function () { if (cardEl.classList) cardEl.classList.remove('is-prep'); }, ms || 180);
   }
-  /* 상단 턴 순서 칩 + 현재 행동 카드 하이라이트 */
+  /* ⏱ v195 — 좌측 세로 이미지 턴 순서 바 + 현재 행동 카드 하이라이트
+     · 썸네일 이미지 + 아군(파랑/청록) · 적(빨강/로즈) 테두리
+     · 첫 번째(지금 행동)는 크게 + NOW 배지·밝은 골드 테두리, 다음 5~6명은 아래로 나열
+     · 모바일(≤900px)은 상단 아래 가로 스트립으로 반응형 배치 */
+  function btOrderArtHtml(m) {
+    var c = m && m.cardId ? CARD(m.cardId) : null;
+    var img = c ? artOf(c) : '';
+    if (!img) return '<span class="ph">' + esc(String((m && m.name) || '?').slice(0, 1)) + '</span>';
+    return '<img src="' + esc(img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'" />';
+  }
   function btSetTurn(activeMeta, isSkill, activeUid) {
     $$('.cw-bt-card.is-turn').forEach(function (c) { c.classList.remove('is-turn'); });
     if (activeUid) { var ael = btEl(activeUid); if (ael) ael.classList.add('is-turn'); }
     var host = $('#cwBtOrder');
     if (!host || !battle) return;
-    var html = '<em class="cw-bt-ordlbl">턴 순서</em>';
-    if (activeMeta) {
-      html += '<span class="cw-bt-chip now ' + (activeMeta.side === 'foe' ? 'foe' : 'ally') + '">' +
-                (isSkill ? '✦ ' : '▶ ') + esc(activeMeta.name) + '</span>';
-    }
-    var evs = battle.sim.events, last = activeUid || '', shown = 0;
-    for (var i = battle.pos; i < evs.length && shown < 6; i++) {
+    var evs = battle.sim.events || [];
+    var up = [], more = 0;
+    var last = activeUid || '';
+    for (var i = battle.pos; i < evs.length; i++) {
       var e = evs[i];
       if (!(e.t === 'hit' || e.t === 'heal' || e.t === 'cast' || e.t === 'buff')) continue;
+      if (!e.su || e.su === last) continue;
       var m = btMeta(e.su);
-      if (!m || m.uid === last) continue;
-      last = m.uid;
-      html += '<span class="cw-bt-chip ' + (m.side === 'foe' ? 'foe' : 'ally') + '">' + esc(m.name) + '</span>';
-      shown++;
+      if (!m) continue;
+      last = e.su;
+      if (up.length < 7) up.push({ m: m, skill: (e.t === 'cast' || !!e.skill) });
+      else more++;
     }
+    var rows = [];
+    if (activeMeta && activeUid) {
+      rows.push({ m: activeMeta, now: true, skill: !!isSkill });
+      up.slice(0, 6).forEach(function (r) { rows.push({ m: r.m, now: false, skill: r.skill }); });
+    } else if (up.length) {
+      /* 라운드 전환 직후 — 다음에 행동할 유닛을 NOW 로 미리 강조 */
+      rows.push({ m: up[0].m, now: true, skill: up[0].skill });
+      up.slice(1, 7).forEach(function (r) { rows.push({ m: r.m, now: false, skill: r.skill }); });
+    }
+    var html = '<span class="cw-ob-tag">' + ico('next') + ' NOW</span><div class="cw-ob-col">';
+    for (var ri = 0; ri < rows.length; ri++) {
+      var r = rows[ri], mm = r.m;
+      var side = mm.side === 'foe' ? 'foe' : 'ally';
+      var nm = mm.name || '?';
+      html += '<span class="cw-oc ' + side + (r.now ? ' now' : '') + (r.skill ? ' sk' : '') + '" data-uid="' + esc(mm.uid || '') + '" title="' + esc(nm) + (side === 'foe' ? ' (적)' : ' (아군)') + '">' +
+        '<span class="cw-oc-art">' + btOrderArtHtml(mm) + '</span>' +
+        (r.now ? '<i class="cw-oc-now">' + (r.skill ? '✦' : '▶') + ' NOW</i>' : '<i class="cw-oc-num">' + (ri + 1) + '</i>') +
+      '</span>';
+      if (r.now) html += '<span class="cw-ob-nowname ' + side + '">' + esc(nm) + '</span>';
+    }
+    if (more > 0) html += '<span class="cw-oc more" title="다음 턴 더 있음">+' + more + '</span>';
+    html += '</div>';
     host.innerHTML = html;
   }
   /* ③ 참격 + 원형 충격파 링 */
@@ -3472,12 +3547,12 @@
     { pos: 'top', key: 'place', title: '③ 전술 보드에 배치 + 유대', focus: '.cw-board',
       text: '전장은 <b>3줄 × 6칸 하나의 보드</b>입니다 — <b>1열·2열·3열</b> 어디에나 자유롭게 놓을 수 있어요. 유닛을 누르고 칸을 누르면 이동! <b>1열</b>에 단단한 유닛을 세우면 적의 공격을 먼저 받아 주고, <b>2·3열</b>의 딜러·서포터가 안전하게 스킬을 씁니다. 같은 <b>성흔</b>이나 <b>속성</b> 2명을 올리면 왼쪽에 <b>유대</b>가 켜집니다.' },
     { pos: 'top', key: 'econ', title: '④ 이자 · 연승/연패 · 레벨업', focus: '[data-cw="xp"]',
-      text: '골드를 <b>10개</b> 남길 때마다 매 라운드 <b>이자 +1</b>(최대 +5)을 받습니다. 이기거나 계속 지면 <b>연승/연패 보너스</b>도 붙어요. 아래 <b>경험치 +4</b> 버튼을 눌러 <b>레벨</b>을 올려 보세요 — 레벨이 곧 전장에 올릴 수 있는 인원입니다.' },
+      text: '골드를 <b>10개</b> 남길 때마다 매 라운드 <b>이자 +1</b>(최대 +5)을 받습니다. 이기거나 계속 지면 <b>연승/연패 보너스</b>도 붙어요. 아래 <b>경험치 +4</b> 버튼을 눌러 <b>레벨</b>을 올려 보세요 — 최대 출전 인원은 <b>레벨 + 2명</b>입니다 (Lv.1 3명 → Lv.10 12명).' },
     { pos: 'bc', key: 'strat', title: '⑤ 유대 & 공략 가이드', focus: '[data-cw="guide"]',
       text: '상단 <b>시너지·공략</b>을 열어 추천 공략에 <b>[공략 적용]</b>을 눌러 보세요. 그러면 상점의 필요한 카드가 <b>추천</b>으로 반짝이고, 무엇을 사고 어떤 유물을 만들지 위쪽 체크리스트에 표시됩니다. 궁금하면 <b>' + ico('bulb') + ' 하는 법</b>을 언제든 열 수 있어요.' },
     { pos: 'bc', key: 'gear', title: '⑥ 장비 조합 · 장착', focus: '[data-cw="gear"]',
       text: '<b>장비</b> 창에서 <b>기본 장비 2개</b>를 합쳐 고급 유물을 만들고, [장착]을 누른 뒤 캐릭터를 선택하세요. 유닛당 2개까지 장착되고, 공략에 맞는 조합에는 <b>추천</b> 배지가 붙습니다.' },
-    { pos: 'bc', key: 'battle', title: '⑦ 증강체 · 전투 시작', focus: '[data-cw="node"]',
+    { pos: 'top', key: 'battle', title: '⑦ 증강체 · 전투 시작', focus: '[data-cw="node"]',
       text: '준비 끝! <b>2-1 · 3-1</b>에서는 <b>증강체</b>(실버·골드·프리즘) 3장 중 하나를 골라 판의 규칙을 바꿉니다. 이제 아래 <b>전투 시작</b>을 눌러 첫 크립 라운드에 도전하세요. 전투 중에는 <b>마나가 100</b>이 되면 스킬이 자동으로 터집니다.' }
   ];
   var tutStepAt = Date.now();
@@ -4236,8 +4311,9 @@
     root.className = 'cw is-full';
     root.id = 'cwRoot';
     panel.innerHTML = '';
-    /* 🖥 전체화면 — 모달 박스에 갇히지 않고 화면을 꽉 채웁니다 */
+    /* 🖥 v195 — 진짜 전체화면 고정 레이어 + 배경 홈 스크롤 완전 잠금 */
     (document.body || panel).appendChild(root);
+    try { document.documentElement.classList.add('cw-open'); if (document.body) document.body.classList.add('cw-open'); } catch (e) {}
     var modal = root.closest ? root.closest('.modal') : null;
     if (modal) modal.classList.add('is-battle');
     reloadRun();
@@ -4273,6 +4349,8 @@
       if (root.parentNode) root.parentNode.removeChild(root);
     }
     root = null; overlay = null; tutEl = null; panelEl = null;
+    /* 🔓 v195 — 화폐전쟁을 나가면 배경 홈 스크롤 잠금 해제 */
+    try { document.documentElement.classList.remove('cw-open'); if (document.body) document.body.classList.remove('cw-open'); } catch (e) {}
     if (typeof document !== 'undefined' && document.body) document.body.classList.remove('cw-tut-body');
   }
   /** 🚪 중간 나가기 — 저장하고 나갈지 / 포기하고 결산할지 */
@@ -4448,6 +4526,10 @@
         return list.length;
       },
       setLevel: function (lv) { if (!run) return 0; run.level = clamp(Math.floor(Number(lv) || 1), 1, LEVEL_MAX); run.xp = 0; saveRun(); if (root) render(); return run.level; },
+      skipUnderCap: function (v) { if (run) { run.skipUnderCapWarn = (v !== false); saveRun(); } return run ? !!run.skipUnderCapWarn : false; },
+      setStreak: function (w, l) { if (!run) return 0; run.streak = Math.max(0, Math.floor(Number(w) || 0)); run.lossStreak = Math.max(0, Math.floor(Number(l) || 0)); saveRun(); if (root) render(); return 1; },
+      deployLimit: function () { return run ? deployLimit(run) : 0; },
+      deployedCount: function () { return run ? deployedCount(run) : 0; },
       setGold: function (n) { if (!run) return 0; run.gold = Math.max(0, Math.floor(Number(n) || 0)); saveRun(); if (root) render(); return run.gold; },
       room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)) }; },
       enemies: function () { return run ? simulateBattle(run, nodeTypeAt(run.dim, run.idx), {}) : null; },

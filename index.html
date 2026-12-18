@@ -7,35 +7,35 @@
 <meta name="referrer" content="strict-origin-when-cross-origin" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#070914" />
-<title>NEBULA: YANGIL HIGH SCHOOL · 은하: 양일고등학교</title>
+<title>ASTRA: STARLIGHT · 아스트라: 별빛의 기록</title>
 <meta name="description" content="서브컬쳐 스타일 뽑기 확률 게임 — 74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50% 픽뚫 · 친구 자랑 피드" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=194" />
-<link rel="stylesheet" href="css/icons.css?v=194" />
-<link rel="stylesheet" href="css/adventure.css?v=194" />
-<link rel="stylesheet" href="css/admin.css?v=194" />
-<link rel="stylesheet" href="css/battle2.css?v=194" />
-<link rel="stylesheet" href="css/battlefield.css?v=194" />
-<link rel="stylesheet" href="css/standalone.css?v=194" />
-<link rel="stylesheet" href="css/home.css?v=194" />
-  <link rel="stylesheet" href="css/special.css?v=194" />
-<link rel="stylesheet" href="css/mobile.css?v=194" />
-<link rel="stylesheet" href="css/newcontent.css?v=194" />
-<link rel="stylesheet" href="css/polish.css?v=194" />
-<link rel="stylesheet" href="css/pv.css?v=194" />
-<link rel="stylesheet" href="css/grow.css?v=194" />
-<link rel="stylesheet" href="css/xmas.css?v=194" />
-<link rel="stylesheet" href="css/currencywar.css?v=194" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=194" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=194" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=194" />
-<link rel="manifest" href="manifest.webmanifest?v=194" />
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Cinzel:wght@700;800&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css?v=195" />
+<link rel="stylesheet" href="css/icons.css?v=195" />
+<link rel="stylesheet" href="css/adventure.css?v=195" />
+<link rel="stylesheet" href="css/admin.css?v=195" />
+<link rel="stylesheet" href="css/battle2.css?v=195" />
+<link rel="stylesheet" href="css/battlefield.css?v=195" />
+<link rel="stylesheet" href="css/standalone.css?v=195" />
+<link rel="stylesheet" href="css/home.css?v=195" />
+  <link rel="stylesheet" href="css/special.css?v=195" />
+<link rel="stylesheet" href="css/mobile.css?v=195" />
+<link rel="stylesheet" href="css/newcontent.css?v=195" />
+<link rel="stylesheet" href="css/polish.css?v=195" />
+<link rel="stylesheet" href="css/pv.css?v=195" />
+<link rel="stylesheet" href="css/grow.css?v=195" />
+<link rel="stylesheet" href="css/xmas.css?v=195" />
+<link rel="stylesheet" href="css/currencywar.css?v=195" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=195" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=195" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=195" />
+<link rel="manifest" href="manifest.webmanifest?v=195" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<meta name="apple-mobile-web-app-title" content="NEBULA: YANGIL HIGH SCHOOL" />
+<meta name="apple-mobile-web-app-title" content="ASTRA: STARLIGHT" />
 <script>
   /* 📱 iOS/iPadOS 「홈 화면에 추가」(standalone) 감지 — 상태바·다이내믹 아일랜드에 상단 버튼이 가리지 않도록
      html.is-standalone 클래스를 즉시 붙입니다 (첫 페인트 전에 실행). */
@@ -86,18 +86,22 @@
 </div>
 
 <!-- ============================ ✨ 타이틀 화면 (메인) ============================ -->
-<div class="title-screen" id="titleScreen" hidden aria-label="NEBULA: YANGIL HIGH SCHOOL — 클릭하여 게임 시작">
+<div class="title-screen" id="titleScreen" hidden aria-label="ASTRA: STARLIGHT — 클릭하여 게임 시작">
   <canvas class="ts-canvas" id="tsCanvas" aria-hidden="true"></canvas>
   <div class="ts-nebula" aria-hidden="true"></div>
   <div class="ts-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="ts-inner">
-    <p class="ts-kicker"><span class="tsk-star" aria-hidden="true">✦</span> YANGIL STARLIGHT ARCHIVE <span class="tsk-star" aria-hidden="true">✦</span></p>
-    <h1 class="ts-logo">NEBULA: YANGIL HIGH SCHOOL</h1>
-    <p class="ts-logo-kr">은하: 양일고등학교</p>
-    <p class="ts-sub" id="tsSub">성운 너머, 나의 첫 뽑기</p>
+    <div class="ts-head">
+      <p class="ts-kicker"><span class="tsk-star" aria-hidden="true">✦</span> ASTRA STARLIGHT ARCHIVE <span class="tsk-star" aria-hidden="true">✦</span></p>
+      <h1 class="ts-logo">ASTRA: STARLIGHT</h1>
+      <p class="ts-logo-kr">아스트라: 별빛의 기록</p>
+      <p class="ts-sub" id="tsSub">성운 너머, 나의 첫 뽑기</p>
+    </div>
     <div class="ts-banner" id="tsBanner"></div>
-    <button class="ts-start" id="tsStart" type="button"><span aria-hidden="true"><svg class="ni ni-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z" fill="currentColor" opacity=".24"/><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z"/><path d="M18.4 14.2L19.5 16.5L21.8 17.6L19.5 18.7L18.4 21L17.3 18.7L15 17.6L17.3 16.5Z" fill="currentColor" stroke="none" opacity=".85"/></svg></span> 클릭하여 게임 시작</button>
-    <p class="ts-note" id="tsNote">화면 아무 곳이나 눌러도 시작해요</p>
+    <div class="ts-cta">
+      <button class="ts-start" id="tsStart" type="button"><span aria-hidden="true"><svg class="ni ni-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z" fill="currentColor" opacity=".24"/><path d="M10.5 3l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3L3 10.5l5.3-2.2z"/><path d="M18.4 14.2L19.5 16.5L21.8 17.6L19.5 18.7L18.4 21L17.3 18.7L15 17.6L17.3 16.5Z" fill="currentColor" stroke="none" opacity=".85"/></svg></span> 클릭하여 게임 시작</button>
+      <p class="ts-note" id="tsNote">화면 아무 곳이나 눌러도 시작해요</p>
+    </div>
   </div>
   <p class="ts-foot" id="tsFoot">실제 결제가 없는 시뮬레이션 게임 · 진행도는 계정에 자동 저장</p>
 </div>
@@ -108,8 +112,8 @@
     <div class="auth-brand">
       <span class="brand-mark">✦</span>
       <div class="brand-text">
-        <b>NEBULA: YANGIL HIGH SCHOOL</b>
-        <i>은하: 양일고등학교 · 계정 로그인</i>
+        <b>ASTRA: STARLIGHT</b>
+        <i>아스트라: 별빛의 기록 · 계정 로그인</i>
       </div>
     </div>
     <h1 class="auth-title" id="authTitle">로그인하고 뽑기 시작!</h1>
@@ -164,8 +168,8 @@
   <a class="brand" href="./" aria-label="홈">
     <span class="brand-mark">✦</span>
     <span class="brand-text">
-      <b>NEBULA: YANGIL HIGH SCHOOL</b>
-      <i>은하: 양일고등학교</i>
+      <b>ASTRA: STARLIGHT</b>
+      <i>아스트라: 별빛의 기록</i>
     </span>
   </a>
   <nav class="nav" aria-label="주 메뉴">
@@ -209,7 +213,7 @@
 <main class="home" id="homeScreen" hidden aria-label="홈 로비">
   <section class="home-hero">
     <div class="hh-text">
-      <p class="hh-kicker"><span class="pulse-dot"></span> NEBULA: YANGIL HIGH SCHOOL · 홈</p>
+      <p class="hh-kicker"><span class="pulse-dot"></span> ASTRA: STARLIGHT · 홈</p>
       <!-- 👤 내 프로필 바로가기 — 아바타(테두리) · 닉네임 · 장착 칭호 · 내 프로필 배지 -->
       <button class="home-prof-btn" id="homeProfileBtn" type="button" title="내 프로필 열기 — 아바타 · 칭호 · 테두리 설정">
         <span class="hp-av" id="homeProfAv"></span>
@@ -816,25 +820,25 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/perf.js?v=194"></script>
-<script src="js/icons.js?v=194"></script>
-<script src="data/pool.js?v=194"></script>
-<script src="data/breakthrough.js?v=194"></script>
-<script src="data/skills.js?v=194"></script>
-<script src="js/gacha.js?v=194"></script>
-  <script src="js/special.js?v=194"></script>
-<script src="js/fb.js?v=194"></script>
-<script src="js/app.js?v=194"></script>
-<script src="js/party.js?v=194"></script>
-<script src="js/roulette.js?v=194"></script>
-<script src="js/battlefx.js?v=194"></script>
-<script src="js/btteam.js?v=194"></script>
-<script src="js/pvp.js?v=194"></script>
-<script src="js/adventure.js?v=194"></script>
-<script src="js/newcontent.js?v=194"></script>
-<script src="js/currencywar.js?v=194"></script>
-<script src="js/christmas.js?v=194"></script>
-<script src="js/pv.js?v=194"></script>
-<script src="js/sound.js?v=194"></script>
+<script src="js/perf.js?v=195"></script>
+<script src="js/icons.js?v=195"></script>
+<script src="data/pool.js?v=195"></script>
+<script src="data/breakthrough.js?v=195"></script>
+<script src="data/skills.js?v=195"></script>
+<script src="js/gacha.js?v=195"></script>
+  <script src="js/special.js?v=195"></script>
+<script src="js/fb.js?v=195"></script>
+<script src="js/app.js?v=195"></script>
+<script src="js/party.js?v=195"></script>
+<script src="js/roulette.js?v=195"></script>
+<script src="js/battlefx.js?v=195"></script>
+<script src="js/btteam.js?v=195"></script>
+<script src="js/pvp.js?v=195"></script>
+<script src="js/adventure.js?v=195"></script>
+<script src="js/newcontent.js?v=195"></script>
+<script src="js/currencywar.js?v=195"></script>
+<script src="js/christmas.js?v=195"></script>
+<script src="js/pv.js?v=195"></script>
+<script src="js/sound.js?v=195"></script>
 </body>
 </html>
