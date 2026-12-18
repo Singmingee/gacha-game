@@ -158,7 +158,7 @@
       grade: 'E', img: '', mediaType: 'image', custom: true, orphan: true, stats: null
     };
   }
-  /** 전용 파트너(광추) id 인지 — 파트너는 캐릭터 파티 편성에서 제외 */
+  /** 전용 장비(광추) id 인지 — 장비는 캐릭터 파티 편성에서 제외 */
   function isSupporterId(BR, id) {
     try {
       if (BR && BR.E && BR.E.supporterById && BR.E.supporterById(id)) return true;

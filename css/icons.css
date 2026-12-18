@@ -298,7 +298,7 @@
   .sup-hero-art { max-width: 240px; }
 }
 
-/* 파트너 결과/배너 카드 — 카드 컴포넌트 그대로 사용 */
+/* 장비 결과/배너 카드 — 카드 컴포넌트 그대로 사용 */
 .card.supporter-card .card-art.supporter-art { position: relative; }
 .card.supporter-card .supporter-art .sa-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .supporter-card-tag {
@@ -369,25 +369,25 @@
   100% { transform: scale(1); opacity: 1; filter: brightness(1); }
 }
 
-/* 이전 파트너 전용 무대 클래스가 남아 있어도 공용 배너가 절대 숨지 않도록 */
+/* 이전 장비 전용 무대 클래스가 남아 있어도 공용 배너가 절대 숨지 않도록 */
 .hero-stage.is-supporter { grid-template-columns: revert; }
 .hero-stage.is-supporter .hero-left,
 .hero-stage.is-supporter .hero-actions,
 .hero-stage.is-supporter .panel-foot,
 .hero-stage.is-supporter .hero-panel { display: revert !important; }
 
-/* 파트너 배너 아트 — 메인 픽업 카드와 같은 비율/높이로 */
+/* 장비 배너 아트 — 메인 픽업 카드와 같은 비율/높이로 */
 .hero-art .sup-hero { width: min(340px, 100%); max-width: 340px; margin: 0 auto; position: relative; }
 .hero-art .sup-hero-art { width: 100%; aspect-ratio: 3 / 4; max-height: 62vh; border-radius: 18px; }
 .hero-art .sup-hero-art .sa-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-/* 파트너 배너 아트 배지 정리 — 등급 배지는 좌상단, 리본은 우상단 (겹치지 않게) */
+/* 장비 배너 아트 배지 정리 — 등급 배지는 좌상단, 리본은 우상단 (겹치지 않게) */
 .hero-art .sup-hero-art .sa-grade { top: 10px; left: 10px; z-index: 6; }
 .hero-art .sup-hero .rr-ribbon { top: 10px; right: 10px; left: auto; z-index: 6; }
 .hero-art .sup-hero-art { overflow: hidden; background: radial-gradient(80% 70% at 50% 20%, rgba(120, 90, 200, .35), transparent 62%), #0b0a18; }
 .hero-art .sup-hero-art img.sa-img { display: block; }
 
-/* 파트너 뽑기 기록 카드 색 구분 */
+/* 장비 뽑기 기록 카드 색 구분 */
 .plog-card.partner { border-color: rgba(190, 160, 255, .38); background: linear-gradient(160deg, rgba(52, 34, 92, .55), rgba(16, 14, 34, .8)); }
 .plc-bar.partner > i { background: linear-gradient(90deg, #b58cff, #7aa7ff); }
 
@@ -417,7 +417,7 @@
 .bp-row.is-milestone .bp-row-lv b { color: #ffe9a8; }
 
 /* ═════════════════════════════════════════════════════════════════
- *  파트너 결과 카드 — 사진 꽉 차게 · 배지 겹침 없음
+ *  장비 결과 카드 — 사진 꽉 차게 · 배지 겹침 없음
  * ================================================================= */
 .partner-rcard {
   position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden;
@@ -468,7 +468,7 @@
 .partner-rcard .prc-st .ni { width: 1em; height: 1em; vertical-align: -.15em; }
 .rcard .partner-rcard, .results-grid .partner-rcard { width: 100%; height: 100%; }
 
-/* ── 👑 편집 → 파트너 목록 — 썸네일·배지·토글 시인성 ───────────────── */
+/* ── 👑 편집 → 장비 목록 — 썸네일·배지·토글 시인성 ───────────────── */
 .sv-item { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 12px; align-items: start;
   padding: 12px; border-radius: 14px; border: 1px solid rgba(150, 165, 220, .22);
   background: linear-gradient(160deg, rgba(20, 24, 44, .8), rgba(12, 14, 28, .85)); }

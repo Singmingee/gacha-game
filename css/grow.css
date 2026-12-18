@@ -247,7 +247,7 @@
 .is-carddetail .cd2-actions .cd2-btn small { font-size: 11.5px; }
 .is-carddetail .cd2-note { font-size: 12px; line-height: 1.6; color: #b9c4e6; }
 
-/* 레벨업 · 파트너 · 분해 패널 공통 가독성 */
+/* 레벨업 · 장비 · 분해 패널 공통 가독성 */
 .is-carddetail .cd2-pane { gap: 12px; }
 .is-carddetail .cd2-lv-head b, .is-carddetail .cd2-sec-h b { font-size: 14px; }
 .is-carddetail .cd2-note b { color: #fff; }
@@ -367,7 +367,7 @@
 .lv-table td em { font-style: normal; font-size: 9.5px; font-weight: 900; padding: 1px 6px; border-radius: 6px; background: linear-gradient(135deg, #ffe08a, #ffb3d8); color: #2a1000; margin-left: 5px; }
 .lv-table td small { display: block; font-size: 10px; color: #93a3d0; }
 
-/* 파트너 전체 목록 */
+/* 장비 전체 목록 */
 .cd2-pt-all { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
 .cd2-pt-all-item {
   display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: center;

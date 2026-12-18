@@ -1,17 +1,17 @@
 /* =============================================================================
- *  js/special.js  ·  🌟 Special Warp & Special Partner 엔진 (★★★★★ 만 스페셜)
+ *  js/special.js  ·  🌟 Special Warp & Special Equipment 엔진 (★★★★★ 만 스페셜)
  * -----------------------------------------------------------------------------
  *  · 일반 뽑기와 완전히 분리된 전용 배너 · 전용 티켓(스페셜 티켓) · 전용 스택.
- *  · 파트너 뽑기와 같은 구조 — 최고 등급인 ★★★★★ 만 스페셜 캐릭터(또는 스페셜
- *    파트너) 풀에서 나오고, 그 아래 등급은 일반 카드 풀이 일반 뽑기와 같은 비율로
+ *  · 장비 뽑기와 같은 구조 — 최고 등급인 ★★★★★ 만 스페셜 캐릭터(또는 스페셜
+ *    장비) 풀에서 나오고, 그 아래 등급은 일반 카드 풀이 일반 뽑기와 같은 비율로
  *    그대로 나옵니다 — SSS+ 카드도 픽뚫로 등장합니다 (게임에 있는 모든 SSS+ 카드).
  *  · 천장: 1~179뽑 ★5 0.005% → 180뽑째부터 1뽑마다 +4.76%p (소프트 피티)
  *          → 200뽑째 100% 확정 (하드 천장 · 199뽑 95.2%).
  *  · ★5 등장 시 매번 50% 픽업 / 50% 픽뚫(offPool) — 픽뚫 뒤에도 확천 없이 다음 ★5도 항상 50:50.
  *  · Special Warp = 스페셜 캐릭터(/gacha/specialCharacters) → 보유 카드(state.owned)로 지급
  *    → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑 피드에 그대로 연결됩니다.
- *  · Special Partner = /gacha/specialPartners → state.specialPartnerInv 로 보유
- *    → 광추(파트너)처럼 카드에 장착해 HP · 공격력 · 방어력 보너스를 줍니다.
+ *  · Special Equipment = /gacha/specialPartners → state.specialPartnerInv 로 보유
+ *    → 광추(장비)처럼 카드에 장착해 HP · 공격력 · 방어력 보너스를 줍니다.
  *  · 관리자가 1개 이상 추가하면 그 즉시 배너 활성화 (0개면 잠금/준비 중).
  * ========================================================================== */
 (function (global) {
@@ -134,7 +134,7 @@
   var CHAR_BY_ID = {};
   var CHAR_PICKUP_ID = null;
 
-  var PARTNERS = [];       // Special Partner (광추 형태)
+  var PARTNERS = [];       // Special Equipment (광추 형태)
   var PARTNER_BY_ID = {};
   var PARTNER_PICKUP_ID = null;
 
@@ -397,7 +397,7 @@
     var star = 0;
 
     /* ★5 — 스페셜 풀에서 픽업/픽뚫 추첨
-     * ⭐ Special Warp · Special Partner 는 픽뚫 뒤 확천이 없습니다.
+     * ⭐ Special Warp · Special Equipment 는 픽뚫 뒤 확천이 없습니다.
      *    매 ★5 가 나올 때마다 항상 50:50 (픽업 50% / 픽뚫 50%) — 예전에 저장된 guaranteed 값도 무시하고 지웁니다. */
     function drawFive() {
       star = 5;
@@ -490,7 +490,7 @@
       index: entry.i,
       t: entry.t
     };
-    /* 파트너 배너에서도 ★5 만 파트너 — 그 아래 등급은 일반 카드로 지급 */
+    /* 장비 배너에서도 ★5 만 장비 — 그 아래 등급은 일반 카드로 지급 */
 
   }
 
@@ -554,7 +554,7 @@
   function invOf(state, id) {
     return Math.max(0, Math.floor(Number((state && state.specialPartnerInv || {})[id]) || 0));
   }
-  /** 파트너 레코드 → 결과 카드(광추 카드 형태로 그리기 위한 가짜 카드) */
+  /** 장비 레코드 → 결과 카드(광추 카드 형태로 그리기 위한 가짜 카드) */
   function partnerCard(p) {
     if (!p) return null;
     return {

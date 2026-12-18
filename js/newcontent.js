@@ -7,7 +7,7 @@
  *  4. 번개 품앗이 + 주말 월드 보스 (coopAndGift)
  *
  *  · 기능 플래그: /gacha/config/featureFlags  { abyss, weaknessBreak, titlesFrames, coopAndGift }
- *    기본값은 모두 false — 관리자(Singmingee)이거나 플래그가 true 일 때만 노출됩니다.
+ *    v185 부터 기본값은 모두 true — 모든 유저에게 정상 공개됩니다 (관리자가 false 로 끄면 숨김).
  *  · 의존: window.GachaBattleBridge · window.GachaTeamBattle · window.GachaFB
  * ========================================================================== */
 (function (global) {
@@ -20,7 +20,7 @@
     titlesFrames: { name: '칭호 & 프로필 테두리', sub: '해금형 칭호 43종 · 상점 칭호·테두리 11종 · 프로필 아바타 테두리', ico: function () { return ico('medal'); } },
     coopAndGift: { name: '번개 품앗이 + 주말 월드 보스', sub: '친구 번개 +5 선물 · 협동 월드 보스 누적 딜', ico: function () { return ico('stamina'); } }
   };
-  var FLAGS = { abyss: false, weaknessBreak: false, titlesFrames: false, coopAndGift: false };
+  var FLAGS = { abyss: true, weaknessBreak: true, titlesFrames: true, coopAndGift: true };
   var flagsLoaded = false, flagsLoading = null;
 
   function BR() { return global.GachaBattleBridge || null; }
@@ -58,8 +58,12 @@
    *  🔐 기능 플래그 (/gacha/config/featureFlags)
    * ==================================================================== */
   function normFlags(raw) {
-    var out = { abyss: false, weaknessBreak: false, titlesFrames: false, coopAndGift: false };
-    if (raw && typeof raw === 'object') FLAG_KEYS.forEach(function (k) { out[k] = raw[k] === true; });
+    var out = { abyss: true, weaknessBreak: true, titlesFrames: true, coopAndGift: true };
+    if (raw && typeof raw === 'object') FLAG_KEYS.forEach(function (k) {
+      var v = raw[k];
+      if (k === 'coopAndGift' && v === undefined && raw.coopRaid !== undefined) v = raw.coopRaid;
+      out[k] = v !== false;
+    });
     return out;
   }
   function loadFlags(force) {
@@ -77,7 +81,7 @@
   }
   function saveFlags() {
     var fb = FB(); if (!fb) return Promise.reject(new Error('Firebase 모듈 없음'));
-    var payload = { abyss: !!FLAGS.abyss, weaknessBreak: !!FLAGS.weaknessBreak, titlesFrames: !!FLAGS.titlesFrames, coopAndGift: !!FLAGS.coopAndGift, updatedAt: Date.now() };
+    var payload = { abyss: !!FLAGS.abyss, weaknessBreak: !!FLAGS.weaknessBreak, titlesFrames: !!FLAGS.titlesFrames, coopAndGift: !!FLAGS.coopAndGift, coopRaid: !!FLAGS.coopAndGift, updatedAt: Date.now() };
     return fb.put('/config/featureFlags', payload).then(function () {
       flagsLoaded = true;
       return FLAGS;
@@ -1120,27 +1124,20 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '184';
+  var UPDATE_VER = '185';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-18',
-    title: 'PV 애태우는 템포 · 전투·스마트 AUTO · 내 프로필·칭호 · UP! 배지',
-    sub: '픽업 쇼케이스가 약 9초로 길어져 천천히 보여 주다가 공개 직전 숨을 멎고 한 번에 터집니다. 전투 화면 · 스마트 AUTO · 내 프로필과 칭호·테두리 · 새 픽업 UP! 배지와 캐릭터 소개 팝업 · 카드 목록 블러 수정까지 한 번에 담았어요.',
+    title: '⚔️ 전용 장비 개편 · 🖼️ 보유 카드 프로필 사진 · 🌠 4대 콘텐츠 정식 공개',
+    sub: '전용 파트너가 전용 장비로 바뀌고 장비 뽑기에도 둥실 모션과 오로라가 흐릅니다. 보유 카드로 프로필 사진을 고를 수 있고, 성운의 심연 · 속성/약점 격파 · 칭호/테두리 · 친구 번개 품앗이 · 주말 협동 월드보스가 모든 유저에게 정식 공개됩니다.',
     items: [
-      { ico: 'warp', title: '⏳ 애태우며 보여 주다가 짜잔!', text: '티저 컷 세 번이 컷당 약 1.4초로 여유 있게 이어지고, 어두운 실루엣과 부분 크롭 위로 카메라가 천천히 훑어요. 마법진과 빛줄기가 조여들다가 공개 직전 0.5초 동안 빛이 응축된 채 숨을 멎는 정지 서스펜스가 이어지고, 억눌린 빛이 터지며 스냅 줌아웃 · 3겹 충격파 · 3D 카드가 등장합니다.' },
-      { ico: 'pickup', title: '🔊 사운드도 9초 타임라인에 딱 맞춰', text: '컷 전환 스윕 · 상승 라이저에 이어 정지 직전 0.5초는 심장 박동만 남기고, 공개 순간 임팩트 붐과 크리스탈 화음이 한 번에 터져요. 설정의 뽑기 연출 볼륨과 음소거를 그대로 따릅니다.' },
-      { ico: 'card', title: '← 카드 육성 상단에 [목록으로] 버튼', text: '카드 육성 화면 위쪽 헤더에 항상 보이는 [← 목록으로] 버튼이 생겼어요. 누르면 보유 카드 · 육성 목록(도감에서 들어왔다면 도감)으로 바로 돌아가고, ✕ 는 화면을 완전히 닫습니다.' },
-      { ico: 'sparkle', title: '🔆 카드 육성 글씨가 더 선명하게', text: '속성 설명 · 강화 안내 · 스탯 라벨 · 보유/중복 표시 · 고유 돌파 로드맵을 밝은 색과 큰 글자로 올리고, 「해금됨」 배지도 또렷하게 정리했어요.' },
-      { ico: 'sword', title: '⚔️ 전투 아레나가 화면에 꽉 차게 · 약점/강인성 또렷하게', text: '전투 창을 화면 전체 폭으로 펼치고, 적 카드 최대 5마리가 겹치지 않게 정리했어요. 이름 · HP · 강인성 바와 수치 · 약점 속성 배지 · 다음 행동을 카드 안에 분명히 보여 주고, 선택한 적의 HUD도 강인성과 약점 글자를 크게 키웠습니다. 턴은 350~550ms 호흡으로 적당히 보이면서도 빠르지 않게 흘러요.' },
-      { ico: 'sparkle', title: '🤖 스마트 AUTO · 적 타겟 분산', text: 'AUTO를 켜면 상황에 따라 막기 · 회복/보호막 스킬 · 필살기 · 약점 일치 대상 공격을 알아서 고릅니다. 적은 최근 피격이 적은 아군 위주로 골고루 공격해 특정 캐릭터만 맞지 않아요.' },
-      { ico: 'user', title: '👤 홈에서 내 프로필 바로 열기 · 칭호 · 테두리 설정', text: '홈 상단에 아바타(테두리) · 닉네임 · 칭호 · [내 프로필] 배지가 붙은 큰 버튼이 생겼어요. 내 프로필은 넉넉한 폭 · 4×2 균형 스탯 · 밝은 글씨로 정리했고, [🏅 칭호 · 테두리 설정]으로 보유 칭호와 테두리를 한 번에 골라 장착할 수 있어요.' },
-      { ico: 'pickup', title: '🆕 새 픽업 2시간 UP! 배지', text: '메인 · 스페셜 · 파트너 픽업을 새로 지정하거나 바꾸면 홈 [도약 (뽑기)] 버튼에 작은 UP! 배지가 2시간 동안 반짝이다가 저절로 사라져요.' },
-      { ico: 'megaphone', title: '📣 새 픽업 캐릭터 소개 팝업', text: '새 픽업이 등록되면 포지션 · 속성 · 고유 스킬명과 기 소모 · 스킬 효과를 정리한 소개 팝업이 유저당 한 번 열려요(더블 픽업은 두 캐릭터를 함께). PV · 업데이트 안내 · 튜토리얼 · 공지와 겹치지 않게 앞선 팝업이 끝난 뒤 순서대로 이어집니다.' },
-      { ico: 'card', title: '🖼️ 홈 지금 픽업 카드 정면 글씨 제거 · 카드 목록 블러 수정', text: '홈 「지금 픽업」 카드 미리보기 위 이름 · 부제 오버레이를 걷어내 그림이 시원하게 보입니다. 보유 카드 · 육성 목록에서 일부 카드가 뿌옇게 보이던 블러 버그도 고치고, 상단 요약 바를 스크롤 영역과 분리해 첫 줄 카드가 가려지지 않게 했어요.' },
-      { ico: 'pickup', title: '⭐⭐ 더블 픽업 — 메인 픽업 2명', text: '도약 화면에서 두 픽업 캐릭터를 나란히 보여 줘요. 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 되고, SSS+ 등장 시 선택한 캐릭터 50% (픽뚫이면 다음 SSS+는 선택한 캐릭터 100%) 로 동작합니다. 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
-      { ico: 'sparkle', title: '✨ 모든 카드에 고유 돌파 효과', text: '카드마다 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과가 생겼어요. ★5 · SSS+ 는 +1~+10 매 단계마다 강해지고, 강화 탭에서 「다음 +N강 달성 시」 무엇이 좋아지는지와 +1~+10 로드맵을 바로 볼 수 있어요.' },
-      { ico: 'card', title: '🖥️ 보유 카드 · 육성 / 카드 육성 전체화면', text: '가운데 팝업 대신 화면 전체를 채우는 페이지로 열려요. 카드가 크게 보이고, 위쪽 티어 칩으로 ★5 · SSS+ 구간을 바로 찾아가고, 카드 육성에서는 왼쪽 카드 · 오른쪽 4탭이 넓게 펼쳐집니다.' },
-      { ico: 'card', title: '⏭️ 건너뛰기 · 한 번만 재생', text: '오른쪽 위 [건너뛰기]를 누르면 바로 최종 화면으로 넘어가고, [지금 도약 하러 가기] 버튼으로 그 픽업에 바로 이동해요. 쇼케이스는 픽업이 바뀔 때마다 한 번만 재생되고, 관리자 설정에서 끌 수 있습니다.' }
+      { ico: 'warp', title: '⚔️ 전용 파트너 → 전용 장비로 통일', text: '장비 뽑기 · 장비 복각 · Special Equipment · 장비 티켓 · 카드 육성의 전용 장비 탭까지 모든 화면의 이름을 전용 장비로 바꿨어요. 이미 가진 장비 · 티켓 · 장착 상태는 그대로 유지됩니다.' },
+      { ico: 'sparkle', title: '✨ 장비 뽑기 카드에도 둥실 모션과 주변 오로라', text: '장비 뽑기 · 장비 복각 · Special Equipment 배너의 카드 프리뷰에도 캐릭터 픽업과 똑같은 부유 애니메이션과 주변 오로라가 적용됩니다. 관리자 편집의 부유 · 오로라 설정(끔 · 기본 · 화려함)이 모든 배너에 함께 적용돼요.' },
+      { ico: 'warp', title: '✨ 전용 장비 보유 중 · 장착 가능 배지', text: '카드 육성 화면과 보유 카드 목록에서 그 카드만 쓸 수 있는 전용 장비를 보유하고 있으면 ✨ 전용 장비 보유 중 / ✨ 전용 장비 장착 가능 배지가 눈에 띄게 표시되고, [바로 장착] 버튼 한 번으로 장착할 수 있어요.' },
+      { ico: 'image', title: '🖼️ 프로필 사진을 보유 카드로', text: '내 프로필의 아바타를 누르거나 프로필 편집에서 보유 카드를 티어순으로 골라 프로필 사진으로 설정할 수 있어요. 홈 내 프로필 · 상단 계정 칩 · 내 프로필 · 전체 리더보드 · 친구 목록 · 자랑 피드에 장착 테두리와 함께 표시되고, 기본 글자 아이콘으로 되돌리기도 할 수 있어요.' },
+      { ico: 'online', title: '🟢 N명 접속 중 — 눌러서 접속자 목록 · 친구 없이 1:1 대결', text: '홈의 접속자 배지를 누르면 지금 접속한 유저가 아바타 · 칭호 · 테두리와 함께 목록으로 열려요. 각 줄의 [⚔️ 대결 신청]을 누르면 친구가 아니어도 바로 1:1 대결 초대가 전송됩니다.' },
+      { ico: 'book', title: '📚 도감 시인성 · 홈 카드 정리', text: '도감을 전체화면으로 넓히고 iPad 가로에서도 4~5열로 카드 이름이 온전히 보이게 했어요. 홈의 육성 카드와 겹치던 강화 · 분해 버튼은 보유 카드 · 육성으로 모으고, 도감 카드는 수집률 · 확률표 · 기록 중심으로 정리했으며 우상단 배지가 잘리지 않습니다.' },
+      { ico: 'brightstar', title: '🌠 성운의 심연 · 속성/약점 격파 · 칭호/테두리 · 협동 월드보스 정식 공개', text: '테스트를 마친 4대 콘텐츠가 이제 모든 유저에게 열립니다. 성운의 심연(12층 타워 · 별 평가), 속성과 약점 격파(7속성 · 강인성 · 약점 격파 튜토리얼), 칭호와 프로필 테두리, 친구 번개 품앗이와 주말 협동 월드 보스까지 별도 설정 없이 바로 즐길 수 있어요.' }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)

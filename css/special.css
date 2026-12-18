@@ -1,7 +1,7 @@
 /* =============================================================================
- *  css/special.css  ·  🌟 Special Warp & Special Partner (별 등급 ★1 ~ ★5)
+ *  css/special.css  ·  🌟 Special Warp & Special Equipment (별 등급 ★1 ~ ★5)
  * -----------------------------------------------------------------------------
- *  · 왼쪽 WARP 레일의 Special Warp / Special Partner 칸
+ *  · 왼쪽 WARP 레일의 Special Warp / Special Equipment 칸
  *  · 별 등급 색 (★★★★★ = 별빛 · 무지개)
  *  · 전용 스페셜 티켓 아이콘 · 재화 알약 · 상점 행
  *  · ★5 결과 카드의 별빛/무지개 클라이맥스
@@ -38,7 +38,7 @@
 .cur-pill.spec:hover { border-color: rgba(255, 226, 150, .9); }
 .cur-pill.spec .cp-tx i { color: #ffe6a8; }
 
-/* ── 🌟 왼쪽 WARP 레일 — Special Warp · Special Partner 칸 ─────────────────── */
+/* ── 🌟 왼쪽 WARP 레일 — Special Warp · Special Equipment 칸 ─────────────────── */
 .banner-tab.special {
   border-style: dashed; border-color: rgba(255, 209, 102, .38);
   background: linear-gradient(135deg, rgba(255, 209, 102, .16), rgba(255, 143, 199, .13));
@@ -173,7 +173,7 @@
   .spec-lock { aspect-ratio: auto; min-height: 200px; }
 }
 
-/* 자랑 피드 — Special Partner 아트 */
+/* 자랑 피드 — Special Equipment 아트 */
 .brag-sup-art {
   position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--g, #ffd166) 45%, transparent);
@@ -182,8 +182,8 @@
 .brag-sup-art .sa-img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   🌟 Special Warp · Special Partner 전용 소환 연출
-   - 일반(⭐) · 상시(🌌) · 파트너(🌠)와 구별되는 성단 · 초신성 별자리 게이트
+   🌟 Special Warp · Special Equipment 전용 소환 연출
+   - 일반(⭐) · 상시(🌌) · 장비(🌠)와 구별되는 성단 · 초신성 별자리 게이트
    - ★★★★★ 당첨 시 황금 · 무지개 별 5개가 순서대로 '촤라락' 터지는 클라이맥스
    - iPad 성능을 위해 transform · opacity 중심 (레이아웃을 다시 그리지 않음)
    ========================================================================== */

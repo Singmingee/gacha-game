@@ -23,8 +23,8 @@
   var RERUN_ID = null;       // 🔁 복각 픽업 카드 id (기존 단일 설정 · 하위 호환)
   var RERUN_IDS = [];        // 🔁 복각 캐릭터 최대 3명 (/gacha/config/rerunCardIds)
   var RERUN_TARGET = null;   // 유저가 복각 배너에서 고른 대상 카드 id (state.rerunPick)
-  var SUPPORTERS = [];       // 🌠 파트너(광추) 목록 (/gacha/supporters)
-  var SUPP_PICKUP_ID = null; // 🌠 현재 파트너 픽업 id (/gacha/config/supporterPickupId)
+  var SUPPORTERS = [];       // 🌠 전용 장비 목록 (/gacha/supporters)
+  var SUPP_PICKUP_ID = null; // 🌠 현재 장비 픽업 id (/gacha/config/supporterPickupId)
 
   /* ⭐⭐ 메인 픽업 목록 — 관리자가 지정한 1~2명 (pickupCardIds), 없으면 단일 pickupCardId → featured → 첫 SSS+
    *  · 비공개(hidden) 카드라도 관리자가 픽업으로 직접 지정했다면 그대로 등장합니다 (지정이 우선) */
@@ -291,7 +291,7 @@
       version: 1,
       tickets: CFG.startTickets,                                // ⭐ 픽업 티켓
       stdTickets: (CFG.startStdTickets != null ? CFG.startStdTickets : 30), // 🌌 상시 티켓
-      suppTickets: (CFG.startSuppTickets != null ? CFG.startSuppTickets : 0), // 🌠 파트너(광휘) 뽑기 티켓
+      suppTickets: (CFG.startSuppTickets != null ? CFG.startSuppTickets : 0), // 🌠 장비(광휘) 뽑기 티켓
       gems: CFG.startGems,
       stamina: (CFG.staminaMax != null ? CFG.staminaMax : 100), // ⚡ 번개 에너지 — 카드 배틀 소모 · 10분마다 1 자동 충전 (자동 상한 100 · 보상 최대 300)
       staminaUpdatedAt: Date.now(),   // ⚡ 번개 에너지 자동 충전 기준 시각 (ms) — 100 이상이면 현재 시각으로 갱신해 충전 정지
@@ -315,27 +315,27 @@
       readMails: {},           // 📬 우편함 — 읽은 우편 { mailId: true }
       claimedMails: {},        // 📬 우편함 — 선물을 받은 우편 { mailId: true }
       seenMailNotifs: {},      // 📬 우편함 — 도착 알림을 이미 띄운 우편 { mailId: true } (중복 알림 방지)
-      supporterInv: {},        // 🌠 보유 파트너 { supporterId: 획득 수 }
-      equippedSupporters: {},  // 🌠 카드별 장착 파트너 { cardId: supporterId }
-      supPity: 0,              // [🌠 파트너 배너] 마지막 최고 등급 이후 쌓인 뽑기 수 (메인 픽업과 완전 분리)
-      supTotalPulls: 0,        // 🌠 파트너 뽑기 누적 횟수 (메인 픽업 기록과 섞이지 않음)
+      supporterInv: {},        // 🌠 보유 장비 { supporterId: 획득 수 }
+      equippedSupporters: {},  // 🌠 카드별 장착 장비 { cardId: supporterId }
+      supPity: 0,              // [🌠 장비 배너] 마지막 최고 등급 이후 쌓인 뽑기 수 (메인 픽업과 완전 분리)
+      supTotalPulls: 0,        // 🌠 장비 뽑기 누적 횟수 (메인 픽업 기록과 섞이지 않음)
       supGradeCounts: { 'E': 0, 'D': 0, 'C': 0, 'B': 0, 'A': 0, 'S': 0, 'SS': 0, 'SSS': 0, 'SSS+': 0 },
-      supGuaranteed: false,    // [🌠 파트너 배너] 확천 상태 (다음 최고 등급 100% 픽업 파트너)
-      /* 🌟 Special Warp · Special Partner — 일반/파트너와 완전히 분리된 전용 티켓·스택·기록 */
+      supGuaranteed: false,    // [🌠 장비 배너] 확천 상태 (다음 최고 등급 100% 픽업 장비)
+      /* 🌟 Special Warp · Special Equipment — 일반/장비와 완전히 분리된 전용 티켓·스택·기록 */
       specialTickets: (CFG.startSpecTickets != null ? CFG.startSpecTickets : 0), // 🌟 스페셜 티켓
       specialPity: 0,          // [Special Warp] 마지막 ★5 이후 쌓인 뽑기 수
       specialGuaranteed: false, // [Special Warp] 확천 (다음 ★5 100% 픽업)
       specialTotalPulls: 0,
       specialStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
       specialHistory: [],
-      spPartnerPity: 0,        // [Special Partner] 마지막 ★5 이후 쌓인 뽑기 수
+      spPartnerPity: 0,        // [Special Equipment] 마지막 ★5 이후 쌓인 뽑기 수
       spPartnerGuaranteed: false,
       spPartnerTotalPulls: 0,
       spPartnerStarCounts: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
       spPartnerHistory: [],
-      specialPartnerInv: {},   // 🌟 보유 Special Partner { partnerId: 개수 }
-      suppRerunPick: null,     // ♻️ 유저가 고른 복각 파트너 id (관리자가 설정한 복각 1~3명 중 선택)
-      supHistory: [],          // 🌠 파트너 뽑기 기록 (최대 200)
+      specialPartnerInv: {},   // 🌟 보유 Special Equipment { partnerId: 개수 }
+      suppRerunPick: null,     // ♻️ 유저가 고른 복각 장비 id (관리자가 설정한 복각 1~3명 중 선택)
+      supHistory: [],          // 🌠 장비 뽑기 기록 (최대 200)
       battleStats: { wins: 0, losses: 0, last: null },   // ⚔️ 카드 배틀 전적 (last: { win, mode, reward, ts })
       adventureStats: { wins: 0, losses: 0, last: null }, // 🗺️ 모험(스토리·던전·레이드) 전적
       /* 🗺️ 모험 — 📖 스토리 최초 클리어 · 🗼 던전 일일 횟수 · 🐉 보스 레이드 단계/쿨타임
@@ -367,6 +367,8 @@
        *   · avatar: { type: 'initial' | 'card', cardId, color } (initial → 이니셜 + 색)
        *   · 서버 /gacha/profiles/{id} 로도 동기화되어 친구 목록 · 자랑 피드에 반영됩니다 */
       profile: { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 },
+      /* 🖼️ 프로필 사진 — 보유 카드 id ('' = 기본 글자 아이콘) · profile.avatar.cardId 와 자동 동기화 */
+      avatarCardId: '',
       /* 🔁 유저가 복각 배너에서 고른 복각 대상 카드 id (복각 캐릭터 1~3명 중 선택) */
       rerunPick: null,
       /* ⭐⭐ 유저가 더블 픽업 배너에서 고른 메인 픽업 대상 카드 id (픽업 1~2명 중 선택) */
@@ -430,7 +432,7 @@
     if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
-    /* 🌠 파트너 — 보유/장착 (레지스트리가 아직 로드되지 않았을 수 있으므로 여기서는 id 유효성만 정리) */
+    /* 🌠 장비 — 보유/장착 (레지스트리가 아직 로드되지 않았을 수 있으므로 여기서는 id 유효성만 정리) */
     if (!state.supporterInv || typeof state.supporterInv !== 'object' || Array.isArray(state.supporterInv)) state.supporterInv = {};
     Object.keys(state.supporterInv).forEach(function (id) {
       var v = Math.floor(Number(state.supporterInv[id]) || 0);
@@ -440,7 +442,7 @@
     Object.keys(state.equippedSupporters).forEach(function (cid) {
       var sid = state.equippedSupporters[cid];
       if (typeof sid !== 'string' || !sid) { delete state.equippedSupporters[cid]; return; }
-      /* 🛡️ 안전장치 — 전용 카드가 아닌 곳에 저장돼 있던 파트너(예: WE ARE THE Aespa)는 자동 해제 */
+      /* 🛡️ 안전장치 — 전용 카드가 아닌 곳에 저장돼 있던 장비(예: WE ARE THE Aespa)는 자동 해제 */
       var _sup = supporterById(sid);
       if (_sup && !canEquipSupporter(_sup, cid)) delete state.equippedSupporters[cid];
     });
@@ -449,7 +451,7 @@
     if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
     ORDER.forEach(function (g) { if (typeof state.supGradeCounts[g] !== 'number') state.supGradeCounts[g] = 0; });
     if (typeof state.supGuaranteed !== 'boolean') state.supGuaranteed = !!state.supGuaranteed;
-    /* 🌟 Special Warp · Special Partner — 전용 티켓/스택/기록/보유 검증 */
+    /* 🌟 Special Warp · Special Equipment — 전용 티켓/스택/기록/보유 검증 */
     if (typeof state.specialTickets !== 'number' || !isFinite(state.specialTickets) || state.specialTickets < 0) state.specialTickets = 0;
     if (typeof state.specialPity !== 'number' || !isFinite(state.specialPity) || state.specialPity < 0) state.specialPity = 0;
     if (typeof state.specialGuaranteed !== 'boolean') state.specialGuaranteed = !!state.specialGuaranteed;
@@ -514,6 +516,17 @@
     pf.avatar.cardId = (typeof pf.avatar.cardId === 'string') ? pf.avatar.cardId.slice(0, 60) : '';
     pf.avatar.color = (typeof pf.avatar.color === 'string') ? pf.avatar.color.slice(0, 24) : '';
     if (typeof pf.avatar.type !== 'string') pf.avatar.type = 'initial';
+    /* 🖼️ avatarCardId — 최상위 필드와 profile.avatar 를 양방향으로 맞춥니다 (기존 데이터도 자동 호환) */
+    var _avc = (typeof state.avatarCardId === 'string') ? state.avatarCardId.trim().slice(0, 60) : '';
+    if (_avc) {
+      state.avatarCardId = _avc;
+      pf.avatar.type = 'card'; pf.avatar.cardId = _avc;
+    } else if (pf.avatar.type === 'card' && pf.avatar.cardId) {
+      state.avatarCardId = pf.avatar.cardId;
+    } else {
+      state.avatarCardId = '';
+      pf.avatar.type = 'initial'; pf.avatar.cardId = '';
+    }
     if (typeof pf.updatedAt !== 'number' || !isFinite(pf.updatedAt) || pf.updatedAt < 0) pf.updatedAt = 0;
     if (!state.deals || typeof state.deals !== 'object' || Array.isArray(state.deals)) state.deals = { day: '', bought: {} };
     if (typeof state.deals.day !== 'string') state.deals.day = '';
@@ -698,7 +711,7 @@
   /* ── 뽑기 ────────────────────────────────────────────────────────────── */
 
   /* 🎰 뽑기 등장 ON 인 카드만 대상 (관리자 카드 편집에서 OFF 가능) */
-  /* 🌟 스페셜(별 등급) 카드는 일반/상시/복각/파트너 뽑기에서 절대 나오지 않습니다 — 전용 엔진만 뽑습니다 */
+  /* 🌟 스페셜(별 등급) 카드는 일반/상시/복각/장비 뽑기에서 절대 나오지 않습니다 — 전용 엔진만 뽑습니다 */
   function pullable(c) { return !!c && !c.deleted && c.inGacha !== false && !c.special; }
   function gachaCount(grade) {
     var list = BY_GRADE[grade] || [];
@@ -1038,25 +1051,25 @@
   }
 
   /* ═════════════════════════════════════════════════════════════════════
-   *  🌠 파트너(광추) — 등록/픽업/뽑기/장착 보너스
+   *  🌠 전용 장비 — 등록/픽업/뽑기/장착 보너스
    * -------------------------------------------------------------------
    *  · 관리자가 /gacha/supporters 에 1개 이상 등록하면 도약 배너 잠금이 풀립니다.
    *  · 뽑기는 ⭐ 픽업 티켓을 쓰고, 카드와 같은 소프트 천장(74뽑~) · 하드 천장(160뽑)을
-   *    파트너 배너 전용 스택(state.supPity)으로 따로 쌓습니다.
-   *  · 최고 등급 파트너가 나올 때 현재 픽업 파트너가 있으면 50:50 → 픽뚫 시 다음은 확천.
+   *    장비 배너 전용 스택(state.supPity)으로 따로 쌓습니다.
+   *  · 최고 등급 장비가 나올 때 현재 픽업 장비가 있으면 50:50 → 픽뚫 시 다음은 확천.
    *  · 장착 보너스는 카드 배틀 스탯에 그대로 합산되고, 전용 대상 카드에 장착하면 1.25배.
    * ================================================================== */
-  var SUPPORTER_GRADE_MIN = 'A';          // 파트너는 A 이상 등급만
+  var SUPPORTER_GRADE_MIN = 'A';          // 장비는 A 이상 등급만
   var SUPPORTER_MATCH_MUL = 1.25;         // 전용 대상 카드 일치 보너스 ×1.25
   var SUPP_BY_ID = {};
-  var SUPP_RERUN_IDS = [];                // ♻️ 파트너 복각 (최대 3명, /gacha/config/supporterRerunIds)
+  var SUPP_RERUN_IDS = [];                // ♻️ 장비 복각 (최대 3명, /gacha/config/supporterRerunIds)
 
   function supNum(v) {
     var n = Math.round(Number(v));
     return (isFinite(n) && n > 0) ? Math.min(99999, n) : 0;
   }
 
-  /** 파트너 레코드 정규화 */
+  /** 장비 레코드 정규화 */
   function normSupporter(id, rec) {
     if (!rec || typeof rec !== 'object') return null;
     var minIdx = ORDER.indexOf(SUPPORTER_GRADE_MIN);
@@ -1072,8 +1085,13 @@
       bonus: { hp: supNum(b.hp), atk: supNum(b.atk), def: supNum(b.def) },
       effect: typeof rec.effect === 'string' ? rec.effect.trim().slice(0, 240) : '',
       targetCardId: typeof rec.targetCardId === 'string' ? rec.targetCardId.trim() : '',
+      /* 🔒 전용 장비 — exclusiveCardId / exclusiveLabel 로 특정 카드 전용 제한 (targetCardId 와 같은 규칙) */
+      exclusiveCardId: typeof rec.exclusiveCardId === 'string' ? rec.exclusiveCardId.trim() : '',
+      exclusiveLabel: typeof rec.exclusiveLabel === 'string' ? rec.exclusiveLabel.trim().slice(0, 40) : '',
+      /* 🙈 비공개 — 관리자가 공개로 바꾸기 전까지 뽑기 · 유저 화면에 나오지 않음 */
+      hidden: rec.hidden === true,
       /* 👑 관리자 설정 — 뽑기 등장 ON/OFF · 픽뚫(상시) 풀 포함 ON/OFF · 복각 후보 */
-      inGacha: rec.inGacha !== false,
+      inGacha: (rec.inGacha !== false) && (rec.inPool !== false),   // inPool:false 도 뽑기 제외로 호환
       offBanner: rec.offBanner !== false,
       ts: Number(rec.ts) || 0
     };
@@ -1106,8 +1124,15 @@
     return SUPPORTERS;
   }
 
-  function supporters() { return SUPPORTERS; }
-  /* 🌟 Special Partner — /gacha/specialPartners (별 등급) · 장착은 일반 파트너와 같은 슬롯 */
+  /** 유저 화면용 — 비공개(hidden) 장비 제외 */
+  function supportersPublic() {
+    return SUPPORTERS.filter(function (s) { return !s.hidden; });
+  }
+  /** 🌐 공개 전용 장비 목록 (유저 화면 · 뽑기 · 도감 · 장비함) */
+  function supporters() { return supportersPublic(); }
+  /** 👑 관리자 편집용 — 비공개 장비까지 전부 */
+  function supportersAll() { return SUPPORTERS; }
+  /* 🌟 Special Equipment — /gacha/specialPartners (별 등급) · 장착은 일반 장비와 같은 슬롯 */
   var SPECIAL_SUPP = [];
   var SPECIAL_SUPP_BY_ID = {};
   function setSpecialPartners(list) {
@@ -1123,32 +1148,32 @@
     return SPECIAL_SUPP_BY_ID[id] || null;
   }
   function specialPartners() { return SPECIAL_SUPP; }
-  /** 등록된 파트너가 1개 이상이면 도약 배너 잠금 해제 */
-  function supportersOpen() { return SUPPORTERS.length > 0; }
+  /** 등록된(공개된) 장비가 1개 이상이면 도약 배너 잠금 해제 */
+  function supportersOpen() { return supportersPublic().length > 0; }
 
-  /** 🎰 뽑기에 실제로 등장하는 파트너 (관리자가 뽑기 등장 OFF 한 파트너는 제외) */
+  /** 🎰 뽑기에 실제로 등장하는 장비 (비공개 · 관리자가 뽑기 등장 OFF 한 장비는 제외) */
   function supporterPool() {
-    return SUPPORTERS.filter(function (s) { return s.inGacha !== false; });
+    return SUPPORTERS.filter(function (s) { return !s.hidden && s.inGacha !== false; });
   }
-  /** 🌠 현재 픽업 파트너 — 지정값이 없으면 목록 첫 번째(가장 높은 등급) */
+  /** 🌠 현재 픽업 장비 — 지정값이 없으면 목록 첫 번째(가장 높은 등급) */
   function supporterPickup() {
-    if (SUPP_PICKUP_ID && SUPP_BY_ID[SUPP_PICKUP_ID] && SUPP_BY_ID[SUPP_PICKUP_ID].inGacha !== false) return SUPP_BY_ID[SUPP_PICKUP_ID];
+    if (SUPP_PICKUP_ID && SUPP_BY_ID[SUPP_PICKUP_ID] && !SUPP_BY_ID[SUPP_PICKUP_ID].hidden && SUPP_BY_ID[SUPP_PICKUP_ID].inGacha !== false) return SUPP_BY_ID[SUPP_PICKUP_ID];
     var pool = supporterPool();
     return pool.length ? pool[0] : null;
   }
-  /** 관리자: 파트너 픽업 지정 (null/'' → 자동) */
+  /** 관리자: 장비 픽업 지정 (null/'' → 자동) */
   function setSupporterPickup(id) {
     SUPP_PICKUP_ID = (typeof id === 'string' && SUPP_BY_ID[id]) ? id : null;
     if (global.GachaEngine) global.GachaEngine.SUPP_PICKUP_ID = SUPP_PICKUP_ID;
     return SUPP_PICKUP_ID;
   }
 
-  /** ♻️ 파트너 복각 목록 (최대 3명) */
+  /** ♻️ 장비 복각 목록 (최대 3명) — 비공개 장비는 복각 배너에도 나오지 않습니다 */
   function supporterRerun() {
-    /* ♻️ 관리자가 복각으로 지정한 파트너도 🎰 뽑기 OFF 여도 복각 배너에 등장합니다 */
-    return SUPP_RERUN_IDS.map(function (id) { return SUPP_BY_ID[id]; }).filter(function (s) { return !!s; });
+    /* ♻️ 관리자가 복각으로 지정한 장비도 🎰 뽑기 OFF 여도 복각 배너에 등장합니다 */
+    return SUPP_RERUN_IDS.map(function (id) { return SUPP_BY_ID[id]; }).filter(function (s) { return !!s && !s.hidden; });
   }
-  /** 관리자: 파트너 복각 목록 지정 */
+  /** 관리자: 장비 복각 목록 지정 */
   function setSupporterRerun(ids) {
     var arr = Array.isArray(ids) ? ids : [];
     var out = [];
@@ -1159,7 +1184,7 @@
     if (global.GachaEngine) global.GachaEngine.SUPP_RERUN_IDS = SUPP_RERUN_IDS;
     return SUPP_RERUN_IDS;
   }
-  /** 유저: 복각 파트너 선택 (state.suppRerunPick) */
+  /** 유저: 복각 장비 선택 (state.suppRerunPick) */
   function setSupporterRerunPick(state, id) {
     var list = supporterRerun();
     var ok = list.some(function (s) { return s.id === id; });
@@ -1167,7 +1192,7 @@
     return state.suppRerunPick;
   }
 
-  /** 등록된 파트너 등급만 (낮은 → 높은) — 뽑기 등장 ON 인 파트너 기준 */
+  /** 등록된 장비 등급만 (낮은 → 높은) — 뽑기 등장 ON 인 장비 기준 */
   function supporterGrades() {
     var seen = {};
     supporterPool().forEach(function (s) { seen[s.grade] = true; });
@@ -1177,8 +1202,8 @@
     return supporterPool().filter(function (s) { return s.grade === g; });
   }
 
-  /** 🌠 파트너 배너 등급 추첨 — 카드와 같은 확률/천장 곡선을 파트너 배너 전용 스택(state.supPity)으로 씁니다.
-   *  · SSS+ 이면 파트너, 그 아래 등급이면 일반 카드가 나옵니다. */
+  /** 🌠 장비 배너 등급 추첨 — 카드와 같은 확률/천장 곡선을 장비 배너 전용 스택(state.supPity)으로 씁니다.
+   *  · SSS+ 이면 장비, 그 아래 등급이면 일반 카드가 나옵니다. */
   function rollSupporterBannerGrade(pity, rng) {
     if (pity + 1 >= CFG.hardPity) return 'SSS+';                 // 160뽑 하드 천장 = SSS+ 확정
     var pTop = sssPlusRate(pity, CFG.hardPity);
@@ -1205,8 +1230,8 @@
     return pick || null;
   }
 
-  /** 🌠 파트너 배너 1회 뽑기 — SSS+ 는 파트너, 그 아래 등급은 일반 카드 (티켓은 pullSupporters 에서 처리)
-   *  · mode: 'pickup' (파트너 픽업 배너 · 기본) | 'rerun' (파트너 복각 배너)
+  /** 🌠 장비 배너 1회 뽑기 — SSS+ 는 장비, 그 아래 등급은 일반 카드 (티켓은 pullSupporters 에서 처리)
+   *  · mode: 'pickup' (장비 픽업 배너 · 기본) | 'rerun' (장비 복각 배너)
    *    복각 선택값(state.suppRerunPick)은 'rerun' 모드에서만 픽업 대상으로 씁니다. */
   function pullSupporterOnce(state, rng, mode) {
     rng = rng || Math.random;
@@ -1222,7 +1247,7 @@
       if (card) {
         var ownedBefore = state.owned[card.id] || 0;
         state.owned[card.id] = ownedBefore + 1;
-        /* 🌠 파트너 뽑기 기록은 메인 픽업과 완전히 분리 (누적·등급 집계·내역 모두 sup* 필드 사용) */
+        /* 🌠 장비 뽑기 기록은 메인 픽업과 완전히 분리 (누적·등급 집계·내역 모두 sup* 필드 사용) */
         if (!Array.isArray(state.supHistory)) state.supHistory = [];
         state.supTotalPulls = (Number(state.supTotalPulls) || 0) + 1;
         if (!state.supGradeCounts || typeof state.supGradeCounts !== 'object') state.supGradeCounts = {};
@@ -1242,21 +1267,21 @@
           t: Date.now()
         };
       }
-      /* 카드 풀이 비었으면 파트너로 대체 */
+      /* 카드 풀이 비었으면 장비로 대체 */
       grade = 'SSS+';
     }
 
-    /* ── SSS+ → 파트너 ─────────────────────────────────────── */
+    /* ── SSS+ → 장비 ─────────────────────────────────────── */
     var avail = supporterGrades();
     var top = avail.length ? avail[avail.length - 1] : 'SSS+';
     var pool = supportersOfGrade(top);
     if (!pool.length) { pool = supporterPool().slice(); top = pool[0].grade; }
 
     /* 🎯 픽업 대상
-     *  · mode === 'rerun' (파트너 복각 배너) → 유저가 고른 복각 파트너
-     *  · 그 외(파트너 픽업 배너) → 현재 파트너 픽업(관리자 지정)
-     *  ⚠️ 복각 선택값(state.suppRerunPick)은 파트너 복각 배너에서만 씁니다.
-     *     파트너 픽업 배너에 복각 선택값이 새어 들어가 엉뚱한 파트너가 나오던 버그 수정. */
+     *  · mode === 'rerun' (장비 복각 배너) → 유저가 고른 복각 장비
+     *  · 그 외(장비 픽업 배너) → 현재 장비 픽업(관리자 지정)
+     *  ⚠️ 복각 선택값(state.suppRerunPick)은 장비 복각 배너에서만 씁니다.
+     *     장비 픽업 배너에 복각 선택값이 새어 들어가 엉뚱한 장비가 나오던 버그 수정. */
     var rerunMode = (mode === 'rerun');
     var pickup = null;
     if (rerunMode) {
@@ -1270,17 +1295,17 @@
     }
     if (!pickup) pickup = supporterPickup();
     var sup = null, featured = false, guaranteedUsed = false;
-    /* 픽뚫(상시) 풀 — 관리자가 픽뚫 풀 제외(offBanner OFF)한 파트너는 제외 */
+    /* 픽뚫(상시) 풀 — 관리자가 픽뚫 풀 제외(offBanner OFF)한 장비는 제외 */
     var offPool = pool.filter(function (s) { return s.offBanner !== false; });
     var tops = supportersOfGrade(top);
     if (pickup && pickup.grade === top && tops.length > 1) {
       if (state.supGuaranteed) {
-        /* ✦ 확천 — 픽뚫 뒤 다음 SSS+ 는 100% 현재 픽업(또는 선택한 복각) 파트너 */
+        /* ✦ 확천 — 픽뚫 뒤 다음 SSS+ 는 100% 현재 픽업(또는 선택한 복각) 장비 */
         sup = pickup; featured = true; guaranteedUsed = true; state.supGuaranteed = false;
       } else if (rng() < (CFG.suppFiftyFifty == null ? 0.75 : CFG.suppFiftyFifty)) {
         sup = pickup; featured = true; state.supGuaranteed = false;
       } else {
-        /* 픽뚫 — 픽뚫 풀에 포함된(offBanner ON) 파트너 중에서만 (74뽑 소프트피티 구간에서도 25% 그대로) */
+        /* 픽뚫 — 픽뚫 풀에 포함된(offBanner ON) 장비 중에서만 (74뽑 소프트피티 구간에서도 25% 그대로) */
         var others = tops.filter(function (s) { return s.id !== pickup.id && s.offBanner !== false; });
         if (!others.length) {
           sup = pickup; featured = true; state.supGuaranteed = false;
@@ -1299,7 +1324,7 @@
     if (!sup) sup = pickup || tops[0] || supporterPool()[0] || SUPPORTERS[0];
 
     var cycle = state.supPity;
-    state.supPity = 0;                                   // SSS+ 획득 → 파트너 천장 리셋
+    state.supPity = 0;                                   // SSS+ 획득 → 장비 천장 리셋
     var prev = state.supporterInv[sup.id] || 0;
     state.supporterInv[sup.id] = prev + 1;
     state.supTotalPulls = (Number(state.supTotalPulls) || 0) + 1;
@@ -1325,8 +1350,8 @@
     };
   }
 
-  /** 🌠 파트너 n회 뽑기 — 🌠 파트너(광휘) 티켓 사용 (1회 1장 · 10회 10장)
-   *  · mode: 'pickup' (파트너 픽업 · 기본) | 'rerun' (파트너 복각) */
+  /** 🌠 장비 n회 뽑기 — 🌠 장비(광휘) 티켓 사용 (1회 1장 · 10회 10장)
+   *  · mode: 'pickup' (장비 픽업 · 기본) | 'rerun' (장비 복각) */
   function pullSupporters(state, n, rng, mode) {
     rng = rng || Math.random;
     var results = [];
@@ -1341,7 +1366,7 @@
       results.push(r);
     }
     if (!results.length) { state.suppTickets = bal; return { error: 'NO_TICKET', results: results }; }
-    /* 🛡️ 안전장치 — 파트너 배너에서 SSS+ 가 카드로 나오는 일이 없도록 보정 */
+    /* 🛡️ 안전장치 — 장비 배너에서 SSS+ 가 카드로 나오는 일이 없도록 보정 */
     results.forEach(function (r, idx) {
       if (r && r.kind === 'card' && r.grade === 'SSS+') {
         var fix = pullSupporterOnce(state, rng, mode);
@@ -1351,7 +1376,7 @@
     return { results: results, cost: cost };
   }
 
-  /** 🌠 카드에 장착된 파트너 */
+  /** 🌠 카드에 장착된 장비 */
   function equippedSupporter(state, cardId) {
     var eq = (state && state.equippedSupporters) || {};
     var id = cardId ? eq[cardId] : null;
@@ -1372,8 +1397,8 @@
   function equippedBonus(state, cardId) {
     return supporterBonus(equippedSupporter(state, cardId), cardId);
   }
-  /* 🎤 WE ARE THE Aespa — '산타 카리나' 전용 파트너 (이름 기준 매칭) */
-  var AESPA_RE = /we\s*are\s*the\s*aespa|aespa/i;
+  /* 🎤 WE ARE THE Aespa — '산타 카리나' 전용 장비 (이름 기준 매칭 · áspa/æspa 표기 모두 허용) */
+  var AESPA_RE = /we\s*are\s*the\s*(?:a|æ)e?spa|aespa|æspa/i;
   var SANTA_RE = /산타\s*카리나/;
   function isAespaPartner(sup) {
     if (!sup) return false;
@@ -1384,18 +1409,35 @@
     if (!card) return false;
     return SANTA_RE.test(String(card.name || '') + ' ' + String(card.title || ''));
   }
-  /** 이 파트너가 요구하는 카드 안내 문구 (없으면 '전체 카드') */
+  /** 이 장비가 전용으로 묶인 카드 id (없으면 '' = 전체 카드 공용) */
+  function exclusiveCardIdOf(sup) {
+    if (!sup) return '';
+    if (sup.exclusiveCardId) return sup.exclusiveCardId;
+    if (sup.targetCardId) return sup.targetCardId;
+    if (isAespaPartner(sup)) {
+      var ids = Object.keys(BY_ID);
+      for (var i = 0; i < ids.length; i++) { if (isSantaKarinaCard(BY_ID[ids[i]])) return ids[i]; }
+      return '__santa_karina__';
+    }
+    return '';
+  }
+  function isExclusiveSupporter(sup) { return !!exclusiveCardIdOf(sup); }
+  /** 이 장비가 요구하는 카드 안내 문구 (없으면 '전체 카드') */
   function supporterRequireLabel(sup) {
+    if (!sup) return '전체 카드';
+    if (sup.exclusiveLabel) return sup.exclusiveLabel;
     if (isAespaPartner(sup)) return '산타 카리나 전용';
-    if (sup && sup.targetCardId) {
-      var c = BY_ID[sup.targetCardId];
+    var cid = sup.exclusiveCardId || sup.targetCardId;
+    if (cid) {
+      var c = BY_ID[cid];
       return (c ? c.name : '전용 카드') + ' 전용';
     }
     return '전체 카드';
   }
-  /** 이 파트너를 이 카드에 장착할 수 있는가 (전용 대상 카드 · Aespa 전용 제한) */
+  /** 이 장비를 이 카드에 장착할 수 있는가 (전용 대상 카드 · exclusiveCardId · Aespa 전용 제한) */
   function canEquipSupporter(sup, cardId) {
     if (!sup || !cardId) return false;
+    if (sup.exclusiveCardId && sup.exclusiveCardId !== cardId) return false;
     if (sup.targetCardId && sup.targetCardId !== cardId) return false;
     if (isAespaPartner(sup)) return isSantaKarinaCard(BY_ID[cardId]);
     return true;
@@ -1443,11 +1485,13 @@
     fallbackGrade: fallbackGrade,
     pullOnce: pullOnce,
     pullMany: pullMany,
-    /* 🌠 파트너(광추) */
+    /* 🌠 전용 장비 */
     setSupporters: setSupporters,
     setSpecialPartners: setSpecialPartners,
     specialPartners: specialPartners,
     supporters: supporters,
+    supportersPublic: supportersPublic,
+    supportersAll: supportersAll,
     supporterById: supporterById,
     supportersOpen: supportersOpen,
     supporterPickup: supporterPickup,
@@ -1467,6 +1511,8 @@
     equippedBonus: equippedBonus,
     canEquipSupporter: canEquipSupporter,
     canEquipSupporterOn: canEquipSupporterOn,
+    exclusiveCardIdOf: exclusiveCardIdOf,
+    isExclusiveSupporter: isExclusiveSupporter,
     isAespaPartner: isAespaPartner, isSantaKarinaCard: isSantaKarinaCard, supporterRequireLabel: supporterRequireLabel,
     SUPPORTER_EQUIP_MIN: SUPPORTER_EQUIP_MIN,
     SUPPORTER_MATCH_MUL: SUPPORTER_MATCH_MUL,

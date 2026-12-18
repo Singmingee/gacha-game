@@ -57,9 +57,9 @@
   /* ── 게임 규칙 · 재화 설정 ───────────────────────────────────────────── */
   global.GAME_CONFIG = {
     hardPity: 90,         // 🎯 90뽑 확정 천장 : 90회째 SSS+ 무조건 확정 (74뽑 6%부터 1뽑당 +6%p 로 90뽑 100%)
-    /* 🌟 Special Warp · Special Partner — 별 등급(★1~★5) 전용 규칙 (js/special.js 가 사용)
+    /* 🌟 Special Warp · Special Equipment — 별 등급(★1~★5) 전용 규칙 (js/special.js 가 사용)
      *  · 1~179뽑 ★5 0.005% · 180뽑째부터 1뽑마다 +4.76%p → 200뽑 100% 확정 · ★5 50% 픽업/픽뚫
-     *  · 전용 티켓(스페셜 티켓)만 사용 — 일반/파트너 티켓과 절대 섞이지 않습니다 */
+     *  · 전용 티켓(스페셜 티켓)만 사용 — 일반/장비 티켓과 절대 섞이지 않습니다 */
     startSpecTickets: 0,   // 🌟 스페셜 티켓 지급량 (신규 계정)
     gemPerSpecTicket: 800, // 은하옥 800개 = 스페셜 티켓 1장 (훨씬 귀하게)
     freeChargeSpecTickets: 20, // 무료 충전 1회당 스페셜 티켓
@@ -70,7 +70,7 @@
     softPityStartPct: 6,   // 🎯 74뽑째 SSS+ 확률(%)
     softPityCap: 100,      // 소프트 천장 상한(%)
     fiftyFifty: 0.5,       // SSS+ 등장 시 픽업 확률 (나머지는 픽뚫 → 확천)
-    suppFiftyFifty: 0.75,  // 🌠 파트너 최고 등급 등장 시 픽업 확률 — 75% 픽업 / 25% 픽뚫 (픽뚫 후 확천 유지)
+    suppFiftyFifty: 0.75,  // 🌠 장비 최고 등급 등장 시 픽업 확률 — 75% 픽업 / 25% 픽뚫 (픽뚫 후 확천 유지)
     guaranteePulls: 160,   // 픽뚫 1회 이후 최대 160뽑 안에 픽업 확정
     costSingle: 1,         // 1회 뽑기 티켓
     costTen: 10,           // 10회 뽑기 티켓
@@ -82,8 +82,8 @@
     staminaCap: 300,       // ⚡ 번개 에너지 보유 상한 — 보상 적립은 300/100 을 넘지 않음
     staminaIntervalMs: 600000, // ⚡ 번개 에너지 자동 충전 간격 10분
     staminaCost: { easy: 10, normal: 15, hard: 20 }, // ⚡ 카드 배틀 난이도별 소모량 (쉬움 10 · 보통 15 · 어려움 20)
-    gemPerSuppTicket: 160, // 은하옥 160개 = 파트너(광휘) 티켓 1장 (1,600개 = 10장)
-    startSuppTickets: 0,   // 🌠 파트너 뽑기 전용 티켓 지급량 (신규 계정)
+    gemPerSuppTicket: 160, // 은하옥 160개 = 장비(광휘) 티켓 1장 (1,600개 = 10장)
+    startSuppTickets: 0,   // 🌠 장비 뽑기 전용 티켓 지급량 (신규 계정)
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
     startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
     startGems: 0,          // 신규 가입 초기 은하옥 0개

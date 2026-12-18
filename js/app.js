@@ -573,7 +573,7 @@
     if (!SK || !card) return null;
     return SK.info(card, enh == null ? 0 : enh, ssspStatMul(card));
   }
-  /** 🌠 파트너를 일반 뽑기와 같은 공개 카드로 그립니다 (buildResultCard 공용) */
+  /** 🌠 장비를 일반 뽑기와 같은 공개 카드로 그립니다 (buildResultCard 공용) */
   function buildSupporterResultCard(sup, opts) {
     opts = opts || {};
     var meta = META[sup.grade] || META['SSS+'];
@@ -591,7 +591,7 @@
       '<div class="prc-art">' + (sup.img
         ? '<img class="prc-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
         : '<span class="prc-fallback">' + ico('warp') + '</span>') + '</div>' +
-      '<span class="prc-badge">' + ico('warp') + ' 파트너</span>' +
+      '<span class="prc-badge">' + ico('warp') + ' 장비</span>' +
       '<span class="prc-grade">' + esc(sup.grade || 'SSS+') + '</span>' +
       (opts.showNew ? '<span class="prc-new">NEW</span>' : '') +
       '<div class="prc-info">' +
@@ -609,7 +609,7 @@
     return '<span class="sk-chip" title="' + esc(s.brief) + '">' + s.icon + ' ' + esc(s.name) +
       ' <span class="sk-t">' + esc(s.label) + '</span></span>';
   }
-  /** 🌠 파트너 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
+  /** 🌠 전용 장비 장착 슬롯 — 카드 상세 · ⚡ 강화 · 배틀 준비 공용 (누르면 장착/교체) */
   function supporterSlotHtml(opts) {
     opts = opts || {};
     var cardId = opts.cardId || '';
@@ -622,8 +622,8 @@
     if (cardId && !gradeOK) {
       return '<button class="supporter-slot is-locked" type="button" data-sup-slot="" data-sup-locked="' + esc(cardId) + '">' +
         '<span class="ss-ico" aria-hidden="true">' + ico('lock') + '</span>' +
-        '<span class="ss-tx"><b>' + ico('warp') + ' 파트너 장착 불가</b>' +
-          '<span><b>S등급 이상</b> 카드에만 파트너를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
+        '<span class="ss-tx"><b>' + ico('warp') + ' 전용 장비 장착 불가</b>' +
+          '<span><b>S등급 이상</b> 카드에만 장비를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
         '<i class="ss-tag">S+ 전용</i>' +
       '</button>';
     }
@@ -632,16 +632,16 @@
       sub = '장착 중' + (b ? ' · ' + ico('heart') + '+' + fmt(b.hp) + ' ' + ico('sword') + '+' + fmt(b.atk) + ' ' + ico('shield') + '+' + fmt(b.def) : '') + (b && b.match ? ' · ✦ 전용 일치' : '');
       tag = '교체';
     } else if (!cardId) {
-      title = ico('warp') + ' 내 파트너';
-      sub = owned ? ('보유 ' + fmt(owned) + '종 · 눌러서 장착 현황 보기') : '아직 보유한 파트너가 없어요 · ' + ico('warp') + ' 탭에서 뽑기';
+      title = ico('warp') + ' 내 장비';
+      sub = owned ? ('보유 ' + fmt(owned) + '종 · 눌러서 장착 현황 보기') : '아직 보유한 장비가 없어요 · ' + ico('warp') + ' 탭에서 뽑기';
       tag = owned ? '보기' : '뽑기';
     } else if (owned) {
-      title = ico('warp') + ' 파트너 장착 슬롯';
+      title = ico('warp') + ' 전용 장비 장착 슬롯';
       sub = '보유 ' + fmt(owned) + '종 · 눌러서 장착 (카드마다 1칸)';
       tag = '장착';
     } else {
-      title = ico('warp') + ' 파트너 장착 슬롯';
-      sub = E.supportersOpen() ? '아직 뽑은 파트너가 없어요 · ' + ico('warp') + ' 탭에서 뽑기' : '관리자가 파트너를 등록하면 열립니다';
+      title = ico('warp') + ' 전용 장비 장착 슬롯';
+      sub = E.supportersOpen() ? '아직 뽑은 장비가 없어요 · ' + ico('warp') + ' 탭에서 뽑기' : '관리자가 장비를 등록하면 열립니다';
       tag = '비어 있음';
     }
     return '<button class="supporter-slot' + (sup ? ' is-on' : '') + (opts.cls ? ' ' + opts.cls : '') + '" type="button" data-sup-slot="' + esc(cardId) + '">' +
@@ -659,7 +659,7 @@
         var lockedId = b.dataset.supLocked;
         if (lockedId) {
           var lc = E.BY_ID[lockedId];
-          toast('S등급 이상 카드에만 파트너를 장착할 수 있어요. (이 카드: ' + (lc ? lc.grade : '?') + ')', 'warn');
+          toast('S등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + (lc ? lc.grade : '?') + ')', 'warn');
           return;
         }
         var cid = b.dataset.supSlot;
@@ -673,7 +673,7 @@
 
   /* ⏳ 배너 종료 시각 (/gacha/config/bannerEnds) — 1초마다 실시간 카운트다운 */
   var bannerEnds = { pickup: 0, rerun: 0, standard: 0, supporter: 0, special: 0, specialPartner: 0 };
-  /** 배너 → bannerEnds 키 (복각 파트너는 supporterRerun, Special Partner는 specialPartner) */
+  /** 배너 → bannerEnds 키 (복각 장비는 supporterRerun, Special Equipment는 specialPartner) */
   function bannerEndKey(b) {
     if (b === 'supprerun') return 'supporterRerun';
     if (b === 'specialpartner') return 'specialPartner';
@@ -728,8 +728,8 @@
       { key: 'collection', sel: '#btnEnhance', alts: ['[data-open="collection"]', '#btnEnhanceWide', '#btnCapEnhance'], label: 'NEW', title: '도감 · 강화 · 레벨업 — 2단 4탭 육성 UI로 개편' },
       { key: 'adventure', sel: '#homeAdventure', alts: ['[data-adv-go]'], label: 'NEW', title: '모험 — 스토리 챕터 1 · 2 · 3 (72스테이지)' },
       { key: 'settings', sel: '#btnSettings', alts: [], label: 'NEW', title: '설정 — 소리 세부 조절' },
-      { key: 'warp', sel: '#homeWarp', alts: ['#hFeatureGo'], label: 'UP', title: 'Special Warp · Special Partner — 매 ★5마다 항상 50:50' },
-      { key: 'specialpartner', sel: '#tabSpecialPartner', alts: ['#tabSpecial'], label: 'NEW', title: 'Special Partner — 영문 이름 통일 · 확천 없음' }
+      { key: 'warp', sel: '#homeWarp', alts: ['#hFeatureGo'], label: 'UP', title: 'Special Warp · Special Equipment — 매 ★5마다 항상 50:50' },
+      { key: 'specialpartner', sel: '#tabSpecialPartner', alts: ['#tabSpecial'], label: 'NEW', title: 'Special Equipment — 영문 이름 통일 · 확천 없음' }
     ]
   };
   function featSeenMap() {
@@ -879,6 +879,8 @@
   /* ⚡ 모달이 열려 있거나 탭이 숨겨진 동안에는 1초 카운트다운 DOM 갱신을 건너뜁니다 */
   setInterval(function () {
     if (document.hidden || document.body.classList.contains('modal-open')) return;
+    /* 🏠 홈·모달 등 도약 화면이 아닐 때는 1초 DOM 갱신을 하지 않습니다 (배터리 · CPU 절약) */
+    if (curScreen !== 'warp') return;
     renderBannerTimer();
   }, 1000);
   /* ⚡ 번개 에너지 — 1초마다 자동 충전 정산 + 남은 시간/보유 표시 갱신 (모달이 열려 있어도 동작) */
@@ -900,9 +902,9 @@
   }
   function isPartnerBanner(b) { return b === 'supporter' || b === 'supprerun'; }
 
-  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (파트너 픽업 · 복각 포함)
+  /** 현재 선택된 배너 종류에 맞춰 뽑기 실행 (장비 픽업 · 복각 포함)
    *  ⚠️ 화면에 보이는 탭(aria-selected)과 curBanner 가 다르면 화면 기준으로 맞춥니다.
-   *     (배너 변수만 파트너로 남아 메인 픽업 클릭에 파트너 티켓이 나가던 혼선 방지) */
+   *     (배너 변수만 장비로 남아 메인 픽업 클릭에 장비 티켓이 나가던 혼선 방지) */
   function pullFromCurrent(n) {
     var domB = selectedBannerDom();
     if (domB && domB !== curBanner) {
@@ -925,7 +927,7 @@
     if (window.Sound) window.Sound.ui('banner');
     curBanner = (b === 'standard' || b === 'rerun' || b === 'supporter' || b === 'supprerun' || b === 'special' || b === 'specialpartner') ? b : 'pickup';
     try { localStorage.setItem('ng_banner', curBanner); } catch (e) {}
-    syncMainBgm();     /* 🍋 탭을 바꾸면 곧바로 BGM 전환 (Special Warp ↔ Special Partner ↔ 일반) */
+    syncMainBgm();     /* 🍋 탭을 바꾸면 곧바로 BGM 전환 (Special Warp ↔ Special Equipment ↔ 일반) */
     [['#tabPickup', 'pickup'], ['#tabRerun', 'rerun'], ['#tabStandard', 'standard'], ['#tabSupporter', 'supporter'], ['#tabSuppRerun', 'supprerun'], ['#tabSpecial', 'special'], ['#tabSpecialPartner', 'specialpartner']].forEach(function (t) {
       var el = $(t[0]);
       if (!el) return;
@@ -937,7 +939,7 @@
     /* 🚫 예전 'supporter 전용 무대' 클래스는 이제 쓰지 않습니다 — 공용 배너 레이아웃을 그대로 사용 */
     if (stage) stage.classList.remove('is-supporter');
     var sup = $('#supporterStage');
-    if (sup) { sup.hidden = true; sup.innerHTML = ''; }   /* 파트너도 일반 배너와 같은 무대를 씁니다 */
+    if (sup) { sup.hidden = true; sup.innerHTML = ''; }   /* 장비도 일반 배너와 같은 무대를 씁니다 */
     renderBanner();
     renderStatus();
     renderBannerTimer();
@@ -960,7 +962,7 @@
   }
 
   function renderBanner() {
-    /* 🌠 파트너 무대 표식 — 파트너 배너일 때만 유지 (다른 배너로 넘어가면 반드시 해제) */
+    /* 🌠 장비 무대 표식 — 장비 배너일 때만 유지 (다른 배너로 넘어가면 반드시 해제) */
     var heroStageEl = $('#heroStage');
     if (heroStageEl) {
       heroStageEl.classList.toggle('is-partner-mode', curBanner === 'supporter' || curBanner === 'supprerun');
@@ -976,14 +978,14 @@
     }
     var heroLeftEl = document.querySelector('.hero .hero-left');
     if (heroLeftEl) heroLeftEl.classList.remove('has-double');
-    /* 🌟 Special Warp · Special Partner — 전용 무대 */
+    /* 🌟 Special Warp · Special Equipment — 전용 무대 */
     if (isSpecialBanner(curBanner)) { renderSpecialBanner(curBanner === 'specialpartner'); renderSpecTabState(); return; }
     renderSpecTabState();
     var hero = $('#heroArt');
     var eyebrow = document.querySelector('.hero .eyebrow');
     var factsEl = $('#heroFacts');
     var titleEl = $('#bannerTitle');
-    /* 🌠 파트너 탭 — 등록된 파트너가 1개 이상이면 자물쇠가 풀립니다 */
+    /* 🌠 장비 탭 — 등록된 장비가 1개 이상이면 자물쇠가 풀립니다 */
     var tsup = $('#tabSupporter');
     var lockSup = !E.supportersOpen();
     var lsup = $('#tabSupLock');
@@ -996,20 +998,20 @@
     var supPick = E.supporterPickup ? E.supporterPickup() : null;
     if (supSubEl) {
       supSubEl.textContent = lockSup
-        ? '광추 도약 · 준비 중'
-        : ('광추 픽업 · ' + (supPick ? supPick.name : (fmt(E.supporters().length) + '종')));
+        ? '장비 뽑기 · 준비 중'
+        : ('장비 뽑기 · ' + (supPick ? supPick.name : (fmt(E.supporters().length) + '종')));
     }
-    /* ♻️ 파트너 복각 탭 */
+    /* ♻️ 장비 복각 탭 */
     var trr = $('#tabSuppRerun');
     var supRerunList = E.supporterRerun ? E.supporterRerun() : [];
     var lockSupR = lockSup || !supRerunList.length;
     var lrr = $('#tabSupRerunLock'); if (lrr) lrr.hidden = !lockSupR;
     if (trr) { trr.classList.toggle('is-locked', lockSupR); trr.classList.toggle('is-open', !lockSupR); }
     var supRrSub = $('#tabSupRerunSub');
-    if (supRrSub) supRrSub.textContent = lockSup ? '광추 도약 · 준비 중' : (supRerunList.length ? ('복각 ' + supRerunList.length + '명 · 선택해서 뽑기') : '복각 파트너 미지정');
+    if (supRrSub) supRrSub.textContent = lockSup ? '장비 뽑기 · 준비 중' : (supRerunList.length ? ('복각 ' + supRerunList.length + '명 · 선택해서 뽑기') : '복각 장비 미지정');
     var railFoot = $('#railFoot');
     if (railFoot) railFoot.hidden = !lockSup;
-    /* 🌠 파트너 픽업 · 파트너 복각 — 일반 배너와 같은 무대(heroStage)를 그대로 씁니다 */
+    /* 🌠 장비 픽업 · 장비 복각 — 일반 배너와 같은 무대(heroStage)를 그대로 씁니다 */
     if (curBanner === 'supporter' || curBanner === 'supprerun') {
       renderSupporterBanner(curBanner === 'supprerun');
       return;
@@ -1200,7 +1202,7 @@
   }
 
   /* ═════════════════════════════════════════════════════════════════
-   *  🌠 파트너 픽업 / ♻️ 파트너 복각 — 일반 캐릭터 픽업과 똑같은 무대 사용
+   *  🌠 장비 픽업 / ♻️ 장비 복각 — 일반 캐릭터 픽업과 똑같은 무대 사용
    *  · 왼쪽 카피(타이머·제목·설명·확률) + 오른쪽 아트 + 하단 1회/10회 버튼 + 복각 선택 카드
    * ==================================================================== */
   function renderSupporterBanner(isRerun) {
@@ -1224,16 +1226,16 @@
       var byCfg = supporterPickupId ? (E.supporterById ? E.supporterById(supporterPickupId) : null) : null;
       pick = byCfg || (E.supporterPickup && E.supporterPickup()) || list[0] || null;
     }
-    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isRerun ? 'SUPPORTER RERUN · 광추 복각' : 'DESTINY SUPPORTER · 광추 픽업');
+    if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> ' + (isRerun ? 'EQUIPMENT RERUN · 장비 복각' : 'EQUIPMENT PICKUP · 장비 픽업');
     if (!list.length || !pick) {
-      titleEl.textContent = isRerun ? '파트너 복각' : '파트너 픽업';
+      titleEl.textContent = isRerun ? '장비 복각' : '장비 픽업';
       titleEl.classList.remove('long');
-      $('#bannerSub').textContent = isRerun ? '복각 파트너 지정 대기 중' : '등록된 파트너 대기 중';
+      $('#bannerSub').textContent = isRerun ? '복각 장비 지정 대기 중' : '등록된 장비 대기 중';
       niText($('#bannerNote'), isRerun
-        ? '관리자가 복각 파트너를 지정하면 열립니다. (👑 편집 → 파트너에서 복각 최대 3명 지정)'
-        : '관리자가 파트너를 등록하면 열립니다.');
-      if (factsEl) factsEl.innerHTML = '<li><b>0</b><span>등록 파트너</span></li><li><b>—</b><span>픽업 미지정</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>';
-      if (hero) hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('warp') + '</span><b>' + (isRerun ? 'RERUN SOON' : 'COMING SOON') + '</b><small>👑 편집 → 파트너에서 지정할 수 있어요</small></div>';
+        ? '관리자가 복각 장비를 지정하면 열립니다. (👑 편집 → 장비에서 복각 최대 3명 지정)'
+        : '관리자가 장비를 등록하면 열립니다.');
+      if (factsEl) factsEl.innerHTML = '<li><b>0</b><span>등록 장비</span></li><li><b>—</b><span>픽업 미지정</span></li><li><b>' + CFG.hardPity + '</b><span>뽑 확정</span></li>';
+      if (hero) hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('warp') + '</span><b>' + (isRerun ? 'RERUN SOON' : 'COMING SOON') + '</b><small>👑 편집 → 장비에서 지정할 수 있어요</small></div>';
       var rp0 = $('#rerunPickRow'); if (rp0) { rp0.hidden = true; rp0.innerHTML = ''; }
       renderBannerTimer();
       return;
@@ -1249,11 +1251,11 @@
     niText($('#bannerNote'), (statLine.length ? '장착 보너스 ' + statLine.join(' · ') + ' — ' : '') +
       (pick.effect ? pick.effect + ' — ' : '') +
       (isRerun
-        ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 파트너를 눌러 대상을 바꿀 수 있어요'
-        : 'SSS+ 등장 시에만 파트너 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드'));
+        ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 장비를 눌러 대상을 바꿀 수 있어요'
+        : 'SSS+ 등장 시에만 장비 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드'));
     var hasOffSup = list.some(function (x) { return x.offBanner !== false; });
     if (factsEl) factsEl.innerHTML =
-      '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '파트너 픽업') + '</span></li>' +
+      '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '장비 픽업') + '</span></li>' +
       '<li><b>' + (hasOffSup ? '25' : '0') + '<span>%</span></b><span>픽뚫(상시)</span></li>' +
       '<li><b>' + fmt(CFG.hardPity) + '</b><span>뽑 확정</span></li>';
     if (hero) {
@@ -1262,7 +1264,7 @@
       var wrapS = document.createElement('div');
       wrapS.className = 'sup-hero';
       wrapS.innerHTML = supArtHtml(pick, 'sup-hero-art') +
-        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</b>';
+        '<b class="rr-ribbon">' + (isRerun ? ico('recycle') + ' 복각 장비' : ico('warp') + ' 픽업 장비') + '</b>';
       hero.appendChild(wrapS);
       addAuraStars(hero);
     }
@@ -1271,20 +1273,20 @@
     renderBannerTimer();
   }
 
-  /** 파트너 복각 선택 카드 줄 — 캐릭터 복각(.rp-*)과 같은 모양 */
+  /** 장비 복각 선택 카드 줄 — 캐릭터 복각(.rp-*)과 같은 모양 */
   function renderSupporterPickRow(list, cur) {
     var row = $('#rerunPickRow');
     if (!row) return;
     if (!list || !list.length) { row.hidden = true; row.innerHTML = ''; return; }
     row.hidden = false;
     row.innerHTML =
-      '<div class="rp-head"><b>' + ico('recycle') + ' 복각 파트너 선택</b>' +
-        '<span>' + list.length + '명 중 <b>뽑고 싶은 파트너</b>를 누르면 그 파트너가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
+      '<div class="rp-head"><b>' + ico('recycle') + ' 복각 장비 선택</b>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 장비</b>를 누르면 그 장비가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
       '<div class="rp-row">' + list.map(function (x) {
         var on = !!(cur && cur.id === x.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rpick="' + esc(x.id) + '">' +
           '<span class="rp-art">' + supArtHtml(x, 'srr-art') + '</span>' +
-          '<span class="rp-tx"><b>' + esc(x.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 파트너 뽑기') + '</i></span>' +
+          '<span class="rp-tx"><b>' + esc(x.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 장비 뽑기') + '</i></span>' +
         '</button>';
       }).join('') + '</div>';
     $$('[data-sup-rpick]', row).forEach(function (b) {
@@ -1296,7 +1298,7 @@
         saveState();
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var sp = E.supporterById(id);
-        toast('복각 파트너: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 파트너!', 'gold');
+        toast('복각 장비: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 장비!', 'gold');
         renderBanner(); renderStatus();
       });
     });
@@ -1332,10 +1334,10 @@
     if (hintEl) {
       niText(hintEl, isSpecMode ? specHintText(lock, isSpecP)
         : isSupMode
-        ? (lock ? (isSupR ? '복각 파트너 지정 대기 중' : '파트너 등록 대기 중')
+        ? (lock ? (isSupR ? '복각 장비 지정 대기 중' : '장비 등록 대기 중')
           : (state.supGuaranteed
-            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 파트너' : '픽업 파트너') + ' (스택은 📊 기록)'
-            : 'SSS+ 등장 시에만 파트너 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
+            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 장비' : '픽업 장비') + ' (스택은 📊 기록)'
+            : 'SSS+ 등장 시에만 장비 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
         : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
           : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
@@ -1347,9 +1349,9 @@
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) niText(plabel, isSpecMode
-      ? (isSpecP ? 'Special Partner 규칙 · 200뽑 확정' : 'Special Warp 규칙 · 200뽑 확정')
+      ? (isSpecP ? 'Special Equipment 규칙 · 200뽑 확정' : 'Special Warp 규칙 · 200뽑 확정')
       : isSupMode
-      ? (isSupR ? '파트너 복각 규칙 · 천장 공유' : '파트너 픽업 규칙 · SSS+ 한정')
+      ? (isSupR ? '장비 복각 규칙 · 천장 공유' : '장비 픽업 규칙 · SSS+ 한정')
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
         : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
     if (isSpecMode) {
@@ -1374,7 +1376,7 @@
       if (bSup) {
         bSup.hidden = false;
         bSup.classList.toggle('is-on', !lock);
-        niText(bSup, isSupR ? '♻️ 복각 파트너 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 파트너');
+        niText(bSup, isSupR ? '♻️ 복각 장비 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 장비');
       }
     } else if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
@@ -1436,9 +1438,9 @@
       lm.hidden = !(lock || ended);
       if (ended) {
         niText(lm, '⏰ 픽업 기간이 종료되었습니다 — 관리자가 새 픽업과 종료 일시를 저장하면 다시 뽑을 수 있어요.');
-      } else if (lock) niText(lm, isSpecMode ? (isSpecP ? 'Special Partner가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.' : '스페셜 캐릭터가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.')
-        : isSupR ? '복각 파트너가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
-        : (isSupP ? '등록된 파트너가 아직 없어요. 관리자가 등록하면 열립니다.'
+      } else if (lock) niText(lm, isSpecMode ? (isSpecP ? 'Special Equipment가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.' : '스페셜 캐릭터가 아직 등록되지 않았어요. 👑 편집 → 스페셜에서 추가하면 열립니다.')
+        : isSupR ? '복각 장비가 아직 지정되지 않았어요. 관리자가 지정하면 열립니다.'
+        : (isSupP ? '등록된 장비가 아직 없어요. 관리자가 등록하면 열립니다.'
           : '상시(픽뚫) 캐릭터가 아직 등록되지 않았어요. 관리자가 픽뚫 풀에 카드를 추가하면 열립니다.'));
     }
     var pr = document.querySelector('.pull-row');
@@ -2868,8 +2870,8 @@
   }
 
   /* ── 최고 등급 풀스크린 시네마틱 분기 ──────────────────────────────────
-   *  ★5 (Special Warp · Special Partner) → 별자리 연출 openFiveCinema
-   *  SSS+ (일반 · 상시 · 파트너)          → 차원 균열 연출 openSsspCinema
+   *  ★5 (Special Warp · Special Equipment) → 별자리 연출 openFiveCinema
+   *  SSS+ (일반 · 상시 · 장비)          → 차원 균열 연출 openSsspCinema
    * --------------------------------------------------------------------- */
   function openTopCinema(r, wrap) {
     if (!r) return;
@@ -2903,9 +2905,9 @@
     }
     var sk = (r.card && r.card.__supporter) ? null : skillOf(r.card, enhLevel(r.cardId));
     $('#scSkill').innerHTML = (r.card && r.card.__supporter)
-      ? (ico('warp') + ' ' + esc(r.card.effect || '파트너 전용 효과'))
+      ? (ico('warp') + ' ' + esc(r.card.effect || '장비 전용 효과'))
       : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
-    /* 🎨 배너 테마 — 픽업(⭐) · 상시(🌌) · 파트너(🤝) · 복각 · 스페셜 각자의 색으로 글씨를 새깁니다 */
+    /* 🎨 배너 테마 — 픽업(⭐) · 상시(🌌) · 장비(🤝) · 복각 · 스페셜 각자의 색으로 글씨를 새깁니다 */
     var bn = r.banner || '';
     var isPartnerTheme = (bn === 'supporter' || bn === 'supprerun' || bn === 'specialpartner' || r.kind === 'partner' || r.kind === 'supporter');
     var themeKey = isPartnerTheme ? 'partner'
@@ -2913,13 +2915,13 @@
         : (bn === 'rerun' ? 'rerun'
           : (bn === 'special' ? 'special' : 'pickup')));
     var badgeHtml = themeKey === 'standard' ? (ico('galaxy') + ' STANDARD')
-      : (themeKey === 'partner' ? (ico('users') + ' PARTNER')
+      : (themeKey === 'partner' ? (ico('users') + ' EQUIPMENT')
         : (themeKey === 'special' ? (ico('brightstar') + ' SPECIAL') : (ico('pickup') + ' PICK-UP')));
     var warpTxt = bn === 'standard' ? ' · STANDARD WARP'
       : (bn === 'rerun' ? ' · RERUN WARP'
-        : (bn === 'supporter' ? ' · PARTNER WARP'
-          : (bn === 'supprerun' ? ' · PARTNER RERUN WARP'
-            : (bn === 'specialpartner' ? ' · SPECIAL PARTNER WARP'
+        : (bn === 'supporter' ? ' · EQUIPMENT WARP'
+          : (bn === 'supprerun' ? ' · EQUIPMENT RERUN WARP'
+            : (bn === 'specialpartner' ? ' · SPECIAL EQUIPMENT WARP'
               : (bn === 'special' ? ' · SPECIAL WARP' : ' · LIMITED WARP')))));
     var kickerEl = $('#scKicker');
     if (kickerEl) {
@@ -3010,7 +3012,7 @@
     }, T.ready));
   }
 
-  /* ── ✨ ★5 풀스크린 시네마틱 (Special Warp · Special Partner 전용) ────────
+  /* ── ✨ ★5 풀스크린 시네마틱 (Special Warp · Special Equipment 전용) ────────
    *  SSS+ 차원 균열 연출과 완전히 다른 별자리 연출 — 약 3.8초
    *   0.0 ~ 1.1s  암전 → 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전 수렴
    *   1.1 ~ 2.6s  별 다섯 개가 왼→오 별자리 궤적으로 하나씩 점등·확대 +
@@ -3055,18 +3057,18 @@
     var skillEl = $('#fcSkill');
     if (skillEl) {
       skillEl.innerHTML = (r.card && r.card.__supporter)
-        ? (ico('warp') + ' ' + esc(r.card.effect || '파트너 전용 효과'))
+        ? (ico('warp') + ' ' + esc(r.card.effect || '장비 전용 효과'))
         : (sk ? (sk.icon + ' ' + esc(sk.name) + ' · ' + esc(sk.lines[0])) : esc(r.title || ''));
     }
 
     var kickerEl = $('#fcKicker');
     if (kickerEl) {
-      kickerEl.textContent = (partner ? 'SPECIAL PARTNER WARP' : 'SPECIAL WARP') +
+      kickerEl.textContent = (partner ? 'SPECIAL EQUIPMENT WARP' : 'SPECIAL WARP') +
         (r.guaranteed ? ' · GUARANTEED' : (r.featured ? ' · PICK-UP' : ''));
     }
     var badgeEl = $('#fcBadge');
     if (badgeEl) {
-      badgeEl.innerHTML = '<span class="fc-b5">★★★★★</span><b>' + (partner ? 'PARTNER' : 'SPECIAL') + '</b>' +
+      badgeEl.innerHTML = '<span class="fc-b5">★★★★★</span><b>' + (partner ? 'EQUIPMENT' : 'SPECIAL') + '</b>' +
         (r.guaranteed ? '<i class="fc-new">확천</i>' : '');
     }
 
@@ -3572,7 +3574,7 @@
   async function doPull(n) {
     if (pulling) return;
     var banner = curBanner;
-    /* 🛡️ 파트너 배너면 파트너 뽑기로 (픽업 티켓이 섞여 나가지 않게) */
+    /* 🛡️ 장비 배너면 장비 뽑기로 (픽업 티켓이 섞여 나가지 않게) */
     if (isPartnerBanner(banner)) { doSupporterPull(n); return; }
     if (banner === 'standard' && !stdOpen()) {
       toast(STD_LOCK_MSG, 'warn');
@@ -3787,6 +3789,7 @@
       mEl.classList.toggle('modal-full', full);
       mEl.classList.toggle('is-roster', full && id === 'roster');
       mEl.classList.toggle('is-carddetail', full && id === 'carddetail');
+      mEl.classList.toggle('is-collection', full && id === 'collection');
       mEl.classList.toggle('is-profile', id === 'profile' || id === 'profileEdit' || id === 'titleset');
     }
     modalRoot.hidden = false;
@@ -3818,7 +3821,7 @@
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
-    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile');
+    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile', 'is-collection');
     modalRoot.classList.remove('is-full');
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
@@ -3961,11 +3964,11 @@
         '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 SSS+ 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
         '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
         '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
-        '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · Special Partner <em>★5 만 스페셜</em></h3><p>' +
-          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 파트너 풀에서 나오고, <b>그 아래 등급(SSS+ · SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
+        '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · Special Equipment <em>★5 만 스페셜</em></h3><p>' +
+          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 장비 풀에서 나오고, <b>그 아래 등급(SSS+ · SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
           '<b>SSS+ 는 게임에 있는 모든 SSS+ 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합)가 픽뚫 풀</b>로 들어가 있어 스페셜 뽑기에서도 나옵니다(기본 0.01%). ' +
-          '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>매 ★5마다 항상 50% 픽업 / 50% 픽뚫 (확천 없음)</b> · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·파트너 티켓과 섞이지 않아요.</p></div>' +
-        '<div class="rule"><h3>' + ico('warp') + ' 파트너 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 파트너 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 파트너</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 파트너가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 파트너 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
+          '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>매 ★5마다 항상 50% 픽업 / 50% 픽뚫 (확천 없음)</b> · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·장비 티켓과 섞이지 않아요.</p></div>' +
+        '<div class="rule"><h3>' + ico('warp') + ' 장비 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 장비 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 장비</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 장비가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 장비 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
       '<div class="rate-band">' +
@@ -3979,8 +3982,8 @@
   var pullLogTab = 'all';
   function bannerTag(b) {
     if (b === 'special') return ico('brightstar') + ' 스페셜';
-    if (b === 'specialpartner') return ico('warp') + ' Special Partner';
-    if (b === 'supporter') return ico('warp') + ' 파트너';
+    if (b === 'specialpartner') return ico('warp') + ' Special Equipment';
+    if (b === 'supporter') return ico('warp') + ' 장비';
     return b === 'standard' ? ico('galaxy') + ' 상시' : (b === 'rerun' ? ico('rerun') + ' 복각' : ico('pickup') + ' 픽업');
   }
   function hardOfBanner(banner) {
@@ -3996,7 +3999,7 @@
     var hardP = hardOfBanner('pickup'), hardS = hardOfBanner('standard');
     var pityP = Math.max(0, Number(state.pity) || 0), pityS = Math.max(0, Number(state.stdPity) || 0);
     var rateP = E.sssPlusRate(pityP, hardP), rateS = E.sssPlusRate(pityS, hardS);
-    /* 🌠 파트너 뽑기 — 메인 픽업과 완전히 별도 스택 */
+    /* 🌠 장비 뽑기 — 메인 픽업과 완전히 별도 스택 */
     var hardPart = CFG.hardPity;
     var pityParten = Math.max(0, Number(state.supPity) || 0);
     var rateParten = E.sssPlusRate(pityParten, hardPart);
@@ -4004,7 +4007,7 @@
     var cntP = Math.max(0, Number(pb.pickup) || 0), cntS = Math.max(0, Number(pb.standard) || 0), cntR = Math.max(0, Number(pb.rerun) || 0);
     var rateTxt = function (r) { return r >= 100 ? '100%' : (r < 1 ? r.toFixed(2) : r.toFixed(1)) + '%'; };
     var pbNote = pb.estimated ? ' <span style="font-size:10.5px;color:#8b93b8">(배너별 누적은 남아 있는 최근 기록 기준)</span>' : '';
-    var tabs = [['all', '전체'], ['pickup', ico('pickup') + ' 픽업'], ['rerun', ico('rerun') + ' 복각'], ['standard', ico('galaxy') + ' 상시'], ['partner', ico('warp') + ' 파트너'], ['special', ico('brightstar') + ' Special Warp'], ['specialpartner', ico('warp') + ' Special Partner']].map(function (t) {
+    var tabs = [['all', '전체'], ['pickup', ico('pickup') + ' 픽업'], ['rerun', ico('rerun') + ' 복각'], ['standard', ico('galaxy') + ' 상시'], ['partner', ico('warp') + ' 전용 장비'], ['special', ico('brightstar') + ' Special Warp'], ['specialpartner', ico('warp') + ' Special Equipment']].map(function (t) {
       return '<button class="chip ' + (pullLogTab === t[0] ? 'is-on' : '') + '" data-pltab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');
 
@@ -4042,7 +4045,7 @@
         '<span class="pl-i">#' + fmt(e.index) + '</span>' +
         '<span class="pl-b">' + bannerTag(e.banner) + '</span>' +
         '<span class="pl-n">' + (e.name || (E.supporterById && E.supporterById(e.id) ? E.supporterById(e.id).name : e.id)) + '</span>' +
-        '<span class="pl-c">' + (e.b === 'supporter' || e.kind ? (e.f ? '파트너 픽업' : '파트너 픽뚫') : (e.featured ? '픽업' : (e.banner === 'standard' ? '상시' : '픽뚫'))) + (e.guaranteed ? ' · 확천' : '') + '</span>' +
+        '<span class="pl-c">' + (e.b === 'supporter' || e.kind ? (e.f ? '장비 픽업' : '장비 픽뚫') : (e.featured ? '픽업' : (e.banner === 'standard' ? '상시' : '픽뚫'))) + (e.guaranteed ? ' · 확천' : '') + '</span>' +
         '<span class="pl-c sss-c">' + (e.bk ? ico('fire') + ' ' : ico('party') + ' ') + (e.cycle || e.cyc || 0) + '뽑 만에' + (e.bk ? ' · 비틱' : '') + '</span>' +
         '<span class="pl-t">' + fmtWhen(e.t) + '</span>' +
       '</div>';
@@ -4060,11 +4063,11 @@
         specStackCard('character') +
         specStackCard('partner') +
         '<div class="plog-card partner">' +
-          '<div class="plc-head"><b>' + ico('warp') + ' 파트너 뽑기 (메인 픽업과 별도)</b><span class="plc-now">현재 <b>' + fmt(pityParten) + '</b>뽑째</span></div>' +
+          '<div class="plc-head"><b>' + ico('warp') + ' 장비 뽑기 (메인 픽업과 별도)</b><span class="plc-now">현재 <b>' + fmt(pityParten) + '</b>뽑째</span></div>' +
           '<div class="plc-bar partner"><i style="width:' + Math.min(100, (pityParten / hardPart) * 100).toFixed(1) + '%"></i></div>' +
           '<p class="plc-note">누적 <b>' + fmt(Number(state.supTotalPulls) || 0) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateParten) + '</b> · 최대 <b>' + hardPart + '뽑</b> 확정' +
-            (state.supGuaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 SSS+ 100% 파트너)</b>' : '') +
-            ' · SSS+ 시에만 파트너 · 픽업 75%</p>' +
+            (state.supGuaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 SSS+ 100% 장비)</b>' : '') +
+            ' · SSS+ 시에만 장비 · 픽업 75%</p>' +
         '</div>' +
         '<div class="plog-card">' +
           '<div class="plc-head"><b>' + ico('galaxy') + ' 상시 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityS) + '</b>뽑째</span></div>' +
@@ -4349,8 +4352,10 @@
   }
 
   /* 도감 */
+  /** 📚 도감 · 확률표 · 기록 — 전체화면으로 엽니다 (iPad 가로에서 카드 이름이 잘리지 않게) */
+  function openCollection() { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection, { full: true }); }
   var colFilter = 'all';      // 등급 필터 ('all' | E..SSS+)
-  var colKind = 'all';        // 분류 탭 ('all' 전체 | 'char' 캐릭터 | 'partner' 파트너 | 'enh' 강화가능)
+  var colKind = 'all';        // 분류 탭 ('all' 전체 | 'char' 캐릭터 | 'partner' 장비 | 'enh' 강화가능)
   var colSort = 'grade';      // 정렬 ('grade' | 'lv' | 'enh' | 'count' | 'name')
 
   function colSortCards(list) {
@@ -4369,13 +4374,14 @@
     return arr;
   }
 
-  /** 도감 타일 하나 — 등급(좌상단) · 중복 수량(우상단) · Lv/+강화(하단 상태줄) · 파트너/포지션/스킬은 캡션에 분리 */
+  /** 도감 타일 하나 — 등급(좌상단) · 중복 수량(우상단) · Lv/+강화(하단 상태줄) · 장비/포지션/스킬은 캡션에 분리 */
   function colTileEl(c, repId) {
     var meta = META[c.grade];
     var cnt = ownedCount(c.id);
     var lvN = cnt ? enhLevel(c.id) : 0;
     var clv = cnt ? cardLv(c.id) : 1;
     var sup = cnt ? E.equippedSupporter(state, c.id) : null;
+    var exS = cnt ? supExclusiveStateForCard(c.id) : { on: null, ready: null };
     var skC = skillOf(c, lvN);
     var isRep = cnt && repId && repId === c.id;
 
@@ -4413,6 +4419,7 @@
         (skC ? (cnt ? '<b title="' + esc(skC.detail || '') + '">' + skC.icon + ' ' + esc(skC.name) + '</b>' : '<b>' + ico('swirl') + ' ???</b>') : '') +
       '</div>' +
       (sup ? '<div class="col-tags"><span class="col-supchip" title="' + esc(sup.name) + ' (' + esc(sup.grade) + ') 장착 중">' + ico('warp') + ' <b>' + esc(sup.name) + '</b></span></div>' : '') +
+      (exS.on ? '<div class="col-tags"><span class="col-exchip is-on" title="' + esc(exS.on.name) + ' 장착 중">✨ 전용 장비 보유 중</span></div>' : (exS.ready ? '<div class="col-tags"><span class="col-exchip is-ready" title="' + esc(exS.ready.name) + ' — 눌러서 카드 육성에서 바로 장착">✨ 전용 장비 장착 가능</span></div>' : '')) +
       '<button class="rep-btn' + (isRep ? ' is-on' : '') + '" type="button">' +
         (!cnt ? '미보유' : (isRep ? '★ 대표 아이템' + (state.representative === c.id ? '' : ' (자동)') : '☆ 대표로 지정')) +
       '</button>';
@@ -4424,11 +4431,11 @@
     return item;
   }
 
-  /** 도감 — 보유 파트너 섹션 (전체/파트너 탭) */
+  /** 도감 — 보유 장비 섹션 (전체/장비 탭) */
   function colPartnerSectionHtml(list, compactHead) {
-    var head = '<div class="col-sup-head"><b>' + ico('warp') + ' 보유 파트너 <i>' + fmt(list.length) + '종</i></b>' +
+    var head = '<div class="col-sup-head"><b>' + ico('warp') + ' 보유 장비 <i>' + fmt(list.length) + '종</i></b>' +
       (compactHead ? '' : '<span class="col-sup-sub">장착 중 <b>' + fmt(supEquippedCardsTotal()) + '</b>장 · 누르면 관리 화면으로</span>') +
-      '<button class="ghost-btn sm" type="button" data-colsupbox="1">' + ico('warp') + ' 내 파트너</button></div>';
+      '<button class="ghost-btn sm" type="button" data-colsupbox="1">' + ico('warp') + ' 내 장비</button></div>';
     return '<div class="col-sup-sec">' + head +
       '<div class="col-sup-grid">' + list.map(function (sup) {
         var sid = sup.id, eq = supEquippedCount(sid), n = supOwned(sid);
@@ -4446,7 +4453,7 @@
 
   /* ── 🎴 보유 카드 · 육성 ────────────────────────────────────────────────────
    *  보유 카드만 티어(★5 → SSS+ → … → E) 순으로 섹션을 나눠 보여 주고,
-   *  카드를 누르면 바로 강화 · 레벨업 · 파트너 · 분해 육성 창이 열립니다. */
+   *  카드를 누르면 바로 강화 · 레벨업 · 장비 · 분해 육성 창이 열립니다. */
   var ROSTER_TIERS = ['★5', '★4', '★3', '★2', '★1', 'SSS+', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E'];
   function rosterOwned() {
     return (E.POOL || []).filter(function (c) { return c && !c.deleted && ownedCount(c.id) > 0; });
@@ -4482,7 +4489,7 @@
           '<span><i>' + ico('growth') + '</i> 최고 Lv.<b>' + fmt(maxLv || 1) + '</b></span>' +
           '<span class="rost-enh"><i>' + ico('bolt') + '</i> 강화 대기 <b>' + fmt(enhN) + '</b>종</span>' +
         '</div>' +
-        '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 파트너 · 분해</b> 육성 장이 열립니다.</p>' +
+        '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 장비 · 분해</b> 육성 장이 열립니다.</p>' +
         (groups.length ? '<div class="rost-jump" role="tablist" aria-label="티어 빠른 이동">' + groups.map(function (grp) {
           var meta0 = META[grp.g] || META['E'];
           return '<button class="rost-jump-chip ' + gradeClass(grp.g) + '" type="button" data-jump="' + esc(grp.g) + '" style="--g:' + meta0.color + '"><b>' + esc(grp.g) + '</b><i>' + fmt(grp.list.length) + '</i></button>';
@@ -4499,7 +4506,8 @@
                 var sup = (window.GachaEngine && E.equippedSupporter) ? E.equippedSupporter(state, c.id) : null;
                 var btTip = '';
                 try { if (window.GachaBT) btTip = ' · 돌파 ' + GachaBT.titleOf(c) + ' (' + lv + '/10)'; } catch (e) {}
-                return '<button class="rost-tile" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '" title="' + esc(c.name + btTip) + '">' +
+                var exS = supExclusiveStateForCard(c.id);
+                return '<button class="rost-tile' + (exS.ready ? ' has-ex-ready' : '') + '" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '" title="' + esc(c.name + btTip) + '">' +
                   '<span class="rost-art" data-rost-art="' + esc(c.id) + '"></span>' +
                   '<span class="rost-grade">' + esc(c.grade) + '</span>' +
                   (ownedCount(c.id) > 1 ? '<span class="rost-cnt">×' + fmt(ownedCount(c.id)) + '</span>' : '') +
@@ -4508,14 +4516,16 @@
                     '<em class="rost-lvbadge">Lv.' + lv + '</em>' +
                     '<em class="rost-enhbadge' + (en >= ENH_MAX ? ' is-max' : '') + '">' + (en >= ENH_MAX ? 'MAX' : '+' + en) + '</em>' +
                     (enhMap[c.id] ? '<i class="rost-can">강화</i>' : '') +
-                    (sup ? '<i class="rost-sup" title="' + esc(sup.name) + ' 장착">' + ico('warp') + ' 파트너</i>' : '') +
+                    (sup ? '<i class="rost-sup" title="' + esc(sup.name) + ' 장착">' + ico('warp') + ' 장비</i>' : '') +
                   '</span>' +
+                  (exS.on ? '<i class="rost-ex is-on" title="' + esc(exS.on.name) + ' 장착 중">✨ 전용 장비 보유 중</i>' :
+                    (exS.ready ? '<span class="rost-ex rost-ex-btn" role="button" tabindex="0" data-ex-equip="' + esc(exS.ready.id) + '" data-ex-card="' + esc(c.id) + '" title="' + esc(exS.ready.name) + ' 바로 장착" aria-label="' + esc(exS.ready.name) + ' 전용 장비 장착 가능 — 바로 장착">✨ 전용 장비 장착 가능</span>' : '')) +
                 '</button>';
               }).join('') + '</div>' +
             '</section>';
           }).join('')
         : '<div class="enh-empty"><b>' + ico('card') + ' 아직 보유한 카드가 없어요</b>' +
-          '<p>도약에서 카드를 뽑으면 여기에 <b>티어 순서</b>로 모여요. 뽑은 카드를 눌러 바로 <b>레벨업 · 강화 · 파트너 장착</b>을 할 수 있습니다.</p>' +
+          '<p>도약에서 카드를 뽑으면 여기에 <b>티어 순서</b>로 모여요. 뽑은 카드를 눌러 바로 <b>레벨업 · 강화 · 전용 장비 장착</b>을 할 수 있습니다.</p>' +
           '<button class="solid-btn" type="button" data-rost-warp="1">' + ico('warp') + ' 도약하러 가기</button></div>') +
       '</div>';
 
@@ -4537,13 +4547,15 @@
       });
     });
     $$('[data-rost]', body).forEach(function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (ev) {
         var id = b.getAttribute('data-rost');
         if (!id) return;
+        if (ev && ev.target && ev.target.closest && ev.target.closest('[data-ex-equip]')) return;
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         openCardDetail(id, 'enhance', 'roster');
       });
     });
+    bindExclusiveEquip(body);
     var warpBtn = $('[data-rost-warp]', body);
     if (warpBtn) warpBtn.addEventListener('click', function () {
       closeModal();
@@ -4564,7 +4576,7 @@
     var kindDefs = [
       ['all', ico('book') + ' 전체', s.ownedCount + '/' + s.totalCards],
       ['char', ico('card') + ' 캐릭터', s.ownedCount + '종'],
-      ['partner', ico('warp') + ' 파트너', supIds.length + '종'],
+      ['partner', ico('warp') + ' 전용 장비', supIds.length + '종'],
       ['enh', ico('bolt') + ' 강화가능', enhList.length + '종']
     ];
     var kindTabs = '<div class="col-kinds" role="tablist" aria-label="도감 분류">' + kindDefs.map(function (t) {
@@ -4585,6 +4597,7 @@
     }).join('');
 
     body.innerHTML =
+      '<p class="col-mode-lead">' + ico('book') + ' <b>수집 현황</b> — 미보유 카드는 <b>???</b> 로 표시돼요 · 확률표 · 뽑기 기록은 아래 <b>확률표 · 기록</b> 버튼에서 확인하세요</p>' +
       '<div class="col-progress"><span>도감 완성도 <b style="color:#fff">' + Math.round(s.ownedCount / s.totalCards * 100) + '%</b></span>' +
         '<span class="bar"><i style="width:' + (s.ownedCount / s.totalCards * 100) + '%"></i></span>' +
         '<span>' + s.ownedCount + ' / ' + s.totalCards + '</span></div>' +
@@ -4595,15 +4608,14 @@
         '<label class="col-sortwrap"><span>' + ico('refresh') + ' 정렬</span><select id="colSort" aria-label="정렬">' + sortOpts + '</select></label>' +
       '</div>' +
       '<div class="col-tools">' +
-        '<button class="ghost-btn sm" id="colEnh" type="button">' + ico('bolt') + ' 카드 강화 (' + fmt(enhList.length) + ')</button>' +
-        '<button class="ghost-btn sm" id="colDis" type="button">' + ico('recycle') + ' 중복 일괄 분해</button>' +
-        '<span class="col-hint">카드를 누르면 <b>강화 · 레벨업 · 파트너 · 분해</b> 탭이 열려요</span>' +
+        '<button class="solid-btn sm" id="colRosterGo" type="button">' + ico('card') + ' 보유 카드 · 육성 열기</button>' +
+        '<span class="col-hint">도감은 <b>수집 · 확률 · 기록</b> 확인용 — 육성(강화 · 레벨업 · 전용 장비 · 분해)은 <b>보유 카드 · 육성</b>에서 카드를 누르면 열려요</span>' +
       '</div>' +
       '<div class="col-content"></div>';
 
     var content = $('.col-content', body);
 
-    /* 파트너 목록 */
+    /* 장비 목록 */
     var supList = supIds.map(function (sid) { return E.supporterById(sid); }).filter(function (sp) {
       return sp && (colFilter === 'all' || sp.grade === colFilter);
     });
@@ -4612,8 +4624,8 @@
         content.insertAdjacentHTML('beforeend', colPartnerSectionHtml(supList, colKind === 'all'));
       } else if (colKind === 'partner') {
         content.insertAdjacentHTML('beforeend',
-          '<div class="enh-empty"><b>' + ico('warp') + ' 보유한 파트너가 없어요</b>' +
-          '<p>파트너는 <b>' + ico('warp') + ' 파트너 뽑기</b>에서 SSS+ 등장 시 나와요. 모은 파트너는 여기서 한눈에 보고 카드에 장착할 수 있어요.</p>' +
+          '<div class="enh-empty"><b>' + ico('warp') + ' 보유한 장비가 없어요</b>' +
+          '<p>장비는 <b>' + ico('warp') + ' 장비 뽑기</b>에서 SSS+ 등장 시 나와요. 모은 장비는 여기서 한눈에 보고 카드에 장착할 수 있어요.</p>' +
           (colFilter !== 'all' ? '<button class="ghost-btn" type="button" data-f="all">전체 등급 보기</button>' : '') + '</div>');
       }
     }
@@ -4656,10 +4668,8 @@
     }
 
     /* ── 바인딩 ── */
-    var colEnh = $('#colEnh', body);
-    if (colEnh) colEnh.addEventListener('click', function () { openEnhance('enhance'); });
-    var colDis = $('#colDis', body);
-    if (colDis) colDis.addEventListener('click', function () { openEnhance('dismantle'); });
+    var colRosterGo = $('#colRosterGo', body);
+    if (colRosterGo) colRosterGo.addEventListener('click', function () { closeModal(); openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true }); });
     $$('[data-ck]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         if (colKind === b.dataset.ck) return;
@@ -4912,7 +4922,7 @@
       var goEnh = $('#cbEnh', body);
       if (goEnh) goEnh.addEventListener('click', function () { openEnhance('enhance'); });
       var goCol = $('#cbCol', body);
-      if (goCol) goCol.addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+      if (goCol) goCol.addEventListener('click', function () { openCollection(); });
     });
     toast(CARD_CAP_MSG, 'warn');
   }
@@ -5019,7 +5029,7 @@
     if (currentModal && currentModal.id === 'enhance') refreshEnhance();
     else if (currentModal && currentModal.id === 'carddetail') {
       if (ownedCount(id) > 0) refreshModal();
-      else openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+      else openCollection();
     }
     else if (currentModal && currentModal.id === 'collection') refreshModal();
   }
@@ -5121,19 +5131,19 @@
     '</div>';
   }
 
-  /** 🌠 강화 창 파트너 장착 도크 — 보유한 모든 카드에 파트너 장착 칸 (S등급 이상 장착 · E~A 잠금 표시) */
+  /** 🌠 강화 창 전용 장비 장착 도크 — 보유한 모든 카드에 전용 장비 장착 칸 (S등급 이상 장착 · E~A 잠금 표시) */
   function enhPartnerDockHtml() {
     var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
       .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); });
     var supN = supOwnedIds().length;
     var head = '<div class="esp-head">' +
-        '<b>' + ico('warp') + ' 파트너 장착</b>' +
-        '<span>보유 카드마다 1칸 · <b>S · SS · SSS · SSS+</b> 카드에만 장착할 수 있어요 · 보유 파트너 <b>' + fmt(supN) + '종</b></span>' +
-        '<button class="ghost-btn sm" id="espBoxBtn" type="button">' + ico('warp') + ' 내 파트너</button>' +
+        '<b>' + ico('warp') + ' 전용 장비 장착</b>' +
+        '<span>보유 카드마다 1칸 · <b>S · SS · SSS · SSS+</b> 카드에만 장착할 수 있어요 · 보유 장비 <b>' + fmt(supN) + '종</b></span>' +
+        '<button class="ghost-btn sm" id="espBoxBtn" type="button">' + ico('warp') + ' 내 장비</button>' +
       '</div>';
     if (!owned.length) {
       return '<div class="enh-sup-dock">' + head +
-        '<p class="empty-note">보유 카드가 없어요 — 뽑기로 카드를 모으면 여기서 파트너를 장착할 수 있어요.</p></div>';
+        '<p class="empty-note">보유 카드가 없어요 — 뽑기로 카드를 모으면 여기서 장비를 장착할 수 있어요.</p></div>';
     }
     return '<div class="enh-sup-dock">' + head +
       '<div class="esp-list">' + owned.map(function (c) {
@@ -5264,7 +5274,7 @@
     var allBtn = $('#disAll', body);
     if (allBtn) allBtn.addEventListener('click', doDismantleDupes);
     var colBtn = $('[data-ecol]', body);
-    if (colBtn) colBtn.addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+    if (colBtn) colBtn.addEventListener('click', function () { openCollection(); });
     var espBox = $('#espBoxBtn', body);
     if (espBox) espBox.addEventListener('click', function () { openSupporterBox(); });
     bindLevelUpButtons(body);
@@ -5475,7 +5485,7 @@
       { card: card.name, grade: card.grade, count: n, gems: got, owned: ownedCount(id) });
     renderStatus();
     toast('♻️ ' + card.name + ' ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got), 'gold');
-    if (!ownedCount(id)) openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+    if (!ownedCount(id)) openCollection();
     else if (currentModal && currentModal.id === 'carddetail') cd2Refresh();
     else if (currentModal && currentModal.id === 'enhance') refreshEnhance();
     else if (currentModal && currentModal.id === 'collection') refreshModal();
@@ -5517,7 +5527,7 @@
       ((p.max || !noPotions) ? '' : '<p class="cl-empty">' + ico('potion') + ' 레벨업 물약이 없어요 — <b>' + ico('shop') + ' 상점 교환 → ' + ico('sparkle') + ' 별빛 잔광</b>에서 구매할 수 있어요.<button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
     '</div>';
   }
-  /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·파트너 그대로) */
+  /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·장비 그대로) */
   function cardStatsLvPreview(card, lv) {
     return Battle.stats(card.grade, ownedCount(card.id), 1, enhLevel(card.id), card, false, lv);
   }
@@ -5615,13 +5625,13 @@
   var CD2_TABS = [
     ['enhance', 'bolt', '강화'],
     ['level', 'growth', '레벨업'],
-    ['partner', 'warp', '파트너'],
+    ['partner', 'warp', '전용 장비'],
     ['dismantle', 'recycle', '분해']
   ];
   var cardDetailFrom = 'collection';   // 'roster' | 'collection' — 뒤로가기 목적지
   function cd2GoBack() {
     if (cardDetailFrom === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
-    else openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+    else openCollection();
   }
   function openCardDetail(id, tab, from) {
     if (!id || !E.BY_ID[id] || !ownedCount(id)) return;
@@ -5856,7 +5866,7 @@
     '</div>';
   }
 
-  /** 🤝 파트너 탭 — 현재 장착 슬롯 크게 + 보유 파트너 원클릭 장착/교체/해제 */
+  /** 🤝 장비 탭 — 현재 장착 슬롯 크게 + 보유 장비 원클릭 장착/교체/해제 */
   function cd2PartnerPanel(card, ctx) {
     var id = card.id;
     var eligible = !E.canEquipSupporterOn || E.canEquipSupporterOn(card);
@@ -5864,8 +5874,8 @@
       return '<div class="cd2-pane cd2-pt">' +
         '<div class="cd2-lockbox">' +
           '<span class="cd2-lock-ic">' + ico('lock') + '</span>' +
-          '<b>이 카드에는 파트너를 장착할 수 없어요</b>' +
-          '<p>파트너는 <b>S · SS · SSS · SSS+</b> 등급 카드에만 장착돼요. 이 카드는 <b>' + esc(card.grade) + '</b>등급이에요.</p>' +
+          '<b>이 카드에는 장비를 장착할 수 없어요</b>' +
+          '<p>장비는 <b>S · SS · SSS · SSS+</b> 등급 카드에만 장착돼요. 이 카드는 <b>' + esc(card.grade) + '</b>등급이에요.</p>' +
         '</div>' +
         '<p class="cd2-note">' + ico('bulb') + ' 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업 · ' + ico('recycle') + ' 분해를 쓸 수 있어요.</p>' +
       '</div>';
@@ -5887,9 +5897,9 @@
       : '<div class="cd2-pt-now is-empty">' +
           '<span class="cd2-pt-slot" aria-hidden="true">' + ico('warp') + '</span>' +
           '<div class="cd2-pt-info">' +
-            '<span class="cd2-pt-kicker">' + ico('warp') + ' 파트너 슬롯</span>' +
-            '<b class="cd2-pt-name">아직 장착된 파트너가 없어요</b>' +
-            '<span class="cd2-pt-sub">아래 보유 파트너를 누르면 바로 장착돼요 · 카드마다 1칸</span>' +
+            '<span class="cd2-pt-kicker">' + ico('warp') + ' 장비 슬롯</span>' +
+            '<b class="cd2-pt-name">아직 장착된 장비가 없어요</b>' +
+            '<span class="cd2-pt-sub">아래 보유 장비를 누르면 바로 장착돼요 · 카드마다 1칸</span>' +
           '</div>' +
         '</div>';
 
@@ -5898,23 +5908,24 @@
     var ids = supOwnedIds().filter(function (sid) { return !!E.supporterById(sid); });
     var listHtml;
     if (!supAll.length && !ids.length) {
-      listHtml = '<p class="cd2-empty-line">' + ico('warp') + ' 아직 등록된 파트너가 없어요 — 관리자가 파트너를 등록하면 여기에서 장착할 수 있어요.</p>';
+      listHtml = '<p class="cd2-empty-line">' + ico('warp') + ' 아직 등록된 장비가 없어요 — 관리자가 장비를 등록하면 여기에서 장착할 수 있어요.</p>';
     } else if (!ids.length) {
-      listHtml = '<div class="cd2-emptybox"><b>보유한 파트너가 없어요</b>' +
-        '<p>보유 파트너 ' + fmt(supOwnedIds().length) + '종 중 이 카드에 맞는 파트너가 없어요. ' + ico('warp') + ' 파트너 뽑기로 모아 보세요.</p>' +
-        '<button class="ghost-btn sm" id="cd2SupBox2" type="button">' + ico('warp') + ' 내 파트너</button></div>';
+      listHtml = '<div class="cd2-emptybox"><b>보유한 장비가 없어요</b>' +
+        '<p>보유 장비 ' + fmt(supOwnedIds().length) + '종 중 이 카드에 맞는 장비가 없어요. ' + ico('warp') + ' 장비 뽑기로 모아 보세요.</p>' +
+        '<button class="ghost-btn sm" id="cd2SupBox2" type="button">' + ico('warp') + ' 내 장비</button></div>';
     } else {
-      listHtml = '<div class="cd2-pt-list-h">보유 파트너 <b>' + fmt(ids.length) + '</b>종 · 누르면 바로 ' + (cur ? '교체' : '장착') + '</div>' +
+      listHtml = '<div class="cd2-pt-list-h">보유 장비 <b>' + fmt(ids.length) + '</b>종 · 누르면 바로 ' + (cur ? '교체' : '장착') + '</div>' +
         '<div class="cd2-pt-list">' + ids.map(function (sid) {
           var sp = E.supporterById(sid), sb = E.supporterBonus(sp, id), eq = supEquippedCount(sid), ownN = supOwned(sid);
           var isOn = !!(cur && cur.id === sid);
           var can = E.canEquipSupporter(sp, id);
           var req = (E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '');
           var full = !isOn && eq >= ownN;
-          return '<button class="cd2-pt-item' + (isOn ? ' is-on' : '') + (full ? ' is-full' : '') + (can ? '' : ' is-locked') + ' ' + gradeClass(sp.grade) + '" type="button" data-cd2-sup="' + esc(sid) + '"' + (can ? (full ? ' disabled' : '') : ' disabled aria-disabled="true"') + ' style="--g:' + META[sp.grade].color + '">' +
+          var isExcl = (E.isExclusiveSupporter && E.isExclusiveSupporter(sp)) && E.canEquipSupporter(sp, id);
+          return '<button class="cd2-pt-item' + (isOn ? ' is-on' : '') + (full ? ' is-full' : '') + (can ? '' : ' is-locked') + (isExcl ? ' is-excl' : '') + ' ' + gradeClass(sp.grade) + '" type="button" data-cd2-sup="' + esc(sid) + '"' + (can ? (full ? ' disabled' : '') : ' disabled aria-disabled="true"') + ' style="--g:' + META[sp.grade].color + '">' +
               supArtHtml(sp, 'sup-art cd2-pt-art sm') +
               '<span class="cd2-pt-info">' +
-                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(sp.grade) + '</i><b>' + esc(sp.name) + '</b>' + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em>') + '</span>' +
+                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(sp.grade) + '</i><b>' + esc(sp.name) + '</b>' + (isExcl ? '<em class="ex-mini is-ready">✨ 전용 장비</em>' : '') + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em>') + '</span>' +
                 '<span class="cd2-pt-sub">' + esc(sp.sub || supTargetLabel(sp)) + '</span>' +
                 supBonusChips(sb, 'sm') +
                 (sp.effect ? '<span class="cd2-pt-effect">' + ico('warp') + ' ' + esc(sp.effect) + '</span>' : '') +
@@ -5923,14 +5934,14 @@
               '<span class="cd2-pt-act">' + (can ? (isOn ? '장착 중' : (cur ? '교체' : '장착')) : ico('lock') + ' 전용') + '</span>' +
             '</button>';
         }).join('') + '</div>' +
-        '<div class="cd2-pt-foot"><button class="ghost-btn sm" id="cd2SupBox" type="button">' + ico('warp') + ' 내 파트너 전체 보기</button></div>';
+        '<div class="cd2-pt-foot"><button class="ghost-btn sm" id="cd2SupBox" type="button">' + ico('warp') + ' 내 장비 전체 보기</button></div>';
     }
-    return '<div class="cd2-pane cd2-pt">' + nowHtml + listHtml +
-      (cur ? '' : '<p class="cd2-note">' + ico('bulb') + ' 파트너를 장착하면 보너스 HP · 공격력 · 방어력이 이 카드의 전투 스탯에 바로 더해져요. 전용 대상 카드와 일치하면 ×' + E.SUPPORTER_MATCH_MUL + ' 보너스!</p>') +
+    return '<div class="cd2-pane cd2-pt">' + supExclusiveBannerHtml(id) + nowHtml + listHtml +
+      (cur ? '' : '<p class="cd2-note">' + ico('bulb') + ' 장비를 장착하면 보너스 HP · 공격력 · 방어력이 이 카드의 전투 스탯에 바로 더해져요. 전용 대상 카드와 일치하면 ×' + E.SUPPORTER_MATCH_MUL + ' 보너스!</p>') +
       cd2AllPartnersHtml(card, ids) +
     '</div>';
   }
-  /** 🤝 파트너 탭 — 전체 파트너(미보유 포함) · 전용 제한 · 획득처 */
+  /** 🤝 장비 탭 — 전체 장비(미보유 포함) · 전용 제한 · 획득처 */
   function cd2AllPartnersHtml(card, ownedIds) {
     var all = (E.supporters ? E.supporters() : []).filter(function (sp) { return sp && sp.inGacha !== false; });
     if (!all.length) return '';
@@ -5951,10 +5962,10 @@
       '</li>';
     }).join('');
     return '<div class="bt-board pt-board">' +
-      '<div class="bt-head"><b>' + ico('warp') + ' 전체 파트너</b>' +
+      '<div class="bt-head"><b>' + ico('warp') + ' 전체 장비</b>' +
         '<span class="bt-tier">' + fmt(all.length) + '종 · 보유 ' + fmt(ownedIds.length) + '종</span></div>' +
       '<ul class="cd2-pt-all">' + rows + '</ul>' +
-      '<p class="bt-foot">' + ico('bulb') + ' 미보유 파트너는 🌠 파트너 뽑기 · 🍋 Special Partner 에서 만날 수 있어요. 전용 파트너는 지정 카드에만 장착됩니다.</p>' +
+      '<p class="bt-foot">' + ico('bulb') + ' 미보유 장비는 🌠 장비 뽑기 · 🍋 Special Equipment 에서 만날 수 있어요. 전용 장비는 지정 카드에만 장착됩니다.</p>' +
     '</div>';
   }
 
@@ -6038,14 +6049,16 @@
     var supOK = !E.canEquipSupporterOn || E.canEquipSupporterOn(card);
     var isRep = state.representative === id;
     var ctx = { id: id, own: own, lv: lv, st: st };
+    var exSt = supOK ? supExclusiveStateForCard(id) : { on: null, ready: null, list: [] };
+    var exBanner = supOK ? supExclusiveBannerHtml(id) : '';
 
     var supMini = supOK
-      ? '<button class="cd2-supmini' + (curSup ? ' is-on' : '') + '" type="button" data-cdtab="partner" title="파트너 탭으로">' +
+      ? '<button class="cd2-supmini' + (curSup ? ' is-on' : '') + (exSt.list.length ? ' has-ex' : '') + '" type="button" data-cdtab="partner" title="전용 장비 탭으로">' +
           '<span class="cd2-sm-ic">' + ico('warp') + '</span>' +
-          '<span class="cd2-sm-tx"><i>장착 파트너</i><b>' + (curSup ? esc(curSup.name) + ' <em>' + esc(curSup.grade) + '</em>' : '없음 — 눌러서 장착') + '</b></span>' +
+          '<span class="cd2-sm-tx"><i>장착 장비' + (exSt.ready ? '<em class="ex-mini is-ready">✨ 전용 장비 장착 가능</em>' : (exSt.on ? '<em class="ex-mini is-on">✨ 전용 장비 보유 중</em>' : '')) + '</i><b>' + (curSup ? esc(curSup.name) + ' <em>' + esc(curSup.grade) + '</em>' : '없음 — 눌러서 장착') + '</b></span>' +
           '<i class="cd2-sm-go">' + (curSup ? '교체' : '장착') + '</i>' +
         '</button>'
-      : '<div class="cd2-supmini is-locked"><span class="cd2-sm-ic">' + ico('lock') + '</span><span class="cd2-sm-tx"><i>파트너</i><b>S등급 이상 카드부터 장착할 수 있어요</b></span><i class="cd2-sm-go">' + esc(card.grade) + '</i></div>';
+      : '<div class="cd2-supmini is-locked"><span class="cd2-sm-ic">' + ico('lock') + '</span><span class="cd2-sm-tx"><i>장비</i><b>S등급 이상 카드부터 장착할 수 있어요</b></span><i class="cd2-sm-go">' + esc(card.grade) + '</i></div>';
 
     var skillHtml = sk
       ? '<div class="cd-skill cd2-skill">' +
@@ -6062,7 +6075,7 @@
     var tabDefs = {
       enhance: lv >= ENH_MAX ? 'MAX' : '+' + lv,
       level: 'Lv.' + cardLv(id),
-      partner: !supOK ? '잠금' : (curSup ? '장착' : '없음'),
+      partner: !supOK ? '잠금' : (exSt.ready ? '✨ 보유' : (curSup ? '장착' : '없음')),
       dismantle: '중복 ' + Math.max(0, own - 1)
     };
     var tabsHtml = '<div class="cd2-tabs" role="tablist" aria-label="카드 육성 탭">' + CD2_TABS.map(function (t) {
@@ -6099,6 +6112,7 @@
             cd2StatTile('전투력', ico('bolt'), combatPower(st), null) +
           '</div>' +
           supMini +
+          exBanner +
           skillHtml +
           '<div class="cd2-side-actions">' +
             '<button class="ghost-btn' + (isRep ? ' gold' : '') + '" id="cd2Rep" type="button">' + (isRep ? '★ 대표 해제' : '☆ 대표로 지정') + '</button>' +
@@ -6115,6 +6129,7 @@
       $$('.cd2-side, .cd2-main', body).forEach(function (el) { el.scrollTop = 0; });
     } catch (e) {}
     bindLevelUpButtons(body);
+    bindExclusiveEquip(body);
 
     /* 탭 전환 */
     $$('[data-cdtab]', body).forEach(function (b) {
@@ -6182,7 +6197,7 @@
     var lvM = $('#cd2LvMax', body);
     if (lvM) lvM.addEventListener('click', function () { potionUseMax(id); });
 
-    /* 🤝 파트너 탭 바인딩 */
+    /* 🤝 장비 탭 바인딩 */
     var un = $('#cd2SupUnequip', body);
     if (un) un.addEventListener('click', function () { unequipSupporter(id); });
     $$('[data-cd2-sup]', body).forEach(function (b) {
@@ -7100,7 +7115,7 @@
         '<div class="profile-info">' +
           '<p class="p-eyebrow">MY PROFILE · 내 프로필</p>' +
           '<div class="p-id-row">' +
-            '<span class="p-av">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', myProfile().frame || '') + '</span>' +
+            '<button class="p-av p-av-btn" id="profileAvEdit" type="button" title="프로필 사진 바꾸기 — 보유 카드 선택" aria-label="프로필 사진 바꾸기">' + avatarSpecHtml(myNick(), myProfile().avatar || {}, 'lg', myProfile().frame || '') + '<em class="p-av-cam">' + ico('edit') + '</em></button>' +
             '<div class="p-id-tx">' +
               '<h3 class="p-nick">' + esc(myNick()) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(myProfile().title) : '') + ' <i>@' + esc(me.id) + '</i></h3>' +
               '<p class="p-bio' + (myProfile().bio ? '' : ' is-empty') + '">' +
@@ -7151,7 +7166,9 @@
     if (rep) $('#profileRep', body).appendChild(buildCard(rep, {}));
     var peBtn = $('#btnProfileEdit', body);
     if (peBtn) peBtn.addEventListener('click', openProfileEdit);
-    $('#btnProfileRep', body).addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+    var pavBtn = $('#profileAvEdit', body);
+    if (pavBtn) pavBtn.addEventListener('click', openProfileEdit);
+    $('#btnProfileRep', body).addEventListener('click', function () { openCollection(); });
     $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', ico('users') + ' 친구', renderFriends); });
     var ppBtn = $('#btnProfileParty', body);
     if (ppBtn) ppBtn.addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
@@ -7709,7 +7726,7 @@
       var cid = box.dataset.bragCardId;
       var card = cid ? E.BY_ID[cid] : null;
       if (card) { box.appendChild(buildCard(card, {})); return; }
-      /* 🌟 Special Partner 자랑 — 광추 아트로 표시 */
+      /* 🌟 Special Equipment 자랑 — 광추 아트로 표시 */
       var spPartner = (cid && SPE && SPE.partnerById) ? SPE.partnerById(cid) : null;
       if (spPartner) { box.innerHTML = specArtHtml(spPartner, 'brag-sup-art'); return; }
       /* 카드 정보가 없는 옛 기록은 이름 · 등급 텍스트 카드로 표시 */
@@ -7843,10 +7860,10 @@
     var premOwned = bpPremiumOwned();
     var premEnded = bpEnded();
     var rows = [
-      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 파트너 1회 뽑기' },
+      { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 장비 1회 뽑기' },
       { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' },
-      { key: 'supp_ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기 · SSS+ 등장 시 파트너' },
-      { key: 'spec_ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · Special Partner 1회 뽑기 · ★5 최고 등급' }
+      { key: 'supp_ticket', ico: SUPP_ICON, name: '장비 티켓', sub: ico('warp') + ' 장비 배너 1회 뽑기 · SSS+ 등장 시 장비' },
+      { key: 'spec_ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · Special Equipment 1회 뽑기 · ★5 최고 등급' }
     ];
     body.innerHTML =
       '<div class="shop-box star-shop">' +
@@ -8170,7 +8187,7 @@
   function bpPick(n)  { return { type: 'ticket',    n: n, ico: ico('ticket'), name: '픽업 티켓' }; }
   function bpStd(n)   { return { type: 'stdTicket', n: n, ico: ico('galaxy'), name: '상시 티켓' }; }
   /* SUPP_ICON 상수는 아래(상점 구역)에서 선언되므로, 트랙 생성 시점에는 마크업을 직접 씁니다 */
-  function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: '<i class="suppt" aria-hidden="true"></i>', name: '파트너 티켓' }; }
+  function bpSupp(n)  { return { type: 'suppTicket', n: n, ico: '<i class="suppt" aria-hidden="true"></i>', name: '장비 티켓' }; }
   function bpStamina(n) { return { type: 'stamina', n: n, ico: ico('stamina'), name: '번개 에너지' }; }
   function bpBox(min, n) {
     return { type: 'box', min: min || '', n: n, ico: ico('dice'),
@@ -8216,7 +8233,7 @@
     { free: [bpBox('', 2)],        prem: [bpPot('lvup_x', 2)] },        // Lv.37
     { free: [bpPot('lvup_l', 2)],  prem: [bpGems(250)] },               // Lv.38
     { free: [bpGems(180)],         prem: [bpPick(2)] },                 // Lv.39
-    { free: [bpBox('S', 1), bpGems(200)], prem: [bpBox('S', 1), bpStars(40), bpSupp(2), bpGems(800), bpStamina(30)] }  // Lv.40 (파트너 티켓 + 은하옥 800 + 번개 30)
+    { free: [bpBox('S', 1), bpGems(200)], prem: [bpBox('S', 1), bpStars(40), bpSupp(2), bpGems(800), bpStamina(30)] }  // Lv.40 (장비 티켓 + 은하옥 800 + 번개 30)
   ];
 
   /* ── 시즌 키 · 상태(시즌 변경 시 자동 초기화 · 일일/주간 리셋) ─────────── */
@@ -8367,7 +8384,7 @@
     if (r.type === 'starlight') { state.starlight = (state.starlight || 0) + n; return ico('brightstar') + ' 찬란한 별빛 +' + fmt(n); }
     if (r.type === 'ticket') { state.tickets = (state.tickets || 0) + n; return ico('ticket') + ' 픽업 티켓 ×' + fmt(n); }
     if (r.type === 'stdTicket') { state.stdTickets = (state.stdTickets || 0) + n; return ico('galaxy') + ' 상시 티켓 ×' + fmt(n); }
-    if (r.type === 'suppTicket') { state.suppTickets = (state.suppTickets || 0) + n; return SUPP_ICON + ' 파트너 티켓 ×' + fmt(n); }
+    if (r.type === 'suppTicket') { state.suppTickets = (state.suppTickets || 0) + n; return SUPP_ICON + ' 장비 티켓 ×' + fmt(n); }
     if (r.type === 'box') {
       (sink || bpBoxQueue).push({ n: n, min: r.min || '', name: r.name });
       return r.name + ' ×' + fmt(n);
@@ -8835,15 +8852,15 @@
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
   var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'spec_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
   /** 티켓 종류 한글 이름 */
-  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '파트너' : (k === 'spec_ticket' ? '스페셜' : (k === 'standard' ? '상시' : '픽업')); }
+  function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '장비' : (k === 'spec_ticket' ? '스페셜' : (k === 'standard' ? '상시' : '픽업')); }
   var DEAL_LIMIT = 2;   // 특가 아이템 1종당 하루 구매 한도
 
   /** 상점 아이템(티켓 포함) 정의 조회 */
   function emberItemDef(key) {
     if (key === 'pickup') return { key: 'pickup', kind: 'ticket', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 배너 1회 뽑기', price: SHOP_PRICE.pickup };
     if (key === 'standard') return { key: 'standard', kind: 'ticket', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기', price: SHOP_PRICE.standard };
-    if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '파트너 티켓', sub: ico('warp') + ' 파트너 배너 1회 뽑기', price: SHOP_PRICE.supporter };
-    if (key === 'spec_ticket' || key === 'special') return { key: 'spec_ticket', kind: 'ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · Special Partner 1회 뽑기', price: SHOP_PRICE.spec };
+    if (key === 'supp_ticket' || key === 'supporter') return { key: 'supp_ticket', kind: 'ticket', ico: SUPP_ICON, name: '장비 티켓', sub: ico('warp') + ' 장비 배너 1회 뽑기', price: SHOP_PRICE.supporter };
+    if (key === 'spec_ticket' || key === 'special') return { key: 'spec_ticket', kind: 'ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · Special Equipment 1회 뽑기', price: SHOP_PRICE.spec };
     for (var i = 0; i < EMBER_ITEMS.length; i++) { if (EMBER_ITEMS[i].key === key) return EMBER_ITEMS[i]; }
     return null;
   }
@@ -9015,7 +9032,7 @@
       else if (key === 'standard') state.stdTickets = (state.stdTickets || 0) + n;
       else state.tickets = (state.tickets || 0) + n;
       if (key === 'spec_ticket') msg = SPEC_TICKET_ICON + ' 스페셜 티켓 ' + fmt(n) + '장 교환 완료!';
-      else if (key === 'supp_ticket') msg = SUPP_ICON + ' 파트너 티켓 ' + fmt(n) + '장 교환 완료!';
+      else if (key === 'supp_ticket') msg = SUPP_ICON + ' 장비 티켓 ' + fmt(n) + '장 교환 완료!';
       else msg = (key === 'standard' ? ico('galaxy') + ' 상시' : ico('ticket') + ' 픽업') + ' 티켓 ' + fmt(n) + '장 교환 완료!';
       logActivity('shop', '🔥 오늘의 특가 — ' + ticketKindName(key) + ' 티켓 ' + fmt(n) + '장 (✨ -' + fmt(total) + ' · 특가 ' + opts.disc + '%)',
         { tickets: key === 'pickup' ? n : 0, stdTickets: key === 'standard' ? n : 0, suppTickets: key === 'supp_ticket' ? n : 0, specialTickets: key === 'spec_ticket' ? n : 0, kind: key, embers: -total, deal: true });
@@ -9128,7 +9145,7 @@
       '<div class="shop-box">' +
         '<div class="shop-head">' +
           '<span class="shop-embers">' + EMB_ICON + ' 보유 <b>' + fmt(embers) + '</b></span>' +
-          '<span class="shop-reset">' + ico('refresh') + ' 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 픽업/상시/파트너 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장</span>' +
+          '<span class="shop-reset">' + ico('refresh') + ' 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 픽업/상시/장비 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장</span>' +
         '</div>' +
         '<div class="deal-box">' +
           '<div class="deal-head"><b>' + ico('fire') + ' 오늘의 특가</b>' +
@@ -9137,7 +9154,7 @@
           dealHtml +
         '</div>' +
         '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니로 교환하세요! <span class="shop-note-dim">' + ico('sparkle') + ' 찬란한 별빛은 S급 이상 뽑기로만 획득할 수 있어요.</span></p>' +
-        '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 픽업/상시/파트너 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장)</span></p>' +
+        '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 픽업/상시/장비 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장)</span></p>' +
         ticketRows +
         '<p class="shop-sub-head">' + ico('potion') + ' 아이템 <span>· 별빛 잔광으로 바로 구매</span></p>' +
         itemRows +
@@ -9227,13 +9244,13 @@
     var cur = isSpecX ? (state.specialTickets || 0) : (isSupp ? (state.suppTickets || 0) : (isStd ? (state.stdTickets || 0) : state.tickets));
     var tenCost = per * CFG.costTen;
     var tkIco = isSpecX ? SPEC_TICKET_ICON : (isSupp ? SUPP_ICON : (isStd ? STD_ICON : PICK_ICON));
-    var nm = isSpecX ? '스페셜' : (isSupp ? '파트너' : (isStd ? '상시' : '픽업'));
+    var nm = isSpecX ? '스페셜' : (isSupp ? '장비' : (isStd ? '상시' : '픽업'));
     body.innerHTML =
       '<div class="ex-box">' +
         '<div class="ex-kinds">' +
           '<button class="ex-kind' + (!isStd && !isSupp && !isSpecX ? ' is-on' : '') + '" data-exkind="pickup" type="button">' + PICK_ICON + ' 픽업 티켓 교환</button>' +
           '<button class="ex-kind' + (isStd ? ' is-on' : '') + '" data-exkind="standard" type="button">' + STD_ICON + ' 상시 티켓 교환</button>' +
-          '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 파트너 티켓 교환</button>' +
+          '<button class="ex-kind supp' + (isSupp ? ' is-on' : '') + '" data-exkind="supporter" type="button">' + SUPP_ICON + ' 장비 티켓 교환</button>' +
           '<button class="ex-kind spec' + (isSpecX ? ' is-on' : '') + '" data-exkind="special" type="button">' + SPEC_TICKET_ICON + ' 스페셜 티켓 교환</button>' +
         '</div>' +
         '<div class="ex-top">' +
@@ -9249,10 +9266,10 @@
         '</div>' +
         '<p class="redeem-msg err" id="exMsg">' + (maxT < 1 ? '은하옥이 부족해요. 충전 코드를 입력해 은하옥을 모아 보세요.' : '') + '</p>' +
         '<p class="ex-note">' + (isSpecX
-          ? '스페셜 티켓은 <b>Special Warp · Special Partner</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.005% · <b>180뽑부터 확률 UP</b> · 200뽑 확정. 일반·파트너 티켓과 섞이지 않습니다.'
+          ? '스페셜 티켓은 <b>Special Warp · Special Equipment</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.005% · <b>180뽑부터 확률 UP</b> · 200뽑 확정. 일반·장비 티켓과 섞이지 않습니다.'
           : isSupp
-          ? '파트너 티켓은 <b>파트너 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
-          : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 파트너 티켓은 별도)') +
+          ? '장비 티켓은 <b>장비 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 장비</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
+          : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 장비 티켓은 별도)') +
         '</p>' +
       '</div>';
     $$('[data-exkind]', body).forEach(function (b) {
@@ -9418,7 +9435,7 @@
      *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
      *  · ⚡ 강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4)
      *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
-    /*  🌠 파트너 보너스 — 장착한 파트너의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
+    /*  🌠 장비 보너스 — 장착한 장비의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
      *    (전용 대상 카드가 일치하면 ×1.25) · 상대(noSup=true)에는 적용하지 않습니다 */
     function cardStats(grade, owned, mult, enh, card, noSup, lvOverride) {
       var gi = gradeIdx(grade);
@@ -9680,7 +9697,7 @@
       qa('[data-diff]').forEach(function (b) {
         b.addEventListener('click', function () { startBattle(b.dataset.diff); });
       });
-      bindSupporterSlots(body);   // 🌠 파트너 장착 슬롯 클릭 연결 (배틀 준비 화면)
+      bindSupporterSlots(body);   // 🌠 전용 장비 장착 슬롯 클릭 연결 (배틀 준비 화면)
     }
 
     /* ── 화면 — 전투 ─────────────────────────────────────────────────── */
@@ -9690,7 +9707,7 @@
       var mine = pickedCard();
       var ms = cardStats(mine.grade, mine.owned, 1, mine.enhance, mine.card);
       var foeCard = pickFoe(d);
-      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true, 1);   // 상대에게는 내 파트너 보너스 · 내 카드 레벨을 주지 않음
+      var fs = cardStats(foeCard.grade, 1, 1, 0, foeCard, true, 1);   // 상대에게는 내 장비 보너스 · 내 카드 레벨을 주지 않음
       var foeHp = Math.max(1, Math.round(fs.hp * d.hpMul));
       var foeAtk = Math.max(1, Math.round(fs.atk * d.atkMul));
 
@@ -10711,7 +10728,7 @@
       state.redeemedCodes[code] = { t: now, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems };
       saveState({ immediate: true });
       renderStatus();
-      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '파트너 +' + suppTickets : '') + (specialTickets ? ' · 스페셜 +' + specialTickets : '') + ' · 은하옥 +' + gems,
+      logActivity('redeem', '🎟️ 충전 코드 ' + code + ' 사용 · 🎫 +' + tickets + ' · 🌌 +' + stdTickets + (suppTickets ? ' · ' + '장비 +' + suppTickets : '') + (specialTickets ? ' · 스페셜 +' + specialTickets : '') + ' · 은하옥 +' + gems,
         { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems, label: rec.label || '' });
       return { code: code, tickets: tickets, stdTickets: stdTickets, suppTickets: suppTickets, specialTickets: specialTickets, gems: gems, label: rec.label || '' };
       });
@@ -10842,7 +10859,7 @@
       '<form class="code-gen" id="codeGenForm" novalidate>' +
         '<label>' + ico('ticket') + ' 픽업 티켓 <input id="genTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
         '<label>' + ico('galaxy') + ' 상시 티켓 <input id="genStdTickets" type="number" min="0" max="100000" step="1" value="20" /></label>' +
-        '<label>' + SUPP_ICON + ' 파트너 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
+        '<label>' + SUPP_ICON + ' 장비 티켓 <input id="genSuppTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
         '<label>' + SPEC_TICKET_ICON + ' 스페셜 티켓 <input id="genSpecTickets" type="number" min="0" max="100000" step="1" value="0" /></label>' +
         '<label><i class="jade" aria-hidden="true"></i> 은하옥 <input id="genGems" type="number" min="0" max="1000000" step="1" value="1600" /></label>' +
         '<label class="code-exp-f">' + ico('hourglass') + ' 유효기간 <input id="genExpires" type="datetime-local" /><small>비우면 무기한</small></label>' +
@@ -10944,7 +10961,7 @@
     var rows = [];
     if (a.tickets) rows.push(ico('ticket') + ' 픽업 티켓 <b>' + fmt(a.tickets) + '장</b>');
     if (a.stdTickets) rows.push(ico('galaxy') + ' 상시 티켓 <b>' + fmt(a.stdTickets) + '장</b>');
-    if (a.suppTickets) rows.push(SUPP_ICON + ' 파트너 티켓 <b>' + fmt(a.suppTickets) + '장</b>');
+    if (a.suppTickets) rows.push(SUPP_ICON + ' 장비 티켓 <b>' + fmt(a.suppTickets) + '장</b>');
     if (a.specialTickets) rows.push(SPEC_TICKET_ICON + ' 스페셜 티켓 <b>' + fmt(a.specialTickets) + '장</b>');
     if (a.gems) rows.push('<i class="jade" aria-hidden="true"></i> 은하옥 <b>' + fmt(a.gems) + '개</b>');
     if (a.stamina) rows.push(ico('stamina') + ' 번개 에너지 <b>' + fmt(a.stamina) + '</b>');
@@ -11003,7 +11020,7 @@
    * ================================================================== */
   var MAIL_KEYS = ['tickets', 'stdTickets', 'suppTickets', 'specialTickets', 'gems', 'stamina'];
   /* 🎨 아이콘은 "쓸 때" 만듭니다 — SUPP_ICON · SPEC_TICKET_ICON 은 파일 뒤쪽에서 선언되어
-   *    로드 시점에 읽으면 undefined 가 되고, 우편 선물 요약에 'undefined 파트너 티켓' 처럼 보였습니다. */
+   *    로드 시점에 읽으면 undefined 가 되고, 우편 선물 요약에 'undefined 장비 티켓' 처럼 보였습니다. */
   var MAIL_ICON_FALLBACK = {
     tickets: '<i class="tick pick" aria-hidden="true"></i>',
     stdTickets: '<i class="tick std" aria-hidden="true"></i>',
@@ -11020,7 +11037,7 @@
     if (k === 'stamina') return ico('stamina');
     return MAIL_ICON_FALLBACK[k] || '';
   }
-  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '파트너 티켓', specialTickets: '스페셜 티켓', gems: '은하옥', stamina: '번개 에너지' };
+  var MAIL_NAME = { tickets: '픽업 티켓', stdTickets: '상시 티켓', suppTickets: '장비 티켓', specialTickets: '스페셜 티켓', gems: '은하옥', stamina: '번개 에너지' };
   var mailState = {
     list: null,          // 내가 받은 우편 (정리된 배열)
     tree: {},            // 마지막으로 받은 /mails 전체 스냅샷 (SSE diff 기준)
@@ -11584,7 +11601,7 @@
     if (claimed) {
       state.tickets = (Number(state.tickets) || 0) + got.tickets;
       state.stdTickets = (Number(state.stdTickets) || 0) + got.stdTickets;
-      /* 🎫 파트너 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 파트너 티켓이 안 들어오던" 문제 수정 */
+      /* 🎫 장비 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 장비 티켓이 안 들어오던" 문제 수정 */
       state.suppTickets = (Number(state.suppTickets) || 0) + (got.suppTickets || 0);
       /* 🎫 스페셜 티켓도 함께 지급 — 일괄 수령에서 빠져 "우편을 받았는데 스페셜 티켓이 안 들어오던" 문제 수정 */
       state.specialTickets = (Number(state.specialTickets) || 0) + (got.specialTickets || 0);
@@ -11638,7 +11655,7 @@
         '<div class="mf-gifts">' +
           '<label>' + ico('ticket') + ' 픽업 티켓<input id="mfTickets" type="number" min="0" max="99999" value="' + (mailCompose.tickets || 0) + '" /></label>' +
           '<label>' + ico('galaxy') + ' 상시 티켓<input id="mfStd" type="number" min="0" max="99999" value="' + (mailCompose.stdTickets || 0) + '" /></label>' +
-          '<label>' + SUPP_ICON + ' 파트너 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
+          '<label>' + SUPP_ICON + ' 장비 티켓<input id="mfSupp" type="number" min="0" max="99999" value="' + (mailCompose.suppTickets || 0) + '" /></label>' +
           '<label>' + SPEC_TICKET_ICON + ' 스페셜 티켓<input id="mfSpecTickets" type="number" min="0" max="99999" value="' + (mailCompose.specialTickets || 0) + '" /></label>' +
           '<label><i class="jade" aria-hidden="true"></i> 은하옥<input id="mfGems" type="number" min="0" max="9999999" value="' + (mailCompose.gems || 0) + '" /></label>' +
           '<label>' + ico('stamina') + ' 번개 에너지<input id="mfStamina" type="number" min="0" max="300" value="' + (mailCompose.stamina || 0) + '" title="최대 300/100 까지 초과 적립됩니다" /></label>' +
@@ -11824,24 +11841,93 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-   *  🌠 파트너(광추) — 도약 배너 · 뽑기 · 보유 · 장착 (v3.29)
+   *  🌠 전용 장비 — 도약 배너 · 뽑기 · 보유 · 장착 (v3.29)
    * ================================================================== */
-  var supPulling = false;                    // 🌠 파트너 뽑기 진행 중
+  var supPulling = false;                    // 🌠 장비 뽑기 진행 중
   var supReturn = null;                      // 🌠 화면에서 ← 돌아갈 모달 { id, title, render }
-  var supForm = { editId: null, img: '', gradeFilter: 'all' };   // 👑 관리자 편집 중인 파트너 (null = 새로 추가)
+  var supForm = { editId: null, img: '', gradeFilter: 'all' };   // 👑 관리자 편집 중인 장비 (null = 새로 추가)
 
-  function supOwned(id) { return Math.max(0, Math.floor(Number((state.supporterInv || {})[id]) || 0)); }
+  function supOwned(id) {
+    var a = Math.max(0, Math.floor(Number((state.supporterInv || {})[id]) || 0));
+    var b = Math.max(0, Math.floor(Number((state.specialPartnerInv || {})[id]) || 0));
+    return Math.max(a, b);
+  }
 
-  /** 보유 중인(레지스트리에 있는) 파트너 id 목록 — 높은 등급 순 */
+  /** 보유 중인(레지스트리에 있는) 장비 id 목록 — 높은 등급 순 */
   function supOwnedIds() {
-    var inv = state.supporterInv || {};
-    return Object.keys(inv).filter(function (id) { return (Number(inv[id]) || 0) > 0 && E.supporterById(id); })
+    var seen = {};
+    [state.supporterInv || {}, state.specialPartnerInv || {}].forEach(function (inv) {
+      Object.keys(inv).forEach(function (id) {
+        if ((Number(inv[id]) || 0) > 0 && E.supporterById(id)) seen[id] = 1;
+      });
+    });
+    return Object.keys(seen)
       .sort(function (a, b) {
         var A = E.supporterById(a), B = E.supporterById(b);
         return rank(B.grade) - rank(A.grade) || A.name.localeCompare(B.name);
       });
   }
-  /** 이 파트너가 장착된 카드 수 */
+  /** 🔒 이 카드가 장착할 수 있는 '전용 장비' 중 실제로 보유한 것 (높은 등급 순) */
+  function supExclusiveOwnedForCard(cardId) {
+    if (!cardId) return [];
+    var out = [];
+    supOwnedIds().forEach(function (sid) {
+      var sp = E.supporterById(sid);
+      if (!sp || !(E.isExclusiveSupporter && E.isExclusiveSupporter(sp))) return;
+      if (E.canEquipSupporter(sp, cardId)) out.push(sp);
+    });
+    return out;
+  }
+  /** ✨ 전용 장비 보유/장착 상태 — { on: 장착 중인 전용 장비 | null, ready: 아직 안 낀 보유 전용 장비 | null, list } */
+  function supExclusiveStateForCard(cardId) {
+    var list = supExclusiveOwnedForCard(cardId);
+    var cur = cardId ? E.equippedSupporter(state, cardId) : null;
+    var on = null, ready = null;
+    list.forEach(function (sp) { if (cur && cur.id === sp.id) on = sp; });
+    if (!on && list.length) ready = list[0];
+    return { list: list, on: on, ready: ready };
+  }
+  /** ✨ 전용 장비 배너 — 보유 중이면 장착 중 / 아직 안 꼈으면 바로 장착 버튼 */
+  function supExclusiveBannerHtml(cardId, opts) {
+    opts = opts || {};
+    var st = supExclusiveStateForCard(cardId);
+    if (st.on) {
+      return '<div class="ex-banner is-on" data-ex-state="on">' +
+          '<span class="ex-badge is-on">✨ 전용 장비 보유 중</span>' +
+          '<b>' + esc(st.on.name) + '</b>' +
+          '<span class="ex-note">' + esc(supTargetLabel(st.on)) + ' · 장착 중</span>' +
+        '</div>';
+    }
+    if (st.ready) {
+      return '<div class="ex-banner is-ready" data-ex-state="ready">' +
+          '<span class="ex-badge is-ready">✨ 전용 장비 장착 가능</span>' +
+          '<b>' + esc(st.ready.name) + '</b>' +
+          '<span class="ex-note">' + esc(supTargetLabel(st.ready)) + ' · 이 카드 전용 장비를 보유 중이에요</span>' +
+          '<button class="solid-btn sm ex-quick" type="button" data-ex-equip="' + esc(st.ready.id) + '" data-ex-card="' + esc(cardId) + '">' + ico('sparkle') + ' 바로 장착</button>' +
+        '</div>';
+    }
+    return '';
+  }
+  /** ✨ 바로 장착 버튼 바인딩 (카드 육성 · 보유 카드 목록 공용) */
+  function bindExclusiveEquip(root) {
+    $$('[data-ex-equip]', root || document).forEach(function (b) {
+      if (b.dataset.exBound) return;
+      b.dataset.exBound = '1';
+      function go(ev) {
+        if (ev) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); }
+        var cid = b.getAttribute('data-ex-card');
+        var sid = b.getAttribute('data-ex-equip');
+        if (!cid || !sid) return;
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        equipSupporter(cid, sid);
+      }
+      b.addEventListener('click', go);
+      b.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') go(ev);
+      });
+    });
+  }
+  /** 이 장비가 장착된 카드 수 */
   function supEquippedCount(supId) {
     var eq = state.equippedSupporters || {}, n = 0;
     Object.keys(eq).forEach(function (cid) { if (eq[cid] === supId) n += 1; });
@@ -11876,34 +11962,40 @@
 
   function supTargetLabel(sup) {
     if (!sup) return '';
-    if (!sup.targetCardId) return '전체 공용';
-    var c = E.BY_ID[sup.targetCardId];
-    return (c ? c.name : sup.targetCardId) + ' 전용';
+    if (E.supporterRequireLabel) {
+      var lbl = E.supporterRequireLabel(sup);
+      if (lbl && lbl !== '전체 카드') return lbl;
+    }
+    if (sup.exclusiveLabel) return sup.exclusiveLabel;
+    var cid = sup.exclusiveCardId || sup.targetCardId;
+    if (!cid) return '전체 공용';
+    var c = E.BY_ID[cid];
+    return (c ? c.name : cid) + ' 전용';
   }
 
   /* ── 🌠 도약 배너 무대 — 등록 0개면 준비 중(잠금), 1개 이상이면 실제 뽑기 ── */
   function supLockedHtml() {
     return '<div class="sup-art" aria-hidden="true">' +
         '<span class="sup-rays"></span><span class="sup-ring"></span>' +
-        '<b class="sup-ico">' + ico('warp') + '</b><i class="sup-chip">SUPPORTER</i>' +
+        '<b class="sup-ico">' + ico('warp') + '</b><i class="sup-chip">EQUIPMENT</i>' +
       '</div>' +
       '<div class="sup-copy">' +
-        '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER</p>' +
-        '<h2 class="sup-title">파트너 <small>· 광추 도약</small></h2>' +
-        '<p class="sup-sub">카드 한 장에 파트너 하나 — 지금은 칸만 미리 열어 두었어요.</p>' +
+        '<p class="eyebrow"><span class="pulse-dot"></span> EQUIPMENT PICKUP</p>' +
+        '<h2 class="sup-title">전용 장비 <small>· 장비 뽑기</small></h2>' +
+        '<p class="sup-sub">카드 한 장에 장비 하나 — 지금은 칸만 미리 열어 두었어요.</p>' +
         '<ul class="sup-facts">' +
           '<li><b>1</b><span>카드당 장착 슬롯</span></li>' +
-          '<li><b>0</b><span>등록된 파트너</span></li>' +
+          '<li><b>0</b><span>등록된 장비</span></li>' +
           '<li><b>준비 중</b><span>관리자 등록 대기</span></li>' +
         '</ul>' +
-        '<p class="sup-note">' + ico('warp') + ' <b>파트너</b>는 카드의 전투 스탯(HP·공격력·방어력)을 끌어올리는 장비형 슬롯이에요. ' +
-          '관리자가 <b>파트너를 1개 이상 등록하면 이 탭이 바로 열립니다.</b></p>' +
-        '<p class="sup-eta">' + ico('lock') + ' 아직 등록된 파트너가 없어요 — 관리자 등록 후 뽑기가 열립니다.</p>' +
+        '<p class="sup-note">' + ico('warp') + ' <b>장비</b>는 카드의 전투 스탯(HP·공격력·방어력)을 끌어올리는 장비형 슬롯이에요. ' +
+          '관리자가 <b>장비를 1개 이상 등록하면 이 탭이 바로 열립니다.</b></p>' +
+        '<p class="sup-eta">' + ico('lock') + ' 아직 등록된 장비가 없어요 — 관리자 등록 후 뽑기가 열립니다.</p>' +
       '</div>';
   }
 
   function renderSupporterStage() {
-    /* 🗑️ 폐지된 별도 무대 — 이제 파트너 픽업/복각도 일반 배너와 같은 #heroStage 를 씁니다 */
+    /* 🗑️ 폐지된 별도 무대 — 이제 장비 픽업/복각도 일반 배너와 같은 #heroStage 를 씁니다 */
     var host0 = $('#supporterStage');
     if (host0) { host0.hidden = true; host0.innerHTML = ''; }
     return;
@@ -11912,7 +12004,7 @@
     if (!host) return;
     var list = E.supporters ? E.supporters() : [];
     if (!list.length) { host.innerHTML = supLockedHtml(); return; }
-    /* ♻️ 복각 파트너 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
+    /* ♻️ 복각 장비 — 관리자가 1~3명 지정하면 유저가 골라 뽑을 수 있어요 */
     var rerunEndAt = Math.max(0, Number(bannerEnds.supporterRerun) || 0);
     var rerunLive = !rerunEndAt || Date.now() < rerunEndAt;
     var rerunList = rerunLive ? (E.supporterRerun ? E.supporterRerun() : []) : [];
@@ -11933,10 +12025,10 @@
       '<div class="sup-live">' +
         '<div class="sup-visual">' +
           supArtHtml(pick, 'sup-art live') +
-          '<span class="sup-ribbon">' + (rerunPick ? ico('recycle') + ' 복각 파트너' : ico('warp') + ' 픽업 파트너') + '</span>' +
+          '<span class="sup-ribbon">' + (rerunPick ? ico('recycle') + ' 복각 장비' : ico('warp') + ' 픽업 장비') + '</span>' +
         '</div>' +
         '<div class="sup-copy">' +
-          '<p class="eyebrow"><span class="pulse-dot"></span> DESTINY SUPPORTER · 광추 도약</p>' +
+          '<p class="eyebrow"><span class="pulse-dot"></span> EQUIPMENT PICKUP · 장비 뽑기</p>' +
           '<p class="banner-timer" id="supTimer">' + supTimerText() + '</p>' +
           '<h2 class="sup-title">' + esc(pick.name) + ' <small>· ' + esc(pick.grade) + '</small></h2>' +
           '<p class="sup-sub">' + esc(pick.sub || supTargetLabel(pick)) + '</p>' +
@@ -11945,7 +12037,7 @@
           '<p class="sup-target">' + ico('target') + ' 장착 대상 · <b>' + esc(supTargetLabel(pick)) + '</b>' +
             (pick.targetCardId ? ' (일치 시 보너스 ×' + E.SUPPORTER_MATCH_MUL + ')' : '') + '</p>' +
           '<ul class="sup-facts">' +
-            '<li><b>' + fmt(list.length) + '</b><span>등록 파트너</span></li>' +
+            '<li><b>' + fmt(list.length) + '</b><span>등록 장비</span></li>' +
             '<li><b>75%</b><span>최고등급 픽업</span></li>' +
             '<li><b>' + hard + '</b><span>뽑 확정 천장</span></li>' +
             '<li><b>' + fmt(owned) + '</b><span>내 보유 종</span></li>' +
@@ -11956,15 +12048,15 @@
             '<button class="pull-btn primary" id="btnSupPull10" type="button"><span class="pb-shine" aria-hidden="true"></span>' +
               '<span class="pb-top">10회 뽑기</span><span class="pb-cost">' + SUPP_ICON + ' ' + CFG.costTen + '</span></button>' +
           '</div>' +
-          '<p class="sup-stack">' + ico('warp') + ' 파트너 스택 <b>' + fmt(stack) + '</b> / ' + hard +
+          '<p class="sup-stack">' + ico('warp') + ' 장비 스택 <b>' + fmt(stack) + '</b> / ' + hard +
             (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
             ' · 보유 <b>' + fmt(state.suppTickets || 0) + '</b> ' + SUPP_ICON + '</p>' +
-          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 파트너</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 파트너 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
-          '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 파트너 (' + fmt(owned) + '종)</button>' +
+          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 장비</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 장비 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
+          '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 장비 (' + fmt(owned) + '종)</button>' +
           (rerunList.length ?
             '<div class="sup-rerun" id="supRerunRow">' +
-              '<div class="sup-rerun-head"><b>' + ico('recycle') + ' 복각 파트너 선택</b>' +
-                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 파트너</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>' +
+              '<div class="sup-rerun-head"><b>' + ico('recycle') + ' 복각 장비 선택</b>' +
+                '<span>' + rerunList.length + '명 중 <b>뽑고 싶은 장비</b>를 누르면 확률 UP · 최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>' +
                   (rerunEndAt ? ' · ' + ico('hourglass') + ' <b>' + fmtRemain(Math.max(0, rerunEndAt - Date.now())) + '</b> 후 종료' : '') + '</span></div>' +
               '<div class="sup-rerun-row">' + rerunList.map(function (x) {
                 var on = rerunPick && rerunPick.id === x.id;
@@ -11989,7 +12081,7 @@
         saveState({ immediate: true });
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var s = E.supporterById(id);
-        toast('♻️ 복각 파트너: ' + (s ? s.name : id) + ' — 최고 등급 등장 시 75% 확률!', 'gold');
+        toast('♻️ 복각 장비: ' + (s ? s.name : id) + ' — 최고 등급 등장 시 75% 확률!', 'gold');
         renderSupporterStage();
       });
     });
@@ -12003,13 +12095,13 @@
     return ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료';
   }
 
-  /* ── 🌠 파트너 뽑기 실행 ───────────────────────────────────────────── */
+  /* ── 🌠 장비 뽑기 실행 ───────────────────────────────────────────── */
   async function doSupporterPull(n) {
     if (supPulling) return;
-    /* 🛡️ 메인 픽업·상시·복각 탭이 선택돼 있으면 일반 뽑기로 (파트너 티켓이 새어 나가지 않게) */
+    /* 🛡️ 메인 픽업·상시·복각 탭이 선택돼 있으면 일반 뽑기로 (장비 티켓이 새어 나가지 않게) */
     var domNow = selectedBannerDom();
     if (!isPartnerBanner(curBanner) && !isPartnerBanner(domNow)) { doPull(n); return; }
-    if (!E.supportersOpen()) { toast('아직 등록된 파트너가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
+    if (!E.supportersOpen()) { toast('아직 등록된 장비가 없어요. 관리자가 등록하면 열립니다.', 'warn'); return; }
     if (!auth.user) { showGate(); return; }
     var count = (n >= 10) ? 10 : 1;
     var cost = (count >= 10) ? CFG.costTen : CFG.costSingle;
@@ -12019,7 +12111,7 @@
       var gemNeed = shortfall * (CFG.gemPerSuppTicket || CFG.gemPerTicket);
       if (state.gems >= gemNeed) {
         var ok = await appExchangeConfirm({
-          ticketName: '파트너 티켓', count: count, bal: bal, cost: cost,
+          ticketName: '장비 티켓', count: count, bal: bal, cost: cost,
           shortfall: shortfall, gemNeed: gemNeed, gems: state.gems
         });
         if (!ok) return;
@@ -12028,17 +12120,17 @@
         saveState();
         renderStatus();
       } else {
-        toast('파트너 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
+        toast('장비 티켓이 부족해요 · ' + shortfall + '장 부족 (은하옥 ' + fmt(gemNeed) + ' 필요)', 'warn');
         return;
       }
     }
     supPulling = true;
-    /* 🌠 파트너 픽업 배너 = 'pickup' · 파트너 복각 배너 = 'rerun' (복각 선택값은 복각 배너에서만 사용) */
+    /* 🌠 장비 픽업 배너 = 'pickup' · 장비 복각 배너 = 'rerun' (복각 선택값은 복각 배너에서만 사용) */
     var supMode = (curBanner === 'supprerun') ? 'rerun' : 'pickup';
     var res = E.pullSupporters(state, count, null, supMode);
     if (res.error === 'SUPPORTER_LOCKED') {
       supPulling = false;
-      toast('아직 등록된 파트너가 없어요.', 'warn');
+      toast('아직 등록된 장비가 없어요.', 'warn');
       renderSupporterStage(); renderBanner();
       return;
     }
@@ -12060,16 +12152,16 @@
     saveState();
     renderStatus();
     renderSupporterStage();
-    logActivity('pull', '🌠 파트너 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
+    logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 파트너 */
+    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 장비 */
     postLiveAnnounce(res.results.map(function (r) {
       var s = r.supporter || E.supporterById(r.supporterId);
-      return { grade: r.grade, name: (s && s.name) || r.supporterId || '파트너' };
+      return { grade: r.grade, name: (s && s.name) || r.supporterId || '장비' };
     }), 'supporter');
     if (window.Sound && window.Sound.ui) window.Sound.ui('banner');
     supPulling = false;
-    /* 🌠 소환 연출만 파트너 전용(성좌 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
+    /* 🌠 소환 연출만 장비 전용(성좌 · 프리즘 궤도) — 공개·요약은 일반 뽑기와 똑같은 흐름 */
     var reveal = res.results.map(function (r) {
       if (r.kind === 'card') return r;
       var sup = r.supporter || E.supporterById(r.supporterId);
@@ -12102,11 +12194,11 @@
     });
   }
 
-  /* ── 🌠 파트너 획득 결과 ───────────────────────────────────────────── */
+  /* ── 🌠 장비 획득 결과 ───────────────────────────────────────────── */
   function showSupporterResults(results, count, opts) {
     opts = opts || {};
     supReturn = null;
-    openModal('supresult', ico('warp') + ' 파트너 뽑기 결과', function (body) {
+    openModal('supresult', ico('warp') + ' 장비 뽑기 결과', function (body) {
       var best = results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, results[0]);
       var supN = results.filter(function (r) { return r.kind !== 'card'; }).length;
       var cardN = results.length - supN;
@@ -12153,11 +12245,11 @@
           (lastEmberGain ? ' <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
           (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
           ' <span class="sr-lead-note">' + (supN
-            ? '파트너 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 파트너는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
-            : 'SSS+ 등장 시에만 파트너가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
+            ? '장비 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 장비는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
+            : 'SSS+ 등장 시에만 장비가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
         '<div class="sr-grid">' + cards + '</div>' +
         '<div class="p-actions">' +
-          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 파트너</button>' +
+          '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 장비</button>' +
           '<button class="ghost-btn" id="srAgain" type="button">한 번 더</button>' +
         '</div>';
       var mine = $('#srMine', body);
@@ -12171,7 +12263,7 @@
     });
   }
 
-  /* ── 🌠 보유 파트너 · 장착 화면 ─────────────────────────────────────── */
+  /* ── 🌠 보유 장비 · 장착 화면 ─────────────────────────────────────── */
   /** 현재 모달을 기억해 두고 다른 화면으로 이동 (← 돌아오기용) */
   function supPushReturn() {
     if (!currentModal) return;
@@ -12185,10 +12277,10 @@
     return supReturn ? '<button class="ghost-btn sm" id="supBack" type="button">← ' + esc(label || '이전 화면') + '</button>' : '';
   }
 
-  /** 🌠 내 파트너함 — 보유 목록 + 장착 현황 (카드 없이 여는 화면) */
+  /** 🌠 내 장비함 — 보유 목록 + 장착 현황 (카드 없이 여는 화면) */
   function openSupporterBox() {
     supPushReturn();
-    openModal('supbox', ico('warp') + ' 내 파트너', renderSupporterBox);
+    openModal('supbox', ico('warp') + ' 내 장비', renderSupporterBox);
   }
   function renderSupporterBox(body) {
     var ids = supOwnedIds();
@@ -12196,15 +12288,15 @@
     var head = '<div class="sb-head">' +
         '<p class="sb-sum">보유 <b>' + fmt(ids.length) + '</b>종 · 장착 <b>' + fmt(supEquippedCardsTotal()) + '</b>장 · ' +
         '등록 <b>' + fmt(list.length) + '</b>종 <span class="sb-ticket">' + ico('ticket') + ' ' + fmt(state.tickets) + '</span></p>' +
-        '<button class="solid-btn sm" id="sbGoto" type="button">' + ico('warp') + ' 파트너 뽑기</button>' +
+        '<button class="solid-btn sm" id="sbGoto" type="button">' + ico('warp') + ' 장비 뽑기</button>' +
       '</div>';
     if (!list.length) {
-      body.innerHTML = head + '<p class="empty-note">아직 등록된 파트너가 없어요. 관리자가 등록하면 ' + ico('warp') + ' 탭에서 뽑을 수 있어요.</p>' + supBackButton();
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 장비가 없어요. 관리자가 등록하면 ' + ico('warp') + ' 탭에서 뽑을 수 있어요.</p>' + supBackButton();
       bindSupBack(body);
       return;
     }
     if (!ids.length) {
-      body.innerHTML = head + '<p class="empty-note">아직 뽑은 파트너가 없어요. ' + ico('warp') + ' 파트너 뽑기에서 카드에 장착할 파트너를 모아 보세요!</p>' + supBackButton();
+      body.innerHTML = head + '<p class="empty-note">아직 뽑은 장비가 없어요. ' + ico('warp') + ' 장비 뽑기에서 카드에 장착할 장비를 모아 보세요!</p>' + supBackButton();
       bindSupBack(body);
       bindSbGoto(body);
       return;
@@ -12255,17 +12347,17 @@
     });
   }
 
-  /** 카드 → 파트너 선택 (카드 상세 · 배틀 준비의 🌠 슬롯) */
+  /** 카드 → 장비 선택 (카드 상세 · 배틀 준비의 🌠 슬롯) */
   function openSupporterPicker(cardId) {
     supPushReturn();
-    openModal('suppicker', ico('warp') + ' 파트너 장착', function (body) { renderSupporterPicker(body, cardId); });
+    openModal('suppicker', ico('warp') + ' 전용 장비 장착', function (body) { renderSupporterPicker(body, cardId); });
   }
   function renderSupporterPicker(body, cardId) {
     var card = E.BY_ID[cardId];
     var cur = E.equippedSupporter(state, cardId);
     if (card && E.canEquipSupporterOn && !E.canEquipSupporterOn(card)) {
       body.innerHTML = '<div class="sp-head"><p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span></p></div>' +
-        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 파트너를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
+        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 장비를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
         supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
@@ -12274,16 +12366,16 @@
     var blockedIds = {};
     var all = E.supporters ? E.supporters().length : 0;
     var head = '<div class="sp-head">' +
-        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 파트너를 고르세요</p>' : '') +
-        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 파트너가 없어요</p>') +
+        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 장비를 고르세요</p>' : '') +
+        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 장비가 없어요</p>') +
       '</div>';
     if (!all) {
-      body.innerHTML = head + '<p class="empty-note">아직 등록된 파트너가 없어요.</p>' + supBackButton('카드로 돌아가기');
+      body.innerHTML = head + '<p class="empty-note">아직 등록된 장비가 없어요.</p>' + supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
     if (!ids.length) {
-      body.innerHTML = head + '<p class="empty-note">보유한 파트너가 없어요. ' +
-        '파트너는 <b>전용 대상 카드</b>에만 장착되며, 다른 파트너는 ' + ico('warp') + ' 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
+      body.innerHTML = head + '<p class="empty-note">보유한 장비가 없어요. ' +
+        '장비는 <b>전용 대상 카드</b>에만 장착되며, 다른 장비는 ' + ico('warp') + ' 뽑기로 모을 수 있어요.</p>' + supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
     body.innerHTML = head +
@@ -12322,10 +12414,10 @@
     });
   }
 
-  /** 파트너 → 카드 선택 (파트너함에서 여는 화면) */
+  /** 장비 → 카드 선택 (장비함에서 여는 화면) */
   function renderSupporterEquipCard(body, supId) {
     var sup = E.supporterById(supId);
-    if (!sup) { body.innerHTML = '<p class="empty-note">파트너를 찾을 수 없어요.</p>'; return; }
+    if (!sup) { body.innerHTML = '<p class="empty-note">장비를 찾을 수 없어요.</p>'; return; }
     var reqLabel = (E.supporterRequireLabel ? E.supporterRequireLabel(sup) : '전체 카드');
     var restricted = !!(sup && (sup.targetCardId || (E.isAespaPartner && E.isAespaPartner(sup))));
     var owned = E.POOL.filter(function (c) { return !c.deleted && ownedCount(c.id) > 0; })
@@ -12343,10 +12435,10 @@
       '</div>';
     if (!owned.length) {
       body.innerHTML = head + '<p class="empty-note">장착할 보유 카드가 없어요.' +
-        (sup.targetCardId ? ' 이 파트너는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('파트너함으로');
+        (sup.targetCardId ? ' 이 장비는 <b>' + esc(supTargetLabel(sup)) + '</b> 카드에만 장착할 수 있어요.' : '') + '</p>' + supBackButton('장비함으로');
       bindSupBack(body); return;
     }
-    body.innerHTML = head + (restricted ? '<p class="sp-now sp-lock-note">' + ico('lock') + ' 이 파트너는 <b>' + esc(reqLabel) + '</b> — 해당 카드에만 장착할 수 있어요.</p>' : '') +
+    body.innerHTML = head + (restricted ? '<p class="sp-now sp-lock-note">' + ico('lock') + ' 이 장비는 <b>' + esc(reqLabel) + '</b> — 해당 카드에만 장착할 수 있어요.</p>' : '') +
       '<div class="sp-cardlist">' + owned.map(function (c) {
         var on = state.equippedSupporters[c.id] === supId;
         var other = E.equippedSupporter(state, c.id);
@@ -12358,7 +12450,7 @@
               (on ? '<em class="sp-on">✓ 장착 중</em>' : (other ? '<em class="sp-other">' + esc(other.name) + ' 장착 중</em>' : '')) +
             '</span>' +
           '</button>';
-      }).join('') + '</div>' + supBackButton('파트너함으로');
+      }).join('') + '</div>' + supBackButton('장비함으로');
     bindSupBack(body);
     $$('[data-sup-card]', body).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -12373,15 +12465,15 @@
     });
   }
 
-  /** 🌠 카드에 파트너 장착 */
+  /** 🌠 카드에 전용 장비 장착 */
   function equipSupporter(cardId, supId) {
     var sup = E.supporterById(supId);
     var card = E.BY_ID[cardId];
     if (!sup || !card) return;
-    if (supOwned(supId) <= 0) { toast('보유하지 않은 파트너예요.', 'warn'); return; }
+    if (supOwned(supId) <= 0) { toast('보유하지 않은 장비예요.', 'warn'); return; }
     var _ec = E.BY_ID[cardId];
-    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 파트너를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
-    if (!E.canEquipSupporter(sup, cardId)) { toast('이 파트너는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
+    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
+    if (!E.canEquipSupporter(sup, cardId)) { toast('이 장비는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
     if (state.equippedSupporters[cardId] !== supId && supEquippedCount(supId) >= supOwned(supId)) {
       toast('보유 수(' + supOwned(supId) + ')만큼만 장착할 수 있어요. 다른 카드에서 해제해 주세요.', 'warn');
       return;
@@ -12392,7 +12484,7 @@
     renderStatus();
     var b = E.supporterBonus(sup, cardId);
     toast('🌠 ' + sup.name + ' → ' + card.name + ' 장착! (❤️+' + b.hp + ' ⚔️+' + b.atk + ' 🛡️+' + b.def + ')', 'gold');
-    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 파트너 "' + sup.name + '" 장착',
+    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 장비 "' + sup.name + '" 장착',
       { card: card.name, supporter: sup.name, bonus: 'HP+' + b.hp + ' ATK+' + b.atk + ' DEF+' + b.def });
     refreshModal();   /* 카드 상세 · 강화 · 배틀 준비 · 장착 화면 모두 새로 그리면 스탯에 바로 반영 */
   }
@@ -12403,11 +12495,11 @@
     delete state.equippedSupporters[cardId];
     saveState();
     renderStatus();
-    toast(sup ? ('🌠 ' + sup.name + ' 장착을 해제했어요.') : '🌠 파트너 장착을 해제했어요.');
+    toast(sup ? ('🌠 ' + sup.name + ' 장착을 해제했어요.') : '🌠 전용 장비 장착을 해제했어요.');
     refreshModal();
   }
 
-  /* ── 👑 관리자: 🌠 파트너 추가 · 편집 · 삭제 · 픽업 지정 ─────────── */
+  /* ── 👑 관리자: 🌠 전용 장비 추가 · 편집 · 삭제 · 픽업 지정 ─────────── */
   /* ── 관리자(👑 Singmingee 전용): 카드 편집/추가/숨김 · 현재 픽업 · 충전 코드 ──
    *  · /gacha/cardOverrides/{id}   등급·이름·부제·이미지 덮어쓰기 / deleted:true → 숨김
    *  · /gacha/customCards/{id}     관리자가 새로 추가한 카드 (사진/동영상 DataURL 또는 URL)
@@ -12425,7 +12517,7 @@
   var pickupSource = null;
   var customSource = null;
   var supSource = null;              // 🌠 /gacha/supporters 스트리밍
-  var supportersMap = {};            // 🌠 등록된 파트너 원본
+  var supportersMap = {};            // 🌠 등록된 장비 원본
   var supporterPickupId = null;      // 🌠 /gacha/config/supporterPickupId
   var supporterRerunIds = [];        // ♻️ /gacha/config/supporterRerunIds (최대 3명)
   var pickupId = null;          // /gacha/config/pickupCardId (null 이면 기본값)
@@ -12645,7 +12737,7 @@
     }, function () { return customCards; });
   }
 
-  /* ── 🌠 파트너 (/gacha/supporters) — 등록 1개 이상이면 도약 탭 잠금 해제 ── */
+  /* ── 🌠 장비 (/gacha/supporters) — 등록 1개 이상이면 도약 탭 잠금 해제 ── */
   function applySupporters(map) {
     supportersMap = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
     if (E.setSupporters) E.setSupporters(supportersMap);
@@ -12802,17 +12894,30 @@
   /* 🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 20개 = 티켓 1장 무제한 교환 */
   var STAR_PER_GRADE = { 'S': 4, 'SS': 8, 'SSS': 16, 'SSS+': 40 };
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
-  /* 🌠 파트너(광휘) 티켓 — 파트너 뽑기 재화 */
+  /* 🌠 장비(광휘) 티켓 — 장비 뽑기 재화 */
   var SUPP_ICON = '<i class="suppt" aria-hidden="true"></i>';
   var SPEC_TICKET_ICON = '<i class="spect" aria-hidden="true"></i>';
   function suppTicketHtml() { return SUPP_ICON; }
-  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/파트너)
+  var STAR_PRICE = 20;                      // 1장당 찬란한 별빛 (픽업/상시/장비)
   var STAR_PRICE_SPEC = 120;                // 🌟 스페셜 티켓 1장당 찬란한 별빛 (더 귀하게)
   function starPriceOf(key) { return key === 'spec_ticket' ? STAR_PRICE_SPEC : STAR_PRICE; }
 
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '⚔️ 전용 장비 개편 · 🖼️ 보유 카드 프로필 사진 · 🌠 4대 콘텐츠 정식 공개',
+      items: [
+        { title: '⚔️ 전용 파트너 → 전용 장비로 이름을 통일했어요', text: '장비 뽑기 · 장비 복각 · Special Equipment · 장비 티켓 · 카드 육성의 전용 장비 탭까지 모든 화면의 명칭을 전용 장비로 일관되게 바꿨어요. 기존에 보유한 장비 · 티켓 · 장착 상태는 그대로 유지됩니다.' },
+        { title: '✨ 장비 뽑기 카드에도 둥실 모션과 주변 오로라', text: '장비 뽑기 · 장비 복각 · Special Equipment 배너의 카드 프리뷰에도 캐릭터 픽업과 똑같은 부유 애니메이션과 주변 오로라가 흐릅니다. 관리자 편집의 부유 · 오로라 설정(끔 · 기본 · 화려함)이 모든 배너에 함께 적용돼요.' },
+        { title: '✨ 전용 장비 보유 중 · 장착 가능 배지와 바로 장착', text: '카드 육성 화면(왼쪽 장착 영역 · 전용 장비 탭)과 보유 카드 목록에서 그 카드만 장착할 수 있는 전용 장비를 보유 중이면 ✨ 전용 장비 보유 중 / ✨ 전용 장비 장착 가능 배지를 눈에 띄게 보여 주고, [바로 장착] 버튼 한 번으로 장착할 수 있어요.' },
+        { title: '🖼️ 프로필 사진으로 보유 카드 선택', text: '내 프로필의 아바타를 누르거나 프로필 편집에서 보유 카드를 티어순으로 보고 프로필 사진으로 설정할 수 있어요. 홈 내 프로필 · 상단 계정 칩 · 내 프로필 · 전체 리더보드 · 친구 목록 · 자랑 피드에 장착한 프로필 테두리와 어우러져 표시되며, 기본 글자 아이콘으로 되돌리기도 가능합니다.' },
+        { title: '🟢 N명 접속 중 — 접속자 목록 · 친구 없이 1:1 대결', text: '홈의 접속자 배지를 누르면 지금 접속한 유저가 아바타 · 칭호 · 테두리와 함께 목록으로 열립니다. 각 줄의 [⚔️ 대결 신청]으로 친구가 아니어도 바로 1:1 대결 초대를 보낼 수 있어요.' },
+        { title: '📚 도감 시인성 · 홈 카드 정리', text: '도감을 전체화면으로 넓혀 iPad 가로에서도 카드 이름이 온전히 읽히게(4~5열) 정리했어요. 홈에서 육성 카드와 겹치던 강화 · 분해 버튼은 보유 카드 · 육성으로 모으고, 도감 카드는 수집률 · 확률표 · 기록 중심으로 바꿨으며 우상단 배지가 잘리지 않습니다.' },
+        { title: '🌠 성운의 심연 · 속성/약점 격파 · 칭호/테두리 · 친구 번개 품앗이/협동 월드보스 정식 공개', text: '테스트를 마친 4대 콘텐츠가 이제 모든 유저에게 정식으로 열립니다. 성운의 심연(12층 타워 · 별 평가 · 심연 리더보드), 속성과 약점 격파(7속성 · 강인성 게이지 · 약점 격파 튜토리얼), 칭호와 프로필 테두리, 친구 번개 품앗이와 주말 협동 월드 보스를 별도 설정 없이 바로 이용할 수 있어요.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🎬 PV 애태우는 템포 · ⚔️ 전투·스마트 AUTO · 👤 내 프로필·칭호 · 🆕 UP! 배지',
       items: [
         { title: '⏳ PV가 애태우며 천천히 보여 줍니다', text: '약 5.6초이던 픽업 쇼케이스를 약 9초로 늘렸어요. 티저 컷 3연타는 컷당 약 1.4초로 여유 있게 늘어나 어두운 실루엣과 부분 크롭 위로 카메라가 천천히 훑고, 컷 사이에는 짧은 암전 비트로 리듬을 줍니다. 성운과 마법진 링 · 빛줄기가 서서히 조여들며 줌인되다가, 공개 직전 약 0.5초 동안은 빛이 응축된 채 심장 박동처럼 숨을 멎는 정지 서스펜스가 이어집니다.' },
@@ -12820,7 +12925,7 @@
         { title: '⚔️ 전투 아레나를 화면에 꽉 차게 · 적 약점/강인성 또렷하게', text: '아이패드 가로에서 전투 창이 1040px에 갇혀 좁아 보이던 것을 화면 전체 폭으로 펼쳤어요. 적 카드는 겹치지 않게 5마리까지 나란히 서고, 이름 · HP · 강인성 바와 수치 · 약점 속성 배지 · 다음 행동을 카드 안에서 정리했으며 선택한 적의 HUD도 강인성 · 약점 글자를 크게 키웠습니다. 턴 템포는 공격·스킬·막기마다 350~550ms 호흡을 주어 너무 빨리 지나가지 않으면서 답답하지 않게 조절했습니다.' },
         { title: '🤖 스마트 AUTO와 적 타겟 분산', text: 'AUTO를 켜면 상황에 맞춰 움직여요 — 강공격 예고 + 체력 위험 시 막기, 힐러·서포터는 아군이 다쳤을 때 회복·보호막 스킬과 필살기, 딜러·섭딜은 약점이 맞는 적을 우선해서 필살기·스킬·공격을 씁니다. 적은 특정 아군만 노리지 않고 최근 피격이 적은 아군 위주로 골고루 공격하며, 위험한 아군은 확률이 낮아집니다.' },
         { title: '👤 내 프로필 바로가기 · 칭호·테두리 설정', text: '홈 상단에 아바타(장착 테두리) · 닉네임 · 칭호 · [내 프로필] 배지가 붙은 큰 버튼을 눈에 띄게 두었어요. 내 프로필에는 4×2로 가지런한 스탯 카드, 밝아진 글씨, 역할별로 나눈 액션 버튼(일반 / 관리자 도구)과 함께 [🏅 칭호 · 테두리 설정] 버튼을 넣어 한 번에 고르고 장착할 수 있습니다. 상단 계정 칩에도 장착 칭호와 테두리가 표시돼요.' },
-        { title: '🆕 새 픽업 2시간 UP! 배지', text: '관리자 편집에서 메인 · 스페셜 · 파트너 픽업을 새로 지정하거나 변경하면 홈의 [도약 (뽑기)] 버튼에 작고 선명한 UP! 배지가 2시간 동안 반짝입니다. 2시간이 지나면 저절로 사라져요.' },
+        { title: '🆕 새 픽업 2시간 UP! 배지', text: '관리자 편집에서 메인 · 스페셜 · 장비 픽업을 새로 지정하거나 변경하면 홈의 [도약 (뽑기)] 버튼에 작고 선명한 UP! 배지가 2시간 동안 반짝입니다. 2시간이 지나면 저절로 사라져요.' },
         { title: '📣 새 픽업 캐릭터 소개 팝업', text: '새 픽업이 등록되면 카드 아트와 함께 포지션(딜러·섭딜·힐러·서포터) · 속성 · 고유 스킬명과 기 소모 · 스킬 효과를 한눈에 설명하는 소개 팝업이 유저당 한 번 열립니다. 더블 픽업이면 두 캐릭터를 나란히 보여 주고 [지금 도약하러 가기]로 바로 이동할 수 있어요. PV · 업데이트 안내 · 가이드 투어 · 약점 격파 튜토리얼 · 공지와는 절대 겹치지 않고 앞선 팝업이 끝난 뒤 순서대로 이어집니다.' },
         { title: '🖼️ 홈 지금 픽업 카드가 가려지지 않게', text: '홈 오른쪽 「지금 픽업」 카드 미리보기 위에 겹쳐 있던 이름 · 부제 글자를 걷어내 카드 그림이 시원하게 보입니다. 등급과 픽업 배지만 위쪽 모서리에 남기고, 이름과 설명은 카드 아래에 그대로 있어요.' },
         { title: '🔧 카드 목록 블러 버그 · 상단 가림 수정', text: '보유 카드 · 육성 목록에서 일부 카드(문성민 × 이로하 융합형 · 뽀뽀해 줄께~!! 등)가 뿌옇게 블러 처리되던 문제를 고쳤어요. 카드 배경 블러가 정면 이미지 위에 덮이던 것이 원인이었습니다. 또 상단 요약 · 티어 점프 바를 고정 헤더로 분리해 스크롤 목록 첫 줄(★5 카드)이 가려지지 않게 했습니다.' },
@@ -12837,12 +12942,12 @@
         { title: '🔊 PV 전용 사운드가 붙었습니다', text: '낮게 깔리는 저음 드론 위로 상승 라이저가 올라가고, 카드가 공개되는 순간 임팩트 붐과 크리스탈 화음이 터집니다. 설정의 뽑기 연출 볼륨과 음소거를 그대로 따르고, PV가 도는 동안에는 배경음악이 살짝 작아졌다가 끝나면 원래대로 돌아옵니다.' },
         { title: '⏭️ 건너뛰기 · 다시 보기 그대로', text: '오른쪽 위 [건너뛰기]를 누르면 바로 최종 화면으로 넘어가고, [지금 도약 하러 가기] 버튼으로 그 픽업으로 이동합니다. 픽업마다 한 번만 재생되고, 관리자 설정에서 끌 수 있는 것도 그대로예요.' },
         { title: '🖥️ 보유 카드 · 육성이 전체화면으로 바뀌었습니다', text: '가운데 작은 팝업이 아니라 화면 전체를 채우는 페이지로 열립니다. 아이패드 · 휴대폰에서 카드가 훨씬 크게 보이고 한 줄에 더 많이 담깁니다. 위쪽 요약(보유 종수 · 총 장수 · 최고 레벨 · 강화 대기)과 티어 점프 칩으로 ★5 · SSS+ · SS 구간을 바로 찾아갈 수 있어요.' },
-        { title: '🎴 카드 타일은 핵심 정보만 크게', text: '카드마다 작은 회색 안내 문구를 없애고 이름 · 레벨 · 강화 · 보유 수량 · 장착 파트너 · 강화 가능 표시만 또렷하게 남겼습니다. 강화할 수 있는 카드에는 금빛 「강화」 배지가 붙습니다.' },
-        { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 파트너, 오른쪽에는 강화 · 레벨업 · 파트너 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' },
+        { title: '🎴 카드 타일은 핵심 정보만 크게', text: '카드마다 작은 회색 안내 문구를 없애고 이름 · 레벨 · 강화 · 보유 수량 · 장착 장비 · 강화 가능 표시만 또렷하게 남겼습니다. 강화할 수 있는 카드에는 금빛 「강화」 배지가 붙습니다.' },
+        { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 장비, 오른쪽에는 강화 · 레벨업 · 장비 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' },
         { title: '✨ 모든 카드에 고유 돌파(강화) 효과', text: '103장 전 카드가 각자의 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과를 갖습니다. ★5 · SSS+ 는 +1강부터 +10강까지 매 단계마다 능력치와 스킬 수치가 오르고, +1 · +3 · +6 · +10 에서 그 카드만의 기믹이 열립니다. SSS 이하 등급은 매 단계 기본 성장에 +1 · +3 · +6 · +10 고유 효과가 더해집니다. 표시만 되는 게 아니라 배틀 · 파티 · 친구 대전의 실제 능력치와 고유 스킬 피해 · 회복 · 보호막 · 지속 피해 · 기 회복 · 방어 관통에 그대로 반영됩니다.' },
         { title: '🧭 강화하면 뭐가 강해지는지 바로 보입니다', text: '강화 탭 맨 위에 총 보유 · 원본 1장 보호 · 강화용 중복 · +10까지 남은 장수를 정리했고, 버튼 바로 위에 「다음 +N강 달성 시」 카드로 능력치 상승분 · 스킬 계수 변화 · 이번 단계에서 열리는 돌파 효과를 적어 두었습니다. 그 아래로 +1~+10 돌파 로드맵이 활성 · 다음 목표 · 잠금으로 구분되어 나옵니다. 강화가 끝나면 방금 열린 효과가 알약 안내로 뜹니다.' },
         { title: '⚖️ 픽뚫 SSS+ 는 확실히 아래로', text: '픽뚫 SSS+ 의 기본 체급을 한정 · 상시 SSS+ 의 75% 로 맞추고, 돌파 상승폭도 72% 로 절제했습니다. 같은 카드 · 같은 강화 +10 에서 픽업 SSS+ 가 HP · 공격 · 방어 모두 75% 우위, 고유 스킬 피해도 84% 수준으로 벌어집니다 — 픽업을 뽑는 의미가 남습니다.' },
-        { title: '📊 육성 탭마다 알찬 정보', text: '레벨업 탭에는 Lv.20 · 40 · 60 도달 시 예상 능력치와 필요한 경험치 · 물약 개수를 표로, 파트너 탭에는 보유 · 미보유 전체 파트너와 전용 제한 · 획득처를, 분해 탭에는 장당 단가와 분해 후 은하옥 변화 · 강화와 분해 중 무엇을 고를지 안내를 채웠습니다.' }
+        { title: '📊 육성 탭마다 알찬 정보', text: '레벨업 탭에는 Lv.20 · 40 · 60 도달 시 예상 능력치와 필요한 경험치 · 물약 개수를 표로, 장비 탭에는 보유 · 미보유 전체 장비와 전용 제한 · 획득처를, 분해 탭에는 장당 단가와 분해 후 은하옥 변화 · 강화와 분해 중 무엇을 고를지 안내를 채웠습니다.' }
       ]
     },
     {
@@ -12852,7 +12957,7 @@
         { title: '⭐⭐ 더블 픽업 — 메인 픽업 최대 2명', text: '도약 화면에서 메인 픽업 두 캐릭터를 나란히 보여 주고, 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 됩니다. SSS+ 등장 시 선택한 캐릭터 50%(픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정) · 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
         { title: '🏠 홈 · 타이틀 화면도 두 캐릭터를 함께', text: '더블 픽업일 때 홈 로비의 도약 카드와 시작 화면 배너에도 두 캐릭터가 나란히 표시됩니다.' },
         { title: '🎬 신규 픽업 등장 쇼케이스 — 홈에 들어오면 풀스크린으로', text: '새 픽업이 걸리면 홈 진입 직후 픽업 캐릭터가 조금씩 모습을 드러내는 빌드업 연출이 재생되고, 마지막에 전체 모습이 공개됩니다. 끝나면 [지금 도약(워프)하러 가기] 버튼으로 그 픽업에 바로 이동해요. 픽업마다 한 번만 재생됩니다(관리자 설정으로 끌 수 있어요).' },
-        { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → SSS+ → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 파트너 장착 · 분해 육성 창이 바로 열립니다.' },
+        { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → SSS+ → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 전용 장비 장착 · 분해 육성 창이 바로 열립니다.' },
         { title: '✨ 도약 카드 연출 3단계 — 끔 · 기본 · 화려함', text: '도약 화면의 픽업 카드가 상하좌우로 부드럽게 떠다니고, 카드 주변을 도는 오로라 빛과 별빛 반짝임이 더해집니다. 화려함 모드에서는 다중 무지개·금빛 광륜 · 광선 레이 · 홀로그램 빛 스윕까지 들어가 훨씬 진한 연출이 되고, 다른 화면으로 가면 움직임이 멈춥니다.' },
         { title: '🔒 공식 주소에서만 이용', text: '다른 주소로 복제된 페이지나 다른 사이트에 끼워 넣은 화면에서는 계정과 뽑기 기록이 열리지 않습니다. 공식 주소(singmingee.github.io/gacha-game)에서 접속해 주세요.' },
         { title: '🎁 받을 보상 = 「보상 N」 · 새 기능 = 「UPDATE」', text: '배틀패스 · 출석처럼 지금 받을 보상이 있으면 금빛 · 에메랄드 「보상 N」 알약이, 새로 바뀐 기능에는 보라 · 핑크 「UPDATE」 배지가 뜹니다. 색과 글자가 완전히 달라져 헷갈리지 않습니다.' }
@@ -12884,24 +12989,24 @@
         { title: '🌀 성운의 심연 — 바로 다음 층으로', text: '층 클리어 승리 팝업에 「다음 N층 도전」 버튼이 가장 큰 버튼으로 생겼어요. 1~11층에서 누르면 바로 다음 층 전투로 이어집니다 (12층은 마지막 층).' },
         { title: '🔆 배틀 · 모험 탭 시인성 개선', text: '카드 배틀 / 모험 전환 버튼과 스토리 · 던전 · 보스 레이드 · 성운의 심연 · 협동 월드 보스 탭을 밝은 글씨 · 선명한 테두리 · 큰 아이콘 배지 · 모드별 포인트 컬러로 다시 만들었어요. 선택된 탭은 그라데이션과 발광 테두리로 바로 구분됩니다.' },
         { title: '✨ 타이틀 화면 연출 강화', text: '다중 아스트롤라베 궤도 링 · 별똥별 · 오로라 커튼 · 로고 호흡 글로우 · 손가락을 따라오는 별가루가 추가됐어요. 60fps 를 목표로 하되 기기가 느리면 자동으로 완화되고, 타이틀을 닫으면 애니메이션이 즉시 멈춥니다.' },
-        { title: '🎤 WE ARE THE Aespa 파트너 — 산타 카리나 전용', text: 'WE ARE THE Aespa 파트너는 이제 산타 카리나 카드에만 장착할 수 있어요. 다른 카드에서는 「산타 카리나 전용」 배지와 함께 잠기고, 잘못 저장된 장착은 자동으로 해제됩니다.' }
+        { title: '🎤 WE ARE THE Aespa 장비 — 산타 카리나 전용', text: 'WE ARE THE Aespa 장비는 이제 산타 카리나 카드에만 장착할 수 있어요. 다른 카드에서는 「산타 카리나 전용」 배지와 함께 잠기고, 잘못 저장된 장착은 자동으로 해제됩니다.' }
       ]
     },
     {
       tag: '이전 패치',
       title: '🎨 도감 · 카드 육성 UI 전면 개편 — 분류 탭 · 정렬 · 4탭 육성 창',
       items: [
-        { title: '📚 도감(보관함) 화면을 정리했습니다', text: '상단에 전체 / 캐릭터 / 파트너 / 강화가능 탭과 등급 필터, 정렬(등급순 · 레벨순 · 강화순 · 보유순 · 이름순)을 넣었어요. 카드 타일에는 등급(좌상단) · 중복 수량 ×N(우상단) · Lv.X 와 +강화(하단 상태줄) · 장착 파트너 배지가 서로 겹치지 않고 한눈에 읽히게 분리됐습니다. 파트너 탭에서는 보유 파트너와 장착 현황을 모아 볼 수 있어요.' },
-        { title: '🃏 카드 육성 창이 2단 · 전용 4탭으로 바뀌었습니다', text: '카드를 누르면 왼쪽(모바일은 위쪽 컴팩트 카드)에 카드 아트 · 이름 · 포지션 · 고유 스킬 · 핵심 스탯(공격/방어/체력/전투력 · Lv · +강화 · 장착 파트너)이 정리되고, 오른쪽(모바일은 아래)에서 강화 · 레벨업 · 파트너 · 분해 4개 탭으로 나뉘어 서로 섞이지 않아요.' },
+        { title: '📚 도감(보관함) 화면을 정리했습니다', text: '상단에 전체 / 캐릭터 / 장비 / 강화가능 탭과 등급 필터, 정렬(등급순 · 레벨순 · 강화순 · 보유순 · 이름순)을 넣었어요. 카드 타일에는 등급(좌상단) · 중복 수량 ×N(우상단) · Lv.X 와 +강화(하단 상태줄) · 장착 장비 배지가 서로 겹치지 않고 한눈에 읽히게 분리됐습니다. 장비 탭에서는 보유 장비와 장착 현황을 모아 볼 수 있어요.' },
+        { title: '🃏 카드 육성 창이 2단 · 전용 4탭으로 바뀌었습니다', text: '카드를 누르면 왼쪽(모바일은 위쪽 컴팩트 카드)에 카드 아트 · 이름 · 포지션 · 고유 스킬 · 핵심 스탯(공격/방어/체력/전투력 · Lv · +강화 · 장착 장비)이 정리되고, 오른쪽(모바일은 아래)에서 강화 · 레벨업 · 장비 · 분해 4개 탭으로 나뉘어 서로 섞이지 않아요.' },
         { title: '⚡ 강화 탭', text: '같은 카드 중복 소모와 +0→+1 스탯 상승량 비교 카드, [1회 강화] / [최대 강화] 버튼, SSS+ 중첩 해금 능력 상태만 모았어요.' },
         { title: '🧪 레벨업 탭', text: '보유 물약(하급·중급·상급·특급) 현황과 [+1 Lv] / [+5 Lv] / [최대 Lv] 버튼, 다음 레벨 스탯 변화만 보여줘요.' },
-        { title: '🤝 파트너 탭 · ♻️ 분해 탭', text: 'S~SSS+ 카드는 장착된 파트너 슬롯을 크게 보여주고 보유 파트너 목록에서 원클릭으로 장착/교체/해제해요 (하위 등급은 한 줄 안내). 분해 탭에서는 중복 1장 · 다중(장수 입력) · 중복 전부 · 전체 일괄 분해와 획득 은하옥을 미리 볼 수 있어요.' },
-        { title: '🏠 홈 「도감 · 강화 · 레벨업」 카드', text: '이제 도감 화면이 먼저 열리고, 도감 상단의 카드 강화 / 중복 일괄 분해 버튼으로 기존 목록식 강화 · 레벨업 · 분해 창도 그대로 사용할 수 있어요. 강화 · 레벨업 · 파트너 장착 · 분해 로직과 저장은 이전과 100% 동일합니다.' },
+        { title: '🤝 장비 탭 · ♻️ 분해 탭', text: 'S~SSS+ 카드는 장착된 장비 슬롯을 크게 보여주고 보유 장비 목록에서 원클릭으로 장착/교체/해제해요 (하위 등급은 한 줄 안내). 분해 탭에서는 중복 1장 · 다중(장수 입력) · 중복 전부 · 전체 일괄 분해와 획득 은하옥을 미리 볼 수 있어요.' },
+        { title: '🏠 홈 「도감 · 강화 · 레벨업」 카드', text: '이제 도감 화면이 먼저 열리고, 도감 상단의 카드 강화 / 중복 일괄 분해 버튼으로 기존 목록식 강화 · 레벨업 · 분해 창도 그대로 사용할 수 있어요. 강화 · 레벨업 · 전용 장비 장착 · 분해 로직과 저장은 이전과 100% 동일합니다.' },
         { title: '💬 브라우저 기본 확인창 → 게임 내 팝업', text: '티켓이 부족해 은하옥으로 교환할지 묻는 창을 포함해, 브라우저 기본 confirm/alert/prompt 로 뜨던 모든 확인창을 게임 UI 안의 자체 팝업(부족한 티켓 수 · 필요한 은하옥 · [취소] / [교환 후 뽑기])으로 바꿨어요. 팝업이 떠도 포커스를 빼앗지 않아 BGM 과 흐름이 끊기지 않습니다.' },
-        { title: '⭐ Special Warp · Special Partner — 확천 없이 매 ★5마다 50:50', text: '★5가 픽뚫으로 나와도 다음 ★5를 100% 픽업으로 확정하지 않아요. 이제 매 ★5 등장 시마다 항상 50:50 확률로 픽업 / 픽뚫이 결정됩니다. (기존에 저장된 확천 상태도 스페셜 배너에서는 항상 50:50 적용) · 규칙 카드 · 확률표 · 뽑기 기록 문구도 모두 새 규칙으로 바뀌었어요.' },
-        { title: '🛠️ 파티 편성에서 보유 카드가 빠지던 문제 수정', text: '보스 레이드 · 모험 · 일반 파티 편성 목록이 이제 내가 보유한 캐릭터 카드를 전부 보여 줘요. ★5 스페셜 캐릭터 · 커스텀 카드 · 영상 카드 · 숨김 처리된 보유 카드 · 풀에서 사라진 카드까지 빠짐없이 편성할 수 있고, 파티 편성 창을 열 때마다 포지션 필터도 전체로 초기화돼요. (전용 파트너(광추)만 제외)' },
-        { title: '🆕 업데이트 배지 (NEW / UP)', text: '홈 로비와 주요 버튼 위에 이번 업데이트에서 바뀐 기능을 작은 NEW · UP 배지로 표시했어요. 도감 · 강화 · 레벨업, 모험(스토리), 설정, 뽑기(Special Warp · Special Partner) 버튼에 떠 있고, 눌러서 창을 열면 그 버튼의 배지가 사라지며 다음 새 버전이 올라오면 새로 바뀐 버튼에 다시 표시됩니다.' },
-        { title: '🌐 Special Partner — 영문 표기 통일', text: 'Special Warp 와 짝을 맞춰 사이드바 배너 탭 · 메인 배너 제목 · 규칙 카드 · 확률표 · 기록 패널의 파트너 배너 이름을 모두 Special Partner 로 통일했어요.' }
+        { title: '⭐ Special Warp · Special Equipment — 확천 없이 매 ★5마다 50:50', text: '★5가 픽뚫으로 나와도 다음 ★5를 100% 픽업으로 확정하지 않아요. 이제 매 ★5 등장 시마다 항상 50:50 확률로 픽업 / 픽뚫이 결정됩니다. (기존에 저장된 확천 상태도 스페셜 배너에서는 항상 50:50 적용) · 규칙 카드 · 확률표 · 뽑기 기록 문구도 모두 새 규칙으로 바뀌었어요.' },
+        { title: '🛠️ 파티 편성에서 보유 카드가 빠지던 문제 수정', text: '보스 레이드 · 모험 · 일반 파티 편성 목록이 이제 내가 보유한 캐릭터 카드를 전부 보여 줘요. ★5 스페셜 캐릭터 · 커스텀 카드 · 영상 카드 · 숨김 처리된 보유 카드 · 풀에서 사라진 카드까지 빠짐없이 편성할 수 있고, 파티 편성 창을 열 때마다 포지션 필터도 전체로 초기화돼요. (전용 장비만 제외)' },
+        { title: '🆕 업데이트 배지 (NEW / UP)', text: '홈 로비와 주요 버튼 위에 이번 업데이트에서 바뀐 기능을 작은 NEW · UP 배지로 표시했어요. 도감 · 강화 · 레벨업, 모험(스토리), 설정, 뽑기(Special Warp · Special Equipment) 버튼에 떠 있고, 눌러서 창을 열면 그 버튼의 배지가 사라지며 다음 새 버전이 올라오면 새로 바뀐 버튼에 다시 표시됩니다.' },
+        { title: '🌐 Special Equipment — 영문 표기 통일', text: 'Special Warp 와 짝을 맞춰 사이드바 배너 탭 · 메인 배너 제목 · 규칙 카드 · 확률표 · 기록 패널의 장비 배너 이름을 모두 Special Equipment 로 통일했어요.' }
       ]
     },
     {
@@ -12911,7 +13016,7 @@
         { title: '📖 스토리가 챕터 구조로 바뀌고, 챕터 2·3이 열렸습니다', text: '모험 → 스토리 맨 위에 챕터 카드가 생겼어요. 기존 1장~8장(24스테이지)은 「챕터 1 · 성운의 서막」이 되고, 이어서 「챕터 2 · 은하의 잔향」(9~16장)과 「챕터 3 · 심연의 역류」(17~24장)가 새로 열렸습니다. 챕터마다 8장 · 24스테이지, 모두 합쳐 72스테이지예요. 스테이지 번호(1-1 ~ 24-3)와 기존 클리어 기록 · 첫 클리어 보상은 그대로이고, 홈 화면의 스토리 진행도도 X/72로 정확히 집계됩니다.' },
         { title: '📚 챕터 2·3 — 이야기가 이어집니다', text: '챕터 2 「은하의 잔향」은 마지막 페이지가 넘어간 뒤, 지워졌던 자리(서가 · 항구 · 성좌 · 정류장 · 경매소 · 유원지 · 별의 무덤)를 잔향으로 다시 걷는 이야기예요. 챕터 3 「심연의 역류」는 성운이 거꾸로 흐르며 과거의 파티와 마주치는 8장입니다. 챕터가 올라갈수록 적이 확실히 강해지고, 보상도 그만큼 올라갑니다.' },
         { title: '🧩 새 챕터는 코드 한 줄로 열립니다', text: '스토리 데이터가 「챕터 → 장 → 스테이지」 3단 구조로 바뀌어서, 앞으로는 챕터 목록에 새 챕터와 장 · 스테이지를 적어 넣기만 하면 장 탭 · 전투 · 보상이 1~8장과 똑같이 동작합니다.' },
-        { title: '✨ 스페셜 뽑기에서도 SSS+ 카드가 나옵니다', text: 'Special Warp · Special Partner에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 SSS+ 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 SSS+ 픽뚫 풀이 표시됩니다.' }
+        { title: '✨ 스페셜 뽑기에서도 SSS+ 카드가 나옵니다', text: 'Special Warp · Special Equipment에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 SSS+ 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 SSS+ 픽뚫 풀이 표시됩니다.' }
       ]
     },
     {
@@ -12920,9 +13025,9 @@
       items: [
         { title: '⚙️ 설정 창이 생겼습니다 — 소리를 종류별로 조절', text: '상단 메뉴의 설정을 누르면 전체 마스터, 배경음악, 뽑기·공개 연출음, 전투·미니게임 효과음, UI 클릭음 다섯 가지를 각각 켜고 끄거나 0~100%로 맞출 수 있습니다. 소리 테스트 버튼으로 바로 확인할 수 있고 기본값 복원도 있습니다. 설정은 이 기기에 저장되어 새로고침해도 그대로 유지됩니다.' },
         { title: '✨ 찬란한 별빛 아이콘이 다른 재화를 덮던 문제를 고쳤습니다', text: '홈 로비와 도약 화면에서 찬란한 별빛 알약의 아이콘이 크게 튀어나와 글자와 옆의 은하옥 칸을 가리던 문제를 고쳤습니다. 이제 모든 재화 알약이 같은 높이와 정렬로 나오고, 아이패드 가로(1024)에서는 세 칸씩 가지런히 놓입니다. 상점의 찬란한 별빛 탭도 함께 고쳤습니다.' },
-        { title: '🍋 Special Warp·Special Partner에 전용 비트가 흐릅니다', text: 'Special Warp 또는 Special Partner 탭을 고르면 도약 배경음악 대신 132 BPM의 통통 튀는 트랩 비트(808 킥·클랩·하이햇·메탈릭 신스 리프)가 자연스럽게 이어집니다. 다른 탭이나 홈으로 나가면 원래 배경음악으로 돌아오고, 설정의 배경음악 볼륨과 음소거에도 함께 반응합니다.' },
+        { title: '🍋 Special Warp·Special Equipment에 전용 비트가 흐릅니다', text: 'Special Warp 또는 Special Equipment 탭을 고르면 도약 배경음악 대신 132 BPM의 통통 튀는 트랩 비트(808 킥·클랩·하이햇·메탈릭 신스 리프)가 자연스럽게 이어집니다. 다른 탭이나 홈으로 나가면 원래 배경음악으로 돌아오고, 설정의 배경음악 볼륨과 음소거에도 함께 반응합니다.' },
         { title: '🎧 듣고 있던 음악을 멈추지 않습니다', text: '아이폰에서 사이트에 들어가면 Apple Music이나 Spotify에서 듣던 노래가 멈추던 문제를 고쳤습니다. 이제 게임 소리는 백그라운드 음악과 섞여 재생되고, 노래를 들으면서 게임하려면 설정에서 배경음악만 끄면 됩니다.' },
-        { title: '★5는 이제 정말 극악입니다 — 200뽑 확정', text: 'Special Warp와 Special Partner의 ★5 기본 확률을 0.005%로 낮췄습니다. 1~179뽑에서는 사실상 나오지 않고 180뽑째부터 1뽑마다 확률이 올라 200뽑째에 100% 확정됩니다. 확률표와 배너 안내, 기록 화면의 문구도 모두 새 수치로 바뀌었습니다.' },
+        { title: '★5는 이제 정말 극악입니다 — 200뽑 확정', text: 'Special Warp와 Special Equipment의 ★5 기본 확률을 0.005%로 낮췄습니다. 1~179뽑에서는 사실상 나오지 않고 180뽑째부터 1뽑마다 확률이 올라 200뽑째에 100% 확정됩니다. 확률표와 배너 안내, 기록 화면의 문구도 모두 새 수치로 바뀌었습니다.' },
         { title: '🎫 스페셜 티켓이 훨씬 귀해졌습니다', text: '은하옥으로 바꿀 때 240개에서 800개, 별빛 잔광 상점에서는 140개에서 600개(15일 주기 2장까지), 찬란한 별빛으로는 30개에서 120개가 필요합니다. 스페셜 티켓 하나의 값어치가 확실히 올라갔습니다.' },
         { title: '🏠 홈 로비 메뉴 정리', text: '배틀패스와 커뮤니티를 나란히 놓아 빈칸이 생기지 않게 정리했고, 친구에게 공유하기는 아래쪽 한 줄 바(제목·주소·공유·주소 복사)로 슬림하게 줄였습니다.' }
       ]
@@ -12933,7 +13038,7 @@
       items: [
         { title: '전체 유저 리더보드가 열렸습니다', text: '홈 로비의 리더보드 카드나 커뮤니티의 리더보드 칩을 누르면 가입한 모든 유저가 1등부터 꼴등까지 한 목록으로 보입니다. 순위는 가장 강한 카드의 전투력(등급·레벨·강화 반영)을 먼저 비교하고, 같으면 등급, 레벨, 강화, 도감 수 순서로 정합니다. 1·2·3위는 금·은·동 왕관으로 강조하고, 맨 위 요약 카드에 내 순위와 내 최고 카드가 바로 나옵니다.' },
         { title: '각 유저의 가장 좋은 카드와 프로필', text: '목록마다 닉네임과 아이디, 순위, 그 사람이 가진 가장 좋은 카드의 미니 그림과 이름, 등급, 레벨, 강화, 전투력이 한 줄에 보입니다. 유저를 누르면 프로필 창이 열려 아바타와 한줄 소개, 가장 좋은 카드 크게 보기, 보유 카드 종류와 장수, 도감 달성률, 총 뽑기, SSS+ 획득, 카드 배틀 전적을 확인하고 친구 추가나 1대1 대결도 바로 걸 수 있습니다. 최고 카드 순과 보유 카드 수 순으로 정렬을 바꿀 수 있고 친구만 보기로 좁힐 수도 있습니다.' },
-        { title: '복각 픽업에서 3명을 설정해도 1명만 보이던 문제를 고쳤습니다', text: '복각 픽업에 캐릭터를 3명까지 지정해도 뽑기 등장이 꺼진 카드가 조용히 빠져 1명만 보이던 문제를 고쳤습니다. 이제 복각으로 지정한 카드는 뽑기 등장 설정과 관계없이 복각 배너에 모두 나오고, 각 캐릭터를 직접 골라 뽑을 수 있습니다. 파트너 복각도 같은 방식으로 고쳤습니다.' },
+        { title: '복각 픽업에서 3명을 설정해도 1명만 보이던 문제를 고쳤습니다', text: '복각 픽업에 캐릭터를 3명까지 지정해도 뽑기 등장이 꺼진 카드가 조용히 빠져 1명만 보이던 문제를 고쳤습니다. 이제 복각으로 지정한 카드는 뽑기 등장 설정과 관계없이 복각 배너에 모두 나오고, 각 캐릭터를 직접 골라 뽑을 수 있습니다. 장비 복각도 같은 방식으로 고쳤습니다.' },
         { title: '🎯 메인 픽업의 픽뚫 카드가 정해집니다', text: '메인 픽업에서 픽뚫로 나올 SSS+ 카드가 정해져 있어요. 정해진 카드만 픽뚫로 등장하고, 하나도 없으면 픽뚫 없이 현재 픽업만 나옵니다. 지정된 픽업 카드는 뽑기 등장이 꺼져 있어도 픽업으로는 계속 등장합니다.' },
         { title: 'SSS+ 연출이 두 막으로 바뀌었습니다', text: 'SSS+가 나오면 먼저 S, S, S, 더하기 글자가 촤라락 새겨지고 초신성처럼 터집니다. 그다음 곧바로 카드가 나오지 않고, 물음표가 새겨진 카드 뒷면이 나타나 1초 동안 점점 세게 떨리며 빛나 긴장을 끌어올린 뒤 3D로 휙 뒤집히면서 실제 카드가 공개됩니다. 연출 도중 SKIP을 누르면 바로 결과로 넘어갑니다.' },
         { title: '자랑 피드는 SSS+ 만 보입니다', text: '자랑 피드에는 SSS+ 등급 카드만 올라가고 보입니다. 예전에 올라온 SSS·SS·S 등급 항목은 피드에서 자동으로 걸러지고, SSS+ 아래 등급으로는 자랑을 올릴 수 없습니다.' },
@@ -12949,7 +13054,7 @@
       items: [
         { title: "🔊 사이트에서 소리가 안 나던 문제를 완전히 고쳤습니다", text: "예전 버전에 남아 있던 음소거 설정 때문에 사이트가 통째로 조용해지던 원인을 찾아 정리했어요 · 이제 처음 들어와도 항상 소리가 켜져 있고, 버튼 클릭 · 뽑기 · 전투 · 배경음악까지 모든 소리가 실제로 스피커로 나가는지 확인했습니다 · 휴대폰에서 소리가 잠깐 멈췄다가 다시 켜지는 순간에도 첫 소리를 놓치지 않고 이어서 재생돼요" },
         { title: "📱 아이폰 매너모드에서도 소리가 나요", text: "아이폰 · 아이패드(iOS 17 이상)에서는 게임 소리가 재생 모드로 동작하도록 설정해, 무음 스위치가 켜져 있어도 배경음악과 효과음이 정상적으로 나옵니다 · 다른 앱에 다녀오거나 화면을 껐다 켜도 소리가 자동으로 되살아납니다 · 타이틀 · 도약 배경음악과 버튼 · 전투 효과음 볼륨도 폰 스피커에서 또렷하게 들리도록 조정했어요" },
-        { title: "💥 SSS+ 등장 연출 — S → S → S → + 글씨가 촤라락", text: "SSS+가 나오면 차원 균열과 실루엣 떨림에 이어, 거대한 S · S · S · + 네 글씨가 0.16초 간격으로 섬광과 함께 하나씩 새겨지며 빛줄기가 퍼집니다 · 글씨가 완성되는 순간 초신성 폭발과 함께 카드가 화려하게 등장해요 · 픽업은 황금 · 핑크, 상시는 청록 · 보라, 파트너는 황금 · 민트, 스페셜은 보라 · 시안 빛으로 배너마다 색이 달라집니다 · 오른쪽 위 SKIP은 그대로 동작해요" },
+        { title: "💥 SSS+ 등장 연출 — S → S → S → + 글씨가 촤라락", text: "SSS+가 나오면 차원 균열과 실루엣 떨림에 이어, 거대한 S · S · S · + 네 글씨가 0.16초 간격으로 섬광과 함께 하나씩 새겨지며 빛줄기가 퍼집니다 · 글씨가 완성되는 순간 초신성 폭발과 함께 카드가 화려하게 등장해요 · 픽업은 황금 · 핑크, 상시는 청록 · 보라, 장비는 황금 · 민트, 스페셜은 보라 · 시안 빛으로 배너마다 색이 달라집니다 · 오른쪽 위 SKIP은 그대로 동작해요" },
         { title: "⚔ 핸드폰 전투 화면을 깔끔하게 정리했습니다", text: "전투가 시작되면 맨 위의 번개 에너지 안내 상자를 숨겨 세로 공간을 넓혔어요(상단 ⚡ 현재 수량은 그대로 보입니다) · 행동 순서(NOW)는 잘리지 않는 한 줄로 분리해 옆으로 넘겨 볼 수 있고, 아군 카드의 SSS · SSS+ 등급 표시가 두 줄로 꺾이지 않습니다 · 내 파티 선공! 같은 중앙 안내도 적 진영 배지 · 카드와 겹치지 않는 자리에 띄웁니다" },
         { title: "📜 패치노트를 읽기 편하게 다시 정리했습니다", text: "패치노트에 깨진 아이콘 코드와 개발용 문구가 보이던 문제를 모두 정리했어요 · 이제 모든 업데이트가 깔끔한 문장과 아이콘으로 보입니다" }
       ]
@@ -12960,21 +13065,21 @@
       items: [
         { title: "🎮 핸드폰(390×844) 레이아웃을 처음부터 다시 잡았습니다", text: "홈 로비 재화 7종이 한 줄에 하나씩 쌓여 화면을 다 먹던 문제, 메뉴 카드가 2px로 찌그러져 눌리지 않던 문제를 근본부터 고쳤어요 · 재화는 3열 납작 알약, 메뉴 카드는 2열 그리드로 바뀌었습니다 · 도약 화면은 배너 7탭을 4열 그리드로 펼치고, 1회 · 10회 뽑기 버튼을 배너 바로 아래로 올려 엄지로 바로 닿게 했어요 · 상점 · 우편함 · 강화 모달은 화면을 거의 다 쓰는 시트로 열리고, 상단 메뉴가 화면 밖으로 넘치지 않게 정리했습니다" },
         { title: "⚡ 버벅임 · 배터리 — 화면 그림을 절반만 그립니다", text: "휴대폰에서는 모든 화면 그림의 해상도를 1.5배까지만 쓰고, 탭이 가려지거나 모달 · 연출이 뜨면 그리기를 완전히 멈춥니다 · 타이틀 화면은 성운을 미리 그려 둔 조각으로 바꾸고 별 개수를 줄여 화면이 훨씬 부드러워졌어요 · 무거운 무지개 테두리 · 다중 흐림 그림자 · 흐린 배경 효과는 휴대폰에서 끄고, 미보유 카드의 흐림 효과도 제거했습니다 · 도감은 20장씩 나눠 그려 첫 화면이 즉시 뜨고, 긴 목록 사진은 필요할 때만 불러옵니다" },
-        { title: "💾 저장이 안 되던 진짜 원인 — 7MB 사진", text: "서버에 7MB짜리 사진 한 장이 그대로 저장돼 있었어요 · 스페셜 탭을 열 때마다 7MB를 받아야 해서 휴대폰 회선에서는 시간 초과로 실패했고, 그 항목을 저장할 때는 15초 안에 7MB를 다시 보내야 해서 반드시 실패했습니다 · 그 사진을 720px JPEG(0.07MB)로 다시 저장해 7.03MB → 0.09MB(98.7% 감소)로 줄였습니다 · Special Partner 사진도 2.3MB → 0.12MB로 함께 정리했어요" },
+        { title: "💾 저장이 안 되던 진짜 원인 — 7MB 사진", text: "서버에 7MB짜리 사진 한 장이 그대로 저장돼 있었어요 · 스페셜 탭을 열 때마다 7MB를 받아야 해서 휴대폰 회선에서는 시간 초과로 실패했고, 그 항목을 저장할 때는 15초 안에 7MB를 다시 보내야 해서 반드시 실패했습니다 · 그 사진을 720px JPEG(0.07MB)로 다시 저장해 7.03MB → 0.09MB(98.7% 감소)로 줄였습니다 · Special Equipment 사진도 2.3MB → 0.12MB로 함께 정리했어요" },
         { title: "✨ 새 SSS+ 카드 「문성민 × 이로하 융합형」", text: "새 SSS+ 카드가 추가됐어요 · 혜성 흑랑: 일광의 인연 — 슈퍼 히어로 융합체 · 포지션 딜러, 고유 스킬 혜성 흑랑 · 일광의 인연(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 100% 성능이에요" },
         { title: "🌟 스페셜 워프 ★5 확률을 더 극악하게", text: "1~99뽑 ★5 기본 확률을 0.3% → 0.05%로 낮췄어요 (1~99뽑 안에 ★5가 한 번이라도 나올 확률 약 4.8%) · 100뽑째부터 1뽑마다 확률 UP이 시작되어 119뽑 95.3%, 120뽑째 100% 확정은 그대로입니다 · 확률표 · 기록 · 도움말 문구도 모두 새 수치로 바뀌었습니다" },
-        { title: "🎟 쿠폰 · 우편함 표시 오류 수정", text: "쿠폰을 만들 때 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제, 우편함이 \"불러오는 중\"에서 멈추던 문제를 고쳤습니다 · 우편 선물에 파트너 · 스페셜 티켓이 빈 값으로 보이던 표시 오류와 전체 받기로 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤어요" }
+        { title: "🎟 쿠폰 · 우편함 표시 오류 수정", text: "쿠폰을 만들 때 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제, 우편함이 \"불러오는 중\"에서 멈추던 문제를 고쳤습니다 · 우편 선물에 장비 · 스페셜 티켓이 빈 값으로 보이던 표시 오류와 전체 받기로 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤어요" }
       ]
     },
     {
       tag: "이전 패치",
       title: "✨ ★5 전용 풀스크린 시네마틱 — 별 다섯 개가 촤라락 · 쿠폰 · 우편함 · 소리 수정",
       items: [
-        { title: "🌟 ★★★★★ 전용 연출 — SSS+ 차원 균열과 완전히 다른 모션", text: "Special Warp · Special Partner에서 ★5(산타 카리나 같은 스페셜 캐릭터 · Special Partner)가 나오면 이제 SSS+와 똑같은 차원 균열이 아니라 ★5 전용 풀스크린 시네마틱(약 3.8초)이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요" },
+        { title: "🌟 ★★★★★ 전용 연출 — SSS+ 차원 균열과 완전히 다른 모션", text: "Special Warp · Special Equipment에서 ★5(산타 카리나 같은 스페셜 캐릭터 · Special Equipment)가 나오면 이제 SSS+와 똑같은 차원 균열이 아니라 ★5 전용 풀스크린 시네마틱(약 3.8초)이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요" },
         { title: "✨ 별 다섯 개가 왼쪽에서 오른쪽으로 하나씩 점등", text: "1.1~2.6초 다섯 별이 별자리 궤적을 따라 하나씩 쨍하고 켜지며 커지고, 별끼리 빛줄기로 이어지며 중앙에는 초신성 링이 조여듭니다 · 별이 하나 켜질 때마다 맑은 차임 소리가 한 음씩 올라가요" },
-        { title: "🎬 황금 · 무지개 프리즘 폭발 + ★★★★★ SPECIAL / PARTNER 배지", text: "2.6~3.8초 다섯 별이 동시에 황금 · 무지개 프리즘 섬광으로 터지고, 초신성 임팩트 사운드와 함께 ★★★★★ SPECIAL(캐릭터) 또는 ★★★★★ PARTNER(파트너) 배지 · 카드 · 이름 · 고유 스킬이 화려하게 등장합니다 · 오른쪽 위 SKIP으로 바로 넘길 수 있어요" },
+        { title: "🎬 황금 · 무지개 프리즘 폭발 + ★★★★★ SPECIAL / PARTNER 배지", text: "2.6~3.8초 다섯 별이 동시에 황금 · 무지개 프리즘 섬광으로 터지고, 초신성 임팩트 사운드와 함께 ★★★★★ SPECIAL(캐릭터) 또는 ★★★★★ PARTNER(장비) 배지 · 카드 · 이름 · 고유 스킬이 화려하게 등장합니다 · 오른쪽 위 SKIP으로 바로 넘길 수 있어요" },
         { title: "🎮 아이패드에서도 부드럽게", text: "별빛 궤적 · 별 점등 · 폭발 · 카드 등장 모두 가벼운 움직임만 써서 만들었어요 · 10연차에서 ★5가 여러 장이면 한 장씩 차례로 연출됩니다" },
-        { title: "🎟️ 쿠폰 · 📬 우편함 버그 수정", text: "쿠폰을 만들 때 서버 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제를 고쳤습니다 — 이제 실패 원인을 그대로 보여 주고 버튼도 바로 돌아옵니다 · 우편함이 \"불러오는 중\"에서 멈추던 문제도 고쳐, 실패하면 바로 [다시 시도] 버튼이 뜨고 이미 받아 둔 목록은 지우지 않아요 · 우편 선물에 파트너 · 스페셜 티켓이 빈 값으로 보이던 표시 오류, 전체 받기로 받을 때 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤습니다" },
+        { title: "🎟️ 쿠폰 · 📬 우편함 버그 수정", text: "쿠폰을 만들 때 서버 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제를 고쳤습니다 — 이제 실패 원인을 그대로 보여 주고 버튼도 바로 돌아옵니다 · 우편함이 \"불러오는 중\"에서 멈추던 문제도 고쳐, 실패하면 바로 [다시 시도] 버튼이 뜨고 이미 받아 둔 목록은 지우지 않아요 · 우편 선물에 장비 · 스페셜 티켓이 빈 값으로 보이던 표시 오류, 전체 받기로 받을 때 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤습니다" },
         { title: "🔊 소리 안 들리던 문제 수정 (아이패드 · 홈 화면 앱)", text: "홈 화면에 추가한 앱 · iOS 사파리에서 첫 터치에 소리가 나지 않던 문제를 고쳤습니다 — 터치 · 클릭마다 소리를 다시 깨우고, 짧은 무음 재생으로 재생 허용을 확정하며, 백그라운드에서 돌아오면 자동으로 재개합니다 · 모달 · 결과 화면을 닫은 뒤 배경음악이 계속 거의 들리지 않게 눌려 있던 문제도 화면 상태 기준으로 다시 계산하게 고쳤고, 느린 회선에서 멈춘 것처럼 보이지 않도록 읽기 · 쓰기 대기 시간과 읽기 1회 재시도를 넣었습니다" }
       ]
     },
@@ -12982,8 +13087,8 @@
       tag: "이전 패치",
       title: "🌟 Special Warp — ★5만 스페셜 · 성단 소환 연출 · 더 귀해진 확률과 티켓",
       items: [
-        { title: "★★★★★ 만 스페셜 — 그 아래는 일반 카드", text: "이제 Special Warp · Special Partner에서 ★5가 나올 때만 스페셜 캐릭터 · Special Partner가 등장하고, 그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀에서 그대로 나옵니다 · 파트너 뽑기에서 SSS+만 파트너인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)" },
-        { title: "🎬 성단 · 초신성 전용 소환 연출 + ★5 촤라락", text: "일반(⭐) · 상시(🌌) · 파트너(🌠)와 확실히 다른 보랏빛 성단 · 초신성 별자리 게이트가 열리고 일곱 별이 별자리를 잇습니다 · ★5가 나오면 클라이맥스에서 황금 · 무지개 별 다섯 개가 순서대로 촤라락 터지며 다섯 별 배너가 뜹니다 · 가벼운 움직임만 써서 아이패드에서도 부드럽습니다" },
+        { title: "★★★★★ 만 스페셜 — 그 아래는 일반 카드", text: "이제 Special Warp · Special Equipment에서 ★5가 나올 때만 스페셜 캐릭터 · Special Equipment가 등장하고, 그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀에서 그대로 나옵니다 · 장비 뽑기에서 SSS+만 장비인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)" },
+        { title: "🎬 성단 · 초신성 전용 소환 연출 + ★5 촤라락", text: "일반(⭐) · 상시(🌌) · 장비(🌠)와 확실히 다른 보랏빛 성단 · 초신성 별자리 게이트가 열리고 일곱 별이 별자리를 잇습니다 · ★5가 나오면 클라이맥스에서 황금 · 무지개 별 다섯 개가 순서대로 촤라락 터지며 다섯 별 배너가 뜹니다 · 가벼운 움직임만 써서 아이패드에서도 부드럽습니다" },
         { title: "⏳ 더 귀해진 스페셜 — ★5 기본 0.3%", text: "1~99뽑 ★5 기본 확률을 0.6% → 0.3%로 낮췄어요 · 100뽑째부터 1뽑마다 확률이 올라 120뽑째 100% 확정, ★5 등장 시 50% 픽업 / 50% 픽뚫(픽뚫 뒤 확천)은 그대로입니다 · 확률표 · 기록 · 안내 문구도 새 수치로 바뀌었습니다" },
         { title: "🎫 스페셜 티켓 가격 조정", text: "은하옥 240개 = 스페셜 티켓 1장 · ✨ 별빛 잔광 상점 140 별빛(15일 5장 한도) · 🌟 찬란한 별빛 30개 = 1장 · 무료 충전(스페셜 +20) · 우편 · 쿠폰은 그대로예요 — 스페셜은 진짜 귀한 뽑기가 되었습니다" },
         { title: "📖 스토리 장 구간 탭 — 내리기 편하게", text: "🗺️ 모험 → 📖 스토리에서 8장(24스테이지)이 한꺼번에 길게 나오지 않습니다 · 위의 장 탭(1장 ~ 8장)에 장마다 클리어 수(3/3)가 표시되고, 한 번에 그 장만 보여 줘요 · 열면 아직 안 깬 다음 장이 자동으로 선택됩니다" },
@@ -13190,7 +13295,7 @@
       specialPartnerPickupId = (cfg && typeof cfg.specialPartnerPickupId === 'string' && cfg.specialPartnerPickupId) ? cfg.specialPartnerPickupId : null;
       if (SPE) { SPE.setCharPickup(specialPickupId); SPE.setPartnerPickup(specialPartnerPickupId); }
       if (E.setSupporterPickup) E.setSupporterPickup(supporterPickupId);
-      /* ♻️ 파트너 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
+      /* ♻️ 장비 복각 — 최대 3명 (문자열 배열 또는 { id: true } 객체 모두 허용) */
       var srrRaw = cfg ? cfg.supporterRerunIds : null;
       var srrArr = [];
       if (Array.isArray(srrRaw)) srrArr = srrRaw.slice();
@@ -13267,7 +13372,7 @@
     }
     var tabs = [
       ['cards', ico('crown'), '카드 편집'],
-      ['supporters', ico('warp'), '파트너'],
+      ['supporters', ico('warp'), '전용 장비'],
       ['special', ico('brightstar'), '스페셜'],
       ['pickup', ico('pickup'), '픽업 · 복각 · 종료'],
       ['battlepass', ico('pass'), '배틀패스'],
@@ -13284,7 +13389,7 @@
           '<i>Singmingee 전용 · 변경사항은 Firebase 에 즉시 저장되어 모든 유저 화면에 반영됩니다</i></div>' +
         '<div class="admin-head-chips">' +
           '<span class="admin-head-chip">' + ico('card') + ' 카드 <b>' + fmt(E.POOL.filter(function (c) { return !c.deleted; }).length) + '</b></span>' +
-          '<span class="admin-head-chip">' + ico('warp') + ' 파트너 <b>' + fmt((E.supporters ? E.supporters().length : 0)) + '</b></span>' +
+          '<span class="admin-head-chip">' + ico('warp') + ' 전용 장비 <b>' + fmt((E.supportersAll ? E.supportersAll().length : (E.supporters ? E.supporters().length : 0))) + '</b></span>' +
           '<span class="admin-head-chip">' + ico('pickup') + ' 픽업 <b>' + esc(((E.pickupCard && E.pickupCard()) || {}).name || '—') + '</b></span>' +
         '</div>' +
       '</div>' +
@@ -13641,7 +13746,7 @@
         var v = inp && inp.value ? parseLocalDateTime(inp.value) : 0;
         val[k] = isFinite(v) && v > 0 ? v : 0;
       });
-      /* 🩹 PATCH — 픽업·복각·상시만 바꾸고 파트너 · 스페셜 종료 시간은 그대로 둡니다.
+      /* 🩹 PATCH — 픽업·복각·상시만 바꾸고 장비 · 스페셜 종료 시간은 그대로 둡니다.
        *    (예전 PUT 은 다른 배너 값을 통째로 지워서 '저장이 안 되는' 것처럼 보였습니다) */
       var patch = {};
       ['pickup', 'rerun', 'standard'].forEach(function (k) { patch[k] = val[k] || null; });
@@ -14364,7 +14469,7 @@
     });
   }
 
-  /* ── 👑 관리자: 🌠 파트너 CRUD + 픽업 · 종료 타이머 ─────────────── */
+  /* ── 👑 관리자: 🌠 장비 CRUD + 픽업 · 종료 타이머 ─────────────── */
   function supGradeOptions(cur) {
     var minIdx = ORDER.indexOf(E.SUPPORTER_GRADE_MIN || 'A');
     return ORDER.filter(function (g) { return ORDER.indexOf(g) >= minIdx; }).reverse().map(function (g) {
@@ -14380,7 +14485,7 @@
       }).join('');
   }
 
-  /** 👑 파트너 등급 필터 칩 */
+  /** 👑 장비 등급 필터 칩 */
   function gradeFilterHtml(list) {
     var grades = ['all', 'SSS+', 'SSS', 'SS', 'S', 'A'];
     var counts = { all: list.length };
@@ -14395,7 +14500,7 @@
   }
 
   function renderSupportersTab(box) {
-    var list = E.supporters ? E.supporters() : [];
+    var list = E.supportersAll ? E.supportersAll() : (E.supporters ? E.supporters() : []);
     var pick = E.supporterPickup();
     var pickId = pick ? pick.id : '';
     var edit = supForm.editId ? E.supporterById(supForm.editId) : null;
@@ -14417,10 +14522,12 @@
           var inG = x.inGacha !== false;
           var offPool = x.offBanner !== false;
           var isRerun = supporterRerunIds.indexOf(x.id) >= 0;
-          return '<div class="sv-item' + (on ? ' is-pick' : '') + (inG ? '' : ' is-off') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
+          var isHidden = x.hidden === true;
+          return '<div class="sv-item' + (on ? ' is-pick' : '') + (inG ? '' : ' is-off') + (isHidden ? ' is-hidden' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
               supArtHtml(x, 'sv-art') +
               '<div class="sv-main">' +
                 '<div class="sv-name"><span class="sv-g">' + esc(x.grade) + '</span><b>' + esc(x.name) + '</b>' +
+                  (isHidden ? '<i class="sv-hidden">' + ico('lock') + ' 비공개 — 유저 화면 · 뽑기 미노출</i>' : '') +
                   (on ? '<i class="sv-pick">' + ico('pickup') + ' 현재 픽업</i>' : '') +
                   (isRerun ? '<i class="sv-pick rerun">' + ico('recycle') + ' 복각 중</i>' : '') +
                   (offPool ? '<i class="sv-pick offpool">' + ico('target') + ' 픽뚫 풀</i>' : '<i class="sv-off">' + ico('target') + ' 픽뚫 제외</i>') +
@@ -14430,9 +14537,10 @@
                 (x.effect ? '<p class="sv-effect">' + ico('warp') + ' ' + esc(x.effect) + '</p>' : '') +
                 '<p class="sv-meta">' + ico('target') + ' ' + esc(supTargetLabel(x)) + ' · <code>' + esc(x.id) + '</code></p>' +
                 '<div class="sv-toggles">' +
-                  '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-sv-gacha="' + esc(x.id) + '" title="뽑기에서 이 파트너가 나올지">' + ico('slot') + ' 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
+                  '<button class="sv-tg' + (inG ? ' on' : '') + '" type="button" data-sv-gacha="' + esc(x.id) + '" title="뽑기에서 이 장비가 나올지">' + ico('slot') + ' 뽑기 등장 <b>' + (inG ? 'ON' : 'OFF') + '</b></button>' +
                   '<button class="sv-tg' + (offPool ? ' on' : '') + '" type="button" data-sv-offpool="' + esc(x.id) + '" title="최고 등급 픽뚫(상시) 풀에 포함할지">' + ico('target') + ' 픽뚫 풀 <b>' + (offPool ? 'ON' : 'OFF') + '</b></button>' +
                   '<button class="sv-tg rerun' + (isRerun ? ' on' : '') + '" type="button" data-sv-rerun="' + esc(x.id) + '" title="복각 후보로 지정 (최대 3명)">' + ico('recycle') + ' 복각 <b>' + (isRerun ? 'ON' : 'OFF') + '</b></button>' +
+                  '<button class="sv-tg' + (isHidden ? '' : ' on') + '" type="button" data-sv-vis="' + esc(x.id) + '" title="비공개면 유저 화면·뽑기·도감에 나오지 않습니다. 공개로 바꾸면 모든 유저에게 보입니다.">' + ico(isHidden ? 'lock' : 'unlock') + ' 공개 <b>' + (isHidden ? 'OFF (비공개)' : 'ON') + '</b></button>' +
                 '</div>' +
               '</div>' +
               '<div class="sv-acts">' +
@@ -14442,28 +14550,28 @@
               '</div>' +
             '</div>';
         }).join('')
-      : '<p class="empty-note">등록된 파트너가 <b>0개</b> — 지금은 ' + ico('warp') + ' 파트너 탭이 <b>' + ico('lock') + ' 준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 잠금이 풀립니다.</p>';
+      : '<p class="empty-note">등록된 장비가 <b>0개</b> — 지금은 ' + ico('warp') + ' 장비 탭이 <b>' + ico('lock') + ' 준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 잠금이 풀립니다.</p>';
 
     box.innerHTML =
-      '<div class="codes-note">' + ico('warp') + ' <b>파트너(광추)</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 ' + ico('warp') + ' 파트너 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 파트너를 얻고, 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
-      '<h3 class="sub-h">등록된 파트너 <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      '<div class="codes-note">' + ico('warp') + ' <b>전용 장비</b>를 Firebase <code>/gacha/supporters</code>에 저장합니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 ' + ico('warp') + ' 장비 탭 잠금이 즉시 풀려</b> 모든 사용자가 1회 / 10회 뽑기로 장비를 얻고, 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 장착 슬롯에서 카드에 장착할 수 있어요. 장착하면 보너스 <b>HP · 공격력 · 방어력</b>이 실제 배틀 스탯에 합산됩니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<h3 class="sub-h">등록된 장비 <span class="cnt-pill">' + fmt(list.length) + '종' + (list.filter(function (x) { return x.hidden; }).length ? ' · 비공개 ' + fmt(list.filter(function (x) { return x.hidden; }).length) : '') + '</span></h3>' +
       gradeFilterHtml(list) +
       '<div class="sv-list">' + listHtml + '</div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('recycle') + ' 파트너 복각 <span class="cnt-pill">' + supporterRerunIds.length + ' / 3</span></h3>' +
-      '<div class="codes-note">캐릭터 복각과 <b>똑같은 방식</b>이에요 — 아래 카드에서 <b>최대 3명</b>을 골라 <b>' + ico('recycle') + ' 복각 지정</b>하고 <b>종료 일시</b>를 정하세요. 유저는 <b>' + ico('warp') + ' 도약 → 파트너</b> 화면에서 이 중 <b>뽑고 싶은 파트너를 직접 선택</b>해 뽑습니다 (최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>). 종료 일시가 지나면 복각 선택이 사라지고 픽업 파트너가 다시 무대에 섭니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('recycle') + ' 장비 복각 <span class="cnt-pill">' + supporterRerunIds.length + ' / 3</span></h3>' +
+      '<div class="codes-note">캐릭터 복각과 <b>똑같은 방식</b>이에요 — 아래 카드에서 <b>최대 3명</b>을 골라 <b>' + ico('recycle') + ' 복각 지정</b>하고 <b>종료 일시</b>를 정하세요. 유저는 <b>' + ico('warp') + ' 도약 → 장비</b> 화면에서 이 중 <b>뽑고 싶은 장비를 직접 선택</b>해 뽑습니다 (최고 등급 등장 시 <b>픽업 75% / 픽뚫 25%</b>). 종료 일시가 지나면 복각 선택이 사라지고 픽업 장비가 다시 무대에 섭니다. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="sup-rerun-admin">' +
         '<div class="end-grid"><label class="end-row"><b>' + ico('recycle') + ' 복각 종료 일시</b>' +
           '<input type="datetime-local" id="supRerunEnd" value="' + toLocalInput(Number(bannerEnds.supporterRerun) || 0) + '">' +
           '<button class="mini-btn" type="button" id="supRerunEndClear">비우기</button></label></div>' +
         '<div class="p-actions"><button class="solid-btn sm" id="supRerunEndSave" type="button">' + ico('recycle') + ' 복각 종료 일시 저장</button></div>' +
       '</div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 파트너 수정 — ' + esc(edit.name) : ico('plus') + ' 새 파트너 추가') + '</h3>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 전용 장비 수정 — ' + esc(edit.name) : ico('plus') + ' 새 전용 장비 추가') + '</h3>' +
       '<form class="sv-form" id="svForm" novalidate>' +
         '<div class="sv-grid">' +
           '<label class="ce-f">이름 *<input id="svName" maxlength="24" placeholder="예: 황혼의 왕관" value="' + esc(s.name) + '" autocomplete="off" /></label>' +
           '<label class="ce-f">등급<select id="svGrade">' + supGradeOptions(s.grade) + '</select></label>' +
         '</div>' +
-        '<label class="ce-f">부제 · 한 줄 설명<input id="svSub" maxlength="48" placeholder="예: 빛을 삼킨 자의 광추" value="' + esc(s.sub) + '" autocomplete="off" /></label>' +
+        '<label class="ce-f">부제 · 한 줄 설명<input id="svSub" maxlength="48" placeholder="예: 빛을 삼킨 자의 장비" value="' + esc(s.sub) + '" autocomplete="off" /></label>' +
         '<label class="ce-f">설명<input id="svDesc" maxlength="120" placeholder="예: 장착한 카드가 황혼의 가호를 받습니다" value="' + esc(s.desc) + '" autocomplete="off" /></label>' +
         '<div class="sv-bonus-form">' +
           '<div class="sv-bonus-head">' + ico('chart') + ' 보너스 스탯 <span>장착한 카드의 배틀 HP · 공격력 · 방어력에 <b>그대로 합산</b></span></div>' +
@@ -14477,7 +14585,7 @@
         '<label class="ce-f">전용 효과 설명<textarea id="svEffect" maxlength="160" rows="2" placeholder="예: 장착 카드의 고유 스킬 피해 +15% · 매 턴 HP 2% 회복">' + esc(s.effect) + '</textarea></label>' +
         '<label class="ce-f">전용 대상 카드<select id="svTarget">' + supTargetOptions(s.targetCardId) + '</select></label>' +
         '<div class="sv-media">' +
-          '<div class="sv-media-head">' + ico('image') + ' 파트너 일러스트 (파일 업로드 또는 URL)</div>' +
+          '<div class="sv-media-head">' + ico('image') + ' 전용 장비 일러스트 (파일 업로드 또는 URL)</div>' +
           '<div class="ac-row">' +
             '<button class="solid-btn sm" id="svFileBtn" type="button">' + ico('folder') + ' 파일 선택</button>' +
             '<input type="file" id="svFile" accept="image/*" hidden />' +
@@ -14487,13 +14595,13 @@
         '</div>' +
         '<p class="social-msg" id="svMsg"></p>' +
         '<div class="p-actions">' +
-          '<button class="solid-btn" id="svSave" type="submit">' + (edit ? ico('save') + ' 수정 저장' : ico('plus') + ' 파트너 추가') + '</button>' +
+          '<button class="solid-btn" id="svSave" type="submit">' + (edit ? ico('save') + ' 수정 저장' : ico('plus') + ' 전용 장비 추가') + '</button>' +
           '<button class="ghost-btn" id="svReset" type="button">' + (edit ? ico('edit') + ' 편집 취소' : '입력 초기화') + '</button>' +
         '</div>' +
       '</form>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' 파트너 배너 종료 시간</h3>' +
-      '<div class="codes-note">' + ico('warp') + ' 파트너 배너 위에 <b>' + ico('hourglass') + ' OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>' + ico('alarm') + ' 종료됨</b>. <code>/gacha/config/bannerEnds/supporter</code></div>' +
-      '<div class="end-grid"><label class="end-row"><b>' + ico('warp') + ' 파트너</b>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' 장비 배너 종료 시간</h3>' +
+      '<div class="codes-note">' + ico('warp') + ' 장비 배너 위에 <b>' + ico('hourglass') + ' OO일 OO시간 OO분 OO초 후 종료</b>가 1초마다 갱신됩니다. 비워 두면 <b>상시 진행 중</b>, 지나면 <b>' + ico('alarm') + ' 종료됨</b>. <code>/gacha/config/bannerEnds/supporter</code></div>' +
+      '<div class="end-grid"><label class="end-row"><b>' + ico('warp') + ' 장비</b>' +
         '<input type="datetime-local" id="supEnd" value="' + toLocalInput(end) + '">' +
         '<button class="mini-btn" type="button" id="supEndClear">비우기</button></label></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="supEndSave" type="button">' + ico('hourglass') + ' 종료 시간 저장</button></div>';
@@ -14506,7 +14614,7 @@
       if (!preview) return;
       var src = supForm.img || '';
       preview.innerHTML = src
-        ? '<img src="' + esc(src) + '" alt="파트너 미리보기" />'
+        ? '<img src="' + esc(src) + '" alt="전용 장비 미리보기" />'
         : '<span>아직 선택한 일러스트가 없어요 (없으면 ' + ico('warp') + ' 기본 아이콘으로 표시)</span>';
       preview.classList.toggle('has-img', !!src);
     }
@@ -14558,7 +14666,7 @@
     if (form) form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var rec = readForm();
-      if (!rec.name) { if (msg) msg.textContent = '파트너 이름을 입력해 주세요.'; return; }
+      if (!rec.name) { if (msg) msg.textContent = '전용 장비 이름을 입력해 주세요.'; return; }
       var id = rec.id || ('sup_' + Date.now().toString(36));
       /* 🖼️ 수정 시 새 이미지를 고르지 않으면 기존 이미지 유지 (사진이 사라지던 문제) */
       if (!rec.img && rec.id) {
@@ -14568,9 +14676,14 @@
       if (msg) msg.textContent = '저장 중…';
       var saveBtn = $('#svSave', box);
       if (saveBtn) saveBtn.disabled = true;
+      var prevSupRec = rec.id ? (E.supporterById(rec.id) || {}) : {};
       var payload = {
         name: rec.name, sub: rec.sub, desc: rec.desc, grade: rec.grade,
         bonus: rec.bonus, effect: rec.effect, targetCardId: rec.targetCardId,
+        /* 🔒 전용 제한 · 🙈 비공개 상태는 폼에 없어도 저장 시 보존 */
+        exclusiveCardId: prevSupRec.exclusiveCardId || '',
+        exclusiveLabel: prevSupRec.exclusiveLabel || '',
+        hidden: prevSupRec.hidden === true,
         img: rec.img || '', ts: rec.id ? ((E.supporterById(rec.id) || {}).ts || Date.now()) : Date.now()
       };
       /* 🗜️ 이미지 250KB 초과 시 저장 직전 재압축 + 성공/실패 문구에 실제 원인 표시 */
@@ -14583,7 +14696,7 @@
       }).then(function (data) {
         applySupporters(data || {});
         supForm.editId = null; supForm.img = '';
-        toast(rec.id ? ('🌠 "' + rec.name + '" 파트너를 수정했어요.') : ('🌠 "' + rec.name + '" 파트너를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
+        toast(rec.id ? ('🌠 "' + rec.name + '" 장비를 수정했어요.') : ('🌠 "' + rec.name + '" 장비를 추가했어요 — 탭 잠금이 풀렸습니다!'), 'gold');
         refreshAdminKeepScroll();
       }, function (err) {
         if (saveBtn) saveBtn.disabled = false;
@@ -14616,7 +14729,7 @@
         bannerEnds.supporterRerun = ts;
         rerunEndSave.disabled = false;
         renderBanner(); renderBannerTimer();
-        toast(ts ? '♻️ 파트너 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 파트너 복각을 상시로 되돌렸어요.', 'gold');
+        toast(ts ? '♻️ 장비 복각 종료 일시를 저장했어요 — ' + new Date(ts).toLocaleString('ko-KR') : '♻️ 장비 복각을 상시로 되돌렸어요.', 'gold');
         refreshAdminKeepScroll();
       }, function () { rerunEndSave.disabled = false; if (msg) msg.textContent = '복각 종료 일시를 저장하지 못했어요.'; });
     });
@@ -14638,6 +14751,15 @@
         refreshAdminKeepScroll();
       }, function () { if (msg) msg.textContent = '설정을 저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
     }
+    $$('[data-sv-viz], [data-sv-vis]', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.svVis;
+        var sup = E.supporterById(id);
+        if (!sup) return;
+        var wasHidden = sup.hidden === true;
+        patchSupporter(id, { hidden: !wasHidden }, ico(wasHidden ? 'unlock' : 'lock') + ' ' + sup.name + ' — ' + (wasHidden ? '공개로 전환! 이제 유저 화면 · 뽑기 · 도감에 나옵니다.' : '비공개로 전환 — 관리자만 볼 수 있습니다.'));
+      });
+    });
     $$('[data-sv-gacha]', box).forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.dataset.svGacha;
@@ -14670,12 +14792,20 @@
           arr.push(id);
         }
         b.disabled = true;
+        var wasHiddenR = sup.hidden === true;
         var job = arr.length ? FB.put('/config/supporterRerunIds', arr) : FB.del('/config/supporterRerunIds');
+        if (wasHiddenR) {
+          job = job.then(function () {
+            return FB.put('/supporters/' + encodeURIComponent(id), Object.assign({}, sup, { hidden: false }));
+          }).then(function () { return FB.get('/supporters'); }).then(function (data) {
+            if (E.setSupporters) E.setSupporters(data || {});
+          });
+        }
         job.then(function () {
           supporterRerunIds = arr;
           if (E.setSupporterRerun) E.setSupporterRerun(arr);
           renderBanner(); renderStatus();
-          toast(i >= 0 ? '♻️ 복각에서 ' + sup.name + ' 제외' : '♻️ ' + sup.name + ' 복각 지정 (' + arr.length + '/3)', 'gold');
+          toast((i >= 0 ? '♻️ 복각에서 ' + sup.name + ' 제외' : '♻️ ' + sup.name + ' 복각 지정 (' + arr.length + '/3)') + (wasHiddenR && i < 0 ? ' · 공개로 전환!' : ''), 'gold');
           refreshAdminKeepScroll();
         }, function () { b.disabled = false; if (msg) msg.textContent = '복각 설정을 저장하지 못했어요.'; });
       });
@@ -14685,12 +14815,18 @@
         var id = b.dataset.svPick;
         var sup = E.supporterById(id);
         var stamp = Date.now();
-        Promise.all([FB.put('/config/supporterPickupId', id), FB.put('/config/pickupUpdatedAt', stamp)]).then(function () {
+        var wasHiddenP = sup && sup.hidden === true;
+        var jobs = [FB.put('/config/supporterPickupId', id), FB.put('/config/pickupUpdatedAt', stamp)];
+        if (wasHiddenP) {
+          jobs.push(FB.put('/supporters/' + encodeURIComponent(id), Object.assign({}, sup, { hidden: false }))
+            .then(function () { return FB.get('/supporters'); }).then(function (data) { applySupporters(data || {}); }));
+        }
+        Promise.all(jobs).then(function () {
           supporterPickupId = id;
           pickupUpdatedAt = stamp; saveConfigCache(); updatePickupUpBadge();
           if (E.setSupporterPickup) E.setSupporterPickup(id);
           renderBanner(); renderStatus();
-          toast('🌠 파트너 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.', 'gold');
+          toast('🌠 장비 픽업을 "' + (sup ? sup.name : id) + '"(으)로 지정했어요.' + (wasHiddenP ? ' · 공개로 전환!' : ''), 'gold');
           refreshAdminKeepScroll();
         }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요. 서버 연결을 확인해 주세요.'; });
       });
@@ -14699,7 +14835,7 @@
       b.addEventListener('click', async function () {
         var id = b.dataset.svDel;
         var sup = E.supporterById(id);
-        if (!(await appConfirm({ title: '파트너 삭제', tone: 'danger', icon: ico('trash'), message: '"' + (sup ? sup.name : id) + '" 파트너를 삭제할까요?\n\n· 모든 사용자의 뽑기 목록에서 사라집니다 (이미 뽑은 파트너는 장착이 해제돼요).\n· 마지막 파트너를 지우면 탭이 다시 준비 중으로 잠깁니다.', confirmLabel: '삭제', cancelLabel: '취소' }))) return;
+        if (!(await appConfirm({ title: '전용 장비 삭제', tone: 'danger', icon: ico('trash'), message: '"' + (sup ? sup.name : id) + '" 장비를 삭제할까요?\n\n· 모든 사용자의 뽑기 목록에서 사라집니다 (이미 뽑은 장비는 장착이 해제돼요).\n· 마지막 장비를 지우면 탭이 다시 준비 중으로 잠깁니다.', confirmLabel: '삭제', cancelLabel: '취소' }))) return;
         b.disabled = true;
         FB.del('/supporters/' + encodeURIComponent(id)).then(function () {
           var jobs = [FB.get('/supporters')];
@@ -14707,7 +14843,7 @@
           return Promise.all(jobs);
         }).then(function (res) {
           applySupporters((res && res[0]) || {});
-          toast('🗑 파트너를 삭제했어요.', 'gold');
+          toast('🗑 장비를 삭제했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () {
           b.disabled = false;
@@ -14725,8 +14861,8 @@
         bannerEnds.supporter = ts;
         renderSupporterStage();
         renderBannerTimer();
-        if (msg) niText(msg, ts ? '⏳ 파트너 배너 종료 시간을 저장했어요.' : '⏳ 종료 시간을 비웠어요 (상시 진행 중).');
-        toast('⏳ 파트너 배너 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
+        if (msg) niText(msg, ts ? '⏳ 장비 배너 종료 시간을 저장했어요.' : '⏳ 종료 시간을 비웠어요 (상시 진행 중).');
+        toast('⏳ 장비 배너 종료 시간 ' + (ts ? '저장 완료' : '초기화'), 'gold');
       }, function () { if (msg) msg.textContent = '저장하지 못했어요. 서버 연결을 확인해 주세요.'; });
     });
     var endClear = $('#supEndClear', box);
@@ -14979,9 +15115,9 @@
       E.freeCharge(state);
       saveState();
       renderStatus();
-      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
+      logActivity('freeCharge', '👑 무료 충전 · 🎫 +' + CFG.freeChargeTickets + ' · 🌌 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 장비 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems),
         { tickets: CFG.freeChargeTickets, stdTickets: (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets), specialTickets: (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets), gems: CFG.freeChargeGems });
-      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 파트너 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
+      toast('무료 충전 완료 · 픽업 +' + CFG.freeChargeTickets + ' · 상시 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 장비 +' + (CFG.freeChargeStdTickets != null ? CFG.freeChargeStdTickets : CFG.freeChargeTickets) + ' · 스페셜 +' + (CFG.freeChargeSpecTickets != null ? CFG.freeChargeSpecTickets : CFG.freeChargeTickets) + ' · 은하옥 +' + fmt(CFG.freeChargeGems));
     });
     $('#btnRedeem').addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -14995,7 +15131,7 @@
     var mailBtn = $('#btnMail');
     if (mailBtn) mailBtn.addEventListener('click', function () { openMailbox(); });
     var enhBtn = $('#btnEnhance');
-    if (enhBtn) enhBtn.addEventListener('click', function () { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection); });
+    if (enhBtn) enhBtn.addEventListener('click', function () { openCollection(); });
     var enhWide = $('#btnEnhanceWide');
     if (enhWide) enhWide.addEventListener('click', function () { openEnhance('enhance'); });
     var capBtn = $('#btnCapEnhance');
@@ -15120,7 +15256,7 @@
         if (!auth.user) { showGate(); return; }
         var id = b.dataset.open;
         if (id === 'rates') openModal('rates', '? 뽑기 확률 · 천장 규칙', renderRates);
-        else if (id === 'collection') openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection);
+        else if (id === 'collection') openCollection();
         else if (id === 'roster') openModal('roster', ico('card') + ' 보유 카드 · 육성', renderRoster, { full: true });
         else if (id === 'stats') openModal('stats', ico('chart') + ' 뽑기 기록 · 통계', renderStats);
         else if (id === 'ach') openModal('ach', ico('medal') + ' 업적', renderAchievements);
@@ -15292,7 +15428,9 @@
         kinds += 1;
         if (cardLv(c.id) > maxLv) maxLv = cardLv(c.id);
       });
-      cSub.innerHTML = '보유 <b>' + fmt(kinds) + '종</b> · 최고 Lv.<b>' + fmt(maxLv || 1) + '</b> · ' + ico('bolt') + ' 강화 대기 <b>' + fmt(enhanceableCount()) + '</b>종';
+      var totalCards = E.POOL.filter(function (c) { return !c.deleted && !c.hidden; }).length || 1;
+      var pct = Math.round(kinds / totalCards * 100);
+      cSub.innerHTML = '수집 <b>' + fmt(kinds) + '/' + fmt(totalCards) + '</b> · <b>' + pct + '%</b> · 미보유 <b>???</b> · 확률표 · 뽑기 기록';
     }
 
     /* 🛍️ 상점 */
@@ -15435,12 +15573,23 @@
     var bpass = $('#btnHomeBpass'); if (bpass) bpass.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openBattlePass(); });
     var coupon = $('#homeCoupon'); if (coupon) coupon.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('code'); });
     var tour = $('#homeTour'); if (tour) tour.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); startTour({ force: true }); });
-    var pbadge = $('#presenceBadge');
-    if (pbadge) pbadge.addEventListener('click', function () {
+    var hOnlineBtn = $('#homeOnlineBtn');
+    if (hOnlineBtn) hOnlineBtn.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
-      presencePoll();
-      openModal('online', ico('online') + ' 실시간 접속자', renderOnline);
+      if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+      openOnline();
     });
+    var pbadge = $('#presenceBadge');
+    if (pbadge) {
+      pbadge.addEventListener('click', function () {
+        if (!auth.user) { showGate(); return; }
+        if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+        openOnline();
+      });
+      pbadge.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); if (auth.user) openOnline(); }
+      });
+    }
     var dfBody = $('#dfBody');
     if (dfBody) dfBody.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
@@ -15520,7 +15669,26 @@
       state.profile = { nick: '', avatar: { type: 'initial', cardId: '', color: '' }, bio: '', updatedAt: 0 };
     }
     if (!state.profile.avatar || typeof state.profile.avatar !== 'object') state.profile.avatar = { type: 'initial', cardId: '', color: '' };
-    return state.profile;
+    var pf = state.profile;
+    /* 🖼️ 프로필 사진(avatarCardId) 과 profile.avatar 를 항상 같은 값으로 유지 */
+    var aid = (typeof state.avatarCardId === 'string') ? state.avatarCardId.trim() : '';
+    if (!aid && pf.avatar.type === 'card' && pf.avatar.cardId) aid = pf.avatar.cardId;
+    if (aid) {
+      state.avatarCardId = aid;
+      pf.avatar.type = 'card'; pf.avatar.cardId = aid;
+    } else {
+      state.avatarCardId = '';
+      pf.avatar.type = 'initial'; pf.avatar.cardId = '';
+    }
+    return pf;
+  }
+  /** 프로필/유저 레코드에서 아바타 설정 객체 추출 — avatarCardId 만 있어도 카드 아바타로 동작 */
+  function avatarObjOf(p) {
+    p = p || {};
+    var av = (p.avatar && typeof p.avatar === 'object') ? p.avatar : null;
+    var cid = (av && av.type === 'card' && av.cardId) || p.avatarCardId || '';
+    if (cid) return { type: 'card', cardId: cid, color: (av && av.color) || '', avatarCardId: cid };
+    return av || null;
   }
   function myNick() {
     var p = myProfile();
@@ -15530,7 +15698,12 @@
   function profileOf(uid, fallbackNick) {
     if (auth.user && uid === auth.user.id) return myProfile();
     var p = PROFILES[uid];
-    if (p && typeof p === 'object') return p;
+    if (p && typeof p === 'object') {
+      if (p.avatarCardId && (!p.avatar || p.avatar.type !== 'card' || !p.avatar.cardId)) {
+        p.avatar = { type: 'card', cardId: p.avatarCardId, color: (p.avatar && p.avatar.color) || '' };
+      }
+      return p;
+    }
     return { nick: fallbackNick || uid, avatar: null, bio: '' };
   }
   function profileNick(uid, fallback) {
@@ -15542,7 +15715,8 @@
     nick = String(nick || '?');
     av = av || {};
     var color = (av && av.color) || '';
-    var card = (av && av.type === 'card' && av.cardId && E.BY_ID[av.cardId]) ? E.BY_ID[av.cardId] : null;
+    var _avc = (av && av.type === 'card' && av.cardId) ? av.cardId : (av && av.avatarCardId) || '';
+    var card = (_avc && E.BY_ID[_avc]) ? E.BY_ID[_avc] : null;
     var src = '';
     if (card && card.mediaType !== 'video') {
       var srcs = artSources(card);
@@ -15553,13 +15727,13 @@
     var cls = 'avatar' + (extraCls ? ' ' + extraCls : '') + (src ? ' has-art' : '') + (fr ? ' ' + fr : '');
     var style = '--ac:' + (color || (card ? META[card.grade].color : AVATAR_COLORS[0])) + ';';
     if (src) style += 'background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;);';
-    return '<span class="' + cls + '" style="' + style + '" title="' + esc(nick) + '">' +
+    return '<span class="' + cls + '" style="' + style + '" title="' + esc(nick + (card ? ' · ' + card.name : '')) + '">' +
       (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" onerror="this.remove()" />' : '') +
       '<b>' + esc(nick.slice(0, 1) || '?') + '</b></span>';
   }
   function avatarHtml(uid, fallbackNick, extraCls) {
     var p = profileOf(uid, fallbackNick);
-    return avatarSpecHtml(profileNick(uid, fallbackNick), (p && p.avatar) || null, extraCls, (p && p.frame) || '');
+    return avatarSpecHtml(profileNick(uid, fallbackNick), avatarObjOf(p), extraCls, (p && p.frame) || '');
   }
   /** /gacha/profiles 전체를 한 번에 읽어 친구 · 자랑 피드에 최신 닉네임/아바타를 반영 */
   function loadProfiles(force) {
@@ -15575,10 +15749,13 @@
     if (!auth.user) return Promise.resolve();
     var p = myProfile();
     var nick = myNick();
-    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, bio: p.bio || '', title: p.title || '', frame: p.frame || '', t: Date.now(), lb: lbSummary(state) };
+    var avCard = (p.avatar && p.avatar.type === 'card' && p.avatar.cardId) ? p.avatar.cardId : '';
+    state.avatarCardId = avCard;
+    var rec = { nick: nick, avatar: p.avatar || { type: 'initial' }, avatarCardId: avCard, bio: p.bio || '', title: p.title || '', frame: p.frame || '', t: Date.now(), lb: lbSummary(state) };
     PROFILES[auth.user.id] = rec;
     var jobs = [FB.put('/profiles/' + encodeURIComponent(auth.user.id), rec).catch(function () {})];
-    if (alsoAccount) jobs.push(FB.patchUser(auth.user.id, { nick: nick }).catch(function () {}));
+    /* 👤 /gacha/users/{id} 루트에도 닉네임 · avatarCardId 를 함께 동기화 (state 안에도 avatarCardId 저장됨) */
+    jobs.push(FB.patchUser(auth.user.id, { nick: nick, avatarCardId: avCard }).catch(function () {}));
     return Promise.all(jobs);
   }
 
@@ -15587,14 +15764,17 @@
   function openProfileEdit() {
     if (!auth.user) { showGate(); return; }
     var p = myProfile();
+    var ownedCards = myCardsForAvatar();
+    /* 🖼️ 처음 열었거나 이미 카드 사진을 쓰고 있으면 보유 카드 선택을 바로 보여 줍니다 */
+    var startCard = (p.avatar && p.avatar.type === 'card') || (!p.updatedAt && ownedCards.length > 0);
     profDraft = {
       nick: myNick(),
       bio: p.bio || '',
       title: p.title || '',
       frame: p.frame || '',
       avatar: {
-        type: (p.avatar && p.avatar.type === 'card') ? 'card' : 'initial',
-        cardId: (p.avatar && p.avatar.cardId) || '',
+        type: startCard ? 'card' : 'initial',
+        cardId: (p.avatar && p.avatar.cardId) || (startCard && ownedCards[0] ? ownedCards[0].id : '') || '',
         color: (p.avatar && p.avatar.color) || AVATAR_COLORS[0]
       }
     };
@@ -15613,19 +15793,22 @@
     var isCard = d.avatar.type === 'card';
     var cardHtml = isCard ? (
       cards.length
-        ? '<div class="pe-cards">' + cards.map(function (c) {
+        ? '<div class="pe-cards-head"><span>' + ico('card') + ' 보유 카드 <b>' + fmt(cards.length) + '</b>장 · <b>티어순</b> — 프로필 사진으로 쓸 카드를 누르세요</span>' +
+            '<button class="ghost-btn sm" type="button" data-avreset="1">' + ico('text') + ' 기본 글자 아이콘으로 되돌리기</button></div>' +
+          '<div class="pe-cards">' + cards.map(function (c) {
             var on = d.avatar.cardId === c.id;
-            return '<button class="pe-card' + (on ? ' is-on' : '') + '" type="button" data-avcard="' + esc(c.id) + '">' +
+            return '<button class="pe-card' + (on ? ' is-on' : '') + '" type="button" data-avcard="' + esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
               thumbHtml(c) + '<b>' + esc(c.name) + '</b><i>' + esc(c.grade) + (on ? ' · 선택됨' : '') + '</i></button>';
           }).join('') + '</div>'
-        : '<p class="empty-note">아직 보유한 카드가 없어요 — 먼저 뽑기를 해 보세요! (이니셜 아바타는 바로 쓸 수 있어요)</p>'
+        : '<p class="empty-note">아직 보유한 카드가 없어요 — 먼저 뽑기를 해 보세요! (기본 글자 아이콘은 바로 쓸 수 있어요)</p>' +
+          '<div class="p-actions"><button class="ghost-btn sm" type="button" data-avreset="1">' + ico('text') + ' 기본 글자 아이콘으로 되돌리기</button></div>'
     ) : (
       '<div class="pe-colors">' + AVATAR_COLORS.map(function (col) {
         var on = (d.avatar.color || AVATAR_COLORS[0]) === col;
         return '<button class="pe-color' + (on ? ' is-on' : '') + '" type="button" data-avcolor="' + esc(col) + '" style="--ac:' + esc(col) + '" aria-label="아바타 색 ' + esc(col) + '">' +
           '<span></span>' + (on ? '✓' : '') + '</button>';
       }).join('') + '</div>' +
-      '<p class="pe-hint">이니셜 아바타는 닉네임 첫 글자와 선택한 색으로 표시돼요.</p>'
+      '<p class="pe-hint">기본 글자 아이콘은 닉네임 첫 글자와 선택한 색으로 표시돼요.</p>'
     );
     var mainCard = (d.avatar.type === 'card' && d.avatar.cardId && E.BY_ID[d.avatar.cardId]) ? E.BY_ID[d.avatar.cardId] : null;
     body.innerHTML =
@@ -15644,8 +15827,8 @@
         '<label class="pe-f">한줄 소개 · 칭호 <span class="pe-count"><b id="peBioLen">' + String(d.bio || '').length + '</b>/40</span>' +
           '<input id="peBio" maxlength="40" value="' + esc(d.bio || '') + '" placeholder="예: 성운을 걷는 뽑기 장인 ✦" autocomplete="off" /></label>' +
         '<div class="pe-modes">' +
-          '<button class="pe-mode' + (!isCard ? ' is-on' : '') + '" type="button" data-avmode="initial">' + ico('text') + ' 이니셜 · 컬러</button>' +
-          '<button class="pe-mode' + (isCard ? ' is-on' : '') + '" type="button" data-avmode="card">' + ico('image') + ' 보유 카드 일러스트</button>' +
+          '<button class="pe-mode' + (!isCard ? ' is-on' : '') + '" type="button" data-avmode="initial">' + ico('text') + ' 기본 글자 아이콘</button>' +
+          '<button class="pe-mode' + (isCard ? ' is-on' : '') + '" type="button" data-avmode="card">' + ico('image') + ' 보유 카드 사진</button>' +
         '</div>' +
         '<div class="pe-picker">' + cardHtml + '</div>' +
         (ncOn('titlesFrames') && window.NebulaNewContent ? window.NebulaNewContent.profilePickerHtml(d, state) : '') +
@@ -15654,7 +15837,7 @@
           '<button class="solid-btn" id="peSave" type="button">' + ico('save') + ' 저장하기</button>' +
           '<button class="ghost-btn" id="peCancel" type="button">취소</button>' +
         '</div>' +
-        '<p class="pe-note">저장하면 <b>상단 계정 칩 · 친구 목록 · 자랑 피드 · 친구 대결 화면</b>에 새 닉네임과 아바타가 바로 반영되고 서버(계정)에도 저장돼요.</p>' +
+        '<p class="pe-note">저장하면 <b>홈 내 프로필 · 상단 계정 칩 · 내 프로필 · 전체 리더보드 · 친구 목록 · 자랑 피드</b>에 새 프로필 사진과 테두리가 바로 반영되고 서버(계정 · 프로필)에도 저장돼요.</p>' +
       '</div>';
 
     var nickInp = $('#peNick', body), bioInp = $('#peBio', body);
@@ -15705,6 +15888,14 @@
         refreshModal();
       });
     });
+    $$('[data-avreset]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        profDraft.avatar.type = 'initial';
+        profDraft.avatar.cardId = '';
+        if (!profDraft.avatar.color) profDraft.avatar.color = AVATAR_COLORS[0];
+        refreshModal();
+      });
+    });
     $('#peSave', body).addEventListener('click', saveProfileDraft);
     $('#peCancel', body).addEventListener('click', function () { openModal('profile', ico('user') + ' 내 프로필', renderProfile); });
   }
@@ -15726,6 +15917,7 @@
       p.frame = (f && window.NebulaNewContent.frameUnlocked(f, state)) ? f.id : '';
     }
     p.avatar = { type: av.type === 'card' ? 'card' : 'initial', cardId: av.type === 'card' ? av.cardId : '', color: av.color || AVATAR_COLORS[0] };
+    state.avatarCardId = p.avatar.type === 'card' ? p.avatar.cardId : '';
     p.updatedAt = Date.now();
     auth.user.nick = nick;
     writeSession();
@@ -15733,8 +15925,8 @@
     renderAccount();
     if (curScreen === 'home') renderHome();
     publishProfile(true);
-    logActivity('profile', '👤 프로필 편집 — 닉네임 "' + nick + '"' + (bio ? ' · ' + bio : '') + (p.avatar.type === 'card' ? ' · 아바타 카드' : ' · 이니셜 아바타'),
-      { nick: nick, bio: bio, avatar: p.avatar.type });
+    logActivity('profile', '👤 프로필 편집 — 닉네임 "' + nick + '"' + (bio ? ' · ' + bio : '') + (p.avatar.type === 'card' ? ' · 아바타 카드 ' + ((E.BY_ID[p.avatar.cardId] || {}).name || p.avatar.cardId) : ' · 기본 글자 아이콘'),
+      { nick: nick, bio: bio, avatar: p.avatar.type, avatarCardId: state.avatarCardId });
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     toast('👤 프로필을 저장했어요! 친구 목록 · 자랑 피드에도 바로 반영됩니다.', 'gold');
     openModal('profile', ico('user') + ' 내 프로필', renderProfile);
@@ -15753,7 +15945,7 @@
   var lbProfileView = null;
   var lbProfileMsg = '';
 
-  /** 카드 하나의 전투력 — 레벨·강화 반영, 파트너 보너스는 공정 비교를 위해 제외 */
+  /** 카드 하나의 전투력 — 레벨·강화 반영, 장비 보너스는 공정 비교를 위해 제외 */
   function lbCardPower(card, lv, enh, copies) {
     try {
       var st = Battle.stats(card.grade, Math.max(1, Number(copies) || 1), 1, Number(enh) || 0, card, true, Math.max(1, Number(lv) || 1));
@@ -15857,10 +16049,14 @@
         /* 내 줄은 발행이 조금 늦어도 지금 내 상태로 계산해 정확하게 */
         if (auth.user && uid === auth.user.id) lb = lbSummary(state);
         var best = lb.bestId ? (E.BY_ID[lb.bestId] || null) : null;
+        var avSrc = (p.avatar && typeof p.avatar === 'object') ? p.avatar : ((st && st.profile && st.profile.avatar) || null);
+        var avCard = p.avatarCardId || (avSrc && avSrc.cardId) || (st && st.avatarCardId) || (rec && rec.avatarCardId) || '';
+        if (avCard && (!avSrc || avSrc.type !== 'card' || !avSrc.cardId)) avSrc = { type: 'card', cardId: avCard, color: (avSrc && avSrc.color) || '' };
         list.push({
           id: uid,
           nick: String(p.nick || (rec && rec.nick) || uid),
-          avatar: p.avatar || null,
+          avatar: avSrc,
+          avatarCardId: avCard,
           bio: p.bio || '',
           title: p.title || '',
           frame: p.frame || '',
@@ -16036,6 +16232,9 @@
     var rec = v.rec;
     var st = (rec && rec.state && typeof rec.state === 'object') ? rec.state : null;
     var p = profileOf(uid, (rec && rec.nick) || uid);
+    var avP = avatarObjOf(p);
+    var stCard = (st && (st.avatarCardId || (st.profile && st.profile.avatar && st.profile.avatar.cardId))) || (rec && rec.avatarCardId) || '';
+    if (stCard && (!avP || avP.type !== 'card' || !avP.cardId)) avP = { type: 'card', cardId: stCard, color: (avP && avP.color) || '' };
     var lb = (p && p.lb && typeof p.lb === 'object' && (p.lb.bestId || p.lb.kinds)) ? p.lb : null;
     if (!lb) lb = lbSummary(st || {});
     var best = lb.bestId ? (E.BY_ID[lb.bestId] || null) : null;
@@ -16048,7 +16247,7 @@
     body.innerHTML =
       '<div class="lb-prof">' +
         '<div class="lb-prof-top">' +
-          '<span class="lb-prof-av">' + avatarSpecHtml(p.nick || uid, p.avatar || null, 'lg', p.frame || '') + '</span>' +
+          '<span class="lb-prof-av">' + avatarSpecHtml(p.nick || uid, avP, 'lg', p.frame || '') + '</span>' +
           '<div class="lb-prof-id">' +
             '<p class="p-eyebrow">USER PROFILE · 유저 프로필' + (rankNo ? ' · 전체 ' + fmt(rankNo) + '위' : '') + '</p>' +
             '<h3>' + esc(p.nick || uid) + (ncOn('titlesFrames') ? ' ' + ncTitleBadgeRaw(p.title) : '') + ' <i>@' + esc(uid) + '</i></h3>' +
@@ -16368,6 +16567,15 @@
     presence.list = {};
     presence.count = 0;
   }
+  /** 🟢 접속자 목록 — 프로필(아바타·칭호·테두리)까지 불러온 뒤 연다 */
+  function openOnline() {
+    if (!auth.user) { showGate(); return; }
+    presencePoll();
+    openModal('online', ico('online') + ' 실시간 접속자', renderOnline);
+    loadProfiles(true).then(function () {
+      if (currentModal && currentModal.id === 'online') refreshModal();
+    }).catch(function () {});
+  }
   function renderOnline(body) {
     var now = Date.now();
     var ids = Object.keys(presence.list || {}).sort(function (a, b) {
@@ -16377,22 +16585,45 @@
     });
     body.innerHTML =
       '<div class="on-box">' +
-        '<p class="on-lead">' + ico('online') + ' 지금 <b>' + fmt(presence.count || 1) + '명</b>이 접속 중이에요 <span>· 20초마다 하트비트 · 최근 60초 이내만 표시</span></p>' +
+        '<div class="on-head">' +
+          '<p class="on-count">' + ico('online') + ' 접속 중인 유저 <b>' + fmt(ids.length) + '명</b> <span>· 최근 65초 이내 활동</span></p>' +
+          '<button class="ghost-btn sm" type="button" id="onRefresh">' + ico('refresh') + ' 새로고침</button>' +
+        '</div>' +
         (ids.length ? '<div class="on-list">' + ids.map(function (id) {
           var u = presence.list[id];
-          return '<div class="on-row">' + avatarHtml(id, u.nick) +
-            '<span class="on-tx"><b>' + esc(profileNick(id, u.nick)) + '</b><i>@' + esc(id) + (u.me ? ' · 나' : '') + '</i></span>' +
-            '<span class="on-live">' + (now - u.t < 25000 ? ico('online') + ' 접속 중' : ico('away') + ' ' + fmtAgo(u.t)) + '</span></div>';
+          var p = profileOf(id, u.nick) || {};
+          var tb = (ncOn('titlesFrames') && p.title) ? ncTitleBadgeRaw(p.title) : '';
+          var av = avatarHtml(id, u.nick);
+          return '<div class="on-row' + (u.me ? ' is-me' : '') + '">' + av +
+            '<span class="on-tx"><b>' + esc(profileNick(id, u.nick)) + (tb ? ' ' + tb : '') + '</b>' +
+              '<i>@' + esc(id) + (u.me ? ' · 나' : '') + '</i></span>' +
+            '<span class="on-live">' + (now - u.t < 25000 ? ico('online') + ' 접속 중' : ico('away') + ' ' + fmtAgo(u.t)) + '</span>' +
+            (u.me ? '' : '<button class="solid-btn sm on-duel" type="button" data-onduel="' + esc(id) + '" data-onnick="' + esc(profileNick(id, u.nick)) + '" title="' + esc('@' + id + ' 님에게 1:1 대결 신청 — 친구가 아니어도 바로 신청할 수 있어요') + '">' + ico('sword') + ' 대결 신청</button>') +
+          '</div>';
         }).join('') + '</div>' : '<p class="empty-note">지금은 나만 접속 중이에요.</p>') +
-        '<div class="p-actions"><button class="ghost-btn" type="button" id="onRefresh">↻ 새로고침</button><button class="ghost-btn" data-close="1" type="button">닫기</button></div>' +
+        '<p class="on-tip">' + ico('bulb') + ' 친구가 아니어도 <b>⚔️ 대결 신청</b>을 누르면 그 자리에서 1:1 대결 초대가 전송돼요. 상대가 수락하면 바로 배틀이 시작됩니다.</p>' +
+        '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>' +
       '</div>';
     var rf = $('#onRefresh', body);
-    if (rf) rf.addEventListener('click', function () { presencePoll(); setTimeout(function () { if (currentModal && currentModal.id === 'online') refreshModal(); }, 500); });
+    if (rf) rf.addEventListener('click', function () {
+      presencePoll();
+      setTimeout(function () { if (currentModal && currentModal.id === 'online') refreshModal(); }, 500);
+    });
+    $$('[data-onduel]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-onduel');
+        var nick = b.getAttribute('data-onnick') || id;
+        if (!id || (auth.user && id === auth.user.id)) return;
+        if (!window.GachaPvp || !GachaPvp.start) { toast('대결 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.', 'warn'); return; }
+        if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
+        GachaPvp.start({ id: id, nick: nick });
+      });
+    });
   }
 
   /* ════════════════════════════════════════════════════════════════════
    *  📢 실시간 대박 뽑기 알림 — /gacha/liveAnnouncements 폴링
-   *   · SSS · SSS+ (카드 · 파트너) 획득을 접속 중인 모두의 상단에 5초간 표시
+   *   · SSS · SSS+ (카드 · 장비) 획득을 접속 중인 모두의 상단에 5초간 표시
    *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/SSS+) 중엔 잠시 보류
    * ==================================================================== */
   var liveAnn = { startKey: '', primed: false, queue: [], busy: false, timer: null, poll: null, loginAt: 0 };
@@ -16451,7 +16682,7 @@
     liveAnn.busy = true;
     tx.innerHTML = '<span class="la-kicker">' + ico('megaphone') + ' 실시간 뽑기 알림</span>' +
       '<span class="la-line">' + ico('sparkle') + ' <b>' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b> ' +
-        (it.kind === 'supporter' ? '파트너 ' : '') +
+        (it.kind === 'supporter' ? '장비 ' : '') +
         '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(it.grade) + ' ' + esc(it.name) + '</b>' +
         '을(를) 뽑았습니다!</span>';
     el.hidden = false;
@@ -16534,6 +16765,7 @@
     dealWidget.idx = 0;
     updateDealWidget();
     dealWidget.rot = setInterval(function () {
+      if (document.hidden) return;
       var box = $('#dealFloat');
       if (!box || box.hidden) return;
       dealWidget.idx += 1;
@@ -16641,7 +16873,7 @@
     simulate: function (pulls, seed) { return simulate(pulls, seed); },
     stats: function () { return E.computeStats(state); },
     battle: Battle,
-    /* 🌠 파트너 · 🌟 찬란한 별빛 검증용 */
+    /* 🌠 장비 · 🌟 찬란한 별빛 검증용 */
     supporters: function () { return E.supporters(); },
     suppRerun: function () { return (E.supporterRerun ? E.supporterRerun() : []).map(function (x) { return x.id; }); },
     suppRerunPick: function () { return state.suppRerunPick || null; },
@@ -16655,6 +16887,9 @@
     equipSup: function (cardId, supId) { equipSupporter(cardId, supId); return state.equippedSupporters; },
     unequipSup: function (cardId) { unequipSupporter(cardId); return state.equippedSupporters; },
     supBonus: function (cardId) { return E.equippedBonus(state, cardId); },
+    exState: function (cardId) { return supExclusiveStateForCard(cardId); },
+    exBanner: function (cardId) { return supExclusiveBannerHtml(cardId); },
+    equippedSup: function (cardId) { var x = E.equippedSupporter(state, cardId); return x ? x.id : null; },
     battleStat: function (cardId) {
       var c = E.BY_ID[cardId];
       if (!c) return null;
@@ -16753,7 +16988,9 @@
     },
     presence: function () { return { count: presence.count, list: presence.list }; },
     presencePoll: function () { presencePoll(); },
-    openOnline: function () { presencePoll(); openModal('online', ico('online') + ' 실시간 접속자', renderOnline); },
+    openOnline: function () { openOnline(); },
+    online: function () { return { count: presence.count, ids: Object.keys(presence.list || {}) }; },
+    duelOnline: function (uid) { if (window.GachaPvp) GachaPvp.start({ id: uid, nick: profileNick(uid, uid) }); return true; },
     liveAnn: function () { return { primed: liveAnn.primed, startKey: liveAnn.startKey, queue: liveAnn.queue.length, busy: liveAnn.busy }; },
     pushLiveAnn: function (rec) {
       var base = { t: Date.now(), uid: 'debug_bot', nick: '테스트봇', kind: 'card', grade: 'SSS+', name: '검증카드' };
@@ -16970,20 +17207,18 @@
   function renderAccount() {
     if (!auth.user) return;
     var nick = myNick();
-    var av = myProfile().avatar || {};
-    var card = (av.type === 'card' && av.cardId && E.BY_ID[av.cardId]) ? E.BY_ID[av.cardId] : null;
-    var src = (card && card.mediaType !== 'video') ? ((artSources(card) || [])[0] || '') : '';
+    var av = avatarObjOf(myProfile());
+    var src = (av && av.type === 'card' && av.cardId && E.BY_ID[av.cardId] && E.BY_ID[av.cardId].mediaType !== 'video') ? ((artSources(E.BY_ID[av.cardId]) || [])[0] || '') : '';
     var el = $('#ucAvatar');
     if (el) {
-      el.classList.toggle('has-art', !!src);
-      if (src) {
-        el.style.background = '';
-        el.style.backgroundImage = 'url("' + src + '")';
-      } else {
-        el.style.backgroundImage = '';
-        el.style.background = 'linear-gradient(135deg,' + (av.color || '#ff6fb5') + ',#2a1b4d)';
-      }
-      el.innerHTML = '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
+      var cardId = (av.type === 'card' && av.cardId) ? av.cardId : (state.avatarCardId || '');
+      var c2 = cardId ? E.BY_ID[cardId] : null;
+      var src2 = (c2 && c2.mediaType !== 'video') ? ((artSources(c2) || [])[0] || '') : '';
+      el.classList.toggle('has-art', !!src2);
+      el.style.background = '';
+      el.style.backgroundImage = '';
+      if (!src2) el.style.background = 'linear-gradient(135deg,' + (av.color || '#ff6fb5') + ',#2a1b4d)';
+      el.innerHTML = (src2 ? '<img src="' + esc(src2) + '" alt="" />' : '') + '<b>' + esc((nick || '?').slice(0, 1)) + '</b>';
     }
     var nickEl = $('#ucNick');
     if (nickEl) {
@@ -17053,7 +17288,7 @@
         return;
       }
       window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
-      /* 🍋 Special Warp · Special Partner 탭에서는 전용 비트로 크로스페이드 */
+      /* 🍋 Special Warp · Special Equipment 탭에서는 전용 비트로 크로스페이드 */
       var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
       if (specOn) {
         window.Sound.mainBgm.stop(1.1);
@@ -18080,7 +18315,7 @@
       sel: '#homeWarp',
       title: ico('warp') + ' 도약 (뽑기) — 여기서 카드를 뽑아요',
       html: '가장 중요한 <b>' + ico('warp') + ' 도약</b> 카드! 현재 픽업 캐릭터와 보유 티켓이 카드에 바로 보이고, 누르면 <b>지금의 뽑기 화면</b>으로 들어갑니다.<br>' +
-            '뽑기 화면 왼쪽 WARP 레일에서 <b>' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 파트너</b>를 골라 뽑아요. 언제든 상단 <b>' + ico('home') + ' 홈</b>으로 돌아올 수 있어요.'
+            '뽑기 화면 왼쪽 WARP 레일에서 <b>' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 장비</b>를 골라 뽑아요. 언제든 상단 <b>' + ico('home') + ' 홈</b>으로 돌아올 수 있어요.'
     },
     {
       screen: 'home',
@@ -18113,11 +18348,11 @@
     {
       screen: 'warp',
       sel: '.banner-tabs',
-      title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 파트너',
+      title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 장비',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
             ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
             ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
-            ico('warp') + ' <b>파트너</b> — 광추 도약! 등록된 파트너가 있으면 카드에 장착할 파트너를 모읍니다.'
+            ico('warp') + ' <b>전용 장비</b> — 장비 뽑기! 등록된 전용 장비가 있으면 카드에 장착할 장비를 모읍니다.'
     },
     {
       screen: 'warp',
@@ -18438,14 +18673,14 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-   *  🌟 Special Warp & Special Partner (별 등급 ★1 ~ ★5) — 화면 · 뽑기 · 관리자
+   *  🌟 Special Warp & Special Equipment (별 등급 ★1 ~ ★5) — 화면 · 뽑기 · 관리자
    * ------------------------------------------------------------------
-   *  · 왼쪽 WARP 레일: #tabSpecial(Special Warp) · #tabSpecialPartner(Special Partner)
-   *  · 일반/파트너(SSS+)와 완전히 분리: 전용 티켓(state.specialTickets) ·
+   *  · 왼쪽 WARP 레일: #tabSpecial(Special Warp) · #tabSpecialPartner(Special Equipment)
+   *  · 일반/장비(SSS+)와 완전히 분리: 전용 티켓(state.specialTickets) ·
    *    전용 스택(state.specialPity / state.spPartnerPity) · 전용 기록
    *  · 180뽑째부터 확률 UP(소프트 피티) → 200뽑 확정 · ★5 50:50 픽업/픽뚫 (기본 0.005%)
    *  · 스페셜 캐릭터는 실제 카드로 지급 → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑
-   *  · Special Partner는 광추처럼 카드에 장착 (HP · 공격 · 방어 보너스)
+   *  · Special Equipment는 광추처럼 카드에 장착 (HP · 공격 · 방어 보너스)
    * ================================================================== */
   var SPE = window.SpecialEngine;
   var SPEC_ICON = '<i class="spect" aria-hidden="true"></i>';
@@ -18502,12 +18737,12 @@
       FB.get('/specialPartners').then(function (d) { applySpecialPartners(d || {}); return d; }, function () { return null; })
     ]);
   }
-  /* 📡 스페셜 캐릭터 · 파트너도 90초 폴링 — 소켓을 열지 않아 저장용 연결을 남겨 둡니다 */
+  /* 📡 스페셜 캐릭터 · 장비도 90초 폴링 — 소켓을 열지 않아 저장용 연결을 남겨 둡니다 */
   function subscribeSpecial() {
     pollWhenVisible('special', 90000, function () { loadSpecial(); });
   }
 
-  /* ── Special Partner 아트 (광추 스타일 · 별 등급) ─────────────────────────── */
+  /* ── Special Equipment 아트 (광추 스타일 · 별 등급) ─────────────────────────── */
   function specArtHtml(p, cls) {
     var grade = (p && p.grade) || '★1';
     var meta = META[grade] || META['★1'] || { color: '#ffd166' };
@@ -18543,16 +18778,16 @@
         (isPartner ? 'SPECIAL PARTNER · ★5 ONLY' : 'SPECIAL WARP · ★5 ONLY');
     }
     if (!open || !pick) {
-      titleEl.textContent = isPartner ? 'Special Partner' : 'Special Warp';
+      titleEl.textContent = isPartner ? 'Special Equipment' : 'Special Warp';
       titleEl.classList.remove('long');
-      $('#bannerSub').textContent = isPartner ? 'Special Partner 준비 중' : '스페셜 캐릭터 준비 중';
-      $('#bannerNote').innerHTML = ico('lock') + ' 관리자가 ' + esc(isPartner ? 'Special Partner' : '스페셜 캐릭터') +
+      $('#bannerSub').textContent = isPartner ? 'Special Equipment 준비 중' : '스페셜 캐릭터 준비 중';
+      $('#bannerNote').innerHTML = ico('lock') + ' 관리자가 ' + esc(isPartner ? 'Special Equipment' : '스페셜 캐릭터') +
         '를 1명 이상 추가하면 이 칸이 자동으로 열립니다. (' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜)';
       if (factsEl) factsEl.innerHTML =
         '<li><b>★5</b><span>최고 등급</span></li>' +
         '<li><b>' + specSoft() + '</b><span>뽑부터 확률 UP</span></li>' +
         '<li><b>' + specHard() + '</b><span>뽑 확정</span></li>' +
-        '<li><b>0</b><span>등록된 ' + (isPartner ? '파트너' : '캐릭터') + '</span></li>';
+        '<li><b>0</b><span>등록된 ' + (isPartner ? '장비' : '캐릭터') + '</span></li>';
       if (hero) hero.innerHTML = '<div class="spec-lock">' + ico('lock') + '<b>COMING SOON</b>' +
         '<small>' + ico('crown') + ' 편집 → ' + ico('brightstar') + ' 스페셜에서 추가하면 바로 열립니다</small></div>';
       renderBannerTimer();
@@ -18578,7 +18813,7 @@
     $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
       (line.length ? esc(line.join(' · ')) + ' — ' : '') +
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
-      '<b>★★★★★만 스페셜 ' + (isPartner ? '파트너' : '캐릭터') + '</b> — 그 아래 등급(SSS+~E)은 <b>일반 카드 풀</b>에서 그대로 나오고, <b>SSS+ 카드 전원은 픽뚫</b>로도 등장합니다 · ' +
+      '<b>★★★★★만 스페셜 ' + (isPartner ? '장비' : '캐릭터') + '</b> — 그 아래 등급(SSS+~E)은 <b>일반 카드 풀</b>에서 그대로 나오고, <b>SSS+ 카드 전원은 픽뚫</b>로도 등장합니다 · ' +
       '★5 등장 시 <b>매번 50% 픽업 · 50% 픽뚫</b>(확천 없음 — 매 ★5마다 항상 50:50) · ' +
       '<b>' + specSoft() + '뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
@@ -18593,7 +18828,7 @@
       wrap.className = 'spec-hero';
       if (isPartner) {
         wrap.innerHTML = specArtHtml(pick, 'sup-hero-art') +
-          '<b class="spec-ribbon">' + ico('warp') + ' Special Partner</b>';
+          '<b class="spec-ribbon">' + ico('warp') + ' Special Equipment</b>';
       } else {
         wrap.appendChild(buildCard(pick, {}));
         var rib = document.createElement('b');
@@ -18611,7 +18846,7 @@
 
   /** renderStatus 안에서 쓰는 안내 문구 */
   function specHintText(lock, isPartner) {
-    if (lock) return isPartner ? 'Special Partner 등록 대기 중' : '스페셜 캐릭터 등록 대기 중';
+    if (lock) return isPartner ? 'Special Equipment 등록 대기 중' : '스페셜 캐릭터 등록 대기 중';
     var kind = isPartner ? 'partner' : 'character';
     var pity = SPE.pityOf(state, kind);
     var rate = SPE.rate5(pity);
@@ -18631,7 +18866,7 @@
     var kind = specKindOf(banner);
     if (!auth.user) { showGate(); return; }
     if (!specOpen(kind)) {
-      toast(kind === 'partner' ? '아직 등록된 Special Partner가 없어요. 관리자가 추가하면 열립니다.' : '아직 등록된 스페셜 캐릭터가 없어요. 관리자가 추가하면 열립니다.', 'warn');
+      toast(kind === 'partner' ? '아직 등록된 Special Equipment가 없어요. 관리자가 추가하면 열립니다.' : '아직 등록된 스페셜 캐릭터가 없어요. 관리자가 추가하면 열립니다.', 'warn');
       renderBanner(); renderStatus();
       return;
     }
@@ -18660,7 +18895,7 @@
     var res = SPE.pullMany(state, count, null, kind, { ignoreCap: isOwner() });
     if (res.error === 'SPECIAL_LOCKED' || res.error === 'SPECIAL_PARTNER_LOCKED') {
       specPulling = false;
-      toast('아직 등록된 스페셜 ' + (kind === 'partner' ? '파트너' : '캐릭터') + '가 없어요.', 'warn');
+      toast('아직 등록된 스페셜 ' + (kind === 'partner' ? '장비' : '캐릭터') + '가 없어요.', 'warn');
       renderBanner(); renderStatus();
       return;
     }
@@ -18687,7 +18922,7 @@
     renderStatus();
     renderBanner();
     var bestR = res.results.reduce(function (a, b) { return (b.stars > a.stars) ? b : a; }, res.results[0]);
-    logActivity('pull', (kind === 'partner' ? '🌟 Special Partner ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + bestR.grade + ' ' + bestR.name,
+    logActivity('pull', (kind === 'partner' ? '🌟 Special Equipment ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + bestR.grade + ' ' + bestR.name,
       {
         count: count, banner: banner,
         cards: res.results.map(function (r) { return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew }; })
@@ -18746,7 +18981,7 @@
     });
   }
 
-  /* ── 내 스페셜 보관함 (캐릭터 + 파트너) ─────────────────────────────────── */
+  /* ── 내 스페셜 보관함 (캐릭터 + 장비) ─────────────────────────────────── */
   function openSpecialBox() {
     if (!auth.user) { showGate(); return; }
     openModal('specbox', ico('brightstar') + ' 내 스페셜', renderSpecialBox);
@@ -18765,17 +19000,17 @@
         '<div class="sv-main"><div class="sv-name">' + specStarsHtml(p.stars) + ' <b>' + esc(p.name) + '</b></div>' +
         '<p class="sv-sub">' + esc(p.sub || specTargetLabel(p)) + '</p>' + supBonusChips(p.bonus, 'sm') + '</div>' +
         '<div class="sv-acts"><span class="cnt-pill">×' + fmt(SPE.invOf(state, p.id)) + '</span></div></div>';
-    }).join('') : '<p class="empty-note">아직 뽑은 Special Partner가 없어요.</p>';
+    }).join('') : '<p class="empty-note">아직 뽑은 Special Equipment가 없어요.</p>';
     body.innerHTML =
       '<p class="sub-h">' + ico('brightstar') + ' 스페셜 캐릭터 <span class="cnt-pill">' + chars.length + '종</span></p>' +
       '<div class="col-grid">' + charHtml + '</div>' +
-      '<p class="sub-h" style="margin-top:18px">' + ico('warp') + ' Special Partner <span class="cnt-pill">' + parts.length + '종</span></p>' +
+      '<p class="sub-h" style="margin-top:18px">' + ico('warp') + ' Special Equipment <span class="cnt-pill">' + parts.length + '종</span></p>' +
       '<div class="sv-list">' + partHtml + '</div>' +
       '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>';
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-   *  👑 관리자 — 🌟 스페셜 관리 탭 (Special Warp 캐릭터 · Special Partner)
+   *  👑 관리자 — 🌟 스페셜 관리 탭 (Special Warp 캐릭터 · Special Equipment)
    * ================================================================== */
   var specForm = { kind: 'character', editId: null, img: '', stars: 5 };
 
@@ -18817,8 +19052,8 @@
             '<button class="ghost-btn sm danger" type="button" data-spc-del="' + esc(x.id) + '">' + ico('trash') + ' 삭제</button>' +
           '</div>' +
         '</div>';
-    }).join('') : '<p class="empty-note">등록된 ' + (isP ? 'Special Partner' : '스페셜 캐릭터') + '가 <b>0개</b> — 지금은 ' +
-      (isP ? 'Special Partner' : 'Special Warp') + ' 칸이 ' + ico('lock') + ' <b>준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 열립니다.</p>';
+    }).join('') : '<p class="empty-note">등록된 ' + (isP ? 'Special Equipment' : '스페셜 캐릭터') + '가 <b>0개</b> — 지금은 ' +
+      (isP ? 'Special Equipment' : 'Special Warp') + ' 칸이 ' + ico('lock') + ' <b>준비 중</b>으로 잠겨 있어요. 아래에서 1개 이상 추가하면 즉시 열립니다.</p>';
 
     var s = edit || {
       name: '', title: '', desc: '', img: specForm.img || '', grade: '★' + specForm.stars,
@@ -18867,27 +19102,27 @@
         '</div>';
 
     box.innerHTML =
-      '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · Special Partner</b>는 <b>★★★★★ 만 스페셜 캐릭터 · Special Partner</b>로 나오고, ' +
+      '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · Special Equipment</b>는 <b>★★★★★ 만 스페셜 캐릭터 · Special Equipment</b>로 나오고, ' +
         '그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다. 일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
-        '별 등급 ★1~★4로 등록한 캐릭터 · 파트너는 도감 · 보관함 표시용이라 이 배너에서는 나오지 않아요. ' +
+        '별 등급 ★1~★4로 등록한 캐릭터 · 장비는 도감 · 보관함 표시용이라 이 배너에서는 나오지 않아요. ' +
         '저장 위치 <code>/gacha/specialCharacters</code> · <code>/gacha/specialPartners</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="spc-active-row">' +
         '<span>' + ico('brightstar') + ' Special Warp : <b class="' + (SPE.charactersOpen() ? 'on' : 'off') + '">' + (SPE.charactersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.characters() || []).length) + '종</span>' +
-        '<span>' + ico('warp') + ' Special Partner : <b class="' + (SPE.partnersOpen() ? 'on' : 'off') + '">' + (SPE.partnersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.partners() || []).length) + '종</span>' +
+        '<span>' + ico('warp') + ' Special Equipment : <b class="' + (SPE.partnersOpen() ? 'on' : 'off') + '">' + (SPE.partnersOpen() ? '활성' : '준비 중') + '</b> · ' + fmt((SPE.partners() || []).length) + '종</span>' +
         '<span>' + ico('hourglass') + ' 픽업 종료 ' + (end ? toLocalInput(end) : '상시') + '</span>' +
       '</div>' +
       '<div class="spc-sub">' +
         '<button type="button" class="' + (!isP ? 'is-on' : '') + '" data-spc-kind="character">' + ico('brightstar') + ' Special Warp 캐릭터</button>' +
-        '<button type="button" class="' + (isP ? 'is-on' : '') + '" data-spc-kind="partner">' + ico('warp') + ' Special Partner</button>' +
+        '<button type="button" class="' + (isP ? 'is-on' : '') + '" data-spc-kind="partner">' + ico('warp') + ' Special Equipment</button>' +
       '</div>' +
-      '<h3 class="sub-h">등록된 ' + (isP ? 'Special Partner' : '스페셜 캐릭터') + ' <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
+      '<h3 class="sub-h">등록된 ' + (isP ? 'Special Equipment' : '스페셜 캐릭터') + ' <span class="cnt-pill">' + fmt(list.length) + '종</span></h3>' +
       '<div class="sv-list">' + rowHtml + '</div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' ' + (isP ? 'Special Partner' : 'Special Warp') + ' 배너 종료 시간</h3>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' ' + (isP ? 'Special Equipment' : 'Special Warp') + ' 배너 종료 시간</h3>' +
       '<div class="end-grid"><label class="end-row"><b>' + ico('hourglass') + ' 종료 일시</b>' +
         '<input type="datetime-local" id="spcEnd" value="' + toLocalInput(end) + '">' +
         '<button class="mini-btn" type="button" id="spcEndClear">비우기</button></label></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="spcEndSave" type="button">' + ico('hourglass') + ' 종료 시간 저장</button></div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 수정 — ' + esc(edit.name) : ico('plus') + ' 새 ' + (isP ? 'Special Partner' : '스페셜 캐릭터')) + '</h3>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + (edit ? ico('edit') + ' 수정 — ' + esc(edit.name) : ico('plus') + ' 새 ' + (isP ? 'Special Equipment' : '스페셜 캐릭터')) + '</h3>' +
       '<form class="sv-form" id="spcForm" novalidate>' +
         '<div class="sv-grid">' +
           '<label class="ce-f">이름 *<input id="spcName" maxlength="24" placeholder="예: 은하의 별빛 기사" value="' + esc(s.name) + '" autocomplete="off" /></label>' +
@@ -18895,7 +19130,7 @@
         '</div>' +
         '<label class="ce-f">별 등급 — ★5가 최고 등급<input type="hidden" id="spcStars" value="' + star + '" />' +
           '<span class="spc-star-pick">' + starPick + '</span></label>' +
-        '<label class="ce-f">설명<input id="spcDesc" maxlength="120" placeholder="카드 · 파트너 설명" value="' + esc(s.desc || '') + '" autocomplete="off" /></label>' +
+        '<label class="ce-f">설명<input id="spcDesc" maxlength="120" placeholder="카드 · 장비 설명" value="' + esc(s.desc || '') + '" autocomplete="off" /></label>' +
         kindStats +
         '<div class="sv-media">' +
           '<div class="sv-media-head">' + ico('image') + ' 일러스트 (파일 업로드 · URL · 동영상 3MB 이하)</div>' +
@@ -19064,7 +19299,7 @@
       }).then(function (data) {
         if (isP) applySpecialPartners(data || {}); else applySpecialChars(data || {});
         specForm.editId = null; specForm.img = '';
-        toast((isP ? '🌟 "' : '🌟 "') + name + '" ' + (isP ? 'Special Partner' : '스페셜 캐릭터') +
+        toast((isP ? '🌟 "' : '🌟 "') + name + '" ' + (isP ? 'Special Equipment' : '스페셜 캐릭터') +
           (old ? '를 수정했어요.' : '를 추가했어요 — 배너가 열렸습니다!'), 'gold');
         refreshAdminKeepScroll();
       }, function (err) {
@@ -19123,7 +19358,7 @@
           else { specialPickupId = id; if (SPE.setCharPickup) SPE.setCharPickup(id); }
           pickupUpdatedAt = stamp; saveConfigCache(); updatePickupUpBadge();
           renderBanner(); renderStatus();
-          toast('🌟 ' + (isP ? 'Special Partner' : 'Special Warp') + ' 픽업을 "' + (rec ? rec.name : id) + '"(으)로 지정했어요.', 'gold');
+          toast('🌟 ' + (isP ? 'Special Equipment' : 'Special Warp') + ' 픽업을 "' + (rec ? rec.name : id) + '"(으)로 지정했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () { if (msg) msg.textContent = '픽업을 변경하지 못했어요.'; });
       });
@@ -19132,7 +19367,7 @@
       b.addEventListener('click', async function () {
         var id = b.dataset.spcDel;
         var rec = specRecord(specForm.kind, id);
-        if (!(await appConfirm({ title: isP ? 'Special Partner 삭제' : '스페셜 캐릭터 삭제', tone: 'danger', icon: ico('trash'), message: '"' + (rec ? rec.name : id) + '" ' + (isP ? 'Special Partner' : '스페셜 캐릭터') + '를 삭제할까요?\n\n· 뽑기 목록에서 사라집니다 (이미 뽑은 카드 · 파트너는 보유 목록에 남습니다).\n· 마지막 하나를 지우면 배너가 다시 준비 중으로 잠깁니다.', confirmLabel: '삭제', cancelLabel: '취소' }))) return;
+        if (!(await appConfirm({ title: isP ? 'Special Equipment 삭제' : '스페셜 캐릭터 삭제', tone: 'danger', icon: ico('trash'), message: '"' + (rec ? rec.name : id) + '" ' + (isP ? 'Special Equipment' : '스페셜 캐릭터') + '를 삭제할까요?\n\n· 뽑기 목록에서 사라집니다 (이미 뽑은 카드 · 장비는 보유 목록에 남습니다).\n· 마지막 하나를 지우면 배너가 다시 준비 중으로 잠깁니다.', confirmLabel: '삭제', cancelLabel: '취소' }))) return;
         b.disabled = true;
         var path = (isP ? '/specialPartners/' : '/specialCharacters/') + encodeURIComponent(id);
         FB.del(path).then(function () {
@@ -19148,7 +19383,7 @@
         }).then(function (res) {
           var data = (res && res[0]) || {};
           if (isP) applySpecialPartners(data); else applySpecialChars(data);
-          toast('🗑 ' + (isP ? 'Special Partner' : '스페셜 캐릭터') + '를 삭제했어요.', 'gold');
+          toast('🗑 ' + (isP ? 'Special Equipment' : '스페셜 캐릭터') + '를 삭제했어요.', 'gold');
           refreshAdminKeepScroll();
         }, function () {
           b.disabled = false;
@@ -19207,7 +19442,7 @@
     var t = SPE.totalsOf(state, kind);
     var hard = specHard();
     return '<div class="plog-card special">' +
-      '<div class="plc-head"><b>' + (isP ? ico('warp') + ' Special Partner' : ico('brightstar') + ' Special Warp') + ' (일반과 별도)</b>' +
+      '<div class="plc-head"><b>' + (isP ? ico('warp') + ' Special Equipment' : ico('brightstar') + ' Special Warp') + ' (일반과 별도)</b>' +
         '<span class="plc-now">현재 <b>' + fmt(t.pity) + '</b>뽑째</span></div>' +
       '<div class="plc-bar special"><i style="width:' + Math.min(100, (t.pity / hard) * 100).toFixed(1) + '%"></i></div>' +
       '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
