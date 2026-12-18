@@ -874,6 +874,7 @@
         a.stats.storyWins = (a.stats.storyWins || 0) + 1;
         if (BR.mission) { BR.mission('adv', 1); }
         if (window.NebulaXmas) { try { window.NebulaXmas.bump('story', 1); } catch (e) {} }   // 🎄 크리스마스 이벤트 — 스토리 클리어
+        if (window.NebulaBounty) { try { window.NebulaBounty.bump('battle', 1); } catch (e) {} }   // 🎯 v203 오늘의 현상금 — 모험 승리
         var lines = grantReward(stage.reward, ico('book') + ' 스토리 ' + stage.id);
         BR.logActivity('adventure', '📖 스토리 ' + stage.id + ' 「' + stage.name + '」 첫 클리어 · ' + rewardTextPlain(stage.reward),
           { kind: 'story', stage: stage.id, name: stage.name, gems: stage.reward.gems || 0, embers: stage.reward.embers || 0 });

@@ -523,6 +523,108 @@
   function totalNodes() { return 6 + 7 + 7; }
 
   /* ══════════════════════════════════════════════════════════════════════
+   *  🌀 v203 — 변칙 룰 모드 (오리지널 모드와 완전 분리)
+   *   · 매일 KST 날짜(YYYY-MM-DD)마다 변칙 룰 1종이 정해집니다 (6종이 날마다 번갈아)
+   *   · run.variant 에 룰 id 를 저장 — 없으면 오리지널(기존 룰 · 티어 100% 그대로)
+   *   · 변칙 룰 판은 티어 · 랭킹에 반영되지 않습니다 (티어 변동 없음) — 보상 중심
+   * ==================================================================== */
+  var KST_MS = 9 * 3600 * 1000;
+  function kstDayKey(ts) {
+    var d = new Date((ts == null ? Date.now() : ts) + KST_MS);
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function kstDayNum(ts) { return Math.floor(((ts == null ? Date.now() : ts) + KST_MS) / 86400000); }
+  function kstMidnightLeft(ts) { var now = (ts == null ? Date.now() : ts); return 86400000 - ((now + KST_MS) % 86400000); }
+
+  var VARIANTS = [
+    { id: 'goldrush', name: '황금 러시', ico: 'coin', color: '#ffd166',
+      short: '시작 골드 20G · 이자 상한 +7G',
+      desc: '판을 시작할 때 골드를 10G 대신 <b>20G</b>로 시작하고, 이자 상한이 <b>+7G</b>(최대 +12G)로 올라갑니다. 초반 상점 · 레벨업이 훨씬 여유로워집니다.' },
+    { id: 'highcost', name: '고코스트 축제', ico: 'brightstar', color: '#b9a8ff',
+      short: '상점 4 · 5코 확률 2배 (최소 4코 10% · 5코 5%)',
+      desc: '상점의 <b>4코스트 · 5코스트</b> 등장 확률이 <b>2배</b>로 올라갑니다. 대신 다른 코스트 비중이 줄고, 초반에도 4코 10% · 5코 5%는 최소로 보장됩니다.' },
+    { id: 'freeroll', name: '무한 리롤의 밤', ico: 'refresh', color: '#6cf2a4',
+      short: '라운드당 첫 2회 리롤 무료',
+      desc: '매 라운드 <b>첫 2회 리롤</b>이 공짜입니다. 3회째부터는 원래 비용(2G, 증강체로 감소)이 듭니다. 원하는 카드를 파고들기 좋은 룰이에요.' },
+    { id: 'fastxp', name: '초고속 성장', ico: 'growth', color: '#8fd4ff',
+      short: '매 라운드 추가 EXP +2',
+      desc: '라운드를 마칠 때마다 <b>추가 경험치 +2</b>를 더 받습니다. 전투 라운드는 EXP +2 → <b>+4</b>, 보상 · 보급 같은 라운드도 +2씩 쌓여 레벨이 빨리 오릅니다.' },
+    { id: 'resonance', name: '성흔 공명', ico: 'sparkle', color: '#ff9ad5',
+      short: '유대 발동 인원 -1명 (최소 2명)',
+      desc: '모든 유대(성흔 · 속성) 발동에 필요한 인원이 <b>1명씩 줄어듭니다</b> (2 / 4 / 6 → <b>2 / 3 / 5</b>, 최소 2명). 적은 인원으로도 유대를 켜서 파티를 짜기 쉬워집니다.' },
+    { id: 'highrisk', name: '하이리스크 보스', ico: 'dragon', color: '#ff6b8a',
+      short: '적 HP · 공격 +20% · 클리어 보상 +50%',
+      desc: '모든 적의 <b>HP · 공격 +20%</b>로 강해지지만, 최종 클리어 보상(은하옥 · 성운 크레딧)이 <b>+50%</b>로 늘어납니다. 도전과 보상이 함께 커지는 룰입니다.' }
+  ];
+  function variantById(id) { for (var i = 0; i < VARIANTS.length; i++) if (VARIANTS[i].id === id) return VARIANTS[i]; return null; }
+  /** 오늘(KST)의 변칙 룰 — 날짜마다 6종이 섞여 가며 하루 단위로 바뀝니다 (전 유저 · 친구 방 동일) */
+  function dailyVariant(ts) {
+    var n = kstDayNum(ts);
+    var idx = ((n * 5) % VARIANTS.length + VARIANTS.length) % VARIANTS.length;
+    return VARIANTS[idx];
+  }
+  function variantOf(r) { return (r && r.variant) ? variantById(r.variant) : null; }
+  function hasVariant(r, id) { return !!(r && r.variant === id); }
+  /** 유대 단계별 필요 인원 — 성흔 공명 룰이면 -1 (최소 2명) */
+  function synTiersFor(r, s) {
+    var base = (s && s.tiers) || [];
+    if (!hasVariant(r, 'resonance')) return base;
+    return base.map(function (n) { return Math.max(2, n - 1); });
+  }
+  /** 고코스트 축제 — 상점 코스트 확률 (4 · 5코 2배 + 최소 보장 4코 10% · 5코 5%) */
+  function highcostRates(lv) {
+    var b = SHOP_ODDS[clamp(Math.floor(Number(lv) || 1), 1, LEVEL_MAX)] || SHOP_ODDS[1];
+    var p = { 1: b[1] || 0, 2: b[2] || 0, 3: b[3] || 0, 4: (b[4] || 0) * 2, 5: (b[5] || 0) * 2 };
+    if (p[4] < 10) p[4] = 10;
+    if (p[5] < 5) p[5] = 5;
+    var lo = p[1] + p[2] + p[3], hi = p[4] + p[5];
+    if (hi < 100) {
+      /* 4·5코(2배 · 최소 보장)는 그대로 두고 1~3코 비중을 남은 100%에 맞춰 조정 */
+      var room = 100 - hi;
+      if (lo > 0) { var f = room / lo; p[1] *= f; p[2] *= f; p[3] *= f; }
+      else { p[4] = p[4] * 100 / hi; p[5] = p[5] * 100 / hi; }
+    } else {
+      var f2 = 100 / (lo + hi);
+      for (var c = 1; c <= 5; c++) p[c] *= f2;
+    }
+    return p;
+  }
+  /** 변칙 룰 시작 효과 적용 (newRun 안에서 호출) */
+  function applyVariant(r, id) {
+    var v = variantById(id);
+    if (!v) return;
+    r.variant = v.id;
+    r.variantDay = kstDayKey();
+    if (v.id === 'goldrush') {
+      r.gold = 20;
+      r.mods.interestCap = (r.mods.interestCap || 5) + 7;
+    }
+    r.freeRollUsed = 0;
+  }
+  /** 무한 리롤의 밤 — 이번 라운드 남은 무료 리롤 */
+  function freeRerollsLeft(r) {
+    if (!hasVariant(r, 'freeroll')) return 0;
+    return Math.max(0, 2 - (Math.floor(Number(r && r.freeRollUsed) || 0)));
+  }
+  function rerollCostOf(r) {
+    if (freeRerollsLeft(r) > 0) return 0;
+    return Math.max(1, REROLL_COST - ((r && r.mods && r.mods.rerollCut) || 0));
+  }
+  function variantRuleCardHtml(v, big) {
+    if (!v) return '';
+    return '<div class="cwh-rulecard' + (big ? ' big' : '') + '" style="--vc:' + v.color + '">' +
+      '<span class="cwh-rule-ico" aria-hidden="true">' + ico(v.ico) + '</span>' +
+      '<div class="cwh-rule-tx">' +
+        '<em>' + ico('swirl') + ' 오늘의 변칙 룰 · ' + kstDayKey() + ' (KST)</em>' +
+        '<b>' + esc(v.name) + '</b>' +
+        '<p class="cwh-rule-short">' + esc(v.short) + '</p>' +
+        '<p class="cwh-rule-desc">' + v.desc + '</p>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
    *  판(run) 상태
    * ==================================================================== */
   /** state.cw — 계정에 남는 기록 */
@@ -536,6 +638,9 @@
     cw.clears = Math.max(0, Math.floor(Number(cw.clears) || 0));
     cw.bestDim = Math.max(0, Math.min(3, Math.floor(Number(cw.bestDim) || 0)));
     cw.bestNode = Math.max(0, Math.floor(Number(cw.bestNode) || 0));
+    /* 🌀 v203 변칙 룰 모드 기록 — 오리지널 통계(runs · clears)와 분리 */
+    cw.variantRuns = Math.max(0, Math.floor(Number(cw.variantRuns) || 0));
+    cw.variantClears = Math.max(0, Math.floor(Number(cw.variantClears) || 0));
     return cw;
   }
   /** 🏅 계정에 남는 티어 기록 — state.cwTier (+ 전용 노드 /users/{uid}/cwTier) */
@@ -639,6 +744,8 @@
       var starters = shuffle(poolByCost(1), rngOf(r, 7)).slice(0, 2);
       r.grantUnits = starters.map(function (c) { return c.id; });
     }
+    /* 🌀 v203 변칙 룰 모드 — opts.variant 가 있으면 해당 룰을 판에 적용 (없으면 오리지널) */
+    if (opts.variant) applyVariant(r, opts.variant);
     return r;
   }
   function rngOf(r, salt) { return mulberry32((r.seed >>> 0) + (salt || 0) * 7919); }
@@ -730,6 +837,7 @@
   }
   function tierRates(r) {
     var lv = clamp(r && r.level ? Math.floor(r.level) : 1, 1, LEVEL_MAX);
+    if (hasVariant(r, 'highcost')) return highcostRates(lv);
     return SHOP_ODDS[lv] || SHOP_ODDS[1];
   }
   function rollCost(r, rng) {
@@ -894,8 +1002,9 @@
       else if (s.kind === 'zone') count = s.key === 'front' ? front : back;
       else if (s.kind === 'destiny') count = dzCount[s.key] || 0;
       else count = Math.min(front, back) * 2;      // 전후방 2/2 = 2 스택
-      for (var i = 0; i < s.tiers.length; i++) if (count >= s.tiers[i]) lv = i + 1;
-      return { syn: s, count: count, lv: lv, next: lv < s.tiers.length ? s.tiers[lv] : 0 };
+      var stiers = synTiersFor(r, s);              // 🌀 v203 성흔 공명 — 필요 인원 -1 (최소 2)
+      for (var i = 0; i < stiers.length; i++) if (count >= stiers[i]) lv = i + 1;
+      return { syn: s, count: count, lv: lv, next: lv < stiers.length ? stiers[lv] : 0 };
     });
     var mods = { atk: 0, hp: 0, dmgCut: 0, spd: 0, back: 0, pierce: 0, crit: 0, basic: 0, frontHp: 0, frontDef: 0, all: 0, heal: 0 };
     var boost = 1 + (r.mods.synBoost || 0);
@@ -1026,14 +1135,16 @@
     var T = ENEMY_TUNE;
     var b = enemyBase(r.dim, r.idx, kind);
     var scale = 1 + (extra && extra.scale ? extra.scale : 0);
+    /* 🌀 v203 하이리스크 보스 — 모든 적 HP · 공격 +20% */
+    var vMul = hasVariant(r, 'highrisk') ? 1.2 : 1;
     var rng = rngOf(r, 500 + r.dim * 17 + r.idx * 3);
     var pool = allCards().filter(function (c) { return !c.hidden; });
     var out = [];
     for (var i = 0; i < b.count; i++) {
       var c = pick(pool, rng);
       var elite = i === 0 && (kind === 'boss' || kind === 'encounter');
-      var hp = b.hp * (0.88 + rng() * 0.24) * scale * (elite ? T.eliteHp : 1);
-      var atk = b.atk * (0.9 + rng() * 0.2) * scale * (elite ? T.eliteAtk : 1);
+      var hp = b.hp * (0.88 + rng() * 0.24) * scale * (elite ? T.eliteHp : 1) * vMul;
+      var atk = b.atk * (0.9 + rng() * 0.2) * scale * (elite ? T.eliteAtk : 1) * vMul;
       out.push({
         side: 'foe', uid: 'e' + i, cardId: c ? c.id : null, name: c ? c.name : '그림자',
         star: elite ? 2 : 1, zone: i < 3 ? 'front' : 'back', role: c ? roleOf(c).key : 'dealer',
@@ -1240,6 +1351,8 @@
   function settle(r) {
     var s = ST();
     if (!s) return null;
+    var variant = variantOf(r);                         // 🌀 v203 변칙 룰 판 — 티어 · 랭킹에 반영하지 않음
+    var vLock = !!variant;
     var cleared = Math.max(0, Math.floor(Number(r.nodesCleared) || 0));
     var dims = Math.max(0, Math.min(3, Math.floor(Number(r.dimsCleared) || 0)));
     var hp = Math.max(0, Math.round(Number(r.hp) || 0));
@@ -1248,11 +1361,11 @@
     var gmeta = GRADES[grade];
     var gb = GRADE_BONUS[grade] || { gems: 0, credits: 0 };
     var pending = Math.max(0, Math.floor(Number(r.creditsEarned) || 0));   // 노드에서 모은 보류 크레딧
-    var wantGain = full ? tierGainOfHp(hp) : 0;            /* HP에 따라 얻는 티어 EXP (+1/+2/+3) */
+    var wantGain = (full && !vLock) ? tierGainOfHp(hp) : 0;   /* HP에 따라 얻는 티어 EXP (+1/+2/+3) — 변칙 룰은 +0 */
     var t = tierState();
     var prevIdx = t.index;
     var prevExp = t.exp || 0;
-    var expGain = (full && prevIdx < TIERS.length - 1) ? wantGain : 0;
+    var expGain = (full && !vLock && prevIdx < TIERS.length - 1) ? wantGain : 0;
     var nextIdx = prevIdx, nextExp = prevExp;
     if (expGain > 0) {
       nextExp += expGain;
@@ -1273,23 +1386,33 @@
     var bonusGems = gain * TIER_BONUS_GEMS;
     var bonusCredits = gain * TIER_BONUS_CREDITS;
     var nodeCredits = full ? pending : 0;
-    var gems = baseGems + gradeGems + bonusGems;
-    var credits = baseCredits + nodeCredits + gradeCredits + bonusCredits;
+    /* 🌀 하이리스크 보스 — 최종 클리어 보상 +50% (은하옥 · 성운 크레딧) */
+    var vRMul = (vLock && variant.id === 'highrisk') ? 1.5 : 1;
+    var gemsRaw = baseGems + gradeGems + bonusGems;
+    var creditsRaw = baseCredits + nodeCredits + gradeCredits + bonusCredits;
+    var gems = Math.round(gemsRaw * vRMul);
+    var credits = Math.round(creditsRaw * vRMul);
+    var vBonusGems = gems - gemsRaw, vBonusCredits = credits - creditsRaw;
     var forfeitedCredits = full ? 0 : pending;
     s.gems = Math.max(0, (Number(s.gems) || 0) + gems);
     s.credits = Math.max(0, (Number(s.credits) || 0) + credits);
     if (full) r.creditsEarned = pending + credits;
     var cw = cwState();
-    cw.runs += 1;
-    if (full) cw.clears += 1;
-    if (r.dim > cw.bestDim || (r.dim === cw.bestDim && cleared > cw.bestNode)) {
-      cw.bestDim = r.dim;
-      cw.bestNode = Math.max(cw.bestNode, cleared);
+    if (vLock) {
+      cw.variantRuns += 1;
+      if (full) cw.variantClears += 1;
+    } else {
+      cw.runs += 1;
+      if (full) cw.clears += 1;
+      if (r.dim > cw.bestDim || (r.dim === cw.bestDim && cleared > cw.bestNode)) {
+        cw.bestDim = r.dim;
+        cw.bestNode = Math.max(cw.bestNode, cleared);
+      }
     }
-    /* 🏅 티어 — 최종 승리에만 상승, 실패 · 포기에는 변동 없음 (하락도 없음) */
+    /* 🏅 티어 — 최종 승리에만 상승, 실패 · 포기에는 변동 없음 (하락도 없음). 변칙 룰 판은 티어 · 랭킹에 반영하지 않습니다 */
     var prog = full ? 999 : ((Math.max(1, Number(r.dim) || 1) - 1) * 100 + (Number(r.idx) || 1));
-    if (prog > (t.bestProg || 0)) { t.bestProg = prog; t.bestStage = full ? '3-7' : stageLabel(r.dim, r.idx); }
-    if (full) {
+    if (!vLock && prog > (t.bestProg || 0)) { t.bestProg = prog; t.bestStage = full ? '3-7' : stageLabel(r.dim, r.idx); }
+    if (full && !vLock) {
       t.index = nextIdx;
       t.exp = nextExp;
       t.wins += 1;
@@ -1299,24 +1422,28 @@
       grade: grade, full: full, hp: hp, gain: gain, wantGain: wantGain, atMax: atMax,
       expGain: expGain, prevExp: prevExp, nextExp: nextExp, expNeed: atMax ? 0 : tierNeed(nextIdx),
       prevTier: prevIdx, nextTier: nextIdx, cleared: cleared, dims: dims,
-      stage: full ? '3-7' : stageLabel(r.dim, r.idx), gems: gems, credits: credits, at: Date.now()
+      stage: full ? '3-7' : stageLabel(r.dim, r.idx), gems: gems, credits: credits, at: Date.now(),
+      variant: variant ? variant.id : '', variantTierLock: vLock
     };
     t.updatedAt = Date.now();
-    cw.last = { dim: r.dim, idx: r.idx, cleared: cleared, gems: gems, credits: credits, at: Date.now(), clear: full, grade: grade, gain: gain, hp: hp };
+    cw.last = { dim: r.dim, idx: r.idx, cleared: cleared, gems: gems, credits: credits, at: Date.now(), clear: full, grade: grade, gain: gain, hp: hp, variant: variant ? variant.id : '' };
     if (mode !== 'room') cw.run = null;
     try { BR().renderStatus(); } catch (e) {}
+    var vTag = variant ? ('🌀 변칙 룰[' + variant.name + '] ' + (vLock ? '· 티어 변동 없음' : '')) : '';
     try {
-      BR().logActivity('money', '💰 성운 화폐전쟁 ' + (full ? '완전 클리어 · 티어 EXP +' + expGain + (gain > 0 ? ' · 티어 +' + gain : '') : (hp <= 0 ? '도전 실패' : '중도 포기') + ' · 보상 없음') + ' · 등급 ' + grade + ' — ' + dims + '차원 · ' + cleared + '노드' + (full ? ' · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits : ' · 은하옥 +0 · 성운 크레딧 +0 · 티어 +0'),
-        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full, grade: grade, tierGain: gain, tierExpGain: expGain });
+      BR().logActivity('money', '💰 성운 화폐전쟁 ' + vTag + (vTag ? ' — ' : '') + (full ? '완전 클리어 · ' + (vLock ? '티어 +0 (변칙 룰 모드 · 보상 중심)' : '티어 EXP +' + expGain + (gain > 0 ? ' · 티어 +' + gain : '')) : (hp <= 0 ? '도전 실패' : '중도 포기') + ' · 보상 없음') + ' · 등급 ' + grade + ' — ' + dims + '차원 · ' + cleared + '노드' + (full ? ' · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits : ' · 은하옥 +0 · 성운 크레딧 +0 · 티어 +0'),
+        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full, grade: grade, tierGain: gain, tierExpGain: expGain, variant: variant ? variant.id : '' });
     } catch (e) {}
-    try { BR().recordResult('battle', { win: full, mode: '성운 화폐전쟁', reward: gems }); } catch (e) {}
+    try { BR().recordResult('battle', { win: full, mode: variant ? ('성운 화폐전쟁 · 변칙') : '성운 화폐전쟁', reward: gems }); } catch (e) {}
     try { if (global.NebulaXmas && full) global.NebulaXmas.bump('clear', 1); } catch (e) {}
+    /* 🎯 v203 일일 현상금 — 화폐전쟁 플레이(결산) */
+    try { if (global.NebulaBounty && !r.tutorial) global.NebulaBounty.bump('cwPlay', 1); } catch (e) {}
     BR().saveState({ immediate: true });
-    syncTierNode();
-    /* 📢 v202 실시간 전광판 — SSS 우승 또는 티어 승급 (튜토리얼 제외) */
+    if (!vLock) syncTierNode();
+    /* 📢 v202 실시간 전광판 — SSS 우승 또는 티어 승급 (튜토리얼 · 변칙 룰 판 제외) */
     try {
       if (global.GachaTicker) global.GachaTicker.announceCurrencyWar({
-        full: full, grade: grade, gain: gain, prevTier: prevIdx, nextTier: nextIdx, hp: hp, tutorial: !!(r && r.tutorial)
+        full: full, grade: grade, gain: gain, prevTier: prevIdx, nextTier: nextIdx, hp: hp, tutorial: !!(r && r.tutorial), variant: !!variant
       });
     } catch (e) {}
     return {
@@ -1328,6 +1455,8 @@
       gain: gain, wantGain: wantGain, atMax: atMax, prevTier: prevIdx, nextTier: nextIdx,
       expGain: expGain, prevExp: prevExp, nextExp: nextExp, expNeed: atMax ? 0 : tierNeed(nextIdx),
       prevTierName: tierDef(prevIdx).name, nextTierName: tierDef(nextIdx).name,
+      variant: variant ? variant.id : '', variantName: variant ? variant.name : '', variantTierLock: vLock,
+      variantRewardMul: vRMul, variantBonusGems: vBonusGems, variantBonusCredits: vBonusCredits, variantColor: variant ? variant.color : '',
       failed: !full && hp <= 0, gaveUp: !full && hp > 0
     };
   }
@@ -1509,11 +1638,15 @@
     var partyBtn = (mode === 'room' && roomCode)
       ? '<button class="cw-btn party in" type="button" data-cw="party" title="친구 방 현황 · 나가기"><span>' + ico('users') + '</span><b>친구 방</b><em>' + esc(roomCode) + '</em></button>'
       : '';
+    var vNow = variantOf(run);
     return '<div class="cw-tl">' +
         '<button class="cw-btn exit" type="button" data-cw="exit" title="나가기 — 저장하거나 포기할 수 있어요">' + ico('home') + '<span>나가기</span></button>' +
-        '<button class="cw-tiermine" type="button" data-cw="tierJump" style="--tc:' + cur.color + ';--tg:' + cur.glow + '" title="' + esc('내 티어 — ' + cur.name + ' (' + (tier.index + 1) + '/' + TIERS.length + ') · 티어표 보기') + '">' +
-          '<i>' + ico(cur.ico) + '</i><b>' + esc(cur.name) + '</b><em>' + (tier.index + 1) + '/' + TIERS.length + '</em>' +
-        '</button>' +
+        (vNow
+          ? '<button class="cw-tiermine var" type="button" data-cw="tierJump" style="--tc:' + vNow.color + ';--tg:' + vNow.color + '" title="' + esc('변칙 룰 모드 — ' + vNow.name + ' · 티어 변동 없음') + '">' +
+              '<i>' + ico('swirl') + '</i><b>변칙 룰 · 티어 변동 없음</b></button>'
+          : '<button class="cw-tiermine" type="button" data-cw="tierJump" style="--tc:' + cur.color + ';--tg:' + cur.glow + '" title="' + esc('내 티어 — ' + cur.name + ' (' + (tier.index + 1) + '/' + TIERS.length + ') · 티어표 보기') + '">' +
+              '<i>' + ico(cur.ico) + '</i><b>' + esc(cur.name) + '</b><em>' + (tier.index + 1) + '/' + TIERS.length + '</em>' +
+            '</button>') +
       '</div>' +
       '<div class="cw-tm">' +
         '<span class="cw-stage-lb" style="--ec:' + km.color + '">' +
@@ -1555,7 +1688,8 @@
       own[k].n += 1;
       if (u.zone === 'board') own[k].board += 1;
     });
-    var tiers = (syn.tiers || []).map(function (n, i) {
+    var synTiers = synTiersFor(run, syn);
+    var tiers = synTiers.map(function (n, i) {
       var on = cur.count >= n;
       return '<li class="' + (on ? 'on' : '') + '"><b>' + n + '명</b>' + ico('next') + '<span>' + esc((syn.tiers_desc && syn.tiers_desc[i]) || '') + '</span>' +
         (on ? '<em>활성</em>' : '') + '</li>';
@@ -1577,7 +1711,7 @@
         '<span class="cw-ov-tag" style="--ec:' + syn.color + '">' + cur.count + '명 보유' + (cur.lv ? ' · ' + cur.lv + '단계' : '') + '</span>' +
         '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
-        '<p class="cw-ov-note">' + ico('bulb') + ' ' + esc(syn.desc || '') + ' — 같은 <b>' + esc(syn.name) + '</b> 유닛을 <b>' + (syn.tiers || []).join(' / ') + '명</b> 모으면 단계가 올라갑니다.</p>' +
+        '<p class="cw-ov-note">' + ico('bulb') + ' ' + esc(syn.desc || '') + ' — 같은 <b>' + esc(syn.name) + '</b> 유닛을 <b>' + synTiers.join(' / ') + '명</b> 모으면 단계가 올라갑니다.' + (hasVariant(run, 'resonance') ? ' <b>🌀 성흔 공명</b> — 필요 인원 -1 적용 중!' : '') + '</p>' +
         '<ul class="cw-syntiers">' + tiers + '</ul>' +
         '<h4 class="cw-ov-h">' + ico('card') + ' ' + esc(syn.name) + ' 카드 ' + cards.length + '장</h4>' +
         '<div class="cw-syncards">' + list + '</div>' +
@@ -1595,7 +1729,7 @@
     return '<aside class="cw-syncol">' + head +
       list.map(function (x) {
         var s2 = x.syn;
-        var tiers = (s2.tiers || []).map(function (n) {
+        var tiers = synTiersFor(run, s2).map(function (n) {
           return '<b class="' + (x.count >= n ? 'on' : '') + '">' + n + '</b>';
         }).join('<em>/</em>');
         var tip = s2.name + (x.lv && s2.tiers_desc ? ' · ' + s2.tiers_desc[x.lv - 1] : (s2.desc ? ' · ' + s2.desc : ''));
@@ -1826,16 +1960,17 @@
       var p = Math.round((rates[c] || 0) / total * 100);
       return '<span class="cw-odd c' + c + '" title="' + esc(oddsTitle) + '"><i>' + c + '코</i>' + p + '%</span>';
     }).join('');
-    var rerollCost = Math.max(1, REROLL_COST - (run.mods.rerollCut || 0));
+    var rerollCost = rerollCostOf(run);
+    var freeLeft = freeRerollsLeft(run);
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('shop') + ' 상점</h3>' +
         '<span class="cw-shop-hud">' + ico('coin') + '<b>' + fmt(run.gold) + 'G</b>' +
           '<em>이자 +' + interestOf(run) + '</em><em>Lv.' + run.level + ' · 출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</em></span>' +
         '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body cw-shop-body">' +
-        '<div class="cw-shop-top"><span class="cw-odds" title="' + esc(oddsTitle) + '">' + odds + '</span>' +
+        '<div class="cw-shop-top"><span class="cw-odds" title="' + esc(oddsTitle) + (hasVariant(run, 'highcost') ? ' · 🌀 고코스트 축제' : '') + '">' + odds + '</span>' +
           '<span class="cw-shop-btns">' +
-            '<button type="button" class="cw-btn re" data-cw="reroll"' + (run.gold < rerollCost ? ' disabled' : '') + '>' + ico('refresh') + ' 리롤 <small>-' + rerollCost + 'G</small></button>' +
+            '<button type="button" class="cw-btn re' + (rerollCost === 0 ? ' free' : '') + '" data-cw="reroll"' + ((rerollCost > 0 && run.gold < rerollCost) ? ' disabled' : '') + '>' + ico('refresh') + ' 리롤 <small>' + (rerollCost === 0 ? ('무료' + (freeLeft > 0 ? ' · ' + freeLeft + '회 남음' : '')) : ('-' + rerollCost + 'G')) + '</small></button>' +
             '<button type="button" class="cw-btn lk' + (run.shopLocked ? ' on' : '') + '" data-cw="lock">' + ico(run.shopLocked ? 'lock' : 'unlock') + ' ' + (run.shopLocked ? '잠김' : '잠금') + '</button>' +
           '</span></div>' +
         '<div class="cw-shop-grid">' + run.shop.map(shopCardHtml).join('') + '</div>' +
@@ -1957,6 +2092,7 @@
     root.innerHTML =
       '<div class="cw-top">' + hudHtml() + '</div>' +
       roomStripHtml() +
+      variantBarHtml() +
       stratBarHtml() +
       '<div class="cw-main">' +
         synColumnHtml() +
@@ -2063,6 +2199,11 @@
       if (act === 'lobbyContinue') { soloContinue(); return; }
       if (act === 'lobbyNew') { lobbyNewConfirm(); return; }
       if (act === 'lobbyNewYes') { closeOverlay(); soloStart(true); return; }
+      /* 🌀 v203 변칙 룰 모드 — 입장 전 룰 카드 크게 보여주고 시작 */
+      if (act === 'lobbyVariantOpen' || act === 'lobbyVariantNew') { lobbyVariantConfirm(); return; }
+      if (act === 'lobbyVariantGoYes') { closeOverlay(); soloStartVariant(); return; }
+      if (act === 'lobbyVariantContinue') { soloContinue(); return; }
+      if (act === 'roomVar') { roomCreateVariant = (btn.getAttribute('data-v') === 'var'); ui('tab'); render(); return; }
       if (act === 'lobbyClose') { lobbyClose(); return; }
       if (act === 'lobbyTut') { var stTut = (run && !run.__settled && mode === 'solo'); if (stTut) { lobbyNewConfirmTut(); } else { startTutorial(true); } return; }
       if (act === 'lobbyHowto') { openHowto(); return; }
@@ -2136,17 +2277,20 @@
   }
   function onReroll() {
     if (!run) return;
-    var cost = Math.max(1, REROLL_COST - (run.mods.rerollCut || 0));
-    if (run.gold < cost) { toast('금화가 부족해요 — 필요 -' + cost + 'G', 'warn'); ui('off'); return; }
-    run.gold -= cost;
+    /* 🌀 v203 무한 리롤의 밤 — 라운드당 첫 2회 무료 */
+    var freeNow = freeRerollsLeft(run) > 0;
+    var cost = rerollCostOf(run);
+    if (!freeNow && run.gold < cost) { toast('금화가 부족해요 — 필요 -' + cost + 'G', 'warn'); ui('off'); return; }
+    if (freeNow) run.freeRollUsed = (Math.floor(Number(run.freeRollUsed) || 0)) + 1;
+    else run.gold -= cost;
     run.rerolls = (run.rerolls || 0) + 1;
     run.shop = rollShop(run, 5);
     run.shopLocked = false;
     ui('tab');
     cwSfx('reroll');
-    addLog(run, '상점 리롤 — -' + cost + 'G');
+    addLog(run, freeNow ? ('상점 리롤 — 무료 (무료 리롤 ' + freeRerollsLeft(run) + '회 남음)') : ('상점 리롤 — -' + cost + 'G'));
     saveRun(); render();
-    coinFx(-cost, null);
+    if (!freeNow && cost > 0) coinFx(-cost, null);
     /* 🛒 팝업을 연 채 리롤했다면 카드 5장이 바로 바뀌도록 팝업을 새로 그립니다 (v192) */
     refreshShopIfOpen();
   }
@@ -2575,7 +2719,7 @@
   /* ── ❓ 하는 법 — 처음 하는 사람을 위한 한눈 가이드 ─────────────────────── */
   function openHowto() {
     var hr = run || newRun({ tutorial: false });
-    var rates = tierRates(hr), total = 0, k;
+    var rates = SHOP_ODDS[clamp(hr.level || 1, 1, LEVEL_MAX)] || SHOP_ODDS[1], total = 0, k;
     for (k in rates) total += rates[k];
     var oddRows = [1, 2, 3, 4, 5].map(function (c) {
       var pct = Math.round((rates[c] || 0) / total * 100);
@@ -2652,7 +2796,8 @@
   function guideSynHtml() {
     var syn = synergyOf(run);
     var dep = run.units.filter(function (u) { return u.zone !== 'bench'; });
-    return '<p class="cw-ov-note">' + ico('bulb') + ' 같은 유대 유닛을 <b>2 / 4 / 6명</b> 배치하면 단계가 올라갑니다. 지금 배치된 유닛 기준으로 활성 단계가 빛납니다.</p>' +
+    var resonanceOn = hasVariant(run, 'resonance');
+    return '<p class="cw-ov-note">' + ico('bulb') + ' 같은 유대 유닛을 <b>' + (resonanceOn ? '2 / 3 / 5명 (🌀 성흔 공명)' : '2 / 4 / 6명') + '</b> 배치하면 단계가 올라갑니다. 지금 배치된 유닛 기준으로 활성 단계가 빛납니다.</p>' +
       '<h4 class="cw-ov-h">' + ico('sparkle') + ' 속성 · 포지션 유대</h4>' +
       '<div class="cw-syn-list">' + SYN.map(function (s) {
         var x = syn.list.filter(function (y) { return y.syn.id === s.id; })[0];
@@ -2665,7 +2810,7 @@
         return '<div class="cw-syn-card' + (x.lv ? ' on' : '') + '" style="--ec:' + s.color + '">' +
           '<div class="cw-syn-h"><i>' + ico(s.ico) + '</i><b>' + esc(s.name) + '</b><em>' + x.count + '명' + (x.lv ? ' · ' + x.lv + '단계' : (x.next ? ' / ' + x.next + '명 필요' : '')) + '</em></div>' +
           '<p>' + esc(s.desc) + '</p>' +
-          '<ul class="cw-syn-tiers">' + s.tiers.map(function (t, i) {
+          '<ul class="cw-syn-tiers">' + synTiersFor(run, s).map(function (t, i) {
             return '<li class="' + (x.lv > i ? 'on' : '') + '"><b>' + t + '명</b> ' + esc(s.tiers_desc[i]) + '</li>';
           }).join('') + '</ul>' +
           '<p class="cw-syn-cards">' + esc(names.join(' · ')) + (cards.length > 6 ? ' 외 ' + (cards.length - 6) + '장' : '') + '</p>' +
@@ -2679,7 +2824,7 @@
         return '<div class="cw-syn-card' + (x.lv ? ' on' : '') + '" style="--ec:' + s.color + '">' +
           '<div class="cw-syn-h"><i>' + ico(s.ico) + '</i><b>' + esc(s.name) + '</b><em>' + x.count + '명' + (x.lv ? ' · ' + x.lv + '단계' : (x.next ? ' / ' + x.next + '명 필요' : '')) + '</em></div>' +
           '<p>' + esc(s.desc) + '</p>' +
-          '<ul class="cw-syn-tiers">' + s.tiers.map(function (t, i) {
+          '<ul class="cw-syn-tiers">' + synTiersFor(run, s).map(function (t, i) {
             return '<li class="' + (x.lv > i ? 'on' : '') + '"><b>' + t + '명</b> ' + esc(s.tiers_desc[i]) + '</li>';
           }).join('') + '</ul>' +
           '<p class="cw-syn-cards">' + esc(names.join(' · ')) + (cards.length > 6 ? ' 외 ' + (cards.length - 6) + '장' : '') + '</p>' +
@@ -3518,20 +3663,22 @@
   function levelUpOnBattle() {
     if (!run) return;
     var before = run.level;
+    /* 🌀 v203 초고속 성장 — 매 라운드 추가 EXP +2 (전투 라운드 +2 → +4) */
+    var xpAdd = 2 + (hasVariant(run, 'fastxp') ? 2 : 0);
     if (before >= LEVEL_MAX) {
-      addLog(run, '전투 보상 — EXP +2 (최고 레벨 Lv.' + LEVEL_MAX + ')');
-      toast('⚡ 전투 보상 — EXP +2 · 최고 레벨 Lv.' + LEVEL_MAX, 'gold');
+      addLog(run, '전투 보상 — EXP +' + xpAdd + ' (최고 레벨 Lv.' + LEVEL_MAX + ')');
+      toast('⚡ 전투 보상 — EXP +' + xpAdd + ' · 최고 레벨 Lv.' + LEVEL_MAX, 'gold');
       return;
     }
-    addXp(run, 2);
+    addXp(run, xpAdd);
     if (run.level > before) {
-      addLog(run, '전투 보상 — EXP +2 · 레벨 업! Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)');
-      toast('⚡ 전투 보상 — EXP +2 · Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)', 'gold');
+      addLog(run, '전투 보상 — EXP +' + xpAdd + ' · 레벨 업! Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)');
+      toast('⚡ 전투 보상 — EXP +' + xpAdd + ' · Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)', 'gold');
       cwSfx('levelup');
     } else {
       var need = xpNeed(run.level);
-      addLog(run, '전투 보상 — EXP +2 (' + run.xp + '/' + need + ')');
-      toast('⚡ 전투 보상 — EXP +2 · ' + run.xp + '/' + need, 'gold');
+      addLog(run, '전투 보상 — EXP +' + xpAdd + ' (' + run.xp + '/' + need + ')');
+      toast('⚡ 전투 보상 — EXP +' + xpAdd + ' · ' + run.xp + '/' + need, 'gold');
       cwSfx('xp');
     }
   }
@@ -3543,6 +3690,7 @@
     closeOverlay();
     if (run.hp <= 0) { doSettle(); return; }
     run.nodesCleared = (run.nodesCleared || 0) + 1;   // 전투 노드도 통과 노드에 포함 (총 20노드)
+    try { if (global.NebulaBounty && !run.tutorial) global.NebulaBounty.bump('cwRound', 1); } catch (e) {}   // 🎯 v203 오늘의 현상금 — 화폐전쟁 라운드 통과
     levelUpOnBattle();                                 /* ⚡ v194 — 전투가 끝나면 EXP +2 (차면 자동 레벨업) */
     saveRun();
     roomSyncSoon();
@@ -3553,11 +3701,14 @@
   /* ── 노드 종료 · 진행 ───────────────────────────────────────────────────── */
   function finishNode(chips) {
     run.nodesCleared = (run.nodesCleared || 0) + 1;
+    try { if (global.NebulaBounty && !run.tutorial) global.NebulaBounty.bump('cwRound', 1); } catch (e) {}   // 🎯 v203 오늘의 현상금 — 화폐전쟁 라운드 통과
     var credGain = NODE_CREDITS;
     grantCredits(run, credGain);
     chips = (chips || []).slice();
     chips.push({ ico: 'credit', txt: '성운 크레딧 +' + fmt(credGain) + ' (클리어 시 지급)' });
-    if (run.mods.xpBonus) addXp(run, run.mods.xpBonus);
+    /* 🌀 v203 초고속 성장 — 라운드마다 추가 EXP +2 */
+    var xpGainNow = (run.mods.xpBonus || 0) + (hasVariant(run, 'fastxp') ? 2 : 0);
+    if (xpGainNow) addXp(run, xpGainNow);
     run.phase = 'map';
     saveRun();
     roomSyncSoon();
@@ -3585,6 +3736,7 @@
     if (chips && chips.length) showNodeResult(chips);
   }
   function refreshShop() {
+    run.freeRollUsed = 0;          // 🌀 v203 무한 리롤의 밤 — 라운드가 바뀔 때마다 무료 리롤 2회 초기화
     if (run.shopLocked) return;
     run.shop = rollShop(run, 5);
   }
@@ -3635,7 +3787,14 @@
       ico('medal') + ' <b>' + esc(curT.name) + '</b> · <b class="cw-te-num">' + expNow + ' / ' + (res.atMax ? 'MAX' : expNeedNow) + ' EXP</b>' +
       (res.atMax ? ' <em>최고 티어</em>' : ' <em>다음 티어까지 ' + Math.max(0, expNeedNow - expNow) + ' EXP</em>') + '</p>';
     var tierHtml = '';
-    if (res.full) {
+    if (res.variantTierLock) {
+      /* 🌀 v203 변칙 룰 모드 — 티어 · 랭킹에 반영하지 않음 (보상 중심) */
+      tierHtml = '<div class="cw-var-settle" style="--vc:' + (res.variantColor || '#b9a8ff') + '">' +
+          '<span class="cw-var-settle-ic">' + ico('swirl') + '</span>' +
+          '<div><b>변칙 룰 모드 — ' + esc(res.variantName) + '</b>' +
+          '<span>티어 변동 없음 (+0) — 오리지널 티어 · 랭킹에 반영되지 않습니다. 변칙 룰 모드는 <b>은하옥 · 성운 크레딧 보상</b> 중심 모드예요.</span></div>' +
+        '</div>' + expLine;
+    } else if (res.full) {
       if (res.gain > 0) {
         tierHtml = '<div class="cw-tierup">' +
             '<div class="cw-tu-box prev" style="--tc:' + prevT.color + '"><span>이전 티어</span><i>' + ico(prevT.ico) + '</i><b>' + esc(prevT.name) + '</b></div>' +
@@ -3671,7 +3830,7 @@
         '<div class="cw-gradebox grade-' + res.grade + '" style="--gc:' + g.color + ';--gc2:' + g.color2 + '">' +
           '<span class="cw-grade-k">이번 판 게임 등급</span>' +
           '<b class="cw-grade-b">' + res.grade + '</b>' +
-          '<em class="cw-grade-d">' + esc(g.desc) + '</em>' +
+          '<em class="cw-grade-d">' + esc(res.variantTierLock ? String(g.desc).replace(/\s*\(\+[123]\s*티어 EXP\)/, ' (변칙 룰 — 티어 변동 없음)') : g.desc) + '</em>' +
         '</div>' +
         tierHtml +
         (res.full
@@ -3679,8 +3838,11 @@
               '<span>' + ico('jade') + ' 은하옥 +' + fmt(res.gems) + '</span>' +
               '<span>' + ico('credit') + ' 성운 크레딧 +' + fmt(res.credits) + '</span>' +
               (res.gain > 0 ? '<span>' + ico('medal') + ' 티어 승급 보너스 +' + fmt(res.bonusGems) + ' 은하옥 · +' + fmt(res.bonusCredits) + ' 크레딧</span>' : '') +
+              (res.variantRewardMul > 1 ? '<span class="vbonus">' + ico('swirl') + ' 변칙 룰 +50% 보너스 +' + fmt(res.variantBonusGems) + ' 은하옥 · +' + fmt(res.variantBonusCredits) + ' 크레딧</span>' : '') +
             '</div>' +
-            '<p class="cw-settle-break">은하옥 = 기본 ' + fmt(res.baseGems) + ' + 등급 ' + res.grade + ' 보너스 ' + fmt(res.gradeGems) + ' + 티어 보너스 ' + fmt(res.bonusGems) + ' · 성운 크레딧 = 기본 ' + fmt(res.baseCredits) + ' + 노드 적립 ' + fmt(res.nodeCredits) + ' + 등급 보너스 ' + fmt(res.gradeCredits) + ' + 티어 보너스 ' + fmt(res.bonusCredits) + '</p>'
+            (res.variantTierLock
+              ? '<p class="cw-settle-break">🌀 변칙 룰 모드[' + esc(res.variantName) + '] — 티어 보너스 없음 (티어 변동 없음) · 은하옥 = 기본 ' + fmt(res.baseGems) + ' + 등급 ' + res.grade + ' 보너스 ' + fmt(res.gradeGems) + ' · 성운 크레딧 = 기본 ' + fmt(res.baseCredits) + ' + 노드 적립 ' + fmt(res.nodeCredits) + ' + 등급 보너스 ' + fmt(res.gradeCredits) + (res.variantRewardMul > 1 ? ' → 클리어 보상 +50% 적용' : '') + '</p>'
+              : '<p class="cw-settle-break">은하옥 = 기본 ' + fmt(res.baseGems) + ' + 등급 ' + res.grade + ' 보너스 ' + fmt(res.gradeGems) + ' + 티어 보너스 ' + fmt(res.bonusGems) + ' · 성운 크레딧 = 기본 ' + fmt(res.baseCredits) + ' + 노드 적립 ' + fmt(res.nodeCredits) + ' + 등급 보너스 ' + fmt(res.gradeCredits) + ' + 티어 보너스 ' + fmt(res.bonusCredits) + '</p>')
           : '<div class="cw-noreward">' + ico('ban') + '<div><b>보상 없음</b><span>은하옥 <b>+0</b> · 성운 크레딧 <b>+0</b> · 티어 <b>+0</b> (변동 없음)</span>' +
               '<i>' + (reason === 'fail' ? 'HP 0 도전 실패' : '중간 포기') + ' — 게임을 완전 클리어(3-7 보스 격파 · 남은 HP 1 이상)했을 때만 보상을 받습니다.' +
               (res.forfeitedCredits > 0 ? ' (보류 중이던 성운 크레딧 ' + fmt(res.forfeitedCredits) + '도 지급되지 않아요)' : '') + '</i></div></div>'
@@ -3697,10 +3859,11 @@
     }
   }
   function settleClose() {
+    var keepVariant = (run && run.variant) ? run.variant : '';   // 🌀 v203 변칙 룰 판이면 같은 룰로 한 판 더
     closeOverlay();
     mode = 'solo';
     screen = 'game';
-    run = newRun({ tutorial: false });
+    run = newRun({ tutorial: false, variant: keepVariant || undefined });
     saveRun(true);
     render();
     if (root) root.scrollTop = 0;
@@ -3880,6 +4043,7 @@
   var roomNear = null;          // [{ code, hostNick, count, dist }]
   var roomNearMsg = '';
   var roomCreatePublic = true;
+  var roomCreateVariant = false;     // 🌀 v203 — 친구 방 생성 시 모드 (false=오리지널 · true=변칙 룰)
   var roomRankSeen = false;
 
   function meInfo() {
@@ -3962,12 +4126,28 @@
     var pips = TIERS.map(function (x, i) {
       return '<i class="' + (i < t.index ? 'done' : (i === t.index ? 'cur' : '')) + '" style="--tc:' + x.color + '" title="' + esc(x.name) + '"></i>';
     }).join('');
-    var startActs;
-    if (saved) {
-      startActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyContinue">' + ico('next') + '<span><b>이어하기</b><em>' + saved.dim + '차원 ' + saved.dim + '-' + saved.idx + ' · ' + (saved.nodesCleared || 0) + '노드 통과 · HP ' + Math.max(0, Math.round(saved.hp)) + '</em></span></button>' +
+    /* 🌀 v203 — [오리지널 모드] 와 [변칙 룰 모드] 를 명확히 분리 */
+    var savedV = saved ? variantOf(saved) : null;
+    var todayV = dailyVariant();
+    var todayKey = kstDayKey();
+    var savedTxt = saved ? (saved.dim + '차원 ' + saved.dim + '-' + saved.idx + ' · ' + (saved.nodesCleared || 0) + '노드 통과 · HP ' + Math.max(0, Math.round(saved.hp))) : '';
+    var origActs;
+    if (saved && !savedV) {
+      origActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyContinue">' + ico('next') + '<span><b>이어하기</b><em>' + savedTxt + '</em></span></button>' +
         '<button type="button" class="cwh-btn" data-cw="lobbyNew">' + ico('refresh') + '<span><b>새로 시작</b><em>저장된 판을 버리고 1-1부터</em></span></button>';
+    } else if (saved && savedV) {
+      origActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyNew">' + ico('gamepad') + '<span><b>오리지널 모드 시작</b><em>저장된 변칙 룰 판을 버리고 1-1부터 · 티어 · 랭킹 반영</em></span></button>';
     } else {
-      startActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyStart">' + ico('gamepad') + '<span><b>솔로 플레이 (AI)</b><em>' + (seenTut ? '3차원 · ' + totalNodes() + '라운드 도전' : '처음 입장 — 7단계 튜토리얼과 함께 시작') + '</em></span></button>';
+      origActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyStart">' + ico('gamepad') + '<span><b>오리지널 모드 시작</b><em>' + (seenTut ? '3차원 · ' + totalNodes() + '라운드 도전 · 티어 · 랭킹 반영' : '처음 입장 — 7단계 튜토리얼과 함께 시작') + '</em></span></button>';
+    }
+    var varActs;
+    if (saved && savedV && savedV.id === todayV.id && saved.variantDay === todayKey) {
+      varActs = '<button type="button" class="cwh-btn primary var" data-cw="lobbyVariantContinue">' + ico('next') + '<span><b>변칙 룰 이어하기</b><em>' + savedTxt + '</em></span></button>' +
+        '<button type="button" class="cwh-btn" data-cw="lobbyVariantNew">' + ico('refresh') + '<span><b>새로 시작</b><em>저장된 변칙 판을 버리고 1-1부터</em></span></button>';
+    } else if (saved && savedV) {
+      varActs = '<button type="button" class="cwh-btn primary var" data-cw="lobbyVariantNew">' + ico('gamepad') + '<span><b>🌀 변칙 룰 모드 시작</b><em>저장된 변칙 판(' + esc(savedV.name) + ')을 버리고 오늘의 룰로 시작</em></span></button>';
+    } else {
+      varActs = '<button type="button" class="cwh-btn primary var" data-cw="lobbyVariantOpen">' + ico('gamepad') + '<span><b>🌀 변칙 룰 모드 시작</b><em>' + (saved ? '저장된 판 확인 후 시작 · 오늘의 룰 1종 적용' : '오늘의 변칙 룰 1종 · 티어 변동 없음 · 보상 중심') + '</em></span></button>';
     }
     return '<header class="cwh-top">' +
         '<div class="cwh-title"><span class="cwh-logo">' + ico('coin') + '</span><div><b>성운 화폐전쟁</b><i>3차원 · ' + totalNodes() + '라운드 오토배틀</i></div></div>' +
@@ -3976,10 +4156,28 @@
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-hero">' +
-          '<h2 class="cwh-q">성운 화폐전쟁을 시작하시겠습니까?</h2>' +
-          '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>최종 승리(3-7 보스 격파)</b> 시 남은 HP에 따라 <b>티어 EXP +1 ~ +3</b> 을 얻고, EXP가 차면 티어가 오릅니다.</p>' +
-          '<div class="cwh-acts">' + startActs +
-            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구 방</b><em>방 만들기 · 5km 주변 방 · 코드 입장 · 공유 기물 풀</em></span></button>' +
+          '<h2 class="cwh-q">성운 화폐전쟁 — 모드를 선택하세요</h2>' +
+          '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>[오리지널 모드]</b>는 기존 룰·티어를 100% 그대로, <b>[🌀 변칙 룰 모드]</b>는 매일 바뀌는 변칙 룰 1종으로 즐기는 <b>보상 중심</b> 모드입니다.</p>' +
+          '<div class="cwh-modes" role="group" aria-label="화폐전쟁 모드 선택">' +
+            '<article class="cwh-mode orig" data-mode="orig">' +
+              '<header class="cwh-mode-head"><span class="cwh-mode-ico">' + ico('shield') + '</span>' +
+                '<div><em>ORIGINAL</em><b>[오리지널 모드]</b></div>' +
+                '<span class="cwh-mode-tag">티어 · 랭킹 반영</span></header>' +
+              '<p class="cwh-mode-desc">기존 화폐전쟁 룰 <b>100% 그대로</b> — 3차원 ' + totalNodes() + '라운드 · 최종 승리 시 남은 HP에 따라 <b>티어 EXP +1 ~ +3</b> · 오리지널 티어 승급.</p>' +
+              '<ul class="cwh-mode-feats"><li>기존 상점 · 이자 · 유대 · 증강체 그대로</li><li>' + ico('medal') + ' HP 티어 (+1 ~ +3) · 리더보드 티어 순위 반영</li><li>' + ico('users') + ' 친구 방도 오리지널 모드로 경쟁</li></ul>' +
+              '<div class="cwh-mode-acts">' + origActs + '</div>' +
+            '</article>' +
+            '<article class="cwh-mode variant" data-mode="variant" style="--vc:' + todayV.color + '">' +
+              '<header class="cwh-mode-head"><span class="cwh-mode-ico">' + ico('swirl') + '</span>' +
+                '<div><em>DAILY VARIANT</em><b>[🌀 변칙 룰 모드]</b></div>' +
+                '<span class="cwh-mode-tag no-tier">티어 변동 없음 · 보상 중심</span></header>' +
+              '<p class="cwh-mode-desc">매일(KST) 바뀌는 <b>변칙 룰 1종</b>이 적용되는 특별 모드. 오리지널 티어 인플레이션을 막기 위해 <b>티어 · 랭킹에 반영되지 않고</b> 은하옥 · 성운 크레딧 보상 중심으로 운영됩니다.</p>' +
+              variantRuleCardHtml(todayV, false) +
+              '<div class="cwh-mode-acts">' + varActs + '</div>' +
+            '</article>' +
+          '</div>' +
+          '<div class="cwh-acts">' +
+            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구 방</b><em>방 만들기 · 5km 주변 방 · 코드 입장 · 공유 기물 풀 · 오리지널 / 변칙 룰 선택</em></span></button>' +
           '</div>' +
           '<div class="cwh-mini">' +
             '<button type="button" class="cw-btn" data-cw="lobbyTut">' + ico('graduation') + ' 튜토리얼 다시하기</button>' +
@@ -4147,9 +4345,11 @@
       var code = genRoomCode();
       G.get('/cwRooms/' + enc(code)).then(function (ex) {
         if (ex && (ex.host || ex.players)) { if (attempt++ < 5) tryOne(); else toast('방 코드를 만들지 못했어요 — 다시 시도해 주세요', 'warn'); return; }
+        var rv = roomCreateVariant ? dailyVariant() : null;   // 🌀 v203 친구 방도 오리지널 / 변칙 룰 선택
         var payload = {
           code: code, host: me.id, hostNick: me.nick, createdAt: Date.now(), status: 'waiting',
           seed: Math.floor(Math.random() * 1e9), isPublic: !!roomCreatePublic, maxPlayers: ROOM_MAX,
+          variant: rv ? rv.id : '', variantDay: rv ? kstDayKey() : '',
           loc: (roomGeo.lat != null && roomGeo.lng != null) ? { lat: roomGeo.lat, lng: roomGeo.lng } : null,
           players: {}
         };
@@ -4252,11 +4452,12 @@
     stopRoomPoll();
     mode = 'room';
     room = r; screen = 'game';
-    run = newRun({ seed: r.seed, tutorial: false });
+    run = newRun({ seed: r.seed, tutorial: false, variant: r.variant || undefined });   // 🌀 v203 방의 모드(오리지널/변칙 룰) 그대로
     roomRankSeen = false;
     syncRoomPlayer(true);
     render();
-    toast('친구 방 시작! 같은 판에서 실시간으로 겨룹니다', 'gold');
+    var rv2 = variantOf(run);
+    toast(rv2 ? ('🌀 친구 방 시작 — 변칙 룰 [' + rv2.name + '] · 티어 변동 없음 · 같은 판에서 실시간으로 겨룹니다') : '친구 방 시작! 같은 판에서 실시간으로 겨룹니다', 'gold');
     startRoomPoll();
   }
   function updateRoomLocalMy(payload) {
@@ -4382,6 +4583,20 @@
     if (mode !== 'room' || !room) return '';
     return '<div class="cw-roomstrip" id="cwRoomStrip">' + roomStripInner(roomSortedPlayers(), meInfo()) + '</div>';
   }
+  /** 🌀 v203 — 인게임 상단 변칙 룰 배지 (변칙 룰 판에서만 표시 · 오리지널 HUD 는 그대로) */
+  function variantBarHtml() {
+    var v = variantOf(run);
+    if (!v) return '';
+    var extra = '';
+    if (v.id === 'freeroll') extra = ' · 무료 리롤 ' + freeRerollsLeft(run) + '회 남음';
+    if (v.id === 'goldrush') extra = ' · 이자 상한 +' + (run.mods.interestCap || 5);
+    return '<div class="cw-varbar" style="--vc:' + v.color + '" data-variant="' + esc(v.id) + '">' +
+      '<span class="cw-varbar-tag">' + ico('swirl') + ' 변칙 룰</span>' +
+      '<b class="cw-varbar-name">' + esc(v.name) + '</b>' +
+      '<em class="cw-varbar-short">' + esc(v.short) + extra + '</em>' +
+      '<span class="cw-varbar-note">티어 변동 없음 · 보상 중심</span>' +
+    '</div>';
+  }
   function updateRoomStrip() {
     var el = document.getElementById('cwRoomStrip');
     if (!el || !room) return;
@@ -4443,8 +4658,16 @@
           '<section class="cwh-card cwr-create">' +
             '<h3>' + ico('plus') + ' 방 파기 (방 만들기)</h3>' +
             '<p class="cwh-note">6자리 방 코드가 만들어집니다. 최대 ' + ROOM_MAX + '명까지 함께 플레이합니다.</p>' +
+            '<div class="cwr-varsel" role="group" aria-label="친구 방 모드 선택">' +
+              '<span class="cwr-varsel-lb">' + ico('swirl') + ' 방 모드</span>' +
+              '<button type="button" class="cwr-vbtn' + (roomCreateVariant ? '' : ' on') + '" data-cw="roomVar" data-v="orig">' + ico('shield') + ' 오리지널 모드</button>' +
+              '<button type="button" class="cwr-vbtn var' + (roomCreateVariant ? ' on' : '') + '" data-cw="roomVar" data-v="var">' + ico('swirl') + ' 변칙 룰 모드</button>' +
+            '</div>' +
+            (roomCreateVariant
+              ? variantRuleCardHtml(dailyVariant(), false) + '<p class="cwh-note">' + ico('bulb') + '<span>변칙 룰 방은 방장이 고른 오늘의 룰로 모두가 같은 판을 플레이합니다. <b>티어 · 랭킹 변동 없음</b> — 보상 중심!</span></p>'
+              : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% 그대로 · 티어 변동 있음 (최종 승리 시 HP에 따라 +1 ~ +3).</span></p>') +
             '<label class="cwr-toggle"><input type="checkbox" id="cwRoomPublic"' + (roomCreatePublic ? ' checked' : '') + ' data-cw="roomPublicToggle" /> <span><b>공개 방</b> — 위치를 공유하면 5km 안 주변 방 목록에 보입니다</span></label>' +
-            '<button type="button" class="cwh-btn primary" data-cw="roomCreate">' + ico('plus') + '<span><b>방 만들기</b><em>6자리 코드 생성</em></span></button>' +
+            '<button type="button" class="cwh-btn primary' + (roomCreateVariant ? ' var' : '') + '" data-cw="roomCreate">' + ico('plus') + '<span><b>방 만들기</b><em>' + (roomCreateVariant ? ('변칙 룰 [' + dailyVariant().name + '] · ') : '오리지널 · ') + '6자리 코드 생성</em></span></button>' +
             geoNote +
           '</section>' +
           '<section class="cwh-card cwr-find">' +
@@ -4484,13 +4707,17 @@
       var ready = !!(mineP && mineP.ready);
       acts = '<button type="button" class="cwh-btn ' + (ready ? '' : 'primary') + '" data-cw="roomReady">' + ico(ready ? 'check' : 'tap') + '<span><b>' + (ready ? '준비 취소' : '준비 완료') + '</b><em>' + (ready ? '방장이 시작하기를 기다리는 중' : '준비를 누르면 방장이 시작할 수 있어요') + '</em></span></button>';
     }
+    var rvRule = room.variant ? (variantById(room.variant) || dailyVariant()) : null;
     return '<header class="cwh-top">' +
-        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방 대기실</b><i>방 코드 ' + esc(roomCode) + ' · ' + list.length + ' / ' + ROOM_MAX + '명</i></div></div>' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방 대기실</b><i>방 코드 ' + esc(roomCode) + ' · ' + list.length + ' / ' + ROOM_MAX + '명 · ' + (rvRule ? ('🌀 변칙 룰 · ' + esc(rvRule.name)) : '오리지널 모드') + '</i></div></div>' +
         '<button type="button" class="cw-btn exit" data-cw="roomLeave">' + '<span aria-hidden="true">✕</span> 방 나가기</button>' +
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-card cwr-wait">' +
           '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><button type="button" class="cw-btn on sm cwr-copy" data-cw="roomCopy">' + ico('clipboard') + ' 방 코드 복사</button><span>같은 코드를 입력하거나, 5km 안이면 주변 방 목록에 뜹니다' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
+          (rvRule
+            ? variantRuleCardHtml(rvRule, false) + '<p class="cwh-warn">' + ico('warn') + ' 변칙 룰 방 — <b>티어 · 랭킹 변동 없음</b> · 보상 중심 모드입니다.</p>'
+            : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% · 최종 승리 시 티어 EXP +1 ~ +3.</span></p>') +
           '<h3>' + ico('users') + ' 참가자 <em>' + list.length + ' / ' + ROOM_MAX + '</em></h3>' +
           '<ul class="cwr-players">' + rows + '</ul>' +
           '<div class="cwr-acts">' + acts + '</div>' +
@@ -4644,6 +4871,38 @@
       T(function () { if (run && run.tutorial) renderTutorial(); }, 320);
     }
   }
+  /** 🌀 v203 변칙 룰 모드 시작 — 오늘(KST)의 변칙 룰로 새 판 (티어 · 랭킹 미반영) */
+  function soloStartVariant(ruleId) {
+    var v = variantById(ruleId) || dailyVariant();
+    mode = 'solo';
+    run = newRun({ tutorial: false, variant: v.id });
+    tutStepAt = Date.now();
+    saveRun(true);
+    screen = 'game';
+    render();
+    toast('🌀 변칙 룰 모드 시작 — [' + v.name + '] ' + v.short + ' · 티어 변동 없음', 'gold');
+  }
+  /** 변칙 룰 모드 입장 전 확인 — 오늘의 룰 카드를 크게 보여줍니다 */
+  function lobbyVariantConfirm() {
+    var v = dailyVariant();
+    var saved = lobbySavedRun();
+    var savedV = saved ? variantOf(saved) : null;
+    var warn = saved
+      ? '<p class="cwh-warn">' + ico('warn') + ' 저장된 ' + (savedV ? ('변칙 룰 판(' + esc(savedV.name) + ')') : '오리지널 판') + '은 사라지고 오늘의 룰로 1-1부터 새로 시작합니다.</p>'
+      : '';
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('swirl') + ' 변칙 룰 모드 — 오늘의 룰</h3>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-var-confirm" style="--vc:' + v.color + '">' +
+        variantRuleCardHtml(v, true) +
+        '<p class="cw-ov-note">' + ico('bulb') + ' 변칙 룰 모드는 매일 KST 자정에 룰이 바뀝니다. 오늘의 룰은 <b>' + esc(v.name) + '</b>이며, 이 룰은 오늘 <b>친구 방</b>에서도 똑같이 선택할 수 있어요.</p>' +
+        '<p class="cwh-warn">' + ico('medal') + ' 변칙 룰 판은 <b>티어 · 랭킹에 반영되지 않습니다</b> (티어 변동 없음) — 은하옥 · 성운 크레딧 보상 중심 모드입니다.</p>' + warn +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-go var" data-cw="lobbyVariantGoYes">' + ico('gamepad') + ' 이 규칙으로 시작</button>' +
+          '<button type="button" class="cw-btn" data-cw="ovclose">취소</button>' +
+        '</div>' +
+      '</div>', 'confirm');
+  }
   function lobbyNewConfirm() {
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('refresh') + ' 새로 시작</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
@@ -4711,8 +4970,11 @@
     var cw = cwState();
     var t = tierState();
     var tierName = tierDef(t.index).name;
-    if (cw.run) return tierName + ' 티어 · ' + cw.run.dim + '차원 ' + cw.run.dim + '-' + cw.run.idx + ' 이어하기';
-    return tierName + ' 티어 · 3차원 ' + totalNodes() + '라운드 · 친구와 같이하기';
+    if (cw.run) {
+      var sv = variantOf(cw.run);
+      return (sv ? ('🌀 변칙 · ' + sv.name) : (tierName + ' 티어')) + ' · ' + cw.run.dim + '차원 ' + cw.run.dim + '-' + cw.run.idx + ' 이어하기';
+    }
+    return tierName + ' 티어 · 오리지널 / 🌀 변칙 룰 · 친구와 같이하기';
   }
 
   global.NebulaCurrencyWar = {
@@ -4728,6 +4990,37 @@
       run: function () { return run ? JSON.parse(JSON.stringify(run)) : null; },
       state: function () { return JSON.parse(JSON.stringify(cwState())); },
       newRun: function (opts) { if (mode !== 'room') mode = 'solo'; screen = 'game'; run = newRun(opts || {}); saveRun(); if (root) render(); return JSON.parse(JSON.stringify(run)); },
+      /* 🌀 v203 변칙 룰 모드 검증용 */
+      variants: function () { return VARIANTS.map(function (v) { return { id: v.id, name: v.name, short: v.short }; }); },
+      dailyVariant: function (ts) { var v = dailyVariant(ts == null ? undefined : ts); return v ? v.id : ''; },
+      dailyVariantAt: function (y, m, d) { var v = dailyVariant(Date.UTC(y, m - 1, d, 12, 0, 0) - KST_MS); return v ? v.id : ''; },
+      startVariant: function (id) { if (mode !== 'room') mode = 'solo'; screen = 'game'; run = newRun({ tutorial: false, variant: id || dailyVariant().id }); saveRun(true); if (root) render(); return JSON.parse(JSON.stringify(run)); },
+      variantInfo: function () {
+        var v = variantOf(run);
+        var rates = run ? tierRates(run) : null, total = 0, k;
+        if (rates) for (k in rates) total += rates[k];
+        return {
+          active: !!v, id: v ? v.id : '', name: v ? v.name : '', short: v ? v.short : '',
+          freeRerolls: freeRerollsLeft(run), rerollCost: run ? rerollCostOf(run) : 0,
+          interestCap: run ? (run.mods.interestCap || 5) : 5,
+          rates: rates ? [1, 2, 3, 4, 5].map(function (c) { return Math.round((rates[c] || 0) / total * 1000) / 10; }) : null
+        };
+      },
+      oddsAt: function (lv, variant) {
+        var r = (variant === 'highcost') ? highcostRates(lv) : (SHOP_ODDS[clamp(lv, 1, LEVEL_MAX)] || SHOP_ODDS[1]);
+        var total = 0, k; for (k in r) total += r[k];
+        return [1, 2, 3, 4, 5].map(function (c) { return Math.round((r[c] || 0) / total * 1000) / 10; });
+      },
+      synTiers: function (id, r) {
+        var syn = synById(id) || DEST_SYN.filter(function (d) { return d.id === id; })[0];
+        if (!syn) return null;
+        return synTiersFor(r || run, syn);
+      },
+      roundXp: function () { if (!run) return null; var lv0 = run.level, xp0 = run.xp; levelUpOnBattle(); return { lv0: lv0, xp0: xp0, lv: run.level, xp: run.xp, lastLog: (run.log[0] || {}).text }; },
+      synergy: function () { if (!run) return null; return synergyOf(run).list.filter(function (x) { return x.count > 0; }).map(function (x) { return { id: x.syn.id, count: x.count, lv: x.lv, next: x.next, tiers: synTiersFor(run, x.syn) }; }); },
+      interest: function () { return run ? interestOf(run) : 0; },
+      advanceRound: function () { if (!run) return null; finishNode([]); return JSON.parse(JSON.stringify(run)); },
+      freeRerollReset: function () { if (!run) return 0; refreshShop(); run.freeRollUsed = 0; saveRun(); if (root) render(); return 1; },
       openGame: function () { if (mode !== 'room') mode = 'solo'; screen = 'game'; if (root) render(); return screen; },
       openLobby: function () { screen = 'lobby'; if (root) render(); return screen; },
       openRoomMenu: function () { screen = 'room'; if (root) render(); return screen; },

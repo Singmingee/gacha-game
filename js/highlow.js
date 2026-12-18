@@ -222,6 +222,8 @@
     /* ⚡ 도전 시작 즉시 판돈 차감 + 서버 저장 (새로고침 리세마라 차단) */
     st.gems = gemsOf(st) - bet;
     h.plays = (h.plays || 0) + 1;
+    /* 🎯 v203 오늘의 현상금 — 하이로우 도전 · 은하옥 사용 */
+    try { if (global.NebulaBounty) { global.NebulaBounty.bump('highlow', 1); global.NebulaBounty.bump('spend', bet); } } catch (e) {}
     h.bet = bet;
     h.last = null;
     h.active = {
@@ -380,6 +382,8 @@
     renderStatus();
     var label = type === 'cash' ? '정산' : (type === 'jackpot' ? '1,600 잭팟' : '7연승 잭팟');
     logActivity('highlow', '🎲 성운 하이로우 ' + label + ' · +' + amount + ' 은하옥 (' + (streak || 0) + '연승)', { amount: amount, streak: streak || 0, type: type });
+    /* 🎯 v203 오늘의 현상금 — 하이로우 정산 승리 */
+    try { if (global.NebulaBounty) global.NebulaBounty.bump('highlowWin', 1); } catch (e) {}
     /* 📢 v202 실시간 전광판 — 5연승 이상 챙기기 또는 1,600 은하옥 잭팟 */
     try { if (global.GachaTicker) global.GachaTicker.announceHighLow({ amount: amount, streak: streak || 0, type: type }); } catch (e) {}
   }

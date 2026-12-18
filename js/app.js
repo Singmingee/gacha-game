@@ -3797,6 +3797,7 @@
         if (!ok) return;
         var ex = E.exchange(state, shortfall, isStd ? 'standard' : 'pickup');
         if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
+        if (window.NebulaBounty) { try { window.NebulaBounty.bump('spend', ex.spent || gemNeed); } catch (e) {} }   // 🎯 v203 현상금 — 은하옥 사용
         saveState();
         renderStatus();
         toast('은하옥 ' + fmt(gemNeed) + ' → ' + ticketName + ' ' + shortfall + '장 교환 후 뽑기를 시작합니다!', 'gold');
@@ -3870,6 +3871,7 @@
     bpBump('pull10', n);    // 🎖️ 배틀패스 — 일일 '카드 10회 뽑기'
     bpBump('wpull', n);     // 🎖️ 배틀패스 — 주간 '뽑기 30회'
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', n); } catch (e) {}   // 🎄 크리스마스 이벤트 — 도약(뽑기)
+    try { if (window.NebulaBounty) window.NebulaBounty.bump('pull', n); } catch (e) {}   // 🎯 v203 오늘의 현상금 — 뽑기
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
     stopHomeBgmNow(0.08);                   // ⚔️ 홈 BGM 즉시 정지 — 뽑기 BGM·소환음만 들리게
@@ -9583,6 +9585,7 @@
     if (curBal < total) { toast(curName + '이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(curBal) + ')' + (isCredit ? ' — 카드 배틀·스토리·출석·분해로 모을 수 있어요.' : ''), 'warn'); return; }
     if (isCredit) state.credits = Math.max(0, (state.credits || 0) - total);
     else state.embers = Math.max(0, (state.embers || 0) - total);
+    if (isCredit && window.NebulaBounty) { try { window.NebulaBounty.bump('spend', total); } catch (e) {} }   // 🎯 v203 오늘의 현상금 — 크레딧 사용
     if (isDeal || def.dailyLimit) {
       var ds = dealState();
       ds.bought[key] = dealBought(key) + n;
@@ -9829,6 +9832,7 @@
         var kind = exKind;
         var r = E.exchange(state, n, kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supporter' : (kind === 'special' ? 'special' : 'pickup')));
         if (r.error) { msg.textContent = '은하옥이 부족합니다. (티켓 1장 = 은하옥 ' + fmt(per) + ')'; return; }
+        if (window.NebulaBounty) { try { window.NebulaBounty.bump('spend', r.spent || n * per); } catch (e) {} }   // 🎯 v203 현상금 — 은하옥 사용
         saveState();
         renderStatus();
         var kindKey = kind === 'standard' ? 'standard' : (kind === 'supporter' ? 'supp_ticket' : (kind === 'special' ? 'spec_ticket' : 'pickup'));
@@ -11095,6 +11099,7 @@
     bpBump('play', 1);                       // 🎖️ 배틀패스 — 일일 '미니게임·카드배틀 1회'
     if (info.win) bpBump('wwin', 1);          // 🎖️ 배틀패스 — 주간 '돈 벌기 5회 승리'
     if (info.win && window.NebulaXmas) { try { window.NebulaXmas.bump('clear', 1); } catch (e) {} }   // 🎄 크리스마스 이벤트 — 배틀·모험 클리어
+    if (info.win && window.NebulaBounty) { try { window.NebulaBounty.bump('battle', 1); } catch (e) {} }   // 🎯 v203 오늘의 현상금 — 카드 배틀·모험 승리
     return st;
   }
 
@@ -12732,6 +12737,7 @@
         if (!ok) return;
         var ex = E.exchange(state, shortfall, 'supporter');
         if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
+        if (window.NebulaBounty) { try { window.NebulaBounty.bump('spend', ex.spent || gemNeed); } catch (e) {} }   // 🎯 v203 현상금 — 은하옥 사용
         saveState();
         renderStatus();
       } else {
@@ -12768,6 +12774,7 @@
     renderStatus();
     renderSupporterStage();
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
+    try { if (window.NebulaBounty) window.NebulaBounty.bump('pull', count); } catch (e) {}   // 🎯 v203 오늘의 현상금 — 뽑기
     logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + gl(res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade),
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
     /* 📢 v202 실시간 전광판 — ASTRA 장비 획득 */
@@ -13442,6 +13449,18 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🌀 화폐전쟁 변칙 룰 모드 · 🎯 매일 현상금 3종 · 💬 미니 채팅 라운지",
+      items: [
+        { title: "🌀 화폐전쟁 변칙 룰 모드 — 오리지널과 완전 분리", text: "화폐전쟁 전용 홈에서 [오리지널 모드]와 [🌀 변칙 룰 모드]를 나눠 고를 수 있습니다. 오리지널 모드는 기존 룰·티어 시스템을 100% 그대로 유지하고, 변칙 룰 모드는 매일 KST 자정에 바뀌는 룰 1종이 적용됩니다. 입장 전 오늘의 룰 카드로 효과를 크게 확인하고 시작해요." },
+        { title: "🌀 변칙 룰 6종 — 황금 러시부터 하이리스크 보스까지", text: "① 황금 러시(시작 골드 20G · 이자 상한 +7G) ② 고코스트 축제(상점 4·5코 확률 2배 · 최소 4코 10% · 5코 5%) ③ 무한 리롤의 밤(라운드당 첫 2회 리롤 무료) ④ 초고속 성장(매 라운드 추가 EXP +2) ⑤ 성흔 공명(유대 발동 인원 -1명 · 최소 2명) ⑥ 하이리스크 보스(적 HP·공격 +20% · 클리어 보상 +50%)." },
+        { title: "🏅 변칙 룰 모드는 티어·랭킹에 반영되지 않습니다", text: "오리지널 티어 인플레이션을 막기 위해 변칙 룰 판은 티어 변동 없음(+0)으로 처리되고 리더보드·전광판에도 영향을 주지 않습니다. 대신 은하옥과 성운 크레딧 보상 중심으로 운영되며, 친구 방에서도 방장이 오리지널/변칙 룰을 골라 같은 판을 즐길 수 있어요." },
+        { title: "🎯 매일 랜덤 현상금 미션 3종 — 유저마다 다르게", text: "매일 KST 자정마다 유저별로 랜덤 3종이 새로 배정되는 일일 현상금이 추가됐습니다. 카드 배틀·모험 승리, 약점 격파, 뽑기, 화폐전쟁 라운드 통과·플레이, 하이로우 도전·승리, 크레딧·은하옥 사용 같은 실제 플레이와 자동으로 연동되며, 홈의 [🎯 오늘의 현상금 (0/3)] 카드에서 진행도와 [보상 받기], 3개 올클리어 보너스까지 받을 수 있습니다." },
+        { title: "💬 미니 채팅 · 이모티콘 라운지", text: "홈의 [💬 미니 채팅 라운지] 카드를 누르면 접속 중인 친구들과 한 줄 톡을 나눌 수 있는 패널이 열립니다. 별빛·도박·가챠·전투·승리·패배·연승·떴다 8종 이모티콘을 넣어 보내고, 닉네임과 장착 칭호가 함께 표시돼요. 최근 40건만 보관되고 오래된 메시지는 자동 정리되며 2초 쿨다운·80자 제한으로 도배를 막습니다." },
+        { title: "📱 홈은 깔끔하게, 화면 크기별 최적화", text: "현상금과 미니 채팅은 홈 로비에 카드 형태로만 추가되어 기본 레이아웃을 가리지 않으며, 휴대폰(390×844)과 아이패드(1024×768)에서도 카드·모달·입력창이 잘리거나 겹치지 않도록 정리했습니다." },
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "📢 실시간 전광판 공지 & 🏆 화폐전쟁·하이로우 랭킹보드",
       items: [
         { title: "📢 실시간 전광판 — 대박 소식이 모두의 화면 상단에", text: "ASTRA 카드 획득, 성운 하이로우 5연승 이상·1,600 은하옥 잭팟, 성운 화폐전쟁 SSS 우승·티어 승급 같은 대박 소식이 접속 중인 모든 유저의 화면 상단에 반투명 골드·프리즘 전광판으로 슬라이드 인됩니다. 몇 초 뒤 저절로 사라지고, 10연차에서 ASTRA가 여러 장 떠도 한 번의 뽑기당 대표 1건으로 묶어 도배되지 않으며, 접속 직후 지난 공지가 한꺼번에 쏟아지지 않습니다." },
@@ -16169,6 +16188,8 @@
     updateDealWidget();
     renderPresenceBadge();
     try { if (window.NebulaXmas) window.NebulaXmas.refresh(); } catch (e) {}
+    try { if (window.NebulaBounty) window.NebulaBounty.refresh(); } catch (e) {}
+    try { if (window.NebulaChat) window.NebulaChat.refresh(); } catch (e) {}
     scheduleHomeGridLayout();
   }
 
@@ -17630,7 +17651,7 @@
   /** ③ 성운 화폐전쟁 — SSS 우승 또는 티어 승급 */
   function announceCurrencyWar(info) {
     info = info || {};
-    if (info.tutorial) return Promise.resolve(null);
+    if (info.tutorial || info.variant) return Promise.resolve(null);   // 🌀 v203 변칙 룰 판은 티어 미반영 — 전광판 제외
     var gain = Math.max(0, Math.floor(Number(info.gain) || 0));
     var sss = !!info.full && String(info.grade || '') === 'SSS';
     var promote = gain > 0;
@@ -19581,6 +19602,8 @@
     if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
     if (window.NebulaNewContent && window.NebulaNewContent.onUserReady) window.NebulaNewContent.onUserReady();
     if (window.NebulaXmas && window.NebulaXmas.onUserReady) window.NebulaXmas.onUserReady();   // 🎄 크리스마스 이벤트
+    if (window.NebulaBounty && window.NebulaBounty.onUserReady) window.NebulaBounty.onUserReady();   // 🎯 v203 오늘의 현상금
+    if (window.NebulaChat && window.NebulaChat.onUserReady) window.NebulaChat.onUserReady();   // 💬 v203 미니 채팅 라운지
     if (window.NebulaNewContent && window.NebulaNewContent.loadFlags) {
       window.NebulaNewContent.loadFlags(true).then(function () {
         if (currentModal && ['adventure', 'friends', 'profile', 'profileEdit', 'admin'].indexOf(currentModal.id) >= 0) refreshModal();
@@ -20252,6 +20275,7 @@
         if (!ok) return;
         var ex = E.exchange(state, shortfall, 'special');
         if (ex.error) { toast('은하옥이 부족합니다.', 'warn'); return; }
+        if (window.NebulaBounty) { try { window.NebulaBounty.bump('spend', ex.spent || gemNeed); } catch (e) {} }   // 🎯 v203 현상금 — 은하옥 사용
         saveState();
         renderStatus();
       } else {
@@ -20290,6 +20314,7 @@
     renderStatus();
     renderBanner();
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
+    try { if (window.NebulaBounty) window.NebulaBounty.bump('pull', count); } catch (e) {}   // 🎯 v203 오늘의 현상금 — 뽑기
     var bestR = res.results.reduce(function (a, b) { return (b.stars > a.stars) ? b : a; }, res.results[0]);
     logActivity('pull', (kind === 'partner' ? '🌟 Special Equipment ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + gl(bestR.grade) + ' ' + bestR.name,
       {

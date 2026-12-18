@@ -3703,3 +3703,109 @@ html.cw-open .toasts, body.cw-open .toasts { z-index: 3700 !important; }
   .cw .cw-rcol-item > i { width: 22px; height: 22px; }
   .cw .cw-rcol-item > i .ni { width: 14px; height: 14px; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ *  🌀 v203 — 화폐전쟁 [오리지널 모드] / [변칙 룰 모드] 분리 · 변칙 룰 UI
+ * ==================================================================== */
+.cwh-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; margin-top: 6px; text-align: left; }
+.cwh-mode {
+  display: flex; flex-direction: column; gap: 9px; min-width: 0; box-sizing: border-box;
+  padding: 14px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(18, 26, 50, .96), rgba(8, 12, 26, .97));
+  border: 1.5px solid rgba(150, 175, 235, .32);
+}
+.cwh-mode.orig { border-color: rgba(255, 209, 102, .45); background: linear-gradient(170deg, rgba(44, 34, 18, .9), rgba(10, 14, 30, .97)); }
+.cwh-mode.variant { border-color: color-mix(in srgb, var(--vc, #b9a8ff) 62%, transparent); background: linear-gradient(170deg, rgba(34, 24, 58, .94), rgba(8, 12, 26, .97)); box-shadow: 0 14px 38px -26px rgba(180, 140, 255, .6); }
+.cwh-mode-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cwh-mode-ico { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .16); color: #ffe58a; }
+.cwh-mode.variant .cwh-mode-ico { color: var(--vc, #cfc2ff); border-color: color-mix(in srgb, var(--vc, #b9a8ff) 55%, transparent); background: color-mix(in srgb, var(--vc, #b9a8ff) 18%, transparent); }
+.cwh-mode-ico .ni { width: 22px; height: 22px; }
+.cwh-mode-head > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cwh-mode-head em { font-style: normal; font-size: 10px; letter-spacing: .14em; color: #9fb0d8; font-weight: 800; }
+.cwh-mode-head b { font-size: 17px; font-weight: 900; color: #fff; }
+.cwh-mode-tag { margin-left: auto; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255, 209, 102, .16); color: #ffe58a; border: 1px solid rgba(255, 209, 102, .35); white-space: nowrap; }
+.cwh-mode-tag.no-tier { background: rgba(185, 168, 255, .16); color: #d9ccff; border-color: rgba(185, 168, 255, .42); }
+.cwh-mode-desc { margin: 0; font-size: 12.5px; line-height: 1.55; color: #d2dcf2; }
+.cwh-mode-desc b { color: #ffe58a; }
+.cwh-mode.variant .cwh-mode-desc b { color: #e3d8ff; }
+.cwh-mode-feats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cwh-mode-feats li { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; color: #c3cfe9; line-height: 1.45; }
+.cwh-mode-feats li .ni { width: 14px; height: 14px; flex: none; margin-top: 2px; color: #ffd166; }
+.cwh-mode-acts { display: flex; flex-direction: column; gap: 7px; margin-top: auto; }
+.cwh-mode-acts .cwh-btn { width: 100%; box-sizing: border-box; }
+.cwh-btn.primary.var { border-color: #d7b8ff; background: linear-gradient(160deg, rgba(196, 150, 255, .98), rgba(118, 70, 226, .98)); color: #1c1038; box-shadow: 0 8px 24px rgba(150, 100, 255, .32); }
+.cwh-btn.primary.var b, .cwh-btn.primary.var em, .cwh-btn.primary.var .ni { color: #1c1038; }
+
+/* 오늘의 변칙 룰 카드 (입장 전 크게 / 대기실 / 친구 방 생성 공용) */
+.cwh-rulecard {
+  display: flex; align-items: flex-start; gap: 11px; text-align: left; box-sizing: border-box; width: 100%;
+  padding: 12px; border-radius: 14px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--vc, #b9a8ff) 22%, transparent), rgba(8, 12, 26, .92) 70%);
+  border: 1.5px solid color-mix(in srgb, var(--vc, #b9a8ff) 55%, transparent);
+}
+.cwh-rulecard.big { padding: 18px; gap: 16px; border-radius: 18px; }
+.cwh-rule-ico { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--vc, #b9a8ff) 22%, transparent); border: 1px solid color-mix(in srgb, var(--vc, #b9a8ff) 55%, transparent); color: var(--vc, #d9ccff); }
+.cwh-rulecard.big .cwh-rule-ico { width: 62px; height: 62px; border-radius: 18px; }
+.cwh-rule-ico .ni { width: 24px; height: 24px; }
+.cwh-rulecard.big .cwh-rule-ico .ni { width: 32px; height: 32px; }
+.cwh-rule-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cwh-rule-tx em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #b9c6e6; }
+.cwh-rule-tx em .ni { width: 12px; height: 12px; }
+.cwh-rule-tx b { font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 0 18px color-mix(in srgb, var(--vc, #b9a8ff) 55%, transparent); }
+.cwh-rulecard.big .cwh-rule-tx b { font-size: 25px; }
+.cwh-rule-short { margin: 2px 0 0; font-size: 13px; font-weight: 800; color: var(--vc, #e3d8ff); line-height: 1.45; }
+.cwh-rulecard.big .cwh-rule-short { font-size: 15px; }
+.cwh-rule-desc { margin: 4px 0 0; font-size: 12px; line-height: 1.55; color: #cbd5e8; }
+.cwh-rulecard.big .cwh-rule-desc { font-size: 13px; }
+.cwh-rule-desc b { color: #fff; }
+.cw-var-confirm { display: flex; flex-direction: column; gap: 9px; }
+.cw-var-confirm .cwh-warn { margin: 0; }
+
+/* 친구 방 생성 — 모드 선택 */
+.cwr-varsel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.cwr-varsel-lb { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: #cfd9ee; }
+.cwr-varsel-lb .ni { width: 14px; height: 14px; color: #c9b6ff; }
+.cwr-vbtn { display: inline-flex; align-items: center; gap: 5px; padding: 7px 11px; border-radius: 999px; border: 1.5px solid rgba(150, 175, 235, .34); background: rgba(10, 16, 34, .85); color: #cfd9ee; font-size: 12px; font-weight: 800; cursor: pointer; }
+.cwr-vbtn .ni { width: 14px; height: 14px; }
+.cwr-vbtn.on { border-color: #ffd166; background: rgba(255, 209, 102, .16); color: #ffe58a; }
+.cwr-vbtn.var.on { border-color: #c9a2ff; background: rgba(160, 110, 255, .2); color: #e3d8ff; }
+.cwr-create .cwh-rulecard { margin-bottom: 8px; }
+
+/* 인게임 상단 변칙 룰 배지 */
+.cw-varbar {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 5px 10px; border-radius: 11px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vc, #b9a8ff) 24%, rgba(10, 14, 30, .92)), rgba(10, 14, 30, .92));
+  border: 1px solid color-mix(in srgb, var(--vc, #b9a8ff) 55%, transparent);
+  font-size: 12px; color: #e6ecff;
+}
+.cw-varbar-tag { display: inline-flex; align-items: center; gap: 4px; font-weight: 900; color: var(--vc, #e3d8ff); white-space: nowrap; }
+.cw-varbar-tag .ni { width: 14px; height: 14px; }
+.cw-varbar-name { font-size: 13px; color: #fff; }
+.cw-varbar-short { font-style: normal; color: #cdd8ee; }
+.cw-varbar-note { margin-left: auto; font-size: 11px; font-weight: 800; color: #c9b6ff; white-space: nowrap; }
+
+/* 결산 — 변칙 룰 모드 티어 안내 */
+.cw-var-settle { display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; padding: 11px 13px; border-radius: 13px; text-align: left; background: color-mix(in srgb, var(--vc, #b9a8ff) 12%, rgba(8, 12, 24, .92)); border: 1.5px solid color-mix(in srgb, var(--vc, #b9a8ff) 48%, transparent); }
+.cw-var-settle-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--vc, #b9a8ff) 22%, transparent); color: var(--vc, #e3d8ff); }
+.cw-var-settle-ic .ni { width: 18px; height: 18px; }
+.cw-var-settle > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cw-var-settle b { font-size: 14px; color: #fff; }
+.cw-var-settle span { font-size: 12px; line-height: 1.5; color: #cdd8ee; }
+.cw-var-settle span b { font-size: 12px; color: #ffe58a; }
+.cw-br-chips.big .vbonus { border-color: rgba(185, 168, 255, .6); color: #e3d8ff; }
+.cw-go.var { border-color: #d7b8ff; background: linear-gradient(160deg, #c49cff, #7a4ee6); color: #1c1038; }
+.cw-btn.re.free { border-color: rgba(110, 242, 164, .65); color: #b6ffd6; }
+
+@media (max-width: 900px) {
+  .cwh-modes { grid-template-columns: minmax(0, 1fr); }
+  .cwh-mode-head b { font-size: 15.5px; }
+  .cwh-rulecard.big .cwh-rule-tx b { font-size: 21px; }
+  .cw-varbar { font-size: 11px; padding: 4px 8px; }
+  .cw-varbar-note { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cwh-mode, .cw-varbar, .cw-var-settle { animation: none !important; }
+}
+.cw-tiermine.var b { font-size: 12px; }
+.cw-tiermine.var { cursor: pointer; }

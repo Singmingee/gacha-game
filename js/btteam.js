@@ -630,6 +630,7 @@
     flash(true); quake();
     if (S && S.tutorial) { S.tutorial.frozen = true; S.tutorial.broke = true; S.busy = true; }
     else if (window.NebulaXmas) { try { window.NebulaXmas.bump('weak', 1); } catch (e) {} }   // 🎄 크리스마스 이벤트 — 약점 격파
+    if (!(S && S.tutorial) && window.NebulaBounty) { try { window.NebulaBounty.bump('weak', 1); } catch (e) {} }   // 🎯 v203 오늘의 현상금 — 약점 격파
     tutEmit('break', { dmg: res.dmg });
     try {
       if (window.Sound && window.Sound.battle) { if (window.Sound.battle.counter) window.Sound.battle.counter(); else if (window.Sound.battle.special) window.Sound.battle.special(); }
