@@ -17672,14 +17672,19 @@
     host.hidden = false;
     host.classList.remove('is-duo');
     host.classList.add('is-emblem');
+    /* v194 — 카드 박스 없이 성운 위에 떠 있는 투명 아스트롤라베 엠블럼 + 얇은 한 줄 칩
+       (상단 키커와 중복되는 YANGIL STARLIGHT ARCHIVE 문구는 넣지 않습니다) */
     host.innerHTML =
-      '<div class="ts-emblem" aria-label="성운 아카이브">' +
-        '<span class="ts-em-ring" aria-hidden="true"></span>' +
-        '<span class="ts-em-ring b" aria-hidden="true"></span>' +
-        '<span class="ts-em-core" aria-hidden="true">' + ico('warp') + '</span>' +
-        '<b>YANGIL STARLIGHT ARCHIVE</b>' +
-        '<em>성운 아레나 · 도약 · 모험</em>' +
-        '<i>✦ 별빛이 이끄는 곳으로 ✦</i>' +
+      '<div class="ts-emblem" aria-label="성운 아스트롤라베">' +
+        '<span class="ts-em-orb" aria-hidden="true">' +
+          '<span class="ts-em-ticks"></span>' +
+          '<span class="ts-em-ring a"></span>' +
+          '<span class="ts-em-ring b"></span>' +
+          '<span class="ts-em-spin a"><i></i></span>' +
+          '<span class="ts-em-spin b"><i></i></span>' +
+          '<span class="ts-em-core">' + ico('warp') + '</span>' +
+        '</span>' +
+        '<span class="ts-em-chip">성운 아레나 · 도약 · 모험</span>' +
       '</div>';
   }
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */

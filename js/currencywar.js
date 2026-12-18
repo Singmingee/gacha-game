@@ -139,10 +139,18 @@
    *  데이터 — 카드 · 등급 · 속성 · 포지션
    * ==================================================================== */
   var COST_OF = { 'E': 1, 'D': 1, 'C': 2, 'B': 2, 'A': 3, 'S': 4, 'SS': 4, 'SSS': 5, 'SSS+': 5 };
-  var COST_TIER_RATE = {
-    low: { 1: 46, 2: 28, 3: 16, 4: 8, 5: 2 },      // Lv.1~4
-    mid: { 1: 34, 2: 28, 3: 22, 4: 12, 5: 4 },     // Lv.5~6
-    high: { 1: 24, 2: 25, 3: 25, 4: 17, 5: 9 }     // Lv.7+
+  /* 🎲 v194 — 레벨별 상점 코스트 확률 (합 100) — 고코스트를 늦춰 레벨업 가치를 살립니다 */
+  var SHOP_ODDS = {
+    1:  { 1: 100, 2: 0,  3: 0,  4: 0,  5: 0 },
+    2:  { 1: 100, 2: 0,  3: 0,  4: 0,  5: 0 },
+    3:  { 1: 75,  2: 25, 3: 0,  4: 0,  5: 0 },
+    4:  { 1: 55,  2: 30, 3: 15, 4: 0,  5: 0 },
+    5:  { 1: 45,  2: 33, 3: 20, 4: 2,  5: 0 },
+    6:  { 1: 30,  2: 40, 3: 25, 4: 5,  5: 0 },
+    7:  { 1: 19,  2: 30, 3: 40, 4: 10, 5: 1 },
+    8:  { 1: 18,  2: 27, 3: 32, 4: 20, 5: 3 },
+    9:  { 1: 15,  2: 18, 3: 25, 4: 30, 5: 12 },
+    10: { 1: 5,   2: 10, 3: 20, 4: 40, 5: 25 }
   };
   var STAR_MUL = { 1: 1, 2: 1.85, 3: 3.25 };
   var STAR_NAME = { 1: '★1', 2: '★2', 3: '★3' };
@@ -175,15 +183,24 @@
   };
   /** 게임 등급 — 최종 승리 SSS/SS/S (남은 HP), 패배·포기 A/B/C (도달 스테이지) */
   var GRADES = {
-    'SSS': { rank: 6, color: '#ffe58a', color2: '#ff9ad5', desc: '최종 승리 · 남은 HP 80 이상 (+3 티어 구간)' },
-    'SS':  { rank: 5, color: '#cdd9ff', color2: '#8fb4ff', desc: '최종 승리 · 남은 HP 40~79 (+2 티어 구간)' },
-    'S':   { rank: 4, color: '#9ff0e2', color2: '#5fd6c6', desc: '최종 승리 · 남은 HP 1~39 (+1 티어 구간)' },
+    'SSS': { rank: 6, color: '#ffe58a', color2: '#ff9ad5', desc: '최종 승리 · 남은 HP 80 이상 (+3 티어 EXP)' },
+    'SS':  { rank: 5, color: '#cdd9ff', color2: '#8fb4ff', desc: '최종 승리 · 남은 HP 40~79 (+2 티어 EXP)' },
+    'S':   { rank: 4, color: '#9ff0e2', color2: '#5fd6c6', desc: '최종 승리 · 남은 HP 1~39 (+1 티어 EXP)' },
     'A':   { rank: 3, color: '#8fe6a8', color2: '#4fc47a', desc: '3스테이지(3-1 이후) 도달 후 패배/포기' },
     'B':   { rank: 2, color: '#8fc7ff', color2: '#4f92e6', desc: '2스테이지(2-1 이후) 도달 후 패배/포기' },
     'C':   { rank: 1, color: '#c3cfe6', color2: '#8a98b8', desc: '1스테이지에서 패배/포기' }
   };
   var GRADE_ORDER = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
-  /** 남은 파티 HP → 상승 티어 수 (최종 승리 시에만) */
+  /* 🏅 v194 — 티어 승급에 필요한 티어 EXP (티어가 오를수록 점점 많아짐)
+     아이언→브론즈 3 · 브론즈→실버 5 · 실버→골드 8 · 골드→플래티넘 12 · 플래티넘→에메랄드 17
+     에메랄드→다이아 23 · 다이아→마스터 30 · 마스터→그랜드마스터 40 · GM→챌린저 55 */
+  var TIER_EXP_NEED = [3, 5, 8, 12, 17, 23, 30, 40, 55];
+  function tierNeed(idx) {
+    idx = clamp(Math.floor(Number(idx) || 0), 0, TIERS.length - 1);
+    if (idx >= TIERS.length - 1) return 0;
+    return TIER_EXP_NEED[idx] || 0;
+  }
+  /** 남은 파티 HP → 이번 판에 얻는 티어 EXP (1~3, 최종 승리 시에만) */
   function tierGainOfHp(hp) {
     hp = Math.round(Number(hp) || 0);
     if (hp >= 80) return 3;
@@ -520,6 +537,14 @@
       if (s) s.cwTier = t;
     }
     t.index = clamp(Math.floor(Number(t.index) || 0), 0, TIERS.length - 1);
+    t.exp = Math.max(0, Math.floor(Number(t.exp) || 0));
+    /* 저장된 티어 EXP 가 기준을 넘으면 자동 승급시켜 정규화 */
+    var g = 0;
+    while (t.index < TIERS.length - 1 && t.exp >= tierNeed(t.index) && g++ < 20) {
+      t.exp -= tierNeed(t.index);
+      t.index += 1;
+    }
+    if (t.index >= TIERS.length - 1) t.exp = 0;
     t.bestHp = Math.max(0, Math.floor(Number(t.bestHp) || 0));
     t.bestProg = Math.max(0, Math.floor(Number(t.bestProg) || 0));
     t.wins = Math.max(0, Math.floor(Number(t.wins) || 0));
@@ -534,7 +559,7 @@
     var t = tierState();
     try {
       global.GachaFB.patch('/users/' + encodeURIComponent(b.me().id) + '/cwTier', {
-        index: t.index, bestHp: t.bestHp, bestStage: t.bestStage, wins: t.wins, updatedAt: Date.now()
+        index: t.index, exp: t.exp, bestHp: t.bestHp, bestStage: t.bestStage, wins: t.wins, updatedAt: Date.now()
       }).catch(function () {});
     } catch (e) {}
   }
@@ -620,9 +645,8 @@
     return allCards().filter(function (c) { return !c.hidden && costOf(c) === cost; });
   }
   function tierRates(r) {
-    if (r.level <= 4) return COST_TIER_RATE.low;
-    if (r.level <= 6) return COST_TIER_RATE.mid;
-    return COST_TIER_RATE.high;
+    var lv = clamp(r && r.level ? Math.floor(r.level) : 1, 1, LEVEL_MAX);
+    return SHOP_ODDS[lv] || SHOP_ODDS[1];
   }
   function rollCost(r, rng) {
     var rates = tierRates(r);
@@ -723,7 +747,12 @@
     var cap = r.mods.interestCap || 5;
     return clamp(Math.floor(r.gold / 10), 0, cap);
   }
-  function xpNeed(level) { return 4 + (level - 1) * 2; }
+  /* 📈 v194 — 레벨별 필요 EXP: Lv.1→2 4 · 2→3 6 · 3→4 12 · 4→5 20 · 이후 갈수록 가파르게 */
+  var EXP_NEED = { 1: 4, 2: 6, 3: 12, 4: 20, 5: 32, 6: 44, 7: 60, 8: 76, 9: 96 };
+  function xpNeed(level) {
+    if (EXP_NEED[level] != null) return EXP_NEED[level];
+    return level >= LEVEL_MAX ? 0 : 96 + (level - 9) * 20;
+  }
   function buyXp(r) {
     if (r.level >= LEVEL_MAX) { toast('이미 최대 레벨(Lv.' + LEVEL_MAX + ')이에요', 'warn'); return false; }
     if (r.gold < XP_COST) { toast('금화가 부족해요 (필요 ' + XP_COST + ')', 'warn'); return false; }
@@ -1114,12 +1143,24 @@
     var gmeta = GRADES[grade];
     var gb = GRADE_BONUS[grade] || { gems: 0, credits: 0 };
     var pending = Math.max(0, Math.floor(Number(r.creditsEarned) || 0));   // 노드에서 모은 보류 크레딧
-    var wantGain = full ? tierGainOfHp(hp) : 0;
+    var wantGain = full ? tierGainOfHp(hp) : 0;            /* HP에 따라 얻는 티어 EXP (+1/+2/+3) */
     var t = tierState();
     var prevIdx = t.index;
-    var nextIdx = clamp(prevIdx + wantGain, 0, TIERS.length - 1);
-    var gain = nextIdx - prevIdx;
-    var atMax = prevIdx >= TIERS.length - 1;
+    var prevExp = t.exp || 0;
+    var expGain = (full && prevIdx < TIERS.length - 1) ? wantGain : 0;
+    var nextIdx = prevIdx, nextExp = prevExp;
+    if (expGain > 0) {
+      nextExp += expGain;
+      while (nextIdx < TIERS.length - 1) {
+        var needNow = tierNeed(nextIdx);
+        if (nextExp < needNow) break;
+        nextExp -= needNow;
+        nextIdx += 1;
+      }
+      if (nextIdx >= TIERS.length - 1) nextExp = 0;
+    }
+    var gain = nextIdx - prevIdx;                          /* 이번 판에 실제로 오른 티어 수 */
+    var atMax = nextIdx >= TIERS.length - 1;
     var baseGems = full ? (30 + cleared * 4 + dims * 50) : 0;
     var baseCredits = full ? (250 + cleared * 30 + dims * 250) : 0;
     var gradeGems = full ? gb.gems : 0;
@@ -1145,11 +1186,13 @@
     if (prog > (t.bestProg || 0)) { t.bestProg = prog; t.bestStage = full ? '3-7' : stageLabel(r.dim, r.idx); }
     if (full) {
       t.index = nextIdx;
+      t.exp = nextExp;
       t.wins += 1;
       if (hp > t.bestHp) t.bestHp = hp;
     }
     t.last = {
       grade: grade, full: full, hp: hp, gain: gain, wantGain: wantGain, atMax: atMax,
+      expGain: expGain, prevExp: prevExp, nextExp: nextExp, expNeed: atMax ? 0 : tierNeed(nextIdx),
       prevTier: prevIdx, nextTier: nextIdx, cleared: cleared, dims: dims,
       stage: full ? '3-7' : stageLabel(r.dim, r.idx), gems: gems, credits: credits, at: Date.now()
     };
@@ -1158,8 +1201,8 @@
     if (mode !== 'room') cw.run = null;
     try { BR().renderStatus(); } catch (e) {}
     try {
-      BR().logActivity('money', '💰 성운 화폐전쟁 ' + (full ? '완전 클리어 · 티어 +' + gain : (hp <= 0 ? '도전 실패' : '중도 포기') + ' · 보상 없음') + ' · 등급 ' + grade + ' — ' + dims + '차원 · ' + cleared + '노드' + (full ? ' · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits : ' · 은하옥 +0 · 성운 크레딧 +0 · 티어 +0'),
-        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full, grade: grade, tierGain: gain });
+      BR().logActivity('money', '💰 성운 화폐전쟁 ' + (full ? '완전 클리어 · 티어 EXP +' + expGain + (gain > 0 ? ' · 티어 +' + gain : '') : (hp <= 0 ? '도전 실패' : '중도 포기') + ' · 보상 없음') + ' · 등급 ' + grade + ' — ' + dims + '차원 · ' + cleared + '노드' + (full ? ' · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits : ' · 은하옥 +0 · 성운 크레딧 +0 · 티어 +0'),
+        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full, grade: grade, tierGain: gain, tierExpGain: expGain });
     } catch (e) {}
     try { BR().recordResult('battle', { win: full, mode: '성운 화폐전쟁', reward: gems }); } catch (e) {}
     try { if (global.NebulaXmas && full) global.NebulaXmas.bump('clear', 1); } catch (e) {}
@@ -1172,6 +1215,7 @@
       nodeCredits: nodeCredits, forfeitedCredits: forfeitedCredits,
       bonusGems: bonusGems, bonusCredits: bonusCredits,
       gain: gain, wantGain: wantGain, atMax: atMax, prevTier: prevIdx, nextTier: nextIdx,
+      expGain: expGain, prevExp: prevExp, nextExp: nextExp, expNeed: atMax ? 0 : tierNeed(nextIdx),
       prevTierName: tierDef(prevIdx).name, nextTierName: tierDef(nextIdx).name,
       failed: !full && hp <= 0, gaveUp: !full && hp > 0
     };
@@ -1954,12 +1998,22 @@
     if (ov && !ov.hidden && String(ov.className || '').indexOf('shop') >= 0) openShop();
   }
   /* ══════════════════════════════════════════════════════════════════════
-   *  🖐 v192 — 드래그&드롭 배치 (Pointer Events · 아이패드 터치 + 마우스)
+   *  🖐 v192 → v194 — 드래그&드롭 배치 (Pointer Events · 아이패드 터치 + 마우스)
+   *   · pointermove 는 좌표만 저장하고 rAF(프레임당 1회)에서만 DOM 반영
+   *   · elementFromPoint / getBoundingClientRect 를 매 프레임 호출하지 않음
+   *     (드래그 시작 시 딱 1번 캐싱한 사각형 + 숫자 비교로 타겟 판정)
+   *   · 고스트 이동은 GPU transform: translate3d + will-change: transform
+   *   · 이전 타겟과 달라졌을 때만 is-drop-hover 클래스 토글
    * ==================================================================== */
-  var drag = null;                 /* { uid, sx, sy, started, ghost, pid, refund } */
+  var drag = null;                 /* { uid, sx, sy, started, ghost, pid } */
   var lastTap = { uid: null, t: 0 };
   var suppressClick = 0;
   var DRAG_START_PX = 8;
+  var dragPos = { x: 0, y: 0 };    /* pointermove 가 저장하는 최신 좌표 */
+  var dragRaf = 0;                 /* 예약된 rAF 핸들 (프레임당 1회) */
+  var dragRects = null;            /* 드래그 시작 시 1회 캐싱: { slots, units, sell } */
+  var dragHoverEl = null;          /* is-drop-hover 가 붙어 있는 요소 */
+  var dragHoverKey = '';           /* 현재 타겟 키 (같으면 클래스 토글 안 함) */
 
   function unitRefOf(u) {
     if (!u) return null;
@@ -1989,16 +2043,23 @@
     var g = document.createElement('div');
     g.className = 'cw-drag-ghost';
     var el = $('[data-uid="' + u.uid + '"]');
-    var w = el ? Math.round(el.getBoundingClientRect().width) : 84;
-    var h = el ? Math.round(el.getBoundingClientRect().height) : 96;
+    var rc = el ? el.getBoundingClientRect() : null;
+    var w = rc ? Math.round(rc.width) : 84;
+    var h = rc ? Math.round(rc.height) : 96;
     g.style.width = w + 'px'; g.style.height = h + 'px';
+    g.__w = w; g.__h = h;            /* offsetWidth/Height 를 매 프레임 읽지 않도록 캐싱 */
     var art = artOf(c);
     g.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" />' : '') + '<span>' + esc(c ? c.name : '') + '</span>';
+    g.style.transform = 'translate3d(' + (dragPos.x - w / 2) + 'px,' + (dragPos.y - h / 2) + 'px,0)';
     document.body.appendChild(g);
     return g;
   }
   function clearDragMarks() {
-    if (!root) return;
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    if (dragHoverEl) { dragHoverEl.classList.remove('is-over', 'is-drop-hover'); }
+    dragHoverEl = null; dragHoverKey = ''; dragRects = null;
+    if (document.body) document.body.classList.remove('cw-dragging');
+    if (!root) { drag = null; return; }
     root.classList.remove('cw-dragging');
     $$('.can-drop, .can-swap').forEach(function (e) { e.classList.remove('can-drop', 'can-swap'); });
     var z = document.getElementById('cwSellZone');
@@ -2021,16 +2082,63 @@
     $$('.cw-slot[data-cw="slot"]').forEach(function (e) { e.classList.add('can-drop'); });
     $$('.cw-unit').forEach(function (e) { if (e.getAttribute('data-uid') !== u.uid) e.classList.add('can-swap'); });
   }
+  /** 드래그 시작 시 딱 1번 — 보드 18칸 · 대기석 9칸 · 유닛 · 판매 존의 사각형을 캐싱합니다 */
+  function cacheDragRects(selfUid) {
+    var slots = [], units = [];
+    $$('.cw-slot[data-cw="slot"]').forEach(function (e) {
+      var r = e.getBoundingClientRect();
+      var ref = e.getAttribute('data-slot');
+      slots.push({ el: e, ref: ref, l: r.left, t: r.top, r: r.right, b: r.bottom, k: 's:' + ref });
+    });
+    $$('.cw-unit[data-uid]').forEach(function (e) {
+      var uid = e.getAttribute('data-uid');
+      if (uid === selfUid) return;
+      var r = e.getBoundingClientRect();
+      units.push({ el: e, uid: uid, l: r.left, t: r.top, r: r.right, b: r.bottom, k: 'u:' + uid });
+    });
+    var sell = null;
+    var sz = document.getElementById('cwSellZone');
+    if (sz) {
+      var sr = sz.getBoundingClientRect();
+      sell = { el: sz, l: sr.left, t: sr.top, r: sr.right, b: sr.bottom, k: 'sell' };
+    }
+    dragRects = { slots: slots, units: units, sell: sell };
+  }
+  /** 캐싱된 사각형 + 숫자 비교만으로 타겟 판정 (elementFromPoint·리플로우 없음) */
   function dragTargetAt(x, y) {
-    var el = document.elementFromPoint(x, y);
-    if (!el || !el.closest) return null;
-    var sell = el.closest('#cwSellZone');
-    if (sell) return { kind: 'sell', el: sell };
-    var unit = el.closest('.cw-unit[data-uid]');
-    if (unit) return { kind: 'unit', el: unit, uid: unit.getAttribute('data-uid') };
-    var slot = el.closest('.cw-slot[data-cw="slot"]');
-    if (slot) return { kind: 'slot', el: slot, ref: slot.getAttribute('data-slot') };
+    var rc = dragRects;
+    if (!rc) return null;
+    var s = rc.sell;
+    if (s && x >= s.l && x <= s.r && y >= s.t && y <= s.b) return { kind: 'sell', el: s.el, k: s.k };
+    var i, it;
+    for (i = 0; i < rc.units.length; i++) {
+      it = rc.units[i];
+      if (x >= it.l && x <= it.r && y >= it.t && y <= it.b) return { kind: 'unit', el: it.el, uid: it.uid, k: it.k };
+    }
+    for (i = 0; i < rc.slots.length; i++) {
+      it = rc.slots[i];
+      if (x >= it.l && x <= it.r && y >= it.t && y <= it.b) return { kind: 'slot', el: it.el, ref: it.ref, k: it.k };
+    }
     return null;
+  }
+  /** 프레임당 1회 — 고스트 위치(GPU transform)와 드롭 하이라이트를 갱신합니다 */
+  function dragFrame() {
+    dragRaf = 0;
+    if (!drag || !drag.started) return;
+    var g = drag.ghost;
+    if (g) {
+      var gw = g.__w || 0, gh = g.__h || 0;
+      g.style.transform = 'translate3d(' + (dragPos.x - gw / 2) + 'px,' + (dragPos.y - gh / 2) + 'px,0)';
+    }
+    var t = dragTargetAt(dragPos.x, dragPos.y);
+    var el = t ? t.el : null;
+    var key = t ? t.k : '';
+    if (el !== dragHoverEl || key !== dragHoverKey) {
+      if (dragHoverEl) dragHoverEl.classList.remove('is-over', 'is-drop-hover');
+      dragHoverEl = el;
+      dragHoverKey = key;
+      if (dragHoverEl) dragHoverEl.classList.add('is-over', 'is-drop-hover');
+    }
   }
   function onPointerDown(ev) {
     if (ev.button != null && ev.button !== 0) return;
@@ -2041,31 +2149,31 @@
     var u = unitById(run, el.getAttribute('data-uid'));
     if (!u) return;
     drag = { uid: u.uid, sx: ev.clientX, sy: ev.clientY, started: false, ghost: null, pid: ev.pointerId };
+    dragPos.x = ev.clientX; dragPos.y = ev.clientY;
   }
   function onPointerMove(ev) {
     if (!drag || !run) return;
     if (drag.pid != null && ev.pointerId != null && ev.pointerId !== drag.pid) return;
+    /* 좌표만 저장 — DOM 반영은 아래 rAF(프레임당 1회)에서만 합니다 */
+    dragPos.x = ev.clientX; dragPos.y = ev.clientY;
     if (!drag.started) {
-      var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
-      if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+      var dx = dragPos.x - drag.sx, dy = dragPos.y - drag.sy;
+      if (dx * dx + dy * dy < DRAG_START_PX * DRAG_START_PX) return;
       var u0 = unitById(run, drag.uid);
       if (!u0) { drag = null; return; }
       drag.started = true;
       selectedUid = null;
       if (root) { root.classList.add('cw-dragging', 'cw-sel'); }
+      if (document.body) document.body.classList.add('cw-dragging');
       drag.ghost = dragGhostEl(u0);
+      drag.ghost.classList.add('on');
       markDropTargets(u0);
       showSellZone(u0);
+      cacheDragRects(u0.uid);        /* ★ 사각형 캐싱은 여기서 딱 1번 */
       ui('tap');
       try { if (root.setPointerCapture && ev.pointerId != null) root.setPointerCapture(ev.pointerId); } catch (e) {}
     }
-    if (drag.ghost) {
-      drag.ghost.style.transform = 'translate(' + (ev.clientX - drag.ghost.offsetWidth / 2) + 'px,' + (ev.clientY - drag.ghost.offsetHeight / 2) + 'px)';
-    }
-    if (drag.ghost) drag.ghost.classList.add('on');
-    var t = dragTargetAt(ev.clientX, ev.clientY);
-    $$('.is-over').forEach(function (e) { e.classList.remove('is-over'); });
-    if (t && t.el) t.el.classList.add('is-over');
+    if (!dragRaf) dragRaf = requestAnimationFrame(dragFrame);
     if (ev.cancelable) ev.preventDefault();
   }
   function onPointerUp(ev) {
@@ -2339,7 +2447,7 @@
           '<p><b>2-1 · 3-1</b>의 <b>증강체</b>는 실버 · 골드 · 프리즘 3장 중 하나를 고르는 카드로, 이자 상한 · 리롤 비용 · 유대 효과 같은 판의 규칙을 바꿉니다.</p></section>' +
         '<section class="cw-how-sec"><h4>' + ico('chart') + ' 6. 레벨별 코스트 등장 확률</h4>' +
           '<ul class="cw-how-odds">' + oddRows + '</ul>' +
-          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. Lv.1 기준 확률입니다.</p></section>' +
+          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. 지금 Lv.' + hr.level + ' 기준 확률입니다.</p></section>' +
         '<div class="cw-how-acts">' +
           ((!run && !cwState().seenTut) || (!run && cwState().seenTut) ? '<button type="button" class="cw-btn on" data-cw="lobbyTutFromHowto">' + ico('graduation') + ' 튜토리얼 다시하기</button>' : (!run || cwState().seenTut ? '' : '<button type="button" class="cw-btn on" data-cw="tut">' + ico('graduation') + ' 튜토리얼로 직접 배우기</button>')) +
           '<button type="button" class="cw-btn" data-cw="ovclose">닫기</button>' +
@@ -2802,6 +2910,7 @@
           '<span class="cw-bt-node">' + ico(NODE_META[battle.kind] ? NODE_META[battle.kind].ico : 'sword') + ' ' + run.dim + '-' + run.idx + ' ' + kindName + (battle.diff ? ' · 난이도 ' + battle.diff : '') + '</span>' +
           '<span class="cw-bt-turn">라운드 <b id="cwTurn">0</b> / ' + sim.limit + '</span>' +
           '<span class="cw-bt-hp">' + ico('heart') + ' 파티 HP <b id="cwParty">' + Math.round(run.hp) + '</b></span>' +
+          '<span class="cw-bt-order" id="cwBtOrder" aria-label="턴 순서"><em class="cw-bt-ordlbl">턴 순서</em></span>' +
           '<span class="cw-bt-btns">' +
             '<button type="button" class="cw-btn sm spd' + (battle.fast ? '' : ' on') + '" data-cw="battleSpd" data-spd="1">1×</button>' +
             '<button type="button" class="cw-btn sm spd' + (battle.fast ? ' on' : '') + '" data-cw="battleSpd" data-spd="2">2×</button>' +
@@ -2847,55 +2956,114 @@
       '<span class="cw-bt-hpnum" data-hpnum="' + esc(a.uid) + '">' + fmt(a.maxHp) + '</span>' +
     '</div>';
   }
+  /* ⏱ v194 — 전투 템포 · 단계별 연출
+     · 1× 기본: 턴당 약 780ms (스킬 950ms · 라운드 전환 420ms) → 눈으로 따라갈 수 있는 느긋한 속도
+     · 2×: 턴당 약 350ms (스킬 400ms)
+     · 결과 보기: 즉시 스킵 (그대로) */
+  var BT_TEMPO = {
+    1: { prep: 170, impact: 320, total: 780, skill: 950, round: 420 },
+    2: { prep: 80, impact: 140, total: 350, skill: 400, round: 200 }
+  };
+  function btTempo() { return (battle && battle.fast) ? BT_TEMPO[2] : BT_TEMPO[1]; }
+  /** 전투가 바뀌었거나 끝났으면 예약된 연출 콜백을 건너뜁니다 */
+  function btLater(b, ms, fn) {
+    return setTimeout(function () {
+      if (!battle || battle !== b || battle.done) return;
+      fn();
+    }, ms);
+  }
+  /* 공격 준비 — 밝은 테두리로 커지며 빛남 */
+  function btPrep(cardEl, ms) {
+    if (!cardEl || !cardEl.classList) return;
+    cardEl.classList.remove('is-prep');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('is-prep');
+    setTimeout(function () { if (cardEl.classList) cardEl.classList.remove('is-prep'); }, ms || 180);
+  }
+  /* 상단 턴 순서 칩 + 현재 행동 카드 하이라이트 */
+  function btSetTurn(activeMeta, isSkill, activeUid) {
+    $$('.cw-bt-card.is-turn').forEach(function (c) { c.classList.remove('is-turn'); });
+    if (activeUid) { var ael = btEl(activeUid); if (ael) ael.classList.add('is-turn'); }
+    var host = $('#cwBtOrder');
+    if (!host || !battle) return;
+    var html = '<em class="cw-bt-ordlbl">턴 순서</em>';
+    if (activeMeta) {
+      html += '<span class="cw-bt-chip now ' + (activeMeta.side === 'foe' ? 'foe' : 'ally') + '">' +
+                (isSkill ? '✦ ' : '▶ ') + esc(activeMeta.name) + '</span>';
+    }
+    var evs = battle.sim.events, last = activeUid || '', shown = 0;
+    for (var i = battle.pos; i < evs.length && shown < 6; i++) {
+      var e = evs[i];
+      if (!(e.t === 'hit' || e.t === 'heal' || e.t === 'cast' || e.t === 'buff')) continue;
+      var m = btMeta(e.su);
+      if (!m || m.uid === last) continue;
+      last = m.uid;
+      html += '<span class="cw-bt-chip ' + (m.side === 'foe' ? 'foe' : 'ally') + '">' + esc(m.name) + '</span>';
+      shown++;
+    }
+    host.innerHTML = html;
+  }
+  /* ③ 참격 + 원형 충격파 링 */
+  function btImpactFx(cardEl, crit, color) {
+    if (!cardEl) return;
+    var fx = document.createElement('span');
+    fx.className = 'cw-bt-fx' + (crit ? ' crit' : '');
+    if (color) fx.style.setProperty('--ec', color);
+    fx.innerHTML = '<i class="ring"></i><i class="slash s1"></i><i class="slash s2"></i>' + (crit ? '<i class="slash s3"></i>' : '');
+    cardEl.appendChild(fx);
+    setTimeout(function () { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 640);
+  }
+  /* ② 돌진 방향 — 공격 카드가 상대 진영 방향(위/아래 + 좌우 오프셋)으로 튀어나가게 (턴당 1회) */
+  function btLungeVars(atkEl, dstEl) {
+    if (!atkEl || !dstEl) return;
+    var a = atkEl.getBoundingClientRect(), b = dstEl.getBoundingClientRect();
+    var dx = (b.left + b.width / 2) - (a.left + a.width / 2);
+    var dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    var lx = Math.max(-30, Math.min(30, dx * 0.26));
+    var ly = (dy < 0 ? -1 : 1) * Math.max(20, Math.min(54, Math.abs(dy) * 0.22));
+    atkEl.style.setProperty('--lx', lx.toFixed(1) + 'px');
+    atkEl.style.setProperty('--ly', ly.toFixed(1) + 'px');
+    var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    dstEl.style.setProperty('--kx', (dx / dist * 7).toFixed(1) + 'px');
+    dstEl.style.setProperty('--ky', (dy / dist * 7).toFixed(1) + 'px');
+  }
   function stepBattle() {
     if (!battle || !battle.running) return;
     var evs = battle.sim.events;
-    var tick = battle.fast ? 95 : 205;
-    /* 🎬 한 박자에 '행동 1회'씩 — 실제로 싸우는 것처럼 보이게 (마나·라운드 이벤트는 즉시 처리) */
-    var budget = battle.fast ? 2 : 1;
-    var acts = 0, broke = false;
+    var tp = btTempo();
+    var roundHit = false;
     while (battle.pos < evs.length) {
       var e = evs[battle.pos++];
-      applyEvent(e);
-      if (e.t === 'round') { broke = !battle.fast; if (broke) break; continue; }
-      if (e.t === 'hit' || e.t === 'heal' || e.t === 'cast' || e.t === 'buff') {
-        acts += 1;
-        if (acts >= budget) break;
+      if (e.t === 'round') {
+        applyEvent(e);
+        if (!battle.fast) { roundHit = true; break; }
+        continue;
       }
+      if (e.t === 'hit' || e.t === 'heal' || e.t === 'cast' || e.t === 'buff') {
+        var dur = e.t === 'cast' ? tp.skill : tp.total;
+        applyEvent(e);
+        if (battle.pos >= evs.length) {
+          var bEnd = battle;
+          btLater(bEnd, dur, function () { if (bEnd.running) endBattle(); });
+          return;
+        }
+        T(stepBattle, dur);
+        return;
+      }
+      applyEvent(e);          /* mana 이벤트 등은 즉시 반영 */
     }
     if (battle.pos >= evs.length) { endBattle(); return; }
-    T(stepBattle, broke ? 380 : tick);
+    if (roundHit) { T(stepBattle, tp.round); return; }
+    T(stepBattle, tp.total);
   }
-  function applyEvent(e) {
-    var el = null, numEl = null;
+  function applyEvent(e, silent) {
     if (e.t === 'round') {
       var turn = $('#cwTurn');
       if (turn) turn.textContent = e.n;
-      btSay('<b class="rd">라운드 ' + e.n + '</b> — 전투 계속');
+      if (!silent) { btSay('<b class="rd">라운드 ' + e.n + '</b> — 전투 계속'); btSetTurn(null, false, null); }
       return;
     }
     if (e.t === 'end') return;
-    var src = btMeta(e.su), dst = btMeta(e.du);
-    if (e.du) {
-      var isFoe = !!(battle.sim.foes.filter(function (f) { return f.uid === e.du; }).length);
-      if (isFoe) {
-        battle.foeHp[e.du] = Math.max(0, e.hp);
-        var pctF = Math.round(e.hp / Math.max(1, e.mhp) * 100);
-        var barF = $('[data-bar="' + e.du + '"]');
-        if (barF) { barF.style.width = pctF + '%'; barF.parentNode.className = 'cw-bt-bar' + hpBarCls(pctF); }
-        var numF = $('[data-hpnum="' + e.du + '"]');
-        if (numF) numF.textContent = fmt(Math.max(0, e.hp));
-        el = $('[data-foe="' + e.du + '"]');
-      } else {
-        battle.hp[e.du] = Math.max(0, e.hp);
-        var pctA = Math.round(e.hp / Math.max(1, e.mhp) * 100);
-        var barA = $('[data-bar="' + e.du + '"]');
-        if (barA) { barA.style.width = pctA + '%'; barA.parentNode.className = 'cw-bt-bar' + hpBarCls(pctA); }
-        var numA = $('[data-hpnum="' + e.du + '"]');
-        if (numA) numA.textContent = fmt(Math.max(0, e.hp));
-        el = $('[data-ally="' + e.du + '"]');
-      }
-    }
     if (e.t === 'mana' && e.du) {
       var mb = $('[data-mana="' + e.du + '"]');
       if (mb) {
@@ -2904,39 +3072,99 @@
       }
       return;
     }
+    /* HP 바·숫자·쓰러짐을 실제 값으로 반영 (타격 순간에 호출) */
+    function syncHp() {
+      if (!e.du || e.hp == null) return e.du ? btEl(e.du) : null;
+      var isFoe = !!(battle.sim.foes.filter(function (f) { return f.uid === e.du; }).length);
+      var hp = Math.max(0, e.hp);
+      var mhp = Math.max(1, e.mhp || (isFoe ? battle.maxFoe[e.du] : battle.maxHp[e.du]));
+      var pct = Math.round(hp / mhp * 100);
+      if (isFoe) battle.foeHp[e.du] = hp; else battle.hp[e.du] = hp;
+      var bar = $('[data-bar="' + e.du + '"]');
+      if (bar) { bar.style.width = pct + '%'; bar.parentNode.className = 'cw-bt-bar' + hpBarCls(pct); }
+      var num = $('[data-hpnum="' + e.du + '"]');
+      if (num) num.textContent = fmt(hp);
+      var cel = isFoe ? $('[data-foe="' + e.du + '"]') : $('[data-ally="' + e.du + '"]');
+      if (e.dead && cel) cel.classList.add('is-dead');
+      return cel;
+    }
+    if (silent) { syncHp(); return; }
+    var src = btMeta(e.su), dst = btMeta(e.du);
+    var tp = btTempo();
+    var atkEl = e.su ? btEl(e.su) : null;
+    var dstEl = e.du ? btEl(e.du) : null;
     if (e.t === 'cast') {
-      var caster = btEl(e.su);
-      if (caster) { btPulse(caster, 'is-cast', 560); btPulse(caster, 'is-act', 300); }
+      /* ⑤ 스킬 발동 — 금빛 오오라 폭발 + 중계 바 금빛 플래시 + 스킬명 강조 */
       var cn = src ? src.name : '유닛';
+      btSetTurn(src, true, e.su);
+      if (atkEl) btPulse(atkEl, 'is-cast', 820);
       btSay('<b class="sk">✦ ' + esc(cn) + ' — 스킬 발동!</b>');
-      btMid('is-skill', 700);
+      btMid('is-skill', 880);
       var nm = document.createElement('span');
       nm.className = 'cw-float cast big';
       nm.textContent = '스킬!';
-      if (caster) { caster.appendChild(nm); setTimeout(function () { if (nm.parentNode) nm.parentNode.removeChild(nm); }, 820); }
+      if (atkEl) { atkEl.appendChild(nm); setTimeout(function () { if (nm.parentNode) nm.parentNode.removeChild(nm); }, 900); }
       cwSfx('augment');
       return;
     }
-    if (e.t === 'hit' && el) {
-      var atkEl = btEl(e.su);
-      if (atkEl) btPulse(atkEl, e.s === 'ally' ? 'is-lunge-up' : 'is-lunge-down', 300);
-      btShot(atkEl, el, (dst && dst.color) || null, e.crit ? 'crit' : '');
-      btPulse(el, 'is-hit', 320);
-      btFloat(el, (e.crit ? '💥 ' : '') + '-' + fmt(e.dmg), (e.crit ? 'crit' : '') + (e.s === 'foe' ? ' hurt' : ''));
-      if (e.dead) el.classList.add('is-dead');
+    if (e.t === 'hit') {
       var sn = src ? src.name : '유닛', dn = dst ? dst.name : '대상';
-      btSay('⚔️ <b>' + esc(sn) + '</b> → ' + esc(dn) + '에게 <b class="dmg">' + fmt(e.dmg) + '</b> 피해' + (e.crit ? ' <em>치명타!</em>' : '') + (e.dead ? ' <em class="ko">쓰러짐</em>' : ''));
-      sfx(e.s === 'ally' ? 'attack' : 'damage');
-    } else if (e.t === 'heal' && el) {
-      btPulse(el, 'is-heal', 320);
-      btFloat(el, '+' + fmt(e.dmg), 'heal');
-      btSay('💚 <b>' + esc(dst ? dst.name : '아군') + '</b> 회복 <b class="heal">+' + fmt(e.dmg) + '</b>');
-      sfx('guard');
-    } else if (e.t === 'buff') {
-      var bsrc = btMeta(e.su), bdst = btMeta(e.du);
-      if (bdst && bdst.uid !== (bsrc && bsrc.uid)) { var bel = btEl(bdst.uid); if (bel) { btPulse(bel, 'is-buff', 420); btFloat(bel, '공격↑', 'buff'); } }
-      btSay('✨ <b>' + esc(bsrc ? bsrc.name : '아군') + '</b> 지원 효과 — 아군 공격 강화!');
-      sfx('guard');
+      btSetTurn(src, !!e.skill, e.su);
+      if (atkEl) btPrep(atkEl, tp.prep);
+      btSay('⚔️ <b>' + esc(sn) + '</b> → ' + esc(dn) + (e.skill ? ' <em>스킬 공격!</em>' : ' 공격'));
+      var bHit = battle;
+      /* ② 실제 돌진 + 탄환/참격 궤적 (180~420ms) */
+      btLater(bHit, tp.prep, function () {
+        if (atkEl) {
+          btLungeVars(atkEl, dstEl);
+          btPulse(atkEl, e.s === 'ally' ? 'is-lunge-up' : 'is-lunge-down', 460);
+        }
+        btShot(atkEl, dstEl, (dst && dst.color) || null, e.crit ? 'crit' : '');
+        btShot(atkEl, dstEl, (dst && dst.color) || null, 'arc');
+      });
+      /* ③ 타격 순간 임팩트 (320~650ms) */
+      btLater(bHit, tp.impact, function () {
+        var tel = syncHp();
+        if (tel) {
+          btPulse(tel, 'is-hit', 480);
+          btImpactFx(tel, e.crit, (dst && dst.color) || null);
+          btFloat(tel, '-' + fmt(e.dmg), (e.crit ? 'crit' : '') + (e.s === 'foe' ? ' hurt' : ''));
+        }
+        btSay('⚔️ <b>' + esc(sn) + '</b> → ' + esc(dn) + '에게 <b class="dmg">' + fmt(e.dmg) + '</b> 피해' +
+          (e.crit ? ' <em>치명타!</em>' : '') + (e.dead ? ' <em class="ko">쓰러짐</em>' : ''));
+        sfx(e.s === 'ally' ? 'attack' : 'damage');
+      });
+      return;
+    }
+    if (e.t === 'heal') {
+      var hn = src ? src.name : '아군', hd = dst ? dst.name : '아군';
+      btSetTurn(src, false, e.su);
+      if (atkEl) btPrep(atkEl, tp.prep);
+      btSay('💚 <b>' + esc(hn) + '</b> → ' + esc(hd) + ' 회복 준비');
+      var bHeal = battle;
+      btLater(bHeal, tp.impact, function () {
+        var hel = syncHp();
+        if (hel) { btPulse(hel, 'is-heal', 480); btFloat(hel, '+' + fmt(e.dmg), 'heal'); }
+        btSay('💚 <b>' + esc(hd) + '</b> 회복 <b class="heal">+' + fmt(e.dmg) + '</b>');
+        sfx('guard');
+      });
+      return;
+    }
+    if (e.t === 'buff') {
+      var bn = src ? src.name : '아군';
+      btSetTurn(src, false, e.su);
+      if (atkEl) btPrep(atkEl, tp.prep);
+      btSay('✨ <b>' + esc(bn) + '</b> 지원 준비');
+      var bBuff = battle;
+      btLater(bBuff, tp.impact, function () {
+        if (dst && dst.uid !== (src && src.uid)) {
+          var bel = btEl(dst.uid);
+          if (bel) { btPulse(bel, 'is-buff', 480); btFloat(bel, '공격↑', 'buff'); }
+        }
+        btSay('✨ <b>' + esc(bn) + '</b> 지원 효과 — 아군 공격 강화!');
+        sfx('guard');
+      });
+      return;
     }
   }
   function toggleFast() { setSpeed(battle && battle.fast ? 1 : 2); }
@@ -2954,7 +3182,7 @@
     var evs = battle.sim.events;
     while (battle.pos < evs.length) {
       var e = evs[battle.pos++];
-      if (e.t === 'hit' || e.t === 'heal') applyEvent(e);
+      if (e.t === 'hit' || e.t === 'heal') applyEvent(e, true);
     }
     endBattle();
   }
@@ -3031,16 +3259,26 @@
       '</div>';
     sfx(r.win ? 'win' : 'lose');
   }
-  /** ⚡ v192 — 전투 라운드가 끝나면 내 레벨이 +2 오릅니다 (상한 Lv.10, 경험치는 정리) */
+  /** ⚡ v194 — 전투를 마치면 EXP +2 (롤체 룰: EXP 바가 차면 자동 레벨업 · 상한 Lv.10) */
   function levelUpOnBattle() {
     if (!run) return;
     var before = run.level;
-    if (before >= LEVEL_MAX) { run.xp = 0; return; }
-    run.level = clamp(before + 2, 1, LEVEL_MAX);
-    run.xp = 0;
-    addLog(run, '전투 보상 — 레벨 Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)');
-    toast('⚡ 전투 보상 — Lv.' + before + ' → Lv.' + run.level + ' · 출전 ' + deployLimit(run) + '명', 'gold');
-    cwSfx('levelup');
+    if (before >= LEVEL_MAX) {
+      addLog(run, '전투 보상 — EXP +2 (최고 레벨 Lv.' + LEVEL_MAX + ')');
+      toast('⚡ 전투 보상 — EXP +2 · 최고 레벨 Lv.' + LEVEL_MAX, 'gold');
+      return;
+    }
+    addXp(run, 2);
+    if (run.level > before) {
+      addLog(run, '전투 보상 — EXP +2 · 레벨 업! Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)');
+      toast('⚡ 전투 보상 — EXP +2 · Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)', 'gold');
+      cwSfx('levelup');
+    } else {
+      var need = xpNeed(run.level);
+      addLog(run, '전투 보상 — EXP +2 (' + run.xp + '/' + need + ')');
+      toast('⚡ 전투 보상 — EXP +2 · ' + run.xp + '/' + need, 'gold');
+      cwSfx('xp');
+    }
   }
   function battleContinue() {
     if (!battle || !battle.result) return;
@@ -3050,7 +3288,7 @@
     closeOverlay();
     if (run.hp <= 0) { doSettle(); return; }
     run.nodesCleared = (run.nodesCleared || 0) + 1;   // 전투 노드도 통과 노드에 포함 (총 20노드)
-    levelUpOnBattle();                                 /* ⚡ v192 — 전투가 끝나면 레벨 +2 */
+    levelUpOnBattle();                                 /* ⚡ v194 — 전투가 끝나면 EXP +2 (차면 자동 레벨업) */
     saveRun();
     roomSyncSoon();
     advanceNode();
@@ -3133,6 +3371,14 @@
     var prevT = tierDef(res.prevTier), nextT = tierDef(res.nextTier);
     var title = res.full ? '완전 클리어!' : (reason === 'fail' ? '도전 실패 — 파티 HP 0' : '도전 포기');
     var headIco = res.full ? 'trophy' : (reason === 'fail' ? 'skull' : 'flag');
+    /* 🏅 v194 — 결산 화면에도 현재 티어와 다음 티어까지 남은 티어 EXP 를 표시 */
+    var curT = tierDef(res.nextTier);
+    var expNeedNow = res.atMax ? 0 : (res.expNeed != null ? res.expNeed : tierNeed(res.nextTier));
+    var expNow = res.atMax ? 0 : (res.nextExp || 0);
+    var expPct = res.atMax ? 100 : Math.round(expNow / Math.max(1, expNeedNow) * 100);
+    var expLine = '<p class="cw-tierexp"><span class="cw-tierexp-bar"><i style="width:' + expPct + '%"></i></span>' +
+      ico('medal') + ' <b>' + esc(curT.name) + '</b> · <b class="cw-te-num">' + expNow + ' / ' + (res.atMax ? 'MAX' : expNeedNow) + ' EXP</b>' +
+      (res.atMax ? ' <em>최고 티어</em>' : ' <em>다음 티어까지 ' + Math.max(0, expNeedNow - expNow) + ' EXP</em>') + '</p>';
     var tierHtml = '';
     if (res.full) {
       if (res.gain > 0) {
@@ -3141,13 +3387,15 @@
             '<div class="cw-tu-arrow"><b>+' + res.gain + '</b><span>티어 상승</span></div>' +
             '<div class="cw-tu-box next" style="--tc:' + nextT.color + '"><span>새 티어</span><i>' + ico(nextT.ico) + '</i><b>' + esc(nextT.name) + '</b></div>' +
           '</div>' +
-          '<p class="cw-tierup-txt">' + ico('medal') + ' ' + esc(prevT.name) + ' → <b>' + esc(nextT.name) + '</b> · 이번에 티어 <b>+' + res.gain + ' 상승!</b> (남은 HP ' + res.hp + ')</p>';
+          '<p class="cw-tierup-txt">' + ico('medal') + ' ' + esc(prevT.name) + ' → <b>' + esc(nextT.name) + '</b> · 이번에 티어 <b>+' + res.gain + ' 상승!</b> · 티어 EXP <b>+' + res.expGain + '</b> (남은 HP ' + res.hp + ')</p>' + expLine;
+      } else if (res.atMax) {
+        tierHtml = '<p class="cw-tierno">' + ico('medal') + ' 이미 최고 티어 — <b>' + esc(nextT.name) + '</b> 유지 (티어 변동 없음 <b>+0</b>)</p>' + expLine;
       } else {
-        tierHtml = '<p class="cw-tierno">' + ico('medal') + ' 이미 최고 티어 — <b>' + esc(nextT.name) + '</b> 유지 (티어 변동 없음 <b>+0</b>)</p>';
+        tierHtml = '<p class="cw-tierno cw-tierprog">' + ico('medal') + ' 티어 <b>' + esc(prevT.name) + '</b> 유지 — 이번 판 티어 EXP <b>+' + res.expGain + '</b> (남은 HP ' + res.hp + ') · 승급까지 <b>' + Math.max(0, expNeedNow - expNow) + ' EXP</b></p>' + expLine;
       }
     } else {
       tierHtml = '<p class="cw-tierno">' + ico('medal') + ' 티어 +0 (변동 없음) — <b>' + esc(prevT.name) + '</b> 티어 유지 · ' +
-        (reason === 'fail' ? 'HP 0 도전 실패' : '중도 포기') + ' 시에는 티어가 오르지 않습니다 (하락도 없음)</p>';
+        (reason === 'fail' ? 'HP 0 도전 실패' : '중도 포기') + ' 시에는 티어 EXP가 오르지 않습니다 (하락도 없음)</p>' + expLine;
     }
     var acts = '';
     if (mode === 'room') {
@@ -3415,7 +3663,7 @@
         '<li><i>' + ico('jade') + '</i><div><b>최종 클리어 — 은하옥</b><span><b>30</b> + 통과 노드 × <b>4</b> + 클리어 차원 × <b>50</b> + 등급 보너스 <b>SSS +' + GRADE_BONUS.SSS.gems + ' · SS +' + GRADE_BONUS.SS.gems + ' · S +' + GRADE_BONUS.S.gems + '</b></span></div></li>' +
         '<li><i>' + ico('credit') + '</i><div><b>최종 클리어 — 성운 크레딧</b><span><b>250</b> + 통과 노드 × <b>30</b> + 클리어 차원 × <b>250</b> + 노드 적립 + 등급 보너스 <b>SSS +' + GRADE_BONUS.SSS.credits + ' · SS +' + GRADE_BONUS.SS.credits + ' · S +' + GRADE_BONUS.S.credits + '</b></span></div></li>' +
         '<li><i>' + ico('credit') + '</i><div><b>노드 적립 (클리어 시 지급)</b><span>노드 통과마다 성운 크레딧 <b>+' + NODE_CREDITS + '</b> · 전투 라운드는 차원 보너스 <b>+15/차원</b> (1차원 ' + (NODE_CREDITS + 15) + ' · 2차원 ' + (NODE_CREDITS + 30) + ' · 3차원 ' + (NODE_CREDITS + 45) + ')</span></div></li>' +
-        '<li><i>' + ico('medal') + '</i><div><b>티어 승급 보너스</b><span>최종 승리로 오른 티어 1개당 은하옥 <b>+' + TIER_BONUS_GEMS + '</b> · 성운 크레딧 <b>+' + TIER_BONUS_CREDITS + '</b></span></div></li>' +
+        '<li><i>' + ico('medal') + '</i><div><b>티어 승급 보너스</b><span>최종 승리 시 티어 EXP <b>+1 ~ +3</b> (HP에 따라) → EXP가 차면 승급, 오른 티어 1개당 은하옥 <b>+' + TIER_BONUS_GEMS + '</b> · 성운 크레딧 <b>+' + TIER_BONUS_CREDITS + '</b></span></div></li>' +
       '</ul>' +
       '<p class="cwh-rw-ex"><b>완전 클리어 예시</b> (20라운드 · 3차원 · 등급 SSS · 티어 +3) — 은하옥 <b>' + fmt(exBaseGems + g3.gems + 3 * TIER_BONUS_GEMS) + '</b> (기본 ' + fmt(exBaseGems) + ' + 등급 ' + fmt(g3.gems) + ' + 티어 ' + fmt(3 * TIER_BONUS_GEMS) + ') · 성운 크레딧 <b>' + fmt(exBaseCredits + exNodeCredits + g3.credits + 3 * TIER_BONUS_CREDITS) + '</b> (기본 ' + fmt(exBaseCredits) + ' + 노드 ' + fmt(exNodeCredits) + ' + 등급 ' + fmt(g3.credits) + ' + 티어 ' + fmt(3 * TIER_BONUS_CREDITS) + ')</p>';
   }
@@ -3425,15 +3673,21 @@
       return '<li class="' + (i === t.index ? 'is-cur' : (i < t.index ? 'is-done' : '')) + '" style="--tc:' + x.color + ';--tg:' + x.glow + '">' +
         '<i>' + ico(x.ico) + '</i><b>' + esc(x.name) + '</b>' + (i === t.index ? '<em>현재</em>' : (i < t.index ? '<em class="ok">완료</em>' : '<em class="dim">' + (i + 1) + '단계</em>')) + '</li>';
     }).join('');
+    var needRows = TIERS.slice(0, -1).map(function (x, i) {
+      return '<li' + (i === t.index ? ' class="is-cur"' : '') + ' style="--tc:' + x.color + '">' +
+        '<b>' + esc(x.name) + '</b><span>→ ' + esc(TIERS[i + 1].name) + '</span><em>' + TIER_EXP_NEED[i] + ' EXP</em></li>';
+    }).join('');
     return '<ul class="cwh-tierlist">' + rows + '</ul>' +
-      '<h4 class="cwh-rules-h">' + ico('heart') + ' 승급 조건 — 최종 승리(3-7 보스 격파) 시 남은 파티 HP</h4>' +
+      '<h4 class="cwh-rules-h">' + ico('heart') + ' 티어 EXP 획득 — 최종 승리(3-7 보스 격파) 시 남은 파티 HP</h4>' +
       '<ul class="cwh-rules">' +
-        '<li class="r3"><b>HP 80 이상</b><span>티어 <strong>+3</strong></span><em>게임 등급 SSS</em></li>' +
-        '<li class="r2"><b>HP 40 ~ 79</b><span>티어 <strong>+2</strong></span><em>게임 등급 SS</em></li>' +
-        '<li class="r1"><b>HP 1 ~ 39</b><span>티어 <strong>+1</strong></span><em>게임 등급 S</em></li>' +
-        '<li class="r0"><b>HP 0 (도전 실패 / 포기)</b><span>티어 <strong>+0</strong> (변동 없음 · 보상 없음)</span><em>게임 등급 A · B · C</em></li>' +
+        '<li class="r3"><b>HP 80 이상</b><span>티어 EXP <strong>+3</strong></span><em>게임 등급 SSS</em></li>' +
+        '<li class="r2"><b>HP 40 ~ 79</b><span>티어 EXP <strong>+2</strong></span><em>게임 등급 SS</em></li>' +
+        '<li class="r1"><b>HP 1 ~ 39</b><span>티어 EXP <strong>+1</strong></span><em>게임 등급 S</em></li>' +
+        '<li class="r0"><b>HP 0 (도전 실패 / 포기)</b><span>티어 EXP <strong>+0</strong> (변동 없음 · 보상 없음)</span><em>게임 등급 A · B · C</em></li>' +
       '</ul>' +
-      '<p class="cwh-note">' + ico('bulb') + '<span>최종 승리(완전 클리어 · 남은 HP 1 이상)에서만 남은 HP에 따라 티어가 오르고 보상을 받습니다. <b>HP 0 도전 실패 · 중도 포기</b>는 티어가 오르지도 내리지도 않고 <b>보상도 없습니다</b> (+0). 남은 HP는 최종 보스 격파 직후(보스 격파 회복 +14 포함) 기준입니다.</span></p>';
+      '<h4 class="cwh-rules-h">' + ico('medal') + ' 티어별 승급 필요 EXP — 티어가 오를수록 점점 많아집니다</h4>' +
+      '<ul class="cwh-tierneed">' + needRows + '</ul>' +
+      '<p class="cwh-note">' + ico('bulb') + '<span>최종 승리(완전 클리어 · 남은 HP 1 이상)에서만 티어 EXP를 얻고 보상을 받습니다. <b>HP 0 도전 실패 · 중도 포기</b>는 티어 EXP <b>+0</b> (하락 없음 · 보상 없음). 남은 HP는 최종 보스 격파 직후(보스 격파 회복 +14 포함) 기준입니다.</span></p>';
   }
 
   /* ── 전용 풀스크린 홈 ─────────────────────────────────────────────────── */
@@ -3444,6 +3698,10 @@
     var t = tierState();
     var cur = tierDef(t.index);
     var next = tierDef(Math.min(t.index + 1, TIERS.length - 1));
+    var atTierMax = t.index >= TIERS.length - 1;
+    var tierExpNow = atTierMax ? 0 : (t.exp || 0);
+    var tierNeedNow = atTierMax ? 0 : tierNeed(t.index);
+    var tierExpPct = atTierMax ? 100 : Math.round(tierExpNow / Math.max(1, tierNeedNow) * 100);
     var saved = lobbySavedRun();
     var seenTut = !!cwState().seenTut;
     var pips = TIERS.map(function (x, i) {
@@ -3458,13 +3716,13 @@
     }
     return '<header class="cwh-top">' +
         '<div class="cwh-title"><span class="cwh-logo">' + ico('coin') + '</span><div><b>성운 화폐전쟁</b><i>3차원 · ' + totalNodes() + '라운드 오토배틀</i></div></div>' +
-        '<button type="button" class="cw-tierbadge big" data-cw="tierJump" title="티어표로 이동" style="--tc:' + cur.color + ';--tg:' + cur.glow + '"><i>' + ico(cur.ico) + '</i><b>내 티어 · ' + esc(cur.name) + '</b><em>' + (t.index + 1) + ' / ' + TIERS.length + '</em></button>' +
+        '<button type="button" class="cw-tierbadge big" data-cw="tierJump" title="티어표로 이동" style="--tc:' + cur.color + ';--tg:' + cur.glow + '"><i>' + ico(cur.ico) + '</i><b>내 티어 · ' + esc(cur.name) + '</b><em>' + (t.index + 1) + ' / ' + TIERS.length + '</em>' + (atTierMax ? '' : '<span class="cw-tierbadge-exp">' + tierExpNow + ' / ' + tierNeedNow + ' EXP</span>') + '</button>' +
         '<button type="button" class="cw-btn exit" data-cw="lobbyClose">' + ico('home') + ' 나가기</button>' +
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-hero">' +
           '<h2 class="cwh-q">성운 화폐전쟁을 시작하시겠습니까?</h2>' +
-          '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>최종 승리(3-7 보스 격파)</b> 시 남은 HP에 따라 티어가 <b>+1 ~ +3</b> 오릅니다.</p>' +
+          '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>최종 승리(3-7 보스 격파)</b> 시 남은 HP에 따라 <b>티어 EXP +1 ~ +3</b> 을 얻고, EXP가 차면 티어가 오릅니다.</p>' +
           '<div class="cwh-acts">' + startActs +
             '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구와 같이하기</b><em>방 만들기 · 5km 주변 방 · 코드 입장</em></span></button>' +
           '</div>' +
@@ -3479,9 +3737,14 @@
               '<h3>' + ico('medal') + ' 내 화폐전쟁 티어</h3>' +
               '<div class="cwh-tier-hero"><span class="cwh-tier-ico">' + ico(cur.ico) + '</span><div><em>현재 티어</em><b>' + esc(cur.name) + '</b><i>' + (t.index + 1) + ' / ' + TIERS.length + ' 단계</i></div></div>' +
               '<div class="cwh-pips">' + pips + '</div>' +
-              '<p class="cwh-tier-next">' + (t.index >= TIERS.length - 1
+              '<div class="cwh-tierexp">' +
+                '<div class="cwh-tierexp-top"><b class="cwh-tierexp-cur">' + esc(cur.name) + ' · ' + tierExpNow + ' / ' + (atTierMax ? 'MAX' : tierNeedNow) + ' EXP</b>' +
+                  '<em>' + (atTierMax ? '최고 티어' : '다음 티어 ' + esc(next.name) + ' 까지 ' + Math.max(0, tierNeedNow - tierExpNow) + ' EXP') + '</em></div>' +
+                '<span class="cwh-tierexp-bar"><i style="width:' + tierExpPct + '%"></i></span>' +
+              '</div>' +
+              '<p class="cwh-tier-next">' + (atTierMax
                   ? '최고 티어 <b>챌린저</b> — 최종 승리 시 티어 승급 보너스(은하옥 +' + (3 * TIER_BONUS_GEMS) + ' · 크레딧 +' + (3 * TIER_BONUS_CREDITS) + ')는 그대로 받습니다.'
-                  : '다음 티어 <b style="color:' + next.color + '">' + esc(next.name) + '</b> 까지 <b>' + (TIERS.length - 1 - t.index) + '단계</b> — 최종 승리 시 남은 HP <b>80 이상</b>이면 한 번에 <b>+3</b>!') + '</p>' +
+                  : '최종 승리 시 남은 HP에 따라 티어 EXP <b>+1 ~ +3</b> (HP 80+ <b>+3</b> · 40+ <b>+2</b> · 1+ <b>+1</b>) — EXP가 차면 <b style="color:' + next.color + '">' + esc(next.name) + '</b> 로 승급!') + '</p>' +
               '<div class="cwh-record">' +
                 '<span>최고 라운드 <b>' + esc(t.bestStage || '-') + '</b></span>' +
                 '<span>최고 남은 HP <b>' + (t.wins ? t.bestHp : '-') + '</b></span>' +
@@ -3738,7 +4001,7 @@
       dim: run.dim, idx: run.idx, stage: stageLabel(run.dim, run.idx),
       streak: run.streak || 0, nodesCleared: run.nodesCleared || 0,
       alive: run.hp > 0 && !settled, finished: !!settled, left: false,
-      grade: settled ? settled.grade : '', tierGain: settled ? settled.gain : 0,
+      grade: settled ? settled.grade : '', tierGain: settled ? settled.gain : 0, tierExpGain: settled ? (settled.expGain || 0) : 0,
       updatedAt: Date.now()
     };
     updateRoomLocalMy(payload);
@@ -3753,7 +4016,7 @@
       dim: run.dim, idx: run.idx, stage: res.full ? '3-7' : stageLabel(run.dim, run.idx),
       streak: run.streak || 0, nodesCleared: res.cleared,
       alive: false, finished: true, left: false,
-      grade: res.grade, tierGain: res.gain, tierIndex: tierState().index,
+      grade: res.grade, tierGain: res.gain, tierExpGain: res.expGain || 0, tierIndex: tierState().index,
       finishedAt: Date.now(), updatedAt: Date.now()
     };
     updateRoomLocalMy(payload);
@@ -3854,7 +4117,7 @@
         (p.finished && p.grade ? gradeBadgeHtml(p.grade) : '<span class="wait">플레이 중</span>') +
         '<span class="st">' + esc(p.stage || stageLabel(p.dim, p.idx)) + '</span>' +
         '<span class="hp">HP ' + Math.max(0, Math.round(p.hp || 0)) + '</span>' +
-        '<span class="tg">' + (p.tierGain > 0 ? '티어 +' + p.tierGain : '티어 +0') + '</span>' +
+        '<span class="tg">' + (p.tierGain > 0 ? '티어 +' + p.tierGain : '티어 +0') + (p.tierExpGain ? ' · EXP +' + p.tierExpGain : '') + '</span>' +
       '</li>';
     }).join('');
     return '<div class="cw-roomrank" id="cwRoomRank">' +
@@ -4188,7 +4451,7 @@
       setGold: function (n) { if (!run) return 0; run.gold = Math.max(0, Math.floor(Number(n) || 0)); saveRun(); if (root) render(); return run.gold; },
       room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)) }; },
       enemies: function () { return run ? simulateBattle(run, nodeTypeAt(run.dim, run.idx), {}) : null; },
-      setTier: function (i) { var t = tierState(); t.index = clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1); BR().saveState({ immediate: true }); syncTierNode(); if (root) render(); return t.index; },
+      setTier: function (i) { var t = tierState(); t.index = clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1); t.exp = 0; BR().saveState({ immediate: true }); syncTierNode(); if (root) render(); return t.index; },
       view: function () { return { screen: screen, mode: mode, roomCode: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)), overlay: overlay ? overlay.className : '' }; },
       /* 최종 승리 정산 검증 — 실제 settle 경로 그대로 */
       settleFull: function (hp) {

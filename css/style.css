@@ -7583,53 +7583,134 @@ i.jade-credit, .credit-chip {
 .sssp-cinema.is-nova .scx-surge { box-shadow: 0 0 120px 40px rgba(180, 230, 255, .55); }
 
 /* ══════════════════════════════════════════════════════════════════════════
- *  v192 · 타이틀 — 픽업 스포일러 대신 성운 아스트롤라베 엠블럼
+ *  v192 → v194 · 타이틀 — 카드 박스 없는 투명 성운 아스트롤라베 엠블럼
+ *   · 배경 성운·궤도 위에 회전 링 + 빛나는 코어만 자연스럽게 떠 있습니다
+ *   · 상단 키커와 중복되는 문구 제거, 얇은 한 줄 칩(성운 아레나 · 도약 · 모험)만 은은하게
  * ======================================================================== */
-.ts-banner.is-emblem { display: flex; justify-content: center; padding: 6px 0 2px; }
-.ts-banner.is-emblem::before, .ts-banner.is-emblem::after { display: none; }
+.title-screen .ts-inner { gap: 9px; }
+/* 텍스트 뒤 아주 옅은 성운 베일 — 밝은 궤도·별빛이 글자를 가리지 않도록 */
+.ts-inner::before {
+  content: ''; position: absolute; left: 50%; top: 48%; width: 112%; height: 124%;
+  transform: translate(-50%, -50%); z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(4, 6, 18, .62), rgba(4, 6, 18, .34) 50%, transparent 78%);
+  filter: blur(18px);
+}
+.ts-kicker { margin: 0; }
+.ts-logo { margin: 0; }
+.ts-logo-kr { margin: 0; }
+.ts-sub { margin: 0; text-shadow: 0 1px 14px rgba(4, 6, 18, .85), 0 0 26px rgba(4, 6, 18, .6); }
+.ts-start { margin-top: 5px; }
+.ts-note { margin: 0; text-shadow: 0 1px 10px rgba(4, 6, 18, .8); }
+
+.ts-banner.is-emblem {
+  display: flex; justify-content: center;
+  margin: 5px 0 3px; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; animation: none;
+}
+.ts-banner.is-emblem::before, .ts-banner.is-emblem::after { display: none; content: none; }
 .ts-emblem {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  width: min(320px, 74vw); padding: 20px 18px 16px; border-radius: 20px;
-  background:
-    radial-gradient(70% 60% at 50% 0%, rgba(140, 150, 255, .28), transparent 70%),
-    linear-gradient(180deg, rgba(20, 24, 52, .9), rgba(8, 10, 24, .92));
-  border: 1px solid rgba(170, 190, 255, .32);
-  box-shadow: 0 20px 50px -24px #000, inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 44px -26px rgba(150, 170, 255, .9);
-  overflow: hidden;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px;
+  width: auto; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; overflow: visible;
 }
-.ts-emblem > b {
-  position: relative; z-index: 2; margin-top: 6px;
-  font-family: var(--font-disp); font-size: clamp(11px, 1.5vw, 13px); letter-spacing: .2em;
-  color: #eef2ff; text-align: center;
+/* ── 아스트롤라베 무대 (투명) ── */
+.ts-em-orb {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 136px; height: 116px; overflow: visible;
 }
-.ts-emblem > em {
-  position: relative; z-index: 2; font-style: normal;
-  font-size: clamp(10px, 1.3vw, 12px); letter-spacing: .16em; color: #b9c6f0;
+.ts-em-orb::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 206px; height: 156px;
+  transform: translate(-50%, -50%); z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(150, 180, 255, .34), rgba(205, 145, 255, .15) 46%, transparent 74%);
+  filter: blur(9px); animation: tsEmBreath 5.4s ease-in-out infinite;
 }
-.ts-emblem > i {
-  position: relative; z-index: 2; margin-top: 2px; font-style: normal;
-  font-size: 10.5px; letter-spacing: .12em; color: #8fa4d8;
+@keyframes tsEmBreath {
+  0%, 100% { opacity: .6; transform: translate(-50%, -50%) scale(.94); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
 }
+/* 눈금 링 — 별의 지도(아스트롤라베) 눈금 */
+.ts-em-ticks {
+  position: absolute; left: 50%; top: 50%; width: 130px; height: 130px; margin: -65px 0 0 -65px;
+  border-radius: 50%; pointer-events: none; opacity: .55;
+  background: repeating-conic-gradient(from 0deg, rgba(200, 216, 255, .5) 0deg 1.3deg, transparent 1.3deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 6.5px), #000 calc(100% - 5.5px), #000 calc(100% - 1.5px), transparent calc(100% - .5px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 6.5px), #000 calc(100% - 5.5px), #000 calc(100% - 1.5px), transparent calc(100% - .5px));
+  animation: tsEmSpin 52s linear infinite;
+}
+.ts-em-ring {
+  position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none;
+  border: 1px solid rgba(168, 190, 255, .34);
+}
+.ts-em-ring.a {
+  width: 112px; height: 112px; margin: -56px 0 0 -56px;
+  border-top-color: rgba(255, 224, 246, .9); border-right-color: rgba(150, 210, 255, .72);
+  border-bottom-color: rgba(150, 170, 255, .22);
+  box-shadow: 0 0 14px -4px rgba(150, 185, 255, .55);
+  animation: tsEmSpin 20s linear infinite;
+}
+.ts-em-ring.b {
+  width: 84px; height: 84px; margin: -42px 0 0 -42px;
+  border-color: rgba(255, 190, 235, .26); border-bottom-color: rgba(255, 214, 244, .85);
+  border-left-color: rgba(160, 220, 255, .55);
+  animation: tsEmSpin 13s linear infinite reverse;
+}
+@keyframes tsEmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+/* 궤도를 도는 작은 별 — 링 위를 천천히 흐릅니다 */
+.ts-em-spin {
+  position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none;
+  width: 112px; height: 112px; margin: -56px 0 0 -56px;
+  animation: tsEmSpin 20s linear infinite;
+}
+.ts-em-spin.b { width: 84px; height: 84px; margin: -42px 0 0 -42px; animation: tsEmSpin 13s linear infinite reverse; }
+.ts-em-spin i {
+  position: absolute; left: 50%; top: -2.5px; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: #fff;
+  box-shadow: 0 0 8px 2px rgba(215, 232, 255, .95), 0 0 18px 4px rgba(160, 190, 255, .55);
+}
+.ts-em-spin.b i { width: 4px; height: 4px; margin-left: -2px; top: -2px; background: #ffe6f7; box-shadow: 0 0 8px 2px rgba(255, 200, 240, .9); }
+/* 빛나는 코어 — 박스 없이 성운 한가운데 떠 있는 별핵 */
 .ts-em-core {
   position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
-  width: 54px; height: 54px; border-radius: 50%; color: #dbe6ff;
-  background: radial-gradient(circle at 40% 30%, rgba(200, 215, 255, .5), rgba(40, 50, 110, .9) 70%);
-  border: 1px solid rgba(190, 210, 255, .55);
-  box-shadow: 0 0 30px -6px rgba(150, 180, 255, .9), inset 0 0 18px rgba(150, 180, 255, .35);
+  width: 56px; height: 56px; border-radius: 50%; color: #f2f6ff;
+  background: radial-gradient(circle at 38% 30%, rgba(232, 240, 255, .92), rgba(140, 160, 255, .6) 44%, rgba(44, 52, 120, .78) 78%, rgba(16, 20, 52, .88) 100%);
+  border: 1px solid rgba(212, 226, 255, .62);
+  box-shadow: 0 0 22px 2px rgba(150, 185, 255, .62), 0 0 64px 14px rgba(150, 125, 255, .34), inset 0 0 18px rgba(200, 222, 255, .45);
+  animation: tsEmPulse 4.4s ease-in-out infinite;
 }
-.ts-em-core .ni { width: 30px; height: 30px; }
-.ts-em-ring {
-  position: absolute; left: 50%; top: 26px; width: 128px; height: 128px; margin-left: -64px;
-  border-radius: 50%; border: 1px solid rgba(170, 190, 255, .38);
-  border-top-color: rgba(255, 220, 245, .85); border-right-color: rgba(150, 210, 255, .6);
-  animation: tsEmSpin 18s linear infinite; pointer-events: none;
+.ts-em-core .ni { width: 28px; height: 28px; filter: drop-shadow(0 0 7px rgba(215, 235, 255, .95)); }
+@keyframes tsEmPulse {
+  0%, 100% { box-shadow: 0 0 20px 1px rgba(150, 185, 255, .55), 0 0 54px 10px rgba(150, 125, 255, .28), inset 0 0 16px rgba(200, 222, 255, .4); }
+  50% { box-shadow: 0 0 30px 4px rgba(180, 208, 255, .85), 0 0 84px 20px rgba(175, 145, 255, .48), inset 0 0 20px rgba(225, 240, 255, .6); }
 }
-.ts-em-ring.b { width: 96px; height: 96px; margin-left: -48px; top: 42px; border-color: rgba(255, 190, 235, .3); border-bottom-color: rgba(255, 210, 240, .8); animation-duration: 11s; animation-direction: reverse; }
-@keyframes tsEmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ts-em-ring { animation: none; } }
-/* v192 — 타이틀 문구 간격 (한글 부제 · 안내 문구가 붙어 보이지 않게) */
-.ts-logo-kr { margin: 2px 0 6px; }
-.ts-sub { margin: 0 0 4px; }
+/* 얇은 한 줄 칩 — 중복 문구 없이 세계관만 은은하게 */
+.ts-em-chip {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 17px; border-radius: 999px;
+  border: 1px solid rgba(176, 196, 255, .24);
+  background: linear-gradient(180deg, rgba(140, 160, 255, .14), rgba(90, 100, 200, .09));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 0 26px -12px rgba(160, 185, 255, .85);
+  font-size: clamp(10px, 1.15vw, 11.5px); letter-spacing: .2em; color: #cfd9ff; white-space: nowrap;
+  text-shadow: 0 0 12px rgba(150, 185, 255, .55);
+}
+.ts-em-chip::before, .ts-em-chip::after {
+  content: ''; width: 3px; height: 3px; border-radius: 50%; background: #bcd0ff; opacity: .75;
+  box-shadow: 0 0 6px 1px rgba(180, 205, 255, .85);
+}
+@media (max-width: 640px) {
+  .title-screen .ts-inner { gap: 8px; }
+  .ts-em-orb { width: 118px; height: 100px; }
+  .ts-em-orb::before { width: 178px; height: 132px; }
+  .ts-em-ticks { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+  .ts-em-ring.a, .ts-em-spin { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+  .ts-em-ring.b, .ts-em-spin.b { width: 72px; height: 72px; margin: -36px 0 0 -36px; }
+  .ts-em-core { width: 48px; height: 48px; }
+  .ts-em-core .ni { width: 24px; height: 24px; }
+  .ts-em-chip { padding: 4px 13px; font-size: 9.5px; letter-spacing: .16em; }
+  .ts-start { margin-top: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-em-ticks, .ts-em-ring, .ts-em-spin, .ts-em-core, .ts-em-orb::before { animation: none !important; }
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
  *  v192 · SSS+ 시네마틱 웅장화 — 별빛 워프 · 다중 충격파 · 신광 · 카메라 셰이크
