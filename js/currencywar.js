@@ -1350,9 +1350,10 @@
     var km = NODE_META[kind] || NODE_META.combat;
     var tier = tierState();
     var cur = tierDef(tier.index);
+    /* 🚪 친구 방 모드에서만 방 현황 버튼 — 솔로 인게임에는 두지 않습니다 (v192) */
     var partyBtn = (mode === 'room' && roomCode)
       ? '<button class="cw-btn party in" type="button" data-cw="party" title="친구 방 현황 · 나가기"><span>' + ico('users') + '</span><b>친구 방</b><em>' + esc(roomCode) + '</em></button>'
-      : '<button class="cw-btn party" type="button" data-cw="party" title="친구와 같이하기 — 방 만들기 · 참가"><span>' + ico('users') + '</span><b>친구랑 같이하기</b></button>';
+      : '';
     return '<div class="cw-tl">' +
         '<button class="cw-btn exit" type="button" data-cw="exit" title="나가기 — 저장하거나 포기할 수 있어요">' + ico('home') + '<span>나가기</span></button>' +
         '<button class="cw-tiermine" type="button" data-cw="tierJump" style="--tc:' + cur.color + ';--tg:' + cur.glow + '" title="' + esc('내 티어 — ' + cur.name + ' (' + (tier.index + 1) + '/' + TIERS.length + ') · 티어표 보기') + '">' +
@@ -1376,6 +1377,57 @@
       '</div>';
   }
 
+  /** 💎 좌측 유대를 누르면 — 소속 카드 목록 · 단계별 효과 */
+  function synCardsOf(syn) {
+    if (!syn) return [];
+    return allCards().filter(function (c) {
+      if (syn.kind === 'elem') return elementOf(c).key === syn.key;
+      if (syn.kind === 'zone') return (roleOf(c).key === 'dealer' || roleOf(c).key === 'sub') === (syn.key === 'front');
+      if (syn.kind === 'destiny') return destinyOfCard(c).key === syn.key;
+      return true;
+    });
+  }
+  function openSyn(synId) {
+    if (!run) return;
+    var syn = synById(synId) || DEST_SYN.filter(function (d) { return d.id === synId; })[0];
+    if (!syn) return;
+    var cur = synergyOf(run).list.filter(function (x) { return x.syn.id === syn.id; })[0] || { count: 0, lv: 0 };
+    var cards = synCardsOf(syn).slice().sort(function (a, b) { return (costOf(a) || 1) - (costOf(b) || 1); });
+    var own = {};
+    (run.units || []).forEach(function (u) {
+      var k = u.cardId;
+      own[k] = own[k] || { n: 0, board: 0 };
+      own[k].n += 1;
+      if (u.zone === 'board') own[k].board += 1;
+    });
+    var tiers = (syn.tiers || []).map(function (n, i) {
+      var on = cur.count >= n;
+      return '<li class="' + (on ? 'on' : '') + '"><b>' + n + '명</b>' + ico('next') + '<span>' + esc((syn.tiers_desc && syn.tiers_desc[i]) || '') + '</span>' +
+        (on ? '<em>활성</em>' : '') + '</li>';
+    }).join('');
+    var list = cards.map(function (c) {
+      var o = own[c.id];
+      var el = elementOf(c);
+      var cost = costOf(c) || 1;
+      return '<span class="cw-syncard' + (o ? ' own' : '') + (o && o.board ? ' on' : '') + '" style="--ec:' + el.color + '">' +
+        '<span class="cw-sc-art">' + artHtml(c, 'cw-sc-img') + '</span>' +
+        '<span class="cw-sc-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(c.grade || '') + '</span>' +
+        '<span class="cw-sc-cost">' + ico('coin') + '-' + cost + 'G</span>' +
+        '<span class="cw-sc-name">' + esc(c.name) + '</span>' +
+        (o ? '<span class="cw-sc-own">' + (o.board ? '출전 ' + o.board : '대기석 ' + o.n) + '</span>' : '') +
+      '</span>';
+    }).join('');
+    openOverlay(
+      '<div class="cw-ov-head"><h3><i class="cw-syn-dia" style="--ec:' + syn.color + '"><u></u><span>' + ico(syn.ico) + '</span></i> ' + esc(syn.name) + '</h3>' +
+        '<span class="cw-ov-tag" style="--ec:' + syn.color + '">' + cur.count + '명 보유' + (cur.lv ? ' · ' + cur.lv + '단계' : '') + '</span>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body">' +
+        '<p class="cw-ov-note">' + ico('bulb') + ' ' + esc(syn.desc || '') + ' — 같은 <b>' + esc(syn.name) + '</b> 유닛을 <b>' + (syn.tiers || []).join(' / ') + '명</b> 모으면 단계가 올라갑니다.</p>' +
+        '<ul class="cw-syntiers">' + tiers + '</ul>' +
+        '<h4 class="cw-ov-h">' + ico('card') + ' ' + esc(syn.name) + ' 카드 ' + cards.length + '장</h4>' +
+        '<div class="cw-syncards">' + list + '</div>' +
+      '</div>', 'syn');
+  }
   function synColumnHtml() {
     var syn = synergyOf(run);
     var list = syn.list.filter(function (x) { return x.count > 0 || x.lv > 0; });
@@ -1392,10 +1444,10 @@
           return '<b class="' + (x.count >= n ? 'on' : '') + '">' + n + '</b>';
         }).join('<em>/</em>');
         var tip = s2.name + (x.lv && s2.tiers_desc ? ' · ' + s2.tiers_desc[x.lv - 1] : (s2.desc ? ' · ' + s2.desc : ''));
-        return '<span class="cw-syn-item' + (x.lv ? ' on' : '') + '" style="--ec:' + s2.color + '" title="' + esc(tip) + '">' +
+        return '<button type="button" class="cw-syn-item' + (x.lv ? ' on' : '') + '" data-cw="synOpen" data-syn="' + esc(s2.id) + '" style="--ec:' + s2.color + '" title="' + esc(tip) + '">' +
           '<i class="cw-syn-dia"><u></u><span>' + ico(s2.ico) + '</span><b>' + x.count + '</b></i>' +
           '<span class="cw-syn-tx"><b>' + esc(s2.name.replace(/의 .*$/, '')) + '</b><em class="cw-syn-tval">' + tiers + '</em></span>' +
-        '</span>';
+        '</button>';
       }).join('') + '</aside>';
   }
   function boardHtml() { return boardGridHtml(); }
@@ -1416,7 +1468,7 @@
     return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + '" data-cw="buy" data-i="' + i + '" style="--ec:' + el.color + '">' +
       '<span class="cw-sh-art">' + artHtml(c, 'cw-sh-img') + '</span>' +
       '<span class="cw-sh-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(c.grade || '') + '</span>' +
-      '<span class="cw-sh-cost"><i>' + cost + '코</i><b>' + ico('coin') + cost + 'G</b></span>' +
+      '<span class="cw-sh-cost"><i>' + cost + '코</i><b>' + ico('coin') + '-' + cost + 'G</b></span>' +
       (rec ? '<span class="cw-sh-rec">추천</span>' : '') +
       merge +
       '<span class="cw-sh-name">' + esc(c.name) + '</span>' +
@@ -1590,7 +1642,7 @@
       '<div class="cw-ov-body cw-shop-body">' +
         '<div class="cw-shop-top"><span class="cw-odds">' + odds + '</span>' +
           '<span class="cw-shop-btns">' +
-            '<button type="button" class="cw-btn re" data-cw="reroll"' + (run.gold < rerollCost ? ' disabled' : '') + '>' + ico('refresh') + ' 리롤 <small>' + rerollCost + 'G</small></button>' +
+            '<button type="button" class="cw-btn re" data-cw="reroll"' + (run.gold < rerollCost ? ' disabled' : '') + '>' + ico('refresh') + ' 리롤 <small>-' + rerollCost + 'G</small></button>' +
             '<button type="button" class="cw-btn lk' + (run.shopLocked ? ' on' : '') + '" data-cw="lock">' + ico(run.shopLocked ? 'lock' : 'unlock') + ' ' + (run.shopLocked ? '잠김' : '잠금') + '</button>' +
           '</span></div>' +
         '<div class="cw-shop-grid">' + run.shop.map(shopCardHtml).join('') + '</div>' +
@@ -1617,7 +1669,7 @@
           '<span class="cw-xpwrap"><span class="cw-xpbar mini"><i style="width:' + xpPct + '%"></i></span><em class="cwxp">' + xpTxt + '</em></span>' +
         '</span>' +
         '<button class="cw-ab xp" type="button" data-cw="xp"' + (run.gold < XP_COST || isMax ? ' disabled' : '') + ' title="경험치 ' + XP_GAIN + '을 사서 레벨을 올립니다">' +
-          ico('growth') + '<b>레벨업</b><em>' + XP_COST + 'G</em></button>' +
+          ico('growth') + '<b>레벨업</b><em>-' + XP_COST + 'G</em></button>' +
       '</div>' +
       benchHtml() +
       '<div class="cw-dk-rt">' +
@@ -1703,6 +1755,7 @@
     var oldOv = root.querySelector('#cwOverlay');
     if (oldOv && !oldOv.hidden && oldOv.innerHTML.trim()) keep = { html: oldOv.innerHTML, cls: oldOv.className };
     root.classList.toggle('tut-on', !!(run.tutorial && run.tutStep));
+    root.classList.toggle('cw-sel', !!selectedUid);
     root.innerHTML =
       '<div class="cw-top">' + hudHtml() + '</div>' +
       roomStripHtml() +
@@ -1752,12 +1805,13 @@
     handleAct(btn);
   }
   function handleAct(btn) {
+      if (Date.now() < suppressClick) return;
       var act = btn.getAttribute('data-cw');
       if (act === 'unit') { onUnitClick(btn.getAttribute('data-uid')); return; }
       if (act === 'slot') { onSlotClick(btn.getAttribute('data-slot')); return; }
       if (act === 'buy') { onBuy(Number(btn.getAttribute('data-i'))); return; }
       if (act === 'reroll') { onReroll(); return; }
-      if (act === 'lock') { run.shopLocked = !run.shopLocked; ui('tab'); cwSfx('lock'); saveRun(); render(); return; }
+      if (act === 'lock') { run.shopLocked = !run.shopLocked; ui('tab'); cwSfx('lock'); saveRun(); render(); refreshShopIfOpen(); return; }
       if (act === 'xp') {
         var lvBefore = run.level;
         if (buyXp(run)) {
@@ -1771,6 +1825,7 @@
       if (act === 'sellmode') { sellMode = !sellMode; ui('tab'); render(); return; }
     if (act === 'howto') { openHowto(); return; }
       if (act === 'shopOpen') { openShop(); return; }
+      if (act === 'synOpen') { openSyn(btn.getAttribute('data-syn')); return; }
       if (act === 'grantTake') { takeGrant(); return; }
     if (act === 'node') { enterNode(); return; }
       if (act === 'guide') { openGuide(guideTab); return; }
@@ -1838,6 +1893,14 @@
     if (!root || root.__cwBound) return;
     root.__cwBound = true;
     root.addEventListener('click', onDelegated);
+    if (!root.__cwDrag) {
+      root.__cwDrag = true;
+      root.addEventListener('pointerdown', onPointerDown, { passive: true });
+      root.addEventListener('pointermove', onPointerMove, { passive: false });
+      root.addEventListener('pointerup', onPointerUp);
+      root.addEventListener('pointercancel', onPointerUp);
+      root.addEventListener('click', onOverlayBackdrop);
+    }
     var host = arenaHostEl();
     if (host && !host.__cwAct) { host.__cwAct = true; host.addEventListener('click', onDelegated); }
   }
@@ -1852,7 +1915,7 @@
     var srcEl = document.querySelector('#cwOverlay .cw-shop-grid [data-cw="buy"][data-i="' + i + '"]');
     var srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
     var cost = costOf(c);
-    if (run.gold < cost) { toast('금화가 부족해요 (필요 ' + cost + ')', 'warn'); ui('off'); return; }
+    if (run.gold < cost) { toast('금화가 부족해요 — 필요 -' + cost + 'G', 'warn'); ui('off'); return; }
     var same = countOf(run, s.cardId, 1);
     if (benchFreeSlots(run) <= 0 && same < 2) { toast('대기석이 가득 찼어요 — 유닛을 팔거나 배치해 주세요', 'warn'); return; }
     run.gold -= cost;
@@ -1870,20 +1933,182 @@
     if (reopen && (!run.tutorial || run.tutStep === 1)) openShop();
   }
   function onReroll() {
+    if (!run) return;
     var cost = Math.max(1, REROLL_COST - (run.mods.rerollCut || 0));
-    if (run.gold < cost) { toast('금화가 부족해요', 'warn'); return; }
+    if (run.gold < cost) { toast('금화가 부족해요 — 필요 -' + cost + 'G', 'warn'); ui('off'); return; }
     run.gold -= cost;
     run.rerolls = (run.rerolls || 0) + 1;
     run.shop = rollShop(run, 5);
     run.shopLocked = false;
     ui('tab');
     cwSfx('reroll');
+    addLog(run, '상점 리롤 — -' + cost + 'G');
     saveRun(); render();
     coinFx(-cost, null);
+    /* 🛒 팝업을 연 채 리롤했다면 카드 5장이 바로 바뀌도록 팝업을 새로 그립니다 (v192) */
+    refreshShopIfOpen();
+  }
+  /** 상점 팝업이 열려 있으면 현재 run 상태로 다시 그립니다 */
+  function refreshShopIfOpen() {
+    var ov = $('#cwOverlay');
+    if (ov && !ov.hidden && String(ov.className || '').indexOf('shop') >= 0) openShop();
+  }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🖐 v192 — 드래그&드롭 배치 (Pointer Events · 아이패드 터치 + 마우스)
+   * ==================================================================== */
+  var drag = null;                 /* { uid, sx, sy, started, ghost, pid, refund } */
+  var lastTap = { uid: null, t: 0 };
+  var suppressClick = 0;
+  var DRAG_START_PX = 8;
+
+  function unitRefOf(u) {
+    if (!u) return null;
+    return u.zone === 'bench' ? ('bench-' + u.slot) : String(u.slot);
+  }
+  /** 더블탭 — 대기석 ⇄ 보드 즉시 이동 */
+  function quickToggleZone(u) {
+    if (!u) return;
+    if (u.zone === 'bench') {
+      if (deployedCount(run) >= deployLimit(run)) {
+        toast('출전 한도 Lv.' + deployLimit(run) + ' — [레벨업]으로 레벨을 올려 주세요', 'warn');
+        return;
+      }
+      var slot = -1;
+      for (var i = 0; i < BOARD_MAX; i++) { if (!slotUnit(i)) { slot = i; break; } }
+      if (slot < 0) { toast('전술 보드가 가득 찼어요', 'warn'); return; }
+      moveUnitTo(u.uid, String(slot));
+      toast(cardName(u.cardId) + ' — ' + (Math.floor(slot / BOARD_COLS) + 1) + '열로 출전', 'gold');
+    } else {
+      var n = zoneUsed(run, 'bench');
+      moveUnitTo(u.uid, 'bench-' + n);
+      toast(cardName(u.cardId) + ' — 대기석으로 회수', 'gold');
+    }
+  }
+  function dragGhostEl(u) {
+    var c = CARD(u.cardId);
+    var g = document.createElement('div');
+    g.className = 'cw-drag-ghost';
+    var el = $('[data-uid="' + u.uid + '"]');
+    var w = el ? Math.round(el.getBoundingClientRect().width) : 84;
+    var h = el ? Math.round(el.getBoundingClientRect().height) : 96;
+    g.style.width = w + 'px'; g.style.height = h + 'px';
+    var art = artOf(c);
+    g.innerHTML = (art ? '<img src="' + esc(art) + '" alt="" />' : '') + '<span>' + esc(c ? c.name : '') + '</span>';
+    document.body.appendChild(g);
+    return g;
+  }
+  function clearDragMarks() {
+    if (!root) return;
+    root.classList.remove('cw-dragging');
+    $$('.can-drop, .can-swap').forEach(function (e) { e.classList.remove('can-drop', 'can-swap'); });
+    var z = document.getElementById('cwSellZone');
+    if (z && z.parentNode) z.parentNode.removeChild(z);
+    if (drag && drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+    drag = null;
+  }
+  function showSellZone(u) {
+    if (!root || !u) return;
+    var z = document.getElementById('cwSellZone');
+    if (!z) {
+      z = document.createElement('div');
+      z.id = 'cwSellZone'; z.className = 'cw-sellzone';
+      root.appendChild(z);
+    }
+    z.innerHTML = ico('coin') + '<b>놓아서 판매</b><em>+' + sellRefundOf(u) + 'G</em>';
+  }
+  function markDropTargets(u) {
+    if (!root || !u) return;
+    $$('.cw-slot[data-cw="slot"]').forEach(function (e) { e.classList.add('can-drop'); });
+    $$('.cw-unit').forEach(function (e) { if (e.getAttribute('data-uid') !== u.uid) e.classList.add('can-swap'); });
+  }
+  function dragTargetAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    if (!el || !el.closest) return null;
+    var sell = el.closest('#cwSellZone');
+    if (sell) return { kind: 'sell', el: sell };
+    var unit = el.closest('.cw-unit[data-uid]');
+    if (unit) return { kind: 'unit', el: unit, uid: unit.getAttribute('data-uid') };
+    var slot = el.closest('.cw-slot[data-cw="slot"]');
+    if (slot) return { kind: 'slot', el: slot, ref: slot.getAttribute('data-slot') };
+    return null;
+  }
+  function onPointerDown(ev) {
+    if (ev.button != null && ev.button !== 0) return;
+    if (!run || battle || !root) return;
+    if (ev.target.closest && ev.target.closest('#cwOverlay, .cw-tut, .cw-dock-rt, .cw-btn, .cw-ab')) return;
+    var el = ev.target.closest && ev.target.closest('.cw-unit[data-uid]');
+    if (!el) return;
+    var u = unitById(run, el.getAttribute('data-uid'));
+    if (!u) return;
+    drag = { uid: u.uid, sx: ev.clientX, sy: ev.clientY, started: false, ghost: null, pid: ev.pointerId };
+  }
+  function onPointerMove(ev) {
+    if (!drag || !run) return;
+    if (drag.pid != null && ev.pointerId != null && ev.pointerId !== drag.pid) return;
+    if (!drag.started) {
+      var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+      if (Math.hypot(dx, dy) < DRAG_START_PX) return;
+      var u0 = unitById(run, drag.uid);
+      if (!u0) { drag = null; return; }
+      drag.started = true;
+      selectedUid = null;
+      if (root) { root.classList.add('cw-dragging', 'cw-sel'); }
+      drag.ghost = dragGhostEl(u0);
+      markDropTargets(u0);
+      showSellZone(u0);
+      ui('tap');
+      try { if (root.setPointerCapture && ev.pointerId != null) root.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
+    if (drag.ghost) {
+      drag.ghost.style.transform = 'translate(' + (ev.clientX - drag.ghost.offsetWidth / 2) + 'px,' + (ev.clientY - drag.ghost.offsetHeight / 2) + 'px)';
+    }
+    if (drag.ghost) drag.ghost.classList.add('on');
+    var t = dragTargetAt(ev.clientX, ev.clientY);
+    $$('.is-over').forEach(function (e) { e.classList.remove('is-over'); });
+    if (t && t.el) t.el.classList.add('is-over');
+    if (ev.cancelable) ev.preventDefault();
+  }
+  function onPointerUp(ev) {
+    if (!drag) return;
+    var d = drag;
+    if (!d.started) { drag = null; return; }
+    suppressClick = Date.now() + 400;
+    var t = dragTargetAt(ev.clientX, ev.clientY);
+    var u = unitById(run, d.uid);
+    clearDragMarks();
+    if (!u || !t) return;
+    if (t.kind === 'sell') {
+      var r = sellRefundOf(u);
+      sellUnit(u.uid);
+      toast(cardName(u.cardId) + ' 판매 · +' + r + '골드', 'gold');
+      return;
+    }
+    if (t.kind === 'slot') { moveUnitTo(u.uid, t.ref); return; }
+    if (t.kind === 'unit' && t.uid && t.uid !== u.uid) {
+      var other = unitById(run, t.uid);
+      var ref = unitRefOf(other);
+      if (ref) moveUnitTo(u.uid, ref);
+    }
+  }
+  /** 오버레이 바깥(어두운 백드롭) 탭 → 닫기 (획득·나가기·결산은 제외) */
+  function onOverlayBackdrop(ev) {
+    if (!overlay || overlay.hidden) return;
+    if (ev.target !== overlay) return;
+    var cls = ' ' + (overlay.className || '') + ' ';
+    if (cls.indexOf(' grant ') >= 0 || cls.indexOf(' exit ') >= 0 || cls.indexOf(' settle ') >= 0) return;
+    closeOverlay();
   }
   function onUnitClick(uid) {
     var u = unitById(run, uid);
     if (!u) return;
+    /* 👆👆 더블탭 — 대기석이면 빈 보드 칸으로 바로 출전, 보드면 대기석으로 회수 */
+    var now = Date.now();
+    if (lastTap.uid === uid && (now - lastTap.t) < 340 && !sellMode && !pendingEquipRelic) {
+      lastTap = { uid: null, t: 0 };
+      quickToggleZone(u);
+      return;
+    }
+    lastTap = { uid: uid, t: now };
     if (sellMode) {
       var cost = costOf(CARD(u.cardId)) || 1;
       var refund = Math.max(1, Math.round(cost * Math.pow(3, u.star - 1)) - (u.star > 1 ? 1 : 0));
@@ -1911,8 +2136,13 @@
   }
   function onSlotClick(ref) {
     if (!selectedUid) { toast('먼저 유닛을 눌러 선택해 주세요', 'warn'); return; }
-    var u = unitById(run, selectedUid);
-    if (!u) return;
+    moveUnitTo(selectedUid, ref);
+  }
+  /** 유닛을 슬롯으로 이동/스왑 — 탭 · 드래그 · 더블탭이 모두 이 함수를 씁니다 */
+  function moveUnitTo(uid, ref) {
+    if (!run) return false;
+    var u = unitById(run, uid);
+    if (!u) return false;
     var toBench = String(ref).indexOf('bench') === 0;
     if (toBench) {
       u.zone = 'bench'; u.slot = Number(String(ref).split('-')[1]) || 0;
@@ -1920,18 +2150,26 @@
     } else {
       var slot = clamp(Number(ref) || 0, 0, BOARD_MAX - 1);
       if (u.zone !== 'board' && deployedCount(run) >= deployLimit(run)) {
-        toast('출전 한도 Lv.' + deployLimit(run) + ' — [경험치]로 레벨을 올리면 더 많이 나갈 수 있어요', 'warn');
-        return;
+        toast('출전 한도 Lv.' + deployLimit(run) + ' — [레벨업]으로 레벨을 올리면 더 많이 나갈 수 있어요', 'warn');
+        return false;
       }
       var occ = slotUnit(slot);
       if (occ && occ.uid !== u.uid) { occ.zone = u.zone === 'board' ? 'board' : 'bench'; occ.slot = u.slot; }
       u.zone = 'board'; u.slot = slot;
     }
+    selectedUid = null;
     closeOverlay();
     ui('on');
     addLog(run, (toBench ? '대기석으로 이동' : (Math.floor(u.slot / BOARD_COLS) + 1) + '열 배치') + ' — ' + cardName(u.cardId));
     saveRun(); render();
     if (run.tutorial) tutAdvanceCheck();
+    return true;
+  }
+  /** 유닛 판매 환급 골드 */
+  function sellRefundOf(u) {
+    if (!u) return 0;
+    var cost = costOf(CARD(u.cardId)) || 1;
+    return Math.max(1, Math.round(cost * Math.pow(3, u.star - 1)) - (u.star > 1 ? 1 : 0));
   }
   /** 대기석 슬롯 재정렬 — index 순서 유지 */
   function placeBenchSlot(unit) {
@@ -2497,6 +2735,57 @@
     T(function () { stepBattle(); }, 420);
     if (run.tutorial && run.tutStep) endTutorial();
   }
+  /* ── 전투 연출 도우미 (이름 · 빛줄기 · 중계) ───────────────────────────── */
+  function btMeta(uid) {
+    if (!battle || !battle.sim || !uid) return null;
+    var f = battle.sim.foes.filter(function (x) { return x.uid === uid; })[0];
+    if (f) return f;
+    return battle.sim.allies.filter(function (x) { return x.uid === uid; })[0] || null;
+  }
+  function btEl(uid) { return $('[data-foe="' + uid + '"]') || $('[data-ally="' + uid + '"]'); }
+  function btSay(html) { var l = $('#cwBtLog'); if (l) l.innerHTML = html; }
+  function btMid(cls, ms) {
+    var m = $('#cwBtMid'); if (!m) return;
+    m.classList.add(cls);
+    setTimeout(function () { if (m && m.classList) m.classList.remove(cls); }, ms || 620);
+  }
+  /** 공격 카드 → 피격 카드로 날아가는 빛줄기 */
+  function btShot(fromEl, toEl, color, cls) {
+    var host = $('#cwBtArena');
+    if (!host || !fromEl || !toEl) return;
+    var hr = host.getBoundingClientRect(), a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    if (!hr.width || !a.width || !b.width) return;
+    var x1 = a.left + a.width / 2 - hr.left, y1 = a.top + a.height / 2 - hr.top;
+    var x2 = b.left + b.width / 2 - hr.left, y2 = b.top + b.height / 2 - hr.top;
+    var len = Math.max(26, Math.hypot(x2 - x1, y2 - y1));
+    var ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    var el = document.createElement('i');
+    el.className = 'cw-bt-shot' + (cls ? ' ' + cls : '');
+    el.style.left = Math.round(x1) + 'px';
+    el.style.top = Math.round(y1) + 'px';
+    el.style.width = Math.round(len) + 'px';
+    el.style.transform = 'rotate(' + ang.toFixed(2) + 'deg)';
+    if (color) el.style.setProperty('--sc', color);
+    host.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 340);
+  }
+  /** 피격 카드 위 큰 데미지/회복 숫자 */
+  function btFloat(cardEl, text, cls) {
+    if (!cardEl) return;
+    var f = document.createElement('span');
+    f.className = 'cw-float big' + (cls ? ' ' + cls : '');
+    f.textContent = text;
+    cardEl.appendChild(f);
+    setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 900);
+  }
+  /** 카드에 짧은 애니메이션 클래스 걸기 */
+  function btPulse(cardEl, cls, ms) {
+    if (!cardEl || !cardEl.classList) return;
+    cardEl.classList.remove(cls);
+    void cardEl.offsetWidth;
+    cardEl.classList.add(cls);
+    setTimeout(function () { if (cardEl.classList) cardEl.classList.remove(cls); }, ms || 320);
+  }
   function renderBattle() {
     overlay = $('#cwOverlay') || overlay;
     if (!overlay || !battle) return;
@@ -2506,6 +2795,7 @@
     host.hidden = false;
     host.className = 'cw-arena-host on';
     overlay = host;
+    var foeN = sim.foes.length, allyN = sim.allies.length;
     overlay.innerHTML =
       '<div class="cw-battle" role="dialog" aria-modal="true" aria-label="전투">' +
         '<div class="cw-bt-top">' +
@@ -2518,13 +2808,24 @@
             '<button type="button" class="cw-btn sm" data-cw="battleSkip">' + ico('next') + ' 결과 보기</button>' +
           '</span>' +
         '</div>' +
-        '<div class="cw-bt-arena">' +
-          '<div class="cw-bt-side foe"><h4>' + ico('ogre') + ' 적 진영</h4><div class="cw-bt-row" id="cwFoes">' + sim.foes.map(foeCardHtml).join('') + '</div></div>' +
-          '<div class="cw-bt-mid"><span class="cw-bt-vs" aria-hidden="true">VS</span><span id="cwBtLog" aria-live="polite">전투 준비…</span></div>' +
-          '<div class="cw-bt-side ally"><h4>' + ico('users') + ' 내 진영 · 1열 ' + sim.allies.filter(function (a) { return a.zone === 'front'; }).length + ' / 2~3열 ' + sim.allies.filter(function (a) { return a.zone === 'back'; }).length + '</h4><div class="cw-bt-row" id="cwAllies">' + sim.allies.map(allyCardHtml).join('') + '</div></div>' +
+        '<div class="cw-bt-arena" id="cwBtArena">' +
+          '<div class="cw-bt-side foe">' +
+            '<h4>' + ico('ogre') + ' 적 진영 <em>' + foeN + '</em><i class="cw-bt-line" aria-hidden="true"></i></h4>' +
+            '<div class="cw-bt-row" id="cwFoes">' + sim.foes.map(foeCardHtml).join('') + '</div>' +
+          '</div>' +
+          '<div class="cw-bt-mid" id="cwBtMid">' +
+            '<span class="cw-bt-vs" aria-hidden="true">VS</span>' +
+            '<span class="cw-bt-ticker" id="cwBtLog" aria-live="polite">전투 준비…</span>' +
+          '</div>' +
+          '<div class="cw-bt-side ally">' +
+            '<h4>' + ico('users') + ' 내 진영 <em>' + allyN + '</em><i class="cw-bt-line" aria-hidden="true"></i></h4>' +
+            '<div class="cw-bt-row" id="cwAllies">' + sim.allies.map(allyCardHtml).join('') + '</div>' +
+          '</div>' +
         '</div>' +
         '<div class="cw-bt-foot"><span id="cwBtMsg">자동 전투 — 마나가 100이 되면 스킬이 자동으로 발동합니다</span></div>' +
       '</div>';
+    /* 첫 중계 문구 */
+    T(function () { if (battle && battle.running) btSay('⚔️ <b>' + esc(kindName) + '</b> 시작 — ' + foeN + ' vs ' + allyN); }, 40);
   }
   function hpBarCls(pct) { return pct > 55 ? '' : (pct > 25 ? ' mid' : ' low'); }
   function foeCardHtml(f) {
@@ -2570,9 +2871,11 @@
     if (e.t === 'round') {
       var turn = $('#cwTurn');
       if (turn) turn.textContent = e.n;
+      btSay('<b class="rd">라운드 ' + e.n + '</b> — 전투 계속');
       return;
     }
     if (e.t === 'end') return;
+    var src = btMeta(e.su), dst = btMeta(e.du);
     if (e.du) {
       var isFoe = !!(battle.sim.foes.filter(function (f) { return f.uid === e.du; }).length);
       if (isFoe) {
@@ -2581,7 +2884,7 @@
         var barF = $('[data-bar="' + e.du + '"]');
         if (barF) { barF.style.width = pctF + '%'; barF.parentNode.className = 'cw-bt-bar' + hpBarCls(pctF); }
         var numF = $('[data-hpnum="' + e.du + '"]');
-        if (numF) numF.textContent = fmt(e.hp);
+        if (numF) numF.textContent = fmt(Math.max(0, e.hp));
         el = $('[data-foe="' + e.du + '"]');
       } else {
         battle.hp[e.du] = Math.max(0, e.hp);
@@ -2589,52 +2892,51 @@
         var barA = $('[data-bar="' + e.du + '"]');
         if (barA) { barA.style.width = pctA + '%'; barA.parentNode.className = 'cw-bt-bar' + hpBarCls(pctA); }
         var numA = $('[data-hpnum="' + e.du + '"]');
-        if (numA) numA.textContent = fmt(e.hp);
+        if (numA) numA.textContent = fmt(Math.max(0, e.hp));
         el = $('[data-ally="' + e.du + '"]');
       }
     }
     if (e.t === 'mana' && e.du) {
       var mb = $('[data-mana="' + e.du + '"]');
-      if (mb) mb.style.width = Math.round((e.mana || 0)) + '%';
-      if ((e.mana || 0) >= 100) { var mc = $('[data-mana="' + e.du + '"]'); if (mc) mc.parentNode.classList.add('full'); }
-      else { var mc2 = $('[data-mana="' + e.du + '"]'); if (mc2) mc2.parentNode.classList.remove('full'); }
+      if (mb) {
+        mb.style.width = Math.round((e.mana || 0)) + '%';
+        mb.parentNode.classList.toggle('full', (e.mana || 0) >= 100);
+      }
       return;
     }
     if (e.t === 'cast') {
-      var caster = (e.s === 'ally') ? $('[data-ally="' + e.su + '"]') : $('[data-foe="' + e.su + '"]');
-      if (caster) {
-        caster.classList.remove('is-cast'); void caster.offsetWidth; caster.classList.add('is-cast');
-        var tag = document.createElement('span'); tag.className = 'cw-float cast'; tag.textContent = '스킬!';
-        caster.appendChild(tag);
-        setTimeout(function () { if (tag.parentNode) tag.parentNode.removeChild(tag); }, 700);
-      }
-      var lg = $('#cwBtLog'); if (lg) lg.textContent = (e.s === 'ally' ? '내 유닛' : '적') + '의 스킬 발동!';
+      var caster = btEl(e.su);
+      if (caster) { btPulse(caster, 'is-cast', 560); btPulse(caster, 'is-act', 300); }
+      var cn = src ? src.name : '유닛';
+      btSay('<b class="sk">✦ ' + esc(cn) + ' — 스킬 발동!</b>');
+      btMid('is-skill', 700);
+      var nm = document.createElement('span');
+      nm.className = 'cw-float cast big';
+      nm.textContent = '스킬!';
+      if (caster) { caster.appendChild(nm); setTimeout(function () { if (nm.parentNode) nm.parentNode.removeChild(nm); }, 820); }
+      cwSfx('augment');
       return;
     }
     if (e.t === 'hit' && el) {
-      el.classList.remove('is-hit'); void el.offsetWidth; el.classList.add('is-hit');
-      var float = document.createElement('span');
-      float.className = 'cw-float' + (e.crit ? ' crit' : '') + (e.s === 'foe' ? ' hurt' : '');
-      float.textContent = (e.crit ? '치명 ' : '') + '-' + fmt(e.dmg);
-      el.appendChild(float);
-      setTimeout(function () { if (float.parentNode) float.parentNode.removeChild(float); }, 700);
-      if (e.dead) { el.classList.add('is-dead'); }
-      var log = $('#cwBtLog');
-      if (log) log.textContent = (e.s === 'ally' ? '내 유닛' : '적') + '의 공격 → ' + fmt(e.dmg) + ' 피해' + (e.crit ? ' (치명타!)' : '') + (e.dead ? ' · 쓰러짐' : '');
+      var atkEl = btEl(e.su);
+      if (atkEl) btPulse(atkEl, e.s === 'ally' ? 'is-lunge-up' : 'is-lunge-down', 300);
+      btShot(atkEl, el, (dst && dst.color) || null, e.crit ? 'crit' : '');
+      btPulse(el, 'is-hit', 320);
+      btFloat(el, (e.crit ? '💥 ' : '') + '-' + fmt(e.dmg), (e.crit ? 'crit' : '') + (e.s === 'foe' ? ' hurt' : ''));
+      if (e.dead) el.classList.add('is-dead');
+      var sn = src ? src.name : '유닛', dn = dst ? dst.name : '대상';
+      btSay('⚔️ <b>' + esc(sn) + '</b> → ' + esc(dn) + '에게 <b class="dmg">' + fmt(e.dmg) + '</b> 피해' + (e.crit ? ' <em>치명타!</em>' : '') + (e.dead ? ' <em class="ko">쓰러짐</em>' : ''));
       sfx(e.s === 'ally' ? 'attack' : 'damage');
     } else if (e.t === 'heal' && el) {
-      el.classList.remove('is-heal'); void el.offsetWidth; el.classList.add('is-heal');
-      var f2 = document.createElement('span');
-      f2.className = 'cw-float heal';
-      f2.textContent = '+' + fmt(e.dmg);
-      el.appendChild(f2);
-      setTimeout(function () { if (f2.parentNode) f2.parentNode.removeChild(f2); }, 700);
-      var log2 = $('#cwBtLog');
-      if (log2) log2.textContent = '아군 회복 +' + fmt(e.dmg);
+      btPulse(el, 'is-heal', 320);
+      btFloat(el, '+' + fmt(e.dmg), 'heal');
+      btSay('💚 <b>' + esc(dst ? dst.name : '아군') + '</b> 회복 <b class="heal">+' + fmt(e.dmg) + '</b>');
       sfx('guard');
     } else if (e.t === 'buff') {
-      var log3 = $('#cwBtLog');
-      if (log3) log3.textContent = '아군 지원 효과 — 공격 강화!';
+      var bsrc = btMeta(e.su), bdst = btMeta(e.du);
+      if (bdst && bdst.uid !== (bsrc && bsrc.uid)) { var bel = btEl(bdst.uid); if (bel) { btPulse(bel, 'is-buff', 420); btFloat(bel, '공격↑', 'buff'); } }
+      btSay('✨ <b>' + esc(bsrc ? bsrc.name : '아군') + '</b> 지원 효과 — 아군 공격 강화!');
+      sfx('guard');
     }
   }
   function toggleFast() { setSpeed(battle && battle.fast ? 1 : 2); }
@@ -2729,6 +3031,17 @@
       '</div>';
     sfx(r.win ? 'win' : 'lose');
   }
+  /** ⚡ v192 — 전투 라운드가 끝나면 내 레벨이 +2 오릅니다 (상한 Lv.10, 경험치는 정리) */
+  function levelUpOnBattle() {
+    if (!run) return;
+    var before = run.level;
+    if (before >= LEVEL_MAX) { run.xp = 0; return; }
+    run.level = clamp(before + 2, 1, LEVEL_MAX);
+    run.xp = 0;
+    addLog(run, '전투 보상 — 레벨 Lv.' + before + ' → Lv.' + run.level + ' (출전 ' + deployLimit(run) + '명)');
+    toast('⚡ 전투 보상 — Lv.' + before + ' → Lv.' + run.level + ' · 출전 ' + deployLimit(run) + '명', 'gold');
+    cwSfx('levelup');
+  }
   function battleContinue() {
     if (!battle || !battle.result) return;
     var win = battle.result.win;
@@ -2737,6 +3050,7 @@
     closeOverlay();
     if (run.hp <= 0) { doSettle(); return; }
     run.nodesCleared = (run.nodesCleared || 0) + 1;   // 전투 노드도 통과 노드에 포함 (총 20노드)
+    levelUpOnBattle();                                 /* ⚡ v192 — 전투가 끝나면 레벨 +2 */
     saveRun();
     roomSyncSoon();
     advanceNode();
@@ -3686,6 +4000,7 @@
     if (mode === 'room' && run && !run.__settled) { mode = 'solo'; run = null; }
     roomCode = null; room = null;
     clearTimeout(tutSyncT);
+    clearDragMarks();
     battle = null;
     pendingEquipRelic = null;
     screen = 'lobby'; mode = 'solo';

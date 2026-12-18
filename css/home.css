@@ -94,7 +94,7 @@
 
 .hh-feature {
   position: relative;
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
   padding: 14px;
   border-radius: 18px;
   border: 1px solid rgba(255, 143, 199, .28);
@@ -107,7 +107,7 @@
   pointer-events: none;
 }
 .hf-art { position: relative; display: flex; justify-content: center; }
-.hf-art .card { width: 116px; }
+.hf-art .card { width: clamp(116px, 34%, 168px); }
 .hf-tx { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .hf-tx i { font-style: normal; font-size: 10.5px; letter-spacing: .12em; color: #ffb8dd; text-transform: uppercase; }
 .hf-tx b { font-size: 15px; }

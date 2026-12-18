@@ -17663,39 +17663,21 @@
     var sub = $('#tsSub');
     var foot = $('#tsFoot');
     if (foot) foot.textContent = (auth.user ? '@' + auth.user.id + ' · ' : '') + '실제 결제가 없는 시뮬레이션 게임 · 진행도는 계정에 자동 저장';
-    var pc = pickupBaselineCard();
-    var plist = [];
-    try { plist = (E.pickupList ? E.pickupList() : []).filter(Boolean); } catch (e) { plist = []; }
-    if (!plist.length && pc) plist = [pc];
-    var isDuo = plist.length > 1;
-    if (sub) sub.textContent = plist.length
-      ? ('지금 도약 — ' + plist.map(function (c) { return c.name; }).join(' & '))
-      : '성운 너머, 나의 첫 뽑기';
+    /* 🌌 v192 — 타이틀에서는 지금 픽업을 미리 보여 주지 않습니다 (스포일러 방지) */
+    if (sub) sub.textContent = '은하의 별빛이 당신을 기다립니다';
     if (!host) return;
-    host.innerHTML = '';
-    if (!plist.length) { host.hidden = true; return; }
     host.hidden = false;
-    host.classList.toggle('is-duo', isDuo);
-    plist.forEach(function (c) {
-      var art = document.createElement('span');
-      art.className = 'ts-card';
-      art.appendChild(buildCard(c, {}));
-      host.appendChild(art);
-    });
-    var meta = document.createElement('span');
-    meta.className = 'ts-meta';
-    var leftTxt = '';
-    if (!bannerEnds[curBanner]) leftTxt = '상시 진행';
-    else {
-      var left = Number(bannerEnds[curBanner]) - Date.now();
-      leftTxt = left > 0 ? (ico('hourglass') + ' ' + fmtRemain(left) + ' 후 종료') : ico('alarm') + ' 종료됨';
-    }
-    meta.innerHTML = '<i>' + (isDuo ? 'DOUBLE PICK-UP' : 'LIMITED PICK-UP') + '</i>' +
-      '<b>' + plist.map(function (c) { return esc(c.name); }).join(' & ') + '</b>' +
-      '<span>' + esc(plist.map(function (c) { return c.title || ''; }).filter(Boolean).join(' · ')) + '</span>' +
-      '<em>' + (isDuo ? '2명 픽업 · 선택한 캐릭터 50% · ' : '') + esc(plist[0].grade) + ' · 74뽑 확률 UP · ' + CFG.hardPity + '뽑 확정</em>' +
-      '<span class="ts-left">' + leftTxt + '</span>';
-    host.appendChild(meta);
+    host.classList.remove('is-duo');
+    host.classList.add('is-emblem');
+    host.innerHTML =
+      '<div class="ts-emblem" aria-label="성운 아카이브">' +
+        '<span class="ts-em-ring" aria-hidden="true"></span>' +
+        '<span class="ts-em-ring b" aria-hidden="true"></span>' +
+        '<span class="ts-em-core" aria-hidden="true">' + ico('warp') + '</span>' +
+        '<b>YANGIL STARLIGHT ARCHIVE</b>' +
+        '<em>성운 아레나 · 도약 · 모험</em>' +
+        '<i>✦ 별빛이 이끄는 곳으로 ✦</i>' +
+      '</div>';
   }
   /* ── 🌌 타이틀 라이브 배경 — 흐르는 성운 · 다층 별빛 · 유성 · 궤도 링 ── */
   var titleFx = {

@@ -7581,3 +7581,52 @@ i.jade-credit, .credit-chip {
   68% { transform: translate3d(7px, -4px, 0) scale(1.03); }
 }
 .sssp-cinema.is-nova .scx-surge { box-shadow: 0 0 120px 40px rgba(180, 230, 255, .55); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  v192 · 타이틀 — 픽업 스포일러 대신 성운 아스트롤라베 엠블럼
+ * ======================================================================== */
+.ts-banner.is-emblem { display: flex; justify-content: center; padding: 6px 0 2px; }
+.ts-banner.is-emblem::before, .ts-banner.is-emblem::after { display: none; }
+.ts-emblem {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: min(320px, 74vw); padding: 20px 18px 16px; border-radius: 20px;
+  background:
+    radial-gradient(70% 60% at 50% 0%, rgba(140, 150, 255, .28), transparent 70%),
+    linear-gradient(180deg, rgba(20, 24, 52, .9), rgba(8, 10, 24, .92));
+  border: 1px solid rgba(170, 190, 255, .32);
+  box-shadow: 0 20px 50px -24px #000, inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 44px -26px rgba(150, 170, 255, .9);
+  overflow: hidden;
+}
+.ts-emblem > b {
+  position: relative; z-index: 2; margin-top: 6px;
+  font-family: var(--font-disp); font-size: clamp(11px, 1.5vw, 13px); letter-spacing: .2em;
+  color: #eef2ff; text-align: center;
+}
+.ts-emblem > em {
+  position: relative; z-index: 2; font-style: normal;
+  font-size: clamp(10px, 1.3vw, 12px); letter-spacing: .16em; color: #b9c6f0;
+}
+.ts-emblem > i {
+  position: relative; z-index: 2; margin-top: 2px; font-style: normal;
+  font-size: 10.5px; letter-spacing: .12em; color: #8fa4d8;
+}
+.ts-em-core {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 54px; height: 54px; border-radius: 50%; color: #dbe6ff;
+  background: radial-gradient(circle at 40% 30%, rgba(200, 215, 255, .5), rgba(40, 50, 110, .9) 70%);
+  border: 1px solid rgba(190, 210, 255, .55);
+  box-shadow: 0 0 30px -6px rgba(150, 180, 255, .9), inset 0 0 18px rgba(150, 180, 255, .35);
+}
+.ts-em-core .ni { width: 30px; height: 30px; }
+.ts-em-ring {
+  position: absolute; left: 50%; top: 26px; width: 128px; height: 128px; margin-left: -64px;
+  border-radius: 50%; border: 1px solid rgba(170, 190, 255, .38);
+  border-top-color: rgba(255, 220, 245, .85); border-right-color: rgba(150, 210, 255, .6);
+  animation: tsEmSpin 18s linear infinite; pointer-events: none;
+}
+.ts-em-ring.b { width: 96px; height: 96px; margin-left: -48px; top: 42px; border-color: rgba(255, 190, 235, .3); border-bottom-color: rgba(255, 210, 240, .8); animation-duration: 11s; animation-direction: reverse; }
+@keyframes tsEmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ts-em-ring { animation: none; } }
+/* v192 — 타이틀 문구 간격 (한글 부제 · 안내 문구가 붙어 보이지 않게) */
+.ts-logo-kr { margin: 2px 0 6px; }
+.ts-sub { margin: 0 0 4px; }
