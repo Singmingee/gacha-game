@@ -49,8 +49,8 @@
   .topbar .uc-text { display: none; }
   .topbar .uc-logout { flex: 0 0 auto; padding: 6px 8px; font-size: 10px; white-space: nowrap; min-height: 30px; }
 
-  /* 실시간 접속자 배지 — 홈 로비에 같은 정보가 있어서 휴대폰에서는 숨깁니다("1" 알약이 배너를 가리던 문제) */
-  .presence-badge { display: none; }
+  /* 실시간 접속자 배지 — v186 상단 바로 이동 (모바일에서는 아이콘 + 숫자 + '명' 으로 축약) */
+  .topbar .presence-badge { flex: 0 0 auto; }
 
   /* ── 홈 로비 ─────────────────────────────────────────────────────────── */
   .home { padding: 10px calc(10px + var(--safe-right)) calc(56px + var(--safe-bottom)) calc(10px + var(--safe-left)); }

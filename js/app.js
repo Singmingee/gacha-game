@@ -237,8 +237,19 @@
   }
 
   var pushTimer = null, pushing = false, pushAgain = false, offlineWarned = false;
+  var beginnerDealSynced = false;   // 🔒 초보 7장 할인 영구 잠금이 /users/{uid}/beginnerDeal 에 기록됐는지
 
   function saveLocal() { writeSession(); }
+
+  /** 🔒 초보 7장 할인 영구 잠금 — state 통째 저장과 별개인 /users/{uid}/beginnerDeal 에 즉시 기록 (롤백·재접속으로도 풀리지 않게) */
+  function syncBeginnerDealLock() {
+    if (!auth.user || !state || !state.beginnerDealUsed || beginnerDealSynced) return;
+    beginnerDealSynced = true;
+    var payload = { used: true, at: state.beginnerDealAt || Date.now() };
+    try {
+      FB.put('/users/' + encodeURIComponent(auth.user.id) + '/beginnerDeal', payload).catch(function () { beginnerDealSynced = false; });
+    } catch (e) { beginnerDealSynced = false; }
+  }
 
   /** 진행도를 서버(/gacha/users/{id}/state)에 자동 저장 (디바운스) */
   function saveState(opts) {
@@ -258,6 +269,7 @@
     try { mergeMailLedger(mailLedger); } catch (e) {}
     var payload;
     try { payload = JSON.parse(JSON.stringify(state)); } catch (e) { payload = state; }
+    if (state.beginnerDealUsed) syncBeginnerDealLock();   // 🔒 초보 할인 잠금은 잠금 전용 노드에도 함께 남김
     FB.putState(uid, payload).then(function () {
       pushing = false; offlineWarned = false;
       if (pushAgain) { pushAgain = false; pushRemote(); }
@@ -1305,8 +1317,10 @@
   }
 
   function stdHardPity() { return state.stdGotFirstSssPlus ? CFG.hardPity : (CFG.stdPityBeginner || 50); }
+  /** 🌱 초보 10연차 7장 할인 — 1회 사용 완료(beginnerDealUsed) 시 영구 잠금 */
+  function stdBeginnerDealOn() { return !state.stdGotFirstSssPlus && !state.beginnerDealUsed; }
   function pullCostFor(n, banner) {
-    if (banner === 'standard') return (n >= 10) ? (state.stdGotFirstSssPlus ? CFG.costTen : (CFG.stdCostTenBeginner || 7)) : CFG.costSingle;
+    if (banner === 'standard') return (n >= 10) ? (stdBeginnerDealOn() ? (CFG.stdCostTenBeginner || 7) : CFG.costTen) : CFG.costSingle;
     return (n >= 10) ? CFG.costTen : CFG.costSingle;   // ⭐ 픽업 · 🔁 복각 공통
   }
   function ticketBalanceFor(banner) {
@@ -1340,7 +1354,7 @@
             : 'SSS+ 등장 시에만 장비 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
         : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
-          : (!state.stdGotFirstSssPlus ? '🌱 초보 혜택 · 10연차 7장 · 첫 SSS+까지 50뽑 확정'
+          : (!state.stdGotFirstSssPlus ? (stdBeginnerDealOn() ? '🌱 초보 혜택 · 첫 10연차 1회 7장 · 첫 SSS+까지 50뽑 확정' : '🌱 초보 50뽑 확정 · 10연차 정상 요금(10장)')
             : '픽뚫(상시) 풀 전용 · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록에서'))
         : (isRerun && lock ? '🔁 복각 캐릭터 지정 대기 중'
           : (state.guaranteed
@@ -1387,7 +1401,7 @@
       if (bStd) {
         bStd.hidden = false;
         bStd.classList.toggle('is-on', !lock);
-        niText(bStd, state.stdGotFirstSssPlus ? '🌌 상시(픽뚫) 풀 전용 · 현재 픽업 제외' : '🌱 초보 혜택 · 10연차 7장 · 50뽑 천장');
+        niText(bStd, state.stdGotFirstSssPlus ? '🌌 상시(픽뚫) 풀 전용 · 현재 픽업 제외' : (stdBeginnerDealOn() ? '🌱 초보 혜택 · 첫 10연차 1회 7장 · 50뽑 천장' : '🌱 초보 50뽑 천장 · 10연차 10장'));
       }
     } else {
       $('#badgeFifty').textContent = '반천장 50 : 50';
@@ -1420,7 +1434,7 @@
       c10.innerHTML = SUPP_ICON + ' ' + CFG.costTen;
       c10.classList.remove('is-discount');
     } else if (c10) {
-      if (isStd && !state.stdGotFirstSssPlus) {
+      if (isStd && stdBeginnerDealOn()) {
         c10.innerHTML = '<i class="tick std" aria-hidden="true"></i> ' + (CFG.stdCostTenBeginner || 7) + '장 · 초보 할인!';
         c10.classList.add('is-discount');
       } else if (isStd) {
@@ -1432,7 +1446,7 @@
       }
     }
     var pb10 = $('#btnPull10');
-    if (pb10) pb10.classList.toggle('is-beginner-deal', isStd && !state.stdGotFirstSssPlus && !lock);
+    if (pb10) pb10.classList.toggle('is-beginner-deal', isStd && stdBeginnerDealOn() && !lock);
 
     var lm = $('#stdLockMsg'); if (lm) {
       lm.hidden = !(lock || ended);
@@ -3602,7 +3616,7 @@
         var ok = await appExchangeConfirm({
           ticketName: ticketName, count: n, bal: bal, cost: cost,
           shortfall: shortfall, gemNeed: gemNeed, gems: state.gems,
-          discountNote: (isStd && n >= 10 && !state.stdGotFirstSssPlus) ? '상시 초보 할인 — 10연차에 7장만 필요해요' : ''
+          discountNote: (isStd && n >= 10 && stdBeginnerDealOn()) ? '상시 초보 할인 — 첫 10연차 1회 7장이면 충분해요' : ''
         });
         if (!ok) return;
         var ex = E.exchange(state, shortfall, isStd ? 'standard' : 'pickup');
@@ -3669,13 +3683,16 @@
     if (starGain) state.starlight = (state.starlight || 0) + starGain;   // 🌟 S급 이상만
     lastStarGain = starGain;
 
-    saveState();
+    /* 🌱 초보 7장 할인을 쓴 순간 즉시 영구 잠금 저장 — 새로고침·재접속·동기화로도 다시 풀리지 않음 */
+    if (res.beginnerDealUsed) { saveState({ immediate: true }); syncBeginnerDealLock(); }
+    else saveState();
     schedulePublishProfile(1200);     // 🏆 리더보드 최고 카드/전투력 요약 갱신
     renderStatus();
     logPullActivity(results, n, banner);
     bpBump('pull', n);      // 🎖️ 배틀패스 — 일일 '뽑기 5회'
     bpBump('pull10', n);    // 🎖️ 배틀패스 — 일일 '카드 10회 뽑기'
     bpBump('wpull', n);     // 🎖️ 배틀패스 — 주간 '뽑기 30회'
+    try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', n); } catch (e) {}   // 🎄 크리스마스 이벤트 — 도약(뽑기)
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
     bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
@@ -3975,7 +3992,7 @@
         '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 <b>1뽑마다 +6%</b> — 74뽑 6% · 80뽑 42% · 85뽑 72% · 89뽑 96% · <b>90뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 첫 SSS+ 획득 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥 80~200·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 <b>첫 10연차 1회만 7장 초보 할인</b>(한 번 사용하면 영구 종료)되고 <b>첫 SSS+ 획득 전까지 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
   /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
@@ -8081,6 +8098,7 @@
     toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     bpBump('att', 1);   // 🎖️ 배틀패스 일일 미션 — 출석 체크
+    try { if (window.NebulaXmas) window.NebulaXmas.bump('attend', 1); } catch (e) {}   // 🎄 크리스마스 이벤트 — 출석
     refreshModal();
     return true;
   }
@@ -8319,6 +8337,7 @@
   /** 실제 플레이 → 미션 진행도 적립 (완료만 표시, EXP는 수령 시 지급) */
   function bpBump(id, n) {
     if (!auth.user) return;
+    if (id === 'grow' && window.NebulaXmas) { try { window.NebulaXmas.bump('upgrade', n); } catch (e) {} }   // 🎄 크리스마스 이벤트 — 카드 강화·레벨업
     if (bpEnded()) return;                     // ⏰ 시즌이 끝났으면 미션 적립 중단
     var b = bpState();
     var scope = 'daily', m = bpFindMission('daily', id);
@@ -10520,6 +10539,7 @@
     schedulePublishProfile(2000);            // 🏆 전적(승/패) → 리더보드 요약 갱신
     bpBump('play', 1);                       // 🎖️ 배틀패스 — 일일 '미니게임·카드배틀 1회'
     if (info.win) bpBump('wwin', 1);          // 🎖️ 배틀패스 — 주간 '돈 벌기 5회 승리'
+    if (info.win && window.NebulaXmas) { try { window.NebulaXmas.bump('clear', 1); } catch (e) {} }   // 🎄 크리스마스 이벤트 — 배틀·모험 클리어
     return st;
   }
 
@@ -10592,6 +10612,7 @@
     /* 🧪 아이템 · 🎲 카드 상자 · 📦 보유 수 (모험 보상용) */
     addItem: function (key, n) { return addItem(key, n); },
     /* ⚡ 번개 에너지 — 카드 배틀 진입 제한 · 표시 갱신 */
+    renderHome: function () { if (curScreen === 'home') renderHome(); },
     stamina: function () { return staminaNum(); },
     staminaNum: function () { return staminaLabel(); },
     staminaMax: STAMINA_MAX,
@@ -12152,6 +12173,7 @@
     saveState();
     renderStatus();
     renderSupporterStage();
+    try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
     logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
     /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 장비 */
@@ -12905,6 +12927,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: '🎄 크리스마스 기념 이벤트 · 🟢 상단 접속자 · 🌱 초보 할인 영구 잠금 · 📖 스토리 밸런스',
+      items: [
+        { title: '🎄 크리스마스 기념 이벤트 — 2026년 12월 31일 23:59:59까지', text: '홈 상단에 크리스마스 기념 이벤트 배너가 열렸습니다. 남은 기간 카운트다운이 표시되고, 배너를 누르면 전용 이벤트 창이 열립니다. 이벤트 기간이 지나면 배너와 보상 수령이 자동으로 종료됩니다.' },
+        { title: '🎁 크리스마스 미션 8종 — 뽑기권과 은하옥 보상', text: '크리스마스 접속하기, 출석 보상 받기, 도약(뽑기) 30회, 카드 배틀·모험 클리어 10회, 약점 격파 15회, 카드 강화·레벨업 10회, 스토리 스테이지 클리어 5회, 미션 올클리어까지 8개 미션입니다. 보상은 픽업·상시·장비 티켓과 은하옥 중심으로 구성했고, 수령 기록은 계정에 저장되어 새로고침·재접속 후에도 초기화되거나 중복 수령되지 않습니다.' },
+        { title: '🟢 N명 접속 중 — 상단 바 이동 · 사운드 버튼 정리', text: '홈 히어로에 있던 실시간 접속자 배지를 상단 바에 항상 보이게 올렸습니다. 접속자 배지를 누르면 지금 접속한 유저 목록과 비친구 1:1 대결 신청 창이 열립니다. 기능이 겹치던 상단 사운드 버튼은 삭제했고, 사운드 조절은 설정 창에서 그대로 사용할 수 있습니다.' },
+        { title: '🌱 초보 7장 할인 초기화 버그 수정', text: '상시 10연차 7장 초보 할인이 새로고침이나 재접속 후 다시 풀리던 문제를 고쳤습니다. 할인을 한 번 사용하면 계정에 영구 잠금으로 저장되어 다시 할인되지 않으며, 첫 SSS+ 획득 전까지의 50뽑 확정 혜택은 유지됩니다.' },
+        { title: '📖 스토리 난이도 하향 · 첫 클리어 은하옥 80~200개', text: '스토리 챕터 1~3 전체 72스테이지를 돈벌이용으로 무리 없이 깰 수 있도록 적 스탯과 스토리 보스 등급을 낮췄습니다. 각 스테이지 첫 클리어 은하옥 보상은 80~200개 범위로 재조정했으며, 뒤 챕터와 보스 스테이지로 갈수록 더 많이 받습니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '⚔️ 전용 장비 개편 · 🖼️ 보유 카드 프로필 사진 · 🌠 4대 콘텐츠 정식 공개',
       items: [
         { title: '⚔️ 전용 파트너 → 전용 장비로 이름을 통일했어요', text: '장비 뽑기 · 장비 복각 · Special Equipment · 장비 티켓 · 카드 육성의 전용 장비 탭까지 모든 화면의 명칭을 전용 장비로 일관되게 바꿨어요. 기존에 보유한 장비 · 티켓 · 장착 상태는 그대로 유지됩니다.' },
@@ -15461,9 +15494,10 @@
       mSub.innerHTML = ico('medal') + ' 업적 ' + fmt(achClaimable()) + '개 수령 대기 · ' + ico('users') + ' 친구 신청 ' + fmt(incomingList().length) + ' · ' + ico('mailbox') + ' 우편 ' + fmt(pend);
     }
 
-    /* 🔥 오늘의 특가 로테이션 위젯 · 🟢 접속자 */
+    /* 🔥 오늘의 특가 로테이션 위젯 · 🟢 접속자 · 🎄 크리스마스 이벤트 */
     updateDealWidget();
     renderPresenceBadge();
+    try { if (window.NebulaXmas) window.NebulaXmas.refresh(); } catch (e) {}
     scheduleHomeGridLayout();
   }
 
@@ -18230,6 +18264,15 @@
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
     state = E.normalize(st);
+    /* 🔒 초보 7장 할인 — 서버의 잠금 전용 노드(/users/{uid}/beginnerDeal)를 state 보다 우선해 유지 (되돌림·재접속 무관) */
+    var _bd = rec.beginnerDeal;
+    beginnerDealSynced = !!(_bd && (_bd === true || _bd.used === true));
+    if (beginnerDealSynced) {
+      state.beginnerDealUsed = true;
+      if (!state.beginnerDealAt) state.beginnerDealAt = Number(_bd && _bd.at) || Date.now();
+    } else if (state.beginnerDealUsed) {
+      syncBeginnerDealLock();
+    }
     if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
     if (!staminaInfinite()) {
@@ -18257,6 +18300,7 @@
     loadSystemNotices(true);   // 📣 운영 통보(회수·오류 안내) — 있으면 타이틀 뒤에 인앱 팝업으로
     if (window.GachaPvp) GachaPvp.onLogin(BattleBridge);   // ⚔️ 친구 대결 초대 폴링 시작
     if (window.NebulaNewContent && window.NebulaNewContent.onUserReady) window.NebulaNewContent.onUserReady();
+    if (window.NebulaXmas && window.NebulaXmas.onUserReady) window.NebulaXmas.onUserReady();   // 🎄 크리스마스 이벤트
     if (window.NebulaNewContent && window.NebulaNewContent.loadFlags) {
       window.NebulaNewContent.loadFlags(true).then(function () {
         if (currentModal && ['adventure', 'friends', 'profile', 'profileEdit', 'admin'].indexOf(currentModal.id) >= 0) refreshModal();
@@ -18351,7 +18395,7 @@
       title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 장비',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
             ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
-            ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + 첫 SSS+ 전까지 <b>10연차 7장 초보 할인 · 50뽑 확정</b>.<br>' +
+            ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + <b>첫 10연차 1회 7장 초보 할인</b> · 첫 SSS+까지 <b>50뽑 확정</b>.<br>' +
             ico('warp') + ' <b>전용 장비</b> — 장비 뽑기! 등록된 전용 장비가 있으면 카드에 장착할 장비를 모읍니다.'
     },
     {
@@ -18384,7 +18428,7 @@
       screen: 'warp',
       sel: '#btnPull10',
       title: ico('gift') + ' 준비 완료 — ' + ico('galaxy') + ' 상시 10회 뽑기 시작!',
-      html: '지금 <b>7장 초보 할인</b>으로 <b>' + ico('galaxy') + ' 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 SSS+ 확정!</b><br>' +
+      html: '지금 <b>첫 10연차 1회 7장 초보 할인</b>으로 <b>' + ico('galaxy') + ' 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 SSS+ 확정!</b><br>' +
             '카드를 클릭해 뒤집고, <b>A급 이상 빛</b>과 <b>SSS+ 풀스크린</b>을 직접 확인해 보세요. ' + ico('brightstar') + ' 찬란한 별빛도 함께 쌓입니다!'
     }
   ];
@@ -18582,6 +18626,7 @@
     stopLiveAnnouncements();
     clearTimeout(pushTimer);
     auth.user = null;
+    beginnerDealSynced = false;
     state = E.createState();
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
@@ -18616,7 +18661,34 @@
         showGate();
         return;
       }
+      /* 🛟 저장 직전 새로고침해 서버에 아직 못 올라간 내 최신 기록(초보 할인 잠금 · 이벤트 수령 등)이 있으면 로컬 것을 유지 */
+      var usedLocalNewer = false;
+      var hadServerLock = !!(rec.beginnerDeal && (rec.beginnerDeal === true || rec.beginnerDeal.used === true));
+      var localLock = !!(sess && sess.state && sess.state.beginnerDealUsed === true);
+      try {
+        if (sess && sess.state && String(sess.id) === String(rec.id)) {
+          var _lu = Number(sess.state.updatedAt) || 0, _su = Number(rec.state && rec.state.updatedAt) || 0;
+          if (_lu > _su && Date.now() - _lu < 10 * 60 * 1000) {
+            var _merged = JSON.parse(JSON.stringify(sess.state));
+            /* 서버에 이미 잠긴 기록이 있으면 절대 풀지 않음 */
+            if (hadServerLock) _merged.beginnerDealUsed = true;
+            else if (localLock) _merged.beginnerDealUsed = true;
+            rec.state = _merged;
+            usedLocalNewer = true;
+          }
+        }
+      } catch (e) {}
       applyUser(rec);
+      /* 🔒 로컬에 잠금 기록이 있는데 서버의 잠금 전용 노드가 비었거나 낡았으면 state·노드를 둘 다 다시 잠급니다 */
+      if (localLock && !hadServerLock) {
+        state.beginnerDealUsed = true;
+        if (!state.beginnerDealAt) state.beginnerDealAt = Number(sess.state.beginnerDealAt) || Date.now();
+        beginnerDealSynced = false;
+        syncBeginnerDealLock();
+        try { saveState({ immediate: true }); } catch (e) {}
+      } else if (usedLocalNewer) {
+        try { saveState({ immediate: true }); } catch (e) {}
+      }
       toast('자동 로그인 · @' + rec.id + '님의 기록을 서버에서 불러왔어요.', 'gold');
     }, function (err) {
       setBoot(false);
@@ -18921,6 +18993,7 @@
     saveState();
     renderStatus();
     renderBanner();
+    try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
     var bestR = res.results.reduce(function (a, b) { return (b.stars > a.stars) ? b : a; }, res.results[0]);
     logActivity('pull', (kind === 'partner' ? '🌟 Special Equipment ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + bestR.grade + ' ' + bestR.name,
       {

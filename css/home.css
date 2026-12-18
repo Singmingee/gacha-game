@@ -852,18 +852,17 @@ body.home-on .topbar { position: sticky; }
 .avatar.lg { width: 64px; height: 64px; font-size: 26px; border-radius: 20px; }
 .avatar.lg.has-art img { border-radius: 20px; }
 
-/* ── 🟢 실시간 접속자 배지 ───────────────────────────────────────────── */
+/* ── 🟢 실시간 접속자 배지 — v186 상단 바 인라인 배치 (기본은 xmas.css) ── */
 .presence-badge {
-  position: fixed; left: 10px; bottom: 10px; z-index: 72;
   display: inline-flex; align-items: center; gap: 5px;
   padding: 6px 11px; border-radius: 999px;
   border: 1px solid rgba(92, 225, 185, .34);
-  background: rgba(8, 20, 22, .82); backdrop-filter: blur(8px);
+  background: rgba(8, 20, 22, .82);
   color: #bfeee0; font-size: 11px; font-family: var(--font-disp); letter-spacing: .02em;
   box-shadow: 0 10px 26px -18px rgba(0, 0, 0, .9);
   transition: .18s ease;
 }
-.presence-badge:hover { border-color: rgba(92, 225, 185, .7); color: #eafff8; transform: translateY(-1px); }
+.presence-badge:hover { border-color: rgba(92, 225, 185, .7); color: #eafff8; }
 .presence-badge b { color: #7dffd0; font-size: 13px; }
 .pb-dot {
   width: 7px; height: 7px; border-radius: 50%; background: #37f0b0;
@@ -874,7 +873,6 @@ body.home-on .topbar { position: sticky; }
   70% { box-shadow: 0 0 0 7px rgba(55, 240, 176, 0); }
   100% { box-shadow: 0 0 0 0 rgba(55, 240, 176, 0); }
 }
-@media (max-width: 560px) { .presence-badge .pb-tx { display: none; } }
 
 /* ── 접속자 목록 모달 ────────────────────────────────────────────────── */
 .on-lead { font-size: 13px; color: #dfe4ff; }
@@ -1103,8 +1101,7 @@ body.auth-locked .home-deal { display: none !important; }
 .deal-row .dr-cycle { display: block; margin-top: 2px; font-size: 9.5px; color: #ffe0a8; }
 .shop-note-dim { color: #7c86ac; }
 
-/* 접속자 배지는 로그인 후에만 (타이틀·로그인 화면에서는 숨김) */
-body.home-on .presence-badge,
+/* 접속자 배지는 로그인 후에만 (타이틀·로그인 화면에서는 숨김) — 홈에서는 상단 바에 상시 표시 */
 body.auth-locked .presence-badge,
 body.title-on .presence-badge { display: none !important; }
 

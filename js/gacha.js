@@ -261,9 +261,14 @@
     return (!state || state.stdGotFirstSssPlus) ? CFG.hardPity : (CFG.stdPityBeginner || 50);
   }
 
-  /** 이번 뽑기의 티켓 비용 (상시 배너 첫 SSS+ 전 10연차는 7장 초보 할인) */
+  /** 🌱 상시 초보 10연차 7장 할인 — 1회 사용하면 영구 잠금 (beginnerDealUsed) */
+  function beginnerDealOn(state) {
+    return !!(state && !state.stdGotFirstSssPlus && !state.beginnerDealUsed);
+  }
+
+  /** 이번 뽑기의 티켓 비용 (상시 배너 첫 10연차 1회 7장 초보 할인) */
   function pullCost(state, n, banner) {
-    if (banner === 'standard' && n >= 10 && !(state && state.stdGotFirstSssPlus)) {
+    if (banner === 'standard' && n >= 10 && beginnerDealOn(state)) {
       return CFG.stdCostTenBeginner || 7;
     }
     return n >= 10 ? CFG.costTen : CFG.costSingle;
@@ -301,7 +306,10 @@
       shopBought: { pickup: 0, standard: 0 },  // 이번 주기에 교환한 티켓 수 (각 최대 7)
       pity: 0,                 // [픽업 배너] 마지막 SSS+ 이후 쌓인 뽑기 수
       stdPity: 0,              // [상시 배너] 마지막 SSS+ 이후 쌓인 뽑기 수 (별도 관리)
-      stdGotFirstSssPlus: false, // 상시 배너에서 SSS+ 를 한 번도 못 얻었으면 true 가 되기 전까지 초보 할인(10연차 7장)+50뽑 천장
+      stdGotFirstSssPlus: false, // 상시 배너에서 SSS+ 를 한 번도 못 얻었으면 true 가 되기 전까지 초보 50뽑 천장
+      /* 🌱 초보 7장 할인 — 상시 10연차 1회 사용 완료 시 영구 잠금 (되돌림·재접속·동기화로도 풀리지 않음) */
+      beginnerDealUsed: false,
+      beginnerDealAt: 0,
       guaranteed: false,       // [픽업 배너] 확천 상태 (다음 SSS+ 100% 픽업)
       tutorialDone: false,     // 신규 유저 상시 뽑기 튜토리얼 완료 여부
       totalPulls: 0,
@@ -347,6 +355,8 @@
       },
       /* 📅 은하옥 출석 보상 — KST 날짜 기준 하루 1회 · 7일 보드 순환 */
       attendance: { last: '', streak: 0, total: 0 },   // last: 마지막 수령 KST 날짜(YYYY-MM-DD) · streak: 연속 출석 일수 · total: 누적 수령 횟수
+      /* 🎄 크리스마스 기념 이벤트 — 미션 진행(done: 문자열 id 키) · 수령 기록(claimed: 'C1'~'C8' 문자 키 → Firebase 배열 변환 방지) */
+      xmas: { done: {}, claimed: {}, joinedAt: 0 },
       /* 🧪 상점 아이템 인벤토리 — { itemId: 개수 } (레벨업 물약 · 랜덤 카드 상자 등) */
       items: {},
       /* 📈 카드 레벨 (Lv.1 ~ Lv.60) — { cardId: 레벨 } · { cardId: 다음 레벨까지 쌓인 경험치 } */
@@ -429,6 +439,35 @@
     state.shopBought.pickup = Math.max(0, Math.floor(Number(state.shopBought.pickup) || 0));
     state.shopBought.standard = Math.max(0, Math.floor(Number(state.shopBought.standard) || 0));
     if (typeof state.stdGotFirstSssPlus !== 'boolean') state.stdGotFirstSssPlus = false;
+    /* 🌱 초보 7장 할인 영구 잠금 — 한 번이라도 쓰면(또는 이미 상시 SSS+ 를 얻었거나 상시 10연차를 돌렸으면) 다시 풀리지 않습니다 */
+    if (state.beginnerDealUsed !== true) {
+      var _stdPullN = Math.max(0, Math.floor(Number(state.pullByBanner && state.pullByBanner.standard) || 0));
+      if (state.stdGotFirstSssPlus === true || _stdPullN >= 10 || (Number(state.beginnerDealAt) || 0) > 0) state.beginnerDealUsed = true;
+      else state.beginnerDealUsed = false;
+    } else state.beginnerDealUsed = true;
+    if (typeof state.beginnerDealAt !== 'number' || !isFinite(state.beginnerDealAt) || state.beginnerDealAt < 0) state.beginnerDealAt = 0;
+    /* 🎄 크리스마스 이벤트 상태 — 진행도/수령 기록을 문자열 키 객체로 정규화 */
+    if (!state.xmas || typeof state.xmas !== 'object' || Array.isArray(state.xmas)) state.xmas = { done: {}, claimed: {}, joinedAt: 0 };
+    var _xm = state.xmas;
+    if (!_xm.done || typeof _xm.done !== 'object' || Array.isArray(_xm.done)) _xm.done = {};
+    Object.keys(_xm.done).forEach(function (k) {
+      var v = Math.floor(Number(_xm.done[k]) || 0);
+      if (v <= 0) delete _xm.done[k]; else _xm.done[k] = Math.min(9999, v);
+    });
+    var _xcRaw = _xm.claimed, _xcOut = {};
+    if (Array.isArray(_xcRaw)) {
+      _xcRaw.forEach(function (v, i) { if (v) _xcOut['C' + i] = true; });
+    } else if (_xcRaw && typeof _xcRaw === 'object') {
+      Object.keys(_xcRaw).forEach(function (key) {
+        if (!_xcRaw[key]) return;
+        var _mm = String(key).match(/^C?(\d+)$/);
+        if (!_mm) return;
+        var _ci = Math.floor(Number(_mm[1]));
+        if (_ci >= 1 && _ci <= 16) _xcOut['C' + _ci] = true;
+      });
+    }
+    _xm.claimed = _xcOut;
+    if (typeof _xm.joinedAt !== 'number' || !isFinite(_xm.joinedAt) || _xm.joinedAt < 0) _xm.joinedAt = 0;
     if (typeof state.tutorialDone !== 'boolean') state.tutorialDone = false;
     if (typeof state.guaranteed !== 'boolean') state.guaranteed = !!state.guaranteed;
     if (!state.owned || typeof state.owned !== 'object') state.owned = {};
@@ -922,8 +961,9 @@
     var total = ownedTotal(state);
     if (!ignoreCap && (total >= cap || total + n > cap)) return { error: 'CARD_CAP', results: results, total: total, cap: cap };
     var safeN = ignoreCap ? n : Math.min(n, cap - total);
-    var cost = pullCost(state, n, banner);
     var isStd = banner === 'standard';
+    var usedBeginnerDeal = isStd && n >= 10 && beginnerDealOn(state);   // 🌱 이번 10연차에 초보 7장 할인이 적용되는가
+    var cost = pullCost(state, n, banner);
     var bal = isStd ? (state.stdTickets || 0) : state.tickets;
     if (bal < cost) return { error: 'NO_TICKET', results: results };
     if (isStd) state.stdTickets = bal - cost; else state.tickets = bal - cost;
@@ -936,7 +976,9 @@
       if (isStd) state.stdTickets = bal; else state.tickets = bal;   // 실패 시 전액 환불
       return { error: 'NO_TICKET', results: results };
     }
-    return { results: results, cost: cost };
+    /* 🌱 초보 7장 할인은 1회뿐 — 할인으로 뽑기가 성사된 순간 영구 잠금 */
+    if (usedBeginnerDeal) { state.beginnerDealUsed = true; state.beginnerDealAt = Date.now(); }
+    return { results: results, cost: cost, beginnerDealUsed: usedBeginnerDeal };
   }
 
   /** 무료 충전 */
@@ -1477,6 +1519,7 @@
     setOffBannerIds: setOffBannerIds,
     offBannerIds: function () { return OFFBANNER_IDS ? OFFBANNER_IDS.slice() : null; },
     stdHardPity: stdHardPity,
+    beginnerDealOn: beginnerDealOn,
     pullCost: pullCost,
     ticketBalance: ticketBalance,
     sssPlusRate: sssPlusRate,
