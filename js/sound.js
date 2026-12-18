@@ -1866,10 +1866,26 @@
         if (i === 3) crash(t + d, 0.11, 1.5, { bus: bus });
       });
 
+      /* ③-b 팀파니 롤 — 플립 직전을 향해 점점 빨라지며 조여 오는 저음 */
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (i) {
+        var p2 = i / 10;
+        thump(t + 1.55 + p2 * 1.22, 0.14 + p2 * 0.10, 84 - p2 * 16, 32, 0.20 + p2 * 0.42, { bus: bus });
+      });
+      /* ③-c 금관 상승 — 플립을 향해 반음씩 밀어 올리는 브라스 스웰 */
+      [0, 1, 2].forEach(function (k) {
+        brass(t + 1.9 + k * 0.28, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
+          0.5, 0.075 + k * 0.018, { attack: 0.12, hold: 0.16, release: 0.3, lp: 2400 + k * 900, wet: 0.55, bus: bus });
+      });
       /* ④ 3D 플립 — 대성당 같은 메이저 코드 크레센도 */
       var hit = t + 2.86;
       thump(hit, 0.5, 132, 26, 1.15, { bus: bus });
+      /* v192 — 서브 드롭 + 공(gong) + 이중 크래시로 임팩트를 두껍게 */
+      tone({ t: hit, f: 58, f2: 24.5, dur: 1.9, gain: 0.35, type: 'sine', attack: 0.005, hold: 0.18, release: 1.6, wet: 0.2, bus: bus });
       crash(hit, 0.19, 3.0, { bus: bus });
+      crash(hit + 0.085, 0.13, 2.4, { bus: bus });
+      tone({ t: hit, f: 61.74, dur: 3.4, gain: 0.14, type: 'sine', attack: 0.01, hold: 0.9, release: 2.4, wet: 0.55, bus: bus });
+      bell(hit, 82.41, 0.10, 3.6, { ratio: 2.4, index: 1.6, wet: 0.7, bus: bus });
+      brass(hit + 0.02, [73.42, 110, 146.83], 3.2, 0.10, { attack: 0.02, hold: 0.7, release: 2.4, lp: 1800, wet: 0.5, bus: bus });
       brass(hit, [146.83, 220, 293.66, 369.99, 587.33], 2.8, 0.17, { attack: 0.03, hold: 0.55, release: 2.3, lp: 4200, wet: 0.6, bus: bus });
       choir(hit, [293.66, 369.99, 440], 3.0, 0.05, { attack: 0.32, wet: 0.78, bus: bus });
       pad(hit, [146.83, 293.66, 440, 587.33], 3.4, 0.085, { attack: 0.06, hold: 1.3, release: 1.8, lp: 2600, wet: 0.6, bus: bus });

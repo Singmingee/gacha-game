@@ -7630,3 +7630,79 @@ i.jade-credit, .credit-chip {
 /* v192 — 타이틀 문구 간격 (한글 부제 · 안내 문구가 붙어 보이지 않게) */
 .ts-logo-kr { margin: 2px 0 6px; }
 .ts-sub { margin: 0 0 4px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  v192 · SSS+ 시네마틱 웅장화 — 별빛 워프 · 다중 충격파 · 신광 · 카메라 셰이크
+ * ======================================================================== */
+/* 고속 별빛 워프 — 화면 밖으로 뻗는 광선 다발 */
+.scx-warp { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; }
+.scx-warp > i {
+  position: absolute; left: 50%; top: 50%; width: 44vmax; height: 2px; margin-top: -1px;
+  transform-origin: 0 50%;
+  transform: rotate(calc(var(--i) * 22.5deg)) translateX(6vmin);
+  background: linear-gradient(90deg, rgba(255, 245, 210, 0), rgba(255, 245, 210, .9) 42%, rgba(190, 220, 255, .2) 82%, transparent);
+  filter: blur(.4px);
+}
+.sssp-cinema.is-tension .scx-warp { opacity: .45; }
+.sssp-cinema.is-tension .scx-warp > i { animation: scxWarpIdle 1.05s linear infinite; animation-delay: calc(var(--i) * -0.06s); }
+.sssp-cinema.is-impact .scx-warp { opacity: 1; }
+.sssp-cinema.is-impact .scx-warp > i { animation: scxWarpBurst .85s cubic-bezier(.16, .7, .25, 1) both; animation-delay: calc(var(--i) * 0.012s); }
+@keyframes scxWarpIdle {
+  0% { transform: rotate(calc(var(--i) * 22.5deg)) translateX(18vmin) scaleX(.7); opacity: .25; }
+  100% { transform: rotate(calc(var(--i) * 22.5deg)) translateX(120vmax) scaleX(1.6); opacity: 0; }
+}
+@keyframes scxWarpBurst {
+  0% { transform: rotate(calc(var(--i) * 22.5deg)) translateX(2vmin) scaleX(.3); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: rotate(calc(var(--i) * 22.5deg)) translateX(140vmax) scaleX(2.2); opacity: 0; }
+}
+
+/* 신광(God-ray) — 성흔 문양 뒤로 뻗는 거대한 광선 */
+.scx-rays { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; }
+.scx-rays > i {
+  position: absolute; left: 0; top: 0; width: 190vmax; height: 9vmin; margin-top: -4.5vmin;
+  transform-origin: 0 50%;
+  transform: rotate(calc(var(--i) * 36deg)) translateX(0);
+  background: linear-gradient(90deg, rgba(255, 244, 210, .85), rgba(255, 226, 170, .35) 26%, rgba(170, 200, 255, .12) 52%, transparent 78%);
+  filter: blur(6px); mix-blend-mode: screen;
+}
+.sssp-cinema.is-tension .scx-rays { opacity: .35; animation: scxRaySpin 12s linear infinite; }
+.sssp-cinema.is-impact .scx-rays { opacity: 1; animation: scxRayFlash 1.1s cubic-bezier(.2, .8, .3, 1) both, scxRaySpin 9s linear infinite; }
+@keyframes scxRaySpin { from { transform: rotate(0deg) scale(.9); } to { transform: rotate(360deg) scale(.9); } }
+@keyframes scxRayFlash {
+  0% { opacity: 0; transform: rotate(0deg) scale(.5); }
+  18% { opacity: 1; transform: rotate(8deg) scale(1.06); }
+  100% { opacity: .18; transform: rotate(26deg) scale(1); }
+}
+
+/* 다중 충격파 링 — 골드 + 프리즘 */
+.scx-shock > i.prism {
+  border-color: rgba(190, 170, 255, .85);
+  box-shadow: 0 0 40px rgba(180, 160, 255, .8), inset 0 0 30px rgba(180, 160, 255, .5);
+  animation-delay: .12s;
+}
+.sssp-cinema.is-impact .scx-shock > i { animation-duration: 1.05s; animation-timing-function: cubic-bezier(.14, .7, .24, 1); }
+
+/* 카메라 셰이크 — 플립 임팩트 */
+.sssp-cinema.is-impact .scx-cam { animation: scxCamShake .95s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes scxCamShake {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  8% { transform: translate3d(-14px, 9px, 0) scale(1.035) rotate(-.5deg); }
+  18% { transform: translate3d(12px, -8px, 0) scale(1.03) rotate(.45deg); }
+  30% { transform: translate3d(-9px, 6px, 0) scale(1.022) rotate(-.32deg); }
+  44% { transform: translate3d(7px, -4px, 0) scale(1.015) rotate(.22deg); }
+  60% { transform: translate3d(-4px, 3px, 0) scale(1.008); }
+  78% { transform: translate3d(2px, -2px, 0) scale(1.003); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+/* 임팩트 순간 황금/프리즘 섬광 */
+.sssp-cinema.is-impact .scx-flash { animation: scxImpactFlash .7s ease-out both; }
+@keyframes scxImpactFlash {
+  0% { opacity: 0; }
+  6% { opacity: .95; background: radial-gradient(circle at 50% 46%, #fff9e6 0%, #ffd86b 28%, rgba(190, 150, 255, .5) 58%, transparent 78%); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sssp-cinema.is-impact .scx-cam { animation: none; }
+  .scx-warp, .scx-rays { display: none; }
+}

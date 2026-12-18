@@ -3098,6 +3098,9 @@
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow) return;
       box.classList.remove('is-tension');
+      /* 💥 v192 — 플립 직전 정적 후 강력한 카메라 셰이크 · 황금/프리즘 섬광 폭발 */
+      box.classList.add('is-impact');
+      revealTimers.push(setTimeout(function () { if (cinemaNow) box.classList.remove('is-impact'); }, 1100));
       box.classList.add('is-flip');
       if (window.Sound && window.Sound.reveal) {
         try { if (window.Sound.reveal.suspenseStop) window.Sound.reveal.suspenseStop(); } catch (e) {}
