@@ -19,8 +19,9 @@
   var ROOT = '/pvpDuels';
   var INBOX = '/pvpInbox';
   var REWARD = { win: 60, lose: 15 };
+  var REWARD_CREDITS = { win: 150, lose: 40 };   // 🪙 v188 성운 크레딧 보상
   var POLL_DUEL = 1600;
-  var POLL_INBOX = 7000;
+  var POLL_INBOX = 2500;          // v188: 7초 → 2.5초 (초대가 훨씬 빨리 뜨게)
   var INVITE_TTL = 15 * 60 * 1000;
 
   var B = null;                 // bridge
@@ -34,7 +35,7 @@
     rrlLock: false, cutinLock: false, rrlShownFor: null,
     timer: null, busy: false,
     invite: null, inboxTimer: null, inboxBusy: false,
-    seen: {}, shownResult: null
+    seen: {}, notified: {}, dismissed: {}, shownResult: null
   };
 
   function FB() { return window.GachaFB; }
@@ -568,21 +569,40 @@
     P.inboxBusy = true;
     get(INBOX + '/' + me).then(function (map) {
       P.inboxBusy = false;
-      if (!map || typeof map !== 'object') { updateBadge(0); return; }
-      var arr = Object.keys(map).map(function (k) { return map[k] || {}; })
-        .filter(function (x) { return x && x.duelId; })
+      var arr = Object.keys(map || {}).map(function (k) { return map[k] || {}; })
+        .filter(function (x) { return x && x.duelId && Date.now() - (x.t || 0) < INVITE_TTL; })
         .sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
       updateBadge(arr.length);
-      var top = arr[0];
-      if (!top) return;
-      if (P.seen[top.duelId]) return;
-      if (Date.now() - (top.t || 0) > INVITE_TTL) { cleanupInvite(top); return; }
-      get(ROOT + '/' + top.duelId).then(function (duel) {
-        if (!duel || duel.status !== 'pending' || duel.guestId !== me || duel.hostId === me) { cleanupInvite(top); return; }
-        P.seen[top.duelId] = 1;
-        B.toast('⚔️ @' + (duel.hostNick || duel.hostId) + ' 님의 대결 초대!', 'gold');
-        if (!P.mounted) showInvite(duel);
-      });
+      if (!arr.length) return;
+      /* 🛡️ 전투(모달 is-battle) 중에는 끊지 않고 — 전투가 끝난 뒤에 다시 확인해서 띄웁니다 */
+      var battleBusy = false;
+      try {
+        var mr = document.getElementById('modalRoot');
+        var mm = mr && !mr.hidden ? mr.querySelector('.modal') : null;
+        battleBusy = !!(mm && mm.classList.contains('is-battle'));
+      } catch (e) {}
+      if (battleBusy) return;
+      /* 가장 최근 초대부터 — 이미 처리(수락/거절)된 항목이 맨 위에 남아 있으면 정리하고 다음을 봅니다 */
+      var tried = 0;
+      (function next() {
+        if (tried >= arr.length || P.mounted) return;
+        var top = arr[tried++];
+        if (!top || P.seen[top.duelId]) return next();
+        var dis = Number(P.dismissed[top.duelId] || 0);
+        if (dis && Date.now() - dis < 45000) return next();       // 닫은 직후 45초 동안은 조용히 (배지는 유지)
+        get(ROOT + '/' + top.duelId).then(function (duel) {
+          if (!duel || duel.status !== 'pending' || duel.guestId !== me || duel.hostId === me) { cleanupInvite(top); return next(); }
+          if (Date.now() - (duel.created || 0) > INVITE_TTL) { cleanupInvite(top); return next(); }
+          if (P.mounted) return;                                     // 그새 다른 화면이 열렸으면 다음 폴링에
+          P.seen[top.duelId] = 1;
+          if (!P.notified[top.duelId]) {
+            P.notified[top.duelId] = 1;
+            B.toast('⚔️ @' + (duel.hostNick || duel.hostId) + ' 님의 대결 초대! 수락하면 바로 배틀이 시작돼요.', 'gold');
+            try { if (window.Sound && window.Sound.ui) window.Sound.ui('gold'); } catch (e) {}
+          }
+          showInvite(duel);
+        }, function () { next(); });
+      })();
     }, function () { P.inboxBusy = false; });
   }
   function cleanupInvite(ptr) {
@@ -599,12 +619,15 @@
     if (!dot) return;
     dot.hidden = !n;
     dot.textContent = n > 9 ? '9+' : String(n);
+    dot.title = n ? '받은 1:1 대결 초대 ' + n + '개' : '';
   }
 
   function showInvite(duel) {
+    if (!duel || !duel.id) return;
     P.invite = duel;
     P.side = 'guest';
     var me = B.me();
+    if (!me) return;
     P.me = { id: me.id, nick: me.nick || me.id };
     openScreen('pvp', ico('sword') + ' 대결 초대', function (el) {
       el.innerHTML = headHtml(ico('sword') + ' @' + esc(duel.hostNick || duel.hostId) + ' 님의 대결 초대!',
@@ -622,6 +645,8 @@
         P.friend = { id: duel.hostId, nick: duel.hostNick };
         P.pickCard = defaultPick();
         P.mode = 'pick';
+        P.invite = null;
+        delete P.dismissed[duel.id];
         renderAcceptPick();
       });
       var d = q('#pvDecline');
@@ -630,6 +655,7 @@
   }
 
   function decline(duel) {
+    if (duel && duel.id) { delete P.dismissed[duel.id]; P.seen[duel.id] = 1; }
     patch(ROOT + '/' + duel.id, { status: 'declined', updated: Date.now() })
       .catch(function () {})
       .then(function () { return del(INBOX + '/' + duel.guestId + '/' + duel.id).catch(function () {}); })
@@ -686,6 +712,8 @@
     patch(ROOT + '/' + d.id, upd)
       .then(function () { return del(INBOX + '/' + P.me.id + '/' + d.id).catch(function () {}); })
       .then(function () {
+        delete P.dismissed[d.id];
+        P.invite = null;
         P.duel = Object.assign({}, d, upd);
         P.side = 'guest'; P.seq = 2; P.logN = 2; P.mode = 'battle';
         renderBattle();
@@ -1125,13 +1153,15 @@
     if (!st.pvpClaimed || typeof st.pvpClaimed !== 'object') st.pvpClaimed = {};
     if (st.pvpClaimed[duel.id]) return 0;
     var reward = won ? REWARD.win : REWARD.lose;
-    st.pvpClaimed[duel.id] = { t: Date.now(), win: !!won, gems: reward };
+    var crReward = won ? REWARD_CREDITS.win : REWARD_CREDITS.lose;
+    st.pvpClaimed[duel.id] = { t: Date.now(), win: !!won, gems: reward, credits: crReward };
     var keys = Object.keys(st.pvpClaimed);
     if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(function (k) { delete st.pvpClaimed[k]; });
     B.addGems(reward);
+    st.credits = Math.max(0, (Number(st.credits) || 0) + crReward);   // 🪙 v188 친구 대결 보상 — 성운 크레딧
     var opp = P.side === 'host' ? (duel.guestNick || duel.guestId) : (duel.hostNick || duel.hostId);
-    B.logActivity('battle', '⚔️ 친구 대결 ' + (won ? '승리' : '패배') + ' vs @' + opp + ' · 은하옥 +' + fmt(reward),
-      { opponent: '@' + opp, won: !!won, gems: reward, mode: '친구 대결' });
+    B.logActivity('battle', '⚔️ 친구 대결 ' + (won ? '승리' : '패배') + ' vs @' + opp + ' · 은하옥 +' + fmt(reward) + ' · 성운 크레딧 +' + fmt(crReward),
+      { opponent: '@' + opp, won: !!won, gems: reward, credits: crReward, mode: '친구 대결' });
     B.recordResult('battle', { win: !!won, mode: '친구 대결', reward: reward });
     return reward;
   }
@@ -1151,7 +1181,7 @@
       '<h4>' + (won ? '승리!' : '패배…') + '</h4>' +
       '<p class="bt-over-sub">vs @' + esc(opp || '') + (result && result.rounds ? ' · ' + result.rounds + '라운드' : '') + '</p>' +
       (reward
-        ? '<p class="bt-over-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 ' + (won ? '획득!' : '참가 보상!') + '</p>'
+        ? '<p class="bt-over-reward"><i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 · ' + ico('credit') + ' +' + fmt(won ? REWARD_CREDITS.win : REWARD_CREDITS.lose) + ' ' + (won ? '획득!' : '참가 보상!') + '</p>'
         : '<p class="bt-over-sub">보상은 이미 지급됐어요.</p>') +
       '<div class="bt-over-actions">' +
         '<button class="solid-btn" id="pvAgain" type="button">' + ico('sword') + ' 다시 하기</button>' +
@@ -1216,25 +1246,34 @@
     if (!me) return;
     P.me = { id: me.id, nick: me.nick || me.id };
     if (!document.getElementById('pvpDot')) {
-      var nav = document.querySelector('.nav-btn[data-open="friends"]');
+      /* v188: 친구·대결 버튼은 커뮤니티 칩(.comm-chip[data-open="friends"]) — 셀렉터 오류로 배지가 생기지 않던 문제 수정 */
+      var nav = document.querySelector('.comm-chip[data-open="friends"]') || document.querySelector('[data-open="friends"]') || document.querySelector('.nav-btn[data-open="friends"]');
       if (nav) {
         var dot = document.createElement('i');
         dot.className = 'nav-dot pvp';
         dot.id = 'pvpDot';
         dot.hidden = true;
         dot.textContent = '0';
+        try { dot.style.cssText = 'background:linear-gradient(135deg,#ff8fb8,#ff5d8f);color:#2a0714;'; } catch (e) {}
         nav.appendChild(dot);
       }
     }
+    P.seen = {}; P.notified = {}; P.dismissed = {};
     if (!P.inboxTimer) {
       pollInbox();
       P.inboxTimer = setInterval(pollInbox, POLL_INBOX);
+    }
+    /* 화면으로 돌아오면 바로 초대 확인 */
+    if (!P._visBound) {
+      P._visBound = true;
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pollInbox(); });
+      window.addEventListener('focus', function () { pollInbox(); });
     }
   }
   function onLogout() {
     if (P.inboxTimer) { clearInterval(P.inboxTimer); P.inboxTimer = null; }
     stopDuelPoll();
-    P.duel = null; P.invite = null; P.me = null; P.seen = {}; P.mounted = false; P.shownResult = null;
+    P.duel = null; P.invite = null; P.me = null; P.seen = {}; P.notified = {}; P.dismissed = {}; P.mounted = false; P.shownResult = null;
     updateBadge(0);
   }
   function teardown() {
@@ -1247,11 +1286,21 @@
       patch(ROOT + '/' + d.id, { status: 'canceled', updated: Date.now() }).catch(function () {});
       del(INBOX + '/' + d.guestId + '/' + d.id).catch(function () {});
     }
+    /* 📨 v188: 받은 초대 창을 그냥 닫았을 때(수락/거절 안 함) — 초대는 유지하고 45초 뒤 다시 알려 줍니다.
+     *   (예전에는 한 번 본 초대가 영구히 다시 안 떠서, 잘못 닫으면 친구 목록을 직접 열지 않는 한 수락할 수 없었어요) */
+    if (P.invite && P.invite.id && P.side === 'guest') {
+      var inv = P.invite;
+      P.dismissed[inv.id] = Date.now();
+      B.toast('⚔️ 대결 초대가 유지되고 있어요 — 친구·대결에서도 수락할 수 있어요.', 'info');
+    }
+    P.invite = null;
     P.mounted = false;
     P.rrlLock = false; P.cutinLock = false;
     if (window.GachaBattleFx && window.GachaBattleFx.dismiss) { try { window.GachaBattleFx.dismiss(); } catch (e) {} }
     if (window.GachaRoulette && window.GachaRoulette.clear) { try { window.GachaRoulette.clear(); } catch (e) {} }
     body = null;
+    /* 닫은 뒤 바로 다음 초대가 있으면 이어서 확인 */
+    setTimeout(function () { try { pollInbox(); } catch (e) {} }, 700);
   }
 
   /* ── 친구 창의 「받은 대결 초대」 목록 ──────────────────────────────── */

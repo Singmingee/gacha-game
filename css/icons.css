@@ -18,6 +18,7 @@
 .ni-online { color: #4ade80; }
 .ni-away { color: #fbbf24; }
 .ni-jade { filter: drop-shadow(0 1px 4px rgba(90, 220, 255, .4)); }
+.ni-credit { color: #f6d98a; filter: drop-shadow(0 0 6px rgba(246, 210, 120, .5)); }
 
 /* 기본 인라인 아이콘 — 밝은 은빛 (다크 글래스 버튼 위 시인성) */
 .hc-tx small .ni, .hc-tx .ni, .comm-sub .ni, .home-foot .ni { color: #cfd9ff; }

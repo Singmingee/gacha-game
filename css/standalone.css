@@ -83,3 +83,83 @@
   background: linear-gradient(100deg, #bfe0ff, #8fb6ff) !important;
   border-color: rgba(200, 225, 255, .8) !important;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  📱 v188 — 「홈 화면에 추가」(standalone) 상단 버튼 가림 버그 완전 수정
+ * ---------------------------------------------------------------------------
+ *  · 원인 ①: apple-mobile-web-app-status-bar-style 이 black-translucent 면
+ *    iPadOS 홈 화면 앱에서 상태바(시계·날짜·배터리)가 웹 뷰포트 위를 덮습니다.
+ *    → index.html 메타를 black 으로 바꿔 새로 추가하는 기기는 상태바가
+ *      뷰포트를 덮지 않게 했습니다.
+ *  · 원인 ②: 이미 홈 화면에 추가해 둔 기기는 예전 black-translucent 가 캐시돼
+ *    여전히 상태바가 위를 덮고, iPadOS 는 env(safe-area-inset-top) 을 0 으로
+ *    보고하는 경우가 있어 버튼이 그대로 상태바 밑에 깔렸습니다.
+ *    → html.is-standalone 이면 최소 32px(아이폰 노치는 env 값 47~59px 자동)을
+ *      확보해 어떤 기기에서도 상태바 아래로 버튼이 내려오게 합니다.
+ *  · 상태바에 가린 만큼 .topbar 는 불투명 배경 + 높은 z-index 로 또렷하게.
+ * ======================================================================== */
+
+:root { --sa-min-top: 32px; }
+
+/* 상단 바 — 상태바(최소 32px) + 여유 10px, 좌우 안전 영역, 불투명 배경 */
+html.is-standalone .topbar {
+  /* sticky 유지 — 스크롤해도 상단 바가 상태바 아래에 그대로 머뭅니다 (v188) */
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 60 !important;
+  padding-top: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 10px)) !important;
+  padding-bottom: 10px !important;
+  padding-left: max(clamp(10px, 2.4vw, 26px), env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(clamp(10px, 2.4vw, 26px), env(safe-area-inset-right, 0px)) !important;
+  background: #070914 !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 1px 0 rgba(130, 150, 230, .22), 0 12px 28px -20px rgba(0, 0, 0, .95);
+}
+html.is-standalone .topbar::after { display: none !important; }
+html.is-standalone .topbar > * { position: relative; z-index: 1; }
+
+/* 타이틀 화면 · 전체화면 모달(도감 · 보유카드 · 카드 육성) */
+html.is-standalone .title-screen {
+  padding-top: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 18px)) !important;
+}
+html.is-standalone .modal-root {
+  padding-top: max(calc(var(--sa-min-top) + 4px), calc(env(safe-area-inset-top, 0px) + 14px)) !important;
+}
+html.is-standalone .modal.modal-full .modal-head,
+html.is-standalone .modal.modal-full .rost-head {
+  padding-top: max(calc(var(--sa-min-top) + 6px), calc(env(safe-area-inset-top, 0px) + 14px)) !important;
+}
+html.is-standalone .modal.modal-full .modal-head .close-btn,
+html.is-standalone .modal.modal-full .modal-head .modal-back-btn {
+  position: relative; z-index: 2;
+}
+
+/* 전투 화면(모달 is-battle) — 상태바 높이만큼 내려서 시작·상단 UI 가 가리지 않게 */
+html.is-standalone .modal-root:has(.modal.is-battle) {
+  padding: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) 4px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html.is-standalone .modal.is-battle {
+  height: calc(100dvh - max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) - 4px - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(100dvh - max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) - 4px - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* 전체화면 픽업 PV · SSS+ 시네마틱 상단 컨트롤 */
+html.is-standalone .pv2-skip,
+html.is-standalone .pv2-sound { top: calc(7.2vh + 10px + max(0px, calc(var(--sa-min-top) - 7.2vh + 6px))) !important; }
+
+/* 구형 iOS — display-mode 미디어 쿼리가 true 인데 JS 클래스가 붙지 않은 경우의 이중 안전망 */
+@media (display-mode: standalone) {
+  .topbar {
+    padding-top: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 10px)) !important;
+    background: #070914 !important;
+    background-image: none !important;
+    z-index: 60 !important;
+  }
+  .modal-root { padding-top: max(calc(var(--sa-min-top) + 4px), calc(env(safe-area-inset-top, 0px) + 14px)) !important; }
+  .modal.modal-full .modal-head,
+  .modal.modal-full .rost-head { padding-top: max(calc(var(--sa-min-top) + 6px), calc(env(safe-area-inset-top, 0px) + 14px)) !important; }
+  .modal-root:has(.modal.is-battle) { padding-top: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) !important; }
+  .modal.is-battle { height: calc(100dvh - max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) - 4px - env(safe-area-inset-bottom, 0px)) !important; max-height: none !important; }
+}

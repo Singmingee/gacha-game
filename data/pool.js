@@ -87,6 +87,7 @@
     startTickets: 0,       // 신규 가입 초기 픽업 티켓 0장
     startStdTickets: 30,   // 신규 가입 초기 상시 티켓 30장
     startGems: 0,          // 신규 가입 초기 은하옥 0개
+    startCredits: 800,     // 🪙 v188 신규 가입 초기 성운 크레딧 (육성·편의·꾸미기 전용 재화)
     stdCostTenBeginner: 7, // 🌌 상시 배너 초보 할인(첫 상시 SSS+ 획득 전) 10연차 티켓
     stdPityBeginner: 50,   // 🌌 상시 배너 초보 천장(첫 상시 SSS+ 획득 전) 50뽑
     cardCap: 200,          // 📦 보유 카드 총 장수 상한 (중복 포함) — 넘으면 뽑기 불가

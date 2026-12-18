@@ -21,8 +21,8 @@
         document.body.innerHTML =
           '<div class="host-lock">' +
             '<div class="hl-card">' +
-              '<p class="hl-kicker">NEBULA: YANGIL HIGH SCHOOL</p>' +
-              '<h1>은하: 양일고등학교는 공식 서버에서만</h1>' +
+              '<p class="hl-kicker">은하: 양일고등학교</p>' +
+              '<h1>NEBULA: YANGIL HIGH SCHOOL — 공식 서버에서만</h1>' +
               '<p>이 게임은 <b>공식 서버(singmingee.github.io/gacha-game)</b> 에서만 이용할 수 있습니다.</p>' +
               '<p class="hl-sub">다른 주소로 복제된 페이지에서는 계정·카드·뽑기 기록이 열리지 않아요.</p>' +
               '<a class="hl-go" href="https://singmingee.github.io/gacha-game/" rel="noopener">공식 서버로 이동 →</a>' +
@@ -973,6 +973,40 @@
       '</div>';
   }
 
+  /* ═══════════════════════════════════════════════════════════════════
+   *  🎯 v188 — 도약(워프) 카드 포지션 · 속성 배지
+   *   · 메인 픽업(단일/더블) · 복각 선택 칩 · Special Warp · 상시(픽뚫) SSS+ 선택 카드에 표시
+   * ================================================================= */
+  function warpRoleBadgesHtml(card, opts) {
+    if (!card) return '';
+    var out = [];
+    try {
+      var pk = (window.GachaParty && GachaParty.of) ? GachaParty.of(card) : (card.position || 'dealer');
+      var pm = (window.GachaParty && GachaParty.meta) ? GachaParty.meta(pk) : null;
+      if (pm) {
+        out.push('<span class="wb-chip wb-pos" style="--wc:' + pm.color + '" title="' + esc('포지션 · ' + pm.name + (pm.synergy ? ' — ' + pm.synergy : '')) + '">' +
+          '<i aria-hidden="true">' + pm.icon + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">포지션</span>') + esc(pm.name) + '</span>');
+      }
+    } catch (e) {}
+    try {
+      var el = (window.NebulaNewContent && NebulaNewContent.elementOf) ? NebulaNewContent.elementOf(card) : null;
+      if (el) {
+        out.push('<span class="wb-chip wb-elem" style="--wc:' + el.color + '" title="' + esc('속성 · ' + el.name) + '">' +
+          '<i aria-hidden="true">' + ico(el.ico) + '</i>' + (opts && opts.sm ? '' : '<span class="wb-lb">속성</span>') + esc(el.name) + '</span>');
+      }
+    } catch (e) {}
+    if (!out.length) return '';
+    return '<div class="warp-badges' + (opts && opts.sm ? ' sm' : '') + '">' + out.join('') + '</div>';
+  }
+  function setWarpBadges(card, prefix) {
+    var wb = $('#bannerBadges');
+    if (!wb) return;
+    var html = card ? warpRoleBadgesHtml(card) : '';
+    if (!html) { wb.hidden = true; wb.innerHTML = ''; return; }
+    wb.innerHTML = (prefix ? '<span class="wb-who">' + esc(prefix) + '</span>' : '') + html;
+    wb.hidden = false;
+  }
+
   function renderBanner() {
     /* 🌠 장비 무대 표식 — 장비 배너일 때만 유지 (다른 배너로 넘어가면 반드시 해제) */
     var heroStageEl = $('#heroStage');
@@ -990,6 +1024,7 @@
     }
     var heroLeftEl = document.querySelector('.hero .hero-left');
     if (heroLeftEl) heroLeftEl.classList.remove('has-double');
+    var wb0 = $('#bannerBadges'); if (wb0) { wb0.hidden = true; wb0.innerHTML = ''; }
     /* 🌟 Special Warp · Special Equipment — 전용 무대 */
     if (isSpecialBanner(curBanner)) { renderSpecialBanner(curBanner === 'specialpartner'); renderSpecTabState(); return; }
     renderSpecTabState();
@@ -1069,6 +1104,7 @@
       } else {
         hero.innerHTML = '<div class="std-hero-lock"><span>' + ico('rerun') + '</span><b>RERUN SOON</b><small>관리자가 복각 캐릭터를 지정하면 열립니다</small></div>';
       }
+      setWarpBadges(rc);
       renderRerunPickRow(true);
       return;
     }
@@ -1132,6 +1168,7 @@
     hero.innerHTML = '';
     hero.classList.toggle('is-double', isDouble);
     if (heroLeftEl) heroLeftEl.classList.toggle('has-double', isDouble);
+    setWarpBadges(featured || (plist[0] || null), isDouble ? '지금 선택' : '');
     if (isDouble) {
       var wrap = document.createElement('div');
       wrap.className = 'dh-wrap';
@@ -1197,7 +1234,7 @@
         var on = !!(cur && cur.id === c.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-ppick="' + esc(c.id) + '">' +
           '<span class="rp-art">' + thumbHtml(c) + '</span>' +
-          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i></span>' +
+          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i>' + warpRoleBadgesHtml(c, { sm: true }) + '</span>' +
         '</button>';
       }).join('') + '</div>';
     $$('[data-ppick]', row).forEach(function (b) {
@@ -1418,6 +1455,7 @@
     var specEl = $('#curSpecTickets'); if (specEl) specEl.textContent = fmt(state.specialTickets || 0);
     $('#curGems').textContent = fmt(state.gems);
     var emEl = $('#curEmbers'); if (emEl) emEl.textContent = fmt(state.embers || 0);
+    var crEl = $('#curCredits'); if (crEl) crEl.textContent = fmt(state.credits || 0);
     var stEl2 = $('#curStarlight'); if (stEl2) stEl2.textContent = fmt(state.starlight || 0);
     syncHomeMoney();
     updateStaminaUI();
@@ -2965,22 +3003,22 @@
     }
     startSsspFx();
 
-    /* ⏱ 연출 타임라인 (약 4.0초) — 글씨 먼저, 카드는 뒷면 긴장 → 3D 플립
-       0.00 ~ 0.90s  암전 + 차원 균열 · 빛줄기 쇄도                    → "SSS+ 떴다!!"
-       0.90 ~ 1.54s  💥 S → S → S → + 글씨가 0.16초 간격으로 촤라락 스탬프
-       1.60s         초신성 폭발(플래시) → 글씨가 번쩍 퍼지고 카드 뒷면 등장
-       1.65 ~ 2.62s  카드 뒷면이 점점 세게 떨리고 빛나며 긴장 고조      → "제발…"
-       2.62s         3D 플립 — 휙 뒤집혀 실제 카드 앞면 공개 (섬광)
-       3.12s         카드 정보(등급·이름·스킬) 페이드 인
-       4.05s         감상 완료 버튼 */
+    /* ⏱ v188 연출 타임라인 (약 4.3초) — 글씨 먼저, 카드는 뒷면 긴장 → 3D 플립
+       0.00 ~ 0.82s  1px 아나모픽 슬래시·궤도 헤어라인 링이 열리며 우주 등장 → "SSS+ 떴다!!"
+       0.82 ~ 1.82s  ✦ S → S → S → + 가 0.145초 간격으로 촤라락 (수평 광선 스윕이 글자를 스침)
+       1.82s         아이스-플래티넘 섬광 → 카드 뒷면(옵시디언+플래티넘 림) 등장
+       1.88 ~ 2.86s  카드 뒷면의 기하학 링이 공명하며 떨림 → "제발…"
+       2.86s         1px 충격파 링 + perspective(1400px) 3D 플립 → 카드 앞면 공개
+       3.38s         카드 정보(등급·이름·스킬) 페이드 인
+       4.28s         감상 완료 버튼 */
     var reduce = reducedMotion();
     var T = {
-      letters: reduce ? 120 : 900,
-      nova: reduce ? 300 : 1600,
-      tension: reduce ? 380 : 1660,
-      flip: reduce ? 620 : 2620,
-      card: reduce ? 820 : 3120,
-      ready: reduce ? 1150 : 4050
+      letters: reduce ? 120 : 820,
+      nova: reduce ? 300 : 1820,
+      tension: reduce ? 380 : 1880,
+      flip: reduce ? 620 : 2860,
+      card: reduce ? 820 : 3380,
+      ready: reduce ? 1150 : 4280
     };
     if (!reduce) {
       for (var li = 0; li < 4; li++) {
@@ -3706,6 +3744,7 @@
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', n); } catch (e) {}   // 🎄 크리스마스 이벤트 — 도약(뽑기)
 
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
+    stopHomeBgmNow(0.08);                   // ⚔️ 홈 BGM 즉시 정지 — 뽑기 BGM·소환음만 들리게
     bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
     Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function (skipped) {
       /* ⏭️ SKIP 으로 닫혔으면 : SSS+ 없음 → 전부 앞면 요약 / SSS+ 있음 → 전용 연출 후 요약 */
@@ -3849,7 +3888,7 @@
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
-    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile', 'is-collection');
+    if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile', 'is-collection', 'is-battle');
     modalRoot.classList.remove('is-full');
     modalRoot.hidden = true;
     modalBody.innerHTML = '';
@@ -4305,14 +4344,16 @@
     });
     if (!total && !totalStam) return 0;
     if (total) state.gems = Math.max(0, (Number(state.gems) || 0) + total);
+    var gotCredits = total ? Math.max(30, Math.round(total * 0.6)) : 0;   // 🪙 v188 업적 보상 — 성운 크레딧 함께 지급
+    if (gotCredits) state.credits = Math.max(0, (Number(state.credits) || 0) + gotCredits);
     var gotStam = totalStam ? E.staminaGain(state, totalStam, now) : 0;   // 🎁 번개 에너지 — 100 초과 적립 허용(최대 300)
     state.updatedAt = now;
     saveState({ immediate: true });
     if (window.Sound) window.Sound.ui('on');
     var label = (names.length === 1) ? names[0] : names.length + '개 업적 한 번에';
-    logActivity('ach', '🏅 업적 보상 — ' + label + ' · 은하옥 +' + fmt(total) + (gotStam ? ' · 번개 +' + fmt(gotStam) : ''),
-      { ach: (ids || []).slice(0, 20), gems: total, stamina: gotStam, count: names.length });
-    toast('🏅 업적 보상 은하옥 +' + fmt(total) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + ' 지급!' + (names.length > 1 ? ' (' + names.length + '개)' : ''), 'gold');
+    logActivity('ach', '🏅 업적 보상 — ' + label + ' · 은하옥 +' + fmt(total) + (gotCredits ? ' · 성운 크레딧 +' + fmt(gotCredits) : '') + (gotStam ? ' · 번개 +' + fmt(gotStam) : ''),
+      { ach: (ids || []).slice(0, 20), gems: total, credits: gotCredits, stamina: gotStam, count: names.length });
+    toast('🏅 업적 보상 은하옥 +' + fmt(total) + (gotCredits ? ' · 성운 크레딧 +' + fmt(gotCredits) : '') + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + ' 지급!' + (names.length > 1 ? ' (' + names.length + '개)' : ''), 'gold');
     renderStatus();
     if (currentModal && currentModal.id === 'ach') refreshModal();
     return total;
@@ -5028,6 +5069,7 @@
     }
     if (state.representative === id && !state.owned[id]) state.representative = null;
     state.gems = (state.gems || 0) + gems;
+    state.credits = (state.credits || 0) + Math.max(5, Math.round(gems * 0.6));   // 🪙 v188 중복 분해 — 성운 크레딧도 함께 적립
     ensureAchState();
     state.achievementStats.dismantled = Math.max(0, Math.floor(Number(state.achievementStats.dismantled) || 0)) + n;
     state.updatedAt = Date.now();
@@ -5382,7 +5424,7 @@
     if (!def) return false;
     var card = E.BY_ID[cardId];
     if (!card || !ownedCount(cardId)) { toast('보유하지 않은 카드예요.', 'warn'); return false; }
-    if (itemCount(key) <= 0) { toast(def.name + '이 없어요. 🛍️ 상점의 ✨ 별빛 잔광 탭에서 구매할 수 있어요.', 'warn'); return false; }
+    if (itemCount(key) <= 0) { toast(def.name + '이 없어요. 🛍️ 상점의 ' + CREDIT_ICON + ' 성운 크레딧 상품에서 구매할 수 있어요.', 'warn'); return false; }
     if (cardLv(cardId) >= CARD_LV_MAX) { toast('이미 Lv.' + CARD_LV_MAX + ' 최대 레벨이에요!', 'warn'); return false; }
     addItem(key, -1);
     var r = grantCardExp(cardId, def.exp);
@@ -5448,7 +5490,7 @@
     }
     if (!used) {
       toast(itemCount(LVUP_ITEMS[0].key) + itemCount(LVUP_ITEMS[1].key) + itemCount(LVUP_ITEMS[2].key) + itemCount(LVUP_ITEMS[3].key) > 0
-        ? '이미 최대 레벨(Lv.' + CARD_LV_MAX + ')이에요!' : '사용할 물약이 없어요 — 상점 → 별빛 잔광에서 구매할 수 있어요.', 'warn');
+        ? '이미 최대 레벨(Lv.' + CARD_LV_MAX + ')이에요!' : '사용할 물약이 없어요 — 상점 → 성운 크레딧에서 구매할 수 있어요.', 'warn');
       return 0;
     }
     var gained = cardLv(cardId) - startLv;
@@ -5479,7 +5521,7 @@
       used += 1; guard += 1;
     }
     if (!used) {
-      toast(cardLv(cardId) >= CARD_LV_MAX ? '이미 최대 레벨(Lv.' + CARD_LV_MAX + ')이에요!' : '사용할 물약이 없어요 — 상점 → 별빛 잔광에서 구매할 수 있어요.', 'warn');
+      toast(cardLv(cardId) >= CARD_LV_MAX ? '이미 최대 레벨(Lv.' + CARD_LV_MAX + ')이에요!' : '사용할 물약이 없어요 — 상점 → 성운 크레딧에서 구매할 수 있어요.', 'warn');
       return 0;
     }
     var gained = cardLv(cardId) - startLv;
@@ -5552,7 +5594,7 @@
       '<p class="cl-note">레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b> — 지금 <b>' + ico('heart') + ' ' + fmt(now.hp) + ' · ' + ico('sword') + ' ' + fmt(now.atk) + ' · ' + ico('shield') + ' ' + fmt(now.def) + '</b>' +
         (nxt ? ' · 다음 레벨 <b>' + fmt(nxt.hp) + ' / ' + fmt(nxt.atk) + ' / ' + fmt(nxt.def) + '</b>' : '') + '</p>' +
       '<div class="cl-potions">' + lvPotionButtonsHtml(id, false) + '</div>' +
-      ((p.max || !noPotions) ? '' : '<p class="cl-empty">' + ico('potion') + ' 레벨업 물약이 없어요 — <b>' + ico('shop') + ' 상점 교환 → ' + ico('sparkle') + ' 별빛 잔광</b>에서 구매할 수 있어요.<button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
+      ((p.max || !noPotions) ? '' : '<p class="cl-empty">' + ico('potion') + ' 레벨업 물약이 없어요 — <b>' + ico('shop') + ' 상점 교환 → ' + ico('credit') + ' 성운 크레딧</b>으로 구매할 수 있어요.<button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
     '</div>';
   }
   /** 레벨만 바뀐 스탯 미리보기 (현재 보유·강화·장비 그대로) */
@@ -5858,7 +5900,7 @@
         '<button class="ghost-btn cd2-act" id="cd2Lv5" type="button"' + (has ? '' : ' disabled') + '>' + ico('growth') + ' +5 Lv</button>' +
         '<button class="ghost-btn gold cd2-act" id="cd2LvMax" type="button"' + (has ? '' : ' disabled') + '>' + ico('sparkle') + ' 최대 Lv</button>' +
       '</div>' +
-      (p.max || anyPot ? '' : '<p class="cd2-empty-line">' + ico('potion') + ' 레벨업 물약이 없어요 — ' + ico('shop') + ' 상점 → 별빛 잔광에서 구매할 수 있어요. <button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
+      (p.max || anyPot ? '' : '<p class="cd2-empty-line">' + ico('potion') + ' 레벨업 물약이 없어요 — ' + ico('shop') + ' 상점 → ' + ico('credit') + ' 성운 크레딧에서 구매할 수 있어요. <button class="text-btn" type="button" data-go="ember">상점 열기 →</button></p>') +
       '<p class="cd2-note">' + ico('bulb') + ' 레벨 1당 <b>HP +1.5% · 공격 +1.2% · 방어 +1.0%</b> — ' + ico('bolt') + ' 중복 강화와 따로 더해져 배틀 · 파티 · 친구 대전에 반영돼요.</p>' +
       lvMilestoneHtml(card, p) +
     '</div>';
@@ -5890,7 +5932,7 @@
         '<thead><tr><th>목표</th><th>체력</th><th>공격</th><th>방어</th><th>전투력</th><th>필요</th></tr></thead>' +
         '<tbody>' + rows + '</tbody>' +
       '</table></div>' +
-      '<p class="bt-foot">' + ico('bulb') + ' 물약은 상점 → ✨ 별빛 잔광에서 구매할 수 있어요. 특급 1개 = 4,800 EXP.</p>' +
+      '<p class="bt-foot">' + ico('bulb') + ' 물약은 상점 → ' + ico('credit') + ' 성운 크레딧에서 구매할 수 있어요. 특급 1개 = 4,800 EXP.</p>' +
     '</div>';
   }
 
@@ -7980,6 +8022,7 @@
               '<span class="sss-art">' + thumbHtml(c) + '</span>' +
               '<b>' + esc(c.name) + '</b>' +
               '<i>' + esc(c.title || '') + '</i>' +
+              warpRoleBadgesHtml(c, { sm: true }) +
               '<span class="sss-tag ' + gradeClass(c.grade) + '">SSS+' + (own ? ' · 보유 ×' + fmt(own) : ' · 미보유') + '</span>' +
             '</button>';
           }).join('') + '</div>' +
@@ -8073,6 +8116,8 @@
    *   1일 +30 · 2일 +40 · 3일 +60 · 4일 +50 · 5일 +80 · 6일 +70 · 7일 +150
    * ==================================================================== */
   var ATT_REWARDS = [30, 40, 60, 50, 80, 70, 150];
+  /* 🪙 v188 출석 보상 — 성운 크레딧 (매일 넉넉하게) */
+  var ATT_CREDITS = [120, 150, 200, 170, 240, 220, 400];
   /* ⚡ 출석 일차별 번개 에너지 보상 (100 초과 적립 허용 · 최대 300) */
   var ATT_STAMINA = [2, 2, 3, 3, 4, 4, 8];
   function attInfo() {
@@ -8087,7 +8132,7 @@
     else { dayIdx = (streak % 7) + 1; done = streak % 7; }
     return {
       claimedToday: claimedToday, streak: streak, dayIdx: dayIdx, done: done,
-      reward: ATT_REWARDS[dayIdx - 1], stamina: ATT_STAMINA[dayIdx - 1],
+      reward: ATT_REWARDS[dayIdx - 1], credits: ATT_CREDITS[dayIdx - 1], stamina: ATT_STAMINA[dayIdx - 1],
       total: Math.max(0, Math.floor(a.total || 0))
     };
   }
@@ -8099,14 +8144,15 @@
     a.last = kstDayKey();
     a.total = (a.total || 0) + 1;
     state.gems = (state.gems || 0) + info.reward;
+    state.credits = (state.credits || 0) + (info.credits || 0);   // 🪙 v188 성운 크레딧 출석 보상
     var gotStam = E.staminaGain(state, info.stamina || 0, Date.now());   // ⚡ 번개 에너지 출석 보상 (100 초과 적립 허용 · 최대 300)
     saveState({ immediate: true });
     renderStatus();
     updateAttDot();
     renderHomeBadges();
-    logActivity('attendance', '📅 은하옥 출석 ' + info.dayIdx + '일차 보상 · 은하옥 +' + info.reward + (gotStam ? ' · 번개 +' + gotStam : '') + ' (연속 ' + a.streak + '일)',
-      { day: info.dayIdx, gems: info.reward, stamina: gotStam, streak: a.streak });
-    toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
+    logActivity('attendance', '📅 은하옥 출석 ' + info.dayIdx + '일차 보상 · 은하옥 +' + info.reward + ' · 성운 크레딧 +' + fmt(info.credits || 0) + (gotStam ? ' · 번개 +' + gotStam : '') + ' (연속 ' + a.streak + '일)',
+      { day: info.dayIdx, gems: info.reward, credits: info.credits || 0, stamina: gotStam, streak: a.streak });
+    toast('📅 출석 ' + info.dayIdx + '일차! 은하옥 +' + fmt(info.reward) + ' · 성운 크레딧 +' + fmt(info.credits || 0) + (gotStam ? ' · 번개 +' + fmt(gotStam) : '') + (info.dayIdx === 7 ? ' 🎉 일주일 개근!' : ''), 'gold');
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
     bpBump('att', 1);   // 🎖️ 배틀패스 일일 미션 — 출석 체크
     try { if (window.NebulaXmas) window.NebulaXmas.bump('attend', 1); } catch (e) {}   // 🎄 크리스마스 이벤트 — 출석
@@ -8135,6 +8181,7 @@
     var info = attInfo();
     var totalAll = ATT_REWARDS.reduce(function (a, b) { return a + b; }, 0);
     var totalStam = ATT_STAMINA.reduce(function (a, b) { return a + b; }, 0);
+    var totalCr = ATT_CREDITS.reduce(function (a, b) { return a + b; }, 0);
     var cells = ATT_REWARDS.map(function (g, i) {
       var day = i + 1;
       var isDone = day <= info.done;
@@ -8142,7 +8189,8 @@
       return '<div class="att-cell' + (isDone ? ' is-done' : '') + (isToday && !isDone ? ' is-today' : '') + (day === 7 ? ' grand' : '') + '">' +
         '<span class="ac-day">' + day + '일차</span>' +
         '<span class="ac-ic" aria-hidden="true">' + (isDone ? ico('check') : (day === 7 ? ico('gift') : '<i class="jade" aria-hidden="true"></i>')) + '</span>' +
-        '<span class="ac-gem">' + (isDone ? '수령 완료' : '+' + fmt(g)) + '</span>' +
+        '<span class="ac-gem">' + (isDone ? '수령 완료' : '+' + fmt(g) + ' <i class="jade" aria-hidden="true"></i>') + '</span>' +
+        (isDone ? '' : '<span class="ac-stam ac-credit" title="성운 크레딧 보상">' + ico('credit') + ' +' + fmt(ATT_CREDITS[i]) + '</span>') +
         (isDone ? '' : '<span class="ac-stam" title="번개 에너지 보상">' + ico('stamina') + ' +' + fmt(ATT_STAMINA[i]) + '</span>') +
         (isToday && !isDone ? '<span class="ac-now">오늘</span>' : '') +
       '</div>';
@@ -8151,7 +8199,7 @@
       '<div class="att-box">' +
         '<div class="att-head">' +
           '<div class="ah-tx"><b>' + ico('calendar') + ' 은하옥 출석 보상</b>' +
-            '<p>한국 시간(KST) 기준 <b>하루 1회</b> — 7일마다 보드가 새로 돌고, 7일차엔 <b>+150 은하옥</b>과 <b>' + ico('stamina') + ' 번개 +8</b>이에요!</p></div>' +
+            '<p>한국 시간(KST) 기준 <b>하루 1회</b> — 7일마다 보드가 새로 돌고, 7일차엔 <b>+150 은하옥</b> · <b>' + ico('credit') + ' 성운 크레딧 +400</b> · <b>' + ico('stamina') + ' 번개 +8</b>이에요!</p></div>' +
           '<div class="ah-streak"><i>연속 출석</i><b>' + fmt(info.streak) + '일</b></div>' +
         '</div>' +
         '<div class="att-board">' + cells + '</div>' +
@@ -8159,10 +8207,10 @@
           (info.claimedToday
             ? '<button class="solid-btn" type="button" disabled>' + ico('check') + ' 오늘 출석 완료 · 내일 또 만나요</button>' +
               '<span class="af-next">' + ico('hourglass') + ' 다음 출석까지 <b id="attTimer">' + fmtHms(kstMidnightLeft()) + '</b></span>'
-            : '<button class="solid-btn att-claim" id="attClaim" type="button">' + ico('calendar') + ' ' + info.dayIdx + '일차 출석하기 · 은하옥 +' + fmt(info.reward) + ' · ' + ico('stamina') + ' 번개 +' + fmt(info.stamina) + '</button>') +
+            : '<button class="solid-btn att-claim" id="attClaim" type="button">' + ico('calendar') + ' ' + info.dayIdx + '일차 출석하기 · 은하옥 +' + fmt(info.reward) + ' · ' + ico('credit') + ' +' + fmt(info.credits || 0) + ' · ' + ico('stamina') + ' 번개 +' + fmt(info.stamina) + '</button>') +
         '</div>' +
         '<p class="att-note">출석은 <b>KST 자정</b>에 새로 열려요 · 하루를 건너뛰면 연속 출석이 <b>1일차</b>부터 다시 시작됩니다 · 현재 보유 <b><i class="jade" aria-hidden="true"></i> ' + fmt(state.gems || 0) + '</b> · <b>' + ico('stamina') + ' ' + staminaLabel() + '</b>' +
-          ' · 일주일 모두 받으면 <b><i class="jade" aria-hidden="true"></i> ' + fmt(totalAll) + '</b> · <b>' + ico('stamina') + ' +' + fmt(totalStam) + '</b> (번개는 최대 300까지 적립)</p>' +
+          ' · 일주일 모두 받으면 <b><i class="jade" aria-hidden="true"></i> ' + fmt(totalAll) + '</b> · <b>' + ico('credit') + ' ' + fmt(totalCr) + '</b> · <b>' + ico('stamina') + ' +' + fmt(totalStam) + '</b> (번개는 최대 300까지 적립)</p>' +
       '</div>';
     var btn = $('#attClaim', body);
     if (btn) btn.addEventListener('click', function () { claimAttendance(); });
@@ -8398,6 +8446,13 @@
 
   /* ── 🎁 보상 지급 — 상자 보상은 모아서 한 번에 공개 ──────────────────── */
   var bpBoxQueue = [];
+  /** 🪙 v188 배틀패스 레벨 보상에 함께 붙는 성운 크레딧 (무료 60 + 5레벨마다 +20 · 프리미엄 2배) */
+  function bpCreditBonus(lv, isPrem) {
+    var n = Math.floor(Number(lv) || 0);
+    if (n <= 0) return 0;
+    var base = 60 + Math.floor((n - 1) / 5) * 20;
+    return isPrem ? base * 2 : base;
+  }
   function bpGrantReward(r, sink) {
     var n = Math.max(1, Math.floor(Number(r.n) || 1));
     if (r.type === 'item') {
@@ -8411,6 +8466,7 @@
       return ico('stamina') + ' 번개 에너지 +' + fmt(gotStam) + (gotStam < n ? ' (최대 300)' : '');
     }
     if (r.type === 'embers') { state.embers = (state.embers || 0) + n; return ico('sparkle') + ' 별빛 잔광 +' + fmt(n); }
+    if (r.type === 'credits') { state.credits = (state.credits || 0) + n; return ico('credit') + ' 성운 크레딧 +' + fmt(n); }
     if (r.type === 'starlight') { state.starlight = (state.starlight || 0) + n; return ico('brightstar') + ' 찬란한 별빛 +' + fmt(n); }
     if (r.type === 'ticket') { state.tickets = (state.tickets || 0) + n; return ico('ticket') + ' 픽업 티켓 ×' + fmt(n); }
     if (r.type === 'stdTicket') { state.stdTickets = (state.stdTickets || 0) + n; return ico('galaxy') + ' 상시 티켓 ×' + fmt(n); }
@@ -8503,6 +8559,8 @@
     var labels = [];
     var boxes = [];
     rewards.forEach(function (r) { var s = bpGrantReward(r, boxes); if (s) labels.push(s); });
+    var bpCr = bpCreditBonus(n, isPrem);   // 🪙 v188 배틀패스 보상 — 성운 크레딧 함께 지급
+    if (bpCr) { var crS = bpGrantReward({ type: 'credits', n: bpCr }, boxes); if (crS) labels.push(crS); }
     map[bpCk(n)] = true;
     saveState({ immediate: true });
     renderStatus();
@@ -8530,6 +8588,8 @@
         var s = bpGrantReward(r, boxes);
         if (s) { labels.push(s); gained += 1; }
       });
+      var bpCr2 = bpCreditBonus(it.lv, it.track === 'prem');
+      if (bpCr2) { var crS2 = bpGrantReward({ type: 'credits', n: bpCr2 }, boxes); if (crS2) labels.push(crS2); }
       map[bpCk(it.lv)] = true;
       if (it.lv < lvFrom) lvFrom = it.lv;
       if (it.lv > lvTo) lvTo = it.lv;
@@ -8867,16 +8927,19 @@
   }
 
   /* ✨ 별빛 잔광 상점 아이템 — limit: 15일 주기 구매 한도 (없으면 무제한) */
+  /* 🪙 v188 — cur: 'credit' = 성운 크레딧(육성·편의·꾸미기 전용, 얻기 쉬움) · 없으면 별빛 잔광(뽑기·카드 획득 품목)
+   *  · 레벨업 물약 전 종류 · 번개 에너지 충전 → 성운 크레딧
+   *  · 랜덤 카드 상자 · 은하옥 주머니 → 기존처럼 별빛 잔광 (뽑기 경제 유지) */
   var EMBER_ITEMS = [
-    { key: 'lvup_s', kind: 'potion', ico: ico('potion'), name: '하급 레벨업 물약', sub: '카드 경험치 +100', price: 80, tint: '#7bd88f' },
-    { key: 'lvup_m', kind: 'potion', ico: ico('potion'), name: '중급 레벨업 물약', sub: '카드 경험치 +400', price: 260, tint: '#66c2ff' },
-    { key: 'lvup_l', kind: 'potion', ico: ico('potion'), name: '상급 레벨업 물약', sub: '카드 경험치 +1,400', price: 760, tint: '#ff9ee0' },
-    { key: 'lvup_x', kind: 'potion', ico: ico('bolt'), name: '특급 경험치 물약', sub: '카드 경험치 +4,800', price: 2400, limit: 2, tint: '#ffd166' },
+    { key: 'lvup_s', kind: 'potion', cur: 'credit', ico: ico('potion'), name: '하급 레벨업 물약', sub: '카드 경험치 +100', price: 60, tint: '#7bd88f' },
+    { key: 'lvup_m', kind: 'potion', cur: 'credit', ico: ico('potion'), name: '중급 레벨업 물약', sub: '카드 경험치 +400', price: 180, tint: '#66c2ff' },
+    { key: 'lvup_l', kind: 'potion', cur: 'credit', ico: ico('potion'), name: '상급 레벨업 물약', sub: '카드 경험치 +1,400', price: 520, tint: '#ff9ee0' },
+    { key: 'lvup_x', kind: 'potion', cur: 'credit', ico: ico('bolt'), name: '특급 경험치 물약', sub: '카드 경험치 +4,800', price: 1500, limit: 2, tint: '#ffd166' },
     { key: 'box_card', kind: 'box', ico: ico('dice'), name: '랜덤 카드 상자', sub: 'A급 이상 45% · SSS+ 0.5%', price: 180, tint: '#ffd166' },
     { key: 'box_a', kind: 'box', minGrade: 'A', ico: ico('dice'), name: '랜덤 A급 카드 상자', sub: 'A급 확정 · S급 이상 21%', price: 520, limit: 2, tint: '#8ec7ff' },
     { key: 'box_s', kind: 'box', minGrade: 'S', ico: ico('dice'), name: '랜덤 S급 카드 상자', sub: 'S급 확정 · SS급 이상 9%', price: 1500, limit: 1, tint: '#c79bff' },
     { key: 'gem_pouch', kind: 'gems', ico: ico('jade'), name: '은하옥 주머니', sub: '은하옥 +500 (소량)', price: 900, limit: 3, tint: '#5ce1b9' },
-    { key: 'stamina_5', kind: 'stamina', n: 5, ico: ico('stamina'), name: '번개 에너지 +5', sub: '카드 배틀 1~2회분 · 하루 2회 한도', price: 260, dailyLimit: 2, tint: '#ffd84d' }
+    { key: 'stamina_5', kind: 'stamina', cur: 'credit', n: 5, ico: ico('stamina'), name: '번개 에너지 +5', sub: '카드 배틀 1~2회분 · 하루 2회 한도', price: 200, dailyLimit: 2, tint: '#ffd84d' }
   ];
   /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
    *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
@@ -9059,8 +9122,12 @@
       if (n > left) n = left;
     }
     var total = price * n;
-    if ((state.embers || 0) < total) { toast('별빛 잔광이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(state.embers || 0) + ')', 'warn'); return; }
-    state.embers = Math.max(0, (state.embers || 0) - total);
+    var isCredit = def.cur === 'credit';
+    var curBal = isCredit ? (state.credits || 0) : (state.embers || 0);
+    var curName = isCredit ? '성운 크레딧' : '별빛 잔광';
+    if (curBal < total) { toast(curName + '이 부족해요. (필요 ' + fmt(total) + ' · 보유 ' + fmt(curBal) + ')' + (isCredit ? ' — 카드 배틀·스토리·출석·분해로 모을 수 있어요.' : ''), 'warn'); return; }
+    if (isCredit) state.credits = Math.max(0, (state.credits || 0) - total);
+    else state.embers = Math.max(0, (state.embers || 0) - total);
     if (isDeal || def.dailyLimit) {
       var ds = dealState();
       ds.bought[key] = dealBought(key) + n;
@@ -9085,8 +9152,8 @@
     } else if (def.kind === 'potion') {
       addItem(key, n);
       msg = def.ico + ' ' + def.name + ' ' + fmt(n) + '개 구입! (보유 ' + fmt(itemCount(key)) + '개) — ' + ico('bolt') + ' 강화·분해 → ' + ico('growth') + ' 레벨업에서 사용';
-      logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
-        { item: def.name, count: n, embers: -total, deal: isDeal });
+      logActivity('shop', '🛍️ ' + (isCredit ? '성운 크레딧 상점' : '별빛 잔광 상점') + ' — ' + def.name + ' ' + fmt(n) + '개 구입 (' + (isCredit ? '🪙' : '✨') + ' -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { item: def.name, count: n, embers: isCredit ? 0 : -total, credits: isCredit ? -total : 0, deal: isDeal });
     } else if (def.kind === 'starlight') {
       var gain = 5 * n;
       state.starlight = (state.starlight || 0) + gain;
@@ -9103,8 +9170,8 @@
       var wantStam = (def.n || 5) * n;
       var gotStam = E.staminaGain(state, wantStam, Date.now());
       msg = ico('stamina') + ' 번개 에너지 +' + fmt(gotStam) + ' 충전 완료! (보유 ' + fmt(state.stamina) + '/' + STAMINA_MAX + ')' + (gotStam < wantStam ? ' · 최대 300까지 적립' : '');
-      logActivity('shop', '🛍️ 별빛 잔광 상점 — 번개 에너지 +' + fmt(gotStam) + ' 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
-        { stamina: gotStam, embers: -total, deal: isDeal });
+      logActivity('shop', '🛍️ ' + (isCredit ? '성운 크레딧 상점' : '별빛 잔광 상점') + ' — 번개 에너지 +' + fmt(gotStam) + ' 구입 (' + (isCredit ? '🪙' : '✨') + ' -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
+        { stamina: gotStam, embers: isCredit ? 0 : -total, credits: isCredit ? -total : 0, deal: isDeal });
     } else if (def.kind === 'box') {
       saveState({ immediate: true });
       logActivity('shop', '🛍️ 별빛 잔광 상점 — ' + def.name + ' ' + fmt(n) + '개 구입 (✨ -' + fmt(total) + (isDeal ? ' · 🔥 특가 ' + opts.disc + '%' : '') + ')',
@@ -9125,6 +9192,7 @@
   function renderEmberShop(body) {
     var info = shopCycleInfo();
     var embers = state.embers || 0;
+    var credits = state.credits || 0;
     var deals = dailyDeals();
     var ds = dealState();
     var dealHtml = deals.list.map(function (d) {
@@ -9135,7 +9203,9 @@
       var left = Math.max(0, DEAL_LIMIT - bought);
       var cycLeft = def.limit ? itemLimitLeft(def) : (def.kind === 'ticket' ? Math.max(0, shopLimitOf(def.key) - itemCycleBought(def.key)) : Infinity);
       if (cycLeft <= 0) left = 0;
-      var can = left > 0 && embers >= price;
+      var dCur = def.cur === 'credit' ? credits : embers;
+      var dIco = def.cur === 'credit' ? CREDIT_ICON : EMB_ICON;
+      var can = left > 0 && dCur >= price;
       var cycTag = (def.limit || def.kind === 'ticket')
         ? '<span class="dr-cycle">' + (def.limit ? '이번 주기 ' + itemCycleBought(def.key) + '/' + def.limit : '티켓 ' + itemCycleBought(def.key) + '/' + shopLimitOf(def.key)) + '</span>'
         : '';
@@ -9144,7 +9214,7 @@
         '<span class="sr-ic">' + def.ico + '</span>' +
         '<span class="sr-tx"><b>' + esc(def.name) + '</b><i>' + (def.sub || '') + '</i>' +
           '<span class="dr-left">오늘 ' + bought + ' / ' + DEAL_LIMIT + ' 구매</span>' + cycTag + '</span>' +
-        '<span class="dr-price"><s>' + fmt(def.price) + '</s><b>' + EMB_ICON + ' ' + fmt(price) + '</b></span>' +
+        '<span class="dr-price"><s>' + fmt(def.price) + '</s><b>' + dIco + ' ' + fmt(price) + '</b></span>' +
         '<button class="solid-btn sm deal-buy" type="button" data-deal="' + esc(d.key) + '" data-price="' + price + '" data-disc="' + d.disc + '"' +(can ? '' : ' disabled') + '>' +
           (left <= 0 ? '한도 소진' : '구입') + '</button>' +
       '</div>';
@@ -9171,7 +9241,9 @@
       var dayBought = r.dailyLimit ? dealBought(r.key) : 0;
       var left = r.dailyLimit ? Math.max(0, r.dailyLimit - dayBought) : (r.limit ? itemLimitLeft(r) : Infinity);
       var out = left <= 0;
-      var can = !out && embers >= r.price;
+      var rCur = r.cur === 'credit' ? credits : embers;
+      var rIco = r.cur === 'credit' ? CREDIT_ICON : EMB_ICON;
+      var can = !out && rCur >= r.price;
       var have = (r.kind === 'potion') ? ' <span class="sr-have">보유 ' + fmt(itemCount(r.key)) + '</span>'
         : (r.kind === 'stamina' ? ' <span class="sr-have">보유 ' + staminaLabel() + '</span>' : '');
       var limTag = r.dailyLimit
@@ -9182,7 +9254,7 @@
       return '<div class="shop-row item' + (r.kind === 'potion' ? ' potion' : '') + (out ? ' is-sold' : '') + '"' + (r.tint ? ' style="--ig:' + r.tint + '"' : '') + '>' +
         '<span class="sr-ic">' + r.ico + '</span>' +
         '<span class="sr-tx"><b>' + esc(r.name) + '</b><i>' + esc(r.sub || '') + have + '</i>' + limTag + '</span>' +
-        '<span class="sr-price">' + EMB_ICON + ' ' + fmt(r.price) + '</span>' +
+        '<span class="sr-price' + (r.cur === 'credit' ? ' is-credit' : '') + '">' + rIco + ' ' + fmt(r.price) + '</span>' +
         '<button class="solid-btn sm" data-item="' + esc(r.key) + '" type="button"' + (can ? '' : ' disabled') + '>' + (out ? '한도 소진' : '구매') + '</button>' +
       '</div>';
     }).join('');
@@ -9191,6 +9263,7 @@
       '<div class="shop-box">' +
         '<div class="shop-head">' +
           '<span class="shop-embers">' + EMB_ICON + ' 보유 <b>' + fmt(embers) + '</b></span>' +
+          '<span class="shop-embers shop-credits">' + CREDIT_ICON + ' 성운 크레딧 <b>' + fmt(credits) + '</b></span>' +
           '<span class="shop-reset">' + ico('refresh') + ' 티켓 교환 리셋까지 <b>' + esc(fmtCycle(info.remain)) + '</b> · 픽업/상시/장비 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장</span>' +
         '</div>' +
         '<div class="deal-box">' +
@@ -9199,10 +9272,10 @@
           '<p class="deal-note">매일 KST 자정에 새로 뽑히는 <b>랜덤 할인</b>이에요 — 오늘은 <b>' + deals.list.length + '종</b>이 <b>20~50%</b> 할인! (1종당 하루 ' + DEAL_LIMIT + '개 한도)</p>' +
           dealHtml +
         '</div>' +
-        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니로 교환하세요! <span class="shop-note-dim">' + ico('sparkle') + ' 찬란한 별빛은 S급 이상 뽑기로만 획득할 수 있어요.</span></p>' +
+        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니는 <b>별빛 잔광</b>으로 교환하고, ' + ico('potion') + ' 레벨업 물약 · ' + ico('stamina') + ' 번개 충전은 새 재화 <b>' + CREDIT_ICON + ' 성운 크레딧</b>으로 구매해요! <span class="shop-note-dim">' + ico('credit') + ' 성운 크레딧은 카드 배틀 · 스토리 · 던전 · 보스 · 심연 · 출석 · 중복 분해 · 배틀패스 · 업적으로 쉽게 모여요.</span></p>' +
         '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 픽업/상시/장비 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장)</span></p>' +
         ticketRows +
-        '<p class="shop-sub-head">' + ico('potion') + ' 아이템 <span>· 별빛 잔광으로 바로 구매</span></p>' +
+        '<p class="shop-sub-head">' + ico('potion') + ' 아이템 <span>· 물약 · 번개 충전은 ' + ico('credit') + ' 성운 크레딧 · 카드 상자는 별빛 잔광</span></p>' +
         itemRows +
         '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · ' + ico('refresh') + ' 표시된 상품(' + ico('dice') + ' A/S급 상자 · ' + ico('jade') + ' 은하옥 주머니 · ' + ico('bolt') + ' 특급 물약)은 주기별 구매 횟수가 정해져 있고, 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
       '</div>';
@@ -9459,9 +9532,9 @@
    * ==================================================================== */
   var Battle = (function () {
     var DIFFS = {
-      easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
-      normal: { key: 'normal', label: ico('fire') + ' 보통',  icon: ico('fire'), reward: 60, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
+      easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, credits: 100, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
+      normal: { key: 'normal', label: ico('fire') + ' 보통',  icon: ico('fire'), reward: 60, credits: 200, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
+      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, credits: 450, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -10441,14 +10514,16 @@
       S.over = true;
       S.busy = true;
       var reward = S.diff.reward;
+      var creditGain = S.diff.credits || Math.max(40, Math.round(reward * 1.5));
       state.gems = (state.gems || 0) + reward;
+      state.credits = (state.credits || 0) + creditGain;
       saveState({ immediate: true });
       renderStatus();
       banner(ico('trophy') + ' 승리!', 'win');
-      log(ico('trophy') + ' 승리! <i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥을 받았습니다');
+      log(ico('trophy') + ' 승리! <i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 · ' + ico('credit') + ' +' + fmt(creditGain) + ' 성운 크레딧을 받았습니다');
       if (window.Sound) window.Sound.battle.win();
-      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 은하옥 +' + fmt(reward) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
-        { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, rounds: S.round, foe: S.foe.name });
+      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 은하옥 +' + fmt(reward) + ' · 성운 크레딧 +' + fmt(creditGain) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
+        { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, credits: creditGain, rounds: S.round, foe: S.foe.name });
       if (S.me.usedSkill) {
         var bst = state.battleStats || (state.battleStats = { wins: 0, losses: 0, last: null });
         bst.skillWins = Math.max(0, Math.floor(Number(bst.skillWins) || 0)) + 1;
@@ -12238,6 +12313,8 @@
       };
     });
     var hasTop = res.results.some(function (r) { return r.kind !== 'card' && r.grade === 'SSS+'; });
+    stopHomeBgmNow(0.08);
+    bgmDuck.pull = true; syncMainBgm();
     Summon.start({ count: count, sssPlus: hasTop, theme: 'supporter' }).then(function (skipped) {
       showResults(reveal, { skip: !!skipped });
     });
@@ -12940,6 +13017,7 @@
   var PICK_ICON = '<i class="tick pick" aria-hidden="true"></i>';
   var STD_ICON = '<i class="tick std" aria-hidden="true"></i>';
   var EMB_ICON = '<i class="embre" aria-hidden="true"></i>';
+  var CREDIT_ICON = ico('credit');   // 🪙 v188 성운 크레딧 전용 아이콘
   /* 🌟 찬란한 별빛 — S급 이상 뽑기에서만 적립 · 20개 = 티켓 1장 무제한 교환 */
   var STAR_PER_GRADE = { 'S': 4, 'SS': 8, 'SSS': 16, 'SSS+': 40 };
   var STAR_ICON = '<i class="star" aria-hidden="true"></i>';
@@ -12954,6 +13032,22 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🪙 성운 크레딧 · 📱 홈 화면 앱 상단 여백 · ⚔️ 1:1 대결 수정 · 🎯 워프 포지션·속성 배지 · ✨ SSS+ 시네마틱 개편",
+      items: [
+        { title: "🪙 새 재화 「성운 크레딧」 — 레벨업·편의·꾸미기 전용", text: "레벨업 물약 전 종류와 번개 에너지 충전, 상점의 칭호·프로필 테두리를 새 재화 성운 크레딧으로 구매합니다. 카드 배틀(쉬움 100 · 보통 200 · 어려움 450), 스토리·던전·보스 레이드, 성운의 심연, 출석 보상, 중복 분해, 배틀패스, 업적, 친구 대결에서 넉넉하게 모을 수 있고, 기존 계정에는 3,000개가 첫 환영 크레딧으로 바로 적립됩니다." },
+        { title: "🛍️ 상점 품목 분리 — 뽑기 경제는 그대로", text: "픽업·상시·장비·스페셜 티켓, 랜덤 카드 상자, 은하옥 주머니, 픽뚫 SSS+ 선택 교환은 기존처럼 은하옥·별빛 잔광·찬란한 별빛을 씁니다. 물약·번개 충전·칭호·테두리만 성운 크레딧으로 옮겨 뽑기 재화와 육성 재화를 분리했어요." },
+        { title: "📱 홈 화면에 추가(PWA) — 상단 버튼 가림 수정", text: "아이패드 홈 화면 앱에서 상태바 아래로 상단 버튼이 겹쳐 눌리지 않던 문제를 고쳤습니다. 상태바 스타일을 black으로 바꾸고, 이미 홈 화면에 추가해 둔 기기에서도 최소 32px(아이폰 노치·다이내믹 아일랜드는 안전 영역만큼) 안전 여백을 확보해 홈·타이틀·설정·우편함·접속자·계정 버튼과 전체화면 모달의 ← 목록으로 · ✕ 가 항상 눌립니다." },
+        { title: "⚔️ 친구 1:1 대결 신청 버그 수정", text: "초대 확인 주기를 7초에서 2.5초로 줄이고, 친구·대결 버튼에 받은 초대 배지가 실제로 표시되게 고쳤습니다. 받은 초대 창을 실수로 닫아도 초대는 유지되며 친구 목록에서 수락할 수 있고, 전투 중에는 방해하지 않도록 전투가 끝난 뒤 이어서 알려 줍니다." },
+        { title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) SSS+ 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(화염·빙결·번개·바람·양자·허수·물리) 배지를 한눈에 보여 줍니다." },
+        { title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 SSS+(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
+        { title: "🎵 뽑기 중에는 뽑기 BGM만 — 홈 BGM 완전 분리", text: "홈에서 도약(뽑기)으로 들어가거나 뽑기 소환·시네마틱을 시작하면 홈(타이틀) BGM이 즉시 정지하고 도약 BGM·소환 사운드만 재생됩니다. 다시 홈으로 돌아오면 홈 BGM이 자연스럽게 이어집니다." },
+        { title: "✨ SSS+ 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. S → S → S → + 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
+        { title: "🏷️ 타이틀 위계 교체 — NEBULA: YANGIL HIGH SCHOOL", text: "타이틀 화면 · 로그인 게이트 · 상단 바 로고에서 큰 메인 타이틀이 NEBULA: YANGIL HIGH SCHOOL, 아래 작은 한글 부제가 은하: 양일고등학교로 바뀌었습니다." },
+        { title: "🔊 v187 개선도 함께 — 뽑기 소리·스토리 다음 스테이지·심연 잠금", text: "뽑기 연속 스킵 시 소리가 겹치거나 찌그러지지 않도록 마스터 리미터와 채널 정리를 넣었고, 스토리 승리 팝업에 [다음 스테이지로] 버튼, 랜덤 상자 SSS+ 시네마틱, 성운의 심연 재도전 잠금이 추가되었습니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: '🎄 크리스마스 기념 이벤트 · 🟢 상단 접속자 · 🌱 초보 할인 영구 잠금 · 📖 스토리 밸런스',
       items: [
         { title: '🎄 크리스마스 기념 이벤트 — 2026년 12월 31일 23:59:59까지', text: '홈 상단에 크리스마스 기념 이벤트 배너가 열렸습니다. 남은 기간 카운트다운이 표시되고, 배너를 누르면 전용 이벤트 창이 열립니다. 이벤트 기간이 지나면 배너와 보상 수령이 자동으로 종료됩니다.' },
@@ -15271,7 +15365,7 @@
     var cinemaEl = $('#ssspCinema');
     if (cinemaEl) cinemaEl.addEventListener('click', function (ev) {
       var t = ev.target;
-      if (t && t.closest && (t.closest('#scGo') || t.closest('#scSkip') || t.closest('.sc-cardwrap'))) return;
+      if (t && t.closest && (t.closest('#scGo') || t.closest('#scSkip') || t.closest('.scx-cardwrap'))) return;
       if (!cinemaEl.classList.contains('is-ready')) return;
       closeSsspCinema();
     });
@@ -15500,7 +15594,7 @@
     var aSub = $('#hAttSub'), aInfo = attInfo();
     if (aSub) aSub.innerHTML = aInfo.claimedToday
       ? '오늘 완료 · 연속 <b>' + fmt(aInfo.streak) + '일</b> · 내일 또 만나요'
-      : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> · <b>' + ico('stamina') + ' +' + fmt(aInfo.stamina) + '</b> 받기';
+      : '<b>' + aInfo.dayIdx + '일차</b> 보상 <b><i class="jade" aria-hidden="true"></i> +' + fmt(aInfo.reward) + '</b> · <b>' + ico('credit') + ' +' + fmt(aInfo.credits || 0) + '</b> · <b>' + ico('stamina') + ' +' + fmt(aInfo.stamina) + '</b> 받기';
     updateAttDot();
 
     /* 🎖️ 배틀패스 */
@@ -15568,7 +15662,7 @@
   if (document.fonts && document.fonts.ready) { try { document.fonts.ready.then(scheduleHomeGridLayout); } catch (e) {} }
   /** 홈 로비 재화 알약 동기화 */
   function syncHomeMoney() {
-    var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hSuppTickets', state.suppTickets || 0], ['#hEmbers', state.embers || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
+    var map = [['#hTickets', state.tickets], ['#hStdTickets', state.stdTickets || 0], ['#hSuppTickets', state.suppTickets || 0], ['#hEmbers', state.embers || 0], ['#hCredits', state.credits || 0], ['#hStarlight', state.starlight || 0], ['#hGems', state.gems || 0]];
     map.forEach(function (p) { var el = $(p[0]); if (el) el.textContent = fmt(p[1]); });
     var cap = $('#hCap');
     if (cap) cap.textContent = fmt(ownedTotal());
@@ -15625,6 +15719,7 @@
     var fgo = $('#hFeatureGo'); if (fgo) fgo.addEventListener('click', function () { if (window.Sound) window.Sound.ui('open'); showWarp('pickup'); });
     var shop = $('#homeShop'); if (shop) shop.addEventListener('click', function () { openShop('ember'); });
     var hs = $('#hPillSuppTickets'); if (hs) hs.addEventListener('click', function () { openWallet('exchange', 'supporter'); });
+    var hcr = $('#hPillCredits'); if (hcr) hcr.addEventListener('click', function () { if (!auth.user) { showGate(); return; } if (window.Sound) window.Sound.ui('open'); openShop('ember'); });
     var hst = $('#hPillStamina'); if (hst) hst.addEventListener('click', function () {
       if (!auth.user) { showGate(); return; }
       if (window.Sound) window.Sound.ui('open');
@@ -15674,7 +15769,7 @@
     if (shareBtn) shareBtn.addEventListener('click', function () {
       var url = gameShareUrl();
       if (navigator.share) {
-        navigator.share({ title: '은하: 양일고등학교 · NEBULA: YANGIL HIGH SCHOOL', text: '은하: 양일고등학교 카드 뽑기 게임 — 같이 해요! ✦', url: url })
+        navigator.share({ title: 'NEBULA: YANGIL HIGH SCHOOL · 은하: 양일고등학교', text: 'NEBULA: YANGIL HIGH SCHOOL (은하: 양일고등학교) 카드 뽑기 게임 — 같이 해요! ✦', url: url })
           .catch(function () { copyGameUrl(); });
       } else {
         copyGameUrl();
@@ -16791,7 +16886,7 @@
     return '<span class="df-badge">-' + d.disc + '%</span>' +
       '<span class="df-ic">' + def.ico + '</span>' +
       '<span class="df-tx"><b>' + esc(def.name) + '</b>' +
-        '<i>' + EMB_ICON + ' ' + fmt(price) + ' <s>' + fmt(def.price) + '</s>' +
+        '<i>' + (def.cur === 'credit' ? CREDIT_ICON : EMB_ICON) + ' ' + fmt(price) + ' <s>' + fmt(def.price) + '</s>' +
         (left > 0 ? ' · 오늘 ' + left + '개 남음' : ' · 오늘 완료') + '</i></span>';
   }
   function dealWidgetPaint(animate) {
@@ -16894,7 +16989,7 @@
         var on = !!(cur && cur.id === c.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-rpick="' + esc(c.id) + '">' +
           '<span class="rp-art">' + thumbHtml(c) + '</span>' +
-          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i></span>' +
+          '<span class="rp-tx"><b>' + esc(c.name) + '</b><i>' + (on ? '✓ 선택됨 · 확률 UP' : '이 캐릭터 뽑기') + '</i>' + warpRoleBadgesHtml(c, { sm: true }) + '</span>' +
         '</button>';
       }).join('') + '</div>';
     $$('[data-rpick]', row).forEach(function (b) {
@@ -17318,6 +17413,17 @@
       if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(1.0);
     } catch (e) {}
   }
+  /** 🎧 v188 — 홈(타이틀) BGM 을 즉시 정지 (뽑기 화면·소환 연출로 들어갈 때 홈 BGM 이 겹쳐 들리지 않게) */
+  function stopHomeBgmNow(fade) {
+    try {
+      if (window.Sound) {
+        if (window.Sound.titleBgm) window.Sound.titleBgm.stop(fade == null ? 0.12 : fade);
+        if (window.Sound.bgmStop) window.Sound.bgmStop('home', fade == null ? 0.12 : fade);
+      }
+    } catch (e) {}
+  }
+  window.NebulaStopHomeBgm = stopHomeBgmNow;
+
   function syncMainBgm() {
     if (!window.Sound || !window.Sound.mainBgm) return;
     try {
@@ -17335,30 +17441,30 @@
       if (!pullOpen) bgmDuck.pull = false;
       if (!modalOpen) bgmDuck.modal = false;
       var duck = !!(bgmDuck.modal || bgmDuck.pull || pullOpen || modalOpen);
-      /* 🏠 홈 = 메인 화면 — 타이틀에서 홈으로 넘어와도 같은 곡이 끊김 없이 이어집니다.
-       *   (이전에는 홈 진입 순간 타이틀 BGM 을 끄고 '들릴 듯 말 듯'한 도약 앰비언트로 바꿔
-       *    홈이 거의 무음처럼 들렸습니다. 홈은 이제 메인 테마가 계속 흐릅니다.) */
+      /* 🏠 홈 = 메인 화면 — 타이틀에서 홈으로 넘어와도 같은 곡이 끊김 없이 이어집니다. */
       var homeBgmOn = titleOn || curScreen === 'home';
       if (homeBgmOn) {
-        window.Sound.mainBgm.stop(1.0);            // 도약 BGM 정지
-        /* 🎧 모달·연출 중이면 작게 시작합니다. (예전에는 'duck'만 걸고 인스턴스가 없으면
-         *   시작을 건너뛰어, 연출이 끝난 뒤에도 BGM 이 영영 뮤음으로 남았습니다.) */
+        /* 도약 · 스페셜 BGM 은 즉시 정지 — 홈에서는 홈(타이틀) 테마 하나만 */
+        window.Sound.mainBgm.stop(0.2);
+        if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.2);
         if (duck) window.Sound.titleBgm.duck(true);
         window.Sound.titleBgm.start();             // 타이틀 = 홈 메인 테마 (재생 중이면 그대로 이어짐)
         return;
       }
-      window.Sound.titleBgm.stop(0.9);             // 타이틀 BGM 정지
-      /* 🍋 Special Warp · Special Equipment 탭에서는 전용 비트로 크로스페이드 */
+      /* ⚔️ v188 — 도약(뽑기) 화면: 홈 BGM 은 남김없이 즉시 정지 (겹침 0). 뽑기 BGM 만 재생 */
+      stopHomeBgmNow(0.12);
+      if (window.Sound.bgmStop) { try { window.Sound.bgmStop('title', 0.12); } catch (e) {} }
+      /* 🍋 Special Warp · Special Equipment 탭에서는 전용 비트로 */
       var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
       if (specOn) {
-        window.Sound.mainBgm.stop(1.1);
+        window.Sound.mainBgm.stop(0.5);
         if (duck) window.Sound.specialBgm.duck(true);
         window.Sound.specialBgm.start();
         return;
       }
-      window.Sound.specialBgm.stop(0.9);
+      if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.5);
       if (duck) window.Sound.mainBgm.duck(true);
-      window.Sound.mainBgm.start();              // 도약 BGM 은은하게 (모달 중이면 더 작게)
+      window.Sound.mainBgm.start();              // 도약 BGM (모달·뽑기 연출 중이면 더 작게)
     } catch (e) {}
   }
 
@@ -17952,7 +18058,7 @@
       saveState({ immediate: true });
     }
     pvSeenOnClose = false;
-    if (window.Sound && window.Sound.bgmStart) { try { window.Sound.bgmStart('home'); } catch (e) {} }
+    if (window.Sound && window.Sound.titleBgm) { try { window.Sound.titleBgm.start(); } catch (e) {} }
     var after = (opts && typeof opts.after === 'function') ? opts.after : null;
     if (after) { try { after(); } catch (e) {} }
     /* PV 뒤에 미뤄 둔 안내(튜토리얼 · 우편)가 있으면 이어서 */
@@ -18970,6 +19076,7 @@
         (isPartner ? 'SPECIAL PARTNER · ★5 ONLY' : 'SPECIAL WARP · ★5 ONLY');
     }
     if (!open || !pick) {
+      setWarpBadges(null);
       titleEl.textContent = isPartner ? 'Special Equipment' : 'Special Warp';
       titleEl.classList.remove('long');
       $('#bannerSub').textContent = isPartner ? 'Special Equipment 준비 중' : '스페셜 캐릭터 준비 중';
@@ -18988,6 +19095,7 @@
 
     titleEl.textContent = pick.name;
     titleEl.classList.toggle('long', String(pick.name).length > 8);
+    setWarpBadges(isPartner ? null : pick);
     var sub = isPartner ? (pick.sub || specTargetLabel(pick)) : (pick.title || '');
     $('#bannerSub').textContent = sub ? (sub + ' — ' + pick.grade + (isPartner ? ' PARTNER' : ' SPECIAL')) : (pick.grade + ' SPECIAL');
     var line = [];
@@ -19122,6 +19230,7 @@
       });
     postSpecialBrag(res.results);
     if (window.Sound && window.Sound.ambience) window.Sound.ambience.stop(0.45);
+    stopHomeBgmNow(0.08);                   // ⚔️ 홈 BGM 즉시 정지 — 뽑기 BGM·소환음만 들리게
     bgmDuck.pull = true; syncMainBgm();
     var hasFive = res.results.some(function (r) { return r.stars === 5; });
     var reveal = res.results.map(function (r) {

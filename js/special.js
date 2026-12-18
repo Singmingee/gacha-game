@@ -91,6 +91,14 @@
     if (!E || typeof E.cardsByGrade !== 'function') return [];
     return (E.cardsByGrade('SSS+') || []).filter(isPullable);
   }
+  /** 🪙 v188 — ★5 픽뚫(50:50) 보조 풀: 상시(픽뚫) SSS+ 풀 우선, 비어 있으면 전체 SSS+ 풀
+   *  · ★5 스페셜 캐릭터가 픽업 1명뿐이라 ★5 픽뚫 풀이 비어도, 50% 픽뚫은 SSS+ 카드로 실제 등장합니다. */
+  function sssPlusOffPool() {
+    var E = global.GachaEngine, list = [];
+    try { if (E && typeof E.offBannerList === 'function') list = (E.offBannerList() || []).filter(isPullable); } catch (e) { list = []; }
+    if (!list.length) list = sssPlusPool();
+    return list;
+  }
 
   /* ── 별 등급 메타 — GRADE_META 에 그대로 합쳐서 카드 컴포넌트가 인식합니다 ── */
   var STAR_META = {
@@ -400,19 +408,33 @@
      * ⭐ Special Warp · Special Equipment 는 픽뚫 뒤 확천이 없습니다.
      *    매 ★5 가 나올 때마다 항상 50:50 (픽업 50% / 픽뚫 50%) — 예전에 저장된 guaranteed 값도 무시하고 지웁니다. */
     function drawFive() {
-      star = 5;
       var pickup = isPartner ? partnerPickup() : charPickup();
       var offList = isPartner ? partnerOffList() : charOffList();
       state[k.guar] = false;
       guaranteedUsed = false;
-      if (offList.length && rng() >= CFG.fiftyFifty) {
-        target = rngPick(offList, rng);
-        featured = false;
-      } else {
-        target = pickup || rngPick(pool, rng);
-        featured = !!pickup;
-      }
       state[k.pity] = 0;
+      /* ★5 50:50 — rng() < 0.5 → 픽업 · rng() >= 0.5 → 픽뚫 */
+      if (rng() >= CFG.fiftyFifty) {
+        if (offList.length) {                       // ★5 픽뚫 풀이 있으면 그 ★5 중에서
+          star = 5;
+          target = rngPick(offList, rng);
+          featured = false;
+          return;
+        }
+        /* 🪙 v188 픽뚫 버그 수정: 등록된 ★5가 픽업 1명뿐이라 픽뚫 풀이 비어 있던 문제 →
+         *  픽뚫 50%는 SSS+(상시/픽뚫 풀 우선) 카드로 실제 지급합니다. (100% 픽업만 나오던 문제 해결) */
+        var fallbackOff = sssPlusOffPool();
+        if (fallbackOff.length) {
+          star = 0;                                 // ★5 아님 — SSS+ 카드
+          target = rngPick(fallbackOff, rng);
+          featured = false;
+          offDrop = true;
+          return;
+        }
+      }
+      star = 5;
+      target = pickup || rngPick(pool, rng);
+      featured = !!pickup;
     }
 
     var offDrop = false;

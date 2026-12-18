@@ -159,11 +159,19 @@
     if (r.cardBox) out.push('카드 상자 ×' + fmt(r.cardBox));
     return out.join(' · ');
   }
+  /** 🪙 v188 — 보상에 함께 지급되는 성운 크레딧 (명시값 우선 · 없으면 은하옥/별빛 잔광에서 자동 산정) */
+  function creditOf(r) {
+    if (!r) return 0;
+    if (r.credits != null) return Math.max(0, Math.round(Number(r.credits) || 0));
+    return Math.round((Number(r.gems) || 0) * 0.8 + (Number(r.embers) || 0) * 0.6 + 20);
+  }
   function rewardTextShort(r) {
     if (!r) return '';
     var out = [];
     if (r.gems) out.push(ico('jade') + '+' + fmt(r.gems));
     if (r.embers) out.push(ico('sparkle') + '+' + fmt(r.embers));
+    var cr = creditOf(r);
+    if (cr > 0) out.push(ico('credit') + '+' + fmt(cr));
     Object.keys(r.items || {}).forEach(function (k) { out.push(itemIco(k) + '×' + fmt(r.items[k])); });
     if (r.cardBox) out.push(ico('dice') + '×' + fmt(r.cardBox));
     return out.join(' · ');
@@ -177,6 +185,11 @@
     if (r.embers) {
       st.embers = Math.max(0, (st.embers || 0) + r.embers);
       lines.push(ico('sparkle') + ' 별빛 잔광 <b>+' + fmt(r.embers) + '</b>');
+    }
+    var crGain = creditOf(r);
+    if (crGain > 0) {
+      st.credits = Math.max(0, (Number(st.credits) || 0) + crGain);
+      lines.push(ico('credit') + ' 성운 크레딧 <b>+' + fmt(crGain) + '</b>');
     }
     Object.keys(r.items || {}).forEach(function (k) {
       BR.addItem(k, r.items[k]);

@@ -301,6 +301,7 @@
       stamina: (CFG.staminaMax != null ? CFG.staminaMax : 100), // ⚡ 번개 에너지 — 카드 배틀 소모 · 10분마다 1 자동 충전 (자동 상한 100 · 보상 최대 300)
       staminaUpdatedAt: Date.now(),   // ⚡ 번개 에너지 자동 충전 기준 시각 (ms) — 100 이상이면 현재 시각으로 갱신해 충전 정지
       embers: 0,               // ✨ 별빛 잔광 — 뽑기마다 등급별로 쌓이는 환급 재화 (상점 교환용)
+      credits: (CFG.startCredits != null ? CFG.startCredits : 800),  // 🪙 v188 성운 크레딧 — 육성(물약)·번개 충전·칭호/테두리 전용 재화 (전투·스토리·출석·분해로 획득)
       starlight: 0,            // 🌟 찬란한 별빛 — S급 이상 뽑기에서만 쌓이는 영구 재화 (20개 = 티켓 1장 무제한)
       shopCycleStart: Date.now(),  // 🛍️ 상점 교환 15일 리셋 기준 시각
       shopBought: { pickup: 0, standard: 0 },  // 이번 주기에 교환한 티켓 수 (각 최대 7)
@@ -427,6 +428,12 @@
     if (typeof state.suppTickets !== 'number' || !isFinite(state.suppTickets) || state.suppTickets < 0) state.suppTickets = 0;
     if (typeof state.gems !== 'number' || !isFinite(state.gems) || state.gems < 0) state.gems = 0;
     if (typeof state.embers !== 'number' || !isFinite(state.embers) || state.embers < 0) state.embers = 0;
+    /* 🪙 v188 성운 크레딧 — 기존 유저에게는 처음 한 번 넉넉한 환영 크레딧을 적립(이후엔 보유량 유지) */
+    if (typeof state.credits !== 'number' || !isFinite(state.credits) || state.credits < 0) {
+      state.credits = 3000;
+      if (state.creditsWelcome !== true) { state.creditsWelcome = true; state.creditsWelcomeAt = Date.now(); }
+    }
+    if (typeof state.credits !== 'number' || !isFinite(state.credits)) state.credits = 0;
     if (typeof state.starlight !== 'number' || !isFinite(state.starlight) || state.starlight < 0) state.starlight = 0;
     /* ⚡ 번개 에너지 — 신규/기존 계정 모두 기본 100 으로 시작, 보상 적립 포함 최대 300 */
     var stMax = (CFG.staminaMax != null ? CFG.staminaMax : 100);

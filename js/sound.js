@@ -1389,6 +1389,7 @@
   };
 
   function bgmStart(key) {
+    if (key === 'home') key = 'title';          // 🏠 v188 — 'home' 은 타이틀(홈 메인 테마) BGM 의 별칭
     var b = BGM[key];
     if (!b) return null;
     b.want = true;                              /* 🔒 잠겨 있어도 '켜고 싶다'만 기억 */
@@ -1427,6 +1428,7 @@
   }
 
   function bgmDuck(key, on) {
+    if (key === 'home') key = 'title';
     var b = BGM[key];
     if (!b) return;
     b.duck = !!on;
@@ -1435,6 +1437,7 @@
   }
 
   function bgmStop(key, fade) {
+    if (key === 'home') key = 'title';
     var b = BGM[key];
     if (!b) return;
     b.want = false;
@@ -2399,6 +2402,10 @@
       letter: revealLetter
     },
     /* 🌌 도약(뽑기) 화면 BGM — 들릴 듯 말 듯 */
+    /* 🏠🌌 v188 — 홈/뽑기 BGM 단독 재생 검증·제어용 공개 API ('home' = 타이틀·홈 메인 테마) */
+    bgmStart: function (key) { return bgmStart(key); },
+    bgmStop: function (key, fade) { return bgmStop(key, fade); },
+    bgmDuck: function (key, on) { return bgmDuck(key, on); },
     mainBgm: {
       start: function () { return mainBgmStart(); },
       duck: function (on) { mainBgmDuck(!!on); },
