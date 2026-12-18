@@ -15,6 +15,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
+  function gl(g) { return (window.gradeLabel ? window.gradeLabel(g) : g); }
 
   var ROOT = '/pvpDuels';
   var INBOX = '/pvpInbox';
@@ -375,7 +376,7 @@
       '<span class="pv-f-art" data-art="' + esc(f.cardId) + '"></span>' +
       '<div class="pv-f-info">' +
         '<div class="pv-f-name"><b>' + esc(f.nick || f.id) + (B.ncTitleBadge ? ' ' + B.ncTitleBadge(f.id, f.nick) : '') + '</b><span class="pv-f-card">' + esc(f.name) + '</span>' +
-          '<span class="pv-f-grade ' + B.gradeClass(f.grade) + '">' + esc(f.grade) + '</span>' +
+          '<span class="pv-f-grade ' + B.gradeClass(f.grade) + '">' + esc(gl(f.grade)) + '</span>' +
           (f.enhance ? '<span class="pv-f-enh">' + ico('bolt') + '+' + f.enhance + '</span>' : '') + '</div>' +
         '<div class="pv-f-stats"><span>' + ico('heart') + ' ' + fmt(f.hp) + '</span><span>' + ico('sword') + ' ' + fmt(f.atk) + '</span><span>' + ico('shield') + ' ' + fmt(f.def) + '</span>' +
           '<span>' + ico('slider') + ' Lv.' + (f.level || 1) + '</span>' +
@@ -409,7 +410,7 @@
       return '<button class="pick-item' + (c.id === P.pickCard ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + B.META[c.grade].color + '">' +
         '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
         '<b class="pick-name">' + esc(c.name) + '</b>' +
-        '<i class="pick-lv">' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, (B.state.owned[c.id] || 1))) + (enh ? ' · ' + ico('bolt') + '+' + enh : '') + '</i>' +
+        '<i class="pick-lv">' + esc(gl(c.grade)) + ' · Lv.' + Math.max(1, Math.min(10, (B.state.owned[c.id] || 1))) + (enh ? ' · ' + ico('bolt') + '+' + enh : '') + '</i>' +
         (sk ? '<span class="pick-skill">' + sk.icon + ' ' + esc(sk.name) + '</span>' : '') +
         (md ? '<span class="pv-pick-pos">' + md.icon + ' ' + md.name + '</span>' : '') +
         '</button>';
@@ -477,7 +478,7 @@
       ? '<p class="pv-note">' + ico('users') + ' 파티 시너지 적용 — ' + [pb.atkPct ? '피해 +' + pb.atkPct + '%' : '', pb.followPct ? '추격타 +' + pb.followPct + '%' : '', pb.spStart ? '기 +' + pb.spStart : '', pb.healPct ? '회복 ' + pb.healPct + '%' : ''].filter(Boolean).join(' · ') + '</p>'
       : '';
     el.innerHTML = headHtml(ico('sword') + ' @' + esc(f.id) + ' 님에게 대결 신청',
-      '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · SSS+ 중첩 해금 · 장비</b>까지 그대로 반영돼요.') +
+      '출전할 카드를 1장 고르세요. <b>강화 레벨 · 고유 스킬 · ASTRA 중첩 해금 · 장비</b>까지 그대로 반영돼요.') +
       (f2 ? fighterHtml(f2, { cls: 'is-me' }) : '') + note +
       '<p class="bt-pick-sub">내 출전 카드 <span>(' + list.length + '종 보유)</span></p>' +
       '<div class="pick-grid pv-pickgrid">' + pickGridHtml() + '</div>' +
@@ -520,7 +521,7 @@
         P.mode = 'wait';
         renderWait();
         startDuelPoll();
-        B.logActivity('social', '⚔️ @' + P.friend.id + ' 님에게 친구 대결 신청 (' + meF.grade + ' ' + meF.name + ')',
+        B.logActivity('social', '⚔️ @' + P.friend.id + ' 님에게 친구 대결 신청 (' + gl(meF.grade) + ' ' + meF.name + ')',
           { target: '@' + P.friend.id, card: meF.name, grade: meF.grade });
         B.toast('대결 신청을 보냈어요! 상대의 수락을 기다리는 중…', 'gold');
       }, function (err) {
@@ -718,7 +719,7 @@
         P.side = 'guest'; P.seq = 2; P.logN = 2; P.mode = 'battle';
         renderBattle();
         startDuelPoll();
-        B.logActivity('social', '⚔️ @' + d.hostId + ' 님과 친구 대결 시작 (' + guest.grade + ' ' + guest.name + ')',
+        B.logActivity('social', '⚔️ @' + d.hostId + ' 님과 친구 대결 시작 (' + gl(guest.grade) + ' ' + guest.name + ')',
           { target: '@' + d.hostId, card: guest.name, grade: guest.grade });
         B.toast(first === 'guest' ? '배틀 시작! 내 턴이에요.' : '배틀 시작! 상대 턴이에요.', 'gold');
       }, function () {
@@ -793,7 +794,7 @@
             '<div class="pkb-allyhud" id="pvMeHud">' +
               '<div class="pkb-hud ally">' +
                 '<div class="pkb-hud-head"><b>' + esc(mine ? mine.name : '내 카드') + '</b>' +
-                  '<span class="pkb-hud-lv">' + (md ? md.icon + ' ' + md.name + ' · ' : '') + esc(mine ? mine.grade : '') + '</span></div>' +
+                  '<span class="pkb-hud-lv">' + (md ? md.icon + ' ' + md.name + ' · ' : '') + esc(mine ? gl(mine.grade) : '') + '</span></div>' +
                 '<div class="pkb-hpbar"><i id="pvMeHp" style="width:0%"></i></div>' +
                 '<div class="pkb-hp-num"><b id="pvMeHpNow">0</b><span id="pvMeHpTxt">/ 0</span></div>' +
                 '<div class="pkb-sp-row"><span class="pkb-spbar"><i id="pvMeSp" style="width:0%"></i></span>' +
@@ -925,7 +926,7 @@
     if (!host.firstChild) {
       host.innerHTML = '<div class="pkb-hud foe">' +
         '<div class="pkb-hud-head"><b>' + esc(theirs.name || '상대 카드') + '</b>' +
-          '<span class="pkb-hud-lv">' + esc(theirs.grade || '') + (theirs.enhance ? ' · +' + theirs.enhance : '') + '</span></div>' +
+          '<span class="pkb-hud-lv">' + esc(gl(theirs.grade || '')) + (theirs.enhance ? ' · +' + theirs.enhance : '') + '</span></div>' +
         '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
         '<div class="pkb-hp-num"><b>0</b><span>/ 0</span></div>' +
         '<div class="pkb-hud-intent"></div>' +
@@ -1331,7 +1332,7 @@
           return '<div class="pv-invite-item">' +
             (B.ncAvatar ? B.ncAvatar(d.hostId, d.hostNick || d.hostId) : '<span class="avatar">' + esc((d.hostNick || "?").slice(0, 1)) + '</span>') +
             '<div class="pv-invite-body"><b>@' + esc(d.hostId) + (B.ncTitleBadge ? ' ' + B.ncTitleBadge(d.hostId, d.hostNick) : '') + '</b>' +
-              '<i>' + esc(h.grade || '') + ' ' + esc(h.name || '') + (h.enhance ? ' · ' + ico('bolt') + '+' + h.enhance : '') + '</i></div>' +
+              '<i>' + esc(gl(h.grade || '')) + ' ' + esc(h.name || '') + (h.enhance ? ' · ' + ico('bolt') + '+' + h.enhance : '') + '</i></div>' +
             '<button class="solid-btn sm" data-pv-accept="' + esc(d.id) + '" type="button">수락</button>' +
             '<button class="ghost-btn sm" data-pv-decline="' + esc(d.id) + '" type="button">거절</button>' +
           '</div>';

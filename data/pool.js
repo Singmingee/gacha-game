@@ -39,8 +39,23 @@
     'SSS+': { grade: 'SSS+', color: '#ff6fb5', color2: '#ffd166', glow: 'rgba(255,143,199,.9)',  holo: true,  label: '신화' }
   };
 
-  /* 등급 순서 (낮은 → 높은) */
+  /* 등급 순서 (낮은 → 높은) — 내부 ID는 기존 그대로 유지(DB/저장 데이터 호환) */
   global.GRADE_ORDER = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+'];
+
+  /* ── v196 · 9단계 등급 표시 라벨 (내부 ID → 화면 표시) ──────────────────
+   *  · 내부 데이터 키('E'~'SSS+')는 Firebase 유저 보유 카드 · cardOverrides ·
+   *    pickupCardIds 호환을 위해 절대 바꾸지 않고, 화면에 보이는 라벨만 매핑합니다.
+   *  · E→N · D→R · C→HR · B→SR · A→SSR · S→UR · SS→MYTH · SSS→CELESTIA · SSS+→ASTRA
+   *  · ★1~★5 는 그대로 표시합니다. */
+  global.GRADE_LABEL = {
+    'E': 'N', 'D': 'R', 'C': 'HR', 'B': 'SR', 'A': 'SSR',
+    'S': 'UR', 'SS': 'MYTH', 'SSS': 'CELESTIA', 'SSS+': 'ASTRA',
+    '★1': '★1', '★2': '★2', '★3': '★3', '★4': '★4', '★5': '★5'
+  };
+  global.gradeLabel = function (g) {
+    var k = (g == null) ? '' : String(g);
+    return global.GRADE_LABEL[k] || k;
+  };
 
   /* ── 등급별 기본 확률 (%) — 합계 100 ─────────────────────────────────── */
   global.RATES = [
@@ -107,10 +122,10 @@
     id: 'banner-wizard',
     name: '한정 픽업 · 천재 마법사',
     title: '안경 쓴 천재 마법사',
-    subtitle: '황태자가 되기 싫습니다 — SSS+ PICK UP',
+    subtitle: '황태자가 되기 싫습니다 — ASTRA PICK UP',
     featuredId: 'sssp_01',
     period: '상시 진행 중 · 실제 결제 없음(시뮬레이션)',
-    note: 'SSS+ 등장 시 50% 확률로 픽업. 픽뚫 시 다음 SSS+는 확천.'
+    note: 'ASTRA 등장 시 50% 확률로 픽업. 픽뚫 시 다음 ASTRA는 확천.'
   };
 
   /* ── 카드 풀 (102장 — 사진 101장 + 동영상 1장, 플레이스홀더 없음) ─────────────

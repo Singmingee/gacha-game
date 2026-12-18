@@ -26,6 +26,8 @@
    * ==================================================================== */
   function BR() { return global.GachaBattleBridge || null; }
   function ST() { var b = BR(); return b ? b.state : null; }
+  /* v196 — 카드 등급 표시 라벨 (내부 ID 'E'~'SSS+' → 화면 N~ASTRA · 화폐전쟁 게임 등급과는 별개) */
+  function gl(g) { return (global.gradeLabel ? global.gradeLabel(g) : g); }
   function ico(n) {
     try { if (typeof global.ico === 'function') return global.ico(n); } catch (e) {}
     return '';
@@ -1457,7 +1459,7 @@
       var cost = costOf(c) || 1;
       return '<span class="cw-syncard' + (o ? ' own' : '') + (o && o.board ? ' on' : '') + '" style="--ec:' + el.color + '">' +
         '<span class="cw-sc-art">' + artHtml(c, 'cw-sc-img') + '</span>' +
-        '<span class="cw-sc-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(c.grade || '') + '</span>' +
+        '<span class="cw-sc-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(gl(c.grade || '')) + '</span>' +
         '<span class="cw-sc-cost">' + ico('coin') + '-' + cost + 'G</span>' +
         '<span class="cw-sc-name">' + esc(c.name) + '</span>' +
         (o ? '<span class="cw-sc-own">' + (o.board ? '출전 ' + o.board : '대기석 ' + o.n) + '</span>' : '') +
@@ -1513,7 +1515,7 @@
       : (inUse ? '<span class="cw-sh-merge">보유 ' + inUse + '장</span>' : '');
     return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + '" data-cw="buy" data-i="' + i + '" style="--ec:' + el.color + '">' +
       '<span class="cw-sh-art">' + artHtml(c, 'cw-sh-img') + '</span>' +
-      '<span class="cw-sh-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(c.grade || '') + '</span>' +
+      '<span class="cw-sh-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(gl(c.grade || '')) + '</span>' +
       '<span class="cw-sh-cost"><i>' + cost + '코</i><b>' + ico('coin') + '-' + cost + 'G</b></span>' +
       (rec ? '<span class="cw-sh-rec">추천</span>' : '') +
       merge +
@@ -1618,7 +1620,7 @@
         '<i class="cw-gc-el">' + ico(el.ico) + '</i>' +
         '<i class="cw-gc-dz" style="--dc:' + dz.color + '">' + ico(dz.ico) + '</i>' +
       '</span>' +
-      '<span class="cw-gc-grade">' + esc(c.grade || '') + '</span>' +
+      '<span class="cw-gc-grade">' + esc(gl(c.grade || '')) + '</span>' +
       '<span class="cw-gc-name">' + esc(c.name) + '</span>' +
       '<span class="cw-gc-chips"><i style="--ec:' + el.color + '">' + ico(el.ico) + esc(el.name) + '</i><i style="--dc:' + dz.color + '">' + ico(dz.ico) + esc(dz.name) + '</i></span>' +
     '</span>';

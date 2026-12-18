@@ -485,7 +485,7 @@
       list.forEach(function (v) { if (v && out.indexOf(v) < 0) out.push(v); });
       return out;
     }
-    var gradeTxt = uniq(cards.map(function (c) { return c.grade || ''; })).join(' / ');
+    var gradeTxt = uniq(cards.map(function (c) { return window.gradeLabel ? window.gradeLabel(c.grade || '') : (c.grade || ''); })).join(' / ');
     var kindBits = ['NEW PICK-UP'];
     var elems = uniq(cards.map(function (c) { return c.elementLabel || ''; }));
     var poss = uniq(cards.map(function (c) { return c.positionLabel || ''; }));

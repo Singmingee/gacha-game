@@ -25,8 +25,8 @@
    *  픽뚫 SSS+ 는 기본 체급 75% + 돌파 계수 72% 로 픽업 SSS+ 를 넘지 못합니다. */
   var TIER = {
     star5:  { key: 'star5',  label: '★5 스페셜', stat: 2.2, dmg: 3.6, sig: 2.0, pierce: 0.16, every: true },
-    pickup: { key: 'pickup', label: '픽업 SSS+',  stat: 1.8, dmg: 3.0, sig: 1.7, pierce: 0.14, every: true },
-    off:    { key: 'off',    label: '픽뚫 SSS+',  stat: 1.3, dmg: 2.1, sig: 1.1, pierce: 0.09, every: true },
+    pickup: { key: 'pickup', label: '픽업 ASTRA',  stat: 1.8, dmg: 3.0, sig: 1.7, pierce: 0.14, every: true },
+    off:    { key: 'off',    label: '픽뚫 ASTRA',  stat: 1.3, dmg: 2.1, sig: 1.1, pierce: 0.09, every: true },
     normal: { key: 'normal', label: '일반',       stat: 1.0, dmg: 2.4, sig: 1.4, pierce: 0.10, every: false }
   };
 
@@ -190,7 +190,7 @@
     else if (lv === 6) out.push('스킬 한 방의 무게가 확 달라집니다 — ' + elem.what);
     else if (lv === 10) out.push('이 단계에서 카드가 완성됩니다 — ' + pos.what + ' ' + elem.what);
     else out.push(elem.what);
-    if (tier.key === 'off') out.push('(픽뚫 SSS+ 는 상승폭이 72% 로 절제되어 있습니다)');
+    if (tier.key === 'off') out.push('(픽뚫 ASTRA 는 상승폭이 72% 로 절제되어 있습니다)');
     return out.join(' ');
   }
 

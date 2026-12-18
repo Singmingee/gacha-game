@@ -50,8 +50,10 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   function isStarGrade(g) { return /^★[1-5]$/.test(String(g == null ? '' : g)); }
+  /* v196 — 9단계 등급 표시 라벨: 내부 ID('E'~'SSS+')는 그대로, 화면에는 N~ASTRA 로 보여 줍니다 */
+  function gl(g) { return (window.gradeLabel ? window.gradeLabel(g) : g); }
   function gradeClass(g) { return 'g-' + (g === 'SSS+' ? 'SSSplus' : (isStarGrade(g) ? 'star' + String(g).charAt(1) : g)); }
-  /* 🌟 별 등급(★1~★5)은 SSS+ 보다 위 — 같은 화면에서 최고 등급 판정이 자연스럽게 이어집니다 */
+  /* 🌟 별 등급(★1~★5)은 ASTRA 보다 위 — 같은 화면에서 최고 등급 판정이 자연스럽게 이어집니다 */
   function rank(g) { var i = ORDER.indexOf(g); if (i >= 0) return i; var m = /^★([1-5])$/.exec(String(g == null ? '' : g)); return m ? (ORDER.length + Number(m[1]) - 1) : -1; }
   function isTopG(g) { return g === 'SSS+' || isStarGrade(g); }
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
@@ -411,7 +413,7 @@
       /* 이미지 대기 라벨 */
       '<g>' +
         '<rect x="100" y="281" width="100" height="17" rx="8.5" fill="#05060d" fill-opacity=".66" stroke="' + g + '" stroke-opacity=".45"/>' +
-        '<text x="150" y="293.5" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.4" fill="#e8ecff" fill-opacity=".85" letter-spacing=".3">이미지 대기 중 · ' + card.grade + '</text>' +
+        '<text x="150" y="293.5" text-anchor="middle" font-family="Noto Sans KR, sans-serif" font-size="8.4" fill="#e8ecff" fill-opacity=".85" letter-spacing=".3">이미지 대기 중 · ' + gl(card.grade) + '</text>' +
       '</g>' +
       '</svg>';
   }
@@ -514,7 +516,7 @@
 
     var gb = document.createElement('span');
     gb.className = 'card-grade';
-    gb.textContent = card.grade;
+    gb.textContent = gl(card.grade);
     el.appendChild(gb);
 
     if (card.featured) {
@@ -552,7 +554,7 @@
     var nm = document.createElement('b');
     nm.textContent = opts.locked ? '???' : card.name;
     var ti = document.createElement('i');
-    ti.textContent = opts.locked ? '미보유 · 등급 ' + card.grade : card.title;
+    ti.textContent = opts.locked ? '미보유 · 등급 ' + gl(card.grade) : card.title;
     info.appendChild(nm);
     info.appendChild(ti);
     el.appendChild(info);
@@ -609,7 +611,7 @@
         ? '<img class="prc-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
         : '<span class="prc-fallback">' + ico('warp') + '</span>') + '</div>' +
       '<span class="prc-badge">' + ico('warp') + ' 장비</span>' +
-      '<span class="prc-grade">' + esc(sup.grade || 'SSS+') + '</span>' +
+      '<span class="prc-grade">' + esc(gl(sup.grade || 'SSS+')) + '</span>' +
       (opts.showNew ? '<span class="prc-new">NEW</span>' : '') +
       '<div class="prc-info">' +
         '<b class="prc-name">' + esc(sup.name || '') + '</b>' +
@@ -640,12 +642,12 @@
       return '<button class="supporter-slot is-locked" type="button" data-sup-slot="" data-sup-locked="' + esc(cardId) + '">' +
         '<span class="ss-ico" aria-hidden="true">' + ico('lock') + '</span>' +
         '<span class="ss-tx"><b>' + ico('warp') + ' 전용 장비 장착 불가</b>' +
-          '<span><b>S등급 이상</b> 카드에만 장비를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
+          '<span><b>UR 등급 이상</b> 카드에만 장비를 장착할 수 있어요 · 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 할 수 있어요</span></span>' +
         '<i class="ss-tag">S+ 전용</i>' +
       '</button>';
     }
     if (sup) {
-      title = ico('warp') + ' ' + esc(sup.name) + ' · ' + esc(sup.grade);
+      title = ico('warp') + ' ' + esc(sup.name) + ' · ' + esc(gl(sup.grade));
       sub = '장착 중' + (b ? ' · ' + ico('heart') + '+' + fmt(b.hp) + ' ' + ico('sword') + '+' + fmt(b.atk) + ' ' + ico('shield') + '+' + fmt(b.def) : '') + (b && b.match ? ' · ✦ 전용 일치' : '');
       tag = '교체';
     } else if (!cardId) {
@@ -676,7 +678,7 @@
         var lockedId = b.dataset.supLocked;
         if (lockedId) {
           var lc = E.BY_ID[lockedId];
-          toast('S등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + (lc ? lc.grade : '?') + ')', 'warn');
+          toast('SSR 등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + (lc ? gl(lc.grade) : '?') + ')', 'warn');
           return;
         }
         var cid = b.dataset.supSlot;
@@ -966,8 +968,8 @@
   function blindStdCardHtml(n) {
     var qs = '';
     for (var i = 0; i < Math.max(1, Math.min(9, n)); i++) qs += '<i>?</i>';
-    return '<div class="std-blind" role="img" aria-label="상시(픽뚫) 한정 SSS+ ' + n + '종 · 정체 비공개">' +
-      '<span class="std-blind-badge">SSS+</span>' +
+    return '<div class="std-blind" role="img" aria-label="상시(픽뚫) 한정 ASTRA ' + n + '종 · 정체 비공개">' +
+      '<span class="std-blind-badge">ASTRA</span>' +
       '<span class="std-blind-rays" aria-hidden="true"></span>' +
       '<div class="std-blind-body">' +
         '<b class="std-blind-mark">???</b>' +
@@ -980,7 +982,7 @@
 
   /* ═══════════════════════════════════════════════════════════════════
    *  🎯 v188 — 도약(워프) 카드 포지션 · 속성 배지
-   *   · 메인 픽업(단일/더블) · 복각 선택 칩 · Special Warp · 상시(픽뚫) SSS+ 선택 카드에 표시
+   *   · 메인 픽업(단일/더블) · 복각 선택 칩 · Special Warp · 상시(픽뚫) ASTRA 선택 카드에 표시
    * ================================================================= */
   function warpRoleBadgesHtml(card, opts) {
     if (!card) return '';
@@ -1096,11 +1098,11 @@
       if (eyebrow) eyebrow.innerHTML = '<span class="pulse-dot"></span> RERUN PICK-UP · 복각';
       titleEl.textContent = rc ? rc.name : '복각 픽업';
       titleEl.classList.toggle('long', titleEl.textContent.length > 8);
-      $('#bannerSub').textContent = rc ? (rc.title + ' — ' + rc.grade + ' RERUN') : '복각 캐릭터 준비 중';
+      $('#bannerSub').textContent = rc ? (rc.title + ' — ' + gl(rc.grade) + ' RERUN') : '복각 캐릭터 준비 중';
       niText($('#bannerNote'), rc
         ? (hasOffR
-          ? 'SSS+ 등장 시 50% 확률로 복각 캐릭터. 픽뚫 시 다음 SSS+는 확천. (⭐ 픽업과 천장 공유)'
-          : '복각 캐릭터만 등장 · SSS+ 등장 시 100% 복각 확정! (픽뚫 풀 0장)')
+          ? 'ASTRA 등장 시 50% 확률로 복각 캐릭터. 픽뚫 시 다음 ASTRA는 확천. (⭐ 픽업과 천장 공유)'
+          : '복각 캐릭터만 등장 · ASTRA 등장 시 100% 복각 확정! (픽뚫 풀 0장)')
         : RERUN_LOCK_MSG);
       if (factsEl) {
         factsEl.innerHTML = hasOffR
@@ -1132,7 +1134,7 @@
         ? ('상시(픽뚫) 한정 ' + off.length + '종 · 정체는 뽑아서 확인!')
         : '픽뚫(상시) 캐릭터 등록 대기 중';
       $('#bannerNote').textContent = open
-        ? 'SSS+ 등장 시 50% 확률로 상시(픽뚫) 한정 캐릭터가 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 천장)'
+        ? 'ASTRA 등장 시 50% 확률로 상시(픽뚫) 한정 캐릭터가 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 천장)'
         : STD_LOCK_MSG;
       if (factsEl) {
         var hardStd = stdHardPity();
@@ -1140,7 +1142,7 @@
           '<li><b>' + off.length + '</b><span>한정 캐릭터</span></li>' +
           '<li><b>100<span>%</span></b><span>픽뚫 풀 전용</span></li>';
       }
-      hero.innerHTML = open ? blindStdCardHtml(off.length) : '<div class="std-hero-lock"><span>' + ico('galaxy') + '</span><b>COMING SOON</b><small>관리자가 픽뚫(상시) 풀에 SSS+ 카드를 추가하면 열립니다</small></div>';
+      hero.innerHTML = open ? blindStdCardHtml(off.length) : '<div class="std-hero-lock"><span>' + ico('galaxy') + '</span><b>COMING SOON</b><small>관리자가 픽뚫(상시) 풀에 ASTRA 카드를 추가하면 열립니다</small></div>';
       return;
     }
     var featured = (E.pickupCard && E.pickupCard()) ||
@@ -1155,16 +1157,16 @@
     titleEl.textContent = title;
     titleEl.classList.toggle('long', title.length > 8);
     $('#bannerSub').textContent = isDouble
-      ? (plist.map(function (c) { return c.title; }).filter(Boolean).join(' · ') + ' — SSS+ DOUBLE PICK UP')
-      : (featured ? (featured.title + ' — ' + featured.grade + ' PICK UP') : BANNER.subtitle);
+      ? (plist.map(function (c) { return c.title; }).filter(Boolean).join(' · ') + ' — ASTRA DOUBLE PICK UP')
+      : (featured ? (featured.title + ' — ' + gl(featured.grade) + ' PICK UP') : BANNER.subtitle);
     var hasOff = stdOpen();
     if (isDouble) {
       var sel = featured ? featured.name : '';
       $('#bannerNote').textContent = hasOff
-        ? ('지금 선택 — ' + sel + ' · SSS+ 등장 시 선택한 캐릭터 50% · 픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정 (두 픽업이 74뽑 UP · ' + CFG.hardPity + '뽑 확정 천장을 함께 써요)')
-        : ('지금 선택 — ' + sel + ' · SSS+ 등장 시 100% 선택한 캐릭터 확정! (픽뚫 캐릭터는 추후 공개)');
+        ? ('지금 선택 — ' + sel + ' · ASTRA 등장 시 선택한 캐릭터 50% · 픽뚫 시 다음 ASTRA는 선택한 캐릭터 100% 확정 (두 픽업이 74뽑 UP · ' + CFG.hardPity + '뽑 확정 천장을 함께 써요)')
+        : ('지금 선택 — ' + sel + ' · ASTRA 등장 시 100% 선택한 캐릭터 확정! (픽뚫 캐릭터는 추후 공개)');
     } else {
-      $('#bannerNote').textContent = hasOff ? BANNER.note : 'SSS+ 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
+      $('#bannerNote').textContent = hasOff ? BANNER.note : 'ASTRA 등장 시 100% 현재 픽업 확정! (픽뚫 캐릭터는 추후 공개)';
     }
     if (factsEl) {
       if (isDouble) {
@@ -1201,7 +1203,7 @@
         cell.addEventListener('click', function () {
           pickMainPickup(c.id);
           if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
-          toast('⭐⭐ ' + c.name + ' 선택 — SSS+ 등장 시 이 캐릭터 50% (픽뚫 시 다음은 100%)', 'gold');
+          toast('⭐⭐ ' + c.name + ' 선택 — ASTRA 등장 시 이 캐릭터 50% (픽뚫 시 다음은 100%)', 'gold');
           renderBanner(); renderStatus();
         });
         wrap.appendChild(cell);
@@ -1242,7 +1244,7 @@
     row.hidden = false;
     row.innerHTML =
       '<div class="rp-head"><b>' + ico('pickup') + ' 더블 픽업 — 뽑을 캐릭터 선택</b>' +
-        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>50%</b> · 픽뚫 시 다음은 <b>확천</b> · 천장(' + CFG.hardPity + '뽑)은 두 픽업이 <b>공유</b></span></div>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · ASTRA 등장 시 <b>50%</b> · 픽뚫 시 다음은 <b>확천</b> · 천장(' + CFG.hardPity + '뽑)은 두 픽업이 <b>공유</b></span></div>' +
       '<div class="rp-row">' + list.map(function (c) {
         var on = !!(cur && cur.id === c.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-ppick="' + esc(c.id) + '">' +
@@ -1257,7 +1259,7 @@
         pickMainPickup(id);
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var c = E.BY_ID[id];
-        toast('⭐⭐ ' + (c ? c.name : id) + ' 선택 — SSS+ 등장 시 50% 확률로 이 캐릭터!', 'gold');
+        toast('⭐⭐ ' + (c ? c.name : id) + ' 선택 — ASTRA 등장 시 50% 확률로 이 캐릭터!', 'gold');
         renderBanner(); renderStatus();
       });
     });
@@ -1304,7 +1306,7 @@
     }
     titleEl.textContent = pick.name;
     titleEl.classList.toggle('long', pick.name.length > 8);
-    $('#bannerSub').textContent = (pick.sub || supTargetLabel(pick)) + ' — ' + pick.grade + (isRerun ? ' RERUN' : ' PICK UP');
+    $('#bannerSub').textContent = (pick.sub || supTargetLabel(pick)) + ' — ' + gl(pick.grade) + (isRerun ? ' RERUN' : ' PICK UP');
     var bch = pick.bonus || {};
     var statLine = [];
     if (bch.hp) statLine.push('HP +' + fmt(bch.hp));
@@ -1313,8 +1315,8 @@
     niText($('#bannerNote'), (statLine.length ? '장착 보너스 ' + statLine.join(' · ') + ' — ' : '') +
       (pick.effect ? pick.effect + ' — ' : '') +
       (isRerun
-        ? 'SSS+ 등장 시 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 복각 장비를 눌러 대상을 바꿀 수 있어요'
-        : 'SSS+ 등장 시에만 장비 · 픽업 75% · 픽뚫 25% (다음 SSS+ 확천) · 그 아래 등급은 일반 카드'));
+        ? 'ASTRA 등장 시 픽업 75% · 픽뚫 25% (다음 ASTRA 확천) · 복각 장비를 눌러 대상을 바꿀 수 있어요'
+        : 'ASTRA 등장 시에만 장비 · 픽업 75% · 픽뚫 25% (다음 ASTRA 확천) · 그 아래 등급은 일반 카드'));
     var hasOffSup = list.some(function (x) { return x.offBanner !== false; });
     if (factsEl) factsEl.innerHTML =
       '<li><b>75<span>%</span></b><span>' + (isRerun ? '복각 확률' : '장비 픽업') + '</span></li>' +
@@ -1343,7 +1345,7 @@
     row.hidden = false;
     row.innerHTML =
       '<div class="rp-head"><b>' + ico('recycle') + ' 복각 장비 선택</b>' +
-        '<span>' + list.length + '명 중 <b>뽑고 싶은 장비</b>를 누르면 그 장비가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 장비</b>를 누르면 그 장비가 확률 UP 대상이 돼요 · ASTRA 등장 시 <b>75%</b> 픽업 · 픽뚫 시 다음은 <b>확천</b></span></div>' +
       '<div class="rp-row">' + list.map(function (x) {
         var on = !!(cur && cur.id === x.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rpick="' + esc(x.id) + '">' +
@@ -1360,7 +1362,7 @@
         saveState();
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var sp = E.supporterById(id);
-        toast('복각 장비: ' + (sp ? sp.name : id) + ' — SSS+ 등장 시 75% 확률로 이 장비!', 'gold');
+        toast('복각 장비: ' + (sp ? sp.name : id) + ' — ASTRA 등장 시 75% 확률로 이 장비!', 'gold');
         renderBanner(); renderStatus();
       });
     });
@@ -1400,22 +1402,22 @@
         : isSupMode
         ? (lock ? (isSupR ? '복각 장비 지정 대기 중' : '장비 등록 대기 중')
           : (state.supGuaranteed
-            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isSupR ? '복각 장비' : '픽업 장비') + ' (스택은 📊 기록)'
-            : 'SSS+ 등장 시에만 장비 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
+            ? '✨ 확천 상태 · 다음 ASTRA 100% ' + (isSupR ? '복각 장비' : '픽업 장비') + ' (스택은 📊 기록)'
+            : 'ASTRA 등장 시에만 장비 · 75% 픽업 · 최대 ' + hard + '뽑 확정'))
         : (isStd
         ? (lock ? '상시(픽뚫) 캐릭터 등록 대기 중'
-          : (!state.stdGotFirstSssPlus ? (stdBeginnerDealOn() ? '🌱 초보 혜택 · 첫 10연차 1회 7장 · 첫 SSS+까지 50뽑 확정' : '🌱 초보 50뽑 확정 · 10연차 정상 요금(10장)')
+          : (!state.stdGotFirstSssPlus ? (stdBeginnerDealOn() ? '🌱 초보 혜택 · 첫 10연차 1회 7장 · 첫 ASTRA까지 50뽑 확정' : '🌱 초보 50뽑 확정 · 10연차 정상 요금(10장)')
             : '픽뚫(상시) 풀 전용 · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록에서'))
         : (isRerun && lock ? '🔁 복각 캐릭터 지정 대기 중'
           : (state.guaranteed
-            ? '✨ 확천 상태 · 다음 SSS+ 100% ' + (isRerun ? '복각' : '픽업') + ' (스택은 📊 기록)'
+            ? '✨ 확천 상태 · 다음 ASTRA 100% ' + (isRerun ? '복각' : '픽업') + ' (스택은 📊 기록)'
             : '74뽑부터 1뽑마다 +6% · 최대 ' + hard + '뽑 확정 · 스택은 📊 기록'))));
     }
     var plabel = document.querySelector('.pity-label');
     if (plabel) niText(plabel, isSpecMode
       ? (isSpecP ? 'Special Equipment 규칙 · 200뽑 확정' : 'Special Warp 규칙 · 200뽑 확정')
       : isSupMode
-      ? (isSupR ? '장비 복각 규칙 · 천장 공유' : '장비 픽업 규칙 · SSS+ 한정')
+      ? (isSupR ? '장비 복각 규칙 · 천장 공유' : '장비 픽업 규칙 · ASTRA 한정')
       : (isStd ? (state.stdGotFirstSssPlus ? '상시 천장 규칙' : '상시 천장 규칙 · 초보 50뽑')
         : (isRerun ? '복각 천장 규칙 · ⭐ 픽업과 공유' : '천장 규칙')));
     if (isSpecMode) {
@@ -1440,7 +1442,7 @@
       if (bSup) {
         bSup.hidden = false;
         bSup.classList.toggle('is-on', !lock);
-        niText(bSup, isSupR ? '♻️ 복각 장비 전용 · 75% 픽업' : '🌠 SSS+ 등장 시에만 장비');
+        niText(bSup, isSupR ? '♻️ 복각 장비 전용 · 75% 픽업' : '🌠 ASTRA 등장 시에만 장비');
       }
     } else if (isStd) {
       $('#badgeFifty').classList.remove('is-on');
@@ -1553,7 +1555,7 @@
     var box = $('#miniStats');
     box.innerHTML =
       '<div class="ms"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
-      '<div class="ms"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
+      '<div class="ms"><i>ASTRA 획득</i><b>' + s.sssPlusCount + '</b></div>' +
       '<div class="ms"><i>평균 천장</i><b>' + (s.avgCycle ? s.avgCycle.toFixed(1) : '—') + '</b></div>' +
       '<div class="ms"><i>반천장 승률</i><b>' + (s.fiftyFiftyAttempts ? Math.round(s.fiftyFiftyRate * 100) + '%' : '—') + '</b></div>' +
       '<div class="ms wide"><i>도감 완성도</i><b>' + s.ownedCount + ' / ' + s.totalCards + ' <small style="font-size:11px;color:#9aa3c7">(' + Math.round(s.ownedCount / s.totalCards * 100) + '%)</small></b></div>' +
@@ -1566,9 +1568,9 @@
     box.innerHTML = '';
     if (!list.length) {
       box.innerHTML = '<div class="tips">' +
-        '<div class="tip"><b>74뽑부터 확률 UP</b><span>74뽑째부터 1뽑마다 SSS+ 확률 +6% — 74뽑 6% · 75뽑 12% · 80뽑 42% · 85뽑 72% · 89뽑 96%</span></div>' +
-        '<div class="tip"><b>50% 픽뚫</b><span>SSS+ 등장 시 픽업 50% · 상시(픽뚫) 50%</span></div>' +
-        '<div class="tip"><b>90뽑 확정</b><span>90뽑째엔 무조건 SSS+ · 픽뚫 1회 → 다음 SSS+는 100% 픽업</span></div>' +
+        '<div class="tip"><b>74뽑부터 확률 UP</b><span>74뽑째부터 1뽑마다 ASTRA 확률 +6% — 74뽑 6% · 75뽑 12% · 80뽑 42% · 85뽑 72% · 89뽑 96%</span></div>' +
+        '<div class="tip"><b>50% 픽뚫</b><span>ASTRA 등장 시 픽업 50% · 상시(픽뚫) 50%</span></div>' +
+        '<div class="tip"><b>90뽑 확정</b><span>90뽑째엔 무조건 ASTRA · 픽뚫 1회 → 다음 ASTRA는 100% 픽업</span></div>' +
         '</div>';
       return;
     }
@@ -1587,12 +1589,12 @@
   }
 
   /* ── 소환 연출 ───────────────────────────────────────────────────────────
-   *  · 모든 등급(E~SSS+)에게 똑같은 미스터리 코스믹(은하 블루) 연출 — 등급 스포일러 없음
+   *  · 모든 등급(E~ASTRA)에게 똑같은 미스터리 코스믹(은하 블루) 연출 — 등급 스포일러 없음
    *  · v3: 29초 → 약 9초. 초반부터 빠른 템포로 4단계 빌드업
    *        ① 차원문 개방(0~1.4s) → ② 성운·별빛 응집(~4.0s) → ③ 코어 회전 가속(~9.0s) → ④ 임계점(9.0s)
    *  · 임계점에서 자동으로 넘기지 않고, 빛나는 차원문 위에 "👆 화면을 터치해서 소환 열기!" 안내를 띄우고
    *    사용자가 직접 클릭/터치/Space/Enter 를 해야 결과 화면으로 넘어갑니다.
-   *  · SSS+ 가 포함됐을 때만 — 0초 시작 순간부터 황금/무지개 프리즘 전조(섬광 · 광선 · 유성 · 금빛 코어 · 균열 · 진동)로
+   *  · ASTRA 가 포함됐을 때만 — 0초 시작 순간부터 황금/무지개 프리즘 전조(섬광 · 광선 · 유성 · 금빛 코어 · 균열 · 진동)로
    *    일반 뽑기와 확연히 다르게 시작하고, 임계점에서는 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍으로 폭발
    *  · SKIP 버튼은 언제든 즉시 결과 화면으로
    * ===================================================================== */
@@ -1732,14 +1734,14 @@
 
     function easeOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
 
-    /* SSS+ 전조 진동 — 0초 강한 파열로 시작해 잦아들었다가 임계점을 향해 다시 커집니다 */
+    /* ASTRA 전조 진동 — 0초 강한 파열로 시작해 잦아들었다가 임계점을 향해 다시 커집니다 */
     function preShakeMag(t) {
       if (t < 720) return 9.5 * Math.pow(1 - t / 720, 1.5) + 1.8;
       var grow = Math.min(1, (t - 720) / (CLIMAX_AT - 720));
       return (1.4 + 2.6 * grow) * (0.6 + 0.4 * Math.abs(Math.sin(t * 0.0042)));
     }
 
-    /* 유성 필드 — SSS+ 전조(느린 금빛/무지개 빛줄기) · 임계점(유성 폭풍) 공용 */
+    /* 유성 필드 — ASTRA 전조(느린 금빛/무지개 빛줄기) · 임계점(유성 폭풍) 공용 */
     function drawMeteorField(t, dt, cx, cy, maxR, speedK, alpha) {
       if (alpha <= 0.01) return;
       for (var mI = 0; mI < meteors.length; mI++) {
@@ -1768,7 +1770,7 @@
       var c = th().cap;
       var p = (five && th().fiveCap) ? th().fiveCap : th().ssspCap;
       if (reduceMotion) return sssPlus ? '✦ 범상치 않은 황금빛 기운… ✦' : '소환 준비 완료';
-      // SSS+ · ★5 는 1단계(0초)부터 일반 뽑기와 다른 문구로 알려 줍니다
+      // ASTRA · ★5 는 1단계(0초)부터 일반 뽑기와 다른 문구로 알려 줍니다
       if (t < STAGE2_AT) return sssPlus ? p[0] : c[0];
       if (t < STAGE3_AT) return sssPlus ? p[1] : c[1];
       if (t < CLIMAX_AT) return sssPlus ? p[2] : c[2];
@@ -1866,14 +1868,14 @@
       var dt = 1 / 60;
       var inClimax = sssPlus && t >= CLIMAX_AT && !reduceMotion;
       var flashT = t - CLIMAX_AT;
-      var pre = sssPlus && !reduceMotion && t < CLIMAX_AT;      // SSS+ 0초부터의 전조 구간
+      var pre = sssPlus && !reduceMotion && t < CLIMAX_AT;      // ASTRA 0초부터의 전조 구간
       var preIn = easeOutCubic(Math.min(1, t / 420));           // 전조 강도 램프 (0 → 1)
       var preProg = Math.min(1, t / CLIMAX_AT);                 // 임계점을 향해 점점 강해짐
       var neutralEnd = !sssPlus && opening && !reduceMotion;
       var st = t < STAGE2_AT ? 0 : (t < STAGE3_AT ? 1 : (t < CLIMAX_AT ? 2 : 3));
       var stProgress = st === 0 ? t / STAGE2_AT : st === 1 ? (t - STAGE2_AT) / (STAGE3_AT - STAGE2_AT) : st === 2 ? (t - STAGE3_AT) / (CLIMAX_AT - STAGE3_AT) : 1;
 
-      // 캡션 · 화면 진동 (진동은 SSS+ 클라이맥스에서만 · 대기 중엔 잦아든다)
+      // 캡션 · 화면 진동 (진동은 ASTRA 클라이맥스에서만 · 대기 중엔 잦아든다)
       var cap = opening ? '' : (phase === 'ready' ? readyCaption() : stageCaption(t));
       if (cap !== lastCaption) { lastCaption = cap; var cel = $('#summonCaption'); if (cel) cel.textContent = cap; }
       var shakeMag = 0;
@@ -1906,7 +1908,7 @@
         ctx.fill();
       }
 
-      // 1-a) ✦ SSS+ 전조 — 0초 프리즘 섬광 + 회전하는 황금/무지개 광선 (일반 뽑기에는 없음)
+      // 1-a) ✦ ASTRA 전조 — 0초 프리즘 섬광 + 회전하는 황금/무지개 광선 (일반 뽑기에는 없음)
       if (pre) {
         if (t < 820) {
           var pf = t < 90 ? t / 90 : Math.pow(1 - (t - 90) / 730, 1.7);
@@ -2034,7 +2036,7 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(spin);
-      // SSS+ 전조에서는 고리가 황금빛 · 무지개빛으로 물듭니다
+      // ASTRA 전조에서는 고리가 황금빛 · 무지개빛으로 물듭니다
       ctx.strokeStyle = pre
         ? 'rgba(255,206,96,' + Math.min(0.95, ringAlpha + 0.2).toFixed(3) + ')'
         : 'rgba(' + th().ring1 + ',' + Math.min(0.9, ringAlpha).toFixed(3) + ')';
@@ -2094,7 +2096,7 @@
         cg.addColorStop(0.7, 'hsla(' + ((t * 0.25) % 360).toFixed(0) + ',100%,68%,' + (coreA * 0.55).toFixed(3) + ')');
         cg.addColorStop(1, 'rgba(255,180,60,0)');
       } else if (pre) {
-        // 🌈 SSS+ 전조 — 코어부터 무지개 프리즘으로 물듭니다 (금빛 대신 스펙트럼)
+        // 🌈 ASTRA 전조 — 코어부터 무지개 프리즘으로 물듭니다 (금빛 대신 스펙트럼)
         var ph = (t * 0.16) % 360;
         cg.addColorStop(0, 'rgba(255,255,255,' + coreA.toFixed(3) + ')');
         cg.addColorStop(0.22, 'hsla(' + ph.toFixed(0) + ',100%,74%,' + (coreA * 0.95).toFixed(3) + ')');
@@ -2109,7 +2111,7 @@
       ctx.fillStyle = cg;
       ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, coreR), 0, Math.PI * 2); ctx.fill();
 
-      // 5-b) SSS+ 전조 — 코어를 감싸는 금빛/무지개 오라 헤일로
+      // 5-b) ASTRA 전조 — 코어를 감싸는 금빛/무지개 오라 헤일로
       if (pre) {
         var haloR = coreR * (2.15 + 0.22 * Math.sin(t * 0.005));
         var hg = ctx.createRadialGradient(cx, cy, coreR * 0.7, cx, cy, Math.max(coreR + 1, haloR));
@@ -2157,7 +2159,7 @@
         }
       }
 
-      // 7-b) SSS+ 전조 (0초 ~ 임계점) — 금빛 균열 · 무지개 쇼크웨이브 · 금빛/무지개 유성 · 금빛 스파크
+      // 7-b) ASTRA 전조 (0초 ~ 임계점) — 금빛 균열 · 무지개 쇼크웨이브 · 금빛/무지개 유성 · 금빛 스파크
       if (pre) {
         // 금빛 균열 — 작게 시작해 임계점을 향해 점점 벌어집니다
         for (var prI = 0; prI < rifts.length; prI++) {
@@ -2213,7 +2215,7 @@
         }
       }
 
-      // 8) 4단계 — SSS+ 전용: 섬광 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
+      // 8) 4단계 — ASTRA 전용: 섬광 + 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍
       if (inClimax) {
         // 8-1) 임계점 섬광
         if (flashT < 1000) {
@@ -2293,7 +2295,7 @@
         }
       }
 
-      // 9) 4단계 — SSS+ 가 아닐 때: 조용한 은하빛 개방으로 마무리 (무지개/황금/진동 없음)
+      // 9) 4단계 — ASTRA 가 아닐 때: 조용한 은하빛 개방으로 마무리 (무지개/황금/진동 없음)
       if (neutralEnd) {
         for (var nrI = 0; nrI < 2; nrI++) {
           var np = (endP * 1.15 + nrI * 0.35) % 1;
@@ -2339,7 +2341,7 @@
         ctx.closePath(); ctx.fill();
       }
 
-      // 11) 터치 후 열림 연출 — 섬광 + 확산 링 (SSS+ 는 무지개/황금으로 한 번 더 크게)
+      // 11) 터치 후 열림 연출 — 섬광 + 확산 링 (ASTRA 는 무지개/황금으로 한 번 더 크게)
       if (opening) {
         var oa = Math.max(0, 1 - endP);
         var og = ctx.createRadialGradient(cx, cy, 0, cx, cy, minD * (0.16 + 0.62 * easeOutCubic(endP)));
@@ -2379,7 +2381,7 @@
       var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       reduceMotion = reduce;
       skipped = false;                       // SKIP 으로 닫혔는지 — 결과 화면 분기에 사용
-      var preOn = sssPlus && !reduce;        // SSS+ 전조 연출 (0초부터)
+      var preOn = sssPlus && !reduce;        // ASTRA 전조 연출 (0초부터)
       var wrap = $('#summon');
       var fx = $('.summon-fx', wrap);
       fx.innerHTML = '<div class="fx-vignette"></div>' + (preOn ? '<div class="fx-prism"></div>' : '') +
@@ -2484,13 +2486,13 @@
   /* ── 🃏 뒤집기 카드 공개 ────────────────────────────────────────────────
    *  · 소환 연출이 끝나면 1장 / 10장 모두 '뒷면'으로 깔립니다.
    *  · 카드를 클릭/터치하면 3D rotateY 플립으로 공개 (A급 이상은 등급별 빛 오라).
-   *  · SSS+ 를 누르면 화면 전체를 쓰는 시네마틱 → 닫으면 그리드로 복귀.
-   *  · 소환 SKIP : SSS+ 가 없으면 곧바로 전부 앞면 요약, 있으면 SSS+ 연출을
+   *  · ASTRA 를 누르면 화면 전체를 쓰는 시네마틱 → 닫으면 그리드로 복귀.
+   *  · 소환 SKIP : ASTRA 가 없으면 곧바로 전부 앞면 요약, 있으면 ASTRA 연출을
    *    차례로 감상한 뒤 전부 앞면 요약 화면.
    * ------------------------------------------------------------------- */
   var revealState = null;      // { results, opened{}, count, total, titleText, summaryHtml, doneApplied }
-  var cinemaQueue = [];        // 아직 감상하지 않은 SSS+ 카드 index (SKIP · 요약 이동용)
-  var cinemaNow = null;        // { r, wrap } — 열려 있는 SSS+ 시네마틱
+  var cinemaQueue = [];        // 아직 감상하지 않은 ASTRA 카드 index (SKIP · 요약 이동용)
+  var cinemaNow = null;        // { r, wrap } — 열려 있는 ASTRA 시네마틱
   var soloState = null;        // { index, flipped, flipAt } — 한 장씩 단독 공개 단계
 
   var AURA_CLASS = { A: 'aura-a', S: 'aura-s', SS: 'aura-ss', SSS: 'aura-sss', 'SSS+': 'aura-sssp',
@@ -2500,7 +2502,7 @@
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
-  /** 🔥 비틱 — 10연차에서 SSS+ 2장 이상, 또는 15뽑 이내에 SSS+ (완전 극악의 확률) */
+  /** 🔥 비틱 — 10연차에서 ASTRA 2장 이상, 또는 15뽑 이내에 ASTRA (완전 극악의 확률) */
   function isBityk(results) {
     if (!results || !results.length) return false;
     var plus = results.filter(function (r) { return r.grade === 'SSS+'; });
@@ -2510,9 +2512,9 @@
   }
   function bitykLabel(results) {
     var plus = (results || []).filter(function (r) { return r.grade === 'SSS+'; });
-    if (plus.length >= 2) return ico('fire') + ' 비틱! SSS+ ×' + plus.length + ' · 한 번에 ' + plus.length + '장!';
+    if (plus.length >= 2) return ico('fire') + ' 비틱! ASTRA ×' + plus.length + ' · 한 번에 ' + plus.length + '장!';
     var cy = plus.length ? (Number(plus[0].cycle) || 0) : 0;
-    return ico('fire') + ' 비틱! ' + (cy || 1) + '뽑 만에 SSS+!';
+    return ico('fire') + ' 비틱! ' + (cy || 1) + '뽑 만에 ASTRA!';
   }
 
   /* 그리드 카드 엘리먼트 */
@@ -2575,7 +2577,7 @@
     inner.appendChild(front);
     wrap.appendChild(inner);
 
-    // ✦ SSS+ / ★5 지속 이펙트 (앞면이 열린 뒤에만 보입니다 — .sssp-fx opacity)
+    // ✦ ASTRA / ★5 지속 이펙트 (앞면이 열린 뒤에만 보입니다 — .sssp-fx opacity)
     if (isTopG(r.grade)) {
       var fx = document.createElement('div');
       fx.className = 'sssp-fx';
@@ -2587,10 +2589,10 @@
       }
       fx.innerHTML = fxHtml;
       wrap.appendChild(fx);
-      /* ✦ SSS+ 배지 — 카드(z-index 1) 위에 겹치지 않게 별도 레이어로 올립니다 */
+      /* ✦ ASTRA 배지 — 카드(z-index 1) 위에 겹치지 않게 별도 레이어로 올립니다 */
       var sTag = document.createElement('b');
       sTag.className = isStarGrade(r.grade) ? 'spec5-tag' : 'sssp-tag';
-      sTag.textContent = isStarGrade(r.grade) ? ('★★★★★') : '✦ SSS+ ✦';
+      sTag.textContent = isStarGrade(r.grade) ? ('★★★★★') : '✦ ASTRA ✦';
       if (isStarGrade(r.grade)) sTag.textContent = '★★★★★';
       wrap.appendChild(sTag);
     }
@@ -2651,7 +2653,7 @@
       opened: {},
       count: 0,
       total: n,
-      titleText: isHigh ? '✦ ' + best.grade + ' 획득!' : '뽑기 결과',
+      titleText: isHigh ? '✦ ' + gl(best.grade) + ' 획득!' : '뽑기 결과',
       summaryHtml: summaryHtml,
       doneApplied: false,
       bityk: isBityk(results)
@@ -2741,7 +2743,7 @@
     toast('🃏 아직 ' + left + '장이 뒷면이에요 — 카드를 눌러 공개해 주세요', 'warn');
   }
 
-  /** 카드 1장 공개 (3D 플립) — SSS+ 는 시네마틱을 먼저 재생 */
+  /** 카드 1장 공개 (3D 플립) — ASTRA 는 시네마틱을 먼저 재생 */
   function flipResultCard(wrap) {
     var rs = revealState;
     if (!rs || !wrap || cinemaNow) return;
@@ -2764,7 +2766,7 @@
     if (fr) fr.setAttribute('aria-hidden', 'false');
     if (r) {
       if (rank(r.grade) >= rank('SS')) wrap.classList.add('best');
-      wrap.setAttribute('aria-label', r.name + ' · ' + r.grade + ' 카드');
+      wrap.setAttribute('aria-label', r.name + ' · ' + gl(r.grade) + ' 카드');
       if (!quiet && window.Sound) {
         if (hasAura(r.grade)) window.Sound.reveal.flip(r.grade);
         else window.Sound.reveal.card(r.grade);
@@ -2789,7 +2791,7 @@
       var fr2 = w.querySelector('.rcard-front');
       if (fr2) fr2.setAttribute('aria-hidden', 'false');
       if (rank(r.grade) >= rank('SS')) w.classList.add('best');
-      w.setAttribute('aria-label', r.name + ' · ' + r.grade + ' 카드');
+      w.setAttribute('aria-label', r.name + ' · ' + gl(r.grade) + ' 카드');
       if (!rs.opened[i]) { rs.opened[i] = true; rs.count += 1; }
     });
     if (!quiet && window.Sound) window.Sound.ui('open');
@@ -2847,7 +2849,7 @@
     if (window.Sound) window.Sound.ui('open');
 
     /* 🎬 넘어오자마자 잠깐의 뜸(뒷면 · 등급빛) 뒤 자동으로 3D 플립 —
-       SSS+ 는 추가 클릭 없이 곧바로 전용 풀스크린 연출이 터집니다 */
+       ASTRA 는 추가 클릭 없이 곧바로 전용 풀스크린 연출이 터집니다 */
     var wait = reducedMotion() ? 60 : (isTopG(r.grade) ? 430 : 480);
     revealTimers.push(setTimeout(function () {
       if (!soloState || soloState.index !== i || soloState.flipped) return;
@@ -2855,7 +2857,7 @@
     }, wait));
   }
 
-  /** 현재 단독 카드 뒤집기 — SSS+ 는 시네마틱을 먼저 재생 */
+  /** 현재 단독 카드 뒤집기 — ASTRA 는 시네마틱을 먼저 재생 */
   function soloFlip() {
     var st = soloState;
     if (!st || st.flipped) return;
@@ -2874,7 +2876,7 @@
     var n = rs.total;
     var banner = $('#soloBanner');
     banner.className = 'solo-banner ' + (isTopG(r.grade) ? 'is-sssp' : r.grade === 'SSS' ? 'is-sss' : r.grade === 'SS' ? 'is-ss' : 'is-normal') + (isStarGrade(r.grade) ? ' is-star' : '');
-    banner.textContent = r.grade + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
+    banner.textContent = gl(r.grade) + ' · ' + r.name + (r.isNew ? '  ·  NEW!' : '');
     var sk = skillOf(r.card, enhLevel(r.cardId));
     if (sk) {
       var li = document.createElement('i');
@@ -2913,7 +2915,7 @@
 
   /**
    * 요약(10장 전체 앞면) 화면으로 이동.
-   *  · 아직 안 본 SSS+ 가 있으면 그 전용 연출을 차례로 먼저 재생
+   *  · 아직 안 본 ASTRA 가 있으면 그 전용 연출을 차례로 먼저 재생
    *  · 없으면 곧바로 전부 앞면 요약
    */
   function enterSummary() {
@@ -2941,7 +2943,7 @@
 
   /* ── 최고 등급 풀스크린 시네마틱 분기 ──────────────────────────────────
    *  ★5 (Special Warp · Special Equipment) → 별자리 연출 openFiveCinema
-   *  SSS+ (일반 · 상시 · 장비)          → 차원 균열 연출 openSsspCinema
+   *  ASTRA (일반 · 상시 · 장비)          → 차원 균열 연출 openSsspCinema
    * --------------------------------------------------------------------- */
   function openTopCinema(r, wrap) {
     if (!r) return;
@@ -2949,7 +2951,7 @@
     openSsspCinema(r, wrap);
   }
 
-  /* ── SSS+ 풀스크린 시네마틱 ──────────────────────────────────────────── */
+  /* ── ASTRA 풀스크린 시네마틱 ──────────────────────────────────────────── */
   function openSsspCinema(r, wrap, opts) {
     var box = $('#ssspCinema');
     if (!box || !r || cinemaNow) return;
@@ -3036,26 +3038,26 @@
     }
     startSsspFx();
 
-    /* ⏱ v188 연출 타임라인 (약 4.3초) — 글씨 먼저, 카드는 뒷면 긴장 → 3D 플립
-       0.00 ~ 0.82s  1px 아나모픽 슬래시·궤도 헤어라인 링이 열리며 우주 등장 → "SSS+ 떴다!!"
-       0.82 ~ 1.82s  ✦ S → S → S → + 가 0.145초 간격으로 촤라락 (수평 광선 스윕이 글자를 스침)
-       1.82s         아이스-플래티넘 섬광 → 카드 뒷면(옵시디언+플래티넘 림) 등장
-       1.88 ~ 2.86s  카드 뒷면의 기하학 링이 공명하며 떨림 → "제발…"
-       2.86s         1px 충격파 링 + perspective(1400px) 3D 플립 → 카드 앞면 공개
-       3.38s         카드 정보(등급·이름·스킬) 페이드 인
-       4.28s         감상 완료 버튼 */
+    /* ⏱ v196 연출 타임라인 (약 4.5초) — A · S · T · R · A 5글자 촤라락 → 카드 뒷면 긴장 → 3D 플립
+       0.00 ~ 0.82s  1px 아나모픽 슬래시·아스트롤라베 링이 열리며 성운 등장
+       0.82 ~ 1.46s  ✦ A → S → T → R → A 다섯 글자가 0.16초 간격으로 촤라락 (수평 광선 스윕이 글자를 스침)
+       2.12s         골드-라벤더 프리즘 초신성 섬광 → 카드 뒷면(옵시디언+플래티넘 림) 등장
+       2.18 ~ 3.16s  카드 뒷면의 기하학 링이 공명하며 떨림 → "제발…"
+       3.16s         1px 충격파 링 + perspective(1400px) 3D 플립 → 카드 앞면 공개
+       3.68s         카드 정보(등급 ASTRA·이름·스킬) 페이드 인
+       4.58s         감상 완료 버튼 */
     var reduce = reducedMotion();
     var T = {
       letters: reduce ? 120 : 820,
-      nova: reduce ? 300 : 1820,
-      tension: reduce ? 380 : 1880,
-      flip: reduce ? 620 : 2860,
-      card: reduce ? 820 : 3380,
-      ready: reduce ? 1150 : 4280
+      nova: reduce ? 300 : 2120,
+      tension: reduce ? 380 : 2180,
+      flip: reduce ? 620 : 3160,
+      card: reduce ? 820 : 3680,
+      ready: reduce ? 1150 : 4580
     };
     if (!reduce) {
       var scxLtrs = box.querySelectorAll('.scx-letters .scx-l');
-      for (var li = 0; li < 4; li++) {
+      for (var li = 0; li < 5; li++) {
         (function (idx) {
           revealTimers.push(setTimeout(function () {
             if (!cinemaNow) return;
@@ -3120,7 +3122,7 @@
   }
 
   /* ── ✨ ★5 풀스크린 시네마틱 (Special Warp · Special Equipment 전용) ────────
-   *  SSS+ 차원 균열 연출과 완전히 다른 별자리 연출 — 약 3.8초
+   *  ASTRA 차원 균열 연출과 완전히 다른 별자리 연출 — 약 3.8초
    *   0.0 ~ 1.1s  암전 → 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전 수렴
    *   1.1 ~ 2.6s  별 다섯 개가 왼→오 별자리 궤적으로 하나씩 점등·확대 +
    *                별자리 빛줄기 연결 + 중앙 초신성 링 응축
@@ -3231,7 +3233,7 @@
 
   /**
    * 시네마틱 닫기.
-   *  opts.skipRest : 남은 SSS+ 연출까지 건너뛰고 바로 요약으로
+   *  opts.skipRest : 남은 ASTRA 연출까지 건너뛰고 바로 요약으로
    *  opts.hard     : 애니메이션 없이 즉시 정리 (결과 창 닫기 · 새 뽑기)
    */
   function closeSsspCinema(opts) {
@@ -3291,7 +3293,7 @@
     revealTimers.push(setTimeout(finish, 380));
   }
 
-  /* ── SSS+ 60fps 파티클 (금빛 스타더스트 · 프리즘 파편 · 유성 궤적) ──── */
+  /* ── ASTRA 60fps 파티클 (금빛 스타더스트 · 프리즘 파편 · 유성 궤적) ──── */
   var scFx = { cv: null, ctx: null, raf: 0, parts: [], last: 0, w: 0, h: 0, dpr: 1, t0: 0, sprite: null, gather: 0, sil: null, silStart: 0, paused: false, pausedAt: 0 };
 
   /* 🛑 시네마틱 캔버스도 탭 숨김·모달 동안 완전히 멈춥니다 */
@@ -3516,7 +3518,7 @@
 
   function closeResults() {
     if (cinemaNow) closeSsspCinema({ hard: true });
-    /* 혹시 남아 있을 수 있는 두 시네마틱 오버레이 정리 (★5 · SSS+) */
+    /* 혹시 남아 있을 수 있는 두 시네마틱 오버레이 정리 (★5 · ASTRA) */
     ['#ssspCinema', '#fiveCinema'].forEach(function (sel) {
       var el = $(sel);
       if (el && !el.hidden) {
@@ -3766,7 +3768,7 @@
       tutActive = false;
     }
 
-    /* 🔥 비틱 기록 — 10연차 다중 SSS+ / 15뽑 이내 SSS+ (뽑기 기록에도 표시) */
+    /* 🔥 비틱 기록 — 10연차 다중 ASTRA / 15뽑 이내 ASTRA (뽑기 기록에도 표시) */
     if (isBityk(results)) {
       var bitykIdx = results.filter(function (r) { return r.grade === 'SSS+'; }).map(function (r) { return r.index; });
       state.history.forEach(function (h) { if (bitykIdx.indexOf(h.i) >= 0) h.bk = 1; });
@@ -3799,14 +3801,14 @@
     stopHomeBgmNow(0.08);                   // ⚔️ 홈 BGM 즉시 정지 — 뽑기 BGM·소환음만 들리게
     bgmDuck.pull = true; syncMainBgm();   // 소환 연출 동안 메인 BGM 덕킹
     Summon.start({ count: n, sssPlus: results.some(function (r) { return r.grade === 'SSS+'; }), theme: banner === 'standard' ? 'standard' : 'pickup' }).then(function (skipped) {
-      /* ⏭️ SKIP 으로 닫혔으면 : SSS+ 없음 → 전부 앞면 요약 / SSS+ 있음 → 전용 연출 후 요약 */
+      /* ⏭️ SKIP 으로 닫혔으면 : ASTRA 없음 → 전부 앞면 요약 / ASTRA 있음 → 전용 연출 후 요약 */
       showResults(results, { skip: !!skipped });
       pulling = false;
     });
   }
 
   /* ── 뽑기 결과 자랑하기 → /gacha/brags ───────────────────────────────── */
-  /* 🏆 SSS+ 자동 자랑 — 버튼을 누르지 않아도 자랑 피드에 자동 등록 */
+  /* 🏆 ASTRA 자동 자랑 — 버튼을 누르지 않아도 자랑 피드에 자동 등록 */
   var autoBragKeys = {};   // 같은 뽑기에서 중복 등록 방지
   function autoBragSssPlus(list, opts) {
     if (!auth.user || !list || !list.length) return;
@@ -3835,25 +3837,25 @@
       };
       FB.addBrag(rec).then(function () {
         brags = null;
-        logActivity('brag', '🏆 SSS+ ' + rec.cardName + ' 자동 자랑 등록',
+        logActivity('brag', '🏆 ASTRA ' + rec.cardName + ' 자동 자랑 등록',
           { card: rec.cardName, grade: 'SSS+', auto: true });
       }, function (err) { console.warn('자동 자랑 실패', err); });
     });
     /* 이미 자동 등록했으니 수동 버튼은 완료 상태로 */
     bragDone = true;
     var b = $('#btnBrag');
-    if (b) { b.disabled = true; b.textContent = '자랑 완료 ✓ (SSS+ 자동 등록)'; }
+    if (b) { b.disabled = true; b.textContent = '자랑 완료 ✓ (ASTRA 자동 등록)'; }
   }
 
   function doBrag() {
     if (!auth.user) { toast('로그인 후 자랑할 수 있어요.', 'warn'); return; }
     if (!lastResults || !lastResults.length || bragDone) return;
     var best = lastResults.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, lastResults[0]);
-    /* 🏆 자랑 피드는 SSS+ 만 — 그 아래 등급은 올리지 않습니다 */
+    /* 🏆 자랑 피드는 ASTRA 만 — 그 아래 등급은 올리지 않습니다 */
     if (rank(String(best.grade || '')) < rank(BRAG_MIN_GRADE)) {
       var bb = $('#btnBrag');
-      if (bb) { bb.disabled = true; bb.textContent = 'SSS+ 만 자랑할 수 있어요'; }
-      toast('자랑 피드는 SSS+ 카드만 올릴 수 있어요!', 'warn');
+      if (bb) { bb.disabled = true; bb.textContent = 'ASTRA 만 자랑할 수 있어요'; }
+      toast('자랑 피드는 ASTRA 카드만 올릴 수 있어요!', 'warn');
       return;
     }
     var rep = E.representativeCard(state);
@@ -3872,7 +3874,7 @@
       t: Date.now()
     };
     FB.addBrag(rec).then(function () {
-      logActivity('brag', '🏆 ' + best.grade + ' ' + best.card.name + ' 자랑 피드에 게시',
+      logActivity('brag', '🏆 ' + gl(best.grade) + ' ' + best.card.name + ' 자랑 피드에 게시',
         { card: best.card.name, grade: best.grade, featured: !!best.featured });
       bragDone = true;
       btn.textContent = '자랑 완료 ✓';
@@ -3891,6 +3893,50 @@
   var modalTitle = $('#modalTitle');
   var modalBack = $('#modalBack');
   var currentModal = null;
+
+  /* 🪟 v196 — 모달 스크롤 잠금 (iOS Safari 포함)
+   *  · 모달이 열려 있는 동안 body 를 position:fixed + top:-scrollY 로 고정해
+   *    뒤쪽 홈 화면이 절대 스크롤되지 않고, 뷰포트 기준 fixed 위치도 흔들리지 않습니다.
+   *  · 닫을 때 원래 스크롤 위치로 복원합니다. (cw-open 등 다른 잠금과 겹쳐도 안전) */
+  var modalScrollLocked = false, modalScrollY = 0, modalScrollPrev = null;
+  function lockModalScroll() {
+    if (modalScrollLocked) return;
+    modalScrollLocked = true;
+    var html = document.documentElement, body = document.body;
+    modalScrollY = window.scrollY || window.pageYOffset || 0;
+    modalScrollPrev = {
+      htmlOv: html.style.overflow, htmlOs: html.style.overscrollBehavior,
+      bodyPos: body.style.position, bodyTop: body.style.top, bodyLeft: body.style.left,
+      bodyRight: body.style.right, bodyWidth: body.style.width,
+      bodyOv: body.style.overflow, bodyOs: body.style.overscrollBehavior
+    };
+    html.classList.add('modal-scroll-lock');
+    body.classList.add('modal-scroll-lock');
+    body.style.position = 'fixed';
+    body.style.top = (-modalScrollY) + 'px';
+    body.style.left = '0'; body.style.right = '0'; body.style.width = '100%';
+    body.style.overflow = 'hidden'; body.style.overscrollBehavior = 'none';
+    html.style.overflow = 'hidden'; html.style.overscrollBehavior = 'none';
+  }
+  function unlockModalScroll() {
+    if (!modalScrollLocked) return;
+    modalScrollLocked = false;
+    var html = document.documentElement, body = document.body;
+    html.classList.remove('modal-scroll-lock');
+    body.classList.remove('modal-scroll-lock');
+    var p = modalScrollPrev || {};
+    html.style.overflow = p.htmlOv || '';
+    html.style.overscrollBehavior = p.htmlOs || '';
+    body.style.position = p.bodyPos || '';
+    body.style.top = p.bodyTop || '';
+    body.style.left = p.bodyLeft || '';
+    body.style.right = p.bodyRight || '';
+    body.style.width = p.bodyWidth || '';
+    body.style.overflow = p.bodyOv || '';
+    body.style.overscrollBehavior = p.bodyOs || '';
+    modalScrollPrev = null;
+    try { window.scrollTo(0, modalScrollY); } catch (e) {}
+  }
 
   function openModal(id, title, render, opts) {
     if (window.Sound) window.Sound.ui('open');
@@ -3912,8 +3958,9 @@
       mEl.classList.toggle('is-profile', id === 'profile' || id === 'profileEdit' || id === 'titleset');
     }
     modalRoot.hidden = false;
+    try { modalRoot.scrollTop = 0; } catch (e) {}
     try { modalBody.scrollTop = 0; } catch (e) {}
-    document.body.style.overflow = 'hidden';
+    lockModalScroll();
     document.body.classList.add('modal-open');   // ⚡ 모달 뒤 배경 애니메이션/캔버스 정지
     if (window.NebulaPerf) window.NebulaPerf.sync();   // 📱 캔버스 루프 즉시 정지
     try {
@@ -3947,7 +3994,7 @@
     modalBody.innerHTML = '';
     if (modalBack) modalBack.hidden = true;
     currentModal = null;
-    document.body.style.overflow = '';
+    unlockModalScroll();
     document.body.classList.remove('modal-open');
     if (window.NebulaPerf) window.NebulaPerf.sync();   // 📱 멈춰 둔 캔버스 루프 재개
     renderBannerTimer();
@@ -3970,7 +4017,7 @@
   var MIX_META = [
     { k: 'master', ico: 'sound-on',   name: '전체 마스터 볼륨', sub: '모든 소리를 한 번에' },
     { k: 'bgm',    ico: 'music',      name: '배경음악',        sub: '타이틀 · 홈 · 도약 · 스페셜 비트' },
-    { k: 'gacha',  ico: 'brightstar', name: '뽑기 · 공개 연출음', sub: '소환 팡파르 · SSS+ 촤라락 · 카드 뒤집기' },
+    { k: 'gacha',  ico: 'brightstar', name: '뽑기 · 공개 연출음', sub: '소환 팡파르 · ASTRA 촤라락 · 카드 뒤집기' },
     { k: 'battle', ico: 'sword',      name: '전투 · 미니게임 효과음', sub: '타격 · 필살기 · 승패 · 카드 게임' },
     { k: 'ui',     ico: 'tap',        name: 'UI 클릭음',       sub: '버튼 · 탭 · 알림' }
   ];
@@ -4061,7 +4108,7 @@
       var cardCount = (E.BY_GRADE[r.grade] || []).length;
       var desc = r.desc + (cardCount ? '' : (r.rate > 0 ? ' · 현재 카드 0장 → 당첨 시 다른 활성 등급으로 대체' : ''));
       return '<div class="rate-row ' + gradeClass(r.grade) + '" style="--g:' + meta.color + '">' +
-        '<span class="gchip">' + r.grade + '</span>' +
+        '<span class="gchip">' + gl(r.grade) + '</span>' +
         '<span class="rdesc">' + desc + '</span>' +
         '<span class="rval">' + r.rate.toFixed(r.rate < 1 ? 2 : 1) + '%</span>' +
         '</div>';
@@ -4078,15 +4125,15 @@
     body.innerHTML =
       '<p class="sub-h">등급별 기본 확률</p>' +
       '<div class="rate-table">' + rows + '</div>' +
-      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. SSS+ 기본 확률은 <b>0.01%</b>(10연차 약 0.1% — 사실상 0%에 수렴)로 극악이며, 소프트 천장 구간(74뽑~)에서는 SSS+ 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
+      '<p class="rate-note">표의 확률은 <b>천장 카운터가 0일 때</b> 기준입니다. ASTRA 기본 확률은 <b>0.01%</b>(10연차 약 0.1% — 사실상 0%에 수렴)로 극악이며, 소프트 천장 구간(74뽑~)에서는 ASTRA 확률이 올라가고 나머지 등급은 같은 비율로 줄어듭니다. 합계 100%.</p>' +
 
       '<div class="rules">' +
-        '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 SSS+ 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
-        '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'SSS+가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 SSS+ 카드가 없어 <b>픽업 배너 SSS+는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
-        '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 SSS+가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 SSS+는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 SSS+</b>를 확보합니다. SSS+를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
+        '<div class="rule"><h3>74뽑부터 확률 UP <em>1뽑마다 +6%</em></h3><p><b>74뽑째부터 매 1뽑마다 ASTRA 확률이 6%씩</b> 올라갑니다 — 74뽑 6% · 75뽑 12% · 76뽑 18% · 80뽑 42% · 84뽑 66% · 88뽑 90% · <b>89뽑 96%</b>. 단차를 눌러도 10연차를 눌러도 똑같이 오르고, <b>90뽑째에는 100% 확정</b>입니다.</p></div>' +
+        '<div class="rule"><h3>50% 픽뚫 <em>50 : 50</em></h3><p>' + (stdOpen() ? 'ASTRA가 등장할 때 <b>50% 확률로 픽업(한정)</b>, <b>50% 확률로 상시(픽뚫)</b>가 나옵니다. 픽뚫이 나오면 곧바로 <b>확천 상태</b>가 됩니다.' : '현재 픽뚫(상시) 풀에 등록된 ASTRA 카드가 없어 <b>픽업 배너 ASTRA는 100% 현재 픽업 카드</b>만 나옵니다. ' + ico('galaxy') + ' 상시 뽑기 배너는 픽뚫 풀에 카드가 등록되면 열립니다.') + '</p></div>' +
+        '<div class="rule"><h3>90뽑 확정 <em>100%</em></h3><p>74뽑부터 1뽑당 6%씩 쌓여 <b>90뽑째에는 ASTRA가 무조건</b> 등장합니다(하드 천장). 픽뚫이 나면 다음 ASTRA는 100% 픽업(확천)이라 <b>최대 180뽑 안에 픽업 ASTRA</b>를 확보합니다. ASTRA를 얻으면 해당 배너의 스택은 0으로 초기화돼요.</p></div>' +
         '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · Special Equipment <em>★5 만 스페셜</em></h3><p>' +
-          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 장비 풀에서 나오고, <b>그 아래 등급(SSS+ · SSS · SS · S · A · C · D · E)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
-          '<b>SSS+ 는 게임에 있는 모든 SSS+ 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합)가 픽뚫 풀</b>로 들어가 있어 스페셜 뽑기에서도 나옵니다(기본 0.01%). ' +
+          '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 장비 풀에서 나오고, <b>그 아래 등급(ASTRA · CELESTIA · MYTH · UR · SSR · SR · HR · R · N)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
+          '<b>ASTRA 는 게임에 있는 모든 ASTRA 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합)가 픽뚫 풀</b>로 들어가 있어 스페셜 뽑기에서도 나옵니다(기본 0.01%). ' +
           '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>매 ★5마다 항상 50% 픽업 / 50% 픽뚫 (확천 없음)</b> · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·장비 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 장비 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 장비 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 장비</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 장비가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 장비 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
@@ -4095,10 +4142,10 @@
         '<b>소프트 천장</b> · ' + CFG.softPityStart + '뽑째부터 <b>1뽑마다 +6%</b> — 74뽑 6% · 80뽑 42% · 85뽑 72% · 89뽑 96% · <b>90뽑 100%</b>' +
         '<div class="soft-grid">' + soft + '</div>' +
       '</div>' +
-      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥 80~200·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 <b>첫 10연차 1회만 7장 초보 할인</b>(한 번 사용하면 영구 종료)되고 <b>첫 SSS+ 획득 전까지 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
+      '<p class="rate-note" style="margin-top:16px">이 페이지는 <b>실제 결제가 없는 시뮬레이션</b>입니다. 신규 가입 시 <b>' + ico('galaxy') + ' 상시 티켓 30장</b>(은하옥 0 · 픽업 티켓 0)으로 시작하며, [' + ico('ticket') + ' 은하옥→티켓 교환](160<i class="jade" aria-hidden="true"></i> = 1장, 픽업/상시 선택) · [' + ico('coupon') + ' 충전 코드 입력](Singmingee는 무료 충전도 가능) · [' + ico('sword') + ' 돈 벌기 (' + ico('sword') + ' 카드 배틀 — 쉬움 +12<i class="jade" aria-hidden="true"></i> · 보통 +110<i class="jade" aria-hidden="true"></i> · 어려움 +300<i class="jade" aria-hidden="true"></i> · ' + ico('map') + ' 모험 — ' + ico('book') + ' 스토리 최초 클리어 은하옥 80~200·물약 · ' + ico('tower') + ' 던전 하루 3회 · ' + ico('dragon') + ' 보스 레이드 7일 쿨타임))]으로 재화를 얻습니다. ' + ico('galaxy') + ' 상시 뽑기는 <b>첫 10연차 1회만 7장 초보 할인</b>(한 번 사용하면 영구 종료)되고 <b>첫 ASTRA 획득 전까지 50뽑 확정</b>, 이후 정상 요금(10장) · <b>74뽑부터 1뽑당 +6% · 최대 90뽑 확정</b>으로 바뀝니다. 현재 스택(몇 뽑째)은 <b>' + ico('chart') + ' 기록·통계</b>에서 확인할 수 있어요. 모든 기록은 내 계정으로 서버(Firebase)에 자동 저장됩니다.</p>';
   }
 
-  /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + SSS+ 획득 회차 ── */
+  /* ── 📊 뽑기 횟수(기록 모달 안) — 배너별 스택 + 회차별 기록 + ASTRA 획득 회차 ── */
   var pullLogTab = 'all';
   function bannerTag(b) {
     if (b === 'special') return ico('brightstar') + ' 스페셜';
@@ -4177,31 +4224,31 @@
         '<div class="plog-card">' +
           '<div class="plc-head"><b>' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 (천장 공유)</b><span class="plc-now">현재 <b>' + fmt(pityP) + '</b>뽑째</span></div>' +
           '<div class="plc-bar"><i style="width:' + Math.min(100, (pityP / hardP) * 100).toFixed(1) + '%"></i></div>' +
-          '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateP) + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
-            (state.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 SSS+ 100% 픽업)</b>' : '') + '</p>' +
+          '<p class="plc-note">누적 <b>' + fmt(cntP) + '뽑</b> · 다음 ASTRA 확률 <b>' + rateTxt(rateP) + '</b> · 최대 <b>' + hardP + '뽑</b> 확정' +
+            (state.guaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 ASTRA 100% 픽업)</b>' : '') + '</p>' +
         '</div>' +
         specStackCard('character') +
         specStackCard('partner') +
         '<div class="plog-card partner">' +
           '<div class="plc-head"><b>' + ico('warp') + ' 장비 뽑기 (메인 픽업과 별도)</b><span class="plc-now">현재 <b>' + fmt(pityParten) + '</b>뽑째</span></div>' +
           '<div class="plc-bar partner"><i style="width:' + Math.min(100, (pityParten / hardPart) * 100).toFixed(1) + '%"></i></div>' +
-          '<p class="plc-note">누적 <b>' + fmt(Number(state.supTotalPulls) || 0) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateParten) + '</b> · 최대 <b>' + hardPart + '뽑</b> 확정' +
-            (state.supGuaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 SSS+ 100% 장비)</b>' : '') +
-            ' · SSS+ 시에만 장비 · 픽업 75%</p>' +
+          '<p class="plc-note">누적 <b>' + fmt(Number(state.supTotalPulls) || 0) + '뽑</b> · 다음 ASTRA 확률 <b>' + rateTxt(rateParten) + '</b> · 최대 <b>' + hardPart + '뽑</b> 확정' +
+            (state.supGuaranteed ? ' · <b class="plc-guar">' + ico('sparkle') + ' 확천 상태 (다음 ASTRA 100% 장비)</b>' : '') +
+            ' · ASTRA 시에만 장비 · 픽업 75%</p>' +
         '</div>' +
         '<div class="plog-card">' +
           '<div class="plc-head"><b>' + ico('galaxy') + ' 상시 뽑기</b><span class="plc-now">현재 <b>' + fmt(pityS) + '</b>뽑째</span></div>' +
           '<div class="plc-bar std"><i style="width:' + Math.min(100, (pityS / hardS) * 100).toFixed(1) + '%"></i></div>' +
-          '<p class="plc-note">누적 <b>' + fmt(cntS) + '뽑</b> · 다음 SSS+ 확률 <b>' + rateTxt(rateS) + '</b> · 최대 <b>' + hardS + '뽑</b> 확정' +
+          '<p class="plc-note">누적 <b>' + fmt(cntS) + '뽑</b> · 다음 ASTRA 확률 <b>' + rateTxt(rateS) + '</b> · 최대 <b>' + hardS + '뽑</b> 확정' +
             (!state.stdGotFirstSssPlus ? ' · ' + ico('sprout') + ' 초보 50뽑' : '') + '</p>' +
         '</div>' +
       '</div>' +
       '<p class="rate-note">누적 총 <b>' + fmt(state.totalPulls || 0) + '뽑</b> — ' + ico('pickup') + ' 픽업 <b>' + fmt(cntP) + '뽑</b> · ' + ico('rerun') + ' 복각 <b>' + fmt(cntR) + '뽑</b> · ' + ico('galaxy') + ' 상시 <b>' + fmt(cntS) + '뽑</b>' + pbNote +
-        ' · SSS+ <b>' + (state.sssPlus || []).length + '회</b><br>지난 SSS+ 이후 몇 뽑을 쌓았는지는 위 카드에서, 회차별 결과는 아래 기록에서 확인하세요.</p>' +
+        ' · ASTRA <b>' + (state.sssPlus || []).length + '회</b><br>지난 ASTRA 이후 몇 뽑을 쌓았는지는 위 카드에서, 회차별 결과는 아래 기록에서 확인하세요.</p>' +
       '<div class="plog-tabs">' + tabs + '</div>' +
       '<p class="sub-h">' + ico('clock') + ' 회차별 기록 <span style="font-size:11px;color:#8b93b8">(최근 ' + shown.length + '뽑' + (hist.length > shown.length ? ' / 전체 ' + fmt(hist.length) + '뽑' : '') + ')</span></p>' +
       '<div class="plog-list">' + (rows || '<p class="empty">아직 뽑기 기록이 없어요. 1회 뽑기로 시작해 보세요.</p>') + '</div>' +
-      (sssRows ? '<p class="sub-h" style="margin-top:16px">' + ico('sparkle') + ' SSS+ 획득 내역</p><div class="plog-list">' + sssRows + '</div>' : '');
+      (sssRows ? '<p class="sub-h" style="margin-top:16px">' + ico('sparkle') + ' ASTRA 획득 내역</p><div class="plog-list">' + sssRows + '</div>' : '');
 
     Array.prototype.forEach.call(body.querySelectorAll('[data-pltab]'), function (b) {
       b.addEventListener('click', function () { pullLogTab = b.dataset.pltab; renderPullLog(body); });
@@ -4222,9 +4269,9 @@
     { id: 'pull160',  grp: '뽑기', ic: ico('book'), name: '160뽑 돌파',     desc: '누적 160뽑 진행 (천장 한 번분)', goal: 160, gems: 60, key: 'pulls' },
     { id: 'pull300',  grp: '뽑기', ic: ico('book'), name: '300뽑 돌파',     desc: '누적 300뽑 진행', goal: 300, gems: 70, key: 'pulls' },
     { id: 'pull500',  grp: '뽑기', ic: ico('book'), name: '500뽑 돌파',     desc: '누적 500뽑 진행', goal: 500, gems: 80, key: 'pulls' },
-    { id: 'sssp1',    grp: '뽑기', ic: ico('sparkle'), name: '첫 SSS+',        desc: 'SSS+ 카드 1장 획득', goal: 1, gems: 60, key: 'sssPlus' },
-    { id: 'sssp3',    grp: '뽑기', ic: ico('brightstar'), name: 'SSS+ 3장',       desc: 'SSS+ 카드를 누적 3장 획득', goal: 3, gems: 80, key: 'sssPlus' },
-    { id: 'bityk1',   grp: '뽑기', ic: ico('fire'), name: '비틱 달성',      desc: '비틱(15뽑 이내 SSS+ · 10연차 SSS+ 2장) 기록 세우기', goal: 1, gems: 80, stamina: 10, key: 'bityk' },
+    { id: 'sssp1',    grp: '뽑기', ic: ico('sparkle'), name: '첫 ASTRA',        desc: 'ASTRA 카드 1장 획득', goal: 1, gems: 60, key: 'sssPlus' },
+    { id: 'sssp3',    grp: '뽑기', ic: ico('brightstar'), name: 'ASTRA 3장',       desc: 'ASTRA 카드를 누적 3장 획득', goal: 3, gems: 80, key: 'sssPlus' },
+    { id: 'bityk1',   grp: '뽑기', ic: ico('fire'), name: '비틱 달성',      desc: '비틱(15뽑 이내 ASTRA · 10연차 ASTRA 2장) 기록 세우기', goal: 1, gems: 80, stamina: 10, key: 'bityk' },
 
     /* ── 수집 · 성장 (20) ─────────────────────────────────────── */
     { id: 'col10',    grp: '수집·성장', ic: ico('book'), name: '도감 10종',   desc: '서로 다른 카드 10종 모으기', goal: 10, gems: 20, key: 'collection' },
@@ -4234,10 +4281,10 @@
     { id: 'col50',    grp: '수집·성장', ic: ico('book'), name: '도감 50종',   desc: '서로 다른 카드 50종 모으기', goal: 50, gems: 50, key: 'collection' },
     { id: 'col70',    grp: '수집·성장', ic: ico('book'), name: '도감 70종',   desc: '서로 다른 카드 70종 모으기', goal: 70, gems: 60, key: 'collection' },
     { id: 'col90',    grp: '수집·성장', ic: ico('crown'), name: '도감 90종',   desc: '서로 다른 카드 90종 모으기', goal: 90, gems: 80, key: 'collection' },
-    { id: 'gSSS3',    grp: '수집·성장', ic: ico('heart'), name: 'SSS 3종',     desc: 'SSS 등급 카드 3종 보유', goal: 3, gems: 60, key: 'sssOwned' },
-    { id: 'gSSSP1',   grp: '수집·성장', ic: ico('heart'), name: 'SSS+ 1종',    desc: 'SSS+ 등급 카드 1종 보유', goal: 1, gems: 40, key: 'ssspOwned' },
-    { id: 'gSSSP3',   grp: '수집·성장', ic: ico('heart'), name: 'SSS+ 3종',    desc: 'SSS+ 등급 카드 3종 보유', goal: 3, gems: 60, key: 'ssspOwned' },
-    { id: 'gSSSP5',   grp: '수집·성장', ic: ico('heart'), name: 'SSS+ 5종',    desc: 'SSS+ 등급 카드 5종 보유', goal: 5, gems: 80, key: 'ssspOwned' },
+    { id: 'gSSS3',    grp: '수집·성장', ic: ico('heart'), name: 'CELESTIA 3종',     desc: 'CELESTIA 등급 카드 3종 보유', goal: 3, gems: 60, key: 'sssOwned' },
+    { id: 'gSSSP1',   grp: '수집·성장', ic: ico('heart'), name: 'ASTRA 1종',    desc: 'ASTRA 등급 카드 1종 보유', goal: 1, gems: 40, key: 'ssspOwned' },
+    { id: 'gSSSP3',   grp: '수집·성장', ic: ico('heart'), name: 'ASTRA 3종',    desc: 'ASTRA 등급 카드 3종 보유', goal: 3, gems: 60, key: 'ssspOwned' },
+    { id: 'gSSSP5',   grp: '수집·성장', ic: ico('heart'), name: 'ASTRA 5종',    desc: 'ASTRA 등급 카드 5종 보유', goal: 5, gems: 80, key: 'ssspOwned' },
     { id: 'enh1',     grp: '수집·성장', ic: ico('bolt'), name: '첫 카드 강화', desc: '카드 강화 +1 달성', goal: 1, gems: 20, key: 'enhMax' },
     { id: 'enh3',     grp: '수집·성장', ic: ico('bolt'), name: '강화 +3',      desc: '카드 1장을 +3강으로', goal: 3, gems: 30, key: 'enhMax' },
     { id: 'enh5',     grp: '수집·성장', ic: ico('wrench'), name: '강화 +5',      desc: '카드 1장을 +5강으로', goal: 5, gems: 40, key: 'enhMax' },
@@ -4476,7 +4523,7 @@
   /* 도감 */
   /** 📚 도감 · 확률표 · 기록 — 전체화면으로 엽니다 (iPad 가로에서 카드 이름이 잘리지 않게) */
   function openCollection() { openModal('collection', ico('book') + ' 도감 · 보유 현황', renderCollection, { full: true }); }
-  var colFilter = 'all';      // 등급 필터 ('all' | E..SSS+)
+  var colFilter = 'all';      // 등급 필터 ('all' | E..ASTRA)
   var colKind = 'all';        // 분류 탭 ('all' 전체 | 'char' 캐릭터 | 'partner' 장비 | 'enh' 강화가능)
   var colSort = 'grade';      // 정렬 ('grade' | 'lv' | 'enh' | 'count' | 'name')
 
@@ -4519,7 +4566,7 @@
       '<div class="card-art"></div>' +
       '<div class="card-veil"></div>' +
       (meta.holo && cnt ? '<div class="card-holo"></div>' : '') +
-      '<span class="card-grade">' + esc(c.grade) + '</span>' +
+      '<span class="card-grade">' + esc(gl(c.grade)) + '</span>' +
       (cnt > 1 ? '<span class="col-count" title="보유 수량">×' + fmt(cnt) + '</span>' : '') +
       (cnt
         ? '<div class="col-status">' +
@@ -4540,7 +4587,7 @@
       '<div class="col-skill' + (cnt ? '' : ' is-locked') + '">' +
         (skC ? (cnt ? '<b title="' + esc(skC.detail || '') + '">' + skC.icon + ' ' + esc(skC.name) + '</b>' : '<b>' + ico('swirl') + ' ???</b>') : '') +
       '</div>' +
-      (sup ? '<div class="col-tags"><span class="col-supchip" title="' + esc(sup.name) + ' (' + esc(sup.grade) + ') 장착 중">' + ico('warp') + ' <b>' + esc(sup.name) + '</b></span></div>' : '') +
+      (sup ? '<div class="col-tags"><span class="col-supchip" title="' + esc(sup.name) + ' (' + esc(gl(sup.grade)) + ') 장착 중">' + ico('warp') + ' <b>' + esc(sup.name) + '</b></span></div>' : '') +
       (exS.on ? '<div class="col-tags"><span class="col-exchip is-on" title="' + esc(exS.on.name) + ' 장착 중">✨ 전용 장비 보유 중</span></div>' : (exS.ready ? '<div class="col-tags"><span class="col-exchip is-ready" title="' + esc(exS.ready.name) + ' — 눌러서 카드 육성에서 바로 장착">✨ 전용 장비 장착 가능</span></div>' : '')) +
       '<button class="rep-btn' + (isRep ? ' is-on' : '') + '" type="button">' +
         (!cnt ? '미보유' : (isRep ? '★ 대표 아이템' + (state.representative === c.id ? '' : ' (자동)') : '☆ 대표로 지정')) +
@@ -4564,7 +4611,7 @@
         return '<button class="col-sup-tile ' + gradeClass(sup.grade) + '" type="button" data-col-sup="' + esc(sid) + '" style="--g:' + META[sup.grade].color + '">' +
           supArtHtml(sup, 'sup-art col-sup-art') +
           '<span class="col-sup-main">' +
-            '<span class="col-sup-name"><i class="enh-g">' + esc(sup.grade) + '</i><b>' + esc(sup.name) + '</b>' + (n > 1 ? '<i class="enh-x">×' + fmt(n) + '</i>' : '') + '</span>' +
+            '<span class="col-sup-name"><i class="enh-g">' + esc(gl(sup.grade)) + '</i><b>' + esc(sup.name) + '</b>' + (n > 1 ? '<i class="enh-x">×' + fmt(n) + '</i>' : '') + '</span>' +
             '<span class="col-sup-target">' + esc(supTargetLabel(sup)) + '</span>' +
             '<span class="col-sup-eq">' + ico('target') + (eq ? ' 장착 중 <b>' + fmt(eq) + '</b> / ' + fmt(n) : ' 아직 장착 없음') + '</span>' +
             supBonusChips(sup.bonus, 'sm') +
@@ -4574,7 +4621,7 @@
   }
 
   /* ── 🎴 보유 카드 · 육성 ────────────────────────────────────────────────────
-   *  보유 카드만 티어(★5 → SSS+ → … → E) 순으로 섹션을 나눠 보여 주고,
+   *  보유 카드만 티어(★5 → ASTRA → … → E) 순으로 섹션을 나눠 보여 주고,
    *  카드를 누르면 바로 강화 · 레벨업 · 장비 · 분해 육성 창이 열립니다. */
   var ROSTER_TIERS = ['★5', '★4', '★3', '★2', '★1', 'SSS+', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E'];
   function rosterOwned() {
@@ -4614,7 +4661,7 @@
         '<p class="rost-hint">' + ico('tap') + ' 카드를 누르면 <b>강화 · 레벨업 · 장비 · 분해</b> 육성 장이 열립니다.</p>' +
         (groups.length ? '<div class="rost-jump" role="tablist" aria-label="티어 빠른 이동">' + groups.map(function (grp) {
           var meta0 = META[grp.g] || META['E'];
-          return '<button class="rost-jump-chip ' + gradeClass(grp.g) + '" type="button" data-jump="' + esc(grp.g) + '" style="--g:' + meta0.color + '"><b>' + esc(grp.g) + '</b><i>' + fmt(grp.list.length) + '</i></button>';
+          return '<button class="rost-jump-chip ' + gradeClass(grp.g) + '" type="button" data-jump="' + esc(grp.g) + '" style="--g:' + meta0.color + '"><b>' + esc(gl(grp.g)) + '</b><i>' + fmt(grp.list.length) + '</i></button>';
         }).join('') + '</div>' : '') +
       '</div>' +
       '<div class="rost-scroll">' +
@@ -4622,7 +4669,7 @@
         ? groups.map(function (grp) {
             var meta = META[grp.g] || META['E'];
             return '<section class="rost-tier" data-tier="' + esc(grp.g) + '" style="--g:' + meta.color + '">' +
-              '<h3 class="rost-tier-head ' + gradeClass(grp.g) + '"><b>' + esc(grp.g) + '</b><span>' + fmt(grp.list.length) + '종</span></h3>' +
+              '<h3 class="rost-tier-head ' + gradeClass(grp.g) + '"><b>' + esc(gl(grp.g)) + '</b><span>' + fmt(grp.list.length) + '종</span></h3>' +
               '<div class="rost-grid">' + grp.list.map(function (c) {
                 var lv = cardLv(c.id), en = enhLevel(c.id);
                 var sup = (window.GachaEngine && E.equippedSupporter) ? E.equippedSupporter(state, c.id) : null;
@@ -4631,7 +4678,7 @@
                 var exS = supExclusiveStateForCard(c.id);
                 return '<button class="rost-tile' + (exS.ready ? ' has-ex-ready' : '') + '" type="button" data-rost="' + esc(c.id) + '" style="--g:' + meta.color + '" title="' + esc(c.name + btTip) + '">' +
                   '<span class="rost-art" data-rost-art="' + esc(c.id) + '"></span>' +
-                  '<span class="rost-grade">' + esc(c.grade) + '</span>' +
+                  '<span class="rost-grade ' + gradeClass(c.grade) + '">' + esc(gl(c.grade)) + '</span>' +
                   (ownedCount(c.id) > 1 ? '<span class="rost-cnt">×' + fmt(ownedCount(c.id)) + '</span>' : '') +
                   '<b class="rost-name">' + esc(c.name) + '</b>' +
                   '<span class="rost-meta">' +
@@ -4711,7 +4758,7 @@
       var pg = s.perGrade[g];
       if (!pg || !pg.total) return;
       chips += '<button class="chip ' + gradeClass(g) + ' ' + (colFilter === g ? 'is-on' : '') + '" type="button" data-f="' + g + '" style="--g:' + META[g].color + '">' +
-        '<span style="color:' + META[g].color + ';font-family:var(--font-disp);font-weight:900">' + g + '</span> <span class="cnt">' + pg.owned + '/' + pg.total + '</span></button>';
+        '<span style="color:' + META[g].color + ';font-family:var(--font-disp);font-weight:900">' + gl(g) + '</span> <span class="cnt">' + pg.owned + '/' + pg.total + '</span></button>';
     });
 
     var sortOpts = [['grade', '등급순'], ['lv', '레벨 높은순'], ['enh', '강화 높은순'], ['count', '보유 많은순'], ['name', '이름순']].map(function (o) {
@@ -4747,7 +4794,7 @@
       } else if (colKind === 'partner') {
         content.insertAdjacentHTML('beforeend',
           '<div class="enh-empty"><b>' + ico('warp') + ' 보유한 장비가 없어요</b>' +
-          '<p>장비는 <b>' + ico('warp') + ' 장비 뽑기</b>에서 SSS+ 등장 시 나와요. 모은 장비는 여기서 한눈에 보고 카드에 장착할 수 있어요.</p>' +
+          '<p>장비는 <b>' + ico('warp') + ' 장비 뽑기</b>에서 ASTRA 등장 시 나와요. 모은 장비는 여기서 한눈에 보고 카드에 장착할 수 있어요.</p>' +
           (colFilter !== 'all' ? '<button class="ghost-btn" type="button" data-f="all">전체 등급 보기</button>' : '') + '</div>');
       }
     }
@@ -4776,7 +4823,7 @@
             var gt = document.createElement('div');
             gt.className = 'col-group-title ' + gradeClass(c.grade);
             gt.style.setProperty('--g', META[c.grade].color);
-            gt.innerHTML = esc(c.grade) + ' · ' + ownInG + '/' + allInG.length;
+            gt.innerHTML = esc(gl(c.grade)) + ' · ' + ownInG + '/' + allInG.length;
             grid.appendChild(gt);
           }
           grid.appendChild(colTileEl(c, repId));
@@ -4829,7 +4876,7 @@
           ensureAchState();
           state.achievementStats.representativeSet = 1;
           toast('★ ' + E.BY_ID[id].name + ' — 대표 아이템으로 설정했어요!', 'gold');
-          logActivity('rep', '★ 대표 아이템을 ' + E.BY_ID[id].grade + ' ' + E.BY_ID[id].name + '으로 변경', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
+          logActivity('rep', '★ 대표 아이템을 ' + gl(E.BY_ID[id].grade) + ' ' + E.BY_ID[id].name + '으로 변경', { card: E.BY_ID[id].name, grade: E.BY_ID[id].grade });
         }
         saveState();
         refreshModal();
@@ -4875,9 +4922,9 @@
     return { lv: lv, need: need, have: Math.min(have, need || have), pct: need ? Math.min(100, Math.round(have / need * 100)) : 100, max: lv >= CARD_LV_MAX };
   }
 
-  /* ── SSS+ 성능 차등 ─────────────────────────────────────────────────
-   *  한정 픽업 SSS+ & 상시 SSS+ (bannerRole 'standard' — 북부대공의 반려늑대) = 100% 동급 최강
-   *  픽뚫 SSS+ (그 외 offBanner — 공주 · sssp_off_01~06) = 88% — 한정/상시보다는 약하지만
+  /* ── ASTRA 성능 차등 ─────────────────────────────────────────────────
+   *  한정 픽업 ASTRA & 상시 ASTRA (bannerRole 'standard' — 북부대공의 반려늑대) = 100% 동급 최강
+   *  픽뚫 ASTRA (그 외 offBanner — 공주 · sssp_off_01~06) = 88% — 한정/상시보다는 약하지만
    *  SSS · SS · S 보다 HP·공격·방어·스킬 위력이 모두 확실히 높습니다 (v3.29 밸런스 상향) */
   function ssspRoleOf(card) {
     if (!card || card.grade !== 'SSS+') return 'pickup';
@@ -4885,15 +4932,15 @@
     return (card.bannerRole === 'standard') ? 'standard' : 'pikddul';
   }
   function ssspStatMul(card) {
-    /* 픽뚫 SSS+ 는 픽업·상시 SSS+ 의 75% — 픽업을 뽑는 의미가 남도록 확실한 격차 */
+    /* 픽뚫 ASTRA 는 픽업·상시 ASTRA 의 75% — 픽업을 뽑는 의미가 남도록 확실한 격차 */
     return ssspRoleOf(card) === 'pikddul' ? 0.75 : 1;
   }
   function roleBadgeHtml(card, extraCls) {
     var r = ssspRoleOf(card);
     if (r === 'pickup') return '';
     var cls = 'role-badge ' + r + (extraCls ? ' ' + extraCls : '');
-    if (r === 'standard') return '<span class="' + cls + '" title="상시 SSS+ — 한정 픽업 SSS+ 와 동급(100%)">상시</span>';
-    return '<span class="' + cls + '" title="픽뚫 SSS+ — 한정·상시 SSS+의 75% · 돌파 효율도 72% (픽업 SSS+를 넘지 못합니다)">픽뚫 · 스탯 -25%</span>';
+    if (r === 'standard') return '<span class="' + cls + '" title="상시 ASTRA — 한정 픽업 ASTRA 와 동급(100%)">상시</span>';
+    return '<span class="' + cls + '" title="픽뚫 ASTRA — 한정·상시 ASTRA의 75% · 돌파 효율도 72% (픽업 ASTRA를 넘지 못합니다)">픽뚫 · 스탯 -25%</span>';
   }
   /** 🛡️ 포지션 배지 (딜러 · 섭딜 · 서포터 · 힐러) — js/party.js 가 자동 배정/관리자 지정값 계산 */
   function posBadgeHtml(card, extraCls) {
@@ -4901,9 +4948,9 @@
     return GachaParty.badge(card, extraCls);
   }
   /* ══════════════════════════════════════════════════════════════════════
-   *  ⭐ 한정/복각 SSS+ 특급 스킬 · ✨ 중첩(강화) 해금 능력 (v3.29)
+   *  ⭐ 한정/복각 ASTRA 특급 스킬 · ✨ 중첩(강화) 해금 능력 (v3.29)
    * ------------------------------------------------------------------
-   *  · 상시(픽뚫)가 아닌 SSS+ = 현재 픽업(한정) 또는 복각 지정 카드
+   *  · 상시(픽뚫)가 아닌 ASTRA = 현재 픽업(한정) 또는 복각 지정 카드
    *  · 특급 효과: 적 다음 공격 1회 완전 무시 / 방어 관통 / 확정 치명타 / 피해 반사
    *  · 중첩 +1 · +2 · +4 · +6 에서 성혼 능력이 해금되어 실제 배틀에 적용됩니다
    * ================================================================== */
@@ -4917,14 +4964,14 @@
     desc: '고유 스킬 사용 시 적의 다음 공격을 1회 완전 무시하고, 스킬 피해가 방어력을 25% 관통',
     perk: { ignoreNext: 1, pierce: 0.25 }
   };
-  /** 상시(픽뚫)가 아닌 SSS+ 인가 — 현재 픽업(한정) 또는 복각 지정 카드 */
+  /** 상시(픽뚫)가 아닌 ASTRA 인가 — 현재 픽업(한정) 또는 복각 지정 카드 */
   function isLimitSssp(card) {
     if (!card || card.grade !== 'SSS+') return false;
     if (typeof ssspRoleOf === 'function' && ssspRoleOf(card) === 'pickup') return true;
     var rr = (E.rerunCard && E.rerunCard()) || null;
     return !!(rr && rr.id === card.id);
   }
-  /** 카드의 특급 효과 (한정/복각 SSS+ 전용) */
+  /** 카드의 특급 효과 (한정/복각 ASTRA 전용) */
   function limitPerkOf(card) {
     if (!isLimitSssp(card)) return null;
     var base = LIMIT_SSSP_PERKS[card.id] || LIMIT_SSSP_DEFAULT;
@@ -4948,9 +4995,9 @@
     var perk = limitPerkOf(card);
     var list = dupeUnlockedList(lv);
     var head = perk
-      ? '<div class="cd-limit"><b>' + ico('pickup') + ' 한정 SSS+ 특급</b> <i>' + perk.icon + ' ' + esc(perk.name) + '</i>' +
+      ? '<div class="cd-limit"><b>' + ico('pickup') + ' 한정 ASTRA 특급</b> <i>' + perk.icon + ' ' + esc(perk.name) + '</i>' +
           '<p>' + esc(perk.desc) + '</p></div>'
-      : '<div class="cd-limit is-std"><b>' + ico('pickup') + ' SSS+ 특급</b><p>상시(픽뚫) SSS+ 는 특급 효과 대신 강력한 기본 능력과 아래 중첩 능력만 적용됩니다.</p></div>';
+      : '<div class="cd-limit is-std"><b>' + ico('pickup') + ' ASTRA 특급</b><p>상시(픽뚫) ASTRA 는 특급 효과 대신 강력한 기본 능력과 아래 중첩 능력만 적용됩니다.</p></div>';
     var rows = list.map(function (u) {
       return '<li class="' + (u.on ? 'is-on' : 'is-off') + '">' +
         '<span class="du-ic">' + (u.on ? ico('sparkle') : ico('lock')) + '</span>' +
@@ -5061,7 +5108,7 @@
     state.updatedAt = Date.now();
     if (window.Sound) window.Sound.ui('on');
     saveState({ immediate: true });
-    logActivity('enhance', '⚡ ' + card.grade + ' ' + card.name + ' +' + (lv + 1) + ' 강화 (중복 1장 소모 · 보유 ×' + state.owned[id] + ')',
+    logActivity('enhance', '⚡ ' + gl(card.grade) + ' ' + card.name + ' +' + (lv + 1) + ' 강화 (중복 1장 소모 · 보유 ×' + state.owned[id] + ')',
       { card: card.name, grade: card.grade, level: lv + 1, owned: state.owned[id] });
     renderStatus();
     var st = Battle.stats(card.grade, state.owned[id], 1, lv + 1, card);
@@ -5145,7 +5192,7 @@
     var got = dismantleCards(id, 1);
     if (window.Sound) window.Sound.ui('off');
     saveState({ immediate: true });
-    logActivity('dismantle', '♻️ ' + card.grade + ' ' + card.name + ' 1장 분해 · 은하옥 +' + fmt(got) + ' (보유 ×' + ownedCount(id) + ')',
+    logActivity('dismantle', '♻️ ' + gl(card.grade) + ' ' + card.name + ' 1장 분해 · 은하옥 +' + fmt(got) + ' (보유 ×' + ownedCount(id) + ')',
       { card: card.name, grade: card.grade, count: 1, gems: got, owned: ownedCount(id) });
     renderStatus();
     toast('♻️ ' + card.name + ' 1장 분해 · 은하옥 +' + fmt(got), 'gold');
@@ -5202,7 +5249,7 @@
     var src = srcs && srcs[0];
     return '<span class="enh-art' + (src ? ' has-img' : '') + '"' +
       (src ? ' style="background-image:url(&quot;' + String(src).replace(/"/g, '%22') + '&quot;)"' : '') +
-      ' aria-hidden="true"><b>' + esc(card.grade) + '</b></span>';
+      ' aria-hidden="true"><b>' + esc(gl(card.grade)) + '</b></span>';
   }
   function enhRowHtml(card) {
     var own = ownedCount(card.id), lv = enhLevel(card.id);
@@ -5212,7 +5259,7 @@
     return '<div class="enh-row ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '" data-row="' + esc(card.id) + '">' +
       thumbHtml(card) +
       '<div class="enh-main">' +
-        '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+        '<div class="enh-name"><span class="enh-g">' + esc(gl(card.grade)) + '</span><b>' + esc(card.name) + '</b>' +
           '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv2">' + ico('growth') + ' Lv.' + cardLv(card.id) + '</span><span class="enh-lv">' + ico('bolt') + '+' + lv + '</span>' + posBadgeHtml(card, 'sm') + elemBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats">' +
           '<span>' + ico('heart') + ' ' + fmt(a.hp) + ' → <b>' + fmt(b.hp) + '</b>' + (b.hp > a.hp ? ' <em>+' + fmt(b.hp - a.hp) + '</em>' : '') + '</span>' +
@@ -5244,7 +5291,7 @@
     return '<div class="enh-row is-max ' + gradeClass(card.grade) + '" style="--g:' + META[card.grade].color + '">' +
       thumbHtml(card) +
       '<div class="enh-main">' +
-        '<div class="enh-name"><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+        '<div class="enh-name"><span class="enh-g">' + esc(gl(card.grade)) + '</span><b>' + esc(card.name) + '</b>' +
           '<i class="enh-x">×' + fmt(own) + '</i><span class="enh-lv max">' + ico('sparkle') + ' MAX +' + ENH_MAX + '</span>' + posBadgeHtml(card, 'sm') + roleBadgeHtml(card, 'sm') + '</div>' +
         '<div class="enh-stats"><span>' + ico('heart') + ' ' + fmt(st.hp) + '</span><span>' + ico('sword') + ' ' + fmt(st.atk) + '</span><span>' + ico('shield') + ' ' + fmt(st.def) + '</span></div>' +
         (sk ? '<div class="enh-skill"><span class="es-nm">' + sk.icon + ' ' + esc(sk.name) + '</span>' +
@@ -5261,7 +5308,7 @@
     var supN = supOwnedIds().length;
     var head = '<div class="esp-head">' +
         '<b>' + ico('warp') + ' 전용 장비 장착</b>' +
-        '<span>보유 카드마다 1칸 · <b>S · SS · SSS · SSS+</b> 카드에만 장착할 수 있어요 · 보유 장비 <b>' + fmt(supN) + '종</b></span>' +
+        '<span>보유 카드마다 1칸 · <b>UR · MYTH · CELESTIA · ASTRA</b> 카드에만 장착할 수 있어요 · 보유 장비 <b>' + fmt(supN) + '종</b></span>' +
         '<button class="ghost-btn sm" id="espBoxBtn" type="button">' + ico('warp') + ' 내 장비</button>' +
       '</div>';
     if (!owned.length) {
@@ -5273,7 +5320,7 @@
         var can = E.canEquipSupporterOn ? E.canEquipSupporterOn(c) : true;
         return '<div class="esp-row' + (can ? '' : ' is-locked') + ' ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '" data-esp-card="' + esc(c.id) + '">' +
           '<span class="esp-card">' + thumbHtml(c) +
-            '<span class="esp-cmain"><span class="esp-cname"><span class="enh-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b></span>' +
+            '<span class="esp-cmain"><span class="esp-cname"><span class="enh-g">' + esc(gl(c.grade)) + '</span><b>' + esc(c.name) + '</b></span>' +
               '<span class="esp-cmeta">Lv.' + cardLv(c.id) + (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + ' · ×' + fmt(ownedCount(c.id)) + '</span>' +
             '</span>' +
           '</span>' +
@@ -5350,7 +5397,7 @@
               return '<div class="enh-row dis-row ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '">' +
                 thumbHtml(c) +
                 '<div class="enh-main">' +
-                  '<div class="enh-name"><span class="enh-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b>' +
+                  '<div class="enh-name"><span class="enh-g">' + esc(gl(c.grade)) + '</span><b>' + esc(c.name) + '</b>' +
                     '<i class="enh-x">×' + fmt(n) + '</i>' + (lv ? '<span class="enh-lv">' + ico('bolt') + '+' + lv + '</span>' : '') + '</div>' +
                   '<div class="enh-stats"><span>1장당 <b><i class="jade" aria-hidden="true"></i> ' + fmt(g) + '</b></span>' +
                     (n > 1 ? '<span>중복 ' + fmt(n - 1) + '장 → <b><i class="jade" aria-hidden="true"></i> ' + fmt((n - 1) * g) + '</b></span>' : '<span class="only-one">1장뿐 · 분해 시 도감에서 사라져요</span>') +
@@ -5425,7 +5472,7 @@
     var got = dismantleCards(id, n);
     if (window.Sound) window.Sound.ui('off');
     saveState({ immediate: true });
-    logActivity('dismantle', '♻️ ' + card.grade + ' ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got),
+    logActivity('dismantle', '♻️ ' + gl(card.grade) + ' ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got),
       { card: card.name, grade: card.grade, count: n, gems: got, owned: ownedCount(id) });
     renderStatus();
     toast('♻️ ' + card.name + ' 중복 ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got), 'gold');
@@ -5496,7 +5543,7 @@
       }
     }
     if (r.ups > 0) {
-      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + r.lv + ' 달성 (물약 사용 · 경험치 +' + fmt(def.exp) + ')',
+      logActivity('levelup', '📈 ' + gl(card.grade) + ' ' + card.name + ' Lv.' + r.lv + ' 달성 (물약 사용 · 경험치 +' + fmt(def.exp) + ')',
         { card: card.name, grade: card.grade, cardLv: r.lv, item: def.name, exp: def.exp });
       bpBump('grow', 1);   // 🎖️ 배틀패스 일일 미션 — 카드 강화·레벨업 1회
       bpBump('wgrow', 1);  // 🎖️ 배틀패스 주간 미션
@@ -5518,7 +5565,7 @@
     toast('🧪 ' + fmt(n) + '개 사용 → ' + (card ? card.name : '') + ' Lv.' + cardLv(cardId) +
       (st ? ' · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def) : ''), 'gold');
     if (card) {
-      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(n) + '개 사용)',
+      logActivity('levelup', '📈 ' + gl(card.grade) + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(n) + '개 사용)',
         { card: card.name, grade: card.grade, cardLv: cardLv(cardId), count: n });
     }
     refreshModal();
@@ -5552,7 +5599,7 @@
     toast('🧪 ' + card.name + ' Lv.' + cardLv(cardId) + (gained > 0 ? ' (+' + gained + '레벨)' : '') +
       ' · 물약 ' + fmt(used) + '개 사용 · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def), gained > 0 ? 'gold' : '');
     if (gained > 0) {
-      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(used) + '개 사용)',
+      logActivity('levelup', '📈 ' + gl(card.grade) + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(used) + '개 사용)',
         { card: card.name, grade: card.grade, cardLv: cardLv(cardId), count: used });
     }
     if (currentModal && currentModal.id === 'carddetail') cd2Refresh();
@@ -5583,7 +5630,7 @@
     toast('🧪 물약 ' + fmt(used) + '개 사용 → ' + card.name + ' Lv.' + cardLv(cardId) + (gained > 0 ? ' (+' + gained + '레벨)' : '') +
       ' · ❤️ ' + fmt(st.hp) + ' · ⚔️ ' + fmt(st.atk) + ' · 🛡️ ' + fmt(st.def), 'gold');
     if (gained > 0) {
-      logActivity('levelup', '📈 ' + card.grade + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(used) + '개 사용)',
+      logActivity('levelup', '📈 ' + gl(card.grade) + ' ' + card.name + ' Lv.' + cardLv(cardId) + ' 달성 (물약 ' + fmt(used) + '개 사용)',
         { card: card.name, grade: card.grade, cardLv: cardLv(cardId), count: used });
     }
     if (currentModal && currentModal.id === 'carddetail') cd2Refresh();
@@ -5604,7 +5651,7 @@
     var got = dismantleCards(id, n);
     if (window.Sound) window.Sound.ui('off');
     saveState({ immediate: true });
-    logActivity('dismantle', '♻️ ' + card.grade + ' ' + card.name + ' ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got) + ' (보유 ×' + ownedCount(id) + ')',
+    logActivity('dismantle', '♻️ ' + gl(card.grade) + ' ' + card.name + ' ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got) + ' (보유 ×' + ownedCount(id) + ')',
       { card: card.name, grade: card.grade, count: n, gems: got, owned: ownedCount(id) });
     renderStatus();
     toast('♻️ ' + card.name + ' ' + fmt(n) + '장 분해 · 은하옥 +' + fmt(got), 'gold');
@@ -5708,7 +5755,7 @@
       if (!card) { body.innerHTML = '<p class="empty-note">카드를 찾을 수 없어요.</p>'; return; }
       body.innerHTML = '<div class="lv-modal">' +
         '<div class="lvm-head ' + gradeClass(card.grade) + '">' + thumbHtml(card) +
-          '<div><span class="enh-g">' + esc(card.grade) + '</span><b>' + esc(card.name) + '</b>' +
+          '<div><span class="enh-g">' + esc(gl(card.grade)) + '</span><b>' + esc(card.name) + '</b>' +
           '<i class="lvm-sub">' + esc(card.title || '') + '</i></div>' +
           '<button class="ghost-btn sm" type="button" id="lvmDetail">카드 상세 →</button></div>' +
         levelPanelHtml(card) + '</div>';
@@ -5998,7 +6045,7 @@
         '<div class="cd2-lockbox">' +
           '<span class="cd2-lock-ic">' + ico('lock') + '</span>' +
           '<b>이 카드에는 장비를 장착할 수 없어요</b>' +
-          '<p>장비는 <b>S · SS · SSS · SSS+</b> 등급 카드에만 장착돼요. 이 카드는 <b>' + esc(card.grade) + '</b>등급이에요.</p>' +
+          '<p>장비는 <b>UR · MYTH · CELESTIA · ASTRA</b> 등급 카드에만 장착돼요. 이 카드는 <b>' + esc(gl(card.grade)) + '</b>등급이에요.</p>' +
         '</div>' +
         '<p class="cd2-note">' + ico('bulb') + ' 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업 · ' + ico('recycle') + ' 분해를 쓸 수 있어요.</p>' +
       '</div>';
@@ -6009,7 +6056,7 @@
       ? '<div class="cd2-pt-now is-on ' + gradeClass(cur.grade) + '" style="--g:' + META[cur.grade].color + '">' +
           supArtHtml(cur, 'sup-art cd2-pt-art') +
           '<div class="cd2-pt-info">' +
-            '<span class="cd2-pt-kicker">' + ico('warp') + ' 장착 중 · ' + esc(cur.grade) + '</span>' +
+            '<span class="cd2-pt-kicker">' + ico('warp') + ' 장착 중 · ' + esc(gl(cur.grade)) + '</span>' +
             '<b class="cd2-pt-name">' + esc(cur.name) + '</b>' +
             '<span class="cd2-pt-sub">' + esc(cur.sub || supTargetLabel(cur)) + '</span>' +
             supBonusChips(curB) +
@@ -6048,7 +6095,7 @@
           return '<button class="cd2-pt-item' + (isOn ? ' is-on' : '') + (full ? ' is-full' : '') + (can ? '' : ' is-locked') + (isExcl ? ' is-excl' : '') + ' ' + gradeClass(sp.grade) + '" type="button" data-cd2-sup="' + esc(sid) + '"' + (can ? (full ? ' disabled' : '') : ' disabled aria-disabled="true"') + ' style="--g:' + META[sp.grade].color + '">' +
               supArtHtml(sp, 'sup-art cd2-pt-art sm') +
               '<span class="cd2-pt-info">' +
-                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(sp.grade) + '</i><b>' + esc(sp.name) + '</b>' + (isExcl ? '<em class="ex-mini is-ready">✨ 전용 장비</em>' : '') + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em>') + '</span>' +
+                '<span class="cd2-pt-name-row"><i class="enh-g">' + esc(gl(sp.grade)) + '</i><b>' + esc(sp.name) + '</b>' + (isExcl ? '<em class="ex-mini is-ready">✨ 전용 장비</em>' : '') + (isOn ? '<em class="cd2-pt-on">✓ 장착 중</em>' : '') + (can ? '' : '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(req) + '</em>') + '</span>' +
                 '<span class="cd2-pt-sub">' + esc(sp.sub || supTargetLabel(sp)) + '</span>' +
                 supBonusChips(sb, 'sm') +
                 (sp.effect ? '<span class="cd2-pt-effect">' + ico('warp') + ' ' + esc(sp.effect) + '</span>' : '') +
@@ -6076,7 +6123,7 @@
       var req = (E.supporterRequireLabel ? E.supporterRequireLabel(sp) : '');
       var meta = META[sp.grade] || META['SSS+'];
       return '<li class="cd2-pt-all-item' + (can ? '' : ' is-locked') + (own ? ' is-own' : ' is-missing') + '" style="--g:' + meta.color + '">' +
-        '<span class="pa-g">' + esc(sp.grade) + '</span>' +
+        '<span class="pa-g">' + esc(gl(sp.grade)) + '</span>' +
         '<span class="pa-main"><b>' + esc(sp.name) + '</b>' +
           '<i>' + esc(sp.effect || sp.sub || '') + '</i>' +
           '<em>' + esc(E.supporterRequireLabel ? (can ? '이 카드에 장착 가능' : req + ' 전용') : '') + '</em>' +
@@ -6178,10 +6225,10 @@
     var supMini = supOK
       ? '<button class="cd2-supmini' + (curSup ? ' is-on' : '') + (exSt.list.length ? ' has-ex' : '') + '" type="button" data-cdtab="partner" title="전용 장비 탭으로">' +
           '<span class="cd2-sm-ic">' + ico('warp') + '</span>' +
-          '<span class="cd2-sm-tx"><i>장착 장비' + (exSt.ready ? '<em class="ex-mini is-ready">✨ 전용 장비 장착 가능</em>' : (exSt.on ? '<em class="ex-mini is-on">✨ 전용 장비 보유 중</em>' : '')) + '</i><b>' + (curSup ? esc(curSup.name) + ' <em>' + esc(curSup.grade) + '</em>' : '없음 — 눌러서 장착') + '</b></span>' +
+          '<span class="cd2-sm-tx"><i>장착 장비' + (exSt.ready ? '<em class="ex-mini is-ready">✨ 전용 장비 장착 가능</em>' : (exSt.on ? '<em class="ex-mini is-on">✨ 전용 장비 보유 중</em>' : '')) + '</i><b>' + (curSup ? esc(curSup.name) + ' <em>' + esc(gl(curSup.grade)) + '</em>' : '없음 — 눌러서 장착') + '</b></span>' +
           '<i class="cd2-sm-go">' + (curSup ? '교체' : '장착') + '</i>' +
         '</button>'
-      : '<div class="cd2-supmini is-locked"><span class="cd2-sm-ic">' + ico('lock') + '</span><span class="cd2-sm-tx"><i>장비</i><b>S등급 이상 카드부터 장착할 수 있어요</b></span><i class="cd2-sm-go">' + esc(card.grade) + '</i></div>';
+      : '<div class="cd2-supmini is-locked"><span class="cd2-sm-ic">' + ico('lock') + '</span><span class="cd2-sm-tx"><i>장비</i><b>UR 등급 이상 카드부터 장착할 수 있어요</b></span><i class="cd2-sm-go">' + esc(gl(card.grade)) + '</i></div>';
 
     var skillHtml = sk
       ? '<div class="cd-skill cd2-skill">' +
@@ -6216,7 +6263,7 @@
         '<aside class="cd2-side">' +
           '<div class="cd2-art" id="cd2Art"></div>' +
           '<div class="cd2-ident">' +
-            '<p class="cd2-grade"><span class="cd-g">' + esc(card.grade) + '</span><span>' + esc(meta.label || '') + '</span></p>' +
+            '<p class="cd2-grade"><span class="cd-g">' + esc(gl(card.grade)) + '</span><span>' + esc(meta.label || '') + '</span></p>' +
             '<h3 class="cd2-name">' + esc(card.name) + '</h3>' +
             '<p class="cd2-title">' + esc(card.title || '') + '</p>' +
             (ncOn('weaknessBreak') && window.NebulaNewContent ? '<p class="cd2-elem-line">' + window.NebulaNewContent.elementBadge(card) + ' <span>속성 — 적의 같은 약점 속성으로 공격하면 <b>강인성</b>이 감소하고 0이 되면 <b>약점 격파</b>!</span></p>' : '') +
@@ -6278,7 +6325,7 @@
       }
       ensureAchState();
       if (state.representative) state.achievementStats.representativeSet = 1;
-      logActivity('rep', '★ 대표 아이템을 ' + card.grade + ' ' + card.name + (state.representative ? '으로 변경' : '에서 자동으로 되돌림'),
+      logActivity('rep', '★ 대표 아이템을 ' + gl(card.grade) + ' ' + card.name + (state.representative ? '으로 변경' : '에서 자동으로 되돌림'),
         { card: card.name, grade: card.grade });
       saveState();
       renderStatus();
@@ -6380,7 +6427,7 @@
     var bars = ORDER.slice().reverse().map(function (g) {
       var c = counts[g] || 0;
       return '<div class="grade-bar ' + gradeClass(g) + '" style="--g:' + META[g].color + ';--glow:' + META[g].glow + '">' +
-        '<span style="font-family:var(--font-disp);color:' + META[g].color + ';font-weight:900">' + g + '</span>' +
+        '<span style="font-family:var(--font-disp);color:' + META[g].color + ';font-weight:900">' + gl(g) + '</span>' +
         '<span class="gb-track"><i class="gb-fill" style="width:' + (c / maxCount * 100) + '%"></i></span>' +
         '<span class="gb-val">' + fmt(c) + ' · ' + (s.totalPulls ? (c / s.totalPulls * 100).toFixed(2) : '0.00') + '%</span>' +
         '</div>';
@@ -6395,13 +6442,13 @@
         '<span class="hcy"><b>' + e.cycle + '</b>뽑</span>' +
         '<span>' + e.name + (e.fromPity ? ' <small style="color:#ffd166">· 천장</small>' : '') + '</span>' +
         kind + '</div>';
-    }).join('') || '<p class="empty" style="color:#6d759b;font-size:12px">아직 SSS+ 획득 기록이 없습니다.</p>';
+    }).join('') || '<p class="empty" style="color:#6d759b;font-size:12px">아직 ASTRA 획득 기록이 없습니다.</p>';
 
     body.innerHTML =
       '<div class="stat-grid">' +
         '<div class="stat"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b><small>회</small></div>' +
-        '<div class="stat hi"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b><small>장</small></div>' +
-        '<div class="stat"><i>평균 천장</i><b>' + (s.sssPlusCount ? s.avgCycle.toFixed(1) : '—') + '</b><small>뽑 / SSS+</small></div>' +
+        '<div class="stat hi"><i>ASTRA 획득</i><b>' + s.sssPlusCount + '</b><small>장</small></div>' +
+        '<div class="stat"><i>평균 천장</i><b>' + (s.sssPlusCount ? s.avgCycle.toFixed(1) : '—') + '</b><small>뽑 / ASTRA</small></div>' +
         '<div class="stat"><i>반천장 승률</i><b>' + (s.fiftyFiftyAttempts ? Math.round(s.fiftyFiftyRate * 100) + '%' : '—') + '</b><small>' + s.fiftyFiftyWins + ' / ' + s.fiftyFiftyAttempts + ' (50:50)</small></div>' +
         '<div class="stat"><i>픽업 획득</i><b>' + s.pickupCount + '</b><small>확천 ' + s.guaranteedCount + ' 포함</small></div>' +
         '<div class="stat"><i>픽뚫</i><b>' + s.offrateCount + '</b><small>회</small></div>' +
@@ -6411,12 +6458,12 @@
       '</div>' +
       '<div id="statsPullLog"></div>' +
       '<div class="grade-bars">' + bars + '</div>' +
-      '<div class="hist"><h3>SSS+ 획득 내역</h3><div class="hist-list">' + histRows + '</div></div>' +
+      '<div class="hist"><h3>ASTRA 획득 내역</h3><div class="hist-list">' + histRows + '</div></div>' +
       '<div class="actions-row">' +
         '<button class="ghost-btn" id="btnResetAll">기록 · 재화 초기화</button>' +
       '</div>';
 
-    /* 📊 뽑기 횟수 — 총/배너별 누적 · 현재 마지막 SSS+ 이후 스택 · SSS+ 몇 뽑 만에 */
+    /* 📊 뽑기 횟수 — 총/배너별 누적 · 현재 마지막 ASTRA 이후 스택 · ASTRA 몇 뽑 만에 */
     var plBox = $('#statsPullLog', body);
     if (plBox) renderPullLog(plBox);
 
@@ -6438,7 +6485,7 @@
       var has = !!images[c.id];
       return '<div class="img-item ' + gradeClass(c.grade) + '">' +
         '<div class="thumb" data-thumb="' + c.id + '">' + (has ? '' : placeholderSVG(c, META[c.grade])) + '</div>' +
-        '<div class="meta"><b>' + c.name + '</b><span>' + c.grade + '</span></div>' +
+        '<div class="meta"><b>' + c.name + '</b><span>' + gl(c.grade) + '</span></div>' +
         '<div class="meta" style="color:#6d759b;font-size:10px;font-family:var(--font-disp)">' + c.id + '</div>' +
         '<div class="row">' +
           '<button data-up="' + c.id + '">사진 선택</button>' +
@@ -6722,18 +6769,18 @@
     });
     var head = (banner === 'standard' ? ico('galaxy') + ' 상시' : (banner === 'rerun' ? ico('rerun') + ' 복각' : ico('pickup') + ' 픽업')) + ' ' + n + '회 뽑기';
     bragPulls = null;   // 🏆 자랑 피드 캐시 무효화 — 방금 뽑은 기록이 바로 보이게
-    var sum = head + ' · 최고 ' + top.grade + ' ' + top.name;
+    var sum = head + ' · 최고 ' + gl(top.grade) + ' ' + top.name;
     if (sssp.length) {
-      sum = ico('party') + ' SSS+ ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
+      sum = ico('party') + ' ASTRA ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
     }
     if (isBityk(results)) sum = ico('fire') + ' 비틱! ' + bitykLabel(results) + ' · ' + sum;
     logActivity('pull', sum, {
       banner: banner === 'standard' ? 'standard' : (banner === 'rerun' ? 'rerun' : 'pickup'), count: n,
-      top: top.grade + ' ' + top.name,
+      top: gl(top.grade) + ' ' + top.name,
       pity: state.pity, stdPity: state.stdPity, guaranteed: !!state.guaranteed,
       sssp: sssp.length, bityk: isBityk(results), cards: cards
     });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 획득을 접속 중인 모두에게 */
+    /* 📢 실시간 대박 뽑기 알림 — SSS · ASTRA 획득을 접속 중인 모두에게 */
     postLiveAnnounce(results.map(function (r) {
       return { grade: r.grade, name: r.name, cardId: r.cardId || (r.card && r.card.id) || '' };
     }), 'card');
@@ -6836,10 +6883,10 @@
       if (d.pity != null) bits.push('천장 ' + d.pity + '/' + CFG.hardPity);
       if (d.stdPity != null) bits.push('상시 천장 ' + d.stdPity);
       if (d.guaranteed) bits.push(ico('sparkle') + ' 확천');
-      if (d.sssp) bits.push('SSS+ ' + d.sssp + '장');
+      if (d.sssp) bits.push('ASTRA ' + d.sssp + '장');
     } else if (r.type === 'battle') {
       if (d.diff) bits.push(esc(String(d.diff).replace(/<[^>]+>/g, '').trim()));
-      if (d.card) bits.push('출전 ' + esc(d.card) + (d.grade ? ' (' + esc(d.grade) + ')' : ''));
+      if (d.card) bits.push('출전 ' + esc(d.card) + (d.grade ? ' (' + esc(gl(d.grade)) + ')' : ''));
       if (d.won) bits.push('<i class="jade" aria-hidden="true"></i> +' + (d.gems || 0));
       if (d.rounds) bits.push(d.rounds + '턴');
       if (d.foe) bits.push('상대 ' + esc(d.foe));
@@ -6856,7 +6903,7 @@
       if (d.spent) bits.push('<i class="jade" aria-hidden="true"></i> -' + d.spent);
     } else if (r.type === 'friend' || r.type === 'brag' || r.type === 'reaction') {
       if (d.target) bits.push('대상 ' + esc(d.target));
-      if (d.card) bits.push(esc(d.card) + (d.grade ? ' (' + esc(d.grade) + ')' : ''));
+      if (d.card) bits.push(esc(d.card) + (d.grade ? ' (' + esc(gl(d.grade)) + ')' : ''));
     }
     var chips = (d.cards && d.cards.length)
       ? '<div class="alog-cards">' + d.cards.map(actCardChip).join('') + '</div>'
@@ -7056,8 +7103,8 @@
             '<span class="alog-uav" style="--g:' + meta.color + '">' + esc((r.rec.nick || r.id).slice(0, 1)) + '</span>' +
             '<span class="alog-uname"><b>' + esc(r.rec.nick || r.id) + '</b><i>@' + esc(r.id) + '</i></span>' +
             '<span class="alog-ustat">' + ico('ticket') + ' ' + fmt(r.s.tickets) + ' · ' + ico('galaxy') + ' ' + fmt(r.s.stdTickets) + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(r.s.gems) + '</span>' +
-            '<span class="alog-ustat">총 <b>' + fmt(r.s.total) + '</b>뽑 · SSS+ <b>' + fmt(r.s.sssp) + '</b> · 보유 ' + fmt(r.s.owned) + '종</span>' +
-            '<span class="alog-urep">' + (r.s.rep ? '<b style="color:' + meta.color + '">' + esc(r.s.rep.grade) + '</b> ' + esc(r.s.rep.name) : '대표 없음') + '</span>' +
+            '<span class="alog-ustat">총 <b>' + fmt(r.s.total) + '</b>뽑 · ASTRA <b>' + fmt(r.s.sssp) + '</b> · 보유 ' + fmt(r.s.owned) + '종</span>' +
+            '<span class="alog-urep">' + (r.s.rep ? '<b style="color:' + meta.color + '">' + esc(gl(r.s.rep.grade)) + '</b> ' + esc(r.s.rep.name) : '대표 없음') + '</span>' +
           '</button>';
         }).join('');
       $$('[data-uid]', host).forEach(function (b) {
@@ -7087,7 +7134,7 @@
         '<div class="alog-detail-card"><i>상시 티켓</i><b>' + ico('galaxy') + ' ' + fmt(s.stdTickets) + '</b></div>' +
         '<div class="alog-detail-card"><i>은하옥</i><b><i class="jade" aria-hidden="true"></i> ' + fmt(s.gems) + '</b></div>' +
         '<div class="alog-detail-card"><i>총 뽑기</i><b>' + fmt(s.total) + '</b></div>' +
-        '<div class="alog-detail-card"><i>SSS+</i><b>' + fmt(s.sssp) + '</b></div>' +
+        '<div class="alog-detail-card"><i>ASTRA</i><b>' + fmt(s.sssp) + '</b></div>' +
         '<div class="alog-detail-card"><i>보유 카드</i><b>' + fmt(s.owned) + '종</b></div>' +
       '</div>' +
       '<p class="alog-sub">' + ico('calendar') + ' 가입 ' + actStamp(rec.created) + ' · 최근 저장 ' + actStamp((s.st && s.st.updatedAt) || rec.updatedAt) + '</p>' +
@@ -7107,7 +7154,7 @@
       '<h4 class="alog-h4">' + ico('book') + ' 보유 카드 <span>' + fmt(ownedCards.length) + '종</span></h4>' +
       '<div class="alog-owned">' +
         (ownedCards.length ? ownedCards.map(function (c) {
-          return '<span class="alog-card ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '"><b>' + esc(c.grade) + '</b>' + esc(c.name) + '<i>×' + fmt(owned[c.id]) + '</i></span>';
+          return '<span class="alog-card ' + gradeClass(c.grade) + '" style="--g:' + META[c.grade].color + '"><b>' + esc(gl(c.grade)) + '</b>' + esc(c.name) + '<i>×' + fmt(owned[c.id]) + '</i></span>';
         }).join('') : '<p class="empty-note">보유 카드가 없어요.</p>') +
       '</div>' +
       '<h4 class="alog-h4">' + ico('scroll') + ' 최근 활동 <span>' + fmt(logs.length) + '건</span></h4>' +
@@ -7219,7 +7266,7 @@
       var pg = s.perGrade[g];
       if (!pg || !pg.total) return '';
       return '<span class="gs-chip ' + gradeClass(g) + '" style="--g:' + META[g].color + '">' +
-        '<b>' + g + '</b> ' + pg.owned + '/' + pg.total + '</span>';
+        '<b>' + gl(g) + '</b> ' + pg.owned + '/' + pg.total + '</span>';
     }).join('');
   }
 
@@ -7245,10 +7292,10 @@
                 (myProfile().bio ? esc(myProfile().bio) : '한줄 소개를 넣어 나를 소개해 보세요 ✦') + '</p>' +
             '</div>' +
           '</div>' +
-          (rep ? '<p class="p-rep-name">' + (repAuto ? ico('sparkle') + ' 자동 선택' : '★ 내가 지정한') + ' 대표 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
+          (rep ? '<p class="p-rep-name">' + (repAuto ? ico('sparkle') + ' 자동 선택' : '★ 내가 지정한') + ' 대표 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + gl(rep.grade) + ')</span></p>' : '') +
           '<div class="p-stats">' +
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
-            '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
+            '<div class="ps"><i>ASTRA 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
             '<div class="ps"><i>픽업 천장</i><b>' + fmt(state.pity) + '/' + CFG.hardPity + '</b></div>' +
             '<div class="ps"><i>상시 천장</i><b>' + fmt(state.stdPity || 0) + '/' + (state.stdGotFirstSssPlus ? CFG.hardPity : '50') + '</b></div>' +
@@ -7684,10 +7731,10 @@
                 esc(friendBio || '아직 한줄 소개가 없어요') + '</p>' +
             '</div>' +
           '</div>' + +
-          (rep ? '<p class="p-rep-name">' + ico('medal') + ' 친구의 최고 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + rep.grade + ')</span></p>' : '') +
+          (rep ? '<p class="p-rep-name">' + ico('medal') + ' 친구의 최고 아이템 · <b style="color:' + META[rep.grade].color + '">' + esc(rep.name) + '</b> <span>(' + gl(rep.grade) + ')</span></p>' : '') +
           '<div class="p-stats">' +
             '<div class="ps"><i>총 뽑기</i><b>' + fmt(s.totalPulls) + '</b></div>' +
-            '<div class="ps"><i>SSS+ 획득</i><b>' + s.sssPlusCount + '</b></div>' +
+            '<div class="ps"><i>ASTRA 획득</i><b>' + s.sssPlusCount + '</b></div>' +
             '<div class="ps"><i>도감</i><b>' + s.ownedCount + '/' + s.totalCards + '</b></div>' +
             '<div class="ps"><i>천장</i><b>' + fmt(fst.pity) + '/' + CFG.hardPity + '</b></div>' +
           '</div>' +
@@ -7718,7 +7765,7 @@
   /* 🏆 자랑 피드 — 전체 유저의 뽑기 기록(/gacha/activityLogs)에서 S급 이상을 뽑아 자동으로 채웁니다
    *   · 수동 자랑(/gacha/brags)과 합쳐서 보여 주어 "뽑았는데 피드에 안 뜨는" 문제를 없앴어요 */
   var bragPulls = null;
-  var BRAG_MIN_GRADE = 'SSS+';   /* 🏆 자랑 피드는 SSS+ 등급만 (★5 이상도 포함) */
+  var BRAG_MIN_GRADE = 'SSS+';   /* 🏆 자랑 피드는 ASTRA 등급만 (★5 이상도 포함) */
   function cardIdByName(name) {
     if (!name) return '';
     var hit = '';
@@ -7757,7 +7804,7 @@
     if (!brags && !bragPulls) return [];
     var me = auth.user ? auth.user.id : null;
     var list = [];
-    /* 🏆 SSS+ 미만(★5 이상 포함)은 이미 올라온 예전 항목이라도 보여 주지 않습니다 */
+    /* 🏆 ASTRA 미만(★5 이상 포함)은 이미 올라온 예전 항목이라도 보여 주지 않습니다 */
     var minRank = rank(BRAG_MIN_GRADE);
     Object.keys(brags || {}).forEach(function (key) {
       var b = brags[key];
@@ -7773,7 +7820,7 @@
     (bragPulls || []).forEach(function (item) {
       var b = item.b;
       if (!b) return;
-      if (rank(String(b.grade || '')) < minRank) return;   /* 🏆 SSS+ 만 */
+      if (rank(String(b.grade || '')) < minRank) return;   /* 🏆 ASTRA 만 */
       if (bragScope === 'friends') {
         var isF = me && (b.uid === me || (social.friends && social.friends[b.uid]));
         if (!isF) return;
@@ -7803,7 +7850,7 @@
         '<button class="chip' + (bragScope === 'all' ? ' is-on' : '') + '" data-scope="all" type="button">' + ico('globe') + ' 전체 유저</button>' +
         '<button class="chip" id="btnBragRefresh" type="button">↻ 새로고침</button>' +
       '</div>' +
-      '<p class="brag-scope-note">S · SS · SSS · SSS+ 뽑기는 <b>모든 유저의 피드에 자동으로</b> 기록돼요. ' + ico('thumb') + ' 좋아요는 직접 올린 자랑에 달 수 있어요.</p>';
+      '<p class="brag-scope-note">UR · MYTH · CELESTIA · ASTRA 뽑기는 <b>모든 유저의 피드에 자동으로</b> 기록돼요. ' + ico('thumb') + ' 좋아요는 직접 올린 자랑에 달 수 있어요.</p>';
 
     var items = list.map(function (item) {
       var b = item.b;
@@ -7823,17 +7870,17 @@
             '<div class="brag-who"><b>' + esc(profileNick(b.uid, b.nick)) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(b.uid, b.nick) : '') + '</b> <i>@' + esc(b.uid) + '</i></div>' +
             '<time>' + esc(fmtAgo(b.t)) + '</time>' +
           '</div>' +
-          '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(b.grade) + '</span> ' +
+          '<p class="brag-line"><span class="gchip" style="background:' + meta.color + '">' + esc(gl(b.grade)) + '</span> ' +
             '<b>' + esc(b.cardName || (card && card.name) || b.cardId) + '</b> 획득!' +
             (b.featured ? ' <span class="brag-pick">★ 픽업</span>' : '') + (b.fresh ? ' <span class="brag-new">NEW</span>' : '') +
             (manual ? '' : ' <span class="brag-auto">뽑기 기록</span>') + '</p>' +
-          (bestCard ? '<p class="brag-best">' + ico('medal') + ' 최고 아이템 · <b>' + esc(bestCard.name) + '</b> <span>(' + esc(b.bestGrade || bestCard.grade) + ')</span></p>' : '') +
+          (bestCard ? '<p class="brag-best">' + ico('medal') + ' 최고 아이템 · <b>' + esc(bestCard.name) + '</b> <span>(' + esc(gl(b.bestGrade || bestCard.grade)) + ')</span></p>' : '') +
           '<div class="brag-actions">' +
             (manual
               ? '<button class="react-btn' + (liked ? ' is-on' : '') + '" data-react="likes" data-key="' + esc(item.key) + '" type="button">' + ico('thumb') + ' 좋아요 <b>' + Object.keys(likes).length + '</b></button>' +
                 '<button class="react-btn' + (envied ? ' is-on' : '') + '" data-react="envys" data-key="' + esc(item.key) + '" type="button">' + ico('envy') + ' 부러워요 <b>' + Object.keys(envys).length + '</b></button>' +
                 (b.uid === me ? '<button class="react-btn del" data-delbrag="' + esc(item.key) + '" type="button">삭제</button>' : '')
-              : '<span class="brag-auto-note">자동 기록 — 전체 유저의 S급 이상 뽑기</span>') +
+              : '<span class="brag-auto-note">자동 기록 — 전체 유저의 UR 등급 이상 뽑기</span>') +
           '</div>' +
         '</div>' +
       '</div>';
@@ -7842,7 +7889,7 @@
     body.innerHTML = chips +
       (list.length ? '<div class="brag-list">' + items + '</div>' :
         '<div class="brag-empty"><span>' + ico('trophy') + '</span><b>아직 자랑이 없어요</b><i>' +
-        (bragScope === 'friends' ? '뽑기 결과에서 [' + ico('megaphone') + ' 친구에게 자랑하기]를 누르거나, 친구를 추가해 보세요!' : 'S급 이상을 뽑으면 여기에 자동으로 기록됩니다. 첫 뽑기를 해 보세요!') +
+        (bragScope === 'friends' ? '뽑기 결과에서 [' + ico('megaphone') + ' 친구에게 자랑하기]를 누르거나, 친구를 추가해 보세요!' : 'UR 등급 이상을 뽑으면 여기에 자동으로 기록됩니다. 첫 뽑기를 해 보세요!') +
         '</i></div>');
 
     $$('[data-brag-card-id]', body).forEach(function (box) {
@@ -7877,12 +7924,12 @@
         if (map[me]) {
           delete map[me];
           FB.clearReaction(key, type, me).catch(function () { brags = null; });
-          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' 취소 — ' + (b.cardName || '') + ' (' + (b.grade || '') + ')',
+          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' 취소 — ' + (b.cardName || '') + ' (' + gl(b.grade || '') + ')',
             { target: b.nick || '', card: b.cardName || '', grade: b.grade || '', action: 'remove' });
         } else {
           map[me] = auth.user.nick;
           FB.setReaction(key, type, me, auth.user.nick).catch(function () { brags = null; });
-          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' — ' + (b.nick ? b.nick + '님의 ' : '') + (b.cardName || '') + ' (' + (b.grade || '') + ')',
+          logActivity('reaction', (type === 'envys' ? '🤤 부러워요' : '👍 좋아요') + ' — ' + (b.nick ? b.nick + '님의 ' : '') + (b.cardName || '') + ' (' + gl(b.grade || '') + ')',
             { target: b.nick || '', card: b.cardName || '', grade: b.grade || '', action: 'add' });
         }
         refreshModal();
@@ -7985,7 +8032,7 @@
     var rows = [
       { key: 'pickup', ico: PICK_ICON, name: '픽업 티켓', sub: ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('warp') + ' 장비 1회 뽑기' },
       { key: 'standard', ico: STD_ICON, name: '상시 티켓', sub: ico('galaxy') + ' 상시 배너 1회 뽑기' },
-      { key: 'supp_ticket', ico: SUPP_ICON, name: '장비 티켓', sub: ico('warp') + ' 장비 배너 1회 뽑기 · SSS+ 등장 시 장비' },
+      { key: 'supp_ticket', ico: SUPP_ICON, name: '장비 티켓', sub: ico('warp') + ' 장비 배너 1회 뽑기 · ASTRA 등장 시 장비' },
       { key: 'spec_ticket', ico: SPEC_TICKET_ICON, name: '스페셜 티켓', sub: ico('brightstar') + ' Special Warp · Special Equipment 1회 뽑기 · ★5 최고 등급' }
     ];
     body.innerHTML =
@@ -7994,7 +8041,7 @@
           '<span class="shop-embers">' + STAR_ICON + ' 보유 <b>' + fmt(stars) + '</b></span>' +
           '<span class="shop-reset star-reset">' + ico('infinity') + ' <b>무제한</b> 교환 · 15일 리셋 없음</span>' +
         '</div>' +
-        '<p class="shop-note">뽑기에서 <b>S급 이상</b>이 나올 때만 쌓이는 <b>' + ico('brightstar') + ' 찬란한 별빛</b>이에요 — <b>S +4 · SS +8 · SSS +16 · SSS+ +40</b>. ' +
+        '<p class="shop-note">뽑기에서 <b>UR 등급 이상</b>이 나올 때만 쌓이는 <b>' + ico('brightstar') + ' 찬란한 별빛</b>이에요 — <b>UR +4 · MYTH +8 · CELESTIA +16 · ASTRA +40</b>. ' +
           '모아서 <b>' + STAR_PRICE + '개 = 일반 티켓 1장</b> · <b>' + STAR_PRICE_SPEC + '개 = 스페셜 티켓 1장</b>으로 <b>한도 없이</b> 바꿀 수 있어요. (스페셜은 더 귀하게)</p>' +
         '<div class="bp-prem-shop">' +
           '<div class="bps-head"><span class="bps-ic" aria-hidden="true">' + ico('crown') + '</span>' +
@@ -8028,20 +8075,20 @@
         '<p class="shop-foot">찬란한 별빛은 계정에 바로 저장돼요 · 별빛 잔광 상점(15일 리셋 · 각 7장)과는 별도로 무제한 교환됩니다</p>' +
       '</div>' +
       '<div class="shop-box star-sssp">' +
-        '<div class="ss-head"><b>' + ico('warp') + ' 상시(픽뚫) SSS+ 캐릭터 선택 교환</b>' +
+        '<div class="ss-head"><b>' + ico('warp') + ' 상시(픽뚫) ASTRA 캐릭터 선택 교환</b>' +
           '<span class="ss-price">' + STAR_ICON + ' <b>' + fmt(STAR_SSSP_PRICE) + '</b></span></div>' +
-        '<p class="shop-note">모은 <b>찬란한 별빛</b>으로 <b>상시(픽뚫) SSS+</b> 중 <b>원하는 캐릭터 1명을 직접 골라</b> 데려올 수 있어요 — 뽑기 확률과 별개로 <b>확정 지급</b>입니다.' +
+        '<p class="shop-note">모은 <b>찬란한 별빛</b>으로 <b>상시(픽뚫) ASTRA</b> 중 <b>원하는 캐릭터 1명을 직접 골라</b> 데려올 수 있어요 — 뽑기 확률과 별개로 <b>확정 지급</b>입니다.' +
           ' (이미 보유한 캐릭터도 교환 가능 → 중복 1장으로 ' + ico('bolt') + ' 강화)</p>' +
         '<div class="ss-pool">' + (function () {
           var list = E.offBannerList();
-          if (!list.length) return '<span class="ss-empty">아직 상시(픽뚫) SSS+ 캐릭터가 등록되지 않았어요.</span>';
+          if (!list.length) return '<span class="ss-empty">아직 상시(픽뚫) ASTRA 캐릭터가 등록되지 않았어요.</span>';
           return list.slice(0, 6).map(function (c) { return '<span class="ss-mini ' + gradeClass(c.grade) + '">' + thumbHtml(c) + '<i>' + esc(c.name) + '</i></span>'; }).join('') +
             (list.length > 6 ? '<span class="ss-more">+' + (list.length - 6) + '</span>' : '');
         })() + '</div>' +
         '<div class="ss-foot">' +
           '<span>보유 ' + STAR_ICON + ' <b>' + fmt(stars) + '</b></span>' +
           '<button class="solid-btn ss-go" id="starSssp" type="button"' + (stars >= STAR_SSSP_PRICE ? '' : ' disabled') + '>' +
-            (stars >= STAR_SSSP_PRICE ? ico('card') + ' 픽뚫 SSS+ 캐릭터 고르기' : '찬란한 별빛 ' + fmt(STAR_SSSP_PRICE - stars) + '개 더 필요') + '</button>' +
+            (stars >= STAR_SSSP_PRICE ? ico('card') + ' 픽뚫 ASTRA 캐릭터 고르기' : '찬란한 별빛 ' + fmt(STAR_SSSP_PRICE - stars) + '개 더 필요') + '</button>' +
         '</div>' +
       '</div>';
     $$('[data-star]', body).forEach(function (b) {
@@ -8055,20 +8102,20 @@
     if (ssBtn) ssBtn.addEventListener('click', function () { openStarSelect(); });
   }
 
-  /* ── 🌠 상시(픽뚫) SSS+ 캐릭터 선택 구매 (🌟 찬란한 별빛 1,600) ──────── */
+  /* ── 🌠 상시(픽뚫) ASTRA 캐릭터 선택 구매 (🌟 찬란한 별빛 1,600) ──────── */
   var STAR_SSSP_PRICE = 1600;
   function openStarSelect() {
     if (!auth.user) { showGate(); return; }
     var list = E.offBannerList();
-    if (!list.length) { toast('아직 상시(픽뚫) SSS+ 캐릭터가 등록되지 않았어요.', 'warn'); return; }
-    openModal('starsel', ico('warp') + ' 상시(픽뚫) SSS+ 캐릭터 선택', function (body) {
+    if (!list.length) { toast('아직 상시(픽뚫) ASTRA 캐릭터가 등록되지 않았어요.', 'warn'); return; }
+    openModal('starsel', ico('warp') + ' 상시(픽뚫) ASTRA 캐릭터 선택', function (body) {
       var stars = state.starlight || 0;
       var can = stars >= STAR_SSSP_PRICE;
       body.innerHTML =
         '<div class="sss-box">' +
           '<div class="sss-top"><span>보유 ' + STAR_ICON + ' <b>' + fmt(stars) + '</b></span>' +
             '<span>가격 ' + STAR_ICON + ' <b>' + fmt(STAR_SSSP_PRICE) + '</b></span></div>' +
-          '<p class="sss-note">원하는 <b>상시(픽뚫) SSS+</b> 캐릭터를 고르면 <b>즉시 보유 카드로 지급</b>되고 계정에 저장돼요. 뽑기와 무관하게 <b>확정</b>입니다!</p>' +
+          '<p class="sss-note">원하는 <b>상시(픽뚫) ASTRA</b> 캐릭터를 고르면 <b>즉시 보유 카드로 지급</b>되고 계정에 저장돼요. 뽑기와 무관하게 <b>확정</b>입니다!</p>' +
           '<div class="sss-grid">' + list.map(function (c) {
             var own = ownedCount(c.id);
             return '<button class="sss-item' + (can ? '' : ' is-locked') + '" type="button" data-ssspick="' + esc(c.id) + '"' + (can ? '' : ' disabled') + '>' +
@@ -8076,7 +8123,7 @@
               '<b>' + esc(c.name) + '</b>' +
               '<i>' + esc(c.title || '') + '</i>' +
               warpRoleBadgesHtml(c, { sm: true }) +
-              '<span class="sss-tag ' + gradeClass(c.grade) + '">SSS+' + (own ? ' · 보유 ×' + fmt(own) : ' · 미보유') + '</span>' +
+              '<span class="sss-tag ' + gradeClass(c.grade) + '">ASTRA' + (own ? ' · 보유 ×' + fmt(own) : ' · 미보유') + '</span>' +
             '</button>';
           }).join('') + '</div>' +
           (!can ? '<p class="sss-warn">' + ico('brightstar') + ' 찬란한 별빛이 ' + fmt(STAR_SSSP_PRICE - stars) + '개 부족해요 — 상점의 뽑기 · ' + ico('brightstar') + ' 탭 교환으로 모아 보세요!</p>' : '') +
@@ -8086,7 +8133,7 @@
         b.addEventListener('click', async function () {
           var card = E.BY_ID[b.dataset.ssspick];
           if (!card) return;
-          if (!(await appConfirm({ title: '찬란한 별빛 교환', icon: ico('brightstar'), tone: 'gold', message: '찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + '개로 「' + card.grade + ' ' + card.name + '」을(를) 교환할까요?\n(보유 ' + fmt(state.starlight || 0) + ' → ' + fmt((state.starlight || 0) - STAR_SSSP_PRICE) + ')', confirmLabel: '교환하기', cancelLabel: '취소' }))) return;
+          if (!(await appConfirm({ title: '찬란한 별빛 교환', icon: ico('brightstar'), tone: 'gold', message: '찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + '개로 「' + gl(card.grade) + ' ' + card.name + '」을(를) 교환할까요?\n(보유 ' + fmt(state.starlight || 0) + ' → ' + fmt((state.starlight || 0) - STAR_SSSP_PRICE) + ')', confirmLabel: '교환하기', cancelLabel: '취소' }))) return;
           buyStarSssPlus(card.id);
         });
       });
@@ -8102,17 +8149,17 @@
     saveState({ immediate: true });
     renderStatus();
     updateEnhBadge();
-    logActivity('exchange', '🌠 찬란한 별빛 SSS+ 교환 — ' + card.grade + ' ' + card.name + (isNew ? ' (NEW)' : ' (중복 1장)') + ' · 🌟 -' + fmt(STAR_SSSP_PRICE),
+    logActivity('exchange', '🌠 찬란한 별빛 ASTRA 교환 — ' + gl(card.grade) + ' ' + card.name + (isNew ? ' (NEW)' : ' (중복 1장)') + ' · 🌟 -' + fmt(STAR_SSSP_PRICE),
       { card: card.name, grade: card.grade, starlight: -STAR_SSSP_PRICE, owned: state.owned[cardId] });
     if (window.Sound && window.Sound.ui) window.Sound.ui('gold');
-    toast('🌠 ' + card.name + ' 획득! ' + (isNew ? '새로운 SSS+ 보유 카드로 지급됐어요.' : '중복 1장 — ⚡ 강화 재료로 쓸 수 있어요.'), 'gold');
+    toast('🌠 ' + card.name + ' 획득! ' + (isNew ? '새로운 ASTRA 보유 카드로 지급됐어요.' : '중복 1장 — ⚡ 강화 재료로 쓸 수 있어요.'), 'gold');
     bpBump('wshop', 1);   // 🎖️ 배틀패스 주간 미션 — 상점 교환 2회
-    openModal('starresult', ico('sparkle') + ' SSS+ 교환 완료', function (body) {
+    openModal('starresult', ico('sparkle') + ' ASTRA 교환 완료', function (body) {
       body.innerHTML = '<div class="sres">' +
         '<p class="sres-kicker">' + ico('brightstar') + ' 찬란한 별빛 ' + fmt(STAR_SSSP_PRICE) + ' 교환 완료</p>' +
         '<div class="sres-art">' + thumbHtml(card) + '</div>' +
         '<b class="sres-name">' + esc(card.name) + '</b>' +
-        '<i class="sres-tag">' + esc(card.grade) + (isNew ? ' · NEW' : ' · 중복 ×' + fmt(state.owned[cardId])) + '</i>' +
+        '<i class="sres-tag">' + esc(gl(card.grade)) + (isNew ? ' · NEW' : ' · 중복 ×' + fmt(state.owned[cardId])) + '</i>' +
         '<div class="sres-btns">' +
           '<button class="solid-btn" type="button" id="sresCard">카드 상세 보기</button>' +
           '<button class="ghost-btn" type="button" id="sresMore">더 고르기</button>' +
@@ -8321,7 +8368,7 @@
   function bpStamina(n) { return { type: 'stamina', n: n, ico: ico('stamina'), name: '번개 에너지' }; }
   function bpBox(min, n) {
     return { type: 'box', min: min || '', n: n, ico: ico('dice'),
-      name: min === 'S' ? '랜덤 S급 카드 상자' : (min === 'A' ? '랜덤 A급 카드 상자' : '랜덤 카드 상자') };
+      name: min === 'S' ? '랜덤 UR 카드 상자' : (min === 'A' ? '랜덤 SSR 카드 상자' : '랜덤 카드 상자') };
   }
   var BP_TRACK = [
     { free: [bpPot('lvup_s', 1)],  prem: [bpPick(1)] },                 // Lv.1
@@ -8554,7 +8601,7 @@
       return;
     }
     var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
-    logActivity('battlepass', '🎖️ 배틀패스 상자 — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+    logActivity('battlepass', '🎖️ 배틀패스 상자 — ' + gl(best.card.grade) + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
       { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
     if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
     openModal('bpbox', ico('pass') + ' 배틀패스 상자 결과', function (body) {
@@ -8562,7 +8609,7 @@
         '<p class="br-head">' + ico('pass') + ' 패스 상자에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
         '<div class="br-grid">' + got.map(function (x) {
           return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
-            thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
+            thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(gl(x.card.grade)) + (x.isNew ? ' · NEW' : '') + '</i></div>';
         }).join('') + '</div>' +
         (gemFallback ? '<p class="bp-note">' + ico('box') + ' 보유 카드 한도 초과분은 은하옥 +' + fmt(gemFallback) + '으로 대체됐어요.</p>' : '') +
         '<button class="solid-btn" type="button" data-close="1">' + ico('check') + ' 확인</button></div>';
@@ -8671,7 +8718,7 @@
     if (bpPremiumOwned()) { toast('👑 이번 시즌 프리미엄은 이미 해금했어요. (해금 완료 · 시즌당 1회)', 'warn'); return false; }
     if (bpEnded()) { toast('⏰ 종료된 시즌에는 프리미엄을 해금할 수 없어요. 새 시즌을 기다려 주세요.', 'warn'); return false; }
     if ((state.starlight || 0) < BP_PREMIUM_PRICE) {
-      toast('🌟 찬란한 별빛이 부족해요. (필요 ' + fmt(BP_PREMIUM_PRICE) + ' · 보유 ' + fmt(state.starlight || 0) + ') — S급 이상 뽑기로 모을 수 있어요!', 'warn');
+      toast('🌟 찬란한 별빛이 부족해요. (필요 ' + fmt(BP_PREMIUM_PRICE) + ' · 보유 ' + fmt(state.starlight || 0) + ') — UR 등급 이상 뽑기로 모을 수 있어요!', 'warn');
       return false;
     }
     if (!noConfirm && !(await appConfirm({
@@ -8988,14 +9035,14 @@
     { key: 'lvup_m', kind: 'potion', cur: 'credit', ico: ico('potion'), name: '중급 레벨업 물약', sub: '카드 경험치 +400', price: 180, tint: '#66c2ff' },
     { key: 'lvup_l', kind: 'potion', cur: 'credit', ico: ico('potion'), name: '상급 레벨업 물약', sub: '카드 경험치 +1,400', price: 520, tint: '#ff9ee0' },
     { key: 'lvup_x', kind: 'potion', cur: 'credit', ico: ico('bolt'), name: '특급 경험치 물약', sub: '카드 경험치 +4,800', price: 1500, limit: 2, tint: '#ffd166' },
-    { key: 'box_card', kind: 'box', ico: ico('dice'), name: '랜덤 카드 상자', sub: 'A급 이상 45% · SSS+ 0.5%', price: 180, tint: '#ffd166' },
-    { key: 'box_a', kind: 'box', minGrade: 'A', ico: ico('dice'), name: '랜덤 A급 카드 상자', sub: 'A급 확정 · S급 이상 21%', price: 520, limit: 2, tint: '#8ec7ff' },
-    { key: 'box_s', kind: 'box', minGrade: 'S', ico: ico('dice'), name: '랜덤 S급 카드 상자', sub: 'S급 확정 · SS급 이상 9%', price: 1500, limit: 1, tint: '#c79bff' },
+    { key: 'box_card', kind: 'box', ico: ico('dice'), name: '랜덤 카드 상자', sub: 'SSR 등급 이상 45% · ASTRA 0.5%', price: 180, tint: '#ffd166' },
+    { key: 'box_a', kind: 'box', minGrade: 'A', ico: ico('dice'), name: '랜덤 SSR 카드 상자', sub: 'SSR 확정 · UR 등급 이상 21%', price: 520, limit: 2, tint: '#8ec7ff' },
+    { key: 'box_s', kind: 'box', minGrade: 'S', ico: ico('dice'), name: '랜덤 UR 카드 상자', sub: 'UR 확정 · MYTH 등급 이상 9%', price: 1500, limit: 1, tint: '#c79bff' },
     { key: 'gem_pouch', kind: 'gems', ico: ico('jade'), name: '은하옥 주머니', sub: '은하옥 +500 (소량)', price: 900, limit: 3, tint: '#5ce1b9' },
     { key: 'stamina_5', kind: 'stamina', cur: 'credit', n: 5, ico: ico('stamina'), name: '번개 에너지 +5', sub: '카드 배틀 1~2회분 · 하루 2회 한도', price: 200, dailyLimit: 2, tint: '#ffd84d' }
   ];
   /* 오늘의 특가 후보 — 같은 날 모두에게 같은 아이템 · 같은 할인율 (KST 날짜 시드)
-   *  · 💫 찬란한 별빛은 판매하지 않습니다 (S급 이상 뽑기로만 획득) */
+   *  · 💫 찬란한 별빛은 판매하지 않습니다 (UR 등급 이상 뽑기로만 획득) */
   var DEAL_POOL = ['pickup', 'standard', 'supp_ticket', 'spec_ticket', 'lvup_s', 'lvup_m', 'lvup_l', 'lvup_x', 'box_card', 'box_a', 'box_s', 'gem_pouch'];
   /** 티켓 종류 한글 이름 */
   function ticketKindName(k) { return k === 'supp_ticket' || k === 'supporter' ? '장비' : (k === 'spec_ticket' ? '스페셜' : (k === 'standard' ? '상시' : '픽업')); }
@@ -9054,7 +9101,7 @@
   }
   function dealBought(key) { return Math.max(0, Math.floor(Number((dealState().bought || {})[key]) || 0)); }
 
-  /** 랜덤 카드 상자 — A급 이상 45% · SSS+ 0.5% */
+  /** 랜덤 카드 상자 — A급 이상 45% · ASTRA 0.5% */
   var BOX_DIST = [
     { g: 'SSS+', p: 0.5 }, { g: 'SSS', p: 2.0 }, { g: 'SS', p: 6.5 }, { g: 'S', p: 12.0 }, { g: 'A', p: 24.0 },
     { g: 'C', p: 30.0 }, { g: 'D', p: 15.0 }, { g: 'E', p: 10.0 }
@@ -9090,7 +9137,7 @@
     renderStatus();
     if (got.length) {
       var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
-      logActivity('box', '🎲 ' + label + ' — ' + best.card.grade + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
+      logActivity('box', '🎲 ' + label + ' — ' + gl(best.card.grade) + ' ' + best.card.name + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
         { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
       var showBoxResult = function () {
         openModal('box', ico('dice') + ' ' + label + ' 결과', function (body) {
@@ -9098,12 +9145,12 @@
             '<p class="br-head">' + ico('dice') + ' ' + esc(label) + '에서 <b>' + fmt(got.length) + '장</b>이 나왔어요!</p>' +
             '<div class="br-grid">' + got.map(function (x) {
               return '<div class="br-item ' + gradeClass(x.card.grade) + '" style="--g:' + META[x.card.grade].color + '">' +
-                thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(x.card.grade) + (x.isNew ? ' · NEW' : '') + '</i></div>';
+                thumbHtml(x.card) + '<b>' + esc(x.card.name) + '</b><i>' + esc(gl(x.card.grade)) + (x.isNew ? ' · NEW' : '') + '</i></div>';
             }).join('') + '</div>' +
             '<button class="solid-btn" type="button" data-close="1">' + ico('check') + ' 확인</button></div>';
         });
       };
-      /* ✨ SSS+ 당첨 — 일반 뽑기와 똑같은 풀스크린 시네마틱(S·S·S·+ → 카드 플립) 뒤에 결과 창을 엽니다 */
+      /* ✨ ASTRA 당첨 — 일반 뽑기와 똑같은 풀스크린 시네마틱(S·S·S·+ → 카드 플립) 뒤에 결과 창을 엽니다 */
       var plusHit = got.filter(function (x) { return x.card && x.card.grade === 'SSS+'; })[0];
       var played = false;
       if (plusHit && !cinemaNow && $('#ssspCinema')) {
@@ -9139,7 +9186,7 @@
     saveState({ immediate: true });
     renderStatus();
     var best = got.reduce(function (a, b) { return rank(b.card.grade) > rank(a.card.grade) ? b : a; }, got[0]);
-    logActivity('box', '🎲 ' + (label || '랜덤 카드 상자') + ' — ' + best.card.grade + ' ' + best.card.name +
+    logActivity('box', '🎲 ' + (label || '랜덤 카드 상자') + ' — ' + gl(best.card.grade) + ' ' + best.card.name +
       (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''),
       { cards: got.map(function (x) { return { n: x.card.name, g: x.card.grade, nw: x.isNew }; }) });
     if (window.Sound && window.Sound.ui) window.Sound.ui(best.card.grade === 'SSS+' ? 'gold' : 'tap');
@@ -9325,12 +9372,12 @@
           '<p class="deal-note">매일 KST 자정에 새로 뽑히는 <b>랜덤 할인</b>이에요 — 오늘은 <b>' + deals.list.length + '종</b>이 <b>20~50%</b> 할인! (1종당 하루 ' + DEAL_LIMIT + '개 한도)</p>' +
           dealHtml +
         '</div>' +
-        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100. 티켓 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니는 <b>별빛 잔광</b>으로 교환하고, ' + ico('potion') + ' 레벨업 물약 · ' + ico('stamina') + ' 번개 충전은 새 재화 <b>' + CREDIT_ICON + ' 성운 크레딧</b>으로 구매해요! <span class="shop-note-dim">' + ico('credit') + ' 성운 크레딧은 카드 배틀 · 스토리 · 던전 · 보스 · 심연 · 출석 · 중복 분해 · 배틀패스 · 업적으로 쉽게 모여요.</span></p>' +
+        '<p class="shop-note">뽑기를 할 때마다 등급에 따라 <b>' + ico('sparkle') + ' 별빛 잔광</b>이 쌓여요 — N~SR +10 · SSR +15 · UR +20 · MYTH +30 · CELESTIA +50 · ASTRA +100. 티켓 · ' + ico('dice') + ' 카드 상자 · ' + ico('jade') + ' 은하옥 주머니는 <b>별빛 잔광</b>으로 교환하고, ' + ico('potion') + ' 레벨업 물약 · ' + ico('stamina') + ' 번개 충전은 새 재화 <b>' + CREDIT_ICON + ' 성운 크레딧</b>으로 구매해요! <span class="shop-note-dim">' + ico('credit') + ' 성운 크레딧은 카드 배틀 · 스토리 · 던전 · 보스 · 심연 · 출석 · 중복 분해 · 배틀패스 · 업적으로 쉽게 모여요.</span></p>' +
         '<p class="shop-sub-head">' + ico('ticket') + ' 티켓 교환 <span>(15일마다 픽업/상시/장비 ' + SHOP_LIMIT + '장 · 스페셜 ' + SHOP_LIMIT_SPEC + '장)</span></p>' +
         ticketRows +
         '<p class="shop-sub-head">' + ico('potion') + ' 아이템 <span>· 물약 · 번개 충전은 ' + ico('credit') + ' 성운 크레딧 · 카드 상자는 별빛 잔광</span></p>' +
         itemRows +
-        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · ' + ico('refresh') + ' 표시된 상품(' + ico('dice') + ' A/S급 상자 · ' + ico('jade') + ' 은하옥 주머니 · ' + ico('bolt') + ' 특급 물약)은 주기별 구매 횟수가 정해져 있고, 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
+        '<p class="shop-foot">한도는 15일 주기로 초기화돼요 · ' + ico('refresh') + ' 표시된 상품(' + ico('dice') + ' SSR/UR 상자 · ' + ico('jade') + ' 은하옥 주머니 · ' + ico('bolt') + ' 특급 물약)은 주기별 구매 횟수가 정해져 있고, 교환한 아이템 · 카드는 계정에 바로 저장됩니다</p>' +
       '</div>';
     $$('[data-ember]', body).forEach(function (b) {
       b.addEventListener('click', function () { buyEmberTicket(b.dataset.ember, body); });
@@ -9440,7 +9487,7 @@
         '<p class="ex-note">' + (isSpecX
           ? '스페셜 티켓은 <b>Special Warp · Special Equipment</b> 전용이에요 — <b>★★★★★ 만 스페셜</b>, 그 아래 등급은 일반 카드 · ★5 기본 0.005% · <b>180뽑부터 확률 UP</b> · 200뽑 확정. 일반·장비 티켓과 섞이지 않습니다.'
           : isSupp
-          ? '장비 티켓은 <b>장비 배너</b> 전용이에요 — <b>SSS+ 등장 시에만 장비</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
+          ? '장비 티켓은 <b>장비 배너</b> 전용이에요 — <b>ASTRA 등장 시에만 장비</b>가 나오고, 그 아래 등급은 일반 카드가 나옵니다.'
           : '티켓이 부족한 상태에서 뽑기를 누르면, 보유 은하옥이 충분할 때 부족분을 자동으로 교환할지 물어봐요. (픽업/상시 티켓은 서로 교환되지 않아요 · 장비 티켓은 별도)') +
         '</p>' +
       '</div>';
@@ -9477,7 +9524,7 @@
    *    직접 입력하면 도감 · 카드 상세 · 강화 · 배틀 스탯의 기준이 됩니다
    * ==================================================================== */
   var STAT_MAX = 99999;
-  /* SSS+ 는 한 단계 더 벌어지는 '신화 보정'을 더해, 픽뚫(×0.88)이어도 SSS·SS·S 보다 확실히 강합니다 */
+  /* ASTRA 는 한 단계 더 벌어지는 '신화 보정'을 더해, 픽뚫(×0.88)이어도 SSS·SS·S 보다 확실히 강합니다 */
   var TOP_GRADE_BONUS = { hp: 96, atk: 20, def: 10 };
   function gradeBaseStats(grade) {
     var gi = Math.max(0, rank(grade));
@@ -9501,7 +9548,7 @@
     if (!st) return 0;
     return Math.round(st.hp * 0.5 + st.atk * 6 + st.def * 4);
   }
-  /** 현재 픽업 카드 (없으면 픽업 SSS+ → 아무 SSS+) */
+  /** 현재 픽업 카드 (없으면 픽업 ASTRA → 아무 ASTRA) */
   function pickupBaselineCard() {
     var pc = (E.pickupCard && E.pickupCard()) || null;
     if (!pc) {
@@ -9519,7 +9566,7 @@
   function statsCompareHtml(stats) {
     var base = pickupBaselineCard();
     var bst = base ? cardBaseStats(base) : gradeBaseStats('SSS+');
-    var bname = base ? base.name : '픽업 SSS+';
+    var bname = base ? base.name : '픽업 ASTRA';
     var mine = normStats(stats);
     if (!mine) {
       return '<div class="stat-cmp is-empty">' + ico('chart') + ' 스탯을 입력하면 <b>현재 픽업(' + esc(bname) + ')</b>과 바로 비교해 드려요' +
@@ -9576,7 +9623,7 @@
   /* ════════════════════════════════════════════════════════════════════
    *  🎮 돈 벌기 — 내 뽑기 카드로 포켓몬 스타일 턴제 카드 배틀
    * ────────────────────────────────────────────────────────────────────
-   *  · 카드 등급(E~SSS+) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
+   *  · 카드 등급(E~ASTRA) + 보유 중복 수(레벨) → HP · 공격력 · 방어력
    *  · 난이도 3단계(쉬움 +40<i class="jade" aria-hidden="true"></i> / 보통 +60<i class="jade" aria-hidden="true"></i> / 어려움 +200<i class="jade" aria-hidden="true"></i>) · 상대는 풀 내 랜덤 카드 몬스터
    *  · 적 AI: 일반 공격 + "⚡ 적이 기를 모으고 있다!" 예고 → 다음 적 턴 강공격
    *         예고 뒤에 🛡️ 막기로 받아치면 강공격 피해 60% 경감 + 완벽 방어 카운터 (일반 공격은 50% 경감)
@@ -9587,7 +9634,7 @@
     var DIFFS = {
       easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, credits: 130, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
       normal: { key: 'normal', label: ico('fire') + ' 보통',  icon: ico('fire'), reward: 60, credits: 260, hpMul: 1.85, atkMul: 1.45, grades: ['C', 'A', 'S', 'SS'],    patterns: true,  wallChance: 0.70, frenzy: 'both', skillSp: 30, spGain: 16, skillMul: 1.25, chargeMul: 2.35, tip: '패턴 적극 발동 · 막기·고유 스킬·필살기 타이밍이 승부처' },
-      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, credits: 580, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · SSS+ Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
+      hard:   { key: 'hard',   label: ico('bolt') + ' 어려움', icon: ico('bolt'), reward: 200, credits: 580, hpMul: 3.10, atkMul: 2.05, grades: ['S', 'SS', 'SSS', 'SSS+'], patterns: true, wallChance: 0.80, frenzy: 'two',  skillSp: 40, spGain: 19, skillMul: 1.50, chargeMul: 2.60, tip: '진정한 엔드게임 보스 · ASTRA Lv.5~10 + 강화·고유 스킬·완벽한 막기 필수' }
     };
     var TIMERS = [];
     var S = null;              // 전투 세션
@@ -9603,10 +9650,10 @@
 
     function gradeIdx(g) { var i = rank(g); return i < 0 ? 0 : i; }
 
-  /** 카드 등급 + 보유 중복 수(레벨) + ⚡ 강화 레벨 + SSS+ 배너 역할 → HP · 공격력 · 방어력
+  /** 카드 등급 + 보유 중복 수(레벨) + ⚡ 강화 레벨 + ASTRA 배너 역할 → HP · 공격력 · 방어력
      *  · 보유 1장 = Lv.1, 중복 1장마다 +1 (최대 10)
      *  · ⚡ 강화 +1당 HP +14% · 공격 +11% · 방어 +9% (최대 +10 → HP ×2.4)
-     *  · SSS+ 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
+     *  · ASTRA 성능 차등: 한정 픽업 & 상시('standard') 100% · 픽뚫 75% */
     /*  🌠 장비 보너스 — 장착한 장비의 HP·공격력·방어력을 배틀 스탯에 그대로 합산
      *    (전용 대상 카드가 일치하면 ×1.25) · 상대(noSup=true)에는 적용하지 않습니다 */
     function cardStats(grade, owned, mult, enh, card, noSup, lvOverride) {
@@ -9791,7 +9838,7 @@
           return '<button class="pick-item' + (c.id === selId ? ' is-on' : '') + '" data-pick="' + esc(c.id) + '" type="button" style="--g:' + META[c.grade].color + '">' +
             '<span class="pick-art" data-art="' + esc(c.id) + '"></span>' +
             '<b class="pick-name">' + esc(c.name) + '</b>' +
-            '<i class="pick-lv">' + c.grade + ' · Lv.' + cardLv(c.id) +
+            '<i class="pick-lv">' + gl(c.grade) + ' · Lv.' + cardLv(c.id) +
               (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + '</i>' +
             (skP ? '<span class="pick-skill" title="' + esc(skP.detail) + '">' + skP.icon + ' ' + esc(skP.name) + '</span>' : '') +
             roleBadgeHtml(c, 'sm') +
@@ -9804,7 +9851,7 @@
         var d = DIFFS[k];
         return '<button class="diff-btn ' + k + '" data-diff="' + k + '" type="button">' +
           '<b>' + d.label + '</b><em>+' + d.reward + '<i class="jade" aria-hidden="true"></i></em><i>' + d.tip + '</i>' +
-          '<span class="diff-foe">상대 ' + d.grades[0] + '~' + d.grades[d.grades.length - 1] + '</span>' +
+          '<span class="diff-foe">상대 ' + gl(d.grades[0]) + '~' + gl(d.grades[d.grades.length - 1]) + '</span>' +
           '</button>';
       }).join('');
 
@@ -9937,7 +9984,7 @@
       log(ico('sword') + ' ' + S.foe.name + ' 이(가) 나타났다!' +
         (S.foe.skill ? ' — 상대 고유 스킬 「' + S.foe.skill.name + '」 주의!' : ''));
       if (ms.enhance >= 1) log(ico('sparkle') + ' +' + ms.enhance + '강 해금 — 전투 개시 기 +25 · 보호막 ' + S.me.shield + ' (최대 HP 12%)');
-      if (S.me.perk) log(ico('pickup') + ' 한정 SSS+ 특급 「' + S.me.perk.name + '」 — ' + S.me.perk.desc);
+      if (S.me.perk) log(ico('pickup') + ' 한정 ASTRA 특급 「' + S.me.perk.name + '」 — ' + S.me.perk.desc);
     }
 
     function renderArena() {
@@ -9955,7 +10002,7 @@
             '<span class="bt-portrait" id="btFoeCard"></span>' +
             '<div class="bt-info">' +
               '<div class="bt-name"><b>' + esc(S.foe.name) + '</b>' +
-                '<span class="bt-grade ' + gradeClass(S.foe.grade) + '" style="--g:' + META[S.foe.grade].color + '">' + esc(S.foe.grade) + '</span></div>' +
+                '<span class="bt-grade ' + gradeClass(S.foe.grade) + '" style="--g:' + META[S.foe.grade].color + '">' + esc(gl(S.foe.grade)) + '</span></div>' +
               '<div class="bt-hpbar foe"><i id="btFoeHp"></i></div>' +
               '<div class="bt-hptxt" id="btFoeHpTxt"></div>' +
               '<div class="bt-chips" id="btFoeChips"></div>' +
@@ -9969,7 +10016,7 @@
             '<span class="bt-portrait" id="btMeCard"></span>' +
             '<div class="bt-info">' +
               '<div class="bt-name"><b>' + esc(S.me.name) + '</b>' +
-                '<span class="bt-grade ' + gradeClass(S.me.grade) + '" style="--g:' + META[S.me.grade].color + '">' + esc(S.me.grade) + '</span>' +
+                '<span class="bt-grade ' + gradeClass(S.me.grade) + '" style="--g:' + META[S.me.grade].color + '">' + esc(gl(S.me.grade)) + '</span>' +
                 '<em class="bt-lv">Lv.' + S.me.level + (S.me.enhance ? ' · ' + ico('bolt') + '+' + S.me.enhance : '') + (S.me.rental ? ' · 대여' : '') + '</em>' +
                 (S.me.sup ? '<span class="bt-sup-chip" title="' + esc(S.me.sup.name) + ' · 보너스 HP+' + fmt(S.me.sup.bonus.hp) + ' 공+' + fmt(S.me.sup.bonus.atk) + ' 방+' + fmt(S.me.sup.bonus.def) + '">' + ico('warp') + ' ' + esc(S.me.sup.name) + '</span>' : '') + '</div>' +
               '<div class="bt-hpbar"><i id="btMeHp"></i></div>' +
@@ -10343,7 +10390,7 @@
       S.me.sp = 0;
       flashArena();
       if (window.Sound) window.Sound.battle.special();
-      banner(pierce ? ico('sparkle') + ' 방어 관통 필살기!!' : ico('sparkle') + ' ' + S.me.grade + ' 필살기!!', 'special');
+      banner(pierce ? ico('sparkle') + ' 방어 관통 필살기!!' : ico('sparkle') + ' ' + gl(S.me.grade) + ' 필살기!!', 'special');
       log(ico('sparkle') + ' 필살기 발동!');
       dash('#btMe', 'dash-up-big', function () {
         var pres = strikeFoe(sd, { kind: 'crit' });
@@ -10605,7 +10652,7 @@
       banner(ico('trophy') + ' 승리!', 'win');
       log(ico('trophy') + ' 승리! <i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥 · ' + ico('credit') + ' +' + fmt(creditGain) + ' 성운 크레딧을 받았습니다');
       if (window.Sound) window.Sound.battle.win();
-      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 은하옥 +' + fmt(reward) + ' · 성운 크레딧 +' + fmt(creditGain) + ' (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
+      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 승리 · 은하옥 +' + fmt(reward) + ' · 성운 크레딧 +' + fmt(creditGain) + ' (출전 ' + gl(S.me.grade) + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
         { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: true, gems: reward, credits: creditGain, rounds: S.round, foe: S.foe.name });
       if (S.me.usedSkill) {
         var bst = state.battleStats || (state.battleStats = { wins: 0, losses: 0, last: null });
@@ -10623,7 +10670,7 @@
       banner(ico('skull') + ' 패배…', 'lose');
       log(ico('skull') + ' 쓰러졌습니다. 보상은 없지만 다시 도전할 수 있어요!');
       if (window.Sound) window.Sound.battle.lose();
-      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 패배 (출전 ' + S.me.grade + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
+      logActivity('battle', '⚔️ ' + S.diff.label + ' 배틀 패배 (출전 ' + gl(S.me.grade) + ' ' + S.me.name + ' Lv.' + S.me.level + ')',
         { diff: S.diff.label, card: S.me.name, grade: S.me.grade, level: S.me.level, won: false, gems: 0, rounds: S.round, foe: S.foe.name });
       recordPlayResult('battle', { win: false, mode: PLAY_MODE_LABEL[S.diff.key] || S.diff.key, reward: 0 });
       refreshBars();
@@ -12180,7 +12227,7 @@
       ? '<img class="sa-img" src="' + esc(sup.img) + '" alt="' + esc((sup.name || '') + ' 일러스트') + '" />'
       : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">' + ico('warp') + '</b>';
     return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
-      '<span class="sa-grade">' + esc(grade) + '</span></div>';
+      '<span class="sa-grade">' + esc(gl(grade)) + '</span></div>';
   }
 
   /** 보너스 스탯 칩 (b = { hp, atk, def, match }) */
@@ -12264,7 +12311,7 @@
         '<div class="sup-copy">' +
           '<p class="eyebrow"><span class="pulse-dot"></span> EQUIPMENT PICKUP · 장비 뽑기</p>' +
           '<p class="banner-timer" id="supTimer">' + supTimerText() + '</p>' +
-          '<h2 class="sup-title">' + esc(pick.name) + ' <small>· ' + esc(pick.grade) + '</small></h2>' +
+          '<h2 class="sup-title">' + esc(pick.name) + ' <small>· ' + esc(gl(pick.grade)) + '</small></h2>' +
           '<p class="sup-sub">' + esc(pick.sub || supTargetLabel(pick)) + '</p>' +
           supBonusChips(pick.bonus, 'live') +
           (pick.effect ? '<p class="sup-effect">' + ico('warp') + ' <b>전용 효과</b> — ' + esc(pick.effect) + '</p>' : '') +
@@ -12285,7 +12332,7 @@
           '<p class="sup-stack">' + ico('warp') + ' 장비 스택 <b>' + fmt(stack) + '</b> / ' + hard +
             (state.supGuaranteed ? ' · <b class="guar">✦ 확천 준비</b>' : '') +
             ' · 보유 <b>' + fmt(state.suppTickets || 0) + '</b> ' + SUPP_ICON + '</p>' +
-          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>SSS+ 등장 시에만 장비</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 장비 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
+          '<p class="sup-note-line">' + ico('brightstar') + ' 이 배너에서는 <b>ASTRA 등장 시에만 장비</b>가 나오고, 그 아래 등급은 <b>일반 카드</b>가 나와요 · 장비 티켓은 상점 · 은하옥 교환으로 모을 수 있어요 · 장착 <b>' + fmt(equipped) + '</b>장</p>' +
           '<button class="ghost-btn sm sup-mine" id="btnSupMine" type="button">' + ico('warp') + ' 내 장비 (' + fmt(owned) + '종)</button>' +
           (rerunList.length ?
             '<div class="sup-rerun" id="supRerunRow">' +
@@ -12296,7 +12343,7 @@
                 var on = rerunPick && rerunPick.id === x.id;
                 return '<button class="sup-rerun-item' + (on ? ' is-on' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '" type="button" data-sup-rerun="' + esc(x.id) + '">' +
                   supArtHtml(x, 'srr-art') +
-                  '<span class="srr-tx"><b>' + esc(x.name) + '</b><i>' + esc(x.grade) + (on ? ' · ✓ 선택됨' : '') + '</i></span>' +
+                  '<span class="srr-tx"><b>' + esc(x.name) + '</b><i>' + esc(gl(x.grade)) + (on ? ' · ✓ 선택됨' : '') + '</i></span>' +
                 '</button>';
               }).join('') + '</div>' +
             '</div>' : '') +
@@ -12389,7 +12436,7 @@
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
     logActivity('pull', '🌠 장비 ' + count + '회 뽑기 · 최고 ' + res.results.reduce(function (a, b) { return rank(b.grade) > rank(a.grade) ? b : a; }, res.results[0]).grade,
       { count: count, banner: 'supporter', supporters: res.results.map(function (r) { return r.supporterId + ':' + r.grade; }) });
-    /* 📢 실시간 대박 뽑기 알림 — SSS · SSS+ 장비 */
+    /* 📢 실시간 대박 뽑기 알림 — SSS · ASTRA 장비 */
     postLiveAnnounce(res.results.map(function (r) {
       var s = r.supporter || E.supporterById(r.supporterId);
       return { grade: r.grade, name: (s && s.name) || r.supporterId || '장비' };
@@ -12440,7 +12487,7 @@
       var supN = results.filter(function (r) { return r.kind !== 'card'; }).length;
       var cardN = results.length - supN;
       var cards = results.map(function (r) {
-        /* 🌠 SSS+ 아래 등급 — 일반 카드 */
+        /* 🌠 ASTRA 아래 등급 — 일반 카드 */
         if (r.kind === 'card') {
           var c = r.card || E.BY_ID[r.cardId];
           if (!c) return '';
@@ -12451,7 +12498,7 @@
                 '<b class="sr-card-tag">' + ico('card') + ' 카드</b>' +
               '</div>' +
               '<div class="sr-info">' +
-                '<div class="sr-head"><span class="sr-g">' + esc(c.grade) + '</span><b>' + esc(c.name) + '</b></div>' +
+                '<div class="sr-head"><span class="sr-g">' + esc(gl(c.grade)) + '</span><b>' + esc(c.name) + '</b></div>' +
                 '<p class="sr-sub">' + esc(c.title || '') + '</p>' +
                 '<p class="sr-own">보유 <b>×' + fmt(ownC) + '</b> · ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업에 사용할 수 있어요</p>' +
               '</div>' +
@@ -12466,7 +12513,7 @@
               (r.featured ? '<b class="sr-pick">픽업</b>' : '') +
             '</div>' +
             '<div class="sr-info">' +
-              '<div class="sr-head"><span class="sr-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name) + '</b>' +
+              '<div class="sr-head"><span class="sr-g">' + esc(gl(sup.grade)) + '</span><b>' + esc(sup.name) + '</b>' +
                 (r.guaranteed ? '<i class="sr-guar">✦ 확천</i>' : '') + '</div>' +
               '<p class="sr-sub">' + esc(sup.sub || '') + '</p>' +
               supBonusChips(sup.bonus) +
@@ -12478,12 +12525,12 @@
       var bestName = (best.kind === 'card') ? ((best.card && best.card.name) || best.name || '') : (best.name || '');
       body.innerHTML =
         '<p class="sr-lead">' + ico('warp') + ' ' + count + '회 뽑기 결과 · ' +
-          '최고 등급 <b>' + esc(best.grade) + '</b> — ' + esc(bestName) + '!' +
+          '최고 등급 <b>' + esc(gl(best.grade)) + '</b> — ' + esc(bestName) + '!' +
           (lastEmberGain ? ' <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
           (lastStarGain ? ' <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '') +
           ' <span class="sr-lead-note">' + (supN
             ? '장비 <b>' + supN + '개</b> · 일반 카드 <b>' + cardN + '장</b> — 장비는 카드 상세 · ' + ico('bolt') + ' 강화 · 배틀 준비의 ' + ico('warp') + ' 슬롯에서 장착할 수 있어요.'
-            : 'SSS+ 등장 시에만 장비가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
+            : 'ASTRA 등장 시에만 장비가 나와요 — 이번에는 일반 카드 <b>' + cardN + '장</b>을 획득했어요.') + '</span></p>' +
         '<div class="sr-grid">' + cards + '</div>' +
         '<div class="p-actions">' +
           '<button class="solid-btn" id="srMine" type="button">' + ico('warp') + ' 내 장비</button>' +
@@ -12545,7 +12592,7 @@
         return '<div class="sb-row ' + gradeClass(sup.grade) + '" style="--g:' + META[sup.grade].color + '">' +
             supArtHtml(sup, 'sb-art') +
             '<div class="sb-main">' +
-              '<div class="sb-name"><span class="sb-g">' + esc(sup.grade) + '</span><b>' + esc(sup.name) + '</b>' +
+              '<div class="sb-name"><span class="sb-g">' + esc(gl(sup.grade)) + '</span><b>' + esc(sup.name) + '</b>' +
                 '<i class="sb-x">×' + fmt(supOwned(id)) + '</i></div>' +
               '<p class="sb-sub">' + esc(sup.sub || supTargetLabel(sup)) + '</p>' +
               supBonusChips(sup.bonus) +
@@ -12593,8 +12640,8 @@
     var card = E.BY_ID[cardId];
     var cur = E.equippedSupporter(state, cardId);
     if (card && E.canEquipSupporterOn && !E.canEquipSupporterOn(card)) {
-      body.innerHTML = '<div class="sp-head"><p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span></p></div>' +
-        '<p class="empty-note">' + ico('lock') + ' <b>S등급 이상</b> 카드에만 장비를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
+      body.innerHTML = '<div class="sp-head"><p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(gl(card.grade)) + '</span></p></div>' +
+        '<p class="empty-note">' + ico('lock') + ' <b>UR 등급 이상</b> 카드에만 장비를 장착할 수 있어요. 이 카드는 ' + ico('bolt') + ' 강화 · ' + ico('growth') + ' 레벨업만 가능해요.</p>' +
         supBackButton('카드로 돌아가기');
       bindSupBack(body); return;
     }
@@ -12603,8 +12650,8 @@
     var blockedIds = {};
     var all = E.supporters ? E.supporters().length : 0;
     var head = '<div class="sp-head">' +
-        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(card.grade) + '</span> 카드에 장착할 장비를 고르세요</p>' : '') +
-        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(cur.grade) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 장비가 없어요</p>') +
+        (card ? '<p class="sp-card">' + ico('card') + ' <b>' + esc(card.name) + '</b> <span>' + esc(gl(card.grade)) + '</span> 카드에 장착할 장비를 고르세요</p>' : '') +
+        (cur ? '<p class="sp-now">현재 장착 · <b>' + esc(cur.name) + '</b> (' + esc(gl(cur.grade)) + ')</p>' : '<p class="sp-now is-empty">아직 장착된 장비가 없어요</p>') +
       '</div>';
     if (!all) {
       body.innerHTML = head + '<p class="empty-note">아직 등록된 장비가 없어요.</p>' + supBackButton('카드로 돌아가기');
@@ -12626,7 +12673,7 @@
         return '<button class="sp-item' + (isOn ? ' is-on' : '') + (can ? '' : ' is-locked') + '" type="button" data-sup-eq="' + esc(id) + '" style="--g:' + META[sup.grade].color + '"' + (can ? '' : ' disabled aria-disabled="true"') + '>' +
             supArtHtml(sup, 'sp-art') +
             '<span class="sp-main">' +
-              '<span class="sp-name"><i class="sp-g">' + esc(sup.grade) + '</i><b>' + esc(sup.name) + '</b>' +
+              '<span class="sp-name"><i class="sp-g">' + esc(gl(sup.grade)) + '</i><b>' + esc(sup.name) + '</b>' +
                 (isOn ? '<em class="sp-on">✓ 장착 중</em>' : '') + '</span>' +
               '<span class="sp-sub">' + esc(sup.sub || supTargetLabel(sup)) + '</span>' +
               supBonusChips(b, 'sm') +
@@ -12665,7 +12712,7 @@
       });
     var head = '<div class="sp-head">' +
         '<div class="sp-sup">' + supArtHtml(sup, 'sp-art') +
-          '<div><b>' + esc(sup.name) + '</b> <i>' + esc(sup.grade) + '</i>' +
+          '<div><b>' + esc(sup.name) + '</b> <i>' + esc(gl(sup.grade)) + '</i>' +
           '<p>' + esc(supTargetLabel(sup)) + ' · 보유 ×' + fmt(supOwned(supId)) + ' · 장착 ' + fmt(supEquippedCount(supId)) + '</p></div>' +
         '</div>' +
         '<p class="sp-now">장착할 카드를 고르면 바로 적용돼요 (카드마다 1칸)</p>' +
@@ -12683,7 +12730,7 @@
         return '<button class="sp-carditem' + (on ? ' is-on' : '') + (can ? '' : ' is-locked') + '" type="button" data-sup-card="' + esc(c.id) + '" style="--g:' + META[c.grade].color + '"' + (can ? '' : ' disabled aria-disabled="true"') + '>' +
             thumbHtml(c) +
             '<span class="sp-cmain"><b>' + esc(c.name) + '<em class="sp-lock-win">' + ico('lock') + ' ' + esc(reqLabel) + ' 전용</em></b>' +
-              '<i>' + esc(c.grade) + ' · Lv.' + Math.max(1, Math.min(10, ownedCount(c.id))) + (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + '</i>' +
+              '<i>' + esc(gl(c.grade)) + ' · Lv.' + Math.max(1, Math.min(10, ownedCount(c.id))) + (enhLevel(c.id) ? ' · ' + ico('bolt') + '+' + enhLevel(c.id) : '') + '</i>' +
               (on ? '<em class="sp-on">✓ 장착 중</em>' : (other ? '<em class="sp-other">' + esc(other.name) + ' 장착 중</em>' : '')) +
             '</span>' +
           '</button>';
@@ -12709,7 +12756,7 @@
     if (!sup || !card) return;
     if (supOwned(supId) <= 0) { toast('보유하지 않은 장비예요.', 'warn'); return; }
     var _ec = E.BY_ID[cardId];
-    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('S등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + _ec.grade + ')', 'warn'); return; }
+    if (_ec && E.canEquipSupporterOn && !E.canEquipSupporterOn(_ec)) { toast('SSR 등급 이상 카드에만 장비를 장착할 수 있어요. (이 카드: ' + gl(_ec.grade) + ')', 'warn'); return; }
     if (!E.canEquipSupporter(sup, cardId)) { toast('이 장비는 ' + supTargetLabel(sup) + ' 카드에만 장착할 수 있어요.', 'warn'); return; }
     if (state.equippedSupporters[cardId] !== supId && supEquippedCount(supId) >= supOwned(supId)) {
       toast('보유 수(' + supOwned(supId) + ')만큼만 장착할 수 있어요. 다른 카드에서 해제해 주세요.', 'warn');
@@ -12721,7 +12768,7 @@
     renderStatus();
     var b = E.supporterBonus(sup, cardId);
     toast('🌠 ' + sup.name + ' → ' + card.name + ' 장착! (❤️+' + b.hp + ' ⚔️+' + b.atk + ' 🛡️+' + b.def + ')', 'gold');
-    logActivity('card', '🌠 ' + card.grade + ' ' + card.name + '에 장비 "' + sup.name + '" 장착',
+    logActivity('card', '🌠 ' + gl(card.grade) + ' ' + card.name + '에 장비 "' + sup.name + '" 장착',
       { card: card.name, supporter: sup.name, bonus: 'HP+' + b.hp + ' ATK+' + b.atk + ' DEF+' + b.def });
     refreshModal();   /* 카드 상세 · 강화 · 배틀 준비 · 장착 화면 모두 새로 그리면 스탯에 바로 반영 */
   }
@@ -12740,7 +12787,7 @@
   /* ── 관리자(👑 Singmingee 전용): 카드 편집/추가/숨김 · 현재 픽업 · 충전 코드 ──
    *  · /gacha/cardOverrides/{id}   등급·이름·부제·이미지 덮어쓰기 / deleted:true → 숨김
    *  · /gacha/customCards/{id}     관리자가 새로 추가한 카드 (사진/동영상 DataURL 또는 URL)
-   *  · /gacha/config/pickupCardId  현재 픽업(SSS+) 카드
+   *  · /gacha/config/pickupCardId  현재 픽업(ASTRA) 카드
    *  · /gacha/codes/{code}         충전 코드 (위 renderCodes 참고)
    */
   var BASE_POOL = E.POOL.slice();
@@ -13143,6 +13190,19 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "✨ 9단계 등급 개편(N~ASTRA) · 🌌 ASTRA 시네마틱 A·S·T·R·A · 🏠 ASTRA: STARLIGHT",
+      items: [
+        { title: '✨ 카드 등급 9단계 전면 개편 — N · R · HR · SR · SSR · UR · MYTH · CELESTIA · ASTRA', text: 'E → N · D → R · C → HR · B → SR · A → SSR · S → UR · SS → MYTH · SSS → CELESTIA · SSS+ → ASTRA. 기존 카드와 보유 기록·뽑기 스택·천장은 그대로 유지되고, 화면에 보이는 등급 이름만 새 9단계로 바뀝니다. 확률표 · 도감 · 상점 · 보유 카드 · 배틀 · 화폐전쟁 · 업적까지 모든 화면에 반영했어요.' },
+        { title: '🌌 ASTRA 시네마틱 — A · S · T · R · A 5글자 촤라락', text: 'A → S → T → R → A 다섯 글자가 0.16초 간격으로 촤라락 새겨집니다. 글자마다 묵직한 팀파니 5연타와 플레어·화면 진동이 박자에 맞춰 터지고, 뒤에서는 회전하는 아스트롤라베 링과 성운이 골드·라벤더 프리즘으로 빛납니다. 마지막 A가 찍히면 마무리 별이 터지고 카드 뒷면이 긴장하며 떨리다 3D로 뒤집히며, 골드·라벤더 다중 충격파와 별빛 워프·섬광이 함께 퍼집니다.' },
+        { title: '🏠 새 타이틀 화면 · 앱 아이콘 — ASTRA: STARLIGHT', text: 'Cinzel과 Noto Serif KR로 타이틀을 새로 다듬고, 화면 중앙에 크게 회전하는 아스트롤라베 엠블럼과 성광·궤도 링을 세웠습니다. 시작 버튼은 화면 아래로 옮겨 누르기 편하게 했고, 홈 화면 앱 아이콘도 골드·라벤더 아스트롤라베로 새로 만들었습니다.' },
+        { title: '⚔️ 성운 화폐전쟁 — 좌측 이미지 턴 순서 바 · Lv.1 시작 · 최대 출전 Lv+2', text: '전투 아레나 왼쪽 레인에 카드 이미지가 들어간 세로 턴 순서 바가 생겼습니다(모바일은 상단 가로 스트립). 이제 Lv.1에서 시작해 레벨+2명(3~12명)까지 출전하며, 최대 인원을 채우지 않고 출전하면 [최대 인원수가 아닌데 전투에 출전할까요?] 확인 창이 뜹니다 — [이번 게임에서 보지 않기]를 체크하면 이번 판 동안 다시 묻지 않아요.' },
+        { title: '🖥️ 화폐전쟁 전체화면 고정 · 하단 독 확대 · [출전] 이동 · 연승/연패 표시', text: '화폐전쟁 화면이 항상 화면 전체를 꽉 채우고, 화면 뒤 홈 페이지가 스크롤되지 않습니다. 하단 독을 세로로 키워 대기석·유닛을 크게 보여 주고, [출전] 버튼은 [상점] 옆으로 옮겼습니다. 연승은 N연승, 연패는 N연패로 표시합니다.' },
+        { title: '🪟 모달이 화면 중앙에 뜨고, 열려 있는 동안 뒤 화면은 스크롤 잠금', text: '아이패드에서 돈 벌기 같은 긴 모달을 열 때 상단 제목·닫기 버튼이 화면 위로 잘리던 문제를 고쳤습니다. 이제 어떤 모달이든 화면 안에 맞춰 정중앙에 열리고, 모달 안쪽만 스크롤되며 바깥 홈 화면은 움직이지 않습니다.' },
+        { title: '🃏 등급 배지 한 줄 정리 · 뽑기 확률표 가독성', text: 'CELESTIA · MYTH · ASTRA처럼 길어진 등급 이름이 카드 모서리·도감·상점·화폐전쟁·전투 카드에서 줄바꿈으로 깨지지 않게 한 줄 고정과 폰트·여백을 다듬었습니다. 확률표와 통계 바도 등급 이름 칸을 넓혀 한눈에 읽힙니다.' }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🏠 성운 화폐전쟁 전용 홈 · 🏅 HP 티어 · 🎖️ 게임 등급 · 👥 친구와 같이하기 · ✨ 시인성 개편",
       items: [
         { title: '🏠 화폐전쟁 전용 풀스크린 홈 — 시작 확인 · 내 티어 · 보상 안내 · HP 티어표', text: "돈 벌기 → 성운 화폐전쟁을 누르면 작은 팝업이 아니라 화폐전쟁 전용 풀스크린 홈이 열립니다. 상단 헤더에 성운 화폐전쟁 타이틀 · 내 현재 티어 배지 · [나가기], 중앙에 '성운 화폐전쟁을 시작하시겠습니까?' 확인 문구와 [솔로 플레이 (AI)] · [친구와 같이하기] · [튜토리얼 다시하기] · [하는 법] 버튼이 있습니다. 저장된 판이 있으면 [이어하기] · [새로 시작]으로 바뀌고, 처음 입장이면 시작과 함께 7단계 튜토리얼이 진행됩니다. 아래 카드에는 내 티어(현재 티어 · 다음 티어까지 진행도 · 최고 라운드 · 최고 남은 HP · 완전 클리어 횟수), 클리어 보상 안내, 전체 티어표와 HP 승급 조건이 한눈에 정리됩니다." },
@@ -13155,13 +13215,13 @@
         { title: '✕ 닫기 버튼 · 합성 가능 / 재료 부족 · 시작 버튼 통합 · 아레나 수정', text: "모든 모달(장비·유물 · 상점 · 시너지·공략 · 하는 법 · 나가기 · 결산 등)의 우측 상단 닫기 버튼을 별 아이콘에서 누구나 알아보는 [✕ 닫기] 버튼으로 바꿨습니다. 장비 모달은 합성 가능한 유물을 골드/시안 테두리와 [✨ 합성 가능] 버튼으로 강조하고 재료가 부족한 유물은 [재료 부족]과 차분한 톤으로 구분하며, 재료 보유 수(1/2)를 표시합니다. 중복으로 두 개 보이던 크립 시작 버튼은 하단 독의 시작 버튼 하나로 합쳤고, 전투 아레나가 전체화면 위에 확실히 열리지 않아 전투가 건너뛰어지던 문제를 수정했습니다." },
         { title: '📦 v189 함께 정리 — 전체화면 · 상점 팝업 · 나가기 모달 · 친구 방 버튼', text: "지난 v189에서 추가되었던 성운 화폐전쟁 전체화면 레이아웃(상단 HUD · 좌측 유대 · 중앙 3×6 보드 · 하단 상점 독), 등급 배지 · 코스트 확률 · 합체 임박 2/3이 표시되는 상점 팝업, [잠깐 나갔다 오기 / 이번 판 포기 / 계속 플레이] 나가기 선택 모달, 상단 친구 방 버튼 내용을 이번 패치노트에 함께 담았습니다. 홈 화면 모험 카드 부제도 [카드 배틀 · 스토리 · 심연]이 잘 보이도록 정리하고 카드 배틀 · 성운의 심연 바로가기 칩을 추가했습니다." },
         { title: '🎵 화폐전쟁 전용 BGM · 🎹 액션 효과음 · 🪙 코인 입출금 애니메이션', text: "성운 화폐전쟁 전용 BGM(잔잔한 8마디 전략/라운지 톤 — 따뜻한 패드, 4분음표 워킹 베이스, 8분음표 아르페지오, 여린 피아노 멜로디, 프레이즈마다 한 옥타브 변주)을 추가했습니다. 화폐전쟁에 들어가면 홈/도약 BGM 은 정지하고 전용 BGM 하나만 흐르며, 나가면 홈 BGM 으로 돌아옵니다. 유닛 구매 · 3장 합체(★2/★3) · 판매 · 경험치 구매/레벨업(한 옥타브 상승) · 리롤 · 상점 잠금 · 장비 합성 · 장착 · 증강체 선택 · 라운드 시작마다 전용 효과음이 나고, 모두 마스터 리미터와 배경음악/SFX 설정·음소거 규칙을 따릅니다. 골드를 얻으면 코인 칩이 골드 HUD 로 날아가 모이며 +XG 팝업과 골드 배지 펄스가, 지출하면 코인 칩이 튀어 빠지며 -XG 팝업이 표시됩니다 (GPU transform/opacity 기반 0.5~0.6초 자동 정리)." },
-        { title: '✨ SSS+ 뽑기 S → S → S → + 촤라락 순차 등장', text: "SSS+ 시네마틱에서 S · S · S · + 네 글자가 한꺼번에 뜨지 않고 0.16초 간격으로 하나씩 촤라락 등장하도록 애니메이션과 타격 타이밍을 바로잡았습니다. 글자마다 화면 진동·광휘 플레어·사운드가 그 박자에 맞춰 터집니다." },
+        { title: '✨ ASTRA 뽑기 A → S → T → R → A 촤라락 순차 등장', text: "ASTRA 시네마틱에서 A · S · T · R · A 다섯 글자가 한꺼번에 뜨지 않고 0.16초 간격으로 하나씩 촤라락 등장하도록 애니메이션과 타격 타이밍을 바로잡았습니다. 글자마다 화면 진동·광휘 플레어·사운드가 그 박자에 맞춰 터집니다." },
         { title: '🛠️ 버그 수정 — 보상 캡슐 열기 · 크립 시작 시 전투 아레나', text: "보상 캡슐(1-4 등)의 [캡슐 열기] 버튼이 캡슐 화면을 다시 열기만 하고 보상이 나오지 않던 문제를 고쳤습니다. 또 전투 아레나가 전체화면 뒤에 가려져 크립 시작을 누르면 전투 장면 없이 연승·골드만 오르던 문제를 수정해, 이제 모든 크립 · 일반 전투 · 보스 · 조우 라운드에서 아레나가 화면 위에 열리고 실제 공격·스킬·HP·마나 교전이 보입니다." }
       ]
     },
     {
       tag: '이전 패치',
-      title: "💰 성운 화폐전쟁 · 🌌 성흔 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
+      title: "💰 성운 화폐전쟁 · 🌌 성흔 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ ASTRA 웅장 개편",
       items: [
         { title: '💰 성운 화폐전쟁 — 스테이지 · 증강체 · 아레나 자동전투', text: '돈 벌기 모달의 세 번째 탭입니다. 파티 HP 100으로 1차원 6 · 2차원 7 · 3차원 7 라운드를 진행합니다. 1-1~1-3은 크립(중립 몬스터) 라운드로 골드와 기본 장비를 모으고, 2-1 · 3-1은 실버·골드·프리즘 증강체 3택1, 중간중간 보물·보급·조우 라운드가 이어지며 마지막은 보스입니다. 상점에는 레벨별 코스트 등장 확률표가 나오고, 잠금으로 상점을 유지하며, 이자(10골드당 +1, 최대 +5)와 연승·연패 보너스를 함께 받습니다. 전투는 적·아군 진영이 마주 보는 아레나에서 HP와 마나가 차오르고 마나 100에서 스킬이 터지는 자동전투로, 1× · 2× · 결과 보기로 볼 수 있습니다. 상단 [하는 법]에서 언제든 규칙을 다시 볼 수 있어요.' },
         { title: '🛍️ 상점 · 자동 합체 · 전후방 배치 · 유대 · 유물', text: '상점 5칸에 1~5코스트 카드가 나오고 리롤 2골드 · 잠금 · 경험치 구매(레벨 = 출전 인원) · 판매를 지원합니다. 같은 카드 3장은 자동 ★2, ★2 3장은 ★3으로 합체되고, 전방 4 · 후방 6 · 대기석 9에 배치합니다. 카드마다 적정 자리가 있어 맞게 놓으면 역량 강화 +18%, 어긋나면 경고가 뜹니다. 유대는 10종으로 2/4/6명마다 단계가 오르고, 기본 장비 5종을 2개 합치면 고급 유물 15종이 됩니다. 투자 환경·전략 노드에서는 3택1로 이자 상한·리롤 비용·유대 효과 같은 규칙을 바꿉니다.' },
@@ -13169,27 +13229,27 @@
         { title: '🎓 첫 입장 전용 튜토리얼 · ❓ 다시보기', text: '홈이나 로그인 화면에서는 뜨지 않습니다. 성운 화폐전쟁에 처음 들어갔을 때만 고용 → ★2 합체 → 전후방 배치와 유대 → 공략 적용 → 유물 합성·장착 → 전투 시작 순서의 6단계 튜토리얼이 자동으로 시작되고, 상단 ? 버튼으로 언제든 다시 볼 수 있습니다.' },
         { title: '🪙 결산 보상 — 은하옥 + 성운 크레딧', text: '노드를 통과할 때마다 성운 크레딧이 쌓이고, 결산에서 진도(차원·노드)에 따라 은하옥과 성운 크레딧을 받습니다. 3차원을 완전히 돌파하면 추가 보상이 있습니다.' },
         { title: '🌌 성흔 유대 — 카드마다 새겨진 별자리', text: '모든 카드에 성흔가 하나씩 새겨집니다 — 섬멸 · 유성 · 성찰 · 공명 · 공허 · 수호 · 개화 · 잔향 · 축전. 카드의 포지션과 속성에 맞춰 배정되고, 4인 파티에 같은 성흔 카드가 2 / 3 / 4명 모이면 성흔 유대가 발동해 실제 전투의 공격 · 체력 · 방어가 올라갑니다. 파티 편성 화면에서 지금 모인 성흔와 단계를 한눈에 볼 수 있고, 도약 배너에서는 이번 픽업 카드의 성흔를 미리 확인할 수 있습니다. 성운 화폐전쟁에서도 같은 성흔 2/4/6명 유대가 그대로 작동합니다.' },
-        { title: '🌠 SSS+ 연출 성흔 문양 — 뒤집기 전에 오는 예감', text: 'SSS+ 연출에서 S · S · S · + 가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성흔 문양과 이름이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성흔와 같으면 이번 픽업, 다른 성흔면 픽뚫이라는 것을 카드가 뒤집히기 전에 은근히 알 수 있습니다.' },
+        { title: '🌠 ASTRA 연출 성흔 문양 — 뒤집기 전에 오는 예감', text: 'ASTRA 연출에서 A · S · T · R · A 가 지나간 뒤 카드 뒷면이 긴장하며 떨릴 때, 이번 카드의 성흔 문양과 이름이 카드 뒤에서 빛나며 떠오릅니다. 픽업 카드의 성흔와 같으면 이번 픽업, 다른 성흔면 픽뚫이라는 것을 카드가 뒤집히기 전에 은근히 알 수 있습니다.' },
         { title: '🎨 속성 이름 정리 — 작열 · 빙결 · 뇌전 · 질풍 · 균열 · 성광 · 강타', text: '7속성의 표시 이름을 게임만의 이름으로 정리했습니다. 배지 · 파티 편성 · 화폐전쟁 유대 · 약점 격파 안내에 모두 반영되며, 내부 속성 키와 아이콘은 그대로라 저장된 카드·전적·파티에는 영향이 없습니다.' },
         { title: "📄 What's New 팝업 페이지 넘김", text: '업데이트 팝업 항목이 많아 화면 밖으로 잘리던 문제를 고쳤습니다. 화면 높이에 맞춰 3~4개씩 나눠 보여 주고, 아래에 ← 이전 · 1 / N · 다음 장 → · 확인 · 시작하기 버튼을 두었습니다.' },
         { title: '🪙 성운 크레딧 — 모든 콘텐츠에서 지급', text: '크리스마스 이벤트 미션 8종과 성운 화폐전쟁에도 성운 크레딧이 붙었습니다. 카드 배틀 성운 크레딧은 쉬움 130 · 보통 260 · 어려움 580으로, 스토리·던전·레이드·심연·월드 보스도 조금 더 넉넉해졌습니다. 한 판에 수만 개가 쌓이지 않도록 구간별로 나눠 지급합니다.' },
-        { title: '✨ SSS+ 시네마틱 — 웅장함 업그레이드', text: '거대하게 회전하는 성운·블랙홀 코어, 다층 아스트롤라베 링, 성흔 줌인 카메라를 더했습니다. S → S → S → + 가 찍힐 때마다 묵직한 화면 진동과 플래티넘 광휘가 터지고, 플립 순간 오로라 파동·3D 후광·별빛이 화면 전체로 퍼집니다. 전용 시네마틱 사운드는 서브베이스 드론 위로 와이드 패드가 고조되고 팀파니 4연타 뒤 플립에서 메이저 코드 크레센도로 터지며, 종료 시 부드럽게 원래 배경음악으로 돌아갑니다.' }
+        { title: '✨ ASTRA 시네마틱 — 웅장함 업그레이드', text: '거대하게 회전하는 성운·블랙홀 코어, 다층 아스트롤라베 링, 성흔 줌인 카메라를 더했습니다. A → S → T → R → A 가 찍힐 때마다 묵직한 화면 진동과 골드·라벤더 광휘가 터지고, 플립 순간 오로라 파동·3D 후광·별빛이 화면 전체로 퍼집니다. 전용 시네마틱 사운드는 서브베이스 드론 위로 와이드 패드가 고조되고 팀파니 5연타 뒤 플립에서 메이저 코드 크레센도로 터지며, 종료 시 부드럽게 원래 배경음악으로 돌아갑니다.' }
       ]
     },
     {
       tag: '이전 패치',
-      title: "🪙 성운 크레딧 · 📱 홈 화면 앱 상단 여백 · ⚔️ 1:1 대결 수정 · 🎯 워프 포지션·속성 배지 · ✨ SSS+ 시네마틱 개편",
+      title: "🪙 성운 크레딧 · 📱 홈 화면 앱 상단 여백 · ⚔️ 1:1 대결 수정 · 🎯 워프 포지션·속성 배지 · ✨ ASTRA 시네마틱 개편",
       items: [
         { title: "🪙 새 재화 「성운 크레딧」 — 레벨업·편의·꾸미기 전용", text: "레벨업 물약 전 종류와 번개 에너지 충전, 상점의 칭호·프로필 테두리를 새 재화 성운 크레딧으로 구매합니다. 카드 배틀(쉬움 100 · 보통 200 · 어려움 450), 스토리·던전·보스 레이드, 성운의 심연, 출석 보상, 중복 분해, 배틀패스, 업적, 친구 대결에서 넉넉하게 모을 수 있고, 기존 계정에는 3,000개가 첫 환영 크레딧으로 바로 적립됩니다." },
-        { title: "🛍️ 상점 품목 분리 — 뽑기 경제는 그대로", text: "픽업·상시·장비·스페셜 티켓, 랜덤 카드 상자, 은하옥 주머니, 픽뚫 SSS+ 선택 교환은 기존처럼 은하옥·별빛 잔광·찬란한 별빛을 씁니다. 물약·번개 충전·칭호·테두리만 성운 크레딧으로 옮겨 뽑기 재화와 육성 재화를 분리했어요." },
+        { title: "🛍️ 상점 품목 분리 — 뽑기 경제는 그대로", text: "픽업·상시·장비·스페셜 티켓, 랜덤 카드 상자, 은하옥 주머니, 픽뚫 ASTRA 선택 교환은 기존처럼 은하옥·별빛 잔광·찬란한 별빛을 씁니다. 물약·번개 충전·칭호·테두리만 성운 크레딧으로 옮겨 뽑기 재화와 육성 재화를 분리했어요." },
         { title: "📱 홈 화면에 추가(PWA) — 상단 버튼 가림 수정", text: "아이패드 홈 화면 앱에서 상태바 아래로 상단 버튼이 겹쳐 눌리지 않던 문제를 고쳤습니다. 상태바 스타일을 black으로 바꾸고, 이미 홈 화면에 추가해 둔 기기에서도 최소 32px(아이폰 노치·다이내믹 아일랜드는 안전 영역만큼) 안전 여백을 확보해 홈·타이틀·설정·우편함·접속자·계정 버튼과 전체화면 모달의 ← 목록으로 · ✕ 가 항상 눌립니다." },
         { title: "⚔️ 친구 1:1 대결 신청 버그 수정", text: "초대 확인 주기를 7초에서 2.5초로 줄이고, 친구·대결 버튼에 받은 초대 배지가 실제로 표시되게 고쳤습니다. 받은 초대 창을 실수로 닫아도 초대는 유지되며 친구 목록에서 수락할 수 있고, 전투 중에는 방해하지 않도록 전투가 끝난 뒤 이어서 알려 줍니다." },
-        { title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) SSS+ 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(작열·빙결·뇌전·질풍·균열·성광·강타) 배지를 한눈에 보여 줍니다." },
-        { title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 SSS+(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
+        { title: "🎯 도약(워프) 카드 포지션 · 속성 배지", text: "메인 픽업(단일·더블), 복각 선택 칩, Special Warp, 상시(픽뚫) ASTRA 선택 카드에 그 캐릭터의 포지션(딜러·섭딜·서포터·힐러)과 속성(작열·빙결·뇌전·질풍·균열·성광·강타) 배지를 한눈에 보여 줍니다." },
+        { title: "✨ Special Warp 50:50 픽뚫 수정", text: "등록된 ★5 스페셜 캐릭터가 픽업 1명뿐일 때 픽뚫 풀이 비어 ★5가 100% 픽업만 나오던 문제를 고쳤습니다. 이제 매 ★5마다 50% 픽업 · 50% 픽뚫이 실제로 동작하고, 픽뚫은 ASTRA(상시·픽뚫 풀 우선) 카드로 지급됩니다." },
         { title: "🎵 뽑기 중에는 뽑기 BGM만 — 홈 BGM 완전 분리", text: "홈에서 도약(뽑기)으로 들어가거나 뽑기 소환·시네마틱을 시작하면 홈(타이틀) BGM이 즉시 정지하고 도약 BGM·소환 사운드만 재생됩니다. 다시 홈으로 돌아오면 홈 BGM이 자연스럽게 이어집니다." },
-        { title: "✨ SSS+ 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. S → S → S → + 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
+        { title: "✨ ASTRA 풀스크린 시네마틱 전면 개편", text: "칠흑 우주 위 1px 아나모픽 슬래시 광선, 얇은 궤도 헤어라인 링, 4각 별빛과 플래티넘 실버·아이스 샴페인·아이리스 팔레트로 새로 갈아엎었습니다. A → S → T → R → A 가 날카로운 지오메트릭 타이포로 촤라락 새겨지고 수평 광선이 글자를 스치며, 옵시디언 카드 뒷면이 공명하다 1px 충격파 링과 함께 3D(1400px)로 뒤집힙니다." },
         { title: "🏷️ 타이틀 위계 교체 — ASTRA: STARLIGHT", text: "타이틀 화면 · 로그인 게이트 · 상단 바 로고에서 큰 메인 타이틀이 ASTRA: STARLIGHT, 아래 작은 한글 부제가 아스트라: 별빛의 기록으로 바뀌었습니다." },
-        { title: "🔊 v187 개선도 함께 — 뽑기 소리·스토리 다음 스테이지·심연 잠금", text: "뽑기 연속 스킵 시 소리가 겹치거나 찌그러지지 않도록 마스터 리미터와 채널 정리를 넣었고, 스토리 승리 팝업에 [다음 스테이지로] 버튼, 랜덤 상자 SSS+ 시네마틱, 성운의 심연 재도전 잠금이 추가되었습니다." }
+        { title: "🔊 v187 개선도 함께 — 뽑기 소리·스토리 다음 스테이지·심연 잠금", text: "뽑기 연속 스킵 시 소리가 겹치거나 찌그러지지 않도록 마스터 리미터와 채널 정리를 넣었고, 스토리 승리 팝업에 [다음 스테이지로] 버튼, 랜덤 상자 ASTRA 시네마틱, 성운의 심연 재도전 잠금이 추가되었습니다." }
       ]
     },
     {
@@ -13199,7 +13259,7 @@
         { title: '🎄 크리스마스 기념 이벤트 — 2026년 12월 31일 23:59:59까지', text: '홈 상단에 크리스마스 기념 이벤트 배너가 열렸습니다. 남은 기간 카운트다운이 표시되고, 배너를 누르면 전용 이벤트 창이 열립니다. 이벤트 기간이 지나면 배너와 보상 수령이 자동으로 종료됩니다.' },
         { title: '🎁 크리스마스 미션 8종 — 뽑기권과 은하옥 보상', text: '크리스마스 접속하기, 출석 보상 받기, 도약(뽑기) 30회, 카드 배틀·모험 클리어 10회, 약점 격파 15회, 카드 강화·레벨업 10회, 스토리 스테이지 클리어 5회, 미션 올클리어까지 8개 미션입니다. 보상은 픽업·상시·장비 티켓과 은하옥 중심으로 구성했고, 수령 기록은 계정에 저장되어 새로고침·재접속 후에도 초기화되거나 중복 수령되지 않습니다.' },
         { title: '🟢 N명 접속 중 — 상단 바 이동 · 사운드 버튼 정리', text: '홈 히어로에 있던 실시간 접속자 배지를 상단 바에 항상 보이게 올렸습니다. 접속자 배지를 누르면 지금 접속한 유저 목록과 비친구 1:1 대결 신청 창이 열립니다. 기능이 겹치던 상단 사운드 버튼은 삭제했고, 사운드 조절은 설정 창에서 그대로 사용할 수 있습니다.' },
-        { title: '🌱 초보 7장 할인 초기화 버그 수정', text: '상시 10연차 7장 초보 할인이 새로고침이나 재접속 후 다시 풀리던 문제를 고쳤습니다. 할인을 한 번 사용하면 계정에 영구 잠금으로 저장되어 다시 할인되지 않으며, 첫 SSS+ 획득 전까지의 50뽑 확정 혜택은 유지됩니다.' },
+        { title: '🌱 초보 7장 할인 초기화 버그 수정', text: '상시 10연차 7장 초보 할인이 새로고침이나 재접속 후 다시 풀리던 문제를 고쳤습니다. 할인을 한 번 사용하면 계정에 영구 잠금으로 저장되어 다시 할인되지 않으며, 첫 ASTRA 획득 전까지의 50뽑 확정 혜택은 유지됩니다.' },
         { title: '📖 스토리 난이도 하향 · 첫 클리어 은하옥 80~200개', text: '스토리 챕터 1~3 전체 72스테이지를 돈벌이용으로 무리 없이 깰 수 있도록 적 스탯과 스토리 보스 등급을 낮췄습니다. 각 스테이지 첫 클리어 은하옥 보상은 80~200개 범위로 재조정했으며, 뒤 챕터와 보스 스테이지로 갈수록 더 많이 받습니다.' }
       ]
     },
@@ -13241,12 +13301,12 @@
         { title: '✨ 불티 · 유성 · 스피드라인 · 충격파', text: '뒤쪽에는 별과 유성 · 스피드라인이, 앞쪽에는 임팩트 불티와 퍼져 나가는 충격파 링 · 떠오르는 별가루가 그려집니다. 그림 해상도를 1.5배까지만 쓰고 가벼운 움직임만 사용해 휴대폰과 아이패드에서도 부드럽게 재생됩니다.' },
         { title: '🔊 PV 전용 사운드가 붙었습니다', text: '낮게 깔리는 저음 드론 위로 상승 라이저가 올라가고, 카드가 공개되는 순간 임팩트 붐과 크리스탈 화음이 터집니다. 설정의 뽑기 연출 볼륨과 음소거를 그대로 따르고, PV가 도는 동안에는 배경음악이 살짝 작아졌다가 끝나면 원래대로 돌아옵니다.' },
         { title: '⏭️ 건너뛰기 · 다시 보기 그대로', text: '오른쪽 위 [건너뛰기]를 누르면 바로 최종 화면으로 넘어가고, [지금 도약 하러 가기] 버튼으로 그 픽업으로 이동합니다. 픽업마다 한 번만 재생되고, 관리자 설정에서 끌 수 있는 것도 그대로예요.' },
-        { title: '🖥️ 보유 카드 · 육성이 전체화면으로 바뀌었습니다', text: '가운데 작은 팝업이 아니라 화면 전체를 채우는 페이지로 열립니다. 아이패드 · 휴대폰에서 카드가 훨씬 크게 보이고 한 줄에 더 많이 담깁니다. 위쪽 요약(보유 종수 · 총 장수 · 최고 레벨 · 강화 대기)과 티어 점프 칩으로 ★5 · SSS+ · SS 구간을 바로 찾아갈 수 있어요.' },
+        { title: '🖥️ 보유 카드 · 육성이 전체화면으로 바뀌었습니다', text: '가운데 작은 팝업이 아니라 화면 전체를 채우는 페이지로 열립니다. 아이패드 · 휴대폰에서 카드가 훨씬 크게 보이고 한 줄에 더 많이 담깁니다. 위쪽 요약(보유 종수 · 총 장수 · 최고 레벨 · 강화 대기)과 티어 점프 칩으로 ★5 · ASTRA · MYTH 구간을 바로 찾아갈 수 있어요.' },
         { title: '🎴 카드 타일은 핵심 정보만 크게', text: '카드마다 작은 회색 안내 문구를 없애고 이름 · 레벨 · 강화 · 보유 수량 · 장착 장비 · 강화 가능 표시만 또렷하게 남겼습니다. 강화할 수 있는 카드에는 금빛 「강화」 배지가 붙습니다.' },
         { title: '🃏 카드 육성도 전체화면 · 좌우 2단', text: '왼쪽에는 카드 그림과 핵심 스탯 · 고유 스킬 · 장착 장비, 오른쪽에는 강화 · 레벨업 · 장비 · 분해 탭이 놓입니다. 아이패드 가로에서는 두 칸이 각자 스크롤돼 아래 버튼까지 편하게 닿고, 휴대폰에서는 위아래로 쌓여 수치가 큼직하게 보입니다. [← 보유 카드로]로 목록에 바로 돌아옵니다.' },
-        { title: '✨ 모든 카드에 고유 돌파(강화) 효과', text: '103장 전 카드가 각자의 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과를 갖습니다. ★5 · SSS+ 는 +1강부터 +10강까지 매 단계마다 능력치와 스킬 수치가 오르고, +1 · +3 · +6 · +10 에서 그 카드만의 기믹이 열립니다. SSS 이하 등급은 매 단계 기본 성장에 +1 · +3 · +6 · +10 고유 효과가 더해집니다. 표시만 되는 게 아니라 배틀 · 파티 · 친구 대전의 실제 능력치와 고유 스킬 피해 · 회복 · 보호막 · 지속 피해 · 기 회복 · 방어 관통에 그대로 반영됩니다.' },
+        { title: '✨ 모든 카드에 고유 돌파(강화) 효과', text: '103장 전 카드가 각자의 속성 · 포지션 · 고유 스킬에 맞는 돌파 효과를 갖습니다. ★5 · ASTRA 는 +1강부터 +10강까지 매 단계마다 능력치와 스킬 수치가 오르고, +1 · +3 · +6 · +10 에서 그 카드만의 기믹이 열립니다. CELESTIA 이하 등급은 매 단계 기본 성장에 +1 · +3 · +6 · +10 고유 효과가 더해집니다. 표시만 되는 게 아니라 배틀 · 파티 · 친구 대전의 실제 능력치와 고유 스킬 피해 · 회복 · 보호막 · 지속 피해 · 기 회복 · 방어 관통에 그대로 반영됩니다.' },
         { title: '🧭 강화하면 뭐가 강해지는지 바로 보입니다', text: '강화 탭 맨 위에 총 보유 · 원본 1장 보호 · 강화용 중복 · +10까지 남은 장수를 정리했고, 버튼 바로 위에 「다음 +N강 달성 시」 카드로 능력치 상승분 · 스킬 계수 변화 · 이번 단계에서 열리는 돌파 효과를 적어 두었습니다. 그 아래로 +1~+10 돌파 로드맵이 활성 · 다음 목표 · 잠금으로 구분되어 나옵니다. 강화가 끝나면 방금 열린 효과가 알약 안내로 뜹니다.' },
-        { title: '⚖️ 픽뚫 SSS+ 는 확실히 아래로', text: '픽뚫 SSS+ 의 기본 체급을 한정 · 상시 SSS+ 의 75% 로 맞추고, 돌파 상승폭도 72% 로 절제했습니다. 같은 카드 · 같은 강화 +10 에서 픽업 SSS+ 가 HP · 공격 · 방어 모두 75% 우위, 고유 스킬 피해도 84% 수준으로 벌어집니다 — 픽업을 뽑는 의미가 남습니다.' },
+        { title: '⚖️ 픽뚫 ASTRA 는 확실히 아래로', text: '픽뚫 ASTRA 의 기본 체급을 한정 · 상시 ASTRA 의 75% 로 맞추고, 돌파 상승폭도 72% 로 절제했습니다. 같은 카드 · 같은 강화 +10 에서 픽업 ASTRA 가 HP · 공격 · 방어 모두 75% 우위, 고유 스킬 피해도 84% 수준으로 벌어집니다 — 픽업을 뽑는 의미가 남습니다.' },
         { title: '📊 육성 탭마다 알찬 정보', text: '레벨업 탭에는 Lv.20 · 40 · 60 도달 시 예상 능력치와 필요한 경험치 · 물약 개수를 표로, 장비 탭에는 보유 · 미보유 전체 장비와 전용 제한 · 획득처를, 분해 탭에는 장당 단가와 분해 후 은하옥 변화 · 강화와 분해 중 무엇을 고를지 안내를 채웠습니다.' }
       ]
     },
@@ -13254,10 +13314,10 @@
       tag: '이전 패치',
       title: '⭐⭐ 더블 픽업 · 🎬 픽업 쇼케이스 · 🎴 보유 카드 육성',
       items: [
-        { title: '⭐⭐ 더블 픽업 — 메인 픽업 최대 2명', text: '도약 화면에서 메인 픽업 두 캐릭터를 나란히 보여 주고, 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 됩니다. SSS+ 등장 시 선택한 캐릭터 50%(픽뚫 시 다음 SSS+는 선택한 캐릭터 100% 확정) · 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
+        { title: '⭐⭐ 더블 픽업 — 메인 픽업 최대 2명', text: '도약 화면에서 메인 픽업 두 캐릭터를 나란히 보여 주고, 뽑고 싶은 캐릭터를 누르면 그 캐릭터가 확률 UP 대상이 됩니다. ASTRA 등장 시 선택한 캐릭터 50%(픽뚫 시 다음 ASTRA는 선택한 캐릭터 100% 확정) · 74뽑 확률 UP · 90뽑 확정 천장은 두 픽업이 함께 씁니다.' },
         { title: '🏠 홈 · 타이틀 화면도 두 캐릭터를 함께', text: '더블 픽업일 때 홈 로비의 도약 카드와 시작 화면 배너에도 두 캐릭터가 나란히 표시됩니다.' },
         { title: '🎬 신규 픽업 등장 쇼케이스 — 홈에 들어오면 풀스크린으로', text: '새 픽업이 걸리면 홈 진입 직후 픽업 캐릭터가 조금씩 모습을 드러내는 빌드업 연출이 재생되고, 마지막에 전체 모습이 공개됩니다. 끝나면 [지금 도약(워프)하러 가기] 버튼으로 그 픽업에 바로 이동해요. 픽업마다 한 번만 재생됩니다(관리자 설정으로 끌 수 있어요).' },
-        { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → SSS+ → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 전용 장비 장착 · 분해 육성 창이 바로 열립니다.' },
+        { title: '🎴 보유 카드 · 육성 — 티어별로 모아서 바로 육성', text: '홈 로비의 새 버튼에서 내가 보유한 카드만 티어 높은 순서(★5 → ASTRA → … → E)로 모아 봅니다. 카드를 누르면 레벨업 · 강화 · 전용 장비 장착 · 분해 육성 창이 바로 열립니다.' },
         { title: '✨ 도약 카드 연출 3단계 — 끔 · 기본 · 화려함', text: '도약 화면의 픽업 카드가 상하좌우로 부드럽게 떠다니고, 카드 주변을 도는 오로라 빛과 별빛 반짝임이 더해집니다. 화려함 모드에서는 다중 무지개·금빛 광륜 · 광선 레이 · 홀로그램 빛 스윕까지 들어가 훨씬 진한 연출이 되고, 다른 화면으로 가면 움직임이 멈춥니다.' },
         { title: '🔒 공식 주소에서만 이용', text: '다른 주소로 복제된 페이지나 다른 사이트에 끼워 넣은 화면에서는 계정과 뽑기 기록이 열리지 않습니다. 공식 주소(singmingee.github.io/gacha-game)에서 접속해 주세요.' },
         { title: '🎁 받을 보상 = 「보상 N」 · 새 기능 = 「UPDATE」', text: '배틀패스 · 출석처럼 지금 받을 보상이 있으면 금빛 · 에메랄드 「보상 N」 알약이, 새로 바뀐 기능에는 보라 · 핑크 「UPDATE」 배지가 뜹니다. 색과 글자가 완전히 달라져 헷갈리지 않습니다.' }
@@ -13298,9 +13358,9 @@
       items: [
         { title: '📚 도감(보관함) 화면을 정리했습니다', text: '상단에 전체 / 캐릭터 / 장비 / 강화가능 탭과 등급 필터, 정렬(등급순 · 레벨순 · 강화순 · 보유순 · 이름순)을 넣었어요. 카드 타일에는 등급(좌상단) · 중복 수량 ×N(우상단) · Lv.X 와 +강화(하단 상태줄) · 장착 장비 배지가 서로 겹치지 않고 한눈에 읽히게 분리됐습니다. 장비 탭에서는 보유 장비와 장착 현황을 모아 볼 수 있어요.' },
         { title: '🃏 카드 육성 창이 2단 · 전용 4탭으로 바뀌었습니다', text: '카드를 누르면 왼쪽(모바일은 위쪽 컴팩트 카드)에 카드 아트 · 이름 · 포지션 · 고유 스킬 · 핵심 스탯(공격/방어/체력/전투력 · Lv · +강화 · 장착 장비)이 정리되고, 오른쪽(모바일은 아래)에서 강화 · 레벨업 · 장비 · 분해 4개 탭으로 나뉘어 서로 섞이지 않아요.' },
-        { title: '⚡ 강화 탭', text: '같은 카드 중복 소모와 +0→+1 스탯 상승량 비교 카드, [1회 강화] / [최대 강화] 버튼, SSS+ 중첩 해금 능력 상태만 모았어요.' },
+        { title: '⚡ 강화 탭', text: '같은 카드 중복 소모와 +0→+1 스탯 상승량 비교 카드, [1회 강화] / [최대 강화] 버튼, ASTRA 중첩 해금 능력 상태만 모았어요.' },
         { title: '🧪 레벨업 탭', text: '보유 물약(하급·중급·상급·특급) 현황과 [+1 Lv] / [+5 Lv] / [최대 Lv] 버튼, 다음 레벨 스탯 변화만 보여줘요.' },
-        { title: '🤝 장비 탭 · ♻️ 분해 탭', text: 'S~SSS+ 카드는 장착된 장비 슬롯을 크게 보여주고 보유 장비 목록에서 원클릭으로 장착/교체/해제해요 (하위 등급은 한 줄 안내). 분해 탭에서는 중복 1장 · 다중(장수 입력) · 중복 전부 · 전체 일괄 분해와 획득 은하옥을 미리 볼 수 있어요.' },
+        { title: '🤝 장비 탭 · ♻️ 분해 탭', text: 'UR~ASTRA 카드는 장착된 장비 슬롯을 크게 보여주고 보유 장비 목록에서 원클릭으로 장착/교체/해제해요 (하위 등급은 한 줄 안내). 분해 탭에서는 중복 1장 · 다중(장수 입력) · 중복 전부 · 전체 일괄 분해와 획득 은하옥을 미리 볼 수 있어요.' },
         { title: '🏠 홈 「도감 · 강화 · 레벨업」 카드', text: '이제 도감 화면이 먼저 열리고, 도감 상단의 카드 강화 / 중복 일괄 분해 버튼으로 기존 목록식 강화 · 레벨업 · 분해 창도 그대로 사용할 수 있어요. 강화 · 레벨업 · 전용 장비 장착 · 분해 로직과 저장은 이전과 100% 동일합니다.' },
         { title: '💬 브라우저 기본 확인창 → 게임 내 팝업', text: '티켓이 부족해 은하옥으로 교환할지 묻는 창을 포함해, 브라우저 기본 confirm/alert/prompt 로 뜨던 모든 확인창을 게임 UI 안의 자체 팝업(부족한 티켓 수 · 필요한 은하옥 · [취소] / [교환 후 뽑기])으로 바꿨어요. 팝업이 떠도 포커스를 빼앗지 않아 BGM 과 흐름이 끊기지 않습니다.' },
         { title: '⭐ Special Warp · Special Equipment — 확천 없이 매 ★5마다 50:50', text: '★5가 픽뚫으로 나와도 다음 ★5를 100% 픽업으로 확정하지 않아요. 이제 매 ★5 등장 시마다 항상 50:50 확률로 픽업 / 픽뚫이 결정됩니다. (기존에 저장된 확천 상태도 스페셜 배너에서는 항상 50:50 적용) · 규칙 카드 · 확률표 · 뽑기 기록 문구도 모두 새 규칙으로 바뀌었어요.' },
@@ -13311,12 +13371,12 @@
     },
     {
       tag: '이전 패치',
-      title: '📖 스토리 챕터 구조 개편 — 챕터 1(1~8장) · 챕터 2·3 예고 · ✨ 스페셜 SSS+ 픽뚫',
+      title: '📖 스토리 챕터 구조 개편 — 챕터 1(1~8장) · 챕터 2·3 예고 · ✨ 스페셜 ASTRA 픽뚫',
       items: [
         { title: '📖 스토리가 챕터 구조로 바뀌고, 챕터 2·3이 열렸습니다', text: '모험 → 스토리 맨 위에 챕터 카드가 생겼어요. 기존 1장~8장(24스테이지)은 「챕터 1 · 성운의 서막」이 되고, 이어서 「챕터 2 · 은하의 잔향」(9~16장)과 「챕터 3 · 심연의 역류」(17~24장)가 새로 열렸습니다. 챕터마다 8장 · 24스테이지, 모두 합쳐 72스테이지예요. 스테이지 번호(1-1 ~ 24-3)와 기존 클리어 기록 · 첫 클리어 보상은 그대로이고, 홈 화면의 스토리 진행도도 X/72로 정확히 집계됩니다.' },
         { title: '📚 챕터 2·3 — 이야기가 이어집니다', text: '챕터 2 「은하의 잔향」은 마지막 페이지가 넘어간 뒤, 지워졌던 자리(서가 · 항구 · 성흔 · 정류장 · 경매소 · 유원지 · 별의 무덤)를 잔향으로 다시 걷는 이야기예요. 챕터 3 「심연의 역류」는 성운이 거꾸로 흐르며 과거의 파티와 마주치는 8장입니다. 챕터가 올라갈수록 적이 확실히 강해지고, 보상도 그만큼 올라갑니다.' },
         { title: '🧩 새 챕터는 코드 한 줄로 열립니다', text: '스토리 데이터가 「챕터 → 장 → 스테이지」 3단 구조로 바뀌어서, 앞으로는 챕터 목록에 새 챕터와 장 · 스테이지를 적어 넣기만 하면 장 탭 · 전투 · 보상이 1~8장과 똑같이 동작합니다.' },
-        { title: '✨ 스페셜 뽑기에서도 SSS+ 카드가 나옵니다', text: 'Special Warp · Special Equipment에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 SSS+ 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 SSS+ 픽뚫 풀이 표시됩니다.' }
+        { title: '✨ 스페셜 뽑기에서도 ASTRA 카드가 나옵니다', text: 'Special Warp · Special Equipment에서 ★5가 나오지 않았을 때, 하위 등급뿐 아니라 게임에 있는 ASTRA 등급 카드들이 픽뚫로 등장합니다. ★5 확률(0.005%)과 200뽑 확정은 그대로이고, ? 확률표에도 ASTRA 픽뚫 풀이 표시됩니다.' }
       ]
     },
     {
@@ -13334,14 +13394,14 @@
     },
     {
       tag: "이전 패치",
-      title: '전체 유저 리더보드 · 버그 제보 · SSS+ 연출 2막 · 복각 3명 수정',
+      title: '전체 유저 리더보드 · 버그 제보 · ASTRA 연출 2막 · 복각 3명 수정',
       items: [
         { title: '전체 유저 리더보드가 열렸습니다', text: '홈 로비의 리더보드 카드나 커뮤니티의 리더보드 칩을 누르면 가입한 모든 유저가 1등부터 꼴등까지 한 목록으로 보입니다. 순위는 가장 강한 카드의 전투력(등급·레벨·강화 반영)을 먼저 비교하고, 같으면 등급, 레벨, 강화, 도감 수 순서로 정합니다. 1·2·3위는 금·은·동 왕관으로 강조하고, 맨 위 요약 카드에 내 순위와 내 최고 카드가 바로 나옵니다.' },
-        { title: '각 유저의 가장 좋은 카드와 프로필', text: '목록마다 닉네임과 아이디, 순위, 그 사람이 가진 가장 좋은 카드의 미니 그림과 이름, 등급, 레벨, 강화, 전투력이 한 줄에 보입니다. 유저를 누르면 프로필 창이 열려 아바타와 한줄 소개, 가장 좋은 카드 크게 보기, 보유 카드 종류와 장수, 도감 달성률, 총 뽑기, SSS+ 획득, 카드 배틀 전적을 확인하고 친구 추가나 1대1 대결도 바로 걸 수 있습니다. 최고 카드 순과 보유 카드 수 순으로 정렬을 바꿀 수 있고 친구만 보기로 좁힐 수도 있습니다.' },
+        { title: '각 유저의 가장 좋은 카드와 프로필', text: '목록마다 닉네임과 아이디, 순위, 그 사람이 가진 가장 좋은 카드의 미니 그림과 이름, 등급, 레벨, 강화, 전투력이 한 줄에 보입니다. 유저를 누르면 프로필 창이 열려 아바타와 한줄 소개, 가장 좋은 카드 크게 보기, 보유 카드 종류와 장수, 도감 달성률, 총 뽑기, ASTRA 획득, 카드 배틀 전적을 확인하고 친구 추가나 1대1 대결도 바로 걸 수 있습니다. 최고 카드 순과 보유 카드 수 순으로 정렬을 바꿀 수 있고 친구만 보기로 좁힐 수도 있습니다.' },
         { title: '복각 픽업에서 3명을 설정해도 1명만 보이던 문제를 고쳤습니다', text: '복각 픽업에 캐릭터를 3명까지 지정해도 뽑기 등장이 꺼진 카드가 조용히 빠져 1명만 보이던 문제를 고쳤습니다. 이제 복각으로 지정한 카드는 뽑기 등장 설정과 관계없이 복각 배너에 모두 나오고, 각 캐릭터를 직접 골라 뽑을 수 있습니다. 장비 복각도 같은 방식으로 고쳤습니다.' },
-        { title: '🎯 메인 픽업의 픽뚫 카드가 정해집니다', text: '메인 픽업에서 픽뚫로 나올 SSS+ 카드가 정해져 있어요. 정해진 카드만 픽뚫로 등장하고, 하나도 없으면 픽뚫 없이 현재 픽업만 나옵니다. 지정된 픽업 카드는 뽑기 등장이 꺼져 있어도 픽업으로는 계속 등장합니다.' },
-        { title: 'SSS+ 연출이 두 막으로 바뀌었습니다', text: 'SSS+가 나오면 먼저 S, S, S, 더하기 글자가 촤라락 새겨지고 초신성처럼 터집니다. 그다음 곧바로 카드가 나오지 않고, 물음표가 새겨진 카드 뒷면이 나타나 1초 동안 점점 세게 떨리며 빛나 긴장을 끌어올린 뒤 3D로 휙 뒤집히면서 실제 카드가 공개됩니다. 연출 도중 SKIP을 누르면 바로 결과로 넘어갑니다.' },
-        { title: '자랑 피드는 SSS+ 만 보입니다', text: '자랑 피드에는 SSS+ 등급 카드만 올라가고 보입니다. 예전에 올라온 SSS·SS·S 등급 항목은 피드에서 자동으로 걸러지고, SSS+ 아래 등급으로는 자랑을 올릴 수 없습니다.' },
+        { title: '🎯 메인 픽업의 픽뚫 카드가 정해집니다', text: '메인 픽업에서 픽뚫로 나올 ASTRA 카드가 정해져 있어요. 정해진 카드만 픽뚫로 등장하고, 하나도 없으면 픽뚫 없이 현재 픽업만 나옵니다. 지정된 픽업 카드는 뽑기 등장이 꺼져 있어도 픽업으로는 계속 등장합니다.' },
+        { title: 'ASTRA 연출이 두 막으로 바뀌었습니다', text: 'ASTRA가 나오면 먼저 A, S, T, R, A 다섯 글자가 촤라락 새겨지고 초신성처럼 터집니다. 그다음 곧바로 카드가 나오지 않고, 물음표가 새겨진 카드 뒷면이 나타나 1초 동안 점점 세게 떨리며 빛나 긴장을 끌어올린 뒤 3D로 휙 뒤집히면서 실제 카드가 공개됩니다. 연출 도중 SKIP을 누르면 바로 결과로 넘어갑니다.' },
+        { title: '자랑 피드는 ASTRA 만 보입니다', text: '자랑 피드에는 ASTRA 등급 카드만 올라가고 보입니다. 예전에 올라온 CELESTIA·MYTH·UR 등급 항목은 피드에서 자동으로 걸러지고, ASTRA 아래 등급으로는 자랑을 올릴 수 없습니다.' },
         { title: '아이패드·아이폰 무음 스위치에서도 소리가 납니다', text: '무음 스위치를 켜 두거나 AirPods를 바꿔 끼워도 소리가 나도록 iOS 미디어 재생 채널을 함께 사용합니다. 잠겨 있던 오디오가 풀리는 순간 배경음악이 켜지지 않던 문제도 고쳤고, 상단 사운드 버튼을 누르면 즉시 소리가 깨어나며 확인음이 울립니다.' },
         { title: '버그 제보를 보낼 수 있습니다', text: '홈 로비 커뮤니티의 버그 제보를 누르면 뽑기, 전투, 우편과 쿠폰, 화면, 기타 중 하나를 골라 내용을 적어 보낼 수 있습니다. 보낼 때 아이디와 닉네임, 보낸 시각, 화면 크기와 버전이 함께 기록돼서 상황을 확인하기 쉬워요.' },
         { title: '홈 화면 픽업이 깜빡이던 문제를 고쳤습니다', text: '앱을 켤 때 지난 픽업이 잠깐 떴다가 실제 픽업으로 바뀌던 깜빡임을 없앴습니다. 마지막으로 받은 픽업 설정을 기억해 두었다가 첫 화면부터 실제 픽업을 보여 주고, 처음 접속한 기기에서는 기본 픽업 그림 대신 불러오는 중 표시를 보여 준 뒤 한 번에 실제 픽업을 그립니다.' }
@@ -13350,12 +13410,12 @@
 
     {
       tag: "최신 패치",
-      title: "🔊 사운드 완전 해결 · 💥 SSS+ 글씨 촤라락 · ⚔ 모바일 전투 정리",
+      title: "🔊 사운드 완전 해결 · 💥 ASTRA 글씨 촤라락 · ⚔ 모바일 전투 정리",
       items: [
         { title: "🔊 사이트에서 소리가 안 나던 문제를 완전히 고쳤습니다", text: "예전 버전에 남아 있던 음소거 설정 때문에 사이트가 통째로 조용해지던 원인을 찾아 정리했어요 · 이제 처음 들어와도 항상 소리가 켜져 있고, 버튼 클릭 · 뽑기 · 전투 · 배경음악까지 모든 소리가 실제로 스피커로 나가는지 확인했습니다 · 휴대폰에서 소리가 잠깐 멈췄다가 다시 켜지는 순간에도 첫 소리를 놓치지 않고 이어서 재생돼요" },
         { title: "📱 아이폰 매너모드에서도 소리가 나요", text: "아이폰 · 아이패드(iOS 17 이상)에서는 게임 소리가 재생 모드로 동작하도록 설정해, 무음 스위치가 켜져 있어도 배경음악과 효과음이 정상적으로 나옵니다 · 다른 앱에 다녀오거나 화면을 껐다 켜도 소리가 자동으로 되살아납니다 · 타이틀 · 도약 배경음악과 버튼 · 전투 효과음 볼륨도 폰 스피커에서 또렷하게 들리도록 조정했어요" },
-        { title: "💥 SSS+ 등장 연출 — S → S → S → + 글씨가 촤라락", text: "SSS+가 나오면 차원 균열과 실루엣 떨림에 이어, 거대한 S · S · S · + 네 글씨가 0.16초 간격으로 섬광과 함께 하나씩 새겨지며 빛줄기가 퍼집니다 · 글씨가 완성되는 순간 초신성 폭발과 함께 카드가 화려하게 등장해요 · 픽업은 황금 · 핑크, 상시는 청록 · 보라, 장비는 황금 · 민트, 스페셜은 보라 · 시안 빛으로 배너마다 색이 달라집니다 · 오른쪽 위 SKIP은 그대로 동작해요" },
-        { title: "⚔ 핸드폰 전투 화면을 깔끔하게 정리했습니다", text: "전투가 시작되면 맨 위의 번개 에너지 안내 상자를 숨겨 세로 공간을 넓혔어요(상단 ⚡ 현재 수량은 그대로 보입니다) · 행동 순서(NOW)는 잘리지 않는 한 줄로 분리해 옆으로 넘겨 볼 수 있고, 아군 카드의 SSS · SSS+ 등급 표시가 두 줄로 꺾이지 않습니다 · 내 파티 선공! 같은 중앙 안내도 적 진영 배지 · 카드와 겹치지 않는 자리에 띄웁니다" },
+        { title: "💥 ASTRA 등장 연출 — A → S → T → R → A 글씨가 촤라락", text: "ASTRA가 나오면 차원 균열과 실루엣 떨림에 이어, 거대한 A · S · T · R · A 다섯 글씨가 0.16초 간격으로 섬광과 함께 하나씩 새겨지며 빛줄기가 퍼집니다 · 글씨가 완성되는 순간 초신성 폭발과 함께 카드가 화려하게 등장해요 · 픽업은 황금 · 핑크, 상시는 청록 · 보라, 장비는 황금 · 민트, 스페셜은 보라 · 시안 빛으로 배너마다 색이 달라집니다 · 오른쪽 위 SKIP은 그대로 동작해요" },
+        { title: "⚔ 핸드폰 전투 화면을 깔끔하게 정리했습니다", text: "전투가 시작되면 맨 위의 번개 에너지 안내 상자를 숨겨 세로 공간을 넓혔어요(상단 ⚡ 현재 수량은 그대로 보입니다) · 행동 순서(NOW)는 잘리지 않는 한 줄로 분리해 옆으로 넘겨 볼 수 있고, 아군 카드의 CELESTIA · ASTRA 등급 표시가 두 줄로 꺾이지 않습니다 · 내 파티 선공! 같은 중앙 안내도 적 진영 배지 · 카드와 겹치지 않는 자리에 띄웁니다" },
         { title: "📜 패치노트를 읽기 편하게 다시 정리했습니다", text: "패치노트에 깨진 아이콘 코드와 개발용 문구가 보이던 문제를 모두 정리했어요 · 이제 모든 업데이트가 깔끔한 문장과 아이콘으로 보입니다" }
       ]
     },
@@ -13366,7 +13426,7 @@
         { title: "🎮 핸드폰(390×844) 레이아웃을 처음부터 다시 잡았습니다", text: "홈 로비 재화 7종이 한 줄에 하나씩 쌓여 화면을 다 먹던 문제, 메뉴 카드가 2px로 찌그러져 눌리지 않던 문제를 근본부터 고쳤어요 · 재화는 3열 납작 알약, 메뉴 카드는 2열 그리드로 바뀌었습니다 · 도약 화면은 배너 7탭을 4열 그리드로 펼치고, 1회 · 10회 뽑기 버튼을 배너 바로 아래로 올려 엄지로 바로 닿게 했어요 · 상점 · 우편함 · 강화 모달은 화면을 거의 다 쓰는 시트로 열리고, 상단 메뉴가 화면 밖으로 넘치지 않게 정리했습니다" },
         { title: "⚡ 버벅임 · 배터리 — 화면 그림을 절반만 그립니다", text: "휴대폰에서는 모든 화면 그림의 해상도를 1.5배까지만 쓰고, 탭이 가려지거나 모달 · 연출이 뜨면 그리기를 완전히 멈춥니다 · 타이틀 화면은 성운을 미리 그려 둔 조각으로 바꾸고 별 개수를 줄여 화면이 훨씬 부드러워졌어요 · 무거운 무지개 테두리 · 다중 흐림 그림자 · 흐린 배경 효과는 휴대폰에서 끄고, 미보유 카드의 흐림 효과도 제거했습니다 · 도감은 20장씩 나눠 그려 첫 화면이 즉시 뜨고, 긴 목록 사진은 필요할 때만 불러옵니다" },
         { title: "💾 저장이 안 되던 진짜 원인 — 7MB 사진", text: "서버에 7MB짜리 사진 한 장이 그대로 저장돼 있었어요 · 스페셜 탭을 열 때마다 7MB를 받아야 해서 휴대폰 회선에서는 시간 초과로 실패했고, 그 항목을 저장할 때는 15초 안에 7MB를 다시 보내야 해서 반드시 실패했습니다 · 그 사진을 720px JPEG(0.07MB)로 다시 저장해 7.03MB → 0.09MB(98.7% 감소)로 줄였습니다 · Special Equipment 사진도 2.3MB → 0.12MB로 함께 정리했어요" },
-        { title: "✨ 새 SSS+ 카드 「문성민 × 이로하 융합형」", text: "새 SSS+ 카드가 추가됐어요 · 혜성 흑랑: 일광의 인연 — 슈퍼 히어로 융합체 · 포지션 딜러, 고유 스킬 혜성 흑랑 · 일광의 인연(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 100% 성능이에요" },
+        { title: "✨ 새 ASTRA 카드 「문성민 × 이로하 융합형」", text: "새 ASTRA 카드가 추가됐어요 · 혜성 흑랑: 일광의 인연 — 슈퍼 히어로 융합체 · 포지션 딜러, 고유 스킬 혜성 흑랑 · 일광의 인연(방어 관통 320% + 화상 3턴 + 공격 강화 30% + 받는 피해 증가) · 한정과 같은 100% 성능이에요" },
         { title: "🌟 스페셜 워프 ★5 확률을 더 극악하게", text: "1~99뽑 ★5 기본 확률을 0.3% → 0.05%로 낮췄어요 (1~99뽑 안에 ★5가 한 번이라도 나올 확률 약 4.8%) · 100뽑째부터 1뽑마다 확률 UP이 시작되어 119뽑 95.3%, 120뽑째 100% 확정은 그대로입니다 · 확률표 · 기록 · 도움말 문구도 모두 새 수치로 바뀌었습니다" },
         { title: "🎟 쿠폰 · 우편함 표시 오류 수정", text: "쿠폰을 만들 때 저장이 실패하면 버튼이 \"발급 중…\"에 멈춰 있던 문제, 우편함이 \"불러오는 중\"에서 멈추던 문제를 고쳤습니다 · 우편 선물에 장비 · 스페셜 티켓이 빈 값으로 보이던 표시 오류와 전체 받기로 스페셜 티켓이 지급되지 않던 문제도 함께 고쳤어요" }
       ]
@@ -13375,7 +13435,7 @@
       tag: "이전 패치",
       title: "✨ ★5 전용 풀스크린 시네마틱 — 별 다섯 개가 촤라락 · 쿠폰 · 우편함 · 소리 수정",
       items: [
-        { title: "🌟 ★★★★★ 전용 연출 — SSS+ 차원 균열과 완전히 다른 모션", text: "Special Warp · Special Equipment에서 ★5(산타 카리나 같은 스페셜 캐릭터 · Special Equipment)가 나오면 이제 SSS+와 똑같은 차원 균열이 아니라 ★5 전용 풀스크린 시네마틱(약 3.8초)이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요" },
+        { title: "🌟 ★★★★★ 전용 연출 — ASTRA 차원 균열과 완전히 다른 모션", text: "Special Warp · Special Equipment에서 ★5(산타 카리나 같은 스페셜 캐릭터 · Special Equipment)가 나오면 이제 ASTRA와 똑같은 차원 균열이 아니라 ★5 전용 풀스크린 시네마틱(약 3.8초)이 따로 터집니다 · 0~1.1초 화면이 암전되며 황금 · 은하수 별빛 궤적이 중앙 성단으로 회전하며 빨려 들어가요" },
         { title: "✨ 별 다섯 개가 왼쪽에서 오른쪽으로 하나씩 점등", text: "1.1~2.6초 다섯 별이 별자리 궤적을 따라 하나씩 쨍하고 켜지며 커지고, 별끼리 빛줄기로 이어지며 중앙에는 초신성 링이 조여듭니다 · 별이 하나 켜질 때마다 맑은 차임 소리가 한 음씩 올라가요" },
         { title: "🎬 황금 · 무지개 프리즘 폭발 + ★★★★★ SPECIAL / PARTNER 배지", text: "2.6~3.8초 다섯 별이 동시에 황금 · 무지개 프리즘 섬광으로 터지고, 초신성 임팩트 사운드와 함께 ★★★★★ SPECIAL(캐릭터) 또는 ★★★★★ PARTNER(장비) 배지 · 카드 · 이름 · 고유 스킬이 화려하게 등장합니다 · 오른쪽 위 SKIP으로 바로 넘길 수 있어요" },
         { title: "🎮 아이패드에서도 부드럽게", text: "별빛 궤적 · 별 점등 · 폭발 · 카드 등장 모두 가벼운 움직임만 써서 만들었어요 · 10연차에서 ★5가 여러 장이면 한 장씩 차례로 연출됩니다" },
@@ -13387,7 +13447,7 @@
       tag: "이전 패치",
       title: "🌟 Special Warp — ★5만 스페셜 · 성단 소환 연출 · 더 귀해진 확률과 티켓",
       items: [
-        { title: "★★★★★ 만 스페셜 — 그 아래는 일반 카드", text: "이제 Special Warp · Special Equipment에서 ★5가 나올 때만 스페셜 캐릭터 · Special Equipment가 등장하고, 그 아래 등급(SSS · SS · S · A · C · D · E)은 일반 카드 풀에서 그대로 나옵니다 · 장비 뽑기에서 SSS+만 장비인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)" },
+        { title: "★★★★★ 만 스페셜 — 그 아래는 일반 카드", text: "이제 Special Warp · Special Equipment에서 ★5가 나올 때만 스페셜 캐릭터 · Special Equipment가 등장하고, 그 아래 등급(CELESTIA · MYTH · UR · SSR · SR · HR · R · N)은 일반 카드 풀에서 그대로 나옵니다 · 장비 뽑기에서 ASTRA만 장비인 것과 같은 구조예요 · 10연차에 ★5가 없으면 10장 모두 일반 카드입니다 (같은 스페셜 카드가 여러 장 나오던 문제 수정)" },
         { title: "🎬 성단 · 초신성 전용 소환 연출 + ★5 촤라락", text: "일반(⭐) · 상시(🌌) · 장비(🌠)와 확실히 다른 보랏빛 성단 · 초신성 별자리 게이트가 열리고 일곱 별이 별자리를 잇습니다 · ★5가 나오면 클라이맥스에서 황금 · 무지개 별 다섯 개가 순서대로 촤라락 터지며 다섯 별 배너가 뜹니다 · 가벼운 움직임만 써서 아이패드에서도 부드럽습니다" },
         { title: "⏳ 더 귀해진 스페셜 — ★5 기본 0.3%", text: "1~99뽑 ★5 기본 확률을 0.6% → 0.3%로 낮췄어요 · 100뽑째부터 1뽑마다 확률이 올라 120뽑째 100% 확정, ★5 등장 시 50% 픽업 / 50% 픽뚫(픽뚫 뒤 확천)은 그대로입니다 · 확률표 · 기록 · 안내 문구도 새 수치로 바뀌었습니다" },
         { title: "🎫 스페셜 티켓 가격 조정", text: "은하옥 240개 = 스페셜 티켓 1장 · ✨ 별빛 잔광 상점 140 별빛(15일 5장 한도) · 🌟 찬란한 별빛 30개 = 1장 · 무료 충전(스페셜 +20) · 우편 · 쿠폰은 그대로예요 — 스페셜은 진짜 귀한 뽑기가 되었습니다" },
@@ -13603,7 +13663,7 @@
       if (E.setSupporterRerun) E.setSupporterRerun(supporterRerunIds);
       pickupSchedule = (cfg && cfg.pickupSchedule && typeof cfg.pickupSchedule === 'object') ? cfg.pickupSchedule : null;
       applyBannerEnds(cfg ? cfg.bannerEnds : null);
-      /* 🎯 픽뚫(상시) 풀 — 관리자가 체크한 SSS+ 카드만 (offBannerPool.ids) */
+      /* 🎯 픽뚫(상시) 풀 — 관리자가 체크한 ASTRA 카드만 (offBannerPool.ids) */
       var obPool = cfg ? cfg.offBannerPool : null;
       if (obPool && typeof obPool === 'object' && Array.isArray(obPool.ids)) {
         offBannerIds = obPool.ids.filter(function (id) { return typeof id === 'string' && E.BY_ID[id]; });
@@ -13765,11 +13825,11 @@
         '<input type="datetime-local" id="end-' + r[0] + '" value="' + toLocalInput(bannerEnds[r[0]]) + '">' +
         '<button class="mini-btn" type="button" data-endclear="' + r[0] + '">비우기</button></label>';
     }).join('');
-    return '<h3 class="sub-h" style="margin-top:20px">' + ico('rerun') + ' 복각 캐릭터 (최대 3명) <span class="cnt-pill" id="rerunCount">' + rerunDraft.length + ' / 3명</span></h3>' +      '<div class="codes-note">' + ico('rerun') + ' <b>복각 배너</b>에 걸릴 <b>SSS+ 캐릭터</b>를 <b>최대 3명</b>까지 고르세요 (누르면 선택/해제). 유저는 복각 배너에서 이 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하고, 뽑기 규칙은 ' + ico('pickup') + '픽업과 같은 <b>50% 픽뚫 · 실패 시 다음 SSS+ 확천</b>입니다 (픽업 티켓 · 천장 공유). 하나도 고르지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardIds</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+    return '<h3 class="sub-h" style="margin-top:20px">' + ico('rerun') + ' 복각 캐릭터 (최대 3명) <span class="cnt-pill" id="rerunCount">' + rerunDraft.length + ' / 3명</span></h3>' +      '<div class="codes-note">' + ico('rerun') + ' <b>복각 배너</b>에 걸릴 <b>ASTRA 캐릭터</b>를 <b>최대 3명</b>까지 고르세요 (누르면 선택/해제). 유저는 복각 배너에서 이 중 <b>뽑고 싶은 캐릭터를 직접 선택</b>하고, 뽑기 규칙은 ' + ico('pickup') + '픽업과 같은 <b>50% 픽뚫 · 실패 시 다음 ASTRA 확천</b>입니다 (픽업 티켓 · 천장 공유). 하나도 고르지 않으면 복각 탭이 잠깁니다. <code>/gacha/config/rerunCardIds</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-grid" id="rerunGrid"></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="btnRerunSave" type="button">' + ico('rerun') + ' 복각 저장</button><button class="ghost-btn sm" id="btnRerunClear" type="button">' + ico('rerun') + ' 복각 전체 해제</button></div>' +
-      '<h3 class="sub-h" style="margin-top:22px">' + ico('galaxy') + ' 픽뚫(상시) 풀 — 메인 픽업 SSS+ 픽뚫 카드 <span class="cnt-pill" id="offPoolCount">' + offPoolDraft.length + ' / ' + ss.length + '</span></h3>' +
-      '<div class="codes-note">' + ico('target') + ' 여기서 <b>체크한 카드만</b> 메인 픽업에서 <b>SSS+ 픽뚫</b>로 등장합니다. 체크를 모두 해제하면 픽뚫 없이 <b>현재 픽업 100%</b>가 됩니다. 현재 픽업 카드는 픽뚫에서 자동으로 빠집니다. <code>/gacha/config/offBannerPool</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<h3 class="sub-h" style="margin-top:22px">' + ico('galaxy') + ' 픽뚫(상시) 풀 — 메인 픽업 ASTRA 픽뚫 카드 <span class="cnt-pill" id="offPoolCount">' + offPoolDraft.length + ' / ' + ss.length + '</span></h3>' +
+      '<div class="codes-note">' + ico('target') + ' 여기서 <b>체크한 카드만</b> 메인 픽업에서 <b>ASTRA 픽뚫</b>로 등장합니다. 체크를 모두 해제하면 픽뚫 없이 <b>현재 픽업 100%</b>가 됩니다. 현재 픽업 카드는 픽뚫에서 자동으로 빠집니다. <code>/gacha/config/offBannerPool</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-grid" id="offPoolGrid"></div>' +
       '<div class="p-actions"><button class="solid-btn sm" id="btnOffPoolSave" type="button">' + ico('target') + ' 픽뚫 풀 저장</button><button class="ghost-btn sm" id="btnOffPoolReset" type="button">' + ico('refresh') + ' 카드 기본값으로</button></div>' +
       '<h3 class="sub-h" style="margin-top:22px">' + ico('hourglass') + ' 배너 종료 시간 <span class="cnt-pill">1초 카운트다운</span></h3>' +
@@ -13800,10 +13860,10 @@
     var sc = pickupSchedule || null;
     var cur = (E.pickupCard && E.pickupCard()) || null;
     var opts = '<option value="">— 선택 안 함 —</option>' + ss.map(function (c) {
-      return '<option value="' + esc(c.id) + '"' + (sc && sc.pickupId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.grade) + ')</option>';
+      return '<option value="' + esc(c.id) + '"' + (sc && sc.pickupId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(gl(c.grade)) + ')</option>';
     }).join('');
     var rOpts = '<option value="">— 선택 안 함 —</option>' + ss.map(function (c) {
-      return '<option value="' + esc(c.id) + '"' + (sc && sc.rerunId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(c.grade) + ')</option>';
+      return '<option value="' + esc(c.id) + '"' + (sc && sc.rerunId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + esc(gl(c.grade)) + ')</option>';
     }).join('');
     var nowEnd = Number(bannerEnds.pickup) || 0;
     var status = sc && Number(sc.at)
@@ -13870,7 +13930,7 @@
       });
     }
     paintRerunGrid();
-    /* 🎯 픽뚫(상시) 풀 — SSS+ 카드 체크 UI */
+    /* 🎯 픽뚫(상시) 풀 — ASTRA 카드 체크 UI */
     var obGrid = $('#offPoolGrid', box);
     function paintOffPool() {
       if (!obGrid) return;
@@ -14082,18 +14142,18 @@
     rerunDraft = (rerunIds || []).slice(0, 3);
     offPoolDraft = offBannerIds ? offBannerIds.slice() : offPoolEffective();
     box.innerHTML =
-      '<div class="codes-note">메인 배너에 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. <b>최대 2명</b>까지 고를 수 있고, 2명을 고르면 <b>더블 픽업</b>이 돼요 — 유저는 배너에서 <b>뽑고 싶은 캐릭터를 직접 선택</b>한 뒤 1회/10회 뽑기를 진행합니다. 선택한 카드는 <b>SSS+ 50:50 픽업</b>과 <b>74뽑 UP · 90뽑 확정</b>의 대상이며(두 픽업이 <b>천장 공유</b> · 픽뚫 시 <b>선택한 캐릭터 100% 확정</b>), Firebase <code>/gacha/config/pickupCardIds</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="codes-note">메인 배너에 걸리는 <b>현재 픽업 캐릭터</b>를 고르세요. <b>최대 2명</b>까지 고를 수 있고, 2명을 고르면 <b>더블 픽업</b>이 돼요 — 유저는 배너에서 <b>뽑고 싶은 캐릭터를 직접 선택</b>한 뒤 1회/10회 뽑기를 진행합니다. 선택한 카드는 <b>ASTRA 50:50 픽업</b>과 <b>74뽑 UP · 90뽑 확정</b>의 대상이며(두 픽업이 <b>천장 공유</b> · 픽뚫 시 <b>선택한 캐릭터 100% 확정</b>), Firebase <code>/gacha/config/pickupCardIds</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 배너와 픽업 대상이 즉시 바뀌어요. <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="pickup-current">' +
         '<div class="pickup-now" id="pickupNowCard"></div>' +
         '<div class="pickup-now-info">' +
           '<p class="p-eyebrow">CURRENT PICK-UP · 현재 픽업 <span class="cnt-pill" id="pickupCnt">' + curList.length + ' / 2명</span></p>' +
-          '<h3 class="p-nick">' + (curList.length ? curList.map(function (c) { return esc(c.name) + ' <i>' + esc(c.grade) + '</i>'; }).join(' <span class="pickup-plus">+</span> ') : '픽업 없음') + '</h3>' +
+          '<h3 class="p-nick">' + (curList.length ? curList.map(function (c) { return esc(c.name) + ' <i>' + esc(gl(c.grade)) + '</i>'; }).join(' <span class="pickup-plus">+</span> ') : '픽업 없음') + '</h3>' +
           '<p class="p-rep-name">' + (curList.length ? curList.map(function (c) { return esc(c.title || ''); }).join(' · ') : '') + '</p>' +
-          '<p class="pickup-hint">SSS+ 등급 카드만 픽업으로 설정할 수 있어요. 2명을 고르면 <b>더블 픽업</b>이 되고, 한 명만 고르면 기존과 같은 단일 픽업이에요. (한 번 더 누르면 선택 해제)</p>' +
-          '<div class="p-actions"><button class="ghost-btn sm" id="btnPickupDefault" type="button">기본값(SSS+ 픽업 카드)으로 되돌리기</button></div>' +
+          '<p class="pickup-hint">ASTRA 등급 카드만 픽업으로 설정할 수 있어요. 2명을 고르면 <b>더블 픽업</b>이 되고, 한 명만 고르면 기존과 같은 단일 픽업이에요. (한 번 더 누르면 선택 해제)</p>' +
+          '<div class="p-actions"><button class="ghost-btn sm" id="btnPickupDefault" type="button">기본값(ASTRA 픽업 카드)으로 되돌리기</button></div>' +
         '</div>' +
       '</div>' +
-      '<h3 class="sub-h">SSS+ 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span> <span class="cnt-pill" id="pickupSelCnt">' + curList.length + ' / 2명</span></h3>' +
+      '<h3 class="sub-h">ASTRA 카드 중에서 선택 <span class="cnt-pill">' + ss.length + '장</span> <span class="cnt-pill" id="pickupSelCnt">' + curList.length + ' / 2명</span></h3>' +
       '<div class="pickup-grid" id="pickupGrid"></div>' +
       '<p class="social-msg" id="pickupMsg"></p>' +
       bannerAdminHtml(ss);
@@ -14158,7 +14218,7 @@
     var card = E.BY_ID[id];
     if (!card) return;
     if (card.grade !== 'SSS+') {
-      if (msgEl) niText(msgEl, '픽업은 SSS+ 등급 카드만 설정할 수 있어요. 먼저 [👑 카드 편집]에서 등급을 SSS+로 바꿔 주세요.');
+      if (msgEl) niText(msgEl, '픽업은 ASTRA 등급 카드만 설정할 수 있어요. 먼저 [👑 카드 편집]에서 등급을 ASTRA로 바꿔 주세요.');
       return;
     }
     if (msgEl) msgEl.textContent = '';
@@ -14215,14 +14275,14 @@
       '<form class="ac-form" id="acForm" novalidate>' +
         '<div class="ac-grid">' +
           '<label class="ce-f">카드 이름 *<input id="acName" maxlength="24" placeholder="예: 신작 마법사" autocomplete="off" /></label>' +
-          '<label class="ce-f">등급 *<select id="acGrade">' + ORDER.slice().reverse().map(function (g) { return '<option value="' + g + '">' + g + '</option>'; }).join('') + '</select></label>' +
+          '<label class="ce-f">등급 *<select id="acGrade">' + ORDER.slice().reverse().map(function (g) { return '<option value="' + g + '">' + gl(g) + '</option>'; }).join('') + '</select></label>' +
         '</div>' +
         '<label class="ce-f">부제 · 설명<input id="acTitle" maxlength="48" placeholder="예: 오늘도 지각 직전" autocomplete="off" /></label>' +
         '<label class="ce-f">속성 (7속성)<select id="acElem" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">' +
           '<option value="" selected>자동 (7속성 균등 배정)</option>' +
           ELEM_KEYS.map(function (k) { return '<option value="' + k + '">' + ELEM_LABEL[k] + '</option>'; }).join('') +
         '</select></label>' +
-        '<label class="ce-f ce-f-feat ac-pick"><input type="checkbox" id="acPickup" /> ' + ico('pickup') + ' 픽업 여부 (SSS+ 등급 카드만 — 체크하면 현재 픽업으로 설정)</label>' +
+        '<label class="ce-f ce-f-feat ac-pick"><input type="checkbox" id="acPickup" /> ' + ico('pickup') + ' 픽업 여부 (ASTRA 등급 카드만 — 체크하면 현재 픽업으로 설정)</label>' +
         '<div class="ac-stats">' +
           '<div class="ac-stats-head">' + ico('chart') + ' 카드 스탯 직접 관리 <span>비워 두면 등급 기본값 자동 적용</span></div>' +
           statsInputsHtml('ac') +
@@ -14364,7 +14424,7 @@
       var wantPickup = $('#acPickup', box).checked;
       if (!name) { msg.textContent = '카드 이름을 입력해 주세요.'; return; }
       if (ORDER.indexOf(grade) < 0) { msg.textContent = '등급을 선택해 주세요.'; return; }
-      if (wantPickup && grade !== 'SSS+') { msg.textContent = '픽업은 SSS+ 등급 카드만 설정할 수 있어요. 등급을 SSS+로 선택해 주세요.'; return; }
+      if (wantPickup && grade !== 'SSS+') { msg.textContent = '픽업은 ASTRA 등급 카드만 설정할 수 있어요. 등급을 ASTRA로 선택해 주세요.'; return; }
       var media, mediaType, fit = null;
       if (picked) {
         media = picked.dataUrl; mediaType = picked.kind; fit = picked.fit;
@@ -14416,7 +14476,7 @@
     if (!c || c.deleted) return;
     var remain = E.POOL.filter(function (x) { return x.id !== id && !x.deleted && x.grade === c.grade; }).length;
     if (remain === 0) {
-      if (msgEl) msgEl.textContent = '[' + c.grade + '] 등급의 마지막 카드는 숨길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
+      if (msgEl) msgEl.textContent = '[' + gl(c.grade) + '] 등급의 마지막 카드는 숨길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
       return;
     }
     if (!(await appConfirm({ title: '카드 숨김', tone: 'danger', icon: ico('trash'), message: '"' + c.name + '" 카드를 삭제(숨김)할까요?\n모든 사용자의 뽑기 풀 · 도감 · 배너에서 즉시 제외되며, 아래 [숨김된 카드]에서 복원할 수 있어요.', confirmLabel: '숨기기', cancelLabel: '취소' }))) return;
@@ -14474,7 +14534,7 @@
       var imgOver = !!(ov && typeof ov.img === 'string' && ov.img);
       var isPick = !!(curPickup && curPickup.id === c.id);
       var opts = ORDER.slice().reverse().map(function (g) {
-        return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + g + '</option>';
+        return '<option value="' + g + '"' + (g === c.grade ? ' selected' : '') + '>' + gl(g) + '</option>';
       }).join('');
       var autoPos = window.GachaParty ? GachaParty.autoPosition(c) : 'dealer';
       var posNow = c.position || autoPos;
@@ -14490,7 +14550,7 @@
           '<div class="ce-top">' +
             '<label class="ce-f ce-f-grade">등급<select data-ce-grade="' + esc(c.id) + '">' + opts + '</select></label>' +
             '<label class="ce-f ce-f-name">이름<input data-ce-name="' + esc(c.id) + '" maxlength="24" value="' + esc(c.name) + '" /></label>' +
-            '<label class="ce-f ce-f-pos" title="파티 포지션 — SSS·SSS+ 카드는 여기서 직접 지정할 수 있어요">포지션<select data-ce-pos="' + esc(c.id) + '">' + posOpts + '</select></label>' +
+            '<label class="ce-f ce-f-pos" title="파티 포지션 — CELESTIA·ASTRA 카드는 여기서 직접 지정할 수 있어요">포지션<select data-ce-pos="' + esc(c.id) + '">' + posOpts + '</select></label>' +
             '<label class="ce-f ce-f-elem" title="카드 속성 — 적 약점과 같으면 강인성이 깎입니다">속성' + elemSelectHtml(c.id, c.element, c) + '</label>' +
             '<span class="ce-elem-tag" data-ce-elemtag="' + esc(c.id) + '">' + elemTagHtml(c) + '</span>' +
             posTag +
@@ -14504,7 +14564,7 @@
               : '<button class="ghost-btn sm ce-pick" data-ce-pick="' + esc(c.id) + '" type="button">' + ico('pickup') + ' 현재 픽업으로 설정</button>') +
             '<button class="ghost-btn sm ce-gacha' + (c.inGacha !== false ? ' is-on' : '') + '" data-ce-gacha="' + esc(c.id) + '" type="button" title="끄면 이 카드가 모든 뽑기(픽업 · 복각 · 상시 · 일반 등급)에서 나오지 않아요. 숨기지 않고 뽑기에서만 빼고 싶을 때 사용하세요.">' + ico('slot') + ' 뽑기 등장 ' + (c.inGacha !== false ? 'ON' : 'OFF') + '</button>' +
             (c.grade === 'SSS+'
-              ? '<button class="ghost-btn sm ce-offb' + (c.offBanner ? ' is-on' : '') + '" data-ce-offb="' + esc(c.id) + '" type="button" title="켜면 이 카드가 SSS+ 픽뚫(상시) 풀에 포함됩니다. 끄면(기본) 현재 픽업만 등장.">' + ico('dice') + ' 픽뚫(상시) 풀 포함 ' + (c.offBanner ? 'ON' : 'OFF') + '</button>'
+              ? '<button class="ghost-btn sm ce-offb' + (c.offBanner ? ' is-on' : '') + '" data-ce-offb="' + esc(c.id) + '" type="button" title="켜면 이 카드가 ASTRA 픽뚫(상시) 풀에 포함됩니다. 끄면(기본) 현재 픽업만 등장.">' + ico('dice') + ' 픽뚫(상시) 풀 포함 ' + (c.offBanner ? 'ON' : 'OFF') + '</button>'
               : '') +
           '</div>' +
           '<label class="ce-f ce-f-title">부제 · 설명<input data-ce-title="' + esc(c.id) + '" maxlength="48" value="' + esc(c.title) + '" /></label>' +
@@ -14530,7 +14590,7 @@
       return '<div class="ce-item is-hidden" data-ce-item="' + esc(c.id) + '" style="--g:' + meta.color + '">' +
         '<div class="ce-thumb" data-ce-thumb="' + esc(c.id) + '"></div>' +
         '<div class="ce-fields">' +
-          '<div class="ce-top"><b class="ce-hidden-name">' + esc(c.name) + '</b> <span class="ce-hidden-meta">' + esc(c.grade) + ' · @' + esc(c.id) + (c.custom ? ' · 새 카드' : '') + '</span></div>' +
+          '<div class="ce-top"><b class="ce-hidden-name">' + esc(c.name) + '</b> <span class="ce-hidden-meta">' + esc(gl(c.grade)) + ' · @' + esc(c.id) + (c.custom ? ' · 새 카드' : '') + '</span></div>' +
           '<p class="ce-hidden-note">모든 사용자의 뽑기 풀 · 도감 · 배너에서 숨겨진 상태예요.</p>' +
           '<div class="ce-actions"><button class="solid-btn sm" data-ce-restore="' + esc(c.id) + '" type="button">' + ico('recycle') + ' 복원하기</button></div>' +
         '</div>' +
@@ -14538,7 +14598,7 @@
     }).join('');
 
     body.innerHTML =
-      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 이미지</b>를 편집하고, 필요 없는 카드는 <b>삭제(숨김)</b>할 수 있어요. <b>SSS+ 카드</b>의 <b>' + ico('dice') + ' 픽뚫(상시) 풀 포함</b>을 켠 카드만 SSS+ 등장 시 50% 픽뚫로 등장하며, 기본(OFF)에서는 <b>현재 픽업 SSS+ 카드만 100%</b> 등장해요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 뽑기 풀 · 도감 · 배너에 즉시 반영돼요. 새 카드 추가는 <b>' + ico('plus') + ' 새 카드 추가</b> 탭에서! <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
+      '<div class="codes-note">카드의 <b>등급 · 캐릭터 이름 · 부제(설명) · 이미지</b>를 편집하고, 필요 없는 카드는 <b>삭제(숨김)</b>할 수 있어요. <b>ASTRA 카드</b>의 <b>' + ico('dice') + ' 픽뚫(상시) 풀 포함</b>을 켠 카드만 ASTRA 등장 시 50% 픽뚫로 등장하며, 기본(OFF)에서는 <b>현재 픽업 ASTRA 카드만 100%</b> 등장해요. <b>저장</b>하면 Firebase <code>/gacha/cardOverrides</code>에 저장되어 <b>모든 사용자 · 모든 기기</b>의 뽑기 풀 · 도감 · 배너에 즉시 반영돼요. 새 카드 추가는 <b>' + ico('plus') + ' 새 카드 추가</b> 탭에서! <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="ce-toolbar">' +
         '<span class="ce-status">전체 <b>' + active.length + '</b>장 · 편집됨 <b>' + changed + '</b>장 · 숨김 <b>' + hidden.length + '</b>장</span>' +
         '<button class="ghost-btn sm" id="ceResetAll" type="button"' + (Object.keys(cardOverrides || {}).length ? '' : ' disabled') + '>전체 기본값 복원</button>' +
@@ -14658,7 +14718,7 @@
         if (rec.grade !== c.grade) {
           var remain = E.POOL.filter(function (x) { return x.id !== id && !x.deleted && x.grade === c.grade; }).length;
           if (remain === 0) {
-            msg.textContent = '[' + c.grade + '] 등급에 다른 카드가 없어 옮길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
+            msg.textContent = '[' + gl(c.grade) + '] 등급에 다른 카드가 없어 옮길 수 없어요. 등급마다 최소 1장은 남겨 주세요.';
             return;
           }
         }
@@ -14720,11 +14780,11 @@
         var id = b.dataset.ceOffb;
         var c = E.BY_ID[id];
         if (!c) return;
-        if (c.grade !== 'SSS+') { msg.textContent = '픽뚫(상시) 풀은 SSS+ 등급 카드만 설정할 수 있어요.'; return; }
+        if (c.grade !== 'SSS+') { msg.textContent = '픽뚫(상시) 풀은 ASTRA 등급 카드만 설정할 수 있어요.'; return; }
         var next = !c.offBanner;
         b.disabled = true;
         commitOverride(id, buildRecord(id, { offBanner: next }), next
-          ? ico('dice') + ' "' + c.name + '" 카드를 픽뚫(상시) 풀에 포함했어요. 이제 SSS+ 등장 시 50% 확률로 픽뚫이 나올 수 있어요.'
+          ? ico('dice') + ' "' + c.name + '" 카드를 픽뚫(상시) 풀에 포함했어요. 이제 ASTRA 등장 시 50% 확률로 픽뚫이 나올 수 있어요.'
           : ico('dice') + ' "' + c.name + '" 카드를 픽뚫(상시) 풀에서 뺐어요.');
       });
     });
@@ -14772,7 +14832,7 @@
   function supGradeOptions(cur) {
     var minIdx = ORDER.indexOf(E.SUPPORTER_GRADE_MIN || 'A');
     return ORDER.filter(function (g) { return ORDER.indexOf(g) >= minIdx; }).reverse().map(function (g) {
-      return '<option value="' + g + '"' + (g === cur ? ' selected' : '') + '>' + g + '</option>';
+      return '<option value="' + g + '"' + (g === cur ? ' selected' : '') + '>' + gl(g) + '</option>';
     }).join('');
   }
   function supTargetOptions(cur) {
@@ -14780,7 +14840,7 @@
       .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); });
     return '<option value=""' + (!cur ? ' selected' : '') + '>전체 공용 (모든 카드에 장착 가능)</option>' +
       cards.map(function (c) {
-        return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>[' + esc(c.grade) + '] ' + esc(c.name) + '</option>';
+        return '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>[' + esc(gl(c.grade)) + '] ' + esc(c.name) + '</option>';
       }).join('');
   }
 
@@ -14789,7 +14849,7 @@
     var grades = ['all', 'SSS+', 'SSS', 'SS', 'S', 'A'];
     var counts = { all: list.length };
     list.forEach(function (x) { counts[x.grade] = (counts[x.grade] || 0) + 1; });
-    var label = { all: '전체', 'SSS+': 'SSS+', SSS: 'SSS', SS: 'SS', S: 'S', A: 'A' };
+    var label = { all: '전체', 'SSS+': 'ASTRA', SSS: 'CELESTIA', SS: 'MYTH', S: 'UR', A: 'SSR' };
     return '<div class="sup-filter">' + grades.map(function (g) {
       var n = counts[g] || 0;
       var on = (supForm.gradeFilter || 'all') === g;
@@ -14825,7 +14885,7 @@
           return '<div class="sv-item' + (on ? ' is-pick' : '') + (inG ? '' : ' is-off') + (isHidden ? ' is-hidden' : '') + ' ' + gradeClass(x.grade) + '" style="--g:' + META[x.grade].color + '">' +
               supArtHtml(x, 'sv-art') +
               '<div class="sv-main">' +
-                '<div class="sv-name"><span class="sv-g">' + esc(x.grade) + '</span><b>' + esc(x.name) + '</b>' +
+                '<div class="sv-name"><span class="sv-g">' + esc(gl(x.grade)) + '</span><b>' + esc(x.name) + '</b>' +
                   (isHidden ? '<i class="sv-hidden">' + ico('lock') + ' 비공개 — 유저 화면 · 뽑기 미노출</i>' : '') +
                   (on ? '<i class="sv-pick">' + ico('pickup') + ' 현재 픽업</i>' : '') +
                   (isRerun ? '<i class="sv-pick rerun">' + ico('recycle') + ' 복각 중</i>' : '') +
@@ -15503,7 +15563,7 @@
     if (soloNextBtn) soloNextBtn.addEventListener('click', function (ev) { ev.stopPropagation(); soloAdvance(); });
     var soloSkipBtn = $('#btnSoloSkip2');
     if (soloSkipBtn) soloSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); enterSummary(); });
-    /* 🃏 SSS+ 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
+    /* 🃏 ASTRA 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
     var scGoBtn = $('#scGo');
     if (scGoBtn) scGoBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema(); });
     var scSkipBtn = $('#scSkip');
@@ -15601,7 +15661,7 @@
       if (soloState && !$('#results').hidden && !cinemaNow) {
         if (ev.key === ' ' || ev.key === 'Enter' || ev.key === 'ArrowRight') { ev.preventDefault(); soloAdvance(); return; }
       }
-      // SSS+ / ★5 시네마틱: Space / Enter 로 감상 마치고 계속
+      // ASTRA / ★5 시네마틱: Space / Enter 로 감상 마치고 계속
       if (cinemaNow && (ev.key === ' ' || ev.key === 'Enter')) {
         var cineEl = $(cinemaNow.kind === 'five' ? '#fiveCinema' : '#ssspCinema');
         if (cineEl && cineEl.classList.contains('is-ready')) { ev.preventDefault(); closeSsspCinema(); return; }
@@ -16103,7 +16163,7 @@
           '<div class="pe-cards">' + cards.map(function (c) {
             var on = d.avatar.cardId === c.id;
             return '<button class="pe-card' + (on ? ' is-on' : '') + '" type="button" data-avcard="' + esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-              thumbHtml(c) + '<b>' + esc(c.name) + '</b><i>' + esc(c.grade) + (on ? ' · 선택됨' : '') + '</i></button>';
+              thumbHtml(c) + '<b>' + esc(c.name) + '</b><i>' + esc(gl(c.grade)) + (on ? ' · 선택됨' : '') + '</i></button>';
           }).join('') + '</div>'
         : '<p class="empty-note">아직 보유한 카드가 없어요 — 먼저 뽑기를 해 보세요! (기본 글자 아이콘은 바로 쓸 수 있어요)</p>' +
           '<div class="p-actions"><button class="ghost-btn sm" type="button" data-avreset="1">' + ico('text') + ' 기본 글자 아이콘으로 되돌리기</button></div>'
@@ -16412,7 +16472,7 @@
   function lbGradeChip(grade) {
     if (!grade) return '';
     var meta = META[grade] || null;
-    return '<i class="lb-g ' + gradeClass(grade) + '" style="--g:' + (meta ? meta.color : '#8a94a6') + '">' + esc(grade) + '</i>';
+    return '<i class="lb-g ' + gradeClass(grade) + '" style="--g:' + (meta ? meta.color : '#8a94a6') + '">' + esc(gl(grade)) + '</i>';
   }
   function lbMiniCard(row) {
     if (!row.best) return '<span class="lb-mini none">' + ico('card') + '</span>';
@@ -16574,7 +16634,7 @@
           '<div class="ps"><i>보유 장수</i><b>' + fmt(lb.copies) + '장</b></div>' +
           '<div class="ps"><i>도감 달성</i><b>' + fmt(collect) + '%</b></div>' +
           '<div class="ps"><i>총 뽑기</i><b>' + fmt(lb.pulls) + '</b></div>' +
-          '<div class="ps"><i>SSS+ 획득</i><b>' + fmt(lb.sssp) + '</b></div>' +
+          '<div class="ps"><i>ASTRA 획득</i><b>' + fmt(lb.sssp) + '</b></div>' +
           '<div class="ps"><i>카드 배틀 전적</i><b>' + fmt(lb.wins) + '승 ' + fmt(lb.losses) + '패' + (winRate != null ? ' · ' + winRate + '%' : '') + '</b></div>' +
         '</div>' +
         '<div class="lb-prof-acts">' +
@@ -16655,7 +16715,7 @@
           return '<button class="bug-cat' + (bugDraft.cat === c.key ? ' is-on' : '') + '" type="button" data-bugcat="' + c.key + '">' + esc(c.name) + '</button>';
         }).join('') + '</div>' +
         '<label class="bug-f">내용 <span class="pe-count"><b id="bugLen">' + String(bugDraft.text || '').length + '</b>/500</span>' +
-          '<textarea id="bugText" maxlength="500" rows="5" placeholder="예) 10연차 뽑기에서 SSS+ 카드가 나왔는데 결과 화면이 멈췄어요. (아이패드 가로모드)"></textarea></label>' +
+          '<textarea id="bugText" maxlength="500" rows="5" placeholder="예) 10연차 뽑기에서 ASTRA 카드가 나왔는데 결과 화면이 멈췄어요. (아이패드 가로모드)"></textarea></label>' +
         '<p class="bug-auto">' + ico('clipboard') + ' 자동 첨부 · <b>@' + esc(auth.user.id) + '</b> · 화면 ' +
           '<b id="bugScreen">' + Math.round(window.innerWidth) + '×' + Math.round(window.innerHeight) + '</b> · 버전 v' + esc(bugAssetVer()) + '</p>' +
         '<p class="social-msg" id="bugMsg"></p>' +
@@ -16928,8 +16988,8 @@
 
   /* ════════════════════════════════════════════════════════════════════
    *  📢 실시간 대박 뽑기 알림 — /gacha/liveAnnouncements 폴링
-   *   · SSS · SSS+ (카드 · 장비) 획득을 접속 중인 모두의 상단에 5초간 표시
-   *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/SSS+) 중엔 잠시 보류
+   *   · SSS · ASTRA (카드 · 장비) 획득을 접속 중인 모두의 상단에 5초간 표시
+   *   · 앱을 켠 뒤 새로 들어온 뽑기만 · 내 연출(소환/뒤집기/ASTRA) 중엔 잠시 보류
    * ==================================================================== */
   var liveAnn = { startKey: '', primed: false, queue: [], busy: false, timer: null, poll: null, loginAt: 0 };
   function isRevealing() {
@@ -16937,7 +16997,7 @@
     return !!(tutActive || (s && !s.hidden) || (r && !r.hidden) || (c && !c.hidden));
   }
   function announceGradeOk(g) { return rank(String(g || '')) >= rank('SSS'); }
-  /** 뽑기 결과 중 SSS / SSS+ 를 서버에 알림으로 올립니다 */
+  /** 뽑기 결과 중 SSS / ASTRA 를 서버에 알림으로 올립니다 */
   function postLiveAnnounce(results, kind) {
     if (!auth.user || !results || !results.length) return;
     results.forEach(function (r) {
@@ -16988,7 +17048,7 @@
     tx.innerHTML = '<span class="la-kicker">' + ico('megaphone') + ' 실시간 뽑기 알림</span>' +
       '<span class="la-line">' + ico('sparkle') + ' <b>' + esc(it.me ? '내가' : profileNick(it.uid, it.nick) + '님이') + '</b> ' +
         (it.kind === 'supporter' ? '장비 ' : '') +
-        '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(it.grade) + ' ' + esc(it.name) + '</b>' +
+        '<b class="la-grade ' + gradeClass(it.grade) + '">' + esc(gl(it.grade)) + ' ' + esc(it.name) + '</b>' +
         '을(를) 뽑았습니다!</span>';
     el.hidden = false;
     el.classList.remove('is-out');
@@ -17134,7 +17194,7 @@
     row.hidden = false;
     row.innerHTML =
       '<div class="rp-head"><b>' + ico('rerun') + ' 복각 캐릭터 선택</b>' +
-        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · SSS+ 등장 시 <b>50%</b> 확률 · 픽뚫 시 다음은 확천</span></div>' +
+        '<span>' + list.length + '명 중 <b>뽑고 싶은 캐릭터</b>를 누르면 그 캐릭터가 확률 UP 대상이 돼요 · ASTRA 등장 시 <b>50%</b> 확률 · 픽뚫 시 다음은 확천</span></div>' +
       '<div class="rp-row">' + list.map(function (c) {
         var on = !!(cur && cur.id === c.id);
         return '<button class="rp-item' + (on ? ' is-on' : '') + '" style="--g:' + META[c.grade].color + '" type="button" data-rpick="' + esc(c.id) + '">' +
@@ -17152,7 +17212,7 @@
         saveState();
         if (window.Sound && window.Sound.ui) window.Sound.ui('tap');
         var c = E.BY_ID[id];
-        toast('🔁 복각 대상: ' + (c ? c.name : id) + ' — SSS+ 등장 시 50% 확률로 이 캐릭터!', 'gold');
+        toast('🔁 복각 대상: ' + (c ? c.name : id) + ' — ASTRA 등장 시 50% 확률로 이 캐릭터!', 'gold');
         renderBanner(); renderStatus();
       });
     });
@@ -17184,7 +17244,7 @@
       openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
       return earnMode;
     },
-    /* ✨ SSS+ 시네마틱 검증용 — 실제 카드로 연출을 띄웁니다 */
+    /* ✨ ASTRA 시네마틱 검증용 — 실제 카드로 연출을 띄웁니다 */
     showCinema: function (cardId) {
       var c = E.BY_ID[cardId || 'sssp_01'] || E.POOL[0];
       if (!c) return false;
@@ -17461,7 +17521,7 @@
           offratePending = false;
         } else {
           offratePending = true;
-          sincePickup = 0;   // 픽뚫도 SSS+ 획득 → 다음 SSS+ 까지 다시 센다 (최대 160뽑)
+          sincePickup = 0;   // 픽뚫도 ASTRA 획득 → 다음 ASTRA 까지 다시 센다 (최대 160뽑)
         }
       }
     }
@@ -18366,7 +18426,7 @@
     } catch (e) {}
     return false;
   }
-  /** 🎬 SSS+ · ★5 풀스크린 시네마틱이 떠 있는가 — 다른 팝업이 위로 올라오면 안 됩니다 */
+  /** 🎬 ASTRA · ★5 풀스크린 시네마틱이 떠 있는가 — 다른 팝업이 위로 올라오면 안 됩니다 */
   function cinemaBusy() {
     try {
       if (cinemaNow) return true;
@@ -18380,7 +18440,7 @@
   window.NebulaOverlays = {
     /* PV 가 떠 있거나 곧 뜰 예정인가 */
     pvBlocking: pvBlocking,
-    /* 🎬 풀스크린 시네마틱(SSS+ · ★5)이 떠 있는가 */
+    /* 🎬 풀스크린 시네마틱(ASTRA · ★5)이 떠 있는가 */
     cinemaBusy: cinemaBusy,
     /* 지금 열면 겹치는 오버레이가 있는가 — skip 에 'pv' 를 주면 PV 판단만 건너뜀 */
     busyReason: function (skip) { try { return pickupIntroBusyReason(skip || '') || ''; } catch (e) { return ''; } },
@@ -18499,7 +18559,7 @@
       '<div class="pi-art" data-pi-art="' + esc(c.id) + '"></div>' +
       '<div class="pi-info">' +
         '<div class="pi-name-row">' +
-          '<span class="pi-grade">' + esc(c.grade) + '</span>' +
+          '<span class="pi-grade">' + esc(gl(c.grade)) + '</span>' +
           '<b class="pi-name">' + esc(c.name) + '</b>' +
         '</div>' +
         (c.title ? '<p class="pi-title">' + esc(c.title) + '</p>' : '') +
@@ -18781,7 +18841,7 @@
       screen: 'home',
       sel: '#homeShop',
       title: ico('shop') + ' 상점 교환 — ' + ico('fire') + ' 오늘의 특가까지',
-      html: '<b>' + ico('sparkle') + ' 별빛 잔광</b>으로 티켓 · ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 랜덤 카드 상자 · ' + ico('sparkle') + ' 찬란한 별빛을 사고, <b>' + ico('brightstar') + ' 찬란한 별빛 1,600개</b>로 <b>상시(픽뚫) SSS+ 캐릭터</b>를 직접 고를 수 있어요.<br>' +
+      html: '<b>' + ico('sparkle') + ' 별빛 잔광</b>으로 티켓 · ' + ico('potion') + ' 물약 · ' + ico('dice') + ' 랜덤 카드 상자 · ' + ico('sparkle') + ' 찬란한 별빛을 사고, <b>' + ico('brightstar') + ' 찬란한 별빛 1,600개</b>로 <b>상시(픽뚫) ASTRA 캐릭터</b>를 직접 고를 수 있어요.<br>' +
             '매일 KST 자정에 바뀌는 <b>' + ico('fire') + ' 오늘의 특가</b>(20~50% 랜덤 할인 · 하루 한도)도 꼭 확인!'
     },
     {
@@ -18796,17 +18856,17 @@
       sel: '.banner-tabs',
       title: ico('warp') + ' WARP 세로 도약 — ' + ico('pickup') + ' 픽업 · ' + ico('rerun') + ' 복각 · ' + ico('galaxy') + ' 상시 · ' + ico('warp') + ' 장비',
       html: '왼쪽 세로 리스트에서 배너를 고르면 오른쪽 무대에 <b>일러스트 · ' + ico('hourglass') + ' 종료 카운트다운 · 이름/설명 · 1회/10회 뽑기</b>가 나옵니다.<br>' +
-            ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 SSS+ 기본 확률은 <b>0.01%</b> 극악!<br>' +
-            ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + <b>첫 10연차 1회 7장 초보 할인</b> · 첫 SSS+까지 <b>50뽑 확정</b>.<br>' +
+            ico('pickup') + ' <b>메인 픽업 · ' + ico('rerun') + ' 복각</b> — 같은 <b>픽업 티켓</b>을 쓰고 <b>74뽑부터 1뽑마다 +6% · 90뽑 확정 · 50:50 픽뚫(천장 공유)</b>. 1~73뽑 ASTRA 기본 확률은 <b>0.01%</b> 극악!<br>' +
+            ico('galaxy') + ' <b>상시</b> — 픽뚫(상시) 풀 전용. 새 계정 <b>상시 티켓 30장</b> + <b>첫 10연차 1회 7장 초보 할인</b> · 첫 ASTRA까지 <b>50뽑 확정</b>.<br>' +
             ico('warp') + ' <b>전용 장비</b> — 장비 뽑기! 등록된 전용 장비가 있으면 카드에 장착할 장비를 모읍니다.'
     },
     {
       screen: 'warp',
       sel: '.pull-row',
-      title: ico('card') + ' 카드를 클릭해서 뒤집어 공개 — A급 이상 빛 · SSS+ 풀스크린',
+      title: ico('card') + ' 카드를 클릭해서 뒤집어 공개 — SSR 등급 이상 빛 · ASTRA 풀스크린',
       html: '뽑으면 결과가 <b>모두 뒷면</b>으로 깔려요. <b>카드를 하나씩 클릭(터치)</b>하면 <b>3D 플립</b>으로 뒤집히며 공개!<br>' +
-            '· <b>A급 이상</b>은 등급별 <b>전용 빛 오라</b>가 카드 주변에서 퍼지고 (A 청록 · S 사파이어 · SS 바이올렛 · SSS 황금 · SSS+ 프리즘)<br>' +
-            '· <b>SSS+</b>는 클릭 시 <b>화면 전체 시네마틱 연출</b> 뒤에 압도적으로 등장!<br>' +
+            '· <b>SSR 등급 이상</b>은 등급별 <b>전용 빛 오라</b>가 카드 주변에서 퍼지고 (SSR 청록 · UR 사파이어 · MYTH 바이올렛 · CELESTIA 황금 · ASTRA 프리즘)<br>' +
+            '· <b>ASTRA</b>는 클릭 시 <b>화면 전체 시네마틱 연출</b> 뒤에 압도적으로 등장!<br>' +
             '<b>' + ico('sparkle') + ' 모두 한 번에 열기</b>로 일괄 공개도 가능해요.'
     },
     {
@@ -18815,8 +18875,8 @@
       title: ico('jade') + ' 상단 재화 알약 — 은하옥 · 별빛 잔광 · 찬란한 별빛',
       html: '맨 위 알약을 누르면 <b>' + ico('shop') + ' 상점 교환</b>이 열려요 — <b>' + ico('ticket') + ' 픽업 · ' + ico('galaxy') + ' 상시 · ' + ico('sparkle') + ' 별빛 잔광 · ' + ico('brightstar') + ' 찬란한 별빛 · ' + ico('jade') + ' 은하옥</b> 보유량이 한눈에!<br>' +
             '· <b>' + ico('ticket') + ' 은하옥 교환</b> — <b>은하옥 160 = 티켓 1장</b> · ' + ico('coupon') + ' <b>충전 코드</b> 입력도 이 창에서<br>' +
-            '· <b>' + ico('sparkle') + ' 별빛 잔광</b> — 뽑기마다 적립(E~B +10 · A +15 · S +20 · SS +30 · SSS +50 · SSS+ +100)<br>' +
-            '· <b>' + ico('brightstar') + ' 찬란한 별빛</b> — <b>S급 이상</b>에서만 적립 → <b>20개 = 티켓 1장 · 무제한</b>'
+            '· <b>' + ico('sparkle') + ' 별빛 잔광</b> — 뽑기마다 적립(N~SR +10 · SSR +15 · UR +20 · MYTH +30 · CELESTIA +50 · ASTRA +100)<br>' +
+            '· <b>' + ico('brightstar') + ' 찬란한 별빛</b> — <b>UR 등급 이상</b>에서만 적립 → <b>20개 = 티켓 1장 · 무제한</b>'
     },
     {
       screen: 'warp',
@@ -18830,8 +18890,8 @@
       screen: 'warp',
       sel: '#btnPull10',
       title: ico('gift') + ' 준비 완료 — ' + ico('galaxy') + ' 상시 10회 뽑기 시작!',
-      html: '지금 <b>첫 10연차 1회 7장 초보 할인</b>으로 <b>' + ico('galaxy') + ' 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 SSS+ 확정!</b><br>' +
-            '카드를 클릭해 뒤집고, <b>A급 이상 빛</b>과 <b>SSS+ 풀스크린</b>을 직접 확인해 보세요. ' + ico('brightstar') + ' 찬란한 별빛도 함께 쌓입니다!'
+      html: '지금 <b>첫 10연차 1회 7장 초보 할인</b>으로 <b>' + ico('galaxy') + ' 상시 10연차</b>를 뽑아 보세요 — <b>50뽑 안에 ASTRA 확정!</b><br>' +
+            '카드를 클릭해 뒤집고, <b>SSR 등급 이상 빛</b>과 <b>ASTRA 풀스크린</b>을 직접 확인해 보세요. ' + ico('brightstar') + ' 찬란한 별빛도 함께 쌓입니다!'
     }
   ];
   var tourIdx = 0;
@@ -18844,7 +18904,7 @@
       bub.id = 'tutBubble';
       bub.className = 'tut-bubble';
       bub.setAttribute('role', 'status');
-      bub.innerHTML = '<span class="tut-bub-spark" aria-hidden="true">' + ico('sparkle') + '</span><b>처음엔 7장으로 10연차!</b><span>50뽑 안에 SSS+ 확정!</span><i class="tut-bub-arrow" aria-hidden="true">▼</i>';
+      bub.innerHTML = '<span class="tut-bub-spark" aria-hidden="true">' + ico('sparkle') + '</span><b>처음엔 7장으로 10연차!</b><span>50뽑 안에 ASTRA 확정!</span><i class="tut-bub-arrow" aria-hidden="true">▼</i>';
       document.body.appendChild(bub);
     }
     bub.hidden = false;
@@ -19162,7 +19222,7 @@
    *  🌟 Special Warp & Special Equipment (별 등급 ★1 ~ ★5) — 화면 · 뽑기 · 관리자
    * ------------------------------------------------------------------
    *  · 왼쪽 WARP 레일: #tabSpecial(Special Warp) · #tabSpecialPartner(Special Equipment)
-   *  · 일반/장비(SSS+)와 완전히 분리: 전용 티켓(state.specialTickets) ·
+   *  · 일반/장비(ASTRA)와 완전히 분리: 전용 티켓(state.specialTickets) ·
    *    전용 스택(state.specialPity / state.spPartnerPity) · 전용 기록
    *  · 180뽑째부터 확률 UP(소프트 피티) → 200뽑 확정 · ★5 50:50 픽업/픽뚫 (기본 0.005%)
    *  · 스페셜 캐릭터는 실제 카드로 지급 → 도감 · 강화 · 레벨업 · 파티 · 배틀 · 자랑
@@ -19236,7 +19296,7 @@
       ? '<img class="sa-img" src="' + esc(p.img) + '" alt="' + esc((p.name || '') + ' 일러스트') + '" />'
       : '<span class="sa-rays" aria-hidden="true"></span><i class="sa-ring" aria-hidden="true"></i><b class="sa-mark" aria-hidden="true">' + ico('warp') + '</b>';
     return '<div class="' + (cls || 'sup-art') + ' ' + gradeClass(grade) + '" style="--g:' + meta.color + '">' + body +
-      '<span class="sa-grade">' + esc(grade) + '</span></div>';
+      '<span class="sa-grade">' + esc(gl(grade)) + '</span></div>';
   }
   function specTargetLabel(p) {
     if (!p) return '';
@@ -19285,7 +19345,7 @@
     titleEl.classList.toggle('long', String(pick.name).length > 8);
     setWarpBadges(isPartner ? null : pick);
     var sub = isPartner ? (pick.sub || specTargetLabel(pick)) : (pick.title || '');
-    $('#bannerSub').textContent = sub ? (sub + ' — ' + pick.grade + (isPartner ? ' PARTNER' : ' SPECIAL')) : (pick.grade + ' SPECIAL');
+    $('#bannerSub').textContent = sub ? (sub + ' — ' + gl(pick.grade) + (isPartner ? ' PARTNER' : ' SPECIAL')) : (gl(pick.grade) + ' SPECIAL');
     var line = [];
     if (isPartner) {
       var b = pick.bonus || {};
@@ -19301,7 +19361,7 @@
     $('#bannerNote').innerHTML = specStarsHtml(pick.stars) + ' ' +
       (line.length ? esc(line.join(' · ')) + ' — ' : '') +
       (pick.effect ? esc(pick.effect) + ' — ' : (pick.desc ? esc(pick.desc) + ' — ' : '')) +
-      '<b>★★★★★만 스페셜 ' + (isPartner ? '장비' : '캐릭터') + '</b> — 그 아래 등급(SSS+~E)은 <b>일반 카드 풀</b>에서 그대로 나오고, <b>SSS+ 카드 전원은 픽뚫</b>로도 등장합니다 · ' +
+      '<b>★★★★★만 스페셜 ' + (isPartner ? '장비' : '캐릭터') + '</b> — 그 아래 등급(ASTRA~N)은 <b>일반 카드 풀</b>에서 그대로 나오고, <b>ASTRA 카드 전원은 픽뚫</b>로도 등장합니다 · ' +
       '★5 등장 시 <b>매번 50% 픽업 · 50% 픽뚫</b>(확천 없음 — 매 ★5마다 항상 50:50) · ' +
       '<b>' + specSoft() + '뽑째부터 확률 UP · ' + specHard() + '뽑 확정</b>';
     if (factsEl) {
@@ -19338,7 +19398,7 @@
     var kind = isPartner ? 'partner' : 'character';
     var pity = SPE.pityOf(state, kind);
     var rate = SPE.rate5(pity);
-    return '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · ' + specSoft() + '뽑부터 UP · ' + specHard() + '뽑 확정 · 매 ★5마다 항상 50:50 (확천 없음) · ★5 아래는 일반 카드(SSS+ 픽뚫 포함)';
+    return '현재 ' + fmt(pity) + '뽑째 · 다음 ★5 ' + specRateTxt(rate) + ' · ' + specSoft() + '뽑부터 UP · ' + specHard() + '뽑 확정 · 매 ★5마다 항상 50:50 (확천 없음) · ★5 아래는 일반 카드(ASTRA 픽뚫 포함)';
   }
 
   /* ── 뽑기 실행 (탭 정합 가드 — 다른 배너 티켓이 새지 않게) ─────────────── */
@@ -19411,7 +19471,7 @@
     renderBanner();
     try { if (window.NebulaXmas) window.NebulaXmas.bump('pull', count); } catch (e) {}   // 🎄 크리스마스 이벤트 — 뽑기
     var bestR = res.results.reduce(function (a, b) { return (b.stars > a.stars) ? b : a; }, res.results[0]);
-    logActivity('pull', (kind === 'partner' ? '🌟 Special Equipment ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + bestR.grade + ' ' + bestR.name,
+    logActivity('pull', (kind === 'partner' ? '🌟 Special Equipment ' : '🌟 Special Warp ') + count + '회 뽑기 · 최고 ' + gl(bestR.grade) + ' ' + bestR.name,
       {
         count: count, banner: banner,
         cards: res.results.map(function (r) { return { n: r.name, g: r.grade, f: !!r.featured, nw: !!r.isNew }; })
@@ -19564,7 +19624,7 @@
       E.POOL.filter(function (c) { return !c.deleted; })
         .sort(function (a, b) { return rank(b.grade) - rank(a.grade) || a.name.localeCompare(b.name); })
         .map(function (c) {
-          return '<option value="' + esc(c.id) + '"' + (c.id === s.targetCardId ? ' selected' : '') + '>[' + esc(c.grade) + '] ' + esc(c.name) + '</option>';
+          return '<option value="' + esc(c.id) + '"' + (c.id === s.targetCardId ? ' selected' : '') + '>[' + esc(gl(c.grade)) + '] ' + esc(c.name) + '</option>';
         }).join('');
 
     var kindStats = isP
@@ -19593,7 +19653,7 @@
 
     box.innerHTML =
       '<div class="codes-note">' + ico('brightstar') + ' <b>Special Warp · Special Equipment</b>는 <b>★★★★★ 만 스페셜 캐릭터 · Special Equipment</b>로 나오고, ' +
-        '그 아래 등급(SSS~E)은 <b>일반 카드 풀</b>에서 그대로 나옵니다. 일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
+        '그 아래 등급(CELESTIA~N)은 <b>일반 카드 풀</b>에서 그대로 나옵니다. 일반 뽑기와 <b>완전히 분리된 전용 스택 · 전용 스페셜 티켓</b>을 씁니다. <b>1개 이상 등록하면 왼쪽 WARP 레일의 칸이 즉시 열립니다.</b> ' +
         '별 등급 ★1~★4로 등록한 캐릭터 · 장비는 도감 · 보관함 표시용이라 이 배너에서는 나오지 않아요. ' +
         '저장 위치 <code>/gacha/specialCharacters</code> · <code>/gacha/specialPartners</code> <span class="ce-owner">' + ico('crown') + ' Singmingee 전용</span></div>' +
       '<div class="spc-active-row">' +
@@ -19920,7 +19980,7 @@
       : ((pp ? pp.name : (fmt((SPE.partners() || []).length) + '종')) + ' · 200뽑 확정');
   }
 
-  /** 도감 등급 목록 — ★5~★1(카드가 있을 때만) 뒤에 E~SSS+ */
+  /** 도감 등급 목록 — ★5~★1(카드가 있을 때만) 뒤에 E~ASTRA */
   function allGradeList() {
     var stars = ['★5', '★4', '★3', '★2', '★1'].filter(function (g) { return (E.BY_GRADE[g] || []).length; });
     return stars.concat(ORDER.slice().reverse());
@@ -19938,7 +19998,7 @@
       '<p class="plc-note">누적 <b>' + fmt(t.total) + '뽑</b> · 다음 ★5 확률 <b>' + specRateTxt(t.rate) + '</b> · ' +
         '<b>' + specSoft() + '뽑부터 UP · ' + hard + '뽑 확정</b>' +
         ' · <b class="plc-guar">' + ico('sparkle') + ' 매 ★5마다 항상 50:50 (확천 없음)</b>' +
-        ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · SSS ' + fmt(t.counts['SSS'] || 0) + ' · SS ' + fmt(t.counts['SS'] || 0) +
+        ' · <b>★5 ' + fmt(t.counts['5'] || 0) + '</b> · CELESTIA ' + fmt(t.counts['SSS'] || 0) + ' · MYTH ' + fmt(t.counts['SS'] || 0) +
         ' · S ' + fmt(t.counts['S'] || 0) + ' · A ' + fmt(t.counts['A'] || 0) +
         ' · 그 아래 ' + fmt((Number(t.counts['C']) || 0) + (Number(t.counts['D']) || 0) + (Number(t.counts['E']) || 0)) + '</p>' +
       '</div>';

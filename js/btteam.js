@@ -15,6 +15,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
+  function gl(g) { return (window.gradeLabel ? window.gradeLabel(g) : g); }
 
   var DIFFS = {
     /* 🌱 쉬움 — 너무 빨리 끝나지 않게 적 체력을 올리고, 스킬·막기를 써 볼 여유는 남깁니다 */
@@ -699,7 +700,7 @@
       (isT && weakMatchFoe(u) ? '<span class="pkb-weakmark">' + ico('bolt') + ' 약점 일치</span>' : '') +
       '<span class="pkb-foe-info">' +
         '<b class="pkb-foe-name" title="' + esc(u.name) + '">' + esc(u.name) + '</b>' +
-        '<span class="pkb-foe-meta"><i class="tb-grade">' + esc(u.grade) + '</i>' +
+        '<span class="pkb-foe-meta"><i class="tb-grade">' + esc(gl(u.grade)) + '</i>' +
           '<span class="tb-hp"><i style="width:' + Math.max(0, hpR * 100) + '%" class="' + hpClass(hpR) + '"></i></span>' +
           '<em class="tb-foe-hp">' + fmt(Math.max(0, u.hp)) + '<small>/' + fmt(u.maxHp) + '</small></em></span>' +
         (breakOn() ? foeWeakHtml(u, false) : '') +
@@ -1002,7 +1003,7 @@
     hudUid = a.uid;
     host.innerHTML = '<div class="pkb-hud ally' + (weakMatchOn() ? ' is-weakmatch' : '') + '">' +
       '<div class="pkb-hud-head"><b><span class="pkb-side ally">' + ico('users') + ' 내 파티</span> ' + esc(a.name) + '</b>' +
-        '<span class="pkb-hud-lv">' + m.icon + ' ' + esc(m.name) + ' · ' + esc(a.grade) + ' Lv.' + a.level + (a.enhance ? ' · +' + a.enhance : '') + '</span></div>' +
+        '<span class="pkb-hud-lv">' + m.icon + ' ' + esc(m.name) + ' · ' + esc(gl(a.grade)) + ' Lv.' + a.level + (a.enhance ? ' · +' + a.enhance : '') + '</span></div>' +
       ((breakOn() || weakMatchOn()) ? '<div class="pkb-hud-elemrow">' +
         (breakOn() ? '<span class="pkb-hud-elem">' + allyElemHtml(a, 'sm') + '</span>' : '') +
         (weakMatchOn() ? '<span class="pkb-match-tag">' + ico('bolt') + ' 약점 일치</span>' : '') + '</div>' : '') +
@@ -1053,7 +1054,7 @@
     foeHudUid = t.uid;
     host.innerHTML = '<div class="pkb-hud foe' + (weakMatchFoe(t) ? ' is-weakmatch' : '') + '">' +
       '<div class="pkb-hud-head"><b><span class="pkb-side foe">' + ico('ogre') + ' 적</span> ' + esc(t.name) + '</b>' +
-        '<span class="pkb-hud-lv">' + (t.boss ? '<i class="pkb-hud-tag">BOSS</i> ' : '') + esc(t.grade) + '</span></div>' +
+        '<span class="pkb-hud-lv">' + (t.boss ? '<i class="pkb-hud-tag">BOSS</i> ' : '') + esc(gl(t.grade)) + '</span></div>' +
       (weakMatchFoe(t) ? '<p class="pkb-hud-match">' + ico('bolt') + ' 내 속성 <b>' + esc((NC().ELEMENTS[elemKeyOf(activeAlly())] || {}).name || '') + '</b> = 적 약점! <b>약점 공략 가능</b></p>' : '') +
       '<div class="pkb-hpbar"><i style="width:0%"></i></div>' +
       '<div class="pkb-hp-num"><b>0</b><span>/ ' + fmt(t.maxHp) + '</span></div>' +
@@ -2036,7 +2037,7 @@
     B().addGems(reward);
     banner(ico('trophy') + ' 승리!', 'win');
     log(ico('trophy') + ' 승리! <i class="jade" aria-hidden="true"></i> +' + fmt(reward) + ' 은하옥', 'win');
-    var names = S.allies.map(function (a) { return a.card.grade + ' ' + a.name; }).join(' · ');
+    var names = S.allies.map(function (a) { return gl(a.card.grade) + ' ' + a.name; }).join(' · ');
     B().logActivity('battle',
       '⚔️ ' + S.diff.label + ' 배틀 승리 · 은하옥 +' + fmt(reward) + ' (' + S.diff.phases.length + '페이즈 · 파티 ' + S.allies.length + '인)',
       { diff: S.diff.label, card: S.allies[0] ? S.allies[0].name : '', grade: S.allies[0] ? S.allies[0].grade : '',

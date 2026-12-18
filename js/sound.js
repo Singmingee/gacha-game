@@ -1859,25 +1859,25 @@
       riser(t + 0.05, 2.7, 0.048, 110, 7600, { bus: bus });
       noise({ t: t + 0.2, dur: 2.6, gain: 0.02, filter: 'highpass', f: 3000, f2: 9000, attack: 0.9, hold: 0.4, release: 0.9, wet: 0.4, bus: bus });
 
-      /* ③ S · S · S · + — 묵직한 팀파니 4연타 + 금속 임팩트 (글자 타이밍) */
-      [0.82, 0.98, 1.14, 1.30].forEach(function (d, i) {
-        thump(t + d, 0.30 + i * 0.07, 96 - i * 7, 30, 0.62 + i * 0.12, { bus: bus });
-        metalPing(t + d, 1700 + i * 460, 0.017 + i * 0.003, 0.3, { bus: bus });
-        if (i === 3) crash(t + d, 0.11, 1.5, { bus: bus });
+      /* ③ A · S · T · R · A — 묵직한 팀파니 5연타 + 금속 임팩트 (글자 타이밍) */
+      [0.82, 0.98, 1.14, 1.30, 1.46].forEach(function (d, i) {
+        thump(t + d, 0.28 + i * 0.065, 98 - i * 6, 30, 0.58 + i * 0.11, { bus: bus });
+        metalPing(t + d, 1568 + i * 392, 0.016 + i * 0.003, 0.28 + i * 0.02, { bus: bus });
+        if (i === 4) crash(t + d, 0.12, 1.6, { bus: bus });
       });
 
       /* ③-b 팀파니 롤 — 플립 직전을 향해 점점 빨라지며 조여 오는 저음 */
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (i) {
         var p2 = i / 10;
-        thump(t + 1.55 + p2 * 1.22, 0.14 + p2 * 0.10, 84 - p2 * 16, 32, 0.20 + p2 * 0.42, { bus: bus });
+        thump(t + 1.84 + p2 * 1.32, 0.14 + p2 * 0.10, 84 - p2 * 16, 32, 0.20 + p2 * 0.42, { bus: bus });
       });
       /* ③-c 금관 상승 — 플립을 향해 반음씩 밀어 올리는 브라스 스웰 */
       [0, 1, 2].forEach(function (k) {
-        brass(t + 1.9 + k * 0.28, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
+        brass(t + 2.16 + k * 0.30, [110 * Math.pow(2, k / 12), 164.81 * Math.pow(2, k / 12), 220 * Math.pow(2, k / 12)],
           0.5, 0.075 + k * 0.018, { attack: 0.12, hold: 0.16, release: 0.3, lp: 2400 + k * 900, wet: 0.55, bus: bus });
       });
       /* ④ 3D 플립 — 대성당 같은 메이저 코드 크레센도 */
-      var hit = t + 2.86;
+      var hit = t + 3.16;
       thump(hit, 0.5, 132, 26, 1.15, { bus: bus });
       /* v192 — 서브 드롭 + 공(gong) + 이중 크래시로 임팩트를 두껍게 */
       tone({ t: hit, f: 58, f2: 24.5, dur: 1.9, gain: 0.35, type: 'sine', attack: 0.005, hold: 0.18, release: 1.6, wet: 0.2, bus: bus });
@@ -1907,23 +1907,23 @@
     return true;
   }
 
-  /* ── ②-b SSS+ 글씨 촤라락 — S → S → S → + 0.16초 간격 스탬프 차임 ───────
-   *  app.js 가 글자마다 0.16초 간격으로 호출합니다. 마지막 '+' 는 살짝 더 크게. */
+  /* ── ②-b ASTRA 글씨 촤라락 — A → S → T → R → A 0.16초 간격 스탬프 차임 ───
+   *  app.js 가 글자마다 0.16초 간격으로 호출합니다. 마지막 'A' 는 살짝 더 크게. */
   function revealLetter(i) {
     if (muted) return;
     if (!ensure()) return;
     if (ctx.state !== 'running') tryResume();
-    i = Math.max(0, Math.min(3, i | 0));
+    i = Math.max(0, Math.min(4, i | 0));
     play(function () {
       var t = ctx.currentTime + 0.004;
-      var notes = [587.33, 739.99, 880.0, 1174.66];
+      var notes = [587.33, 739.99, 880.0, 987.77, 1174.66];
       var f = notes[i];
       pluck(t, f, 0.085, 0.55, { lp: 5200 });
       bell(t, f * 2, 0.055, 1.1, { ratio: 3.01, index: 0.9 });
       metalPing(t, f * 3, 0.034, 0.16);
       thump(t, 0.17 + i * 0.03, 150 + i * 10, 50, 0.22);
       noise({ t: t, dur: 0.09, gain: 0.05 + i * 0.012, filter: 'bandpass', f: 2200 + i * 950, f2: 7200, q: 1.1, attack: 0.002, hold: 0.01, release: 0.08, wet: 0.3 });
-      if (i === 3) crash(t, 0.09, 0.9);
+      if (i === 4) crash(t, 0.10, 1.0);
     });
   }
 

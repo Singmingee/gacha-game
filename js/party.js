@@ -12,6 +12,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
+  function gl(g) { return (window.gradeLabel ? window.gradeLabel(g) : g); }
 
   /* ── 포지션 메타 ─────────────────────────────────────────────────────── */
   var POS = {
@@ -244,7 +245,7 @@
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
       '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + elemBadge(member.card, 'sm') +
         ((BR && BR.destiny) ? (function () { var d = BR.destiny(member.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '" title="' + esc('성흔 · ' + d.name) + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
-      '<span class="pp-slot-lv">' + esc(member.card.grade) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
+      '<span class="pp-slot-lv">' + esc(gl(member.card.grade)) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';
   }
@@ -276,7 +277,7 @@
       return '<button class="pp-card' + (inParty[x.id] ? ' is-picked' : '') + '" data-card="' + esc(x.id) + '" type="button" style="--g:' + BR.META[x.card.grade].color + ';--p:' + m.color + '">' +
         '<span class="pp-card-art" data-art="' + esc(x.id) + '"></span>' +
         '<b class="pp-card-name">' + esc(x.card.name) + '</b>' +
-        '<i class="pp-card-lv">' + esc(x.card.grade) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
+        '<i class="pp-card-lv">' + esc(gl(x.card.grade)) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
         '<span class="pp-card-pos">' + m.icon + ' ' + m.name + '</span>' +
         '<span class="pp-card-elem">' + elemBadge(x.card, 'sm') + ((BR.destiny) ? (function () { var d = BR.destiny(x.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
         '<span class="pp-card-stat">' + ico('heart') + fmt(st.hp) + ' ' + ico('sword') + fmt(st.atk) + '</span>' +
@@ -302,7 +303,7 @@
         '<div class="pp-tabs">' + tabs + '</div>' +
         '<div class="pp-grid">' + grid + '</div>' +
         '<p class="pp-note">' + ico('sword') + ' <b>딜러</b> 주력 피해 +15% · ' + ico('target') + ' <b>섭딜</b> 추격타 +12% · 적 방어 -8% · ' + ico('sparkle') + ' <b>서포터</b> 기 충전·보호막 · ' + ico('heal') + ' <b>힐러</b> 턴마다 아군 회복<br>' +
-        '포지션은 카드의 고유 스킬에 맞춰 자동 배정되며, <b>SSS · SSS+</b> 카드는 ' + ico('crown') + ' 관리자 편집에서 직접 지정할 수 있어요.</p>' +
+        '포지션은 카드의 고유 스킬에 맞춰 자동 배정되며, <b>CELESTIA · ASTRA</b> 카드는 ' + ico('crown') + ' 관리자 편집에서 직접 지정할 수 있어요.</p>' +
       '</div>';
 
     // 카드 아트

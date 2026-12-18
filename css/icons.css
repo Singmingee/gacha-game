@@ -99,7 +99,7 @@
 }
 
 /* ── 모달 그리드 안전장치 — 아주 긴 단어/토큰이 모달을 화면 밖으로 밀지 않도록 ── */
-.modal-root { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.modal-root { grid-template-columns: minmax(0, 1fr); }
 .modal { max-width: min(1040px, calc(100vw - 32px)); }
 .modal-body, .wal-pane, .shop-box, .deal-row, .shop-row { min-width: 0; }
 .modal-body, .wal-pane { overflow-wrap: anywhere; word-break: keep-all; }

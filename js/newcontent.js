@@ -279,7 +279,7 @@
    * ==================================================================== */
   var TITLES = [
     { id: 'pioneer', name: '성운의 개척자', color: '#8fd4ff', desc: '누적 뽑기 1회 이상', check: function (s) { return (s.totalPulls || 0) >= 1; } },
-    { id: 'lucky', name: '극악 비틱', color: '#ffd166', desc: '10연차에서 SSS+ 2장 이상 획득', check: function (s) { return hasTenPullDoubleSssp(s); } },
+    { id: 'lucky', name: '극악 비틱', color: '#ffd166', desc: '10연차에서 ASTRA 2장 이상 획득', check: function (s) { return hasTenPullDoubleSssp(s); } },
     { id: 'gum', name: '풍선껌 정복자', color: '#ff9ee0', desc: '주간 보스 10단계 격파', check: function (s) { return raidMaxLevel(s) >= 10; } },
     { id: 'abyss', name: '심연 정복자', color: '#b48cff', desc: '성운의 심연 12층 클리어', check: function (s) { return abyssClearedFloor(s, 12); } },
     { id: 'collector', name: '수집광', color: '#5ce1b9', desc: '서로 다른 카드 50종 보유', check: function (s) { return ownedKinds(s) >= 50; } },
@@ -293,9 +293,9 @@
     { id: 'firststep', name: '첫 도약', color: '#9ee7ff', desc: '누적 뽑기 10회', check: function (s) { return (s.totalPulls || 0) >= 10; } },
     { id: 'tenspark', name: '십연차 장인', color: '#ffa8dc', desc: '10연차 5회 이상', check: function (s) { return Math.floor((s.totalPulls || 0) / 10) >= 5; } },
     { id: 'thousand', name: '천 번의 도약', color: '#ffd98a', desc: '누적 뽑기 1,000회', check: function (s) { return (s.totalPulls || 0) >= 1000; } },
-    { id: 'sssp5', name: 'SSS+ 수집가', color: '#ffcf6b', desc: 'SSS+ 5종 보유', check: function (s) { return ssspKinds(s) >= 5; } },
-    { id: 'sssp10', name: '전설 수집가', color: '#ffe9a8', desc: 'SSS+ 10종 보유', check: function (s) { return ssspKinds(s) >= 10; } },
-    { id: 'sss20', name: 'SSS 사냥꾼', color: '#c9a4ff', desc: 'SSS 등급 20회 획득', check: function (s) { return Number((s.gradeCounts || {}).SSS) >= 20; } },
+    { id: 'sssp5', name: 'ASTRA 수집가', color: '#ffcf6b', desc: 'ASTRA 5종 보유', check: function (s) { return ssspKinds(s) >= 5; } },
+    { id: 'sssp10', name: '별빛 수집가', color: '#ffe9a8', desc: 'ASTRA 10종 보유', check: function (s) { return ssspKinds(s) >= 10; } },
+    { id: 'sss20', name: 'CELESTIA 사냥꾼', color: '#c9a4ff', desc: 'CELESTIA 등급 20회 획득', check: function (s) { return Number((s.gradeCounts || {}).SSS) >= 20; } },
     { id: 'dexeighty', name: '도감의 절반', color: '#7ff0ff', desc: '서로 다른 카드 80종 보유', check: function (s) { return ownedKinds(s) >= 80; } },
     { id: 'dexall', name: '완전 도감', color: '#8affc1', desc: '도감 95% 이상 수집', check: function (s) { return ownedKinds(s) >= Math.ceil(poolKindCount() * 0.95); } },
     { id: 'enhmax', name: '강화의 정점', color: '#ff9f6b', desc: '카드 1장 +10 강화', check: function (s) { return maxInMap(s.enhances) >= 10; } },
@@ -333,7 +333,7 @@
     { id: '',       name: '기본 테두리', cls: '', desc: '기본 프로필 아바타' },
     { id: 'nebula', name: '성운의 금테', cls: 'nc-frame-nebula', color: '#ffd166', desc: '누적 뽑기 50회', check: function (s) { return (s.totalPulls || 0) >= 50; } },
     { id: 'abyss',  name: '심연의 오라', cls: 'nc-frame-abyss', color: '#b48cff', desc: '심연 6층 클리어', check: function (s) { return abyssClearedFloor(s, 6); } },
-    { id: 'prism',  name: '별빛 프리즘', cls: 'nc-frame-prism', color: '#7ff0ff', desc: 'SSS+ 3종 보유', check: function (s) { return ssspKinds(s) >= 3; } },
+    { id: 'prism',  name: '별빛 프리즘', cls: 'nc-frame-prism', color: '#7ff0ff', desc: 'ASTRA 3종 보유', check: function (s) { return ssspKinds(s) >= 3; } },
     { id: 'flame',  name: '화염의 링', cls: 'nc-frame-flame', color: '#ff8f6f', desc: '월드 보스 누적 딜 1만 이상', check: function (s) { return worldTotalDamage(s) >= 10000; } },
     { id: 'coop',   name: '협동의 인연', cls: 'nc-frame-coop', color: '#6cf2a4', desc: '번개 선물 5회 보내기', check: function (s) { return giftSentTotal(s) >= 5; } },
 
@@ -672,7 +672,7 @@
     }
     if (r.cardBox && BR().grantCardBox) {
       var gotCards = BR().grantCardBox(r.cardBox, label || '심연 보상');
-      if (gotCards && gotCards.length) lines.push(ico('dice') + ' ' + esc(gotCards[0].card.name) + ' <b>(' + esc(gotCards[0].card.grade) + ')</b>' + (gotCards[0].isNew ? ' · NEW' : ''));
+      if (gotCards && gotCards.length) lines.push(ico('dice') + ' ' + esc(gotCards[0].card.name) + ' <b>(' + esc(global.gradeLabel ? global.gradeLabel(gotCards[0].card.grade) : gotCards[0].card.grade) + ')</b>' + (gotCards[0].isNew ? ' · NEW' : ''));
     }
     BR().saveState({ immediate: true });
     return lines;
@@ -1256,24 +1256,20 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '192';
+  var UPDATE_VER = '196';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-18',
-    title: "🎴 전투 아레나 개편 · 🖐 드래그 배치 · 🎓 리롤 버그 수정 · ✨ 고대비 마감",
-    sub: "전투가 실제로 싸우는 것처럼 보이도록 아레나를 다시 만들었습니다 — 두 진영 카드를 가운데에 크게 세우고, 공격하는 유닛이 상대에게 돌진하며 빛줄기가 날아가고, 맞은 카드가 흔들리며 큰 데미지 숫자가 떠오릅니다. 가운데 중계 바에는 누가 누구에게 얼마나 때렸는지 한 줄로 크게 흐릅니다. 카드 배치는 이제 끌어다 놓으면 되고(아이패드 손가락·마우스 모두), 대기석 카드를 두 번 탭하면 바로 출전, 보드 카드를 두 번 탭하면 대기석으로 돌아옵니다. 상점 리롤이 안 되던 문제도 고쳤습니다.",
+    title: "✨ 9단계 등급 개편 (N ~ ASTRA) · 🌌 ASTRA 시네마틱 A·S·T·R·A · 🏠 ASTRA: STARLIGHT",
+    sub: "카드 등급이 N → R → HR → SR → SSR → UR → MYTH → CELESTIA → ASTRA 9단계로 새로워졌습니다. 최상위 ASTRA 뽑기 연출은 A·S·T·R·A 다섯 글자가 골드·라벤더 아스트롤라베 위에서 차례로 촤라락 새겨지고, 카드 공개 순간 골드·프리즘 충격파와 별빛 워프가 터집니다. v195의 타이틀 개편과 화폐전쟁 개선, 모달 스크롤 수정도 함께 담았어요.",
     items: [
-      { ico: 'sword', title: "⚔️ 전투 아레나 전면 개편 — 진짜 싸우는 화면", text: "적 진영과 내 진영 카드를 좌측 구석에 몰아두지 않고 가운데에 크게 세워 마주 보게 했습니다. 가운데를 가득 채우던 빈 상자를 없애고 얇은 중계 바만 남겼습니다. 옆으로 길게 늘어지던 카드도 정사각형에 가까운 큰 카드로 바뀌어 전투 중인 유닛이 한눈에 들어옵니다." },
-      { ico: 'impact', title: "💥 돌진 · 빛줄기 · 피격 · 큰 데미지 숫자", text: "공격 차례인 유닛이 상대 진영 쪽으로 돌진하고, 공격 카드에서 맞는 카드로 빛줄기가 날아갑니다. 맞은 카드는 흔들리며 붉게 번쩍이고 카드 위로 -184 같은 큰 데미지 숫자가, 치명타면 💥 와 함께 더 크게, 회복은 +120 초록 숫자로 떠오릅니다. 스킬이 터지면 카드가 황금빛으로 빛나며 중계 바가 금빛으로 물듭니다." },
-      { ico: 'megaphone', title: "📣 중계 바 — ⚔️ 누가 → 누구에게 몇 피해", text: "가운데 중계 바에 현재 액션이 크게 흐릅니다. '⚔️ 밤간 안정 후드 → 안경 순 찬제 마법사에게 184 피해 · 치명타!'처럼 이름과 피해량이 그대로 보여, 누가 이기고 있는지 눈으로 따라갈 수 있습니다." },
-      { ico: 'tap', title: "🖐 드래그로 배치 — 아이패드 손가락도 그대로", text: "대기석 카드를 끌어 보드 칸에 놓으면 그 자리로 이동합니다. 보드 안에서도 끌어 옮길 수 있고, 다른 유닛 위에 놓으면 자리를 바꿉니다. 끄는 동안 놓을 수 있는 칸이 파랗게 빛나고, 짧게 톡 누르면 예전처럼 선택→배치가 됩니다." },
-      { ico: 'coin', title: "💰 드래그해서 바로 판매 · 👆👆 더블탭 출전/회수", text: "카드를 끌어 올리면 하단에 [놓아서 판매 +XG] 존이 나타나, 판매 버튼을 켜지 않고도 끌어다 놓으면 바로 팔립니다. 대기석 카드를 두 번 톡톡 누르면 빈 보드 칸으로 바로 출전하고, 보드 카드를 두 번 누르면 대기석으로 돌아옵니다." },
-      { ico: 'refresh', title: "🛠 상점 리롤이 안 되던 문제 수정", text: "솔로·친구 방 모두에서 [리롤]을 눌러도 카드가 그대로이던 문제를 고쳤습니다. 이제 골드가 -2G 줄고 상점 5장이 즉시 새로 바뀌며, 잠금 버튼도 바로 반영됩니다." },
-      { ico: 'compass', title: "💎 왼쪽 유대를 누르면 소속 카드 목록", text: "왼쪽 유대를 누르면 그 성흔·속성에 속한 카드 전체를 썸네일·이름·가격과 함께 보여 주고, 지금 보드에 올렸는지(출전) 대기석에 있는지 표시합니다. 2 / 4 / 6 단계 효과도 함께 확인할 수 있습니다." },
-      { ico: 'growth', title: "⚡ 전투가 끝나면 EXP +2 · 🪙 가격은 -G 로 표기", text: "전투를 마칠 때마다 EXP를 2씩 받습니다 — EXP 바가 차면 자동으로 레벨이 오르고(최대 Lv.10) 출전 인원이 늘어납니다. 레벨업 버튼은 -4G로 원할 때 더 올릴 수 있습니다. 상점 카드 가격·리롤·레벨업·코인 표시는 모두 -1G / -2G / -4G 처럼 나가는 골드에 -를 붙였습니다." },
-      { ico: 'chart', title: "✨ 고대비 마감 · 대기석 확대 · 하단 여유", text: "어둡게 묻히던 회색 글씨와 아이콘을 전부 밝은 고대비로 올렸습니다 — 상단 타임라인 노드, 공략 배너, 유대 이름과 단계, 보드 라벨, 상점 확률 칩, 카드 이름까지 또렷하게 읽힙니다. 대기석 9칸을 더 크게 키우고 하단 독을 화면 끝에서 띄워 찌부되지 않게 했으며, 게임 중 상단의 [친구랑 같이하기] 버튼은 전용 홈으로 옮겼습니다." },
-      { ico: 'brightstar', title: "🌟 SSS+ 시네마틱 — 브금·연출 대폭 웅장화", text: "SSS+ 획득 연출에 깊은 서브베이스 드론과 팀파니 롤, 상승하는 브라스·스트링 패드, 고조되는 화이트노이즈 라이저를 겹쳐 오케스트라처럼 웅장하게 다시 만들었습니다. S → S → S → + 네 글자가 촤라락 등장하는 순서는 그대로 두고, 마지막 글자 뒤 짧은 정적 다음에 카메라 셰이크 · 황금 프리즘 섬광 · 서브 드롭 · 공(gong) · 이중 크래시가 터지고, 성흔 문양 뒤로 거대한 신광과 고속 별빛 워프, 골드 + 프리즘 다중 충격파 링이 함께 퍼집니다." },
-      { ico: 'image', title: "🖼️ 상점 추천 배지 · 홈 지금 픽업 카드 정리", text: "상점 카드의 [추천] 배지가 왼쪽 전체를 덮는 노란 막대기처럼 늘어나던 문제를 고쳐, 등급 배지 아래의 작은 알약 배지로 정리했습니다. 홈 화면 [지금 픽업] 카드가 아래에 크게 비던 빈 공간도 없애고 카드 그림을 키워 균형을 맞췄습니다." }
+      { ico: 'brightstar', title: "✨ 카드 등급 9단계 전면 개편 — N · R · HR · SR · SSR · UR · MYTH · CELESTIA · ASTRA", text: "E → N · D → R · C → HR · B → SR · A → SSR · S → UR · SS → MYTH · SSS → CELESTIA · SSS+ → ASTRA. 기존 카드와 보유 기록·뽑기 스택·천장은 그대로 유지되고, 화면에 보이는 등급 이름만 새 9단계로 바뀝니다. 확률표 · 도감 · 상점 · 보유 카드 · 배틀 · 화폐전쟁 · 업적까지 모든 화면에 반영했어요." },
+      { ico: 'sparkle', title: "🌌 ASTRA 시네마틱 — A · S · T · R · A 5글자 촤라락", text: "A → S → T → R → A 다섯 글자가 0.16초 간격으로 촤라락 새겨집니다. 글자마다 묵직한 팀파니 5연타와 플레어·화면 진동이 박자에 맞춰 터지고, 뒤에서는 회전하는 아스트롤라베 링과 성운이 골드·라벤더 프리즘으로 빛납니다. 마지막 A가 찍히면 마무리 별이 터지고 카드 뒷면이 긴장하며 떨리다 3D로 뒤집히며, 골드·라벤더 다중 충격파와 별빛 워프·섬광이 함께 퍼집니다." },
+      { ico: 'image', title: "🏠 새 타이틀 화면 · 앱 아이콘 — ASTRA: STARLIGHT", text: "Cinzel과 Noto Serif KR로 타이틀을 새로 다듬고, 화면 중앙에 크게 회전하는 아스트롤라베 엠블럼과 성광·궤도 링을 세웠습니다. 시작 버튼은 화면 아래로 옮겨 누르기 편하게 했고, 홈 화면 앱 아이콘도 골드·라벤더 아스트롤라베로 새로 만들었습니다." },
+      { ico: 'sword', title: "⚔️ 성운 화폐전쟁 — 좌측 이미지 턴 순서 바 · Lv.1 시작 · 최대 출전 Lv+2", text: "전투 아레나 왼쪽 레인에 카드 이미지가 들어간 세로 턴 순서 바가 생겼습니다(모바일은 상단 가로 스트립). 이제 Lv.1에서 시작해 레벨+2명(3~12명)까지 출전하며, 최대 인원을 채우지 않고 출전하면 [최대 인원수가 아닌데 전투에 출전할까요?] 확인 창이 뜹니다 — [이번 게임에서 보지 않기]를 체크하면 이번 판 동안 다시 묻지 않아요." },
+      { ico: 'chart', title: "🖥️ 화폐전쟁 전체화면 고정 · 하단 독 확대 · [출전] 이동 · 연승/연패 표시", text: "화폐전쟁 화면이 항상 화면 전체를 꽉 채우고, 화면 뒤 홈 페이지가 스크롤되지 않습니다. 하단 독을 세로로 키워 대기석·유닛을 크게 보여 주고, [출전] 버튼은 [상점] 옆으로 옮겼습니다. 연승은 N연승, 연패는 N연패로 표시합니다." },
+      { ico: 'tap', title: "🪟 모달이 화면 중앙에 뜨고, 열려 있는 동안 뒤 화면은 스크롤 잠금", text: "아이패드에서 돈 벌기 같은 긴 모달을 열 때 상단 제목·닫기 버튼이 화면 위로 잘리던 문제를 고쳤습니다. 이제 어떤 모달이든 화면 안에 맞춰 정중앙에 열리고, 모달 안쪽만 스크롤되며 바깥 홈 화면은 움직이지 않습니다." },
+      { ico: 'compass', title: "🃏 등급 배지 한 줄 정리 · 뽑기 확률표 가독성", text: "CELESTIA · MYTH · ASTRA처럼 길어진 등급 이름이 카드 모서리·도감·상점·화폐전쟁·전투 카드에서 줄바꿈으로 깨지지 않게 한 줄 고정과 폰트·여백을 다듬었습니다. 확률표와 통계 바도 등급 이름 칸을 넓혀 한눈에 읽힙니다." }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)

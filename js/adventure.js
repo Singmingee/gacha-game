@@ -12,6 +12,7 @@
  * ========================================================================== */
 (function () {
   'use strict';
+  function gl(g) { return (window.gradeLabel ? window.gradeLabel(g) : g); }
 
   var BR = null;          // GachaBattleBridge
   var root = null;        // 마운트된 패널
@@ -124,7 +125,7 @@
     return (foes || []).map(function (f) {
       var c = foeCard(f);
       var g = c ? c.grade : '?';
-      return '<span class="adv-foe-chip' + (f.boss ? ' boss' : '') + '">' + (f.boss ? ico('crown') + ' ' : '') + esc(g) + '</span>';
+      return '<span class="adv-foe-chip' + (f.boss ? ' boss' : '') + '">' + (f.boss ? ico('crown') + ' ' : '') + esc(gl(g)) + '</span>';
     }).join('');
   }
 
@@ -197,7 +198,7 @@
     });
     if (r.cardBox) {
       var got = BR.grantCardBox(r.cardBox, label || '유물 상자');
-      if (got && got.length) lines.push(ico('dice') + ' ' + esc(got[0].card.name) + ' <b>(' + esc(got[0].card.grade) + ')</b>' + (got[0].isNew ? ' · NEW' : '') + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''));
+      if (got && got.length) lines.push(ico('dice') + ' ' + esc(got[0].card.name) + ' <b>(' + esc(gl(got[0].card.grade)) + ')</b>' + (got[0].isNew ? ' · NEW' : '') + (got.length > 1 ? ' 외 ' + (got.length - 1) + '장' : ''));
     }
     BR.saveState({ immediate: true });
     return lines;
@@ -303,7 +304,7 @@
           stages: [
             { id: '8-1', name: '마지막으로 가는 길', foes: [{ g: 'SS', i: 0, hp: 1.4, atk: 1.1 }, { g: 'SS', i: 34, hp: 1.3, atk: 1.05 }, { g: 'SS', i: 35, hp: 1.3, atk: 1.05 }], reward: { gems: 110, items: { lvup_l: 2 } }, tip: '여기까지 왔어요 — 파티를 최대로 챙기고',
               intro: [{ who: ico('book') + ' 내레이션', text: '책장이 스스로 넘어간다. 마지막 페이지에는 아직 아무것도 쓰이지 않았다.' }, { who: ico('sword') + ' 리더', text: '그럼 우리가 쓰면 되지.' }], after: '페이지에 첫 문장이 나타났다. "네 명의 모험자가 있었다."' },
-            { id: '8-2', name: '빈 페이지의 주인', foes: [{ g: 'SS', i: 1, hp: 1.45, atk: 1.1 }, { g: 'SS', i: 0, hp: 1.3, atk: 1.05 }, { g: 'SS', i: 36, hp: 1.25, atk: 1.05 }], reward: { gems: 110, items: { lvup_l: 2 } }, tip: 'SSS 2명 — 스킬과 필살기를 아껴 쓰세요',
+            { id: '8-2', name: '빈 페이지의 주인', foes: [{ g: 'SS', i: 1, hp: 1.45, atk: 1.1 }, { g: 'SS', i: 0, hp: 1.3, atk: 1.05 }, { g: 'SS', i: 36, hp: 1.25, atk: 1.05 }], reward: { gems: 110, items: { lvup_l: 2 } }, tip: 'CELESTIA 2명 — 스킬과 필살기를 아껴 쓰세요',
               intro: [{ who: ico('page') + ' 빈 페이지의 주인', text: '너희 이야기를 지우면, 나는 완성된다.' }, { who: ico('heal') + ' 힐러', text: '우리 이야기는 아직 안 끝났어요.' }], after: '페이지 위에 두 번째 문장이 쓰였다. "그들은 지지 않았다."' },
             { id: '8-3', name: '성운의 마지막 페이지', boss: true, foes: [{ g: 'SS', i: 0, hp: 1.85, atk: 1.15, boss: true }, { g: 'SS', i: 1, hp: 1.25, atk: 1.05 }, { g: 'SS', i: 37, hp: 1.2, atk: 1.05 }], reward: { gems: 140, items: { lvup_l: 2 }, embers: 160 }, tip: '최종 보스 — 막기·힐·필살기를 한 번씩만 잘 써도 이겨요!',
               intro: [{ who: ico('crown') + ' 마지막 페이지', text: '나는 성운의 끝이다. 너희가 여기 오면서 이야기는 이미 끝났다.' }, { who: ico('sword') + ' 리더', text: '아니. 여기서부터가 우리 이야기야. 4인 파티, 전원 공격!' }], after: '마지막 페이지가 환하게 빛났다. 성운에 다시 별이 떴다 — 그리고 이야기는 계속된다. ' + ico('galaxy') + ' TO BE CONTINUED · 추후 업데이트로 더 많은 이야기와 새로운 장이 계속 추가됩니다!' },
@@ -396,7 +397,7 @@
         {
           no: 16, name: '제16장 · 두 번째 마지막 페이지', sub: '누군가 우리 이야기를 다시 쓰고 있습니다. 결말을 서두르면서.',
           stages: [
-            { id: '16-1', name: '다시 쓰이는 페이지', foes: [{ g: 'SS', i: 2, hp: 1.4, atk: 1.14 }, { g: 'SS', i: 35, hp: 1.38, atk: 1.1 }, { g: 'SS', i: 36, hp: 1.36, atk: 1.1 }], reward: { gems: 145, items: { lvup_l: 2 } }, tip: 'SSS+ 잔향이 섞여 있어요 — 필살기를 아끼세요',
+            { id: '16-1', name: '다시 쓰이는 페이지', foes: [{ g: 'SS', i: 2, hp: 1.4, atk: 1.14 }, { g: 'SS', i: 35, hp: 1.38, atk: 1.1 }, { g: 'SS', i: 36, hp: 1.36, atk: 1.1 }], reward: { gems: 145, items: { lvup_l: 2 } }, tip: 'ASTRA 잔향이 섞여 있어요 — 필살기를 아끼세요',
               intro: [{ who: ico('book') + ' 내레이션', text: '페이지 위에 문장이 저절로 쓰인다. 그들은 여기서 — 다음 단어가 아직 없다.' }, { who: ico('mascot') + ' 뭉치', text: '여기서 뭐요? 여기서 뭐라고 쓰려는 거예요!' }], after: '페이지에 그들은 여기서 까지만 남았다. 파티는 그 뒤를 직접 걸어 나갔다.' },
             { id: '16-2', name: '기록자의 펜', foes: [{ g: 'SS', i: 3, hp: 1.45, atk: 1.16 }, { g: 'SS', i: 37, hp: 1.4, atk: 1.12 }, { g: 'SS', i: 38, hp: 1.38, atk: 1.1 }], reward: { gems: 145, items: { lvup_l: 2, lvup_x: 1 } }, tip: '펜이 스스로 씁니다 — 광역으로 끊어야 해요',
               intro: [{ who: ico('memo') + ' 펜', text: '지워진 이야기를 모으면 완결이 된다. 완결은 아름답다.' }, { who: ico('target') + ' 섭딜', text: '완결이 아름다운 건 읽는 사람한테만 그런 거죠.' }], after: '펜이 멈췄다. 잉크가 마르기 전에 파티는 책상을 넘어섰다.' },

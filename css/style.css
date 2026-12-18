@@ -526,25 +526,36 @@ img { display: block; max-width: 100%; }
 .solid-btn { border: 1px solid #ffc7e2; background: linear-gradient(135deg, #ff7ac0, #8b7dff); color: #fff; box-shadow: 0 10px 26px -12px rgba(255,111,181,.9); }
 .solid-btn:hover { transform: translateY(-2px); }
 
-/* ── 모달 ────────────────────────────────────────────────────────────── */
-.modal-root { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: clamp(10px, 2.5vw, 26px); }
-.modal-root[hidden] { display: none; }
-.modal-scrim { position: absolute; inset: 0; background: rgba(3,4,10,.86); }
+/* ── 모달 ──────────────────────────────────────────────────────────────
+ * v196 — 항상 뷰포트 기준 fixed · flex + margin:auto 로 '세이프 센터링'
+ *   (내용이 화면보다 길어도 위쪽이 잘리지 않고, 백드롭 자체가 스크롤됩니다) */
+.modal-root {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
+  z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.modal-root[hidden] { display: none !important; }
+.modal-scrim { position: fixed; inset: 0; background: rgba(3,4,10,.86); }
 .modal {
-  position: relative; width: min(1040px, 100%); max-height: 90vh; display: flex; flex-direction: column;
+  position: relative; width: min(1040px, 100%); flex: 0 0 auto; margin: auto 0;
+  max-height: 90vh; max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column;
   border-radius: 22px; border: 1px solid rgba(160,175,255,.18);
   background: linear-gradient(160deg, rgba(22,26,50,.98), rgba(8,10,22,.99));
   box-shadow: 0 18px 46px -22px #000;
   animation: modalIn .2s cubic-bezier(.2,.8,.2,1) both;
 }
 .modal-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto;
   padding: 16px 20px; border-bottom: 1px solid var(--line);
 }
 .modal-head h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .close-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--muted); font-size: 13px; }
 .close-btn:hover { color: #fff; background: rgba(255,255,255,.1); }
-.modal-body { padding: 18px 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.modal-body { padding: 18px 20px 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* 모달이 열려 있는 동안 뒤쪽 홈 화면 스크롤 완전 잠금 */
+html.modal-scroll-lock, body.modal-scroll-lock { overflow: hidden !important; overscroll-behavior: none !important; }
 .modal-body::-webkit-scrollbar { width: 8px; }
 .modal-body::-webkit-scrollbar-thumb { background: rgba(160,175,255,.25); border-radius: 4px; }
 
@@ -7997,3 +8008,232 @@ i.jade-credit, .credit-chip {
   .ts-em-ticks, .ts-em-ticks.b, .ts-em-ring, .ts-em-orbit, .ts-em-rays,
   .ts-em-core, .ts-em-core-halo, .ts-em-sparkles i, .ts-logo { animation: none !important; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  ✦ v196 — ASTRA 시네마틱 「A · S · T · R · A」 5글자 + 9단계 등급(N~ASTRA) 배지
+ * --------------------------------------------------------------------------
+ *  · 성운 · 아스트롤라베 · 골드 & 라벤더 프리즘 테마
+ *  · A → S → T → R → A 다섯 글자가 0.16초 간격으로 촤라락 등장
+ *  · 카드 공개 임팩트: 골드/라벤더 다중 충격파 · 신광 · 별빛 워프 · 카메라 셰이크
+ *  · CELESTIA / MYTH / ASTRA 처럼 길어진 등급 배지가 절대 줄바꿈·찢어짐 없이
+ *    한 줄로 보이도록 nowrap + 소형 배지 폰트/패딩 보정
+ * ======================================================================== */
+
+/* ── 5글자 무대 ── */
+.scx-letters { isolation: isolate; }
+.scx-letters::before {
+  content: ''; position: absolute; left: 50%; top: 44%; width: 118vmin; height: 76vmin;
+  transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: -2;
+  background:
+    radial-gradient(40% 44% at 50% 50%, rgba(255, 224, 150, .20), rgba(190, 160, 255, .14) 46%, transparent 72%),
+    conic-gradient(from 30deg, transparent 0 22%, rgba(255, 214, 130, .10) 32%, rgba(199, 184, 255, .12) 44%, transparent 56%, rgba(255, 170, 220, .08) 72%, transparent 86%);
+  opacity: 0;
+}
+.sssp-cinema.is-letters .scx-letters::before { animation: scxAstraNebGlow 1.35s ease-out both; }
+@keyframes scxAstraNebGlow {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.72) rotate(-8deg); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(1.02) rotate(0deg); }
+  100% { opacity: .9; transform: translate(-50%, -50%) scale(1.06) rotate(4deg); }
+}
+
+/* 아스트롤라베 링 — 글자 뒤에서 역회전하며 골드·라벤더로 빛납니다 */
+.scx-word-astro { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: -1; pointer-events: none; opacity: 0; }
+.sssp-cinema.is-letters .scx-word-astro { animation: scxAstraAstroIn .9s cubic-bezier(.16, .82, .24, 1) both; }
+@keyframes scxAstraAstroIn { 0% { opacity: 0; transform: scale(.7) rotate(-14deg); } 100% { opacity: 1; transform: scale(1) rotate(0deg); } }
+.scx-word-astro i {
+  position: absolute; left: 50%; top: 50%; border-radius: 50%; display: block;
+  transform: translate(-50%, -50%);
+}
+.scx-word-astro .wa1 {
+  width: 62vmin; height: 62vmin;
+  border: 1px solid rgba(199, 184, 255, .36); border-top-color: rgba(255, 226, 160, .95); border-left-color: rgba(255, 214, 130, .7);
+  box-shadow: 0 0 34px -8px rgba(255, 214, 130, .55), inset 0 0 50px -18px rgba(167, 139, 250, .55);
+  animation: scxWordAstroSpin 13s linear infinite;
+}
+.scx-word-astro .wa2 {
+  width: 82vmin; height: 82vmin;
+  border: 1px dashed rgba(214, 202, 255, .34);
+  animation: scxWordAstroSpin 21s linear infinite reverse;
+}
+.scx-word-astro .wa3 {
+  width: 44vmin; height: 44vmin;
+  border: 1px solid rgba(255, 180, 230, .30); border-right-color: rgba(255, 214, 130, .85); border-bottom-color: rgba(167, 139, 250, .6);
+  animation: scxWordAstroSpin 9.5s linear infinite;
+}
+.scx-word-astro b {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font-size: clamp(18px, 2.6vw, 30px); color: #fff3cf;
+  text-shadow: 0 0 16px rgba(255, 214, 130, .95), 0 0 44px rgba(199, 184, 255, .85), 0 0 84px rgba(255, 150, 220, .5);
+  animation: scxWordStarPulse 1.6s ease-in-out infinite;
+}
+@keyframes scxWordAstroSpin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes scxWordStarPulse { 0%, 100% { opacity: .55; transform: translate(-50%, -50%) scale(.88); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); } }
+
+/* 글자 위 작은 타이틀 — ASTRA : STARLIGHT */
+.scx-word-kicker {
+  position: absolute; left: 50%; top: 50%; z-index: 2;
+  transform: translate(-50%, calc(-50% - 6vh - clamp(96px, 12.4vw, 168px)));
+  display: inline-flex; align-items: center; gap: 12px; white-space: nowrap;
+  font-family: var(--font-disp); font-size: clamp(9px, 1.1vw, 12.5px); font-weight: 600;
+  letter-spacing: .52em; text-indent: .52em; color: #f5ecff;
+  text-shadow: 0 0 14px rgba(199, 184, 255, .85), 0 0 30px rgba(255, 214, 130, .45);
+  opacity: 0;
+}
+.scx-word-kicker i { display: block; width: clamp(26px, 4vw, 54px); height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 224, 160, .95), rgba(199, 184, 255, .9)); }
+.scx-word-kicker i:last-child { transform: scaleX(-1); }
+.sssp-cinema.is-letters .scx-word-kicker { animation: scxWordKickerIn .7s cubic-bezier(.16, .82, .24, 1) .08s both; }
+@keyframes scxWordKickerIn {
+  0% { opacity: 0; transform: translate(-50%, calc(-50% - 6vh - clamp(96px, 12.4vw, 168px) + 12px)); letter-spacing: .2em; }
+  100% { opacity: .95; transform: translate(-50%, calc(-50% - 6vh - clamp(96px, 12.4vw, 168px))); letter-spacing: .52em; }
+}
+
+/* 5글자 워드 — 골드 & 라벤더 프리즘 */
+.scx-word {
+  gap: clamp(3px, 1.2vw, 20px);
+  font-size: clamp(66px, 16.2vw, 184px);
+  transform: translateY(-6vh);
+}
+.scx-l {
+  background-image: linear-gradient(176deg, #ffffff 0%, #fff1c9 10%, #ffd166 22%, #ffe6a8 34%, #fff8ea 46%, #ffe2a0 58%, #d9c6ff 76%, #a78bfa 90%, #7c6cf0 100%);
+  background-size: 100% 230%;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .38)) drop-shadow(0 0 26px rgba(255, 214, 130, .32)) drop-shadow(0 0 46px rgba(167, 139, 250, .28));
+}
+.scx-l.is-final {
+  font-weight: 600;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .45)) drop-shadow(0 0 22px rgba(255, 224, 150, .8)) drop-shadow(0 0 62px rgba(167, 139, 250, .62));
+}
+.scx-l.is-final::after {
+  content: '✦'; position: absolute; left: 50%; top: -.42em; transform: translateX(-50%);
+  font-size: .24em; color: #fff3cf; -webkit-text-fill-color: #fff3cf;
+  text-shadow: 0 0 14px rgba(255, 214, 130, .95), 0 0 34px rgba(199, 184, 255, .85);
+  opacity: 0;
+}
+.sssp-cinema.is-letters .scx-l.is-final::after { animation: scxAstraStarPop .5s ease-out .82s both; }
+@keyframes scxAstraStarPop { 0% { opacity: 0; transform: translateX(-50%) scale(.4) rotate(-40deg); } 60% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(0deg); } 100% { opacity: .95; transform: translateX(-50%) scale(1) rotate(0deg); } }
+.scx-l { position: relative; }
+.scx-sweep {
+  top: 43%;
+  background: linear-gradient(90deg, transparent 2%, rgba(255, 224, 150, .75) 28%, #fff 48%, rgba(199, 184, 255, .95) 56%, rgba(255, 214, 130, .7) 74%, transparent 98%);
+  box-shadow: 0 0 16px rgba(255, 224, 150, .75), 0 0 40px rgba(167, 139, 250, .5);
+}
+.sssp-cinema.is-letters .scx-sweep { animation-delay: .2s; }
+
+/* 글자가 완성되는 순간(A)의 마무리 광휘 — 마지막 글자와 함께 터지는 골드/라벤더 플레어 */
+.sssp-cinema.is-letters .scx-flare { z-index: 6; }
+
+/* ── 카드 공개 임팩트 — 골드 & 라벤더 프리즘 ── */
+.scx-flash {
+  background:
+    radial-gradient(48% 36% at 50% 44%, rgba(255, 247, 222, .66) 0%, rgba(255, 214, 130, .38) 28%, rgba(190, 168, 255, .28) 52%, rgba(150, 140, 240, .10) 68%, transparent 82%);
+}
+.scx-grade {
+  font-size: clamp(30px, 4.7vw, 52px); letter-spacing: .26em; text-indent: .26em;
+  background-image: linear-gradient(100deg, #ffffff 0%, #ffe9ad 20%, #ffd166 38%, #fff8ea 52%, #d6c4ff 72%, #a78bfa 88%, #ffffff 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 214, 130, .42)) drop-shadow(0 0 34px rgba(167, 139, 250, .32));
+}
+.scx-grade span { font-size: inherit; letter-spacing: inherit; }
+.scx-back-mark {
+  letter-spacing: .16em; text-indent: .16em;
+  background-image: linear-gradient(180deg, #fff 0%, #ffe9ad 32%, #ffd166 56%, #d6c4ff 80%, #a78bfa 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 16px rgba(255, 214, 130, .55)) drop-shadow(0 0 26px rgba(167, 139, 250, .4));
+}
+.scx-back-mark span { font-size: .8em; }
+.sssp-cinema.is-impact .scx-astro i { opacity: 1; filter: brightness(1.45) drop-shadow(0 0 18px rgba(255, 214, 130, .55)); }
+.sssp-cinema.is-impact .scx-astro .a2 { opacity: .62; }
+.sssp-cinema.is-impact .scx-astro .a3 { opacity: .46; }
+.sssp-cinema.is-impact .scx-cardwrap::before {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 236, 190, .5), rgba(255, 214, 130, .26) 26%, rgba(167, 139, 250, .24) 50%, transparent 72%);
+  filter: blur(14px);
+}
+.scx-card .card {
+  box-shadow: 0 0 0 1px rgba(255, 246, 225, .65), 0 0 34px -8px rgba(255, 214, 130, .75), 0 0 88px -18px rgba(167, 139, 250, .7);
+}
+.scx-shock > i.gold { border-color: rgba(255, 226, 150, .9); box-shadow: 0 0 34px rgba(255, 214, 130, .75), inset 0 0 26px rgba(255, 214, 130, .32); animation-delay: .05s; }
+.scx-shock > i.prism.p2 { border-color: rgba(199, 184, 255, .85); animation-delay: .18s; }
+.sssp-cinema.is-flip .scx-shock > i.gold { animation-delay: .05s; }
+.sssp-cinema.is-flip .scx-shock > i.prism.p2 { animation-delay: .18s; }
+.sssp-cinema.is-impact .scx-shock > i.gold { animation-duration: 1.15s; }
+.sssp-cinema.is-impact .scx-shock > i.prism.p2 { animation-duration: 1.25s; }
+.sssp-cinema.is-flip .scx-shock > i.gold { animation: scxShock 1.35s cubic-bezier(.16, .78, .24, 1) .05s both; }
+.sssp-cinema.is-flip .scx-shock > i.prism.p2 { animation: scxShock 1.45s cubic-bezier(.16, .78, .24, 1) .18s both; }
+.sssp-cinema.is-impact .scx-flash { animation: scxImpactFlash .78s ease-out both; }
+@keyframes scxImpactFlash {
+  0% { opacity: 0; }
+  6% { opacity: .98; background: radial-gradient(circle at 50% 46%, #fffbea 0%, #ffe09a 24%, rgba(255, 209, 102, .72) 38%, rgba(167, 139, 250, .55) 62%, transparent 82%); }
+  100% { opacity: 0; }
+}
+.scx-flare {
+  background:
+    radial-gradient(30% 22% at 50% 40%, rgba(255, 255, 255, .95), rgba(255, 224, 150, .62) 32%, rgba(199, 184, 255, .34) 58%, transparent 78%);
+}
+
+/* 모바일 5글자 크기 보정 */
+@media (max-width: 640px) {
+  .scx-word { font-size: clamp(56px, 19vw, 104px); gap: clamp(2px, .8vw, 8px); }
+  .scx-word-kicker { letter-spacing: .32em; text-indent: .32em; gap: 7px; transform: translate(-50%, calc(-50% - 6vh - clamp(70px, 20vw, 104px))); }
+  .scx-word-astro .wa1 { width: 78vmin; height: 78vmin; }
+  .scx-word-astro .wa2 { width: 100vmin; height: 100vmin; }
+  .scx-word-astro .wa3 { width: 56vmin; height: 56vmin; }
+  .scx-word-astro b { font-size: 15px; }
+  .scx-grade { font-size: 30px; letter-spacing: .18em; text-indent: .18em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scx-word-astro i, .scx-word-astro b, .scx-word-astro { animation: none !important; }
+  .scx-word-astro { opacity: 1; }
+  .scx-word-kicker { opacity: .9; }
+  .scx-l.is-final::after { opacity: .9; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  v196 — 9단계 등급 배지(N · R · HR · SR · SSR · UR · MYTH · CELESTIA · ASTRA)
+ *  길어진 라벨이 소형 카드/칩에서 줄바꿈으로 깨지지 않게 nowrap + 크기 보정
+ * ======================================================================== */
+.card-grade, .enh-g, .sa-grade, .prc-grade, .sv-g, .rost-grade, .gs-chip,
+.gchip, .std-blind-badge, .lb-g, .bt-grade, .col-supchip, .cd2-grade .cd-g,
+.cw-sc-grade, .cw-sh-grade, .cw-gc-grade, .pl-i, .hg, .sb-g, .sr-g, .sp-g, .pa-g {
+  white-space: nowrap;
+}
+/* 카드 모서리 등급 배지 — CELESTIA(8자) 도 한 줄로 들어가도록 */
+.card-grade { letter-spacing: .02em; padding: 3px 7px; }
+.card.g-SSS .card-grade, .card.g-SSSplus .card-grade { font-size: 8.6px; padding: 3px 6px; letter-spacing: .01em; }
+.ce-thumb .card-grade, .col-item .col-tile .card-grade { font-size: 8px; padding: 2px 5px; }
+.is-roster .rost-grade { font-size: 10px; padding: 3px 8px; letter-spacing: .01em; }
+.is-roster .rost-grade.g-SSS, .is-roster .rost-grade.g-SSSplus { font-size: 9px; }
+.polish .rost-grade { font-size: 8.5px; padding: 1px 5px; }
+@media (max-width: 640px) {
+  .card.g-SSS .card-grade, .card.g-SSSplus .card-grade { font-size: 7.6px; padding: 2px 4px; }
+  .is-roster .rost-grade { font-size: 9px; padding: 2px 6px; }
+  .is-roster .rost-grade.g-SSS, .is-roster .rost-grade.g-SSSplus { font-size: 8px; }
+}
+/* 확률표 · 통계 바 — 등급 이름 칸을 CELESTIA 에 맞춰 확장 */
+.rate-row { grid-template-columns: 84px 1fr 96px; }
+.rate-row .gchip { white-space: nowrap; padding: 3px 2px; font-size: 10px; letter-spacing: .01em; }
+.grade-bar { grid-template-columns: 80px 1fr 70px; }
+.grade-bar > span:first-child { white-space: nowrap; font-size: 10px; letter-spacing: .01em; }
+@media (max-width: 640px) {
+  .rate-row { grid-template-columns: 72px 1fr 66px; gap: 7px; }
+  .rate-row .gchip { font-size: 8.8px; }
+  .grade-bar { grid-template-columns: 72px 1fr 62px; gap: 7px; }
+  .grade-bar > span:first-child { font-size: 9px; }
+}
+/* 강화/보유 카드 목록의 작은 등급 태그 */
+.enh-g { font-size: 9px; padding: 1px 5px; letter-spacing: .01em; }
+.pick-lv, .pv-f-grade { white-space: nowrap; }
+/* 화폐전쟁 상점·보드·획득 카드 등급 배지 (작은 카드 안에서 한 줄 유지) */
+.cw-sh-grade { white-space: nowrap; font-size: 10.5px; line-height: 1.3; }
+.cw-sh-grade.SSS, .cw-sh-grade.SSSp { font-size: 9px; letter-spacing: 0; }
+.cw .cw-shop-slot .cw-sh-grade { max-width: calc(100% - 74px); overflow: hidden; text-overflow: clip; }
+.cw .cw-sc-grade { white-space: nowrap; font-size: 8.4px; line-height: 1.25; }
+.cw .cw-sc-grade.SSS, .cw .cw-sc-grade.SSSp { font-size: 7.2px; letter-spacing: 0; }
+.cw-gc-grade { white-space: nowrap; font-size: 9.5px; line-height: 1.3; }
+/* 전투 HUD 등급 배지 */
+.pkb-hud-lv, .pkb-foe-meta, .bt-grade, .tb-grade { white-space: nowrap; }
+
+/* v196 — 도감 등급 필터 칩·그룹 제목도 한 줄 고정 (CELESTIA / ASTRA 줄바꿈 방지) */
+.col-filters .chip, .col-group-title, .col-kind { white-space: nowrap; }
