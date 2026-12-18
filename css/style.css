@@ -6924,7 +6924,7 @@ i.jade-credit, .credit-chip {
 .scx-l.is-plus { font-weight: 600; font-size: .92em; align-self: center; margin-left: .02em; }
 .sssp-cinema.is-letters .scx-l {
   animation: scxLetterIn .66s cubic-bezier(.16, .86, .24, 1) both;
-  animation-delay: calc(var(--i) * .145s);
+  animation-delay: calc(var(--i) * .16s);
 }
 @keyframes scxLetterIn {
   0% {
@@ -7556,7 +7556,8 @@ i.jade-credit, .credit-chip {
 }
 /* 글자 타격 — 더 큰 바운스 */
 .sssp-cinema .scx-l { will-change: transform, opacity, filter; }
-.sssp-cinema.is-kick .scx-l { animation: scxKick .34s cubic-bezier(.2, .9, .2, 1) both; }
+/* v190 — is-kick 은 지금 등장하는 글자 하나에만 (전체 글자가 한꺼번에 뜨지 않게) */
+.sssp-cinema .scx-l.is-kick { animation: scxKick .34s cubic-bezier(.2, .9, .2, 1) both !important; animation-delay: 0s !important; }
 @keyframes scxKick {
   0% { transform: translateY(22px) scale(1.65); opacity: 0; filter: blur(6px) brightness(2.4); }
   55% { transform: translateY(-6px) scale(.94); opacity: 1; filter: blur(0) brightness(1.5); }

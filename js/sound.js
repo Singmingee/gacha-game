@@ -253,11 +253,12 @@
       try { pvStop(f); } catch (e) {}
       try { ssspCineStop(f); } catch (e) {}
     } else if (ch === 'bgm') {
-      var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
+      var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want;
       try { bgmStop('warp', f); } catch (e) {}
       try { bgmStop('title', f); } catch (e) {}
       try { specialBgmStop(f); } catch (e) {}
-      BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks;
+      try { bgmStop('cw', f); } catch (e) {}
+      BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
     }
     /* ③ 이벤트 · 음원 — 하나씩 15ms 페이드로 끓고 stop() */
     var evs = chList(chEvents, ch).slice();
@@ -363,6 +364,7 @@
         if (BGM.title.want && !BGM.title.inst) { try { titleBgmStart(); } catch (e) {} }
         if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
         if (BGM.special.want && !BGM.special.inst) { try { specialBgmStart(); } catch (e) {} }
+        if (BGM.cw.want && !BGM.cw.inst) { try { bgmStart('cw'); } catch (e) {} }
       }
     }
   }
@@ -389,9 +391,10 @@
         if (BGM.warp.inst) BGM.warp.inst.ended = true;
         if (BGM.title.inst) BGM.title.inst.ended = true;
         if (BGM.special.inst) BGM.special.inst.ended = true;
+        if (BGM.cw.inst) BGM.cw.inst.ended = true;
       } catch (e) {}
       score = null; amb = null; suspBus = null;
-      BGM.warp.inst = null; BGM.title.inst = null; BGM.special.inst = null;
+      BGM.warp.inst = null; BGM.title.inst = null; BGM.special.inst = null; BGM.cw.inst = null;
       ctx = null; master = null; limiter = null; musicBus = null; sfxBus = null; reverb = null; noiseBuf = null; catIn = null; catWet = null;
       analyser = null; meterData = null; unlocked = false;
       /* 새 컨텍스트에는 이전 그래프의 레지스트리가 의미 없습니다 — 비우고 시작 */
@@ -535,11 +538,12 @@
     try { pvStop(0.08); } catch (e) {}
     /* 🛑 창을 가릴 때 진행 중인 뽑기 연출음도 함께 정리 (복귀 시 겹쳐 터지지 않게) */
     try { cancelChannel('warp', 0.05); } catch (e) {}
-    var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want;
+    var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want;
     try { mainBgmStop(0.1); } catch (e) {}
     try { titleBgmStop(0.1); } catch (e) {}
     try { specialBgmStop(0.1); } catch (e) {}
-    BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks;
+    try { bgmStop('cw', 0.1); } catch (e) {}
+    BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
     try { if (suspBus) { suspBus.disconnect(); suspBus = null; } } catch (e) {}
     if (ctx && (ctx.state === 'running' || ctx.state === 'suspended')) {
       try { ctx.suspend(); } catch (e) {}
@@ -1383,10 +1387,115 @@
   };
 
   /* ── BGM 상태(재생 여부·욕구·덕킹) ───────────────────────────────────── */
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  💰 v190 — 성운 화폐전쟁 전용 BGM (잔잔하지만 지루하지 않은 전략/라운지 톤)
+   *  · 8마디(4/4 · 약 77 BPM) 루프: 따뜻한 패드 + 워킹 베이스(4분) + 부드러운 아르페지오(8분)
+   *    + 여린 멜로디 피아노(매 마디 변주) + 아주 작은 셰이커/킥
+   *  · 8마디를 한 프레이즈로 보고, 두 번째 프레이즈는 아르페지오·멜로디를 한 옥타브 위로 올려
+   *    같은 반주가 단조롭게 반복되지 않게 합니다
+   *  · 모든 소리는 bgm 카테고리 버스 → 설정의 배경음악 볼륨/ON·OFF · 음소거 규칙을 그대로 따릅니다
+   * ===================================================================== */
+  var CW_CFG = {
+    key: 'cw', gain: 0.5, duck: 0.09, wet: 0.42, beat: 0.78,
+    bars: [
+      { bass: 110.00, ch: [261.63, 329.63, 392.00, 493.88] },   /* Am7   A2 · A3 C4 E4 B4 */
+      { bass: 87.31,  ch: [220.00, 261.63, 329.63, 440.00] },   /* Fmaj7 F2 · A3 C4 E4 A4 */
+      { bass: 130.81, ch: [246.94, 329.63, 392.00, 493.88] },   /* Cmaj7 C3 · B3 E4 G4 B4 */
+      { bass: 98.00,  ch: [220.00, 246.94, 293.66, 392.00] },   /* G/B   G2 · A3 B3 D4 G4 */
+      { bass: 110.00, ch: [261.63, 329.63, 392.00, 523.25] },   /* Am7   A2 · A3 C4 E4 C5 */
+      { bass: 87.31,  ch: [220.00, 261.63, 349.23, 440.00] },   /* Fmaj7 F2 · A3 C4 F4 A4 */
+      { bass: 116.54, ch: [246.94, 293.66, 349.23, 440.00] },   /* Dm7   Bb2 · B3 D4 F4 A4 */
+      { bass: 98.00,  ch: [246.94, 293.66, 392.00, 587.33] }    /* G7    G2 · B3 D4 G4 D5 */
+    ],
+    melodies: [
+      [[659.25, 0.0, 1.2], [587.33, 1.0, 1.0], [523.25, 2.0, 1.2], [440.00, 3.0, 0.9]],
+      [[440.00, 0.0, 1.4], [523.25, 1.2, 1.0], [587.33, 2.2, 1.2], [523.25, 3.2, 0.8]],
+      [[783.99, 0.0, 1.2], [659.25, 1.1, 1.0], [587.33, 2.0, 1.2], [523.25, 3.1, 0.9]],
+      [[587.33, 0.4, 1.0], [659.25, 1.4, 1.0], [783.99, 2.4, 1.4]],
+      [[880.00, 0.0, 1.0], [783.99, 1.0, 1.0], [659.25, 2.0, 1.2], [587.33, 3.0, 1.0]],
+      [[523.25, 0.0, 1.3], [659.25, 1.2, 1.0], [587.33, 2.2, 1.2]],
+      [[587.33, 0.0, 1.2], [440.00, 1.2, 1.0], [523.25, 2.2, 1.0], [587.33, 3.2, 0.8]],
+      [[659.25, 0.4, 1.0], [783.99, 1.4, 1.0], [659.25, 2.4, 1.0], [587.33, 3.2, 0.8]]
+    ]
+  };
+
+  function CwBgmLoop(cfg) {
+    var self = this;
+    this.cfg = cfg;
+    this.ended = false;
+    this.t0 = ctx.currentTime;
+    this.bar = 0;
+    this.nextAt = 420;
+    this.level = cfg.gain;
+    this.gainNode = gainNode(0);
+    this.gainNode.__cat = 'bgm';
+    this.lp = bq('lowpass', 3000, 0.6);
+    this.gainNode.connect(this.lp);
+    this.lp.connect(musicBus);
+    this.timer = setInterval(function () { self.tick(); }, 200);
+    this.tick();
+  }
+  CwBgmLoop.prototype.tick = function () {
+    if (!ctx || this.ended) return;
+    var nowMs = (ctx.currentTime - this.t0) * 1000;
+    var horizon = nowMs + 1800;
+    var prevCh = curCh; curCh = 'bgm';
+    while (!this.ended && this.nextAt < horizon) {
+      try { this.schedule(this.nextAt); } catch (e) {}
+      this.nextAt += this.cfg.beat * 4 * 1000;
+    }
+    curCh = prevCh;
+  };
+  CwBgmLoop.prototype.schedule = function (ms) {
+    var cfg = this.cfg, bus = this.gainNode, t = this.t0 + ms / 1000, b = cfg.beat;
+    var bi = this.bar % cfg.bars.length, bar = cfg.bars[bi], ch = bar.ch;
+    var phrase = Math.floor(this.bar / cfg.bars.length);
+    var hi = (phrase % 2 === 1);                     /* 두 번째 프레이즈 = 한 옥타브 위 변주 */
+
+    /* ① 따뜻한 패드 — 4박을 길게 받쳐 주는 화성 */
+    pad(t, [ch[0], ch[1], ch[2]], b * 4 + 0.9, 0.05,
+      { attack: 0.9, hold: 1.8, release: 2.0, lp: 1500, lp2: 2200, wet: 0.6, bus: bus });
+
+    /* ② 워킹 베이스 — 4분음표: 근음 → 5도 → 옥타브 → 4도 경과음(다음 마디로 이어짐) */
+    var root = bar.bass;
+    var walk = hi ? [root, root * 1.5, root * 2, root * 1.25] : [root, root * 1.5, root * 2, root * 1.335];
+    for (var q = 0; q < 4; q++) {
+      tone({ t: t + q * b, f: walk[q], dur: b * 0.9, gain: 0.078, type: 'triangle', attack: 0.02, hold: 0.05, release: b * 0.72, lp: 680, wet: 0.22, bus: bus });
+      tone({ t: t + q * b, f: walk[q] * 2, dur: b * 0.45, gain: 0.017, type: 'sine', attack: 0.02, hold: 0.03, release: b * 0.4, lp: 1100, wet: 0.2, bus: bus });
+    }
+
+    /* ③ 부드러운 아르페지오 — 8분음표로 굴러가는 4화음 */
+    var arp = [ch[0], ch[1], ch[2], ch[3], ch[2], ch[1], ch[2], ch[3]];
+    for (var k = 0; k < 8; k++) {
+      var f = arp[k] * (hi && k >= 4 ? 2 : 1);
+      bell(t + k * b * 0.5, f, (k % 2 === 0 ? 0.024 : 0.016) * (hi ? 1.15 : 1), 1.35, { ratio: 2.0, index: 0.9, wet: 0.5, bus: bus });
+    }
+
+    /* ④ 멜로디 — 매 마디 조금씩 다른 잔잔한 피아노 선율 */
+    var mel = cfg.melodies[bi];
+    mel.forEach(function (n) {
+      pianoNote(bus, t + n[1] * b, n[0] * (hi ? 2 : 1), hi ? 0.038 : 0.055, n[2] * b * 1.9);
+    });
+
+    /* ⑤ 아주 여린 리듬 — 1·3박 소프트 킥, 2·4박 셰이커 */
+    thump(t, 0.06, 92, 44, 0.26, { bus: bus });
+    thump(t + 2 * b, 0.04, 88, 44, 0.24, { bus: bus });
+    [1, 3].forEach(function (s) {
+      noise({ t: t + s * b, dur: 0.08, gain: 0.012, filter: 'highpass', f: 6500, attack: 0.004, hold: 0.01, release: 0.07, wet: 0.25, bus: bus });
+    });
+
+    /* ⑥ 프레이즈가 바뀔 때 멀리 스치는 별빛 */
+    if (bi === 0) {
+      noise({ t: t + 1.2, dur: 3.0, gain: 0.008, filter: 'highpass', f: 5400, attack: 1.2, hold: 0.5, release: 2.2, wet: 0.8, bus: bus });
+    }
+    this.bar++;
+  };
+
   var BGM = {
     warp: { cfg: WARP_CFG, inst: null, want: false, duck: false },
     title: { cfg: TITLE_CFG, inst: null, want: false, duck: false },
-    special: { cfg: SPECIAL_CFG, inst: null, want: false, duck: false }
+    special: { cfg: SPECIAL_CFG, inst: null, want: false, duck: false },
+    cw: { cfg: CW_CFG, inst: null, want: false, duck: false }
   };
 
   function bgmStart(key) {
@@ -1406,10 +1515,10 @@
      *    running 이 되는 순간(onCtxState · afterGestureResume)에서만 생성합니다. */
     if (c.state !== 'running') { tryResume(); return null; }
     try {
-      b.inst = new BgmLoop(b.cfg);
+      b.inst = (key === 'cw') ? new CwBgmLoop(b.cfg) : new BgmLoop(b.cfg);
       var g = b.inst.gainNode.gain;
       g.setValueAtTime(0.0001, ctx.currentTime);
-      g.linearRampToValueAtTime(b.duck ? b.cfg.duck : b.cfg.gain, ctx.currentTime + (key === 'title' ? 2.2 : 3.6));
+      g.linearRampToValueAtTime(b.duck ? b.cfg.duck : b.cfg.gain, ctx.currentTime + (key === 'title' ? 2.2 : (key === 'cw' ? 1.6 : 3.6)));
       b.inst.level = b.duck ? b.cfg.duck : b.cfg.gain;
     } catch (e) { b.inst = null; }
     return b.inst;
@@ -2140,13 +2249,14 @@
     if (muted) pvStop(0.18);
     if (muted) ambienceStop(0.12);
     if (muted) {
-      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want;
-      mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25);
-      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.special.want = keepSpec;   // 음소거는 재생 의사(want)를 지우지 않음
+      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want, keepCw = BGM.cw.want;
+      mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25);
+      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.special.want = keepSpec; BGM.cw.want = keepCw;   // 음소거는 재생 의사(want)를 지우지 않음
     } else {
       if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
       if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
       if (BGM.special.want) { specialBgmStart(); }
+      if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
     }
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
@@ -2424,6 +2534,81 @@
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  💰 v190 — 성운 화폐전쟁 액션 효과음 (Sound.cw)
+   *  · 구매 · 합체 · 판매 · 경험치/레벨업 · 리롤 · 잠금 · 합성 · 장착 · 증강체 · 라운드 시작
+   *  · 모두 짧고 깔끔하게 합성하며, 마스터 리미터와 'ui' 카테고리(SFX) 설정을 그대로 따릅니다
+   * ===================================================================== */
+  var Cw = {
+    buy: function () { play(function (t) {
+      tone({ t: t, f: 987.77, dur: 0.12, gain: 0.075, type: 'triangle', attack: 0.004, hold: 0.03, release: 0.1, wet: 0.3 });
+      bell(t + 0.045, 1318.51, 0.055, 0.8, { ratio: 2.0, index: 1.1 });
+      bell(t + 0.10, 1975.53, 0.038, 0.7, { ratio: 2.2, index: 1.3, wet: 0.45 });
+    }); },
+    merge: function () { play(function (t) {
+      [659.25, 783.99, 987.77, 1318.51, 1567.98].forEach(function (f, i) {
+        bell(t + i * 0.055, f, i === 4 ? 0.06 : 0.05, i === 4 ? 1.5 : 1.0, { ratio: 2.01, index: 1.2 });
+      });
+      noise({ t: t + 0.05, dur: 0.34, gain: 0.022, filter: 'highpass', f: 6200, attack: 0.05, hold: 0.05, release: 0.28, wet: 0.7 });
+    }); },
+    sell: function () { play(function (t) {
+      bell(t, 1567.98, 0.055, 0.5, { ratio: 2.4, index: 1.7 });
+      bell(t + 0.05, 1174.66, 0.05, 0.6, { ratio: 2.4, index: 1.6 });
+      bell(t + 0.10, 1567.98, 0.04, 0.75, { ratio: 2.0, index: 1.3, wet: 0.5 });
+      bell(t + 0.16, 2093.0, 0.028, 0.6, { ratio: 2.4, index: 1.5, wet: 0.5 });
+    }); },
+    xp: function () { play(function (t) {
+      tone({ t: t, f: 523.25, f2: 783.99, dur: 0.24, gain: 0.078, type: 'triangle', attack: 0.01, hold: 0.05, release: 0.17, wet: 0.35 });
+      bell(t + 0.14, 1046.5, 0.04, 0.8, { ratio: 2.0, index: 1.0 });
+    }); },
+    levelup: function () { play(function (t) {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f, i) {
+        tone({ t: t + i * 0.07, f: f, dur: 0.36, gain: 0.085, type: 'triangle', attack: 0.008, hold: 0.05, release: 0.3, lp: 4400, wet: 0.45 });
+        bell(t + i * 0.07, f * 2, 0.034, 1.1, { ratio: 2.0, index: 1.1 });
+      });
+      noise({ t: t + 0.12, dur: 0.5, gain: 0.028, filter: 'highpass', f: 5400, attack: 0.1, hold: 0.1, release: 0.4, wet: 0.7 });
+      thump(t, 0.16, 120, 52, 0.3);
+    }); },
+    reroll: function () { play(function (t) {
+      for (var i = 0; i < 3; i++) {
+        noise({ t: t + i * 0.05, dur: 0.07, gain: 0.05 - i * 0.01, filter: 'bandpass', f: 2600 - i * 420, q: 1.2, attack: 0.003, hold: 0.02, release: 0.05, wet: 0.3 });
+      }
+      tone({ t: t + 0.15, f: 880, dur: 0.18, gain: 0.05, type: 'sine', attack: 0.01, hold: 0.02, release: 0.14, wet: 0.4 });
+    }); },
+    lock: function () { play(function (t) {
+      thump(t, 0.12, 250, 130, 0.09);
+      noise({ t: t + 0.008, dur: 0.05, gain: 0.045, filter: 'bandpass', f: 3300, q: 1.5, attack: 0.002, hold: 0.01, release: 0.04, wet: 0.2 });
+    }); },
+    craft: function () { play(function (t) {
+      thump(t, 0.14, 180, 84, 0.16);
+      [783.99, 987.77, 1174.66, 1567.98].forEach(function (f, i) { bell(t + 0.07 + i * 0.06, f, 0.05, 1.1, { ratio: 2.01, index: 1.2 }); });
+      noise({ t: t + 0.07, dur: 0.3, gain: 0.02, filter: 'highpass', f: 5600, attack: 0.03, hold: 0.04, release: 0.26, wet: 0.6 });
+    }); },
+    equip: function () { play(function (t) {
+      tone({ t: t, f: 392, dur: 0.14, gain: 0.078, type: 'triangle', attack: 0.006, hold: 0.03, release: 0.1, wet: 0.25 });
+      bell(t + 0.05, 1046.5, 0.042, 0.7, { ratio: 2.0, index: 1.0 });
+    }); },
+    augment: function () { play(function (t) {
+      [587.33, 739.99, 880, 1174.66].forEach(function (f, i) {
+        tone({ t: t + i * 0.06, f: f, dur: 0.32, gain: 0.07, type: 'triangle', attack: 0.02, hold: 0.05, release: 0.26, lp: 3600, wet: 0.5 });
+      });
+      bell(t + 0.27, 1760, 0.04, 1.4, { ratio: 2.0, index: 1.0 });
+    }); },
+    round: function () { play(function (t) {
+      tone({ t: t, f: 220, f2: 330, dur: 0.26, gain: 0.075, type: 'triangle', attack: 0.02, hold: 0.06, release: 0.2, wet: 0.3 });
+      bell(t + 0.1, 880, 0.042, 0.9, { ratio: 2.0, index: 1.0 });
+      noise({ t: t, dur: 0.16, gain: 0.028, filter: 'bandpass', f: 900, q: 0.8, attack: 0.02, hold: 0.02, release: 0.14, wet: 0.3 });
+    }); },
+    tierup: function () { play(function (t) {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach(function (f, i) { bell(t + i * 0.075, f, 0.055, 1.5, { ratio: 2.01, index: 1.15 }); });
+      noise({ t: t + 0.1, dur: 0.7, gain: 0.024, filter: 'highpass', f: 6000, attack: 0.15, hold: 0.12, release: 0.55, wet: 0.75 });
+    }); },
+    fail: function () { play(function (t) {
+      tone({ t: t, f: 392, f2: 293.66, dur: 0.42, gain: 0.07, type: 'triangle', attack: 0.02, hold: 0.08, release: 0.34, wet: 0.4 });
+      tone({ t: t + 0.2, f: 293.66, f2: 220, dur: 0.46, gain: 0.065, type: 'triangle', attack: 0.02, hold: 0.08, release: 0.36, wet: 0.4 });
+    }); }
+  };
+
   /* ── 공개 API ──────────────────────────────────────────────────────── */
   function cancelSummonSfx(fade) { return cancelChannel('warp', fade == null ? 0.015 : fade); }
 
@@ -2482,6 +2667,16 @@
       isOn: function () { return !!BGM.special.inst; },
       level: function () { return BGM.special.inst ? BGM.special.inst.level : 0; }
     },
+    /* 💰 v190 — 성운 화폐전쟁 전용 BGM (잔잔한 전략/라운지 톤) */
+    cwBgm: {
+      start: function () { return bgmStart('cw'); },
+      duck: function (on) { bgmDuck('cw', !!on); },
+      stop: function (fade) { bgmStop('cw', fade); },
+      isOn: function () { return !!BGM.cw.inst; },
+      level: function () { return BGM.cw.inst ? BGM.cw.inst.level : 0; }
+    },
+    /* 💰 v190 — 성운 화폐전쟁 액션 효과음 */
+    cw: Cw,
     /* ✨ 타이틀(메인) 화면 BGM — 크고 풍성하게 */
     titleBgm: {
       start: function () { return titleBgmStart(); },
@@ -2532,15 +2727,16 @@
         /* 배경음악을 끄면 재생도 멈추고(의사는 기억), 다시 켜면 이어서 재생 */
         if (cat === 'bgm') {
           if (mixGainOf('bgm') <= 0) {
-            var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, ka = !!amb;
-            mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25);
+            var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, ka = !!amb;
+            mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25);
             ambienceStop(0.2);
-            BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks;
+            BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
             if (ka) ambienceStart({ fade: 0.4 });
           } else {
             if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
             if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
             if (BGM.special.want) { specialBgmStart(); }
+            if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
           }
         } else if (cat === 'gacha' && mixGainOf('gacha') <= 0) {
           if (score) { score.stop(0.25); score = null; }
@@ -2599,6 +2795,8 @@
         bgmInsts: (BGM.title.inst ? 1 : 0) + (BGM.warp.inst ? 1 : 0),
         mainBgmOn: !!BGM.warp.inst,
         mainBgmLevel: BGM.warp.inst ? BGM.warp.inst.level : 0,
+        cwBgmOn: !!BGM.cw.inst,
+        cwBgmLevel: BGM.cw.inst ? BGM.cw.inst.level : 0,
         titleBgmOn: !!BGM.title.inst,
         titleBgmLevel: BGM.title.inst ? BGM.title.inst.level : 0,
         scoreEvents: score ? score.events.length : 0,
@@ -2661,6 +2859,7 @@
     wrapGroup(Sound.pv, 'gacha', 'warp');
     wrapGroup(Sound.battle, 'battle', 'battle');
     wrapGroup(Sound.uno, 'battle', 'battle');
+    wrapGroup(Sound.cw, 'ui', 'ui');
     var rawUi = Sound.ui;
     Sound.ui = function (kind) {
       var prev = curCat, prevCh = curCh, prevKey = curKey;

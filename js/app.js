@@ -3054,11 +3054,14 @@
       ready: reduce ? 1150 : 4280
     };
     if (!reduce) {
+      var scxLtrs = box.querySelectorAll('.scx-letters .scx-l');
       for (var li = 0; li < 4; li++) {
         (function (idx) {
           revealTimers.push(setTimeout(function () {
             if (!cinemaNow) return;
             if (idx === 0) box.classList.add('is-letters');
+            /* 🎯 v190 — 글자별 등장은 CSS(scxLetterIn · --i × 0.16s)가 한 글자씩 촤라락 담당하고,
+               여기서는 타이밍에 맞춰 화면 진동·광휘 플레어·사운드만 터뜨립니다 (전체 글자 동시 등장 방지) */
             /* 💥 글자마다 묵직한 화면 진동 + 플래티넘 광휘 플레어 */
             box.classList.remove('is-kick');
             void box.offsetWidth;
@@ -3931,6 +3934,7 @@
     if (window.GachaAdventure && GachaAdventure.isActive()) GachaAdventure.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
     if (window.GachaPvp && GachaPvp.isMounted()) GachaPvp.teardown();
+    if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
@@ -10832,6 +10836,11 @@
   window.GachaBattleBridge = BattleBridge;
 
   var earnMode = 'battle';      // 'battle' | 'adventure' | 'currency'
+  /** 돈 벌기 모달 열기 (모드 지정) */
+  function openEarnModal(mode) {
+    if (mode === 'battle' || mode === 'adventure' || mode === 'currency') earnMode = mode;
+    openModal('earn', ico('sword') + ' 배틀 · 모험 · 화폐전쟁', renderEarn);
+  }
   function renderEarn(body) {
     if (typeof Battle !== 'undefined' && Battle && Battle.isActive()) Battle.teardown();
     if (window.GachaTeamBattle && GachaTeamBattle.isActive()) GachaTeamBattle.teardown();
@@ -10878,6 +10887,7 @@
       else Battle.open(panel);
     }
     updateStaminaUI();
+    if (earnMode !== 'currency') syncMainBgm();   /* 화폐전쟁 탭을 떠나면 홈 BGM 복귀 */
   }
 
   /** 🗺️ 모험 — 홈 로비 · 돈 벌기 모달에서 바로 열기 */
@@ -13130,6 +13140,24 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🏠 성운 화폐전쟁 전용 홈 · 🏅 HP 티어 · 🎖️ 게임 등급 · 👥 친구와 같이하기 · ✨ 시인성 개편",
+      items: [
+        { title: '🏠 화폐전쟁 전용 풀스크린 홈 — 시작 확인 · 내 티어 · 보상 안내 · HP 티어표', text: "돈 벌기 → 성운 화폐전쟁을 누르면 작은 팝업이 아니라 화폐전쟁 전용 풀스크린 홈이 열립니다. 상단 헤더에 성운 화폐전쟁 타이틀 · 내 현재 티어 배지 · [나가기], 중앙에 '성운 화폐전쟁을 시작하시겠습니까?' 확인 문구와 [솔로 플레이 (AI)] · [친구와 같이하기] · [튜토리얼 다시하기] · [하는 법] 버튼이 있습니다. 저장된 판이 있으면 [이어하기] · [새로 시작]으로 바뀌고, 처음 입장이면 시작과 함께 7단계 튜토리얼이 진행됩니다. 아래 카드에는 내 티어(현재 티어 · 다음 티어까지 진행도 · 최고 라운드 · 최고 남은 HP · 완전 클리어 횟수), 클리어 보상 안내, 전체 티어표와 HP 승급 조건이 한눈에 정리됩니다." },
+        { title: '🏅 HP 기반 티어 시스템 — 아이언 → 챌린저 10단계', text: "티어는 아이언 · 브론즈 · 실버 · 골드 · 플래티넘 · 에메랄드 · 다이아몬드 · 마스터 · 그랜드마스터 · 챌린저 10단계입니다. 최종 승리(3-7 보스 격파 클리어) 시 남은 파티 HP에 따라 티어가 오릅니다 — HP 80 이상 +3 · HP 40~79 +2 · HP 1~39 +1. HP 0 도전 실패 · 중도 포기는 티어 +0(변동 없음 · 하락 없음)입니다. 티어는 계정 state와 전용 노드(/gacha/users/{uid}/cwTier)에 영구 저장되고, 결산 화면에서 이전 티어 → 새 티어 변화를 보여 줍니다." },
+        { title: '🎖️ 게임 등급 SSS · SS · S · A · B · C', text: "화폐전쟁이 끝나면 승리 · HP 0 패배 · 중도 포기 모두 결산 화면에 이번 판 게임 등급이 큼직한 배지로 표시되고 산정 기준이 한 줄로 함께 나옵니다. SSS는 최종 승리 + 남은 HP 80 이상, SS는 40~79, S는 1~39이며, 패배·포기는 도달 스테이지에 따라 A(3-1 이후) · B(2-1 이후) · C(1스테이지)입니다." },
+        { title: '💰 보상은 최종 클리어에서만 — 중간 포기 · HP 0 실패는 보상 없음', text: "은하옥과 성운 크레딧은 3-7 보스를 격파하고 남은 HP가 1 이상일 때만 지급됩니다. 중간 포기([이번 판 포기])와 HP 0 도전 실패는 은하옥 0 · 성운 크레딧 0 · 티어 +0이며, 라운드 중 모은 성운 크레딧도 지급되지 않습니다. 클리어 보상은 은하옥 = 30 + 통과 노드×4 + 클리어 차원×50 + 등급 보너스(SSS +60 · SS +40 · S +20) + 티어 승급 보너스(1개당 +20), 성운 크레딧 = 250 + 통과 노드×30 + 클리어 차원×250 + 노드 적립 + 등급 보너스(SSS +400 · SS +250 · S +120) + 티어 승급 보너스(1개당 +150)입니다." },
+        { title: '👥 친구와 같이하기 — 방 만들기 · 5km 주변 방 · 코드 입장 · 최종 순위', text: "전용 홈의 [친구와 같이하기]에서 6자리 방 코드로 방을 만들고(공개/비공개 토글 · 위치 허용 시 좌표 저장), 위치를 허용하면 5km 안의 대기 중인 방을 거리(예: 0.4km)와 함께 찾아 원클릭 입장하거나, 방 코드를 직접 입력해 참가합니다. 대기실에서 참가자 목록과 준비 상태를 확인하고 방장이 시작하면 모두 같은 시드의 화폐전쟁 판(같은 상점 · 같은 라운드)을 플레이합니다. 게임 화면 위쪽 패널에서 친구들의 실시간 HP · 현재 라운드 · 연승 · 생존/탈락을 보며 경쟁하고, 결산 화면에는 최종 순위와 각자의 게임 등급(SSS~C) · 티어 상승이 표시됩니다. 상단 바의 비활성 [친구 방 준비 중] 버튼은 이 기능으로 연결했습니다." },
+        { title: '🎓 튜토리얼 다시하기 · 하는 법', text: "전용 홈에 [튜토리얼 다시하기]와 [하는 법] 버튼을 추가해 언제든 1단계부터 7단계 튜토리얼을 다시 체험할 수 있습니다. 튜토리얼 문구도 1열 · 2열 · 3열 보드 기준으로 정리했고, 하는 법에서는 목표 · 상점/이자/연승 · 합체 · 유대 · 장비 · 증강체 · 레벨별 코스트 확률표를 한눈에 봅니다." },
+        { title: '✨ 폰트 · 시인성 전면 개편 · 3줄 균등 보드 · Lv/남은 EXP 표시', text: "화폐전쟁 전체(보드 · 모달 · 전용 홈)의 글꼴을 Pretendard 계열 하나로 통일하고, 9~11px 흐린 회색 글씨를 최소 12~13px 고대비(#e2e8f0 계열)로 끌어올렸습니다. 3번째 줄(3열)이 납작하게 찌그러지던 보드를 1열 · 2열 · 3열 3줄 모두 같은 높이로 균등하게 고쳤고, 상단 HUD의 내 레벨을 Lv.N 고대비 배지로 크게 표시하며 경험치 바 옆에 EXP 현재/목표/다음까지 남은 경험치를, 하단 레벨업 버튼 안에도 남은 경험치를 표시합니다. '전방/후방 배치' 문구는 1열 · 2열 · 3열 배치로 정리했습니다." },
+        { title: '✕ 닫기 버튼 · 합성 가능 / 재료 부족 · 시작 버튼 통합 · 아레나 수정', text: "모든 모달(장비·유물 · 상점 · 시너지·공략 · 하는 법 · 나가기 · 결산 등)의 우측 상단 닫기 버튼을 별 아이콘에서 누구나 알아보는 [✕ 닫기] 버튼으로 바꿨습니다. 장비 모달은 합성 가능한 유물을 골드/시안 테두리와 [✨ 합성 가능] 버튼으로 강조하고 재료가 부족한 유물은 [재료 부족]과 차분한 톤으로 구분하며, 재료 보유 수(1/2)를 표시합니다. 중복으로 두 개 보이던 크립 시작 버튼은 하단 독의 시작 버튼 하나로 합쳤고, 전투 아레나가 전체화면 위에 확실히 열리지 않아 전투가 건너뛰어지던 문제를 수정했습니다." },
+        { title: '📦 v189 함께 정리 — 전체화면 · 상점 팝업 · 나가기 모달 · 친구 방 버튼', text: "지난 v189에서 추가되었던 성운 화폐전쟁 전체화면 레이아웃(상단 HUD · 좌측 유대 · 중앙 3×6 보드 · 하단 상점 독), 등급 배지 · 코스트 확률 · 합체 임박 2/3이 표시되는 상점 팝업, [잠깐 나갔다 오기 / 이번 판 포기 / 계속 플레이] 나가기 선택 모달, 상단 친구 방 버튼 내용을 이번 패치노트에 함께 담았습니다. 홈 화면 모험 카드 부제도 [카드 배틀 · 스토리 · 심연]이 잘 보이도록 정리하고 카드 배틀 · 성운의 심연 바로가기 칩을 추가했습니다." },
+        { title: '🎵 화폐전쟁 전용 BGM · 🎹 액션 효과음 · 🪙 코인 입출금 애니메이션', text: "성운 화폐전쟁 전용 BGM(잔잔한 8마디 전략/라운지 톤 — 따뜻한 패드, 4분음표 워킹 베이스, 8분음표 아르페지오, 여린 피아노 멜로디, 프레이즈마다 한 옥타브 변주)을 추가했습니다. 화폐전쟁에 들어가면 홈/도약 BGM 은 정지하고 전용 BGM 하나만 흐르며, 나가면 홈 BGM 으로 돌아옵니다. 유닛 구매 · 3장 합체(★2/★3) · 판매 · 경험치 구매/레벨업(한 옥타브 상승) · 리롤 · 상점 잠금 · 장비 합성 · 장착 · 증강체 선택 · 라운드 시작마다 전용 효과음이 나고, 모두 마스터 리미터와 배경음악/SFX 설정·음소거 규칙을 따릅니다. 골드를 얻으면 코인 칩이 골드 HUD 로 날아가 모이며 +XG 팝업과 골드 배지 펄스가, 지출하면 코인 칩이 튀어 빠지며 -XG 팝업이 표시됩니다 (GPU transform/opacity 기반 0.5~0.6초 자동 정리)." },
+        { title: '✨ SSS+ 뽑기 S → S → S → + 촤라락 순차 등장', text: "SSS+ 시네마틱에서 S · S · S · + 네 글자가 한꺼번에 뜨지 않고 0.16초 간격으로 하나씩 촤라락 등장하도록 애니메이션과 타격 타이밍을 바로잡았습니다. 글자마다 화면 진동·광휘 플레어·사운드가 그 박자에 맞춰 터집니다." },
+        { title: '🛠️ 버그 수정 — 보상 캡슐 열기 · 크립 시작 시 전투 아레나', text: "보상 캡슐(1-4 등)의 [캡슐 열기] 버튼이 캡슐 화면을 다시 열기만 하고 보상이 나오지 않던 문제를 고쳤습니다. 또 전투 아레나가 전체화면 뒤에 가려져 크립 시작을 누르면 전투 장면 없이 연승·골드만 오르던 문제를 수정해, 이제 모든 크립 · 일반 전투 · 보스 · 조우 라운드에서 아레나가 화면 위에 열리고 실제 공격·스킬·HP·마나 교전이 보입니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "💰 성운 화폐전쟁 · 🌌 성흔 유대 · 📖 시너지·공략 가이드 · 📄 What's New 페이지 넘김 · ✨ SSS+ 웅장 개편",
       items: [
         { title: '💰 성운 화폐전쟁 — 스테이지 · 증강체 · 아레나 자동전투', text: '돈 벌기 모달의 세 번째 탭입니다. 파티 HP 100으로 1차원 6 · 2차원 7 · 3차원 7 라운드를 진행합니다. 1-1~1-3은 크립(중립 몬스터) 라운드로 골드와 기본 장비를 모으고, 2-1 · 3-1은 실버·골드·프리즘 증강체 3택1, 중간중간 보물·보급·조우 라운드가 이어지며 마지막은 보스입니다. 상점에는 레벨별 코스트 등장 확률표가 나오고, 잠금으로 상점을 유지하며, 이자(10골드당 +1, 최대 +5)와 연승·연패 보너스를 함께 받습니다. 전투는 적·아군 진영이 마주 보는 아레나에서 HP와 마나가 차오르고 마나 100에서 스킬이 터지는 자동전투로, 1× · 2× · 결과 보기로 볼 수 있습니다. 상단 [하는 법]에서 언제든 규칙을 다시 볼 수 있어요.' },
@@ -15672,7 +15700,9 @@
         if (!st.clearedAt || nowTs >= (Number(st.clearedAt) || 0) + 604800000) raidReady += 1;
       });
       var storyTotal = (window.GachaAdventure && GachaAdventure.storyTotal) ? GachaAdventure.storyTotal() : 24;
-      advSub.innerHTML = ico('book') + ' 스토리 <b>' + storyDone + '/' + storyTotal + '</b> · ' + ico('tower') + ' 던전 <b>' + dunLeft + '/3</b> · ' + ico('dragon') + ' 레이드 <b>' + raidReady + '/' + (raidList.length || 10) + '</b>';
+      var abyssBest = 0;
+      try { abyssBest = Math.max(0, Math.floor(Number(state.ncAbyss && state.ncAbyss.bestFloor) || 0)); } catch (e) { abyssBest = 0; }
+      advSub.innerHTML = ico('sword') + ' 카드 배틀 · ' + ico('book') + ' 스토리 <b>' + storyDone + '/' + storyTotal + '</b> · ' + ico('swirl') + ' 심연 <b>' + abyssBest + '/12</b> · ' + ico('tower') + ' 던전 <b>' + dunLeft + '/3</b> · ' + ico('dragon') + ' 레이드 <b>' + raidReady + '/' + (raidList.length || 10) + '</b>';
     }
 
     /* 🛡️ 파티 */
@@ -15904,6 +15934,7 @@
         if (!auth.user) { showGate(); return; }
         if (window.Sound) window.Sound.ui('open');
         var m = b.getAttribute('data-adv-go');
+        if (m === 'battle') { openEarnModal('battle'); return; }
         openModal('adventure', ico('map') + ' 모험 — 스토리 · 던전 · 보스 레이드', function (body) {
           renderAdventure(body);
           if (window.GachaAdventure) GachaAdventure.setMode(m);
@@ -17569,6 +17600,17 @@
     if (!window.Sound || !window.Sound.mainBgm) return;
     try {
       if (!auth.user && !bgmPreview) { stopAllBgm(); return; }
+      /* 💰 v190 — 성운 화폐전쟁이 열려 있으면 홈 BGM 대신 화폐전쟁 전용 BGM 하나만 */
+      try {
+        if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive && NebulaCurrencyWar.isActive()) {
+          stopHomeBgmNow(0.12);
+          if (window.Sound.titleBgm) window.Sound.titleBgm.stop(0.4);
+          if (window.Sound.mainBgm) window.Sound.mainBgm.stop(0.2);
+          if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.2);
+          if (window.Sound.cwBgm) window.Sound.cwBgm.start();
+          return;
+        }
+      } catch (e) {}
       /* 🔊 덕킹 여부는 지금 화면 상태에서 다시 계산합니다 —
        *   플래그가 남아 BGM 이 계속 0.003(거의 무음)으로 죽어 있는 상태를 막습니다. */
       var pullOpen = false;
@@ -18628,6 +18670,17 @@
     } else if (state.beginnerDealUsed) {
       syncBeginnerDealLock();
     }
+    /* 🏅 v190 화폐전쟁 티어 — 전용 노드(/users/{uid}/cwTier)가 있으면 state 보다 우선해 유지 (롤백·재접속 무관) */
+    try {
+      var _ct = (rec.cwTier && typeof rec.cwTier === 'object') ? rec.cwTier : null;
+      if (_ct) {
+        var _t = (state.cwTier && typeof state.cwTier === 'object') ? state.cwTier : (state.cwTier = {});
+        _t.index = Math.max(Number(_t.index) || 0, Number(_ct.index) || 0);
+        _t.bestHp = Math.max(Number(_t.bestHp) || 0, Number(_ct.bestHp) || 0);
+        _t.wins = Math.max(Number(_t.wins) || 0, Number(_ct.wins) || 0);
+        if (_ct.bestStage && !_t.bestStage) _t.bestStage = String(_ct.bestStage);
+      }
+    } catch (e) {}
     if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
     if (!staminaInfinite()) {

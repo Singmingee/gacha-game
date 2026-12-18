@@ -12,6 +12,8 @@
  *  · 📖 시너지·공략 가이드 — 유대 도감 · 장비 조합표 · 추천 공략 [공략 적용]
  *  · 첫 입장 1회 튜토리얼 (❓ 다시보기)
  *  · 결산: 진도에 따라 은하옥 + 성운 크레딧, 노드마다 성운 크레딧 적립
+ *  · v190: 전용 풀스크린 홈(시작 확인·보상 안내·HP 티어표) · HP 기반 티어(+1/+2/+3) · 게임 등급(SSS~C)
+ *  · v190: 친구랑 같이하기 (/gacha/cwRooms/{code} — 방 만들기·코드 참가·대기실·실시간 현황·최종 순위)
  *
  *  의존: window.GachaBattleBridge (js/app.js) · GachaEngine(data/pool.js)
  *        NebulaNewContent.elementOf (js/newcontent.js) · GachaParty.of (js/party.js)
@@ -42,6 +44,84 @@
       if (S && typeof S[name] === 'function') S[name]();
     } catch (e) {}
   }
+  /* 💰 v190 — 화폐전쟁 전용 액션 효과음 (Sound.cw) */
+  function cwSfx(name) {
+    try { var S = global.Sound && global.Sound.cw; if (S && typeof S[name] === 'function') S[name](); } catch (e) {}
+  }
+  /* 🪙 v190 — 코인 입출금 플로팅 애니메이션 (GPU transform/opacity · 0.5~0.6s 자동 정리) */
+  function coinFx(delta, fromEl) {
+    try {
+      if (!root || !root.isConnected) return;
+      delta = Math.round(Number(delta) || 0);
+      if (!delta) return;
+      var goldEl = root.querySelector('.cw-hi.gold');
+      if (!goldEl) return;                                   /* 전용 홈 등 HUD 없는 화면은 생략 */
+      var layer = root.querySelector('#cwCoinFx');
+      if (!layer) {
+        layer = document.createElement('div');
+        layer.id = 'cwCoinFx'; layer.className = 'cw-coinfx'; layer.setAttribute('aria-hidden', 'true');
+        root.appendChild(layer);
+      }
+      var rr = root.getBoundingClientRect();
+      var gr = goldEl.getBoundingClientRect();
+      var gx = gr.left + gr.width / 2 - rr.left, gy = gr.top + gr.height / 2 - rr.top;
+      var fromR = fromEl && fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : null;
+      var sx, sy;
+      if (fromR && fromR.width) { sx = fromR.left + fromR.width / 2 - rr.left; sy = fromR.top + fromR.height / 2 - rr.top; }
+      else { sx = (window.innerWidth / 2) - rr.left; sy = (window.innerHeight * 0.74) - rr.top; }
+      var gain = delta > 0;
+      var ox = gain ? sx : gx, oy = gain ? sy : gy;
+      var ex = gain ? gx : sx, ey = gain ? gy : sy;
+      var n = Math.min(7, Math.max(3, Math.round(Math.abs(delta) / 3) + 2));
+      for (var i = 0; i < n; i++) {
+        (function (idx) {
+          var chip = document.createElement('i');
+          chip.className = 'cw-cfx-chip';
+          var jx = (Math.random() - 0.5) * 54, jy = (Math.random() - 0.5) * 30;
+          chip.style.left = (ox + jx) + 'px';
+          chip.style.top = (oy + jy) + 'px';
+          layer.appendChild(chip);
+          var px = ex + (Math.random() - 0.5) * 26, py = ey + (Math.random() - 0.5) * 12;
+          var mx = (ox + jx + px) / 2 + (Math.random() * 70 - 35);
+          var my = Math.min(oy + jy, py) - 42 - Math.random() * 54;
+          var delay = idx * 42;
+          if (chip.animate) {
+            var anim = chip.animate([
+              { transform: 'translate(0px,0px) scale(.4)', opacity: 0 },
+              { transform: 'translate(' + (jx * 0.3) + 'px,' + (jy * 0.3 - 8) + 'px) scale(1.1)', opacity: 1, offset: 0.2 },
+              { transform: 'translate(' + (mx - (ox + jx)) + 'px,' + (my - (oy + jy)) + 'px) scale(1.02)', opacity: 1, offset: 0.62 },
+              { transform: 'translate(' + (px - (ox + jx)) + 'px,' + (py - (oy + jy)) + 'px) scale(.5)', opacity: 0.1 }
+            ], { duration: 560, delay: delay, easing: 'cubic-bezier(.22,.72,.24,1)', fill: 'both' });
+            anim.onfinish = function () { if (chip.parentNode) chip.parentNode.removeChild(chip); };
+            setTimeout(function () { if (chip.parentNode) chip.parentNode.removeChild(chip); }, 560 + delay + 160);
+          } else {
+            chip.parentNode.removeChild(chip);
+          }
+        })(i);
+      }
+      /* +XG / -XG 팝업 텍스트 */
+      var lbl = document.createElement('span');
+      lbl.className = 'cw-cfx-lbl ' + (gain ? 'gain' : 'spend');
+      lbl.textContent = (gain ? '+' : '−') + Math.abs(delta) + 'G';
+      lbl.style.left = (gain ? gx : gx) + 'px';
+      lbl.style.top = (gy + (gain ? -16 : 20)) + 'px';
+      layer.appendChild(lbl);
+      if (lbl.animate) {
+        var a2 = lbl.animate([
+          { transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 },
+          { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.24 },
+          { transform: 'translate(-50%,' + (gain ? '-190%' : '40%') + ') scale(1)', opacity: 0 }
+        ], { duration: 760, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+        a2.onfinish = function () { if (lbl.parentNode) lbl.parentNode.removeChild(lbl); };
+      }
+      setTimeout(function () { if (lbl.parentNode) lbl.parentNode.removeChild(lbl); }, 900);
+      /* 골드 배지 펄스 */
+      goldEl.classList.remove('is-coinpulse');
+      void goldEl.offsetWidth;
+      goldEl.classList.add('is-coinpulse');
+      setTimeout(function () { if (goldEl) goldEl.classList.remove('is-coinpulse'); }, 520);
+    } catch (e) {}
+  }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function nowId() { return 'u' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100); }
 
@@ -69,9 +149,55 @@
   var HP_MAX = 100;
   var BENCH_MAX = 9, BOARD_ROWS = 3, BOARD_COLS = 6;
   var BOARD_MAX = BOARD_ROWS * BOARD_COLS;
-  var ROW_NAME = ['앞줄', '중간줄', '뒷줄'];
+  var ROW_NAME = ['1열', '2열', '3열'];
   var FRONT_MAX = BOARD_COLS, BACK_MAX = BOARD_COLS * (BOARD_ROWS - 1);
   var LEVEL_MAX = 10;
+  /* 🏅 v190 티어 — 아이언 → 챌린저 (10단계) */
+  var TIERS = [
+    { key: 'iron',    name: '아이언',       ico: 'shield',     color: '#b6c2d8', glow: 'rgba(150,166,196,.5)' },
+    { key: 'bronze',  name: '브론즈',       ico: 'medal',      color: '#e09a62', glow: 'rgba(214,140,88,.55)' },
+    { key: 'silver',  name: '실버',         ico: 'moon',       color: '#dbe7f7', glow: 'rgba(180,205,235,.55)' },
+    { key: 'gold',    name: '골드',         ico: 'trophy',     color: '#ffd166', glow: 'rgba(255,209,102,.6)' },
+    { key: 'plat',    name: '플래티넘',     ico: 'brightstar', color: '#9ff0e2', glow: 'rgba(120,232,214,.6)' },
+    { key: 'emerald', name: '에메랄드',     ico: 'gem',        color: '#66f2a6', glow: 'rgba(80,230,150,.6)' },
+    { key: 'diamond', name: '다이아몬드',   ico: 'orb',        color: '#8fd4ff', glow: 'rgba(90,180,255,.65)' },
+    { key: 'master',  name: '마스터',       ico: 'crown',      color: '#c9a2ff', glow: 'rgba(160,110,255,.65)' },
+    { key: 'gm',      name: '그랜드마스터', ico: 'galaxy',     color: '#ff9ad5', glow: 'rgba(255,110,190,.65)' },
+    { key: 'chall',   name: '챌린저',       ico: 'flame',      color: '#ffb347', glow: 'rgba(255,110,70,.75)' }
+  ];
+  var TIER_BONUS_GEMS = 20;      // 티어 1개 상승마다 추가 은하옥
+  var TIER_BONUS_CREDITS = 150;  // 티어 1개 상승마다 추가 성운 크레딧
+  /* 최종 클리어 등급 보너스 — 남은 HP가 많을수록(등급이 높을수록) 더 받습니다 */
+  var GRADE_BONUS = {
+    'SSS': { gems: 60, credits: 400 },
+    'SS':  { gems: 40, credits: 250 },
+    'S':   { gems: 20, credits: 120 }
+  };
+  /** 게임 등급 — 최종 승리 SSS/SS/S (남은 HP), 패배·포기 A/B/C (도달 스테이지) */
+  var GRADES = {
+    'SSS': { rank: 6, color: '#ffe58a', color2: '#ff9ad5', desc: '최종 승리 · 남은 HP 80 이상 (+3 티어 구간)' },
+    'SS':  { rank: 5, color: '#cdd9ff', color2: '#8fb4ff', desc: '최종 승리 · 남은 HP 40~79 (+2 티어 구간)' },
+    'S':   { rank: 4, color: '#9ff0e2', color2: '#5fd6c6', desc: '최종 승리 · 남은 HP 1~39 (+1 티어 구간)' },
+    'A':   { rank: 3, color: '#8fe6a8', color2: '#4fc47a', desc: '3스테이지(3-1 이후) 도달 후 패배/포기' },
+    'B':   { rank: 2, color: '#8fc7ff', color2: '#4f92e6', desc: '2스테이지(2-1 이후) 도달 후 패배/포기' },
+    'C':   { rank: 1, color: '#c3cfe6', color2: '#8a98b8', desc: '1스테이지에서 패배/포기' }
+  };
+  var GRADE_ORDER = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
+  /** 남은 파티 HP → 상승 티어 수 (최종 승리 시에만) */
+  function tierGainOfHp(hp) {
+    hp = Math.round(Number(hp) || 0);
+    if (hp >= 80) return 3;
+    if (hp >= 40) return 2;
+    if (hp >= 1) return 1;
+    return 0;
+  }
+  function gradeOf(full, hp, dim) {
+    if (full) return hp >= 80 ? 'SSS' : (hp >= 40 ? 'SS' : 'S');
+    var d = Math.max(1, Math.floor(Number(dim) || 1));
+    return d >= 3 ? 'A' : (d === 2 ? 'B' : 'C');
+  }
+  function tierDef(i) { return TIERS[clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1)]; }
+  function stageLabel(dim, idx) { return (Math.max(1, Math.floor(Number(dim) || 1))) + '-' + (Math.max(1, Math.floor(Number(idx) || 1))); }
   var XP_COST = 4, XP_GAIN = 4;
   var REROLL_COST = 2;
   var NODE_HEAL = 5;
@@ -132,7 +258,7 @@
     if (r === 'sub') return 'both';
     return 'back';
   }
-  function zonePrefName(z) { return z === 'front' ? '전방' : (z === 'back' ? '후방' : '전후방'); }
+  function zonePrefName(z) { return z === 'front' ? '1열' : (z === 'back' ? '3열' : '1~3열'); }
   function costOf(card) { return COST_OF[card && card.grade] || 1; }
   function artOf(card) {
     if (!card) return '';
@@ -164,7 +290,7 @@
     { id: 'lightning', name: '뇌전의 격렬', ico: 'bolt', color: '#b48cff', kind: 'elem', key: 'lightning', tiers: [2, 4, 6],
       desc: '아군 전체 행동 속도가 빨라집니다.', tiers_desc: ['속도 +8%', '속도 +16%', '속도 +26%'] },
     { id: 'wind', name: '질풍의 질주', ico: 'swirl', color: '#6cf2a4', kind: 'elem', key: 'wind', tiers: [2, 4, 6],
-      desc: '후방 지원 효과가 강해집니다.', tiers_desc: ['후방 지원 +15%', '후방 지원 +25%', '후방 지원 +40%'] },
+      desc: '3열 지원 효과가 강해집니다.', tiers_desc: ['3열 지원 +15%', '3열 지원 +25%', '3열 지원 +40%'] },
     { id: 'quantum', name: '균열의 파동', ico: 'orb', color: '#6c7dff', kind: 'elem', key: 'quantum', tiers: [2, 4, 6],
       desc: '공격할 때 적의 방어를 무시합니다.', tiers_desc: ['방어 무시 12%', '방어 무시 22%', '방어 무시 34%'] },
     { id: 'imaginary', name: '성광의 메아리', ico: 'sparkle', color: '#ffd35c', kind: 'elem', key: 'imaginary', tiers: [2, 4, 6],
@@ -181,7 +307,7 @@
     knowledge: { back: [0.12, 0.20, 0.30], desc: ['지원 효과 +12%', '지원 효과 +20%', '지원 효과 +30%'] },
     harmony:   { hp: [0.10, 0.18, 0.28], desc: ['최대 HP +10%', '최대 HP +18%', '최대 HP +28%'] },
     void:      { pierce: [0.10, 0.18, 0.28], desc: ['방어 무시 +10%', '방어 무시 +18%', '방어 무시 +28%'] },
-    preserve:  { dmgCut: [0.06, 0.10, 0.16], frontDef: [0.08, 0.14, 0.20], desc: ['받는 피해 -6% · 전방 방어 +8%', '받는 피해 -10% · 전방 방어 +14%', '받는 피해 -16% · 전방 방어 +20%'] },
+    preserve:  { dmgCut: [0.06, 0.10, 0.16], frontDef: [0.08, 0.14, 0.20], desc: ['받는 피해 -6% · 1열 방어 +8%', '받는 피해 -10% · 1열 방어 +14%', '받는 피해 -16% · 1열 방어 +20%'] },
     abundance: { heal: [0.15, 0.25, 0.40], desc: ['회복·지원 +15%', '회복·지원 +25%', '회복·지원 +40%'] },
     memory:    { spd: [0.06, 0.12, 0.20], atk: [0.04, 0.07, 0.11], desc: ['속도 +6% · 공격 +4%', '속도 +12% · 공격 +7%', '속도 +20% · 공격 +11%'] },
     elation:   { atk: [0.06, 0.11, 0.18], crit: [0.05, 0.09, 0.15], desc: ['공격 +6% · 치명타 +5%', '공격 +11% · 치명타 +9%', '공격 +18% · 치타 +15%'] }
@@ -254,45 +380,45 @@
   var STRATS = [
     {
       id: 'firestorm', name: '작열 폭격대', ico: 'fire', color: '#ff6b4a',
-      tag: '전방 딜러 화력 집중', elements: ['fire'], roles: ['dealer', 'sub'],
+      tag: '1열 딜러 화력 집중', elements: ['fire'], roles: ['dealer', 'sub'],
       basics: ['b_edge', 'b_core'], relic: 'r_prism', equipOn: 'dealer', equipGoal: 2,
-      summary: '작열 유대 + 딜러 화력으로 적을 3~4턴 안에 지웁니다. 앞줄은 딜러, 뒤는 작열 서포터.',
-      steps: ['작열 카드 2장(가능하면 4장) 확보', '딜러는 전방, 서포터는 후방에 배치', '예리한 파편 · 수정 코어를 모아 프리즘 엣지 합성', '프리즘 엣지를 딜러 2명에게 장착']
+      summary: '작열 유대 + 딜러 화력으로 적을 3~4턴 안에 지웁니다. 1열은 딜러, 3열은 작열 서포터.',
+      steps: ['작열 카드 2장(가능하면 4장) 확보', '딜러는 1열, 서포터는 3열에 배치', '예리한 파편 · 수정 코어를 모아 프리즘 엣지 합성', '프리즘 엣지를 딜러 2명에게 장착']
     },
     {
       id: 'icewall', name: '빙결 수호진', ico: 'snow', color: '#6ee0ff',
       tag: '후반 안정형 탱커 조합', elements: ['ice'], roles: ['support', 'healer', 'dealer'],
       basics: ['b_plate', 'b_plate'], relic: 'r_aegis', equipOn: 'front', equipGoal: 2,
       summary: '빙결 유대의 HP·피해 감소로 오래 버티며 이자는 최대치로 굴립니다.',
-      steps: ['빙결 카드 2~4장 확보', '전방에 단단한 유닛, 후방에 힐러', '판금 2개로 불멸의 아이기스 합성', '전방 유닛 2명에게 장착']
+      steps: ['빙결 카드 2~4장 확보', '1열에 단단한 유닛, 3열에 힐러', '판금 2개로 불멸의 아이기스 합성', '1열 유닛 2명에게 장착']
     },
     {
       id: 'thunder', name: '뇌전 추격대', ico: 'bolt', color: '#b48cff',
       tag: '속도 · 선제 압박', elements: ['lightning'], roles: ['sub', 'dealer'],
       basics: ['b_boots', 'b_core'], relic: 'r_comet', equipOn: 'sub', equipGoal: 2,
       summary: '속도 유대로 먼저 움직여 적을 정리합니다. 조우 난이도도 과감하게 올려 보세요.',
-      steps: ['뇌전 카드 2~4장 확보', '섭딜은 전후방 어디든 가능 — 융통성 있게', '장화 2개로 혜성의 발걸음 합성', '섭딜 2명에게 장착']
+      steps: ['뇌전 카드 2~4장 확보', '섭딜은 1~3열 어디든 가능 — 융통성 있게', '장화 2개로 혜성의 발걸음 합성', '섭딜 2명에게 장착']
     },
     {
       id: 'gale', name: '질풍 질주대', ico: 'swirl', color: '#6cf2a4',
-      tag: '후방 지원 폭발', elements: ['wind', 'physical'], roles: ['support', 'healer'],
+      tag: '3열 지원 폭발', elements: ['wind', 'physical'], roles: ['support', 'healer'],
       basics: ['b_edge', 'b_boots'], relic: 'r_gale', equipOn: 'back', equipGoal: 2,
-      summary: '질풍 유대로 후방 지원 효과를 끌어올려 매 턴 회복·추가타를 터뜨립니다.',
-      steps: ['질풍·강타 카드 2장 이상', '후방에 서포터 · 힐러 집중', '파편 + 장화로 질풍의 칼날 합성', '후방 유닛 2명에게 장착']
+      summary: '질풍 유대로 3열 지원 효과를 끌어올려 매 턴 회복·추가타를 터뜨립니다.',
+      steps: ['질풍·강타 카드 2장 이상', '3열에 서포터 · 힐러 집중', '파편 + 장화로 질풍의 칼날 합성', '3열 유닛 2명에게 장착']
     },
     {
       id: 'voidchoir', name: '성광 지원군', ico: 'sparkle', color: '#ffd35c',
       tag: '치명타 · 회복 하이브리드', elements: ['imaginary', 'quantum'], roles: ['support', 'dealer'],
       basics: ['b_chalice', 'b_core'], relic: 'r_stareye', equipOn: 'support', equipGoal: 1,
       summary: '성광 유대의 치명타와 성배 회복을 함께 챙기는 균형형 공략입니다.',
-      steps: ['성광·균열 카드 2장 이상', '서포터는 후방, 딜러는 전방', '성배 + 코어로 별의 눈 합성', '서포터 1명에게 장착']
+      steps: ['성광·균열 카드 2장 이상', '서포터는 3열, 딜러는 1열', '성배 + 코어로 별의 눈 합성', '서포터 1명에게 장착']
     },
     {
       id: 'balance', name: '균형 전술대', ico: 'crown', color: '#ffd166',
       tag: '아무 카드나 강하게', elements: ['quantum', 'wind', 'ice', 'physical'], roles: ['dealer', 'sub', 'support', 'healer'],
       basics: ['b_chalice', 'b_chalice'], relic: 'r_grail', equipOn: 'any', equipGoal: 2,
-      summary: '전방 4 · 후방 4를 채워 균형의 별을 띄우는 무난하고 강한 공략입니다.',
-      steps: ['전방 4명 · 후방 4명 채우기', '유대 2종 이상 자연스럽게 활성', '성배 2개로 성운의 성배 합성', '아무 유닛 2명에게 장착']
+      summary: '1열·2열·3열을 고르게 채워 균형의 별을 띄우는 무난하고 강한 공략입니다.',
+      steps: ['1열 4명 · 2~3열 4명 채우기', '유대 2종 이상 자연스럽게 활성', '성배 2개로 성운의 성배 합성', '아무 유닛 2명에게 장착']
     }
   ];
   function stratById(id) { for (var i = 0; i < STRATS.length; i++) if (STRATS[i].id === id) return STRATS[i]; return null; }
@@ -379,7 +505,36 @@
     cw.bestNode = Math.max(0, Math.floor(Number(cw.bestNode) || 0));
     return cw;
   }
+  /** 🏅 계정에 남는 티어 기록 — state.cwTier (+ 전용 노드 /users/{uid}/cwTier) */
+  function tierState() {
+    var s = ST();
+    var t = (s && s.cwTier && typeof s.cwTier === 'object') ? s.cwTier : null;
+    if (!t) {
+      t = { index: 0, bestHp: 0, bestStage: '', bestProg: 0, wins: 0, last: null, updatedAt: 0 };
+      if (s) s.cwTier = t;
+    }
+    t.index = clamp(Math.floor(Number(t.index) || 0), 0, TIERS.length - 1);
+    t.bestHp = Math.max(0, Math.floor(Number(t.bestHp) || 0));
+    t.bestProg = Math.max(0, Math.floor(Number(t.bestProg) || 0));
+    t.wins = Math.max(0, Math.floor(Number(t.wins) || 0));
+    if (typeof t.bestStage !== 'string') t.bestStage = '';
+    return t;
+  }
+  /** 티어 전용 노드(/users/{uid}/cwTier)에 즉시 기록 — state 통째 저장이 롤백돼도 티어는 유지 */
+  function syncTierNode() {
+    var b = BR();
+    if (!b || !b.me || !b.me()) return;
+    if (!global.GachaFB || !global.GachaFB.patch) return;
+    var t = tierState();
+    try {
+      global.GachaFB.patch('/users/' + encodeURIComponent(b.me().id) + '/cwTier', {
+        index: t.index, bestHp: t.bestHp, bestStage: t.bestStage, wins: t.wins, updatedAt: Date.now()
+      }).catch(function () {});
+    } catch (e) {}
+  }
   function saveRun(immediate) {
+    if (run) run.savedAt = Date.now();
+    if (mode === 'room') return;      // 친구 방 판은 솔로 저장(state.cw.run)을 덮어쓰지 않습니다
     var s = ST();
     if (!s) return;
     var cw = cwState();
@@ -401,12 +556,14 @@
     return r;
   }
 
-  var run = null;          // 현재 판 (state.cw.run 과 동기화)
+  var run = null;          // 현재 판 (솔로: state.cw.run 과 동기화 · 친구 방: 메모리 전용)
+  var screen = 'lobby';    // 'lobby' (전용 풀스크린 홈) | 'game' | 'room' (친구 방 로비/대기실)
+  var mode = 'solo';       // 'solo' | 'room'
 
   function newRun(opts) {
     opts = opts || {};
     var tut = !!opts.tutorial;
-    var seed = Math.floor(Math.random() * 1e9);
+    var seed = (opts.seed != null && isFinite(Number(opts.seed))) ? (Math.floor(Number(opts.seed)) >>> 0) : Math.floor(Math.random() * 1e9);
     var r = {
       v: 1, seed: seed, startedAt: Date.now(),
       dim: 1, idx: 1, hp: HP_MAX, gold: tut ? 14 : 10, level: 3, xp: 0,
@@ -541,6 +698,7 @@
     if (starUp) {
       addLog(r, '★' + starUp.star + ' 합체! ' + cardName(cardId) + ' ' + STAR_NAME[starUp.star] + ' 승급');
       sfx('special');
+      cwSfx('merge');
       r.mergeFx = { cardId: cardId, star: starUp.star, at: Date.now() };
     }
     return merged;
@@ -577,6 +735,7 @@
       r.level += 1;
       addLog(r, '레벨 업! Lv.' + r.level + ' — 출전 한도 ' + r.level + '명');
       sfx('win');
+      cwSfx('levelup');
     }
     if (r.level >= LEVEL_MAX) r.xp = 0;
   }
@@ -924,26 +1083,51 @@
   /** 🔥 연승/❄️ 연패 보너스 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3 (둘 중 큰 쪽) */
   function streakStep(n) { return n >= 5 ? 3 : (n >= 4 ? 2 : (n >= 2 ? 1 : 0)); }
   function streakBonus(r) { return Math.max(streakStep(r.streak || 0), streakStep(r.lossStreak || 0)); }
+  /** 노드에서 모은 성운 크레딧 — 판 안에 보류 적립만 하고, 최종 클리어(HP 1 이상) 결산 때만 실제 지급합니다.
+   *  중간 포기 · HP 0 도전 실패 시에는 한 푼도 지급되지 않습니다. */
   function grantCredits(r, n) {
     n = Math.max(0, Math.round(n));
     if (!n) return 0;
-    var s = ST();
-    if (!s) return 0;
-    s.credits = Math.max(0, (Number(s.credits) || 0) + n);
     r.creditsEarned = (r.creditsEarned || 0) + n;
     return n;
   }
+  /**
+   * 결산 — 게임 등급(SSS~C) · 티어 상승(+1/+2/+3) · 보상
+   *  · 💰 보상은 최종 클리어(3-7 보스 격파 + 남은 HP 1 이상)에서만!
+   *    - 은하옥 = 30 + 통과 노드×4 + 클리어 차원×50 + 등급 보너스(SSS 60 · SS 40 · S 20) + 티어 승급 보너스(1개당 +20)
+   *    - 성운 크레딧 = 250 + 통과 노드×30 + 클리어 차원×250 + 노드 보류 적립 + 등급 보너스(SSS 400 · SS 250 · S 120) + 티어 승급 보너스(1개당 +150)
+   *  · 중간 포기 · HP 0 도전 실패 → 은하옥 0 · 성운 크레딧 0 · 티어 +0 (보상 없음 · 하락 없음)
+   */
   function settle(r) {
     var s = ST();
     if (!s) return null;
-    var cleared = r.nodesCleared;
-    var dims = r.dimsCleared;
-    var full = dims >= 3;
-    var gems = 30 + cleared * 4 + dims * 50 + (full ? 80 : 0);
-    var credits = 250 + cleared * 30 + dims * 250 + (full ? 700 : 0);
+    var cleared = Math.max(0, Math.floor(Number(r.nodesCleared) || 0));
+    var dims = Math.max(0, Math.min(3, Math.floor(Number(r.dimsCleared) || 0)));
+    var hp = Math.max(0, Math.round(Number(r.hp) || 0));
+    var full = dims >= 3 && hp >= 1;                     // 최종 클리어 + HP 1 이상만
+    var grade = gradeOf(full, hp, r.dim);
+    var gmeta = GRADES[grade];
+    var gb = GRADE_BONUS[grade] || { gems: 0, credits: 0 };
+    var pending = Math.max(0, Math.floor(Number(r.creditsEarned) || 0));   // 노드에서 모은 보류 크레딧
+    var wantGain = full ? tierGainOfHp(hp) : 0;
+    var t = tierState();
+    var prevIdx = t.index;
+    var nextIdx = clamp(prevIdx + wantGain, 0, TIERS.length - 1);
+    var gain = nextIdx - prevIdx;
+    var atMax = prevIdx >= TIERS.length - 1;
+    var baseGems = full ? (30 + cleared * 4 + dims * 50) : 0;
+    var baseCredits = full ? (250 + cleared * 30 + dims * 250) : 0;
+    var gradeGems = full ? gb.gems : 0;
+    var gradeCredits = full ? gb.credits : 0;
+    var bonusGems = gain * TIER_BONUS_GEMS;
+    var bonusCredits = gain * TIER_BONUS_CREDITS;
+    var nodeCredits = full ? pending : 0;
+    var gems = baseGems + gradeGems + bonusGems;
+    var credits = baseCredits + nodeCredits + gradeCredits + bonusCredits;
+    var forfeitedCredits = full ? 0 : pending;
     s.gems = Math.max(0, (Number(s.gems) || 0) + gems);
     s.credits = Math.max(0, (Number(s.credits) || 0) + credits);
-    r.creditsEarned = (r.creditsEarned || 0) + credits;
+    if (full) r.creditsEarned = pending + credits;
     var cw = cwState();
     cw.runs += 1;
     if (full) cw.clears += 1;
@@ -951,17 +1135,41 @@
       cw.bestDim = r.dim;
       cw.bestNode = Math.max(cw.bestNode, cleared);
     }
-    cw.last = { dim: r.dim, idx: r.idx, cleared: cleared, gems: gems, credits: credits, at: Date.now(), clear: full };
-    cw.run = null;
+    /* 🏅 티어 — 최종 승리에만 상승, 실패 · 포기에는 변동 없음 (하락도 없음) */
+    var prog = full ? 999 : ((Math.max(1, Number(r.dim) || 1) - 1) * 100 + (Number(r.idx) || 1));
+    if (prog > (t.bestProg || 0)) { t.bestProg = prog; t.bestStage = full ? '3-7' : stageLabel(r.dim, r.idx); }
+    if (full) {
+      t.index = nextIdx;
+      t.wins += 1;
+      if (hp > t.bestHp) t.bestHp = hp;
+    }
+    t.last = {
+      grade: grade, full: full, hp: hp, gain: gain, wantGain: wantGain, atMax: atMax,
+      prevTier: prevIdx, nextTier: nextIdx, cleared: cleared, dims: dims,
+      stage: full ? '3-7' : stageLabel(r.dim, r.idx), gems: gems, credits: credits, at: Date.now()
+    };
+    t.updatedAt = Date.now();
+    cw.last = { dim: r.dim, idx: r.idx, cleared: cleared, gems: gems, credits: credits, at: Date.now(), clear: full, grade: grade, gain: gain, hp: hp };
+    if (mode !== 'room') cw.run = null;
     try { BR().renderStatus(); } catch (e) {}
     try {
-      BR().logActivity('money', '💰 성운 화폐전쟁 ' + (full ? '완전 클리어' : '결산') + ' — ' + dims + '차원 · ' + cleared + '노드 · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits,
-        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full });
+      BR().logActivity('money', '💰 성운 화폐전쟁 ' + (full ? '완전 클리어 · 티어 +' + gain : (hp <= 0 ? '도전 실패' : '중도 포기') + ' · 보상 없음') + ' · 등급 ' + grade + ' — ' + dims + '차원 · ' + cleared + '노드' + (full ? ' · 은하옥 +' + gems + ' · 성운 크레딧 +' + credits : ' · 은하옥 +0 · 성운 크레딧 +0 · 티어 +0'),
+        { cw: true, dims: dims, nodes: cleared, gems: gems, credits: credits, clear: full, grade: grade, tierGain: gain });
     } catch (e) {}
     try { BR().recordResult('battle', { win: full, mode: '성운 화폐전쟁', reward: gems }); } catch (e) {}
     try { if (global.NebulaXmas && full) global.NebulaXmas.bump('clear', 1); } catch (e) {}
     BR().saveState({ immediate: true });
-    return { gems: gems, credits: credits, full: full, cleared: cleared, dims: dims };
+    syncTierNode();
+    return {
+      gems: gems, credits: credits, full: full, cleared: cleared, dims: dims, hp: hp,
+      grade: grade, gradeDesc: gmeta ? gmeta.desc : '', gradeRank: gmeta ? gmeta.rank : 0,
+      baseGems: baseGems, baseCredits: baseCredits, gradeGems: gradeGems, gradeCredits: gradeCredits,
+      nodeCredits: nodeCredits, forfeitedCredits: forfeitedCredits,
+      bonusGems: bonusGems, bonusCredits: bonusCredits,
+      gain: gain, wantGain: wantGain, atMax: atMax, prevTier: prevIdx, nextTier: nextIdx,
+      prevTierName: tierDef(prevIdx).name, nextTierName: tierDef(nextIdx).name,
+      failed: !full && hp <= 0, gaveUp: !full && hp > 0
+    };
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -977,8 +1185,18 @@
   var timers = [];
   var T = function (fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; };
   function clearTimers() { timers.forEach(function (id) { clearTimeout(id); }); timers = []; }
-  function $(sel) { return root ? root.querySelector(sel) : null; }
-  function $$(sel) { return root ? Array.prototype.slice.call(root.querySelectorAll(sel)) : []; }
+  /* 셀렉터 검색 — 전체화면(#cwRoot)과 전투 아레나(#cwArena, body 직속)를 모두 포함 */
+  function $(sel) {
+    if (root) { var e = root.querySelector(sel); if (e) return e; }
+    var h = document.getElementById('cwArena');
+    return h ? h.querySelector(sel) : null;
+  }
+  function $$(sel) {
+    var out = root ? Array.prototype.slice.call(root.querySelectorAll(sel)) : [];
+    var h = document.getElementById('cwArena');
+    if (h) out = out.concat(Array.prototype.slice.call(h.querySelectorAll(sel)));
+    return out;
+  }
 
   function reloadRun() {
     var cw = cwState();
@@ -1040,7 +1258,7 @@
     return '<div class="cw-board">' +
       '<div class="cw-board-head"><b>' + ico('users') + ' 전술 보드</b>' +
         '<span class="cw-deploy">출전 <b>' + deployedCount(run) + '/' + deployLimit(run) + '</b></span>' +
-        '<span class="cw-board-hint">앞줄이 적을 막고, 뒷줄이 안전하게 스킬을 씁니다</span>' +
+        '<span class="cw-board-hint">1열이 적을 막고, 2·3열이 안전하게 스킬을 씁니다</span>' +
       '</div>' + cells + '</div>';
   }
   function benchHtml() {
@@ -1085,7 +1303,7 @@
     out.push({ kind: 'relic', label: '고급 유물 합성', items: [RELIC_BY_ID[relicId] ? RELIC_BY_ID[relicId].name : relicId], have: haveRelic, need: 1, done: haveRelic >= 1 });
     var equipped = 0;
     r.units.forEach(function (u) { if ((u.relics || []).indexOf(relicId) >= 0) equipped += 1; });
-    out.push({ kind: 'equip', label: '추천 캐릭터 장착', items: [st.equipOn === 'any' ? '아무 유닛' : (st.equipOn === 'front' ? '전방 유닛' : st.equipOn === 'back' ? '후방 유닛' : (ROLE_META[st.equipOn] ? ROLE_META[st.equipOn].name : '유닛'))], have: equipped, need: st.equipGoal || 1, done: equipped >= (st.equipGoal || 1) });
+    out.push({ kind: 'equip', label: '추천 캐릭터 장착', items: [st.equipOn === 'any' ? '아무 유닛' : (st.equipOn === 'front' ? '1열 유닛' : st.equipOn === 'back' ? '3열 유닛' : (ROLE_META[st.equipOn] ? ROLE_META[st.equipOn].name : '유닛'))], have: equipped, need: st.equipGoal || 1, done: equipped >= (st.equipGoal || 1) });
     return out;
   }
   function stratScore(r, st) {
@@ -1104,13 +1322,23 @@
   }
 
   function hudHtml() {
-    var hpPct = Math.round(run.hp / (HP_MAX + (run.mods.hpMax || 0)) * 100);
+    var hpMax = HP_MAX + (run.mods.hpMax || 0);
+    var hpPct = Math.round(run.hp / Math.max(1, hpMax) * 100);
     var intEl = interestOf(run);
     var kind = nodeTypeAt(run.dim, run.idx);
     var km = NODE_META[kind] || NODE_META.combat;
+    var need = xpNeed(run.level);
+    var isMax = run.level >= LEVEL_MAX;
+    var xpNow = isMax ? 0 : (run.xp || 0);
+    var xpLeft = isMax ? 0 : Math.max(0, need - xpNow);
+    var xpTxt = isMax ? 'MAX' : ('EXP ' + xpNow + '/' + need + ' (다음까지 ' + xpLeft + ')');
+    var xpPct = isMax ? 100 : Math.round(xpNow / Math.max(1, need) * 100);
+    var partyBtn = (mode === 'room' && roomCode)
+      ? '<button class="cw-btn party in" type="button" data-cw="party" title="친구 방 현황 · 나가기"><span>' + ico('users') + ' 친구 방</span><em>' + esc(roomCode) + '</em></button>'
+      : '<button class="cw-btn party" type="button" data-cw="party" title="친구와 같이하기 — 방 만들기 · 참가"><span>' + ico('users') + ' 친구랑 같이하기</span></button>';
     return '<div class="cw-title">' +
         '<span class="cw-logo" aria-hidden="true">' + ico('coin') + '</span>' +
-        '<span class="cw-title-tx"><b>성운 화폐전쟁</b><i>파티 HP ' + Math.max(0, Math.round(run.hp)) + ' · ' + (run.streak || run.lossStreak || 0) + (run.lossStreak ? '연패' : '연승') + '</i></span>' +
+        '<span class="cw-title-tx"><b>성운 화폐전쟁</b><i>파티 HP ' + Math.max(0, Math.round(run.hp)) + ' / ' + hpMax + ' · ' + (run.streak || run.lossStreak || 0) + (run.lossStreak ? '연패' : '연승') + '</i></span>' +
       '</div>' +
       '<div class="cw-stage" title="현재 라운드">' +
         '<b style="--ec:' + km.color + '">' + ico(km.ico) + ' ' + run.dim + '-' + run.idx + ' ' + km.name + '</b>' +
@@ -1123,8 +1351,10 @@
         '<span class="cw-hi hp" title="파티 HP"><i>파티 HP</i><b>' + Math.max(0, Math.round(run.hp)) + '</b><span class="cw-bar"><i style="width:' + clamp(hpPct, 0, 100) + '%"></i></span></span>' +
         '<span class="cw-hi gold" title="보유 골드">' + ico('coin') + '<b>' + fmt(run.gold) + '</b><i>G</i></span>' +
         '<span class="cw-hi int" title="다음 라운드에 받는 이자 (10골드당 +1, 최대 +5)">' + ico('credit') + '<i>이자</i><b>+' + intEl + '</b>' + (intEl >= (run.mods.interestCap || 5) ? '<em>MAX</em>' : '') + '</span>' +
-        '<span class="cw-hi lv" title="레벨 = 출전 가능 인원">' + ico('users') + '<i>Lv.' + run.level + '</i><b>출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</b>' +
-          '<span class="cw-xpbar mini"><i style="width:' + (run.level >= LEVEL_MAX ? 100 : Math.round((run.xp || 0) / Math.max(1, xpNeed(run.level)) * 100)) + '%"></i></span></span>' +
+        '<span class="cw-hi lv" title="레벨 = 출전 가능 인원 · 경험치 ' + xpTxt + '">' +
+          ico('users') + '<b class="cwlv">Lv.' + run.level + '</b><em class="cwdeploy">출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</em>' +
+          '<span class="cw-xpwrap"><span class="cw-xpbar mini"><i style="width:' + xpPct + '%"></i></span><em class="cwxp">' + xpTxt + '</em></span>' +
+        '</span>' +
         '<span class="cw-hi streak' + (run.streak ? ' on' : (run.lossStreak ? ' cold' : '')) + '" title="연승·연패 보너스 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3">' +
           ico(run.lossStreak ? 'snow' : 'fire') + '<b>' + (run.streak || run.lossStreak || 0) + (run.lossStreak ? '연패' : '연승') + '</b>' +
           (streakBonus(run) ? '<em>+' + streakBonus(run) + 'G</em>' : '') + '</span>' +
@@ -1133,7 +1363,7 @@
         '<button class="cw-btn howto" type="button" data-cw="howto">' + ico('bulb') + ' 하는 법</button>' +
         '<button class="cw-btn guide" type="button" data-cw="guide">' + ico('book') + ' 시너지·공략</button>' +
         '<button class="cw-btn gear" type="button" data-cw="gear">' + ico('shield') + ' 장비</button>' +
-        '<button class="cw-btn party" type="button" disabled aria-disabled="true" title="친구 방 — 준비 중입니다">' + ico('users') + '<span>친구 방</span><em>준비 중</em></button>' +
+        partyBtn +
         '<button class="cw-btn tut" type="button" data-cw="tut" title="튜토리얼 다시보기">?</button>' +
         '<button class="cw-btn exit" type="button" data-cw="exit" title="나가기 — 저장하거나 포기할 수 있어요">' + ico('home') + '<span>나가기</span></button>' +
       '</div>';
@@ -1222,7 +1452,7 @@
       '<div class="cw-ov-head"><h3>' + ico('shop') + ' 상점</h3>' +
         '<span class="cw-shop-hud">' + ico('coin') + '<b>' + fmt(run.gold) + 'G</b>' +
           '<em>이자 +' + interestOf(run) + '</em><em>Lv.' + run.level + ' · 출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</em></span>' +
-        '<button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button></div>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body cw-shop-body">' +
         '<div class="cw-shop-top"><span class="cw-odds">' + odds + '</span>' +
           '<span class="cw-shop-btns">' +
@@ -1246,7 +1476,7 @@
     return '<div class="cw-actionbar">' +
       '<button type="button" class="cw-ab shop" data-cw="shopOpen">' + ico('shop') + '<b>상점</b>' +
         '<em>' + fmt(run.gold) + 'G · Lv.' + run.level + (run.shopLocked ? ' · 잠김' : '') + '</em></button>' +
-      '<button type="button" class="cw-ab xp" data-cw="xp"' + (run.gold < XP_COST || run.level >= LEVEL_MAX ? ' disabled' : '') + '>' + ico('growth') + '<b>레벨업</b><em>' + XP_COST + 'G</em></button>' +
+      '<button type="button" class="cw-ab xp" data-cw="xp"' + (run.gold < XP_COST || run.level >= LEVEL_MAX ? ' disabled' : '') + '>' + ico('growth') + '<b>레벨업</b><em>' + XP_COST + 'G · ' + (run.level >= LEVEL_MAX ? 'MAX' : 'EXP ' + (run.xp || 0) + '/' + xpNeed(run.level) + ' (' + Math.max(0, xpNeed(run.level) - (run.xp || 0)) + ' 남음)') + '</em></button>' +
       '<button type="button" class="cw-ab sell' + (sellMode ? ' on' : '') + '" data-cw="sellmode">' + ico('coin') + '<b>판매</b><em>유닛 환급</em></button>' +
       '<button type="button" class="cw-ab gear" data-cw="gear">' + ico('shield') + '<b>장비</b><em>' + Object.keys(run.relics || {}).filter(function (k2) { return run.relics[k2] > 0; }).length + '개 보유</em></button>' +
       '<button type="button" class="cw-ab go" data-cw="node" style="--ec:' + km.color + '">' + ico(km.ico) + '<b>' + label + '</b><em>' + run.dim + '-' + run.idx + ' ' + km.name + '</em></button>' +
@@ -1292,27 +1522,36 @@
       (syn.length ? '<p class="cw-side-syn">' + syn.map(function (x) { return '<span style="--ec:' + x.syn.color + '">' + ico(x.syn.ico) + esc(x.syn.name) + ' ' + x.lv + '</span>'; }).join('') + '</p>' : '') +
     '</div>';
   }
+  /** 우측 사이드 안내 — 시작 버튼은 하단 독의 [전투 시작/크립 시작] 한 곳에만 둡니다 (v190 중복 버튼 제거) */
   function ctaHtml() {
     var kind = nodeTypeAt(run.dim, run.idx);
     var m = NODE_META[kind];
-    var label = kind === 'combat' ? '전투 시작' : kind === 'boss' ? '보스 도전' : kind === 'reward' ? '보물 상자 열기'
-      : kind === 'supply' ? '보급 상자 열기' : (kind === 'invest' || kind === 'augment') ? '증강체 3택1' : kind === 'creep' ? '크립 라운드 시작' : '전투 시작';
-    return '<div class="cw-cta">' +
-      '<button type="button" class="cw-go" data-cw="node">' + ico(m.ico) + ' ' + run.dim + '-' + run.idx + ' · ' + label + '</button>' +
-      '<span class="cw-go-sub">' + (kind === 'boss' ? '스테이지의 마지막 관문 — 파티 HP를 크게 회복합니다'
-        : kind === 'creep' ? '중립 몬스터 — 가볍게 이기고 유닛·기본 장비·골드를 챙기세요'
-        : (kind === 'invest' || kind === 'augment') ? '실버 · 골드 · 프리즘 3장 중 하나를 골라 판의 규칙을 바꿉니다'
-        : '이 라운드를 통과하면 금화 이자와 연속 보너스를 받습니다') + '</span>' +
+    var hint = kind === 'boss' ? '스테이지의 마지막 관문 — 파티 HP를 크게 회복합니다'
+      : kind === 'creep' ? '중립 몬스터 — 가볍게 이기고 유닛·기본 장비·골드를 챙기세요'
+      : (kind === 'invest' || kind === 'augment') ? '실버 · 골드 · 프리즘 3장 중 하나를 골라 판의 규칙을 바꿉니다'
+      : kind === 'reward' ? '수정 캡슐을 열어 금화 · 경험치 · 기본 장비를 얻습니다'
+      : kind === 'supply' ? '카드나 기본 장비 중 하나를 무료로 받습니다'
+      : '이 라운드를 통과하면 금화 이자와 연속 보너스를 받습니다';
+    return '<div class="cw-cta cw-cta-tip">' +
+      '<span class="cw-go-sub">' + ico('tap') + ' 아래 <b>' + esc(run.dim + '-' + run.idx + ' ' + m.name) + '</b> 버튼을 누르면 시작 — ' + esc(hint) + '</span>' +
     '</div>';
   }
   function logHtml() {
     var list = (run.log || []).slice(0, 4);
-    if (!list.length) return '<div class="cw-log"><span class="cw-log-empty">' + ico('bulb') + ' 상점에서 카드를 고용하고 전방/후방에 배치해 보세요.</span></div>';
+    if (!list.length) return '<div class="cw-log"><span class="cw-log-empty">' + ico('bulb') + ' 상점에서 카드를 고용해 1열·2열·3열 보드에 배치해 보세요.</span></div>';
     return '<div class="cw-log">' + list.map(function (l) { return '<span class="cw-log-li">' + esc(l.text) + '</span>'; }).join('') + '</div>';
   }
 
   function render() {
+    if (!root) return;
+    if (screen === 'lobby') { renderLobby(); return; }
+    if (screen === 'room') { renderRoom(); return; }
+    if (!run) { screen = 'lobby'; renderLobby(); return; }
+    renderGame();
+  }
+  function renderGame() {
     if (!root || !run) return;
+    root.classList.remove('cw-home');
     /* 열려 있던 오버레이(공략·장비·유닛·보상)는 그대로 유지 — 다시 그려도 닫히지 않게 */
     var keep = null;
     var oldOv = root.querySelector('#cwOverlay');
@@ -1320,6 +1559,7 @@
     root.classList.toggle('tut-on', !!(run.tutorial && run.tutStep));
     root.innerHTML =
       '<div class="cw-top">' + hudHtml() + '</div>' +
+      roomStripHtml() +
       stratBarHtml() +
       '<div class="cw-main">' +
         synColumnHtml() +
@@ -1371,11 +1611,14 @@
       if (act === 'slot') { onSlotClick(btn.getAttribute('data-slot')); return; }
       if (act === 'buy') { onBuy(Number(btn.getAttribute('data-i'))); return; }
       if (act === 'reroll') { onReroll(); return; }
-      if (act === 'lock') { run.shopLocked = !run.shopLocked; ui('tab'); saveRun(); render(); return; }
+      if (act === 'lock') { run.shopLocked = !run.shopLocked; ui('tab'); cwSfx('lock'); saveRun(); render(); return; }
       if (act === 'xp') {
+        var lvBefore = run.level;
         if (buyXp(run)) {
+          if (run.level > lvBefore) cwSfx('levelup'); else cwSfx('xp');
           if (run.tutorial) { run.tutXp = true; tutAdvanceCheck(); }
           saveRun(); render();
+          coinFx(-XP_COST, null);
         }
         return;
       }
@@ -1398,10 +1641,11 @@
       if (act.indexOf('equip:') === 0) { beginEquip(act.slice(6)); return; }
       if (act.indexOf('unequip:') === 0) { unequipRelic(act.slice(8)); return; }
       if (act.indexOf('sell:') === 0) { sellUnit(act.slice(5)); return; }
+      if (act.indexOf('tobench:') === 0) { var tbU = unitById(run, act.slice(8)); if (tbU) { tbU.zone = 'bench'; tbU.slot = zoneUsed(run, 'bench'); closeOverlay(); ui('on'); saveRun(); render(); } return; }
       if (act === 'invReroll') { run.invRerolled = true; openInvest(true); return; }
       if (act.indexOf('invest:') === 0) { takeInvest(act.slice(7)); return; }
       if (act.indexOf('pick:') === 0) { takeSupply(act.slice(5)); return; }
-      if (act === 'rewardOpen') { openRewardCapsule(); return; }
+      if (act === 'rewardOpen') { openRewardCapsuleNow(); return; }
       if (act === 'encounter') { startEncounter(Number(btn.getAttribute('data-d'))); return; }
       if (act === 'battleSkip') { battleSkip(); return; }
       if (act === 'battleFast') { toggleFast(); return; }
@@ -1411,6 +1655,31 @@
       if (act === 'tutNext') { tutNext(true); return; }
       if (act === 'tutSkip') { tutNext(true); return; }
       if (act === 'tutReplay') { startTutorial(true); return; }
+      /* 🏠 v190 전용 홈 · 친구 방 */
+      if (act === 'lobbyStart') { soloStart(false); return; }
+      if (act === 'lobbyContinue') { soloContinue(); return; }
+      if (act === 'lobbyNew') { lobbyNewConfirm(); return; }
+      if (act === 'lobbyNewYes') { closeOverlay(); soloStart(true); return; }
+      if (act === 'lobbyClose') { lobbyClose(); return; }
+      if (act === 'lobbyTut') { var stTut = (run && !run.__settled && mode === 'solo'); if (stTut) { lobbyNewConfirmTut(); } else { startTutorial(true); } return; }
+      if (act === 'lobbyHowto') { openHowto(); return; }
+      if (act === 'tutYes') { closeOverlay(); startTutorial(true); return; }
+      if (act === 'lobbyTutFromHowto') { closeOverlay(); if (run && !run.__settled && mode === 'solo') lobbyNewConfirmTut(); else startTutorial(true); return; }
+      if (act === 'tierJump') { var tt = document.getElementById('cwTierTable'); if (tt && tt.scrollIntoView) { try { tt.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } return; }
+      if (act === 'roomOpen') { roomOpenFromLobby(); return; }
+      if (act === 'roomBack') { roomBackToLobby(); return; }
+      if (act === 'roomCreate') { createRoomFlow(); return; }
+      if (act === 'roomRefresh') { locateAndList(); return; }
+      if (act === 'roomJoinCode') { var inp = document.getElementById('cwRoomCodeInput'); joinRoomByCode(inp ? inp.value : ''); return; }
+      if (act.indexOf('roomJoin:') === 0) { joinRoomByCode(act.slice(9)); return; }
+      if (act === 'roomReady') { toggleRoomReady(); return; }
+      if (act === 'roomStart') { hostStartRoom(); return; }
+      if (act === 'roomLeave') { leaveRoom(true); screen = 'room'; mode = 'solo'; run = null; render(); return; }
+      if (act === 'roomPublicToggle') { roomCreatePublic = !!(btn && btn.checked); return; }
+      if (act === 'roomQuit') { roomQuitFromGame(); return; }
+      if (act === 'party') { partyButton(); return; }
+      if (act === 'toSettle') { doSettle(); return; }
+      if (act === 'settleLobby') { settleToLobby(); return; }
   }
   function bindActions() {
     if (!root || root.__cwBound) return;
@@ -1434,8 +1703,10 @@
     s.sold = true;
     addUnit(run, s.cardId);
     ui('on');
+    cwSfx('buy');
     if (run.tutorial && run.tutStep === 1 && countOf(run, s.cardId, 2) >= 1) { /* 합체 완료 */ }
     saveRun(); render();
+    coinFx(-cost, null);
     if (run.tutorial) tutAdvanceCheck();
     /* 상점 팝업을 열어 둔 채 샀다면 팝업을 새 상태로 다시 그립니다 */
     if (reopen && (!run.tutorial || run.tutStep === 1)) openShop();
@@ -1448,7 +1719,9 @@
     run.shop = rollShop(run, 5);
     run.shopLocked = false;
     ui('tab');
+    cwSfx('reroll');
     saveRun(); render();
+    coinFx(-cost, null);
   }
   function onUnitClick(uid) {
     var u = unitById(run, uid);
@@ -1498,7 +1771,7 @@
     }
     closeOverlay();
     ui('on');
-    addLog(run, (toBench ? '대기석으로 이동' : '전장 ' + (Math.floor(u.slot / BOARD_COLS) + 1) + '번째 줄 배치') + ' — ' + cardName(u.cardId));
+    addLog(run, (toBench ? '대기석으로 이동' : (Math.floor(u.slot / BOARD_COLS) + 1) + '열 배치') + ' — ' + cardName(u.cardId));
     saveRun(); render();
     if (run.tutorial) tutAdvanceCheck();
   }
@@ -1532,8 +1805,10 @@
     selectedUid = null;
     addLog(run, '판매 — ' + cardName(u.cardId) + ' · +' + refund + '골드');
     ui('close');
+    cwSfx('sell');
     closeOverlay();
     saveRun(); render();
+    coinFx(refund, null);
   }
   function equipRelicTo(rid, uid) {
     var u = unitById(run, uid);
@@ -1547,6 +1822,7 @@
     if (run.relics[rid] <= 0) delete run.relics[rid];
     addLog(run, '장착 — ' + rl.name + ' → ' + cardName(u.cardId));
     ui('on');
+    cwSfx('equip');
     saveRun(); render();
     openGear();
     if (run.tutorial) tutAdvanceCheck();
@@ -1575,6 +1851,7 @@
     run.relics[relicId] = (run.relics[relicId] || 0) + 1;
     addLog(run, '합성 — ' + rl.name + ' 완성!');
     sfx('special');
+    cwSfx('craft');
     ui('gold');
     saveRun(); render();
     openGear();
@@ -1634,7 +1911,8 @@
 
   /* ── ❓ 하는 법 — 처음 하는 사람을 위한 한눈 가이드 ─────────────────────── */
   function openHowto() {
-    var rates = tierRates(run), total = 0, k;
+    var hr = run || newRun({ tutorial: false });
+    var rates = tierRates(hr), total = 0, k;
     for (k in rates) total += rates[k];
     var oddRows = [1, 2, 3, 4, 5].map(function (c) {
       var pct = Math.round((rates[c] || 0) / total * 100);
@@ -1642,7 +1920,7 @@
     }).join('');
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('bulb') + ' 성운 화폐전쟁 하는 법</h3>' +
-        '<button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button></div>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body cw-how">' +
         '<section class="cw-how-sec"><h4>' + ico('target') + ' 1. 목표</h4>' +
           '<p>파티 HP <b>100</b>으로 시작해 <b>1차원 6 · 2차원 7 · 3차원 7 라운드</b>를 지나 최종 보스를 쓰러뜨리면 클리어! 전투에서 지면 HP가 줄고, <b>HP가 0이 되면 결산</b>됩니다. 진도에 따라 <b>은하옥</b>과 <b>성운 크레딧</b>을 받아요.</p></section>' +
@@ -1655,7 +1933,7 @@
             '<li>' + ico('coin') + ' 판매 — 상점의 <b>판매</b> 버튼을 켜고 유닛을 누르면 즉시 골드 회수</li>' +
           '</ul></section>' +
         '<section class="cw-how-sec"><h4>' + ico('users') + ' 3. 배치 · 3장 합체</h4>' +
-          '<p>전장은 <b>전방 4칸</b>(근접·탱커)과 <b>후방 6칸</b>(딜러·서포터), 아래 <b>대기석 9칸</b>입니다. 유닛을 눌러 선택하고 칸을 누르면 이동해요. 카드마다 잘 맞는 자리에 놓으면 <b>역량 강화 +18%</b>, 어긋나면 경고가 뜹니다.</p>' +
+          '<p>전장은 <b>3줄 × 6칸 하나의 보드</b>입니다 — <b>1열 · 2열 · 3열</b> 어디에나 자유롭게 배치할 수 있어요. 유닛을 눌러 선택하고 원하는 칸을 누르면 이동! <b>1열</b>에 단단한 유닛을 세우면 적의 공격을 먼저 받아 주고, <b>2·3열</b>의 딜러·서포터가 안전하게 스킬을 씁니다. 아래 <b>대기석 9칸</b>도 있어요.</p>' +
           '<p>같은 카드 <b>3장 → ★2</b>, ★2 3장 → <b>★3</b>으로 자동 합체됩니다. 능력치가 크게 오르니 자주 쓰는 카드는 3장씩 모아 보세요.</p></section>' +
         '<section class="cw-how-sec"><h4>' + ico('moon') + ' 4. 유대 — 성흔 · 속성</h4>' +
           '<p>카드마다 <b>성흔</b>와 <b>속성</b>이 하나씩 있습니다. 같은 성흔나 속성을 <b>2 / 4 / 6명</b> 모으면 유대가 켜져 파티 전체가 강해져요. 왼쪽 위 칩에서 지금 켜진 유대를 확인하세요.</p>' +
@@ -1665,9 +1943,9 @@
           '<p><b>2-1 · 3-1</b>의 <b>증강체</b>는 실버 · 골드 · 프리즘 3장 중 하나를 고르는 카드로, 이자 상한 · 리롤 비용 · 유대 효과 같은 판의 규칙을 바꿉니다.</p></section>' +
         '<section class="cw-how-sec"><h4>' + ico('chart') + ' 6. 레벨별 코스트 등장 확률</h4>' +
           '<ul class="cw-how-odds">' + oddRows + '</ul>' +
-          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. 지금 Lv.' + run.level + ' 기준입니다.</p></section>' +
+          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. Lv.1 기준 확률입니다.</p></section>' +
         '<div class="cw-how-acts">' +
-          (cwState().seenTut ? '' : '<button type="button" class="cw-btn on" data-cw="tut">' + ico('graduation') + ' 튜토리얼로 직접 배우기</button>') +
+          ((!run && !cwState().seenTut) || (!run && cwState().seenTut) ? '<button type="button" class="cw-btn on" data-cw="lobbyTutFromHowto">' + ico('graduation') + ' 튜토리얼 다시하기</button>' : (!run || cwState().seenTut ? '' : '<button type="button" class="cw-btn on" data-cw="tut">' + ico('graduation') + ' 튜토리얼로 직접 배우기</button>')) +
           '<button type="button" class="cw-btn" data-cw="ovclose">닫기</button>' +
         '</div>' +
       '</div>', 'howto');
@@ -1689,7 +1967,7 @@
     openOverlay(
       '<div class="cw-ov-head">' +
         '<h3>' + ico('book') + ' 시너지 · 공략 가이드</h3>' +
-        '<button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button>' +
       '</div>' +
       '<div class="cw-tabs">' +
         '<button type="button" class="' + (guideTab === 'syn' ? 'on' : '') + '" data-cw="guide">' + ico('sparkle') + ' 유대 도감</button>' +
@@ -1735,7 +2013,7 @@
           '<p class="cw-syn-cards">' + esc(names.join(' · ')) + (cards.length > 6 ? ' 외 ' + (cards.length - 6) + '장' : '') + '</p>' +
         '</div>';
       }).join('') + '</div>' +
-      '<p class="cw-ov-note">배치된 유닛 ' + dep.length + '명 · 전방 ' + syn.front + ' / 후방 ' + syn.back + '</p>';
+      '<p class="cw-ov-note">배치된 유닛 ' + dep.length + '명 · 1열 ' + syn.front + '명 / 2~3열 ' + syn.back + '명</p>';
   }
   function guideGearHtml() {
     var inv = Object.keys(run.basics).map(function (k) { return BASIC_BY_ID[k] ? '<span class="cw-inv-chip">' + ico(BASIC_BY_ID[k].ico) + ' ' + esc(BASIC_BY_ID[k].name) + ' <b>×' + run.basics[k] + '</b></span>' : ''; }).join('');
@@ -1743,14 +2021,18 @@
       '<div class="cw-recipes">' + RELICS.map(function (r) {
         var haveA = run.basics[r.a] || 0, haveB = run.basics[r.b] || 0;
         var can = (r.a === r.b) ? haveA >= 2 : (haveA >= 1 && haveB >= 1);
+        var needA = (r.a === r.b) ? 2 : 1, needB = 1;
         var have = (run.relics[r.id] || 0);
         var rec = run.strategy && stratById(run.strategy) && stratById(run.strategy).relic === r.id;
-        return '<div class="cw-recipe' + (rec ? ' is-rec' : '') + '">' +
-          '<div class="cw-rc-top"><i style="color:' + r.color + '">' + ico(r.ico) + '</i><b>' + esc(r.name) + '</b>' + (rec ? '<em class="cw-badge">추천</em>' : '') + '</div>' +
+        return '<div class="cw-recipe ' + (can ? 'can' : 'nope') + (rec ? ' is-rec' : '') + '" style="--rc:' + r.color + '">' +
+          '<div class="cw-rc-top"><i style="color:' + r.color + '">' + ico(r.ico) + '</i><b>' + esc(r.name) + '</b>' + (rec ? '<em class="cw-badge">추천</em>' : '') + (can ? '<em class="cw-badge can">합성 가능</em>' : '') + '</div>' +
           '<p class="cw-rc-mods">' + esc(r.desc) + '</p>' +
-          '<div class="cw-rc-need">' + ico(BASIC_BY_ID[r.a].ico) + esc(BASIC_BY_ID[r.a].name) + ' ×1 + ' + ico(BASIC_BY_ID[r.b].ico) + esc(BASIC_BY_ID[r.b].name) + ' ×1</div>' +
+          '<div class="cw-rc-need">' + ico(BASIC_BY_ID[r.a].ico) + esc(BASIC_BY_ID[r.a].name) + ' <b>' + Math.min(haveA, needA) + '/' + needA + '</b>' +
+            (r.a === r.b ? '' : ' + ' + ico(BASIC_BY_ID[r.b].ico) + esc(BASIC_BY_ID[r.b].name) + ' <b>' + Math.min(haveB, needB) + '/' + needB + '</b>') + '</div>' +
           '<div class="cw-rc-act">' +
-            '<button type="button" class="cw-btn sm" data-cw="craft:' + r.id + '"' + (can ? '' : ' disabled') + '>' + ico('puzzle') + ' 합성</button>' +
+            (can
+              ? '<button type="button" class="cw-btn sm craft-go" data-cw="craft:' + r.id + '">' + ico('sparkle') + ' 합성 가능</button>'
+              : '<span class="cw-craft-no">' + ico('lock') + ' 재료 부족</span>') +
             (have ? '<button type="button" class="cw-btn sm' + (rec ? ' rec' : '') + '" data-cw="equip:' + r.id + '">' + ico('tap') + ' 장착 <b>×' + have + '</b></button>' : '') +
           '</div>' +
         '</div>';
@@ -1784,7 +2066,7 @@
     var st = run.strategy ? stratById(run.strategy) : null;
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('shield') + ' 장비 · 유물</h3>' +
-        '<button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button></div>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<div class="cw-gear-sec"><h4>' + ico('gem') + ' 기본 장비 <em>' + (basics.length ? '' : '없음') + '</em></h4>' +
           '<div class="cw-basic-row">' + (basics.length ? basics.map(function (k) {
@@ -1820,12 +2102,12 @@
     var t = unitStats(u);
     var el = t.element, role = t.role;
     var rowTxt = u.zone === 'bench' ? '대기석에 있어요 — 전장으로 드래그해 배치하세요'
-      : (Math.floor((u.slot || 0) / BOARD_COLS) === 0 ? '앞줄 — 적의 공격을 먼저 받아냅니다'
-      : (Math.floor((u.slot || 0) / BOARD_COLS) === 1 ? '중간줄 — 균형 잡힌 자리' : '뒷줄 — 안전하게 스킬을 사용합니다'));
+      : (Math.floor((u.slot || 0) / BOARD_COLS) === 0 ? '1열 — 적의 공격을 먼저 받아냅니다'
+      : (Math.floor((u.slot || 0) / BOARD_COLS) === 1 ? '2열 — 균형 잡힌 자리' : '3열 — 안전하게 스킬을 사용합니다'));
     var grow = t.growth;
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('card') + ' ' + esc(c ? c.name : '?') + '</h3>' +
-        '<button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button></div>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<div class="cw-sheet">' +
           '<div class="cw-sheet-art">' + artHtml(c, 'cw-sheet-img') + '</div>' +
@@ -1853,10 +2135,9 @@
             '</div>' +
           '</div>' +
         '</div>' +
+        '<p class="cw-sheet-hint">' + ico('tap') + ' 유닛을 누른 뒤 보드의 원하는 칸(<b>1열 · 2열 · 3열</b>)이나 대기석을 누르면 이동합니다.</p>' +
         '<div class="cw-sheet-acts">' +
-          '<button type="button" class="cw-btn" data-cw="slot" data-zone="front">' + ico('sword') + ' 전방</button>' +
-          '<button type="button" class="cw-btn" data-cw="slot" data-zone="back">' + ico('shield') + ' 후방</button>' +
-          '<button type="button" class="cw-btn" data-cw="slot" data-zone="bench">' + ico('users') + ' 대기석</button>' +
+          '<button type="button" class="cw-btn" data-cw="tobench:' + esc(u.uid) + '">' + ico('users') + ' 대기석으로</button>' +
           '<button type="button" class="cw-btn danger" data-cw="sell:' + esc(u.uid) + '">' + ico('coin') + ' 판매</button>' +
         '</div>' +
       '</div>', 'sheet');
@@ -1867,6 +2148,8 @@
    *  노드 진행
    * ==================================================================== */
   function enterNode() {
+    if (battle && !battle.done) return;          // 이미 전투가 진행 중이면 무시
+    if (run.phase === 'battle') return;
     var kind = nodeTypeAt(run.dim, run.idx);
     ui('open');
     if (kind === 'reward') { openRewardCapsule(); return; }
@@ -1878,7 +2161,7 @@
 
   function openRewardCapsule() {
     openOverlay(
-      '<div class="cw-ov-head"><h3>' + ico('box') + ' 수정 캡슐</h3><button class="cw-x" type="button" data-cw="ovclose">' + ico('close') + '</button></div>' +
+      '<div class="cw-ov-head"><h3>' + ico('box') + ' 수정 캡슐</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body cw-center">' +
         '<div class="cw-capsule" id="cwCapsule">' + ico('box') + '<i></i><i></i><i></i></div>' +
         '<p class="cw-ov-note">' + ico('bulb') + ' 캡슐을 열면 <b>금화 · 경험치 · 기본 장비</b> 중 하나를 얻습니다.</p>' +
@@ -1889,13 +2172,14 @@
     var rng = rngOf(run, 900 + run.dim * 13 + run.idx);
     var roll = rng();
     var got = [];
+    var capsuleGold = 0;
     var boost = 1 + (run.mods.rewardBoost || 0);
     if (roll < 0.42) {
       var g = Math.round((6 + Math.floor(rng() * 5)) * boost);
-      run.gold += g; got.push({ ico: 'coin', txt: '금화 +' + g });
+      run.gold += g; got.push({ ico: 'coin', txt: '금화 +' + g }); capsuleGold = g;
     } else if (roll < 0.74) {
       var xp = 4 + Math.floor(rng() * 4);
-      addXp(run, xp); got.push({ ico: 'growth', txt: '경험치 +' + xp });
+      addXp(run, xp); got.push({ ico: 'growth', txt: '경험치 +' + xp }); cwSfx('xp');
     } else {
       var b = BASICS[Math.floor(rng() * BASICS.length)];
       run.basics[b.id] = (run.basics[b.id] || 0) + 1;
@@ -1905,6 +2189,7 @@
     ui('gold');
     closeOverlay();
     finishNode(got);
+    if (capsuleGold > 0) setTimeout(function () { coinFx(capsuleGold, null); }, 80);
   }
 
   function openSupply() {
@@ -1923,7 +2208,7 @@
     run.pending = options;
     saveRun();
     openOverlay(
-      '<div class="cw-ov-head"><h3>' + ico('gift') + ' 보급 상자 — 1개 선택</h3><button class="cw-x" type="button" data-cw="ovclose">' + ico('close') + '</button></div>' +
+      '<div class="cw-ov-head"><h3>' + ico('gift') + ' 보급 상자 — 1개 선택</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<div class="cw-supply">' + options.map(function (o, i) {
           if (o.kind === 'card') {
@@ -1957,6 +2242,7 @@
     }
     run.pending = null;
     ui('on');
+    cwSfx('buy');
     closeOverlay();
     finishNode([{ ico: 'gift', txt: txt }]);
   }
@@ -1971,7 +2257,7 @@
     run.pending = offers.map(function (o) { return { id: o.aug.id, grade: o.grade }; });
     saveRun();
     openOverlay(
-      '<div class="cw-ov-head"><h3>' + ico('puzzle') + ' 증강체 — 3택1</h3><button class="cw-x" type="button" data-cw="ovclose">' + ico('close') + '</button></div>' +
+      '<div class="cw-ov-head"><h3>' + ico('puzzle') + ' 증강체 — 3택1</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<div class="cw-inv-top">' +
           '<p class="cw-ov-note">' + ico('bulb') + ' 이번 판의 <b>규칙</b>을 바꾸는 카드입니다. 하나만 고를 수 있어요 — <b>프리즘</b>이 가장 강력합니다.</p>' +
@@ -1996,6 +2282,7 @@
     if (run.investTaken.indexOf(id) < 0) run.investTaken.push(id);
     addLog(run, '증강체 — ' + v.name + ' (' + AUG_GRADES[grade].name + ') · ' + augDesc(v, grade));
     ui('gold');
+    cwSfx('augment');
     closeOverlay();
     finishNode([{ ico: AUG_GRADES[grade].ico, txt: AUG_GRADES[grade].name + ' 증강체 · ' + v.name + ' — ' + augDesc(v, grade) }]);
   }
@@ -2003,7 +2290,7 @@
   function openEncounter() {
     var diffs = [1, 2, 3, 4];
     openOverlay(
-      '<div class="cw-ov-head"><h3>' + ico('compass') + ' 조우 — 난이도 선택</h3><button class="cw-x" type="button" data-cw="ovclose">' + ico('close') + '</button></div>' +
+      '<div class="cw-ov-head"><h3>' + ico('compass') + ' 조우 — 난이도 선택</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<p class="cw-ov-note">' + ico('warn') + ' 어려운 조우일수록 강한 적이 나오지만 <b>보상 금화와 유물</b>이 커집니다.</p>' +
         '<div class="cw-enc">' + diffs.map(function (d) {
@@ -2034,6 +2321,7 @@
       return;
     }
     var sim = simulateBattle(run, kind, { scale: extra.diff ? (extra.diff - 1) * 0.12 : 0, salt: extra.diff || 0 });
+    cwSfx('round');
     battle = {
       kind: kind, diff: extra.diff || 0, sim: sim, pos: 0, fast: false,
       hp: {}, mhp: {}, foeHp: {}, foeMhp: {},
@@ -2075,7 +2363,7 @@
         '<div class="cw-bt-arena">' +
           '<div class="cw-bt-side foe"><h4>' + ico('ogre') + ' 적 진영</h4><div class="cw-bt-row" id="cwFoes">' + sim.foes.map(foeCardHtml).join('') + '</div></div>' +
           '<div class="cw-bt-mid"><span class="cw-bt-vs" aria-hidden="true">VS</span><span id="cwBtLog" aria-live="polite">전투 준비…</span></div>' +
-          '<div class="cw-bt-side ally"><h4>' + ico('users') + ' 내 진영 · 전방 ' + sim.allies.filter(function (a) { return a.zone === 'front'; }).length + ' / 후방 ' + sim.allies.filter(function (a) { return a.zone === 'back'; }).length + '</h4><div class="cw-bt-row" id="cwAllies">' + sim.allies.map(allyCardHtml).join('') + '</div></div>' +
+          '<div class="cw-bt-side ally"><h4>' + ico('users') + ' 내 진영 · 1열 ' + sim.allies.filter(function (a) { return a.zone === 'front'; }).length + ' / 2~3열 ' + sim.allies.filter(function (a) { return a.zone === 'back'; }).length + '</h4><div class="cw-bt-row" id="cwAllies">' + sim.allies.map(allyCardHtml).join('') + '</div></div>' +
         '</div>' +
         '<div class="cw-bt-foot"><span id="cwBtMsg">자동 전투 — 마나가 100이 되면 스킬이 자동으로 발동합니다</span></div>' +
       '</div>';
@@ -2252,14 +2540,15 @@
     grantCredits(run, credGain);
     var chips = [];
     chips.push({ ico: 'coin', txt: '금화 +' + goldGain });
-    chips.push({ ico: 'credit', txt: '성운 크레딧 +' + fmt(credGain) });
+    chips.push({ ico: 'credit', txt: '성운 크레딧 +' + fmt(credGain) + ' (클리어 시 지급)' });
     if (hpDelta > 0) chips.push({ ico: 'heart', txt: '파티 HP +' + hpDelta });
     if (hpDelta < 0) chips.push({ ico: 'skull', txt: '파티 HP ' + hpDelta });
     extraGot.forEach(function (x) { chips.push(x); });
     addLog(run, (win ? '승리' : '패배') + ' — ' + run.dim + '-' + run.idx + ' · 금화 +' + goldGain + (win ? ' · 연승 ' + run.streak : ''));
-    battle.result = { win: win, chips: chips, kind: kind };
+    battle.result = { win: win, chips: chips, kind: kind, gold: goldGain };
     run.phase = 'result';
     saveRun();
+    roomSyncSoon();
     renderBattleResult();
   }
   function renderBattleResult() {
@@ -2276,7 +2565,7 @@
           '<div class="cw-br-chips">' + r.chips.map(function (c) { return '<span>' + ico(c.ico) + ' ' + esc(c.txt) + '</span>'; }).join('') + '</div>' +
           (run.hp <= 0
             ? '<p class="cw-br-warn">' + ico('warn') + ' 파티 HP가 0이 되었습니다 — 결산으로 이동합니다.</p>' +
-              '<button type="button" class="cw-go" data-cw="settleClose">' + ico('chart') + ' 결산 보기</button>'
+              '<button type="button" class="cw-go" data-cw="toSettle">' + ico('chart') + ' 결산 보기</button>'
             : '<button type="button" class="cw-go" data-cw="battleNext">' + ico('next') + ' 계속</button>') +
         '</div>' +
       '</div>';
@@ -2285,10 +2574,15 @@
   function battleContinue() {
     if (!battle || !battle.result) return;
     var win = battle.result.win;
+    var bGold = battle.result.gold || 0;
     battle = null;
     closeOverlay();
     if (run.hp <= 0) { doSettle(); return; }
+    run.nodesCleared = (run.nodesCleared || 0) + 1;   // 전투 노드도 통과 노드에 포함 (총 20노드)
+    saveRun();
+    roomSyncSoon();
     advanceNode();
+    if (win && bGold > 0) coinFx(bGold, null);
   }
 
   /* ── 노드 종료 · 진행 ───────────────────────────────────────────────────── */
@@ -2297,10 +2591,11 @@
     var credGain = NODE_CREDITS;
     grantCredits(run, credGain);
     chips = (chips || []).slice();
-    chips.push({ ico: 'credit', txt: '성운 크레딧 +' + fmt(credGain) });
+    chips.push({ ico: 'credit', txt: '성운 크레딧 +' + fmt(credGain) + ' (클리어 시 지급)' });
     if (run.mods.xpBonus) addXp(run, run.mods.xpBonus);
     run.phase = 'map';
     saveRun();
+    roomSyncSoon();
     advanceNode(chips);
   }
   function advanceNode(chips) {
@@ -2352,35 +2647,98 @@
    *  결산
    * ==================================================================== */
   function doSettle() {
+    if (run && run.__settled) return;
     battle = null;
     clearTimers();
     var res = settle(run);
     if (!res) return;
+    run.__settled = res;
+    cwSfx(res.full ? 'tierup' : 'fail');
     var best = cwState();
+    var t = tierState();
+    var reason = res.full ? 'clear' : (res.hp <= 0 ? 'fail' : 'giveup');
+    var g = GRADES[res.grade] || GRADES.C;
+    var prevT = tierDef(res.prevTier), nextT = tierDef(res.nextTier);
+    var title = res.full ? '완전 클리어!' : (reason === 'fail' ? '도전 실패 — 파티 HP 0' : '도전 포기');
+    var headIco = res.full ? 'trophy' : (reason === 'fail' ? 'skull' : 'flag');
+    var tierHtml = '';
+    if (res.full) {
+      if (res.gain > 0) {
+        tierHtml = '<div class="cw-tierup">' +
+            '<div class="cw-tu-box prev" style="--tc:' + prevT.color + '"><span>이전 티어</span><i>' + ico(prevT.ico) + '</i><b>' + esc(prevT.name) + '</b></div>' +
+            '<div class="cw-tu-arrow"><b>+' + res.gain + '</b><span>티어 상승</span></div>' +
+            '<div class="cw-tu-box next" style="--tc:' + nextT.color + '"><span>새 티어</span><i>' + ico(nextT.ico) + '</i><b>' + esc(nextT.name) + '</b></div>' +
+          '</div>' +
+          '<p class="cw-tierup-txt">' + ico('medal') + ' ' + esc(prevT.name) + ' → <b>' + esc(nextT.name) + '</b> · 이번에 티어 <b>+' + res.gain + ' 상승!</b> (남은 HP ' + res.hp + ')</p>';
+      } else {
+        tierHtml = '<p class="cw-tierno">' + ico('medal') + ' 이미 최고 티어 — <b>' + esc(nextT.name) + '</b> 유지 (티어 변동 없음 <b>+0</b>)</p>';
+      }
+    } else {
+      tierHtml = '<p class="cw-tierno">' + ico('medal') + ' 티어 +0 (변동 없음) — <b>' + esc(prevT.name) + '</b> 티어 유지 · ' +
+        (reason === 'fail' ? 'HP 0 도전 실패' : '중도 포기') + ' 시에는 티어가 오르지 않습니다 (하락도 없음)</p>';
+    }
+    var acts = '';
+    if (mode === 'room') {
+      acts = '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-go" data-cw="settleLobby">' + ico('home') + ' 로비로</button>' +
+        '</div>';
+    } else {
+      acts = '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-go" data-cw="settleClose">' + ico('refresh') + ' 한 판 더</button>' +
+          '<button type="button" class="cw-btn" data-cw="settleLobby">' + ico('home') + ' 전용 홈으로</button>' +
+        '</div>';
+    }
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('chart') + ' 결산</h3></div>' +
-      '<div class="cw-ov-body cw-center">' +
-        '<div class="cw-settle-hero">' + (res.full ? ico('trophy') : ico('hourglass')) + '<b>' + (res.full ? '완전 클리어!' : '전투 종료') + '</b>' +
-          '<em>' + (res.dims >= 1 ? res.dims + '차원' : '1차원 도전') + ' · 노드 ' + res.cleared + ' / ' + totalNodes() + ' 통과' + '</em></div>' +
-        '<div class="cw-br-chips big">' +
-          '<span>' + ico('jade') + ' 은하옥 +' + fmt(res.gems) + '</span>' +
-          '<span>' + ico('credit') + ' 성운 크레딧 +' + fmt(res.credits) + '</span>' +
-          '<span>' + ico('credit') + ' 이번 판 적립 ' + fmt(run.creditsEarned || 0) + '</span>' +
+      '<div class="cw-ov-body cw-settle-body">' +
+        '<div class="cw-settle-hero ' + (res.full ? 'win' : (reason === 'fail' ? 'fail' : 'giveup')) + '">' + ico(headIco) + '<b>' + title + '</b>' +
+          '<em>' + (res.dims >= 1 ? res.dims + '차원' : '1차원 도전') + ' · 노드 ' + res.cleared + ' / ' + totalNodes() + ' 통과 · 남은 파티 HP ' + res.hp + '</em></div>' +
+        '<div class="cw-gradebox grade-' + res.grade + '" style="--gc:' + g.color + ';--gc2:' + g.color2 + '">' +
+          '<span class="cw-grade-k">이번 판 게임 등급</span>' +
+          '<b class="cw-grade-b">' + res.grade + '</b>' +
+          '<em class="cw-grade-d">' + esc(g.desc) + '</em>' +
         '</div>' +
-        '<p class="cw-ov-note">최고 기록 — ' + (best.bestDim || 1) + '차원 · 노드 ' + best.bestNode + ' · 클리어 ' + best.clears + '회</p>' +
+        tierHtml +
+        (res.full
+          ? '<div class="cw-br-chips big">' +
+              '<span>' + ico('jade') + ' 은하옥 +' + fmt(res.gems) + '</span>' +
+              '<span>' + ico('credit') + ' 성운 크레딧 +' + fmt(res.credits) + '</span>' +
+              (res.gain > 0 ? '<span>' + ico('medal') + ' 티어 승급 보너스 +' + fmt(res.bonusGems) + ' 은하옥 · +' + fmt(res.bonusCredits) + ' 크레딧</span>' : '') +
+            '</div>' +
+            '<p class="cw-settle-break">은하옥 = 기본 ' + fmt(res.baseGems) + ' + 등급 ' + res.grade + ' 보너스 ' + fmt(res.gradeGems) + ' + 티어 보너스 ' + fmt(res.bonusGems) + ' · 성운 크레딧 = 기본 ' + fmt(res.baseCredits) + ' + 노드 적립 ' + fmt(res.nodeCredits) + ' + 등급 보너스 ' + fmt(res.gradeCredits) + ' + 티어 보너스 ' + fmt(res.bonusCredits) + '</p>'
+          : '<div class="cw-noreward">' + ico('ban') + '<div><b>보상 없음</b><span>은하옥 <b>+0</b> · 성운 크레딧 <b>+0</b> · 티어 <b>+0</b> (변동 없음)</span>' +
+              '<i>' + (reason === 'fail' ? 'HP 0 도전 실패' : '중간 포기') + ' — 게임을 완전 클리어(3-7 보스 격파 · 남은 HP 1 이상)했을 때만 보상을 받습니다.' +
+              (res.forfeitedCredits > 0 ? ' (보류 중이던 성운 크레딧 ' + fmt(res.forfeitedCredits) + '도 지급되지 않아요)' : '') + '</i></div></div>'
+        ) +
+        '<p class="cw-ov-note">🏅 내 티어 — <b>' + esc(tierDef(t.index).name) + '</b> (' + (t.index + 1) + ' / ' + TIERS.length + ' 단계) · 최고 라운드 ' + esc(t.bestStage || '-') + ' · 최고 남은 HP ' + t.bestHp + ' · 완전 클리어 ' + t.wins + '회</p>' +
+        (mode === 'room' ? roomResultHtml() : '') +
         '<p class="cw-ov-note">' + ico('bulb') + ' 보상은 계정에 바로 저장됐어요. 성운 크레딧은 물약·번개 충전·칭호/테두리에 쓸 수 있습니다.</p>' +
-        '<div class="cw-settle-acts">' +
-          '<button type="button" class="cw-go" data-cw="settleClose">' + ico('refresh') + ' 새 전투 시작</button>' +
-        '</div>' +
+        acts +
       '</div>', 'settle');
     try { BR().renderHome(); } catch (e) {}
+    if (mode === 'room') {
+      roomReportFinished(res);
+      refreshRoomResult();
+    }
   }
   function settleClose() {
     closeOverlay();
+    mode = 'solo';
+    screen = 'game';
     run = newRun({ tutorial: false });
     saveRun(true);
     render();
     if (root) root.scrollTop = 0;
+  }
+  /** 결산 → 전용 홈으로 */
+  function settleToLobby() {
+    closeOverlay();
+    if (mode === 'room') leaveRoom(false);
+    mode = 'solo';
+    run = null;
+    reloadRun();
+    screen = 'lobby';
+    render();
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -2392,7 +2750,7 @@
     { key: 'merge', title: '② 3장 합체 → ★2 승급 · 판매', focus: '.cw-bench',
       text: '같은 카드 3장이 모이면 <b>자동으로 ★2</b>로 합체됩니다. 능력치가 크게 오르고, ★2 3장을 모으면 ★3까지 올라가요. 안 쓰는 유닛은 상점의 <b>판매</b> 버튼을 켜고 눌러 골드로 되돌릴 수 있습니다.' },
     { key: 'place', title: '③ 전술 보드에 배치 + 유대', focus: '.cw-board',
-      text: '전장은 <b>3줄 × 6칸 하나의 보드</b>입니다 — 어느 칸에나 자유롭게 놓을 수 있어요. 유닛을 누르고 칸을 누르면 이동! <b>앞줄</b>에 단단한 유닛을 세우면 적의 공격을 먼저 받아 주고, <b>뒷줄</b>의 딜러·서포터가 안전하게 스킬을 씁니다. 같은 <b>성흔</b>나 <b>속성</b> 2명을 올리면 왼쪽에 <b>유대</b>가 켜집니다.' },
+      text: '전장은 <b>3줄 × 6칸 하나의 보드</b>입니다 — <b>1열·2열·3열</b> 어디에나 자유롭게 놓을 수 있어요. 유닛을 누르고 칸을 누르면 이동! <b>1열</b>에 단단한 유닛을 세우면 적의 공격을 먼저 받아 주고, <b>2·3열</b>의 딜러·서포터가 안전하게 스킬을 씁니다. 같은 <b>성흔</b>이나 <b>속성</b> 2명을 올리면 왼쪽에 <b>유대</b>가 켜집니다.' },
     { key: 'econ', title: '④ 이자 · 연승/연패 · 레벨업', focus: '[data-cw="xp"]',
       text: '골드를 <b>10개</b> 남길 때마다 매 라운드 <b>이자 +1</b>(최대 +5)을 받습니다. 이기거나 계속 지면 <b>연승/연패 보너스</b>도 붙어요. 아래 <b>경험치 +4</b> 버튼을 눌러 <b>레벨</b>을 올려 보세요 — 레벨이 곧 전장에 올릴 수 있는 인원입니다.' },
     { key: 'strat', title: '⑤ 유대 & 공략 가이드', focus: '[data-cw="guide"]',
@@ -2481,11 +2839,14 @@
   function startTutorial(replay) {
     if (replay) {
       closeOverlay();
+      mode = 'solo';
+      screen = 'game';
       run = newRun({ tutorial: true });
       tutStepAt = Date.now();
-      saveRun();
+      saveRun(true);
       render();
-      toast('🎓 튜토리얼을 다시 시작합니다', 'gold');
+      toast('🎓 튜토리얼 1단계부터 다시 시작합니다', 'gold');
+      if (run.tutorial && run.tutStep) T(function () { if (run && run.tutorial) renderTutorial(); }, 320);
       return;
     }
     if (!run) { run = newRun({ tutorial: true }); tutStepAt = Date.now(); saveRun(); render(); }
@@ -2503,6 +2864,610 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
+   *  🏠 v190 전용 풀스크린 홈 (시작 확인 · 보상 안내 · HP 티어표)
+   *  👥 친구와 같이하기 (/gacha/cwRooms/{code})
+   * ==================================================================== */
+  var ROOM_POLL_MS = 1500;
+  var ROOM_MAX = 4;
+  var ROOM_RANGE_KM = 5;
+  var ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+  var ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var room = null;              // 서버에서 받은 방 데이터
+  var roomCode = null;
+  var roomPollTimer = null;
+  var roomPollBusy = false;
+  var roomSyncT = null;
+  var roomGeo = { state: 'idle', lat: null, lng: null, msg: '' };
+  var roomNear = null;          // [{ code, hostNick, count, dist }]
+  var roomNearMsg = '';
+  var roomCreatePublic = true;
+  var roomRankSeen = false;
+
+  function meInfo() {
+    var b = BR();
+    var me = b && b.me ? b.me() : null;
+    if (!me) return null;
+    return { id: me.id, nick: (b.nick && b.nick()) || me.nick || me.id };
+  }
+  function enc(s) { return encodeURIComponent(String(s)); }
+  function fb() { return global.GachaFB || null; }
+
+  /* ── 등급 · 티어 배지 ─────────────────────────────────────────────────── */
+  function tierBadgeHtml(idx, cls) {
+    var t = tierDef(idx);
+    return '<span class="cw-tierbadge' + (cls ? ' ' + cls : '') + '" style="--tc:' + t.color + ';--tg:' + t.glow + '">' +
+      '<i>' + ico(t.ico) + '</i><b>' + esc(t.name) + '</b></span>';
+  }
+  function gradeBadgeHtml(grade, cls) {
+    var g = GRADES[grade] || GRADES.C;
+    return '<span class="cw-gradebadge' + (cls ? ' ' + cls : '') + '" style="--gc:' + g.color + ';--gc2:' + g.color2 + '">' + esc(grade) + '</span>';
+  }
+
+  /* ── 보상 안내 — settle() 공식과 같은 상수로 계산해 정확히 일치 ────────── */
+  function battleKind(k) { return k === 'creep' || k === 'combat' || k === 'pvp' || k === 'encounter' || k === 'boss'; }
+  function rewardsGuideHtml() {
+    var exCleared = totalNodes(), exDims = 3;
+    var exNodeCredits = 0;
+    for (var d = 1; d <= 3; d++) {
+      dimPlan(d).nodes.forEach(function (k) { exNodeCredits += battleKind(k) ? (NODE_CREDITS + d * 15) : NODE_CREDITS; });
+    }
+    var g3 = GRADE_BONUS.SSS;
+    var exBaseGems = 30 + exCleared * 4 + exDims * 50;
+    var exBaseCredits = 250 + exCleared * 30 + exDims * 250;
+    return '<p class="cwh-warn">' + ico('warn') + ' <b>중간 포기 · HP 0 도전 실패는 보상이 없습니다</b> — 은하옥 0 · 성운 크레딧 0 · 티어 +0.<br>보상은 <b>최종 클리어(3-7 보스 격파 · 남은 HP 1 이상)</b>했을 때만 지급됩니다!</p>' +
+      '<ul class="cwh-rw-list">' +
+        '<li><i>' + ico('jade') + '</i><div><b>최종 클리어 — 은하옥</b><span><b>30</b> + 통과 노드 × <b>4</b> + 클리어 차원 × <b>50</b> + 등급 보너스 <b>SSS +' + GRADE_BONUS.SSS.gems + ' · SS +' + GRADE_BONUS.SS.gems + ' · S +' + GRADE_BONUS.S.gems + '</b></span></div></li>' +
+        '<li><i>' + ico('credit') + '</i><div><b>최종 클리어 — 성운 크레딧</b><span><b>250</b> + 통과 노드 × <b>30</b> + 클리어 차원 × <b>250</b> + 노드 적립 + 등급 보너스 <b>SSS +' + GRADE_BONUS.SSS.credits + ' · SS +' + GRADE_BONUS.SS.credits + ' · S +' + GRADE_BONUS.S.credits + '</b></span></div></li>' +
+        '<li><i>' + ico('credit') + '</i><div><b>노드 적립 (클리어 시 지급)</b><span>노드 통과마다 성운 크레딧 <b>+' + NODE_CREDITS + '</b> · 전투 라운드는 차원 보너스 <b>+15/차원</b> (1차원 ' + (NODE_CREDITS + 15) + ' · 2차원 ' + (NODE_CREDITS + 30) + ' · 3차원 ' + (NODE_CREDITS + 45) + ')</span></div></li>' +
+        '<li><i>' + ico('medal') + '</i><div><b>티어 승급 보너스</b><span>최종 승리로 오른 티어 1개당 은하옥 <b>+' + TIER_BONUS_GEMS + '</b> · 성운 크레딧 <b>+' + TIER_BONUS_CREDITS + '</b></span></div></li>' +
+      '</ul>' +
+      '<p class="cwh-rw-ex"><b>완전 클리어 예시</b> (20라운드 · 3차원 · 등급 SSS · 티어 +3) — 은하옥 <b>' + fmt(exBaseGems + g3.gems + 3 * TIER_BONUS_GEMS) + '</b> (기본 ' + fmt(exBaseGems) + ' + 등급 ' + fmt(g3.gems) + ' + 티어 ' + fmt(3 * TIER_BONUS_GEMS) + ') · 성운 크레딧 <b>' + fmt(exBaseCredits + exNodeCredits + g3.credits + 3 * TIER_BONUS_CREDITS) + '</b> (기본 ' + fmt(exBaseCredits) + ' + 노드 ' + fmt(exNodeCredits) + ' + 등급 ' + fmt(g3.credits) + ' + 티어 ' + fmt(3 * TIER_BONUS_CREDITS) + ')</p>';
+  }
+  function tierTableHtml() {
+    var t = tierState();
+    var rows = TIERS.map(function (x, i) {
+      return '<li class="' + (i === t.index ? 'is-cur' : (i < t.index ? 'is-done' : '')) + '" style="--tc:' + x.color + ';--tg:' + x.glow + '">' +
+        '<i>' + ico(x.ico) + '</i><b>' + esc(x.name) + '</b>' + (i === t.index ? '<em>현재</em>' : (i < t.index ? '<em class="ok">완료</em>' : '<em class="dim">' + (i + 1) + '단계</em>')) + '</li>';
+    }).join('');
+    return '<ul class="cwh-tierlist">' + rows + '</ul>' +
+      '<h4 class="cwh-rules-h">' + ico('heart') + ' 승급 조건 — 최종 승리(3-7 보스 격파) 시 남은 파티 HP</h4>' +
+      '<ul class="cwh-rules">' +
+        '<li class="r3"><b>HP 80 이상</b><span>티어 <strong>+3</strong></span><em>게임 등급 SSS</em></li>' +
+        '<li class="r2"><b>HP 40 ~ 79</b><span>티어 <strong>+2</strong></span><em>게임 등급 SS</em></li>' +
+        '<li class="r1"><b>HP 1 ~ 39</b><span>티어 <strong>+1</strong></span><em>게임 등급 S</em></li>' +
+        '<li class="r0"><b>HP 0 (도전 실패 / 포기)</b><span>티어 <strong>+0</strong> (변동 없음 · 보상 없음)</span><em>게임 등급 A · B · C</em></li>' +
+      '</ul>' +
+      '<p class="cwh-note">' + ico('bulb') + ' 최종 승리(완전 클리어 · 남은 HP 1 이상)에서만 남은 HP에 따라 티어가 오르고 보상을 받습니다. <b>HP 0 도전 실패 · 중도 포기</b>는 티어가 오르지도 내리지도 않고 <b>보상도 없습니다</b> (+0). 남은 HP는 최종 보스 격파 직후(보스 격파 회복 +14 포함) 기준입니다.</p>';
+  }
+
+  /* ── 전용 풀스크린 홈 ─────────────────────────────────────────────────── */
+  function lobbySavedRun() {
+    return (run && !run.__settled && mode === 'solo') ? run : null;
+  }
+  function lobbyHtml() {
+    var t = tierState();
+    var cur = tierDef(t.index);
+    var next = tierDef(Math.min(t.index + 1, TIERS.length - 1));
+    var saved = lobbySavedRun();
+    var seenTut = !!cwState().seenTut;
+    var pips = TIERS.map(function (x, i) {
+      return '<i class="' + (i < t.index ? 'done' : (i === t.index ? 'cur' : '')) + '" style="--tc:' + x.color + '" title="' + esc(x.name) + '"></i>';
+    }).join('');
+    var startActs;
+    if (saved) {
+      startActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyContinue">' + ico('next') + '<span><b>이어하기</b><em>' + saved.dim + '차원 ' + saved.dim + '-' + saved.idx + ' · ' + (saved.nodesCleared || 0) + '노드 통과 · HP ' + Math.max(0, Math.round(saved.hp)) + '</em></span></button>' +
+        '<button type="button" class="cwh-btn" data-cw="lobbyNew">' + ico('refresh') + '<span><b>새로 시작</b><em>저장된 판을 버리고 1-1부터</em></span></button>';
+    } else {
+      startActs = '<button type="button" class="cwh-btn primary" data-cw="lobbyStart">' + ico('gamepad') + '<span><b>솔로 플레이 (AI)</b><em>' + (seenTut ? '3차원 · ' + totalNodes() + '라운드 도전' : '처음 입장 — 7단계 튜토리얼과 함께 시작') + '</em></span></button>';
+    }
+    return '<header class="cwh-top">' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('coin') + '</span><div><b>성운 화폐전쟁</b><i>3차원 · ' + totalNodes() + '라운드 오토배틀</i></div></div>' +
+        '<button type="button" class="cw-tierbadge big" data-cw="tierJump" title="티어표로 이동" style="--tc:' + cur.color + ';--tg:' + cur.glow + '"><i>' + ico(cur.ico) + '</i><b>내 티어 · ' + esc(cur.name) + '</b><em>' + (t.index + 1) + ' / ' + TIERS.length + '</em></button>' +
+        '<button type="button" class="cw-btn exit" data-cw="lobbyClose">' + ico('home') + ' 나가기</button>' +
+      '</header>' +
+      '<div class="cwh-scroll">' +
+        '<section class="cwh-hero">' +
+          '<h2 class="cwh-q">성운 화폐전쟁을 시작하시겠습니까?</h2>' +
+          '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>최종 승리(3-7 보스 격파)</b> 시 남은 HP에 따라 티어가 <b>+1 ~ +3</b> 오릅니다.</p>' +
+          '<div class="cwh-acts">' + startActs +
+            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구와 같이하기</b><em>방 만들기 · 5km 주변 방 · 코드 입장</em></span></button>' +
+          '</div>' +
+          '<div class="cwh-mini">' +
+            '<button type="button" class="cw-btn" data-cw="lobbyTut">' + ico('graduation') + ' 튜토리얼 다시하기</button>' +
+            '<button type="button" class="cw-btn" data-cw="lobbyHowto">' + ico('bulb') + ' 하는 법</button>' +
+          '</div>' +
+        '</section>' +
+        '<div class="cwh-grid">' +
+          '<div class="cwh-col">' +
+            '<section class="cwh-card cwh-tiercard" style="--tc:' + cur.color + ';--tg:' + cur.glow + '">' +
+              '<h3>' + ico('medal') + ' 내 화폐전쟁 티어</h3>' +
+              '<div class="cwh-tier-hero"><span class="cwh-tier-ico">' + ico(cur.ico) + '</span><div><em>현재 티어</em><b>' + esc(cur.name) + '</b><i>' + (t.index + 1) + ' / ' + TIERS.length + ' 단계</i></div></div>' +
+              '<div class="cwh-pips">' + pips + '</div>' +
+              '<p class="cwh-tier-next">' + (t.index >= TIERS.length - 1
+                  ? '최고 티어 <b>챌린저</b> — 최종 승리 시 티어 승급 보너스(은하옥 +' + (3 * TIER_BONUS_GEMS) + ' · 크레딧 +' + (3 * TIER_BONUS_CREDITS) + ')는 그대로 받습니다.'
+                  : '다음 티어 <b style="color:' + next.color + '">' + esc(next.name) + '</b> 까지 <b>' + (TIERS.length - 1 - t.index) + '단계</b> — 최종 승리 시 남은 HP <b>80 이상</b>이면 한 번에 <b>+3</b>!') + '</p>' +
+              '<div class="cwh-record">' +
+                '<span>최고 라운드 <b>' + esc(t.bestStage || '-') + '</b></span>' +
+                '<span>최고 남은 HP <b>' + (t.wins ? t.bestHp : '-') + '</b></span>' +
+                '<span>완전 클리어 <b>' + t.wins + '회</b></span>' +
+              '</div>' +
+            '</section>' +
+            '<section class="cwh-card cwh-rewards">' +
+              '<h3>' + ico('gift') + ' 클리어 보상 안내</h3>' +
+              rewardsGuideHtml() +
+            '</section>' +
+          '</div>' +
+          '<section class="cwh-card cwh-tiertable" id="cwTierTable">' +
+            '<h3>' + ico('chart') + ' HP 기반 티어표 & 승급 조건</h3>' +
+            tierTableHtml() +
+          '</section>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cw-overlay" id="cwOverlay" hidden></div>';
+  }
+  function renderLobby() {
+    if (!root) return;
+    root.classList.add('cw-home');
+    root.classList.remove('tut-on');
+    root.innerHTML = lobbyHtml();
+    overlay = $('#cwOverlay');
+    tutEl = null;
+    bindActions();
+  }
+
+  /* ── 친구 방 — 위치 · 거리 ──────────────────────────────────────────── */
+  function haversineKm(a, b) {
+    if (!a || !b || a.lat == null || b.lat == null) return null;
+    var R = 6371, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(Math.max(0, 1 - s)));
+  }
+  function locateMe(cb) {
+    if (!global.navigator || !navigator.geolocation) {
+      roomGeo.state = 'unsupported'; roomGeo.msg = '이 기기에서는 위치를 사용할 수 없어요 — 방 코드로 입장해 주세요.';
+      if (cb) cb(false); return;
+    }
+    roomGeo.state = 'loading'; roomGeo.msg = '현재 위치를 확인하는 중…';
+    if (cb) cb(false, true);
+    var done = false;
+    var finish = function (ok) { if (done) return; done = true; if (cb) cb(ok); };
+    var timer = setTimeout(function () { if (!done) { roomGeo.state = 'denied'; roomGeo.msg = '위치 확인이 늦어지고 있어요 — 다시 시도해 주세요.'; finish(false); } }, 9000);
+    try {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        clearTimeout(timer);
+        roomGeo.state = 'ok'; roomGeo.lat = pos.coords.latitude; roomGeo.lng = pos.coords.longitude; roomGeo.msg = '현재 위치 확인됨';
+        finish(true);
+      }, function (err) {
+        clearTimeout(timer);
+        roomGeo.state = 'denied';
+        roomGeo.msg = (err && err.code === 1) ? '위치 권한이 거부됐어요 — 허용하면 5km 안의 친구 방을 찾을 수 있어요.' : '위치를 확인하지 못했어요 — 잠시 후 다시 시도해 주세요.';
+        finish(false);
+      }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+    } catch (e) { clearTimeout(timer); roomGeo.state = 'denied'; roomGeo.msg = '위치를 확인하지 못했어요.'; finish(false); }
+  }
+  function refreshNearbyRooms() {
+    var G = fb(); if (!G) return;
+    roomNear = null; roomNearMsg = '주변 방을 찾는 중…';
+    if (screen === 'room') render();
+    G.get('/cwRooms').then(function (all) {
+      var me = meInfo();
+      var out = [];
+      var now = Date.now();
+      Object.keys(all || {}).forEach(function (code) {
+        var r = all[code];
+        if (!r || typeof r !== 'object') return;
+        if (r.status !== 'waiting') return;
+        if (r.isPublic === false) return;
+        if (r.host === (me && me.id)) return;
+        if (!r.loc || typeof r.loc.lat !== 'number' || typeof r.loc.lng !== 'number') return;
+        if (r.createdAt && now - r.createdAt > ROOM_TTL_MS) return;
+        if (roomGeo.lat == null) return;
+        var d = haversineKm({ lat: roomGeo.lat, lng: roomGeo.lng }, r.loc);
+        if (d == null || d > ROOM_RANGE_KM) return;
+        var cnt = r.players ? Object.keys(r.players).length : 0;
+        if (cnt >= ROOM_MAX) return;
+        out.push({ code: code, hostNick: r.hostNick || '친구', count: cnt, dist: d, createdAt: r.createdAt || 0 });
+      });
+      out.sort(function (a, b) { return a.dist - b.dist; });
+      roomNear = out;
+      roomNearMsg = out.length ? '' : '5km 안에 대기 중인 친구 방이 없어요 — 방을 만들거나 방 코드로 입장해 보세요.';
+      if (screen === 'room') render();
+    }, function () {
+      roomNear = []; roomNearMsg = '주변 방 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+      if (screen === 'room') render();
+    });
+  }
+  function locateAndList() {
+    roomNear = null; roomNearMsg = '현재 위치를 확인하는 중…';
+    if (screen === 'room') render();
+    locateMe(function (ok, loading) {
+      if (loading) return;
+      if (ok) refreshNearbyRooms();
+      else { roomNear = null; roomNearMsg = roomGeo.msg || '위치를 확인하지 못했어요.'; if (screen === 'room') render(); }
+    });
+  }
+
+  /* ── 친구 방 — 만들기 · 참가 · 대기실 ─────────────────────────────────── */
+  function genRoomCode() {
+    var c = '';
+    for (var i = 0; i < 6; i++) c += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+    return c;
+  }
+  function normCode(v) { return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
+  function roomPlayerRec(me, isHost, ready) {
+    return {
+      uid: me.id, nick: me.nick, host: !!isHost, ready: !!ready, joinedAt: Date.now(),
+      hp: HP_MAX, dim: 1, idx: 1, stage: '1-1', streak: 0, nodesCleared: 0,
+      alive: true, finished: false, left: false, grade: '', tierGain: 0, updatedAt: Date.now()
+    };
+  }
+  function roomPlayers() {
+    if (!room || !room.players) return [];
+    return Object.keys(room.players).map(function (k) {
+      var p = room.players[k]; if (!p || typeof p !== 'object') return null;
+      if (!p.uid) p.uid = k; if (!p.nick) p.nick = k;
+      return p;
+    }).filter(Boolean);
+  }
+  function gradeRank(g) { return (GRADES[g] || GRADES.C).rank; }
+  function roomSortedPlayers() {
+    var list = roomPlayers();
+    list.sort(function (a, b) {
+      var ga = a.finished ? gradeRank(a.grade) : 0, gb = b.finished ? gradeRank(b.grade) : 0;
+      if (gb !== ga) return gb - ga;
+      var fa = a.finished ? 1 : 0, fb2 = b.finished ? 1 : 0;
+      if (fa !== fb2) return fb2 - fa;
+      if ((b.nodesCleared || 0) !== (a.nodesCleared || 0)) return (b.nodesCleared || 0) - (a.nodesCleared || 0);
+      if ((b.hp || 0) !== (a.hp || 0)) return (b.hp || 0) - (a.hp || 0);
+      if ((b.host ? 1 : 0) !== (a.host ? 1 : 0)) return (b.host ? 1 : 0) - (a.host ? 1 : 0);
+      return (a.joinedAt || 0) - (b.joinedAt || 0);
+    });
+    return list;
+  }
+  function createRoomNow() {
+    var me = meInfo(), G = fb();
+    if (!me || !G || roomCode) return;
+    var attempt = 0;
+    var tryOne = function () {
+      var code = genRoomCode();
+      G.get('/cwRooms/' + enc(code)).then(function (ex) {
+        if (ex && (ex.host || ex.players)) { if (attempt++ < 5) tryOne(); else toast('방 코드를 만들지 못했어요 — 다시 시도해 주세요', 'warn'); return; }
+        var payload = {
+          code: code, host: me.id, hostNick: me.nick, createdAt: Date.now(), status: 'waiting',
+          seed: Math.floor(Math.random() * 1e9), isPublic: !!roomCreatePublic, maxPlayers: ROOM_MAX,
+          loc: (roomGeo.lat != null && roomGeo.lng != null) ? { lat: roomGeo.lat, lng: roomGeo.lng } : null,
+          players: {}
+        };
+        payload.players[me.id] = roomPlayerRec(me, true, true);
+        return G.put('/cwRooms/' + enc(code), payload).then(function () {
+          roomCode = code; room = payload; roomRankSeen = false;
+          startRoomPoll(); syncRoomPlayer(true);
+          ui('gold'); toast('방을 만들었어요 — 코드 ' + code, 'gold');
+          render();
+        });
+      }).catch(function () { toast('방을 만들지 못했어요 — 연결을 확인해 주세요', 'warn'); });
+    };
+    tryOne();
+  }
+  function createRoomFlow() {
+    if (roomCode) return;
+    if (roomGeo.state === 'ok' || roomGeo.state === 'denied' || roomGeo.state === 'unsupported') { createRoomNow(); return; }
+    locateMe(function (ok, loading) { if (loading) return; createRoomNow(); });
+  }
+  function joinRoomByCode(raw) {
+    var code = normCode(raw);
+    var me = meInfo(), G = fb();
+    if (!me || !G) return;
+    if (code.length !== 6) { toast('6자리 방 코드를 입력해 주세요', 'warn'); ui('off'); return; }
+    G.get('/cwRooms/' + enc(code)).then(function (r) {
+      if (!r || (!r.host && !r.players)) { toast('그 코드의 방을 찾을 수 없어요', 'warn'); return; }
+      if (r.players && r.players[me.id]) {
+        roomCode = code; room = r; roomRankSeen = false; startRoomPoll(); syncRoomPlayer(true); render(); return;
+      }
+      if (r.status !== 'waiting') { toast('이미 시작했거나 끝난 방이에요 — 새 방을 만들어 주세요', 'warn'); return; }
+      var cnt = r.players ? Object.keys(r.players).length : 0;
+      if (cnt >= ROOM_MAX) { toast('방이 가득 찼어요 (최대 ' + ROOM_MAX + '명)', 'warn'); return; }
+      var rec = roomPlayerRec(me, false, false);
+      return G.patch('/cwRooms/' + enc(code) + '/players/' + enc(me.id), rec).then(function () {
+        return G.get('/cwRooms/' + enc(code));
+      }).then(function (r2) {
+        roomCode = code; room = (r2 && r2.host) ? r2 : r;
+        if (!room.players) room.players = {};
+        if (!room.players[me.id]) room.players[me.id] = rec;
+        roomRankSeen = false;
+        startRoomPoll(); syncRoomPlayer(true);
+        ui('gold'); toast('방에 참가했어요 — 코드 ' + code, 'gold');
+        render();
+      });
+    }).catch(function () { toast('방에 참가하지 못했어요 — 연결을 확인해 주세요', 'warn'); });
+  }
+  function toggleRoomReady() {
+    var me = meInfo();
+    if (!me || !roomCode || !room || !room.players || !room.players[me.id]) return;
+    if (room.host === me.id) { toast('방장은 항상 준비 상태예요'); return; }
+    var p = room.players[me.id];
+    p.ready = !p.ready;
+    var G = fb();
+    if (G) G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(me.id), { ready: p.ready, updatedAt: Date.now() }).catch(function () {});
+    ui(p.ready ? 'on' : 'tab');
+    render();
+  }
+  function hostStartRoom() {
+    var me = meInfo();
+    if (!me || !roomCode || !room) return;
+    if (room.host !== me.id) { toast('방장만 시작할 수 있어요', 'warn'); return; }
+    var list = roomPlayers();
+    var notReady = list.filter(function (p) { return p.uid !== room.host && !p.ready; });
+    if (notReady.length) { toast((notReady[0].nick || '친구') + ' 님이 준비할 때까지 기다려 주세요', 'warn'); return; }
+    if (!list.length) return;
+    var seed = (room.seed != null ? room.seed : Math.floor(Math.random() * 1e9));
+    room.seed = seed; room.status = 'playing'; room.startedAt = Date.now();
+    var G = fb();
+    if (G) G.patch('/cwRooms/' + enc(roomCode), { status: 'playing', startedAt: room.startedAt, seed: seed }).catch(function () {});
+    enterRoomGame(room);
+  }
+  function enterRoomGame(r) {
+    if (!r || r.status !== 'playing') return;
+    if (mode === 'room' && screen === 'game' && run && !run.__settled) return;
+    stopRoomPoll();
+    mode = 'room';
+    room = r; screen = 'game';
+    run = newRun({ seed: r.seed, tutorial: false });
+    roomRankSeen = false;
+    syncRoomPlayer(true);
+    render();
+    toast('친구 방 시작! 같은 판에서 실시간으로 겨룹니다', 'gold');
+    startRoomPoll();
+  }
+  function updateRoomLocalMy(payload) {
+    var me = meInfo();
+    if (!room || !room.players || !me) return;
+    if (!room.players[me.id]) room.players[me.id] = {};
+    Object.keys(payload).forEach(function (k) { room.players[me.id][k] = payload[k]; });
+  }
+  function roomSyncSoon() {
+    if (mode !== 'room' || !roomCode) return;
+    if (roomSyncT) return;
+    roomSyncT = setTimeout(function () { roomSyncT = null; syncRoomPlayer(false); }, 220);
+  }
+  function cancelRoomSync() { if (roomSyncT) { clearTimeout(roomSyncT); roomSyncT = null; } }
+  function syncRoomPlayer(force) {
+    if (mode !== 'room' || !roomCode || !run) return;
+    var me = meInfo(), G = fb(); if (!me || !G) return;
+    var settled = run.__settled || null;
+    var payload = {
+      uid: me.id, nick: me.nick,
+      hp: Math.max(0, Math.round(run.hp)),
+      dim: run.dim, idx: run.idx, stage: stageLabel(run.dim, run.idx),
+      streak: run.streak || 0, nodesCleared: run.nodesCleared || 0,
+      alive: run.hp > 0 && !settled, finished: !!settled, left: false,
+      grade: settled ? settled.grade : '', tierGain: settled ? settled.gain : 0,
+      updatedAt: Date.now()
+    };
+    updateRoomLocalMy(payload);
+    G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(me.id), payload).catch(function () {});
+    if (screen === 'game' && mode === 'room') updateRoomStrip();
+  }
+  function roomReportFinished(res) {
+    if (mode !== 'room' || !roomCode || !run) return;
+    var me = meInfo(), G = fb(); if (!me || !G) return;
+    var payload = {
+      uid: me.id, nick: me.nick, hp: Math.max(0, Math.round(res.hp)),
+      dim: run.dim, idx: run.idx, stage: res.full ? '3-7' : stageLabel(run.dim, run.idx),
+      streak: run.streak || 0, nodesCleared: res.cleared,
+      alive: false, finished: true, left: false,
+      grade: res.grade, tierGain: res.gain, tierIndex: tierState().index,
+      finishedAt: Date.now(), updatedAt: Date.now()
+    };
+    updateRoomLocalMy(payload);
+    G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(me.id), payload).catch(function () {});
+  }
+  function stopRoomPoll() { if (roomPollTimer) { clearInterval(roomPollTimer); roomPollTimer = null; } roomPollBusy = false; }
+  function startRoomPoll() {
+    stopRoomPoll();
+    if (!roomCode) return;
+    roomPollTimer = setInterval(roomPollOnce, ROOM_POLL_MS);
+  }
+  function roomPollOnce() {
+    if (!roomCode || roomPollBusy) return;
+    var G = fb(); if (!G) return;
+    roomPollBusy = true;
+    G.get('/cwRooms/' + enc(roomCode)).then(function (r) {
+      roomPollBusy = false;
+      if (!roomCode) return;
+      if (!r || (!r.host && !r.players)) { onRoomClosed(); return; }
+      room = r;
+      if (r.status === 'playing') {
+        if (mode !== 'room') { enterRoomGame(r); return; }
+        if (screen === 'game' && run && !run.__settled) updateRoomStrip();
+        refreshRoomResult();
+      } else if (r.status === 'waiting') {
+        if (screen === 'room' && mode === 'solo') render();
+      }
+    }, function () { roomPollBusy = false; });
+  }
+  function onRoomClosed() {
+    stopRoomPoll(); cancelRoomSync();
+    roomCode = null; room = null;
+    if (mode === 'room') {
+      mode = 'solo'; run = null; screen = 'lobby';
+      reloadRun();
+      render();
+      toast('친구 방이 닫혔어요 — 전용 홈으로 돌아왔습니다', 'warn');
+    } else if (screen === 'room') { render(); toast('방이 닫혔어요', 'warn'); }
+  }
+  function leaveRoom(showToast) {
+    var me = meInfo(), G = fb();
+    var code = roomCode, r = room;
+    stopRoomPoll(); cancelRoomSync();
+    if (code && G && me && r) {
+      var others = Object.keys(r.players || {}).filter(function (k) { return k !== me.id; });
+      if (r.status !== 'playing') {
+        if (r.host === me.id || !others.length) G.del('/cwRooms/' + enc(code)).catch(function () {});
+        else G.del('/cwRooms/' + enc(code) + '/players/' + enc(me.id)).catch(function () {});
+      } else {
+        G.patch('/cwRooms/' + enc(code) + '/players/' + enc(me.id), { left: true, finished: true, alive: false, updatedAt: Date.now() }).catch(function () {});
+        if (!others.length) G.del('/cwRooms/' + enc(code)).catch(function () {});
+        else if (r.host === me.id) G.patch('/cwRooms/' + enc(code), { host: others[0] }).catch(function () {});
+      }
+    }
+    roomCode = null; room = null;
+    if (showToast !== false) toast('친구 방에서 나왔어요');
+  }
+
+  /* ── 친구 방 — 게임 화면 상단 실시간 현황 스트립 ───────────────────────── */
+  function roomStripInner(list, me) {
+    var html = '<span class="cw-rs-code">' + ico('users') + ' <em>친구 방</em> <b>' + esc(roomCode || '') + '</b></span>';
+    html += list.map(function (p, i) {
+      var hp = Math.max(0, Math.round(p.hp || 0));
+      var st = p.finished ? (p.left ? '나감' : (hp > 0 ? '완주' : '탈락')) : (hp > 0 ? '생존' : '탈락');
+      var cls = (me && p.uid === me.id ? ' me' : '') + ((hp <= 0 || p.finished) ? ' out' : '') + (p.finished ? ' fin' : '');
+      return '<span class="cw-rs-p' + cls + '">' +
+        '<em class="rk">' + (i + 1) + '</em>' +
+        '<b>' + esc(p.nick || p.uid) + '</b>' +
+        (p.finished && p.grade ? gradeBadgeHtml(p.grade, 'sm') : '') +
+        '<span class="hpbar"><i style="width:' + clamp(hp, 0, 100) + '%"></i></span>' +
+        '<i class="hpn">HP ' + hp + '</i>' +
+        '<i class="rd">' + esc(p.stage || stageLabel(p.dim, p.idx)) + '</i>' +
+        '<i class="sk">연승 ' + (p.streak || 0) + '</i>' +
+        '<em class="stt ' + (st === '생존' ? 'on' : 'off') + '">' + st + '</em>' +
+      '</span>';
+    }).join('');
+    return html;
+  }
+  function roomStripHtml() {
+    if (mode !== 'room' || !room) return '';
+    return '<div class="cw-roomstrip" id="cwRoomStrip">' + roomStripInner(roomSortedPlayers(), meInfo()) + '</div>';
+  }
+  function updateRoomStrip() {
+    var el = document.getElementById('cwRoomStrip');
+    if (!el || !room) return;
+    el.innerHTML = roomStripInner(roomSortedPlayers(), meInfo());
+  }
+  function roomResultHtml() {
+    if (!room || !room.players) return '';
+    var me = meInfo();
+    var list = roomSortedPlayers();
+    var finishedN = list.filter(function (p) { return p.finished; }).length;
+    var allDone = list.length > 0 && finishedN >= list.length;
+    var rows = list.map(function (p, i) {
+      return '<li class="' + (me && p.uid === me.id ? 'me' : '') + (p.finished ? ' done' : '') + '">' +
+        '<em class="rk">' + (i + 1) + '</em>' +
+        '<b>' + esc(p.nick || p.uid) + (me && p.uid === me.id ? ' <i>(나)</i>' : '') + '</b>' +
+        (p.finished && p.grade ? gradeBadgeHtml(p.grade) : '<span class="wait">플레이 중</span>') +
+        '<span class="st">' + esc(p.stage || stageLabel(p.dim, p.idx)) + '</span>' +
+        '<span class="hp">HP ' + Math.max(0, Math.round(p.hp || 0)) + '</span>' +
+        '<span class="tg">' + (p.tierGain > 0 ? '티어 +' + p.tierGain : '티어 +0') + '</span>' +
+      '</li>';
+    }).join('');
+    return '<div class="cw-roomrank" id="cwRoomRank">' +
+      '<h4>' + ico('users') + ' 친구 방 최종 순위 <em>' + finishedN + ' / ' + list.length + ' 완료</em></h4>' +
+      '<ol class="cw-rk-list">' + rows + '</ol>' +
+      '<p class="cw-ov-note">' + ico('bulb') + (allDone ? ' 모든 친구가 끝났습니다 — 최종 순위입니다! (게임 등급 → 통과 노드 → 남은 HP 순)' : ' 친구들이 끝나면 순위가 자동으로 갱신됩니다.') + '</p>' +
+    '</div>';
+  }
+  function refreshRoomResult() {
+    if (!overlay || overlay.hidden) return;
+    if (overlay.className.indexOf('settle') < 0) return;
+    var el = overlay.querySelector('#cwRoomRank');
+    if (!el) return;
+    var html = roomResultHtml();
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    if (tmp.firstChild) { el.parentNode.replaceChild(tmp.firstChild, el); if (!roomRankSeen) roomRankSeen = true; }
+  }
+
+  /* ── 친구 방 화면 ─────────────────────────────────────────────────────── */
+  function roomMenuHtml() {
+    var listHtml;
+    if (roomNear === null) {
+      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '내 위치로 찾기를 누르면 5km 안의 대기 중인 방을 찾아 드려요.') + '</p>';
+    } else if (!roomNear.length) {
+      listHtml = '<p class="cwr-msg">' + ico('pin') + ' ' + esc(roomNearMsg || '5km 안에 대기 중인 친구 방이 없어요.') + '</p>';
+    } else {
+      listHtml = '<ul class="cwr-near">' + roomNear.map(function (r) {
+        return '<li><span class="cd">' + esc(r.code) + '</span><b>' + esc(r.hostNick) + '</b><em>' + r.count + '/' + ROOM_MAX + '명</em><i class="dist">' + (r.dist < 1 ? Math.round(r.dist * 1000) + 'm' : r.dist.toFixed(1) + 'km') + '</i>' +
+          '<button type="button" class="cw-btn on sm" data-cw="roomJoin:' + esc(r.code) + '">입장</button></li>';
+      }).join('') + '</ul>';
+    }
+    var geoNote = '<p class="cwr-geo">' + ico('pin') + ' ' + esc(roomGeo.state === 'ok' ? '현재 위치 확인됨 — 주변 방 찾기와 공개 방 만들기에 사용됩니다.' : (roomGeo.msg || '위치 권한을 허용하면 5km 안의 친구 방을 찾을 수 있어요.')) + '</p>';
+    return '<header class="cwh-top">' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구와 같이하기</b><i>같은 판 · 실시간 HP 경쟁 · 최종 순위</i></div></div>' +
+        '<button type="button" class="cw-btn" data-cw="roomBack">' + ico('home') + ' 전용 홈으로</button>' +
+      '</header>' +
+      '<div class="cwh-scroll">' +
+        '<div class="cwr-grid">' +
+          '<section class="cwh-card cwr-create">' +
+            '<h3>' + ico('plus') + ' 방 파기 (방 만들기)</h3>' +
+            '<p class="cwh-note">6자리 방 코드가 만들어집니다. 최대 ' + ROOM_MAX + '명까지 함께 플레이합니다.</p>' +
+            '<label class="cwr-toggle"><input type="checkbox" id="cwRoomPublic"' + (roomCreatePublic ? ' checked' : '') + ' data-cw="roomPublicToggle" /> <span><b>공개 방</b> — 위치를 공유하면 5km 안 주변 방 목록에 보입니다</span></label>' +
+            '<button type="button" class="cwh-btn primary" data-cw="roomCreate">' + ico('plus') + '<span><b>방 만들기</b><em>6자리 코드 생성</em></span></button>' +
+            geoNote +
+          '</section>' +
+          '<section class="cwh-card cwr-find">' +
+            '<h3>' + ico('search') + ' 방 찾아서 들어가기</h3>' +
+            '<div class="cwr-near-head"><b>주변 방 (5km 이내)</b><button type="button" class="cw-btn sm" data-cw="roomRefresh">' + ico('pin') + ((roomGeo.state === 'denied' || roomGeo.state === 'unsupported') ? ' 위치 권한 다시 시도' : ' 내 위치로 찾기') + '</button></div>' +
+            listHtml +
+            '<div class="cwr-codebox">' +
+              '<input id="cwRoomCodeInput" class="cwr-codein" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="6자리 방 코드" aria-label="방 코드" />' +
+              '<button type="button" class="cw-btn on" data-cw="roomJoinCode">' + ico('next') + ' 코드로 입장</button>' +
+            '</div>' +
+            '<p class="cwh-note">' + ico('bulb') + ' 위치 권한을 허용하지 않아도 <b>방 코드</b>만 알면 어디서든 입장할 수 있어요.</p>' +
+          '</section>' +
+        '</div>' +
+      '</div>' +
+      '<div class="cw-overlay" id="cwOverlay" hidden></div>';
+  }
+  function roomWaitingHtml() {
+    var me = meInfo();
+    var isHost = room.host === (me && me.id);
+    var list = roomSortedPlayers();
+    var allReady = list.every(function (p) { return p.uid === room.host || p.ready; });
+    var rows = list.map(function (p) {
+      var host = p.uid === room.host;
+      var mine = me && p.uid === me.id;
+      return '<li class="' + (host ? 'host' : '') + (mine ? ' me' : '') + (p.ready ? ' ready' : '') + '">' +
+        '<span class="av">' + esc(String(p.nick || p.uid).slice(0, 1)) + '</span>' +
+        '<b>' + esc(p.nick || p.uid) + (mine ? ' <i>(나)</i>' : '') + '</b>' +
+        (host ? '<em class="tag host">' + ico('crown') + ' 방장</em>' : '') +
+        '<em class="tag ' + (p.ready ? 'ok' : 'wait') + '">' + (p.ready ? ico('check') + ' 준비 완료' : ico('clock') + ' 준비 대기') + '</em>' +
+      '</li>';
+    }).join('');
+    var acts;
+    if (isHost) {
+      acts = '<button type="button" class="cwh-btn primary" data-cw="roomStart"' + (allReady ? '' : ' disabled') + '>' + ico('gamepad') + '<span><b>게임 시작</b><em>' + (allReady ? '모두 준비됐어요 — 같은 판을 시작합니다' : '모든 친구가 준비하면 시작할 수 있어요') + '</em></span></button>';
+    } else {
+      var mineP = room.players && me ? room.players[me.id] : null;
+      var ready = !!(mineP && mineP.ready);
+      acts = '<button type="button" class="cwh-btn ' + (ready ? '' : 'primary') + '" data-cw="roomReady">' + ico(ready ? 'check' : 'tap') + '<span><b>' + (ready ? '준비 취소' : '준비 완료') + '</b><em>' + (ready ? '방장이 시작하기를 기다리는 중' : '준비를 누르면 방장이 시작할 수 있어요') + '</em></span></button>';
+    }
+    return '<header class="cwh-top">' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방 대기실</b><i>방 코드 ' + esc(roomCode) + ' · ' + list.length + ' / ' + ROOM_MAX + '명</i></div></div>' +
+        '<button type="button" class="cw-btn exit" data-cw="roomLeave">' + '<span aria-hidden="true">✕</span> 방 나가기</button>' +
+      '</header>' +
+      '<div class="cwh-scroll">' +
+        '<section class="cwh-card cwr-wait">' +
+          '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><span>같은 코드를 입력하거나, 5km 안이면 주변 방 목록에 뜹니다' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
+          '<h3>' + ico('users') + ' 참가자 <em>' + list.length + ' / ' + ROOM_MAX + '</em></h3>' +
+          '<ul class="cwr-players">' + rows + '</ul>' +
+          '<div class="cwr-acts">' + acts + '</div>' +
+          '<p class="cwh-note">' + ico('bulb') + ' 방장이 시작하면 모두 같은 상점 · 같은 라운드의 판을 시작합니다. 게임 화면 위쪽에서 친구들의 실시간 HP · 라운드 · 연승을 보며 경쟁하세요!</p>' +
+        '</section>' +
+      '</div>' +
+      '<div class="cw-overlay" id="cwOverlay" hidden></div>';
+  }
+  function renderRoom() {
+    if (!root) return;
+    root.classList.add('cw-home');
+    root.classList.remove('tut-on');
+    root.innerHTML = (room && roomCode && room.status === 'waiting') ? roomWaitingHtml() : roomMenuHtml();
+    overlay = $('#cwOverlay');
+    tutEl = null;
+    bindActions();
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
    *  모듈 API
    * ==================================================================== */
   function mount(panel, bridge) {
@@ -2517,20 +3482,31 @@
     var modal = root.closest ? root.closest('.modal') : null;
     if (modal) modal.classList.add('is-battle');
     reloadRun();
-    if (!run) {
-      run = newRun({ tutorial: !cwState().seenTut });
-      tutStepAt = Date.now();
-      saveRun();
-    }
+    mode = 'solo';
+    screen = 'lobby';
+    /* 🎵 v190 — 화폐전쟁 전용 BGM 으로 전환 (홈/도약 BGM 과 겹치지 않게 홈 BGM 은 정지) */
+    try {
+      if (global.Sound) {
+        if (global.Sound.titleBgm) global.Sound.titleBgm.stop(0.45);
+        if (global.Sound.bgmStop) { try { global.Sound.bgmStop('home', 0.45); } catch (e) {} }
+        if (global.Sound.cwBgm) global.Sound.cwBgm.start();
+      }
+    } catch (e) {}
     render();
-    if (run.tutorial && run.tutStep) {
-      T(function () { if (run && run.tutorial) renderTutorial(); }, 320);
-    }
   }
   function teardown() {
+    /* 🎵 v190 — 화폐전쟁 BGM 정지 (홈 BGM 복귀는 app.js 의 syncMainBgm 이 맡습니다) */
+    try { if (global.Sound && global.Sound.cwBgm) global.Sound.cwBgm.stop(0.45); } catch (e) {}
     clearTimers();
+    stopRoomPoll();
+    cancelRoomSync();
+    if (mode === 'room' && roomCode) leaveRoom(false);
+    if (mode === 'room' && run && !run.__settled) { mode = 'solo'; run = null; }
+    roomCode = null; room = null;
+    clearTimeout(tutSyncT);
     battle = null;
     pendingEquipRelic = null;
+    screen = 'lobby'; mode = 'solo';
     if (root) {
       var modal = root.closest ? root.closest('.modal') : null;
       if (modal) modal.classList.remove('is-battle');
@@ -2541,11 +3517,24 @@
   }
   /** 🚪 중간 나가기 — 저장하고 나갈지 / 포기하고 결산할지 */
   function askExit() {
-    if (!run || run.phase === 'settled') { exitMode(); return; }
+    if (!run || run.phase === 'settled') { goLobby(); return; }
+    if (mode === 'room') {
+      var clearedR = run.nodesCleared || 0;
+      openOverlay(
+        '<div class="cw-ov-head"><h3>' + ico('home') + ' 친구 방 나가기</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+        '<div class="cw-ov-body">' +
+          '<p class="cw-ov-note">' + ico('bulb') + ' 친구 방에서 나가면 이번 판은 <b>중도 포기</b>로 결산됩니다 (등급 · 티어 +0).</p>' +
+          '<div class="cw-exit-opts">' +
+            '<button type="button" class="cw-exit-opt save" data-cw="ovclose"><i>' + ico('sword') + '</i><b>계속 플레이</b><p>친구들과 계속 경쟁합니다.</p><span>돌아가기</span></button>' +
+            '<button type="button" class="cw-exit-opt giveup" data-cw="exitGiveUp"><i>' + ico('flag') + '</i><b>기권하고 나가기</b><p>' + clearedR + '라운드 통과 기준으로 결산하고 방을 나갑니다.</p><span>기권 · 결산</span></button>' +
+          '</div>' +
+        '</div>', 'exit');
+      return;
+    }
     var cleared = run.nodesCleared || 0;
     var gems = 30 + cleared * 4 + (run.dimsCleared || 0) * 50;
     openOverlay(
-      '<div class="cw-ov-head"><h3>' + ico('home') + ' 나가기</h3><button class="cw-x" type="button" data-cw="ovclose" aria-label="닫기">' + ico('close') + '</button></div>' +
+      '<div class="cw-ov-head"><h3>' + ico('home') + ' 나가기</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body">' +
         '<p class="cw-ov-note">' + ico('bulb') + ' 지금 나가도 <b>진행은 그대로 저장</b>됩니다. 이어서 하려면 [잠깐 나갔다 오기]를 누르세요.</p>' +
         '<div class="cw-exit-opts">' +
@@ -2555,8 +3544,8 @@
             '<span>진행 저장</span></button>' +
           '<button type="button" class="cw-exit-opt giveup" data-cw="exitGiveUp">' +
             '<i>' + ico('flag') + '</i><b>이번 판 포기</b>' +
-            '<p>여기서 판을 끝내고 지금까지 통과한 <b>' + cleared + '라운드</b> 기준으로 결산합니다 — 은하옥 약 <b>+' + gems + '</b>.</p>' +
-            '<span>즉시 결산</span></button>' +
+            '<p>보상 없이 즉시 종료합니다 — <b>은하옥 0 · 성운 크레딧 0 · 티어 변동 없음</b>. 보상은 3-7 최종 클리어(남은 HP 1 이상) 때만!</p>' +
+            '<span>보상 없음 · 즉시 종료</span></button>' +
         '</div>' +
         '<div class="cw-exit-foot"><button type="button" class="cw-btn on" data-cw="ovclose">계속 플레이</button></div>' +
       '</div>', 'exit');
@@ -2564,34 +3553,120 @@
   function exitStay() {
     if (run) { run.phase = 'map'; saveRun(true); }
     closeOverlay();
-    toast(ico('save') + ' 진행을 저장했어요 — 다시 들어오면 이어서 합니다', 'gold');
-    exitMode();
+    screen = 'lobby';
+    render();
+    toast(ico('save') + ' 진행을 저장했어요 — 전용 홈의 [이어하기]로 계속할 수 있어요', 'gold');
   }
   function exitGiveUp() {
-    closeOverlay();
-    var res = run ? settle(run) : null;
-    run = null;
-    saveRun(true);
-    if (res) {
-      toast('💰 결산 — 은하옥 +' + fmt(res.gems) + ' · 성운 크레딧 +' + fmt(res.credits), 'gold');
-    }
-    exitMode();
+    doSettle();     // 중도 포기 — 결산 화면(게임 등급 · 티어 +0)으로
   }
-  function exitMode() {
+  /** 전용 홈으로 복귀 */
+  function goLobby() {
+    closeOverlay();
+    if (mode === 'room') { leaveRoom(false); mode = 'solo'; run = null; }
+    reloadRun();
+    screen = 'lobby';
+    render();
+  }
+  /** 전용 홈 닫기 — 돈 벌기 모달을 닫고 홈으로 */
+  function lobbyClose() {
     var b = BR();
     teardown();
-    /* 돈 벌기 로비(탭)로 복귀 — 모달을 닫지 않아 카드 배틀·모험으로 바로 돌아갈 수 있습니다 */
-    if (b && b.earnMode) { try { b.earnMode('battle'); } catch (e) {} }
-    if (b && b.refreshModal) { try { b.refreshModal(); } catch (e) {} }
+    if (b && b.closeModal) { try { b.closeModal(); } catch (e) {} }
+    if (b && b.renderHome) { try { b.renderHome(); } catch (e) {} }
+  }
+  /** 🎮 솔로 플레이 (AI) 시작 — 첫 입장이면 튜토리얼과 함께 */
+  function soloStart(fresh) {
+    mode = 'solo';
+    if (fresh || !run || run.__settled) {
+      run = newRun({ tutorial: !cwState().seenTut });
+      tutStepAt = Date.now();
+      saveRun(true);
+    }
+    screen = 'game';
+    render();
+    if (run.tutorial && run.tutStep) {
+      T(function () { if (run && run.tutorial) renderTutorial(); }, 320);
+    }
+  }
+  function soloContinue() {
+    if (!run || run.__settled) { soloStart(true); return; }
+    mode = 'solo';
+    screen = 'game';
+    render();
+    if (run.tutorial && run.tutStep) {
+      T(function () { if (run && run.tutorial) renderTutorial(); }, 320);
+    }
+  }
+  function lobbyNewConfirm() {
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('refresh') + ' 새로 시작</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-center">' +
+        '<p class="cw-ov-note">저장된 진행(' + (run ? (run.dim + '차원 ' + run.dim + '-' + run.idx + ' · ' + (run.nodesCleared || 0) + '노드 통과') : '') + ')을 버리고 <b>1-1부터 새로 시작</b>할까요? 저장된 판은 사라집니다.</p>' +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-go" data-cw="lobbyNewYes">' + ico('refresh') + ' 새로 시작</button>' +
+          '<button type="button" class="cw-btn" data-cw="ovclose">취소</button>' +
+        '</div>' +
+      '</div>', 'confirm');
+  }
+  function lobbyNewConfirmTut() {
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('graduation') + ' 튜토리얼 다시하기</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-center">' +
+        '<p class="cw-ov-note">저장된 진행(' + (run ? (run.dim + '차원 ' + run.dim + '-' + run.idx + ' · ' + (run.nodesCleared || 0) + '노드 통과') : '') + ')을 버리고 <b>튜토리얼 1단계부터</b> 다시 시작할까요?</p>' +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-go" data-cw="tutYes">' + ico('graduation') + ' 튜토리얼 시작</button>' +
+          '<button type="button" class="cw-btn" data-cw="ovclose">취소</button>' +
+        '</div>' +
+      '</div>', 'confirm');
+  }
+  function roomOpenFromLobby() {
+    screen = 'room';
+    render();
+  }
+  function roomBackToLobby() {
+    if (roomCode) leaveRoom(false);
+    screen = 'lobby';
+    render();
+  }
+  /** 게임 화면 상단 [친구 방] 버튼 — 방 현황/나가기 · 솔로면 친구 로비로 */
+  function partyButton() {
+    if (mode === 'room' && roomCode) {
+      var me = meInfo();
+      var list = roomSortedPlayers();
+      openOverlay(
+        '<div class="cw-ov-head"><h3>' + ico('users') + ' 친구 방 ' + esc(roomCode) + '</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+        '<div class="cw-ov-body">' +
+          '<ul class="cwr-players">' + list.map(function (p) {
+            var hp = Math.max(0, Math.round(p.hp || 0));
+            return '<li class="' + (p.uid === room.host ? 'host ' : '') + (me && p.uid === me.id ? 'me ' : '') + (p.ready ? 'ready' : '') + '">' +
+              '<span class="av">' + esc(String(p.nick || p.uid).slice(0, 1)) + '</span><b>' + esc(p.nick || p.uid) + '</b>' +
+              '<em class="tag ' + (hp > 0 && !p.finished ? 'ok' : 'wait') + '">HP ' + hp + ' · ' + esc(p.stage || stageLabel(p.dim, p.idx)) + ' · 연승 ' + (p.streak || 0) + '</em></li>';
+          }).join('') + '</ul>' +
+          '<div class="cw-settle-acts">' +
+            '<button type="button" class="cw-btn danger" data-cw="roomQuit">' + ico('flag') + ' 방 나가기 (기권)</button>' +
+            '<button type="button" class="cw-btn on" data-cw="ovclose">계속 플레이</button>' +
+          '</div>' +
+        '</div>', 'party');
+      return;
+    }
+    saveRun(true);
+    screen = 'room';
+    render();
+  }
+  function roomQuitFromGame() {
+    closeOverlay();
+    doSettle();
   }
   function isActive() { return !!root && !!root.parentNode; }
 
   /* 상단 안내용 한 줄 요약 — 돈 벌기 탭 카드에서 사용 */
   function summaryLine() {
     var cw = cwState();
-    if (cw.run) return cw.run.dim + '차원 · ' + cw.run.idx + '노드 진행 중';
-    if (cw.bestDim) return '최고 ' + cw.bestDim + '차원 · 노드 ' + cw.bestNode + ' · 클리어 ' + cw.clears;
-    return '3차원 · 23노드 · 상점·합체·유대·유물';
+    var t = tierState();
+    var tierName = tierDef(t.index).name;
+    if (cw.run) return tierName + ' 티어 · ' + cw.run.dim + '차원 ' + cw.run.dim + '-' + cw.run.idx + ' 이어하기';
+    return tierName + ' 티어 · 3차원 ' + totalNodes() + '라운드 · 친구와 같이하기';
   }
 
   global.NebulaCurrencyWar = {
@@ -2600,7 +3675,49 @@
     debug: {
       run: function () { return run ? JSON.parse(JSON.stringify(run)) : null; },
       state: function () { return JSON.parse(JSON.stringify(cwState())); },
-      newRun: function (opts) { run = newRun(opts || {}); saveRun(); if (root) render(); return JSON.parse(JSON.stringify(run)); },
+      newRun: function (opts) { if (mode !== 'room') mode = 'solo'; screen = 'game'; run = newRun(opts || {}); saveRun(); if (root) render(); return JSON.parse(JSON.stringify(run)); },
+      openGame: function () { if (mode !== 'room') mode = 'solo'; screen = 'game'; if (root) render(); return screen; },
+      openLobby: function () { screen = 'lobby'; if (root) render(); return screen; },
+      openRoomMenu: function () { screen = 'room'; if (root) render(); return screen; },
+      tier: function () { return JSON.parse(JSON.stringify(tierState())); },
+      spread: function () {
+        if (!run) return 0;
+        var list = run.units.filter(function (u) { return u.zone === 'board'; });
+        list.forEach(function (u, i) { u.slot = (i % BOARD_ROWS) * BOARD_COLS + Math.floor(i / BOARD_ROWS); });
+        saveRun(); if (root) render();
+        return list.length;
+      },
+      setLevel: function (lv) { if (!run) return 0; run.level = clamp(Math.floor(Number(lv) || 1), 1, LEVEL_MAX); run.xp = 0; saveRun(); if (root) render(); return run.level; },
+      setGold: function (n) { if (!run) return 0; run.gold = Math.max(0, Math.floor(Number(n) || 0)); saveRun(); if (root) render(); return run.gold; },
+      room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)) }; },
+      enemies: function () { return run ? simulateBattle(run, nodeTypeAt(run.dim, run.idx), {}) : null; },
+      setTier: function (i) { var t = tierState(); t.index = clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1); BR().saveState({ immediate: true }); syncTierNode(); if (root) render(); return t.index; },
+      view: function () { return { screen: screen, mode: mode, roomCode: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)), overlay: overlay ? overlay.className : '' }; },
+      /* 최종 승리 정산 검증 — 실제 settle 경로 그대로 */
+      settleFull: function (hp) {
+        if (!run) run = newRun({ tutorial: false });
+        run.tutorial = false; run.tutStep = 0;
+        run.dim = 3; run.idx = dimPlan(3).nodes.length;
+        run.dimsCleared = 3; run.nodesCleared = totalNodes();
+        run.hp = clamp(Math.floor(Number(hp) == null || isNaN(Number(hp)) ? 100 : Number(hp)), 0, HP_MAX);
+        if (run.creditsEarned == null) run.creditsEarned = 1120;
+        run.phase = 'map'; screen = 'game'; if (mode !== 'room') mode = 'solo';
+        doSettle(); return run.__settled || null;
+      },
+      /* HP 0 실패 / 중도 포기 정산 검증 */
+      settleFail: function (dim, hp) {
+        if (!run) run = newRun({ tutorial: false });
+        run.tutorial = false; run.tutStep = 0;
+        var d = clamp(Math.floor(Number(dim) || 1), 1, 3);
+        run.dim = d; run.idx = 1; run.dimsCleared = Math.max(0, d - 1);
+        run.nodesCleared = d === 1 ? 0 : (d === 2 ? 6 : 13);
+        run.hp = (hp == null) ? 0 : Math.max(0, Math.floor(Number(hp) || 0));
+        run.phase = 'map'; screen = 'game'; if (mode !== 'room') mode = 'solo';
+        doSettle(); return run.__settled || null;
+      },
+      /* 실제 전투 없이 정산 UI를 바로 닫고 로비로 */
+      closeSettleToLobby: function () { settleToLobby(); return true; },
+      giveUpNow: function () { if (!run) return null; doSettle(); return run.__settled || null; },
       give: function (n) { if (!run) return 0; run.gold += Math.floor(n || 0); saveRun(); if (root) render(); return run.gold; },
       grant: function (key, n) {
         if (!run) return 0;
@@ -2652,6 +3769,8 @@
       setHp: function (v) { if (run) { run.hp = Math.max(0, Math.min(HP_MAX + (run.mods.hpMax || 0), Math.floor(v))); saveRun(); if (root) render(); } return run ? run.hp : 0; },
       settleNow: function () { if (!run) return null; doSettle(); return true; },
       addBasic: function (id, n) { if (!run) return false; run.basics[id] = (run.basics[id] || 0) + (n || 1); saveRun(); if (root) render(); return true; },
+      sell: function (uid) { if (!run) return null; var r = run; var g0 = r.gold; sellUnit(uid); return { g0: g0, g1: run ? run.gold : g0 }; },
+      addCard: function (id, zone) { if (!run || !CARD(id)) return null; var u = addUnit(run, id, zone || 'bench'); saveRun(); if (root) render(); return u ? u.uid : null; },
       addRelic: function (id, n) { if (!run) return false; run.relics[id] = (run.relics[id] || 0) + (n || 1); saveRun(); if (root) render(); return true; },
       equip: function (uid, rid) { if (!run) return false; run.relics[rid] = (run.relics[rid] || 0) + 1; equipRelicTo(rid, uid); return true; },
       battleSim: function (kind) { return run ? simulateBattle(run, kind || 'combat', {}) : null; }
@@ -2683,14 +3802,22 @@
       var sa = unitStats(a), sb = unitStats(b);
       return (sb.atk + sb.hp / 6) * STAR_MUL[a.star] - (sa.atk + sa.hp / 6) * STAR_MUL[b.star];
     });
-    r.units.forEach(function (u) { u.zone = 'bench'; });
+    r.units.forEach(function (u) { u.zone = 'bench'; u.slot = 0; });
+    var placedSeq = 0;
     units.forEach(function (u) {
       if (deployedCount(r) >= deployLimit(r)) return;
       var pref = zonePref(CARD(u.cardId));
-      var z = pref === 'back' ? 'back' : (pref === 'front' ? 'front' : (zoneUsed(r, 'front') < FRONT_MAX ? 'front' : 'back'));
-      if (zoneUsed(r, z) >= zoneCap(z)) z = z === 'front' ? 'back' : 'front';
-      if (zoneUsed(r, z) >= zoneCap(z)) return;
-      u.zone = z;
+      var rows = pref === 'back' ? [2, 1, 0] : (pref === 'front' ? [0, 1, 2] : [1, 0, 2]);
+      var slot = -1;
+      for (var ri = 0; ri < rows.length && slot < 0; ri++) {
+        for (var cix = 0; cix < BOARD_COLS; cix++) {
+          var s2 = rows[ri] * BOARD_COLS + cix;
+          if (!r.units.some(function (x) { return x.zone === 'board' && x.slot === s2; })) { slot = s2; break; }
+        }
+      }
+      if (slot < 0) return;
+      u.zone = 'board'; u.slot = slot;
+      placedSeq += 1;
     });
     /* 장비 합성·장착 */
     Object.keys(r.basics).forEach(function (k) {
