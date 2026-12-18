@@ -14,6 +14,7 @@
  *  · 결산: 진도에 따라 은하옥 + 성운 크레딧, 노드마다 성운 크레딧 적립
  *  · v190: 전용 풀스크린 홈(시작 확인·보상 안내·HP 티어표) · HP 기반 티어(+1/+2/+3) · 게임 등급(SSS~C)
  *  · v190: 친구랑 같이하기 (/gacha/cwRooms/{code} — 방 만들기·코드 참가·대기실·실시간 현황·최종 순위)
+ *  · v199: 친구 방 정식 오픈(코드 복사·레벨 동기화) · 공유 기물 풀(Bag Size) · 상점 확률/적 난이도 밸런스 패치
  *
  *  의존: window.GachaBattleBridge (js/app.js) · GachaEngine(data/pool.js)
  *        NebulaNewContent.elementOf (js/newcontent.js) · GachaParty.of (js/party.js)
@@ -141,19 +142,26 @@
    *  데이터 — 카드 · 등급 · 속성 · 포지션
    * ==================================================================== */
   var COST_OF = { 'E': 1, 'D': 1, 'C': 2, 'B': 2, 'A': 3, 'S': 4, 'SS': 4, 'SSS': 5, 'SSS+': 5 };
-  /* 🎲 v194 — 레벨별 상점 코스트 확률 (합 100) — 고코스트를 늦춰 레벨업 가치를 살립니다 */
+  /* 🎲 v199 — 레벨별 상점 코스트 확률 (합 100) — 고코스트를 더 늦춰 레벨업 가치를 살립니다
+     · Lv.1~3: 1·2코 위주 (5코 0%)
+     · Lv.5~6: 4코가 슬슬 등장 (5코 0%)
+     · Lv.7~10: 5코가 본격적으로 등장하되 Lv.10도 17%로 억제 (v194 대비 고코스트 확률 하향) */
   var SHOP_ODDS = {
     1:  { 1: 100, 2: 0,  3: 0,  4: 0,  5: 0 },
     2:  { 1: 100, 2: 0,  3: 0,  4: 0,  5: 0 },
-    3:  { 1: 75,  2: 25, 3: 0,  4: 0,  5: 0 },
-    4:  { 1: 55,  2: 30, 3: 15, 4: 0,  5: 0 },
-    5:  { 1: 45,  2: 33, 3: 20, 4: 2,  5: 0 },
-    6:  { 1: 30,  2: 40, 3: 25, 4: 5,  5: 0 },
-    7:  { 1: 19,  2: 30, 3: 40, 4: 10, 5: 1 },
-    8:  { 1: 18,  2: 27, 3: 32, 4: 20, 5: 3 },
-    9:  { 1: 15,  2: 18, 3: 25, 4: 30, 5: 12 },
-    10: { 1: 5,   2: 10, 3: 20, 4: 40, 5: 25 }
+    3:  { 1: 78,  2: 22, 3: 0,  4: 0,  5: 0 },
+    4:  { 1: 60,  2: 28, 3: 12, 4: 0,  5: 0 },
+    5:  { 1: 46,  2: 34, 3: 18, 4: 2,  5: 0 },
+    6:  { 1: 34,  2: 40, 3: 21, 4: 5,  5: 0 },
+    7:  { 1: 24,  2: 33, 3: 32, 4: 10, 5: 1 },
+    8:  { 1: 20,  2: 28, 3: 32, 4: 17, 5: 3 },
+    9:  { 1: 16,  2: 22, 3: 28, 4: 25, 5: 9 },
+    10: { 1: 10,  2: 15, 3: 24, 4: 34, 5: 17 }
   };
+  /* 🧩 v199 — 롤체식 공유 기물 풀 (Bag Size) — 카드 1종이 코스트별로 존재하는 최대 매수
+     1성=1장 · 2성=3장 · 3성=9장. 5코 9장이라 3성은 딱 9장을 다 모아야 하며,
+     다른 5코를 사 모으면 원하는 카드의 남은 비율이 올라갑니다 (TFT 확률 압축). */
+  var BAG_SIZE = { 1: 29, 2: 22, 3: 18, 4: 12, 5: 9 };
   var STAR_MUL = { 1: 1, 2: 1.85, 3: 3.25 };
   var STAR_NAME = { 1: '★1', 2: '★2', 3: '★3' };
   var HP_MAX = 100;
@@ -646,6 +654,80 @@
   function poolByCost(cost) {
     return allCards().filter(function (c) { return !c.hidden && costOf(c) === cost; });
   }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🧩 v199 — 공유 기물 풀 (Bag Size) — 롤체식 확률 압축
+   *   · 카드 1종의 최대 매수 = BAG_SIZE[코스트] (1코 29 · 2코 22 · 3코 18 · 4코 12 · 5코 9)
+   *   · 보유 매수(1성 1 · 2성 3 · 3성 9) + 현재 상점 진열(미판매)이 풀에서 차감됩니다
+   *   · 상점은 남은 매수에 비례한 가중치로 카드를 뽑습니다 → 많이 보유할수록 덜 나오고 0장이면 안 나옴
+   *   · 친구 방에서는 방 참여자 전원의 보유 매수(holds)를 합산해 하나의 풀을 공유합니다
+   * ==================================================================== */
+  function unitCopies(u) {
+    var s = clamp(Math.floor(Number(u && u.star) || 1), 1, 3);
+    return s >= 3 ? 9 : (s === 2 ? 3 : 1);
+  }
+  function bagSizeOf(cardId) {
+    var c = CARD(cardId); if (!c) return 0;
+    return BAG_SIZE[costOf(c)] || 9;
+  }
+  function ownPoolHolds(r, cardId) {
+    var n = 0;
+    ((r && r.units) || []).forEach(function (u) { if (u && u.cardId === cardId) n += unitCopies(u); });
+    return n;
+  }
+  function ownHoldMap(r) {
+    var m = {};
+    ((r && r.units) || []).forEach(function (u) {
+      if (!u || !u.cardId) return;
+      m[u.cardId] = (m[u.cardId] || 0) + unitCopies(u);
+    });
+    return m;
+  }
+  /** 친구 방 — 나를 제외한 참가자들이 보유 중인 매수 */
+  function otherPoolHolds(cardId) {
+    if (mode !== 'room' || !room || !room.players) return 0;
+    var me = meInfo();
+    var sum = 0;
+    Object.keys(room.players).forEach(function (k) {
+      if (me && k === me.id) return;
+      var p = room.players[k];
+      if (!p || typeof p !== 'object' || p.left) return;
+      var h = p.holds && p.holds[cardId];
+      if (h) sum += Math.max(0, Math.floor(Number(h) || 0));
+    });
+    return sum;
+  }
+  /** 현재 상점에 진열 중인(미판매) 매수 */
+  function shopHolds(r, cardId) {
+    var n = 0;
+    ((r && r.shop) || []).forEach(function (s) { if (s && !s.sold && s.cardId === cardId) n += 1; });
+    return n;
+  }
+  /** 남은 풀 매수 — 보유 + 친구 보유 + 상점 진열을 제외한 장수 (0 ~ BAG_SIZE) */
+  function remainingCopies(r, cardId) {
+    var bag = bagSizeOf(cardId); if (!bag) return 0;
+    return Math.max(0, bag - ownPoolHolds(r, cardId) - otherPoolHolds(cardId) - shopHolds(r, cardId));
+  }
+  /** 상점 카드에 표시할 "남은 N/전체" — 현재 진열 중인 1장을 빼고 풀에 남은 매수 (예: 9장 중 1장 진열 → 8/9) */
+  function poolBadgeOf(r, cardId) {
+    var bag = bagSizeOf(cardId); if (!bag) return { bag: 0, rem: 0 };
+    return { bag: bag, rem: remainingCopies(r, cardId) };
+  }
+  /** cost 풀에서 남은 매수 가중치로 카드 1장 선택 (없으면 null) */
+  function pickFromBag(r, cost, rng) {
+    var pool = poolByCost(cost);
+    var total = 0, items = [];
+    for (var i = 0; i < pool.length; i++) {
+      var w = remainingCopies(r, pool[i].id);
+      if (w > 0) { items.push([pool[i], w]); total += w; }
+    }
+    if (!total) return null;
+    var roll = (rng ? rng() : Math.random()) * total;
+    for (var j = 0; j < items.length; j++) {
+      roll -= items[j][1];
+      if (roll <= 0) return items[j][0];
+    }
+    return items[items.length - 1][0];
+  }
   function tierRates(r) {
     var lv = clamp(r && r.level ? Math.floor(r.level) : 1, 1, LEVEL_MAX);
     return SHOP_ODDS[lv] || SHOP_ODDS[1];
@@ -664,11 +746,18 @@
   function rollShop(r, n) {
     var out = [];
     var rng = rngOf(r, (r.rerolls || 0) + 100 + r.dim * 31 + r.idx * 7);
+    /* 이전 진열은 풀로 반환 — shopHolds 가 새 진열만 세도록 먼저 비웁니다 */
+    r.shop = out;
     for (var i = 0; i < n; i++) {
       var cost = rollCost(r, rng);
-      var pool = poolByCost(cost);
-      if (!pool.length) pool = poolByCost(1);
-      var c = pick(pool, rng);
+      var c = pickFromBag(r, cost, rng);
+      if (!c) {
+        /* 그 코스트 풀이 바닥나면 남은 다른 코스트로 자연 폴백 (가까운 낮은 코스트 → 높은 코스트 순) */
+        var order = [];
+        for (var lo = cost - 1; lo >= 1; lo--) order.push(lo);
+        for (var hi = cost + 1; hi <= 5; hi++) order.push(hi);
+        for (var oi = 0; oi < order.length && !c; oi++) c = pickFromBag(r, order[oi], rng);
+      }
       out.push({ cardId: c ? c.id : null, sold: false });
     }
     return out;
@@ -912,17 +1001,29 @@
       };
     });
   }
+  /* 👹 v199 — 적 난이도 밸런스 계수 (시뮬레이션 검증용으로 한곳에 모음)
+     · 초반 크립은 무난, 중반 보스·엘리트·조우는 긴장감 있게 — 스테이지별 승률 목표에 맞춰 조정 */
+  var ENEMY_TUNE = {
+    hpBase: 280, hpPer: 62, atkBase: 28, atkPer: 3.9, defBase: 12, defPer: 3.3,
+    bossHp: 1.5, bossAtk: 1.06, bossCount: 0,
+    encHp: 1.12, encAtk: 1.08,
+    creepHp: 0.66, creepAtk: 0.62,
+    eliteHp: 1.3, eliteAtk: 1.1,
+    foeSkill: 1.45, eliteSkill: 1.75
+  };
   function enemyBase(dim, idx, kind) {
+    var T = ENEMY_TUNE;
     var P = (dim - 1) * 7 + idx;
-    var hp = 300 + P * 66;
-    var atk = 30 + P * 4.1;
+    var hp = T.hpBase + P * T.hpPer;
+    var atk = T.atkBase + P * T.atkPer;
     var count = 2 + Math.floor(P / 9);
-    if (kind === 'boss') { hp *= 2.15; atk *= 1.28; count += 1; }
-    if (kind === 'encounter') { hp *= 1.15; atk *= 1.1; }
-    if (kind === 'creep') { hp *= 0.72; atk *= 0.68; count = Math.max(2, count - 1); }
-    return { P: P, hp: hp, atk: atk, count: clamp(count, 2, 6), def: 12 + P * 3.4 };
+    if (kind === 'boss') { hp *= T.bossHp; atk *= T.bossAtk; count += T.bossCount; }
+    if (kind === 'encounter') { hp *= T.encHp; atk *= T.encAtk; }
+    if (kind === 'creep') { hp *= T.creepHp; atk *= T.creepAtk; count = Math.max(2, count - 1); }
+    return { P: P, hp: hp, atk: atk, count: clamp(count, 2, 6), def: T.defBase + P * T.defPer };
   }
   function buildEnemies(r, kind, extra) {
+    var T = ENEMY_TUNE;
     var b = enemyBase(r.dim, r.idx, kind);
     var scale = 1 + (extra && extra.scale ? extra.scale : 0);
     var rng = rngOf(r, 500 + r.dim * 17 + r.idx * 3);
@@ -931,8 +1032,8 @@
     for (var i = 0; i < b.count; i++) {
       var c = pick(pool, rng);
       var elite = i === 0 && (kind === 'boss' || kind === 'encounter');
-      var hp = b.hp * (0.88 + rng() * 0.24) * scale * (elite ? 1.6 : 1);
-      var atk = b.atk * (0.9 + rng() * 0.2) * scale * (elite ? 1.22 : 1);
+      var hp = b.hp * (0.88 + rng() * 0.24) * scale * (elite ? T.eliteHp : 1);
+      var atk = b.atk * (0.9 + rng() * 0.2) * scale * (elite ? T.eliteAtk : 1);
       out.push({
         side: 'foe', uid: 'e' + i, cardId: c ? c.id : null, name: c ? c.name : '그림자',
         star: elite ? 2 : 1, zone: i < 3 ? 'front' : 'back', role: c ? roleOf(c).key : 'dealer',
@@ -1024,8 +1125,8 @@
       ev.push({ t: 'cast', su: a.uid, s: a.side, role: a.role });
       if (a.side === 'foe') {
         var tg = pickAllyTarget();
-        if (a.elite) { hit(a, tg, 1.9, { skill: true }); }
-        else { hit(a, tg, 1.45, { skill: true }); }
+        if (a.elite) { hit(a, tg, ENEMY_TUNE.eliteSkill, { skill: true }); }
+        else { hit(a, tg, ENEMY_TUNE.foeSkill, { skill: true }); }
         return;
       }
       if (!isFront) {
@@ -1499,6 +1600,38 @@
       }).join('') + '</aside>';
   }
   function boardHtml() { return boardGridHtml(); }
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🛡️ v199 — 오른쪽 보유 유물(장비) 창 — 아레나 우측 사이드 패널
+   *   · 미장착 유물(고급 유물)을 아이콘·이름·개수 배지(×N)로 바로 보여 줍니다
+   *   · 유물을 누르면 바로 장착할 캐릭터 선택(beginEquip), 기본 장비·헤더 버튼은 장비·합성 창
+   *   · 모바일은 컴팩트 가로 스트립으로 보드 아래(또는 위)에 붙습니다
+   * ==================================================================== */
+  function relicColHtml() {
+    var relics = Object.keys(run.relics || {}).filter(function (k) { return (run.relics[k] || 0) > 0 && RELIC_BY_ID[k]; });
+    relics.sort(function (a, b) { return (run.relics[b] || 0) - (run.relics[a] || 0); });
+    var basics = Object.keys(run.basics || {}).filter(function (k) { return (run.basics[k] || 0) > 0 && BASIC_BY_ID[k]; });
+    var total = relics.reduce(function (s, k) { return s + (run.relics[k] || 0); }, 0);
+    var body = relics.length
+      ? '<div class="cw-rcol-list">' + relics.map(function (rid) {
+          var rl = RELIC_BY_ID[rid], n = run.relics[rid] || 0;
+          return '<button type="button" class="cw-rcol-item" data-cw="equip:' + esc(rid) + '" data-relic="' + esc(rid) + '" style="--rc:' + rl.color + '" title="' + esc(rl.name + ' — ' + rl.desc + ' · 눌러서 장착할 캐릭터 선택 (×' + n + ')') + '">' +
+            '<i>' + ico(rl.ico) + '</i>' +
+            '<span class="tx"><b>' + esc(rl.name) + '</b><em>' + esc(rl.desc) + '</em></span>' +
+            '<u class="cnt">×' + n + '</u>' +
+          '</button>';
+        }).join('') + '</div>'
+      : '<p class="cw-rcol-empty">' + ico('gem') + '<span>보유 유물 없음<em>기본 장비 2개를 합성해 보세요</em></span></p>';
+    var basicsHtml = basics.length
+      ? '<div class="cw-rcol-basics"><em>기본 장비</em>' + basics.map(function (bid) {
+          var b = BASIC_BY_ID[bid], n = run.basics[bid] || 0;
+          return '<button type="button" class="cw-rcol-basic" data-cw="gear" style="--rc:' + (b.color || '#9fe0ff') + '" title="' + esc(b.name + ' ×' + n + ' · ' + b.desc + ' — 장비·합성 창 열기') + '"><i>' + ico(b.ico) + '</i><u>×' + n + '</u></button>';
+        }).join('') + '</div>' : '';
+    return '<aside class="cw-reliccol" id="cwRelicCol" aria-label="보유 유물 창">' +
+      '<header class="cw-rcol-h">' + ico('shield') + '<b>보유 유물</b><em>' + total + '</em>' +
+        '<button type="button" class="cw-rcol-open" data-cw="gear" title="장비·합성 창 열기">' + ico('gem') + '<span>장비</span></button></header>' +
+      body + basicsHtml +
+    '</aside>';
+  }
   function shopCardHtml(s, i) {
     var c = s.cardId ? CARD(s.cardId) : null;
     if (!c) return '';
@@ -1510,11 +1643,14 @@
     var inUse = (run.units || []).filter(function (u) { return u.cardId === c.id; }).length;
     var sameStar1 = (run.units || []).filter(function (u) { return u.cardId === c.id && u.star === 1; }).length;
     var can = !s.sold && run.gold >= cost;
+    var pb = poolBadgeOf(run, c.id);
     var merge = sameStar1 === 2 ? '<span class="cw-sh-merge hot">합체 임박 2/3</span>'
       : sameStar1 === 1 ? '<span class="cw-sh-merge">보유 1장 · 합체 1/3</span>'
       : (inUse ? '<span class="cw-sh-merge">보유 ' + inUse + '장</span>' : '');
-    return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + '" data-cw="buy" data-i="' + i + '" style="--ec:' + el.color + '">' +
-      '<span class="cw-sh-art">' + artHtml(c, 'cw-sh-img') + '</span>' +
+    return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + '" data-cw="buy" data-i="' + i + '" data-card="' + esc(c.id) + '" data-pool-rem="' + pb.rem + '" data-pool-bag="' + pb.bag + '" style="--ec:' + el.color + '">' +
+      '<span class="cw-sh-art">' + artHtml(c, 'cw-sh-img') +
+        '<span class="cw-sh-pool' + (pb.rem <= 0 ? ' out' : (pb.rem <= Math.max(1, Math.floor(pb.bag * 0.25)) ? ' low' : '')) + '" title="기물 풀 — 이 카드는 코스트별 ' + pb.bag + '장까지 존재합니다 (남은 ' + pb.rem + '장)">남은 ' + pb.rem + '/' + pb.bag + '</span>' +
+      '</span>' +
       '<span class="cw-sh-grade ' + esc(String(c.grade || '').replace(/\+/g, 'p')) + '">' + esc(gl(c.grade || '')) + '</span>' +
       '<span class="cw-sh-cost"><i>' + cost + '코</i><b>' + ico('coin') + '-' + cost + 'G</b></span>' +
       (rec ? '<span class="cw-sh-rec">추천</span>' : '') +
@@ -1658,7 +1794,7 @@
       T(function () {
         if (!run) return;
         var u = addUnit(run, id, 'bench', { free: true });
-        saveRun(); render();
+        saveRun(); roomSyncSoon(); render();
         var dst = cardFlyDest(u);
         flyCard(srcRects[i] || srcRects[0] || fallback, dst, CARD(id), 0, function () {
           landed += 1;
@@ -1677,9 +1813,12 @@
   function openShop() {
     var rates = tierRates(run), total = 0, k;
     for (k in rates) total += rates[k];
+    var oddsTitle = 'Lv.' + run.level + ' 상점 코스트 확률 — ' + [1, 2, 3, 4, 5].map(function (c) {
+      return c + '코 ' + Math.round((rates[c] || 0) / total * 100) + '%';
+    }).join(' · ');
     var odds = [1, 2, 3, 4, 5].map(function (c) {
       var p = Math.round((rates[c] || 0) / total * 100);
-      return '<span class="cw-odd c' + c + '"><i>' + c + '코</i>' + p + '%</span>';
+      return '<span class="cw-odd c' + c + '" title="' + esc(oddsTitle) + '"><i>' + c + '코</i>' + p + '%</span>';
     }).join('');
     var rerollCost = Math.max(1, REROLL_COST - (run.mods.rerollCut || 0));
     openOverlay(
@@ -1688,13 +1827,15 @@
           '<em>이자 +' + interestOf(run) + '</em><em>Lv.' + run.level + ' · 출전 ' + deployedCount(run) + '/' + deployLimit(run) + '</em></span>' +
         '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
       '<div class="cw-ov-body cw-shop-body">' +
-        '<div class="cw-shop-top"><span class="cw-odds">' + odds + '</span>' +
+        '<div class="cw-shop-top"><span class="cw-odds" title="' + esc(oddsTitle) + '">' + odds + '</span>' +
           '<span class="cw-shop-btns">' +
             '<button type="button" class="cw-btn re" data-cw="reroll"' + (run.gold < rerollCost ? ' disabled' : '') + '>' + ico('refresh') + ' 리롤 <small>-' + rerollCost + 'G</small></button>' +
             '<button type="button" class="cw-btn lk' + (run.shopLocked ? ' on' : '') + '" data-cw="lock">' + ico(run.shopLocked ? 'lock' : 'unlock') + ' ' + (run.shopLocked ? '잠김' : '잠금') + '</button>' +
           '</span></div>' +
         '<div class="cw-shop-grid">' + run.shop.map(shopCardHtml).join('') + '</div>' +
-        '<p class="cw-ov-note">' + ico('bulb') + ' 카드를 누르면 바로 구매합니다 — 같은 카드 <b>3장</b>이 모이면 자동으로 ★2 승급! 골드가 모자라면 <b>잠금</b>으로 상점을 유지하세요.</p>' +
+        '<p class="cw-sh-poolnote">' + ico('box') + ' <b>기물 풀</b> — 카드마다 정해진 매수만 존재합니다 <span>(1코 ' + BAG_SIZE[1] + ' · 2코 ' + BAG_SIZE[2] + ' · 3코 ' + BAG_SIZE[3] + ' · 4코 ' + BAG_SIZE[4] + ' · 5코 ' + BAG_SIZE[5] + '장)</span>' +
+          (mode === 'room' ? ' · <b class="share">친구 방 공유</b>' : '') + '</p>' +
+        '<p class="cw-ov-note cw-shop-note">' + ico('bulb') + '<span>카드를 누르면 바로 구매합니다 — 보유(1성 1 · 2성 3 · 3성 9장)와 진열분만큼 풀에서 차감되고, 판매하면 풀로 돌아옵니다. 같은 카드 <b>3장</b>이 모이면 자동으로 ★2 승급! 골드가 모자라면 <b>잠금</b>으로 상점을 유지하세요.</span></p>' +
       '</div>', 'shop');
     /* 튜토리얼 1단계 — 지금 눌러야 할 카드를 깜빡이게 */
     if (run.tutorial && run.tutStep === 1) {
@@ -1814,6 +1955,7 @@
       '<div class="cw-main">' +
         synColumnHtml() +
         '<div class="cw-center">' + arenaHtml() + '</div>' +
+        relicColHtml() +
       '</div>' +
       '<div class="cw-dock">' + actionBarHtml() + '</div>' +
       '<div class="cw-overlay" id="cwOverlay" hidden></div>' +
@@ -1934,6 +2076,7 @@
       if (act === 'roomJoinCode') { var inp = document.getElementById('cwRoomCodeInput'); joinRoomByCode(inp ? inp.value : ''); return; }
       if (act.indexOf('roomJoin:') === 0) { joinRoomByCode(act.slice(9)); return; }
       if (act === 'roomReady') { toggleRoomReady(); return; }
+      if (act === 'roomCopy') { copyRoomCode(); return; }
       if (act === 'roomStart') { hostStartRoom(); return; }
       if (act === 'roomLeave') { leaveRoom(true); screen = 'room'; mode = 'solo'; run = null; render(); return; }
       if (act === 'roomPublicToggle') { roomCreatePublic = !!(btn && btn.checked); return; }
@@ -1977,7 +2120,7 @@
     ui('on');
     cwSfx('buy');
     if (run.tutorial && run.tutStep === 1 && countOf(run, s.cardId, 2) >= 1) { /* 합체 완료 */ }
-    saveRun(); render();
+    saveRun(); roomSyncSoon(); render();
     coinFx(-cost, null);
     /* 🎴 대기석(또는 합체 결과)으로 카드가 날아가 꽂히는 연출 */
     flyCardTo(cardFlyDest(boughtU), srcRect, c);
@@ -2238,7 +2381,7 @@
       addLog(run, '판매 — ' + cardName(u.cardId) + ' · +' + refund + '골드');
       toast(cardName(u.cardId) + ' 판매 · +' + refund + '골드', 'gold');
       ui('coin');
-      saveRun(); render();
+      saveRun(); roomSyncSoon(); render();
       return;
     }
     if (pendingEquipRelic) {
@@ -2320,7 +2463,7 @@
     ui('close');
     cwSfx('sell');
     closeOverlay();
-    saveRun(); render();
+    saveRun(); roomSyncSoon(); render();
     coinFx(refund, null);
   }
   function equipRelicTo(rid, uid) {
@@ -2432,6 +2575,13 @@
       var pct = Math.round((rates[c] || 0) / total * 100);
       return '<li><b>' + c + '코스트</b><span class="cw-how-bar"><i style="width:' + pct + '%"></i></span><em>' + pct + '%</em></li>';
     }).join('');
+    var oddTable = '<div class="cw-how-oddtable" aria-label="레벨별 상점 코스트 확률표">' +
+      '<div class="cw-horow cw-hohead"><b>Lv</b><i class="c1">1코</i><i class="c2">2코</i><i class="c3">3코</i><i class="c4">4코</i><i class="c5">5코</i></div>' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (lv) {
+        var r = SHOP_ODDS[lv] || SHOP_ODDS[1];
+        return '<div class="cw-horow' + (hr.level === lv ? ' cur' : '') + '"><b>Lv.' + lv + '</b>' +
+          [1, 2, 3, 4, 5].map(function (c) { return '<i class="c' + c + (r[c] ? '' : ' zero') + '">' + (r[c] || 0) + '%</i>'; }).join('') + '</div>';
+      }).join('') + '</div>';
     openOverlay(
       '<div class="cw-ov-head"><h3>' + ico('bulb') + ' 성운 화폐전쟁 하는 법</h3>' +
         '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
@@ -2444,6 +2594,7 @@
             '<li>' + ico('coin') + ' 이자 — <b>10골드당 +1</b>, 최대 <b>+5</b> (50골드를 남기면 매 라운드 +5)</li>' +
             '<li>' + ico('fire') + ' 연승 / ' + ico('snow') + ' 연패 — 2연속 +1 · 4연속 +2 · 5연속 이상 +3</li>' +
             '<li>' + ico('growth') + ' 경험치 구매(4골드) → <b>최대 출전 인원 = 레벨 + 2명</b> (Lv.1 3명 → Lv.10 12명)</li>' +
+            '<li>' + ico('box') + ' <b>기물 풀</b> — 카드 1종은 코스트별 정해진 매수만 존재(<b>1코 ' + BAG_SIZE[1] + ' · 2코 ' + BAG_SIZE[2] + ' · 3코 ' + BAG_SIZE[3] + ' · 4코 ' + BAG_SIZE[4] + ' · 5코 ' + BAG_SIZE[5] + '장</b>). 보유(1성 1 · 2성 3 · 3성 9장)와 상점 진열분만큼 풀에서 빠지므로, 같은 카드를 많이 살수록 덜 나오고 0장이면 멈춥니다. 원하는 5코를 노릴 땐 <b>다른 5코를 사 모으면</b> 그 카드의 남은 비율이 올라가요! (친구 방은 <b>참가자 전원 공유</b>)</li>' +
             '<li>' + ico('coin') + ' 판매 — 상점의 <b>판매</b> 버튼을 켜고 유닛을 누르면 즉시 골드 회수</li>' +
           '</ul></section>' +
         '<section class="cw-how-sec"><h4>' + ico('users') + ' 3. 배치 · 3장 합체</h4>' +
@@ -2457,7 +2608,8 @@
           '<p><b>2-1 · 3-1</b>의 <b>증강체</b>는 실버 · 골드 · 프리즘 3장 중 하나를 고르는 카드로, 이자 상한 · 리롤 비용 · 유대 효과 같은 판의 규칙을 바꿉니다.</p></section>' +
         '<section class="cw-how-sec"><h4>' + ico('chart') + ' 6. 레벨별 코스트 등장 확률</h4>' +
           '<ul class="cw-how-odds">' + oddRows + '</ul>' +
-          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. 지금 Lv.' + hr.level + ' 기준 확률입니다.</p></section>' +
+          oddTable +
+          '<p class="cw-how-note">레벨이 오르면 비싼 카드가 더 자주 나옵니다. 지금 Lv.' + hr.level + ' 기준 확률입니다 — Lv.1~3은 1·2코 위주(5코 0%), Lv.5~6부터 4코 등장, Lv.7~10에서 5코가 본격적으로 나오며 Lv.10도 5코 17%로 억제했어요. 같은 코스트 안에서는 위 <b>기물 풀</b>의 남은 매수에 비례해 카드가 뽑힙니다.</p></section>' +
         '<div class="cw-how-acts">' +
           ((!run && !cwState().seenTut) || (!run && cwState().seenTut) ? '<button type="button" class="cw-btn on" data-cw="lobbyTutFromHowto">' + ico('graduation') + ' 튜토리얼 다시하기</button>' : (!run || cwState().seenTut ? '' : '<button type="button" class="cw-btn on" data-cw="tut">' + ico('graduation') + ' 튜토리얼로 직접 배우기</button>')) +
           '<button type="button" class="cw-btn" data-cw="ovclose">닫기</button>' +
@@ -3821,7 +3973,7 @@
           '<h2 class="cwh-q">성운 화폐전쟁을 시작하시겠습니까?</h2>' +
           '<p class="cwh-sub">파티 HP 100으로 3차원을 돌파하는 오토배틀. <b>최종 승리(3-7 보스 격파)</b> 시 남은 HP에 따라 <b>티어 EXP +1 ~ +3</b> 을 얻고, EXP가 차면 티어가 오릅니다.</p>' +
           '<div class="cwh-acts">' + startActs +
-            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구와 같이하기</b><em>방 만들기 · 5km 주변 방 · 코드 입장</em></span></button>' +
+            '<button type="button" class="cwh-btn friend" data-cw="roomOpen">' + ico('users') + '<span><b>친구 방</b><em>방 만들기 · 5km 주변 방 · 코드 입장 · 공유 기물 풀</em></span></button>' +
           '</div>' +
           '<div class="cwh-mini">' +
             '<button type="button" class="cw-btn" data-cw="lobbyTut">' + ico('graduation') + ' 튜토리얼 다시하기</button>' +
@@ -3954,7 +4106,7 @@
   function roomPlayerRec(me, isHost, ready) {
     return {
       uid: me.id, nick: me.nick, host: !!isHost, ready: !!ready, joinedAt: Date.now(),
-      hp: HP_MAX, dim: 1, idx: 1, stage: '1-1', streak: 0, nodesCleared: 0,
+      hp: HP_MAX, dim: 1, idx: 1, stage: '1-1', level: 1, streak: 0, nodesCleared: 0, holds: {},
       alive: true, finished: false, left: false, grade: '', tierGain: 0, updatedAt: Date.now()
     };
   }
@@ -4049,6 +4201,31 @@
     ui(p.ready ? 'on' : 'tab');
     render();
   }
+  /** v199 — 방 코드 복사 (클립보드 API 실패 시 텍스트 선택 폴백) */
+  function copyRoomCode() {
+    var code = roomCode || '';
+    if (!code) return;
+    var done = function () { ui('on'); toast('방 코드를 복사했어요 — ' + code + ' · 친구에게 보내 주세요', 'gold'); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = code; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, code.length);
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) { done(); return; }
+      } catch (e) {}
+      toast('방 코드: ' + code + ' — 길게 눌러 복사해 주세요', 'gold');
+    };
+    try {
+      if (global.navigator && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
   function hostStartRoom() {
     var me = meInfo();
     if (!me || !roomCode || !room) return;
@@ -4096,7 +4273,8 @@
       uid: me.id, nick: me.nick,
       hp: Math.max(0, Math.round(run.hp)),
       dim: run.dim, idx: run.idx, stage: stageLabel(run.dim, run.idx),
-      streak: run.streak || 0, nodesCleared: run.nodesCleared || 0,
+      level: run.level || 1, streak: run.streak || 0, nodesCleared: run.nodesCleared || 0,
+      holds: ownHoldMap(run),
       alive: run.hp > 0 && !settled, finished: !!settled, left: false,
       grade: settled ? settled.grade : '', tierGain: settled ? settled.gain : 0, tierExpGain: settled ? (settled.expGain || 0) : 0,
       updatedAt: Date.now()
@@ -4111,7 +4289,8 @@
     var payload = {
       uid: me.id, nick: me.nick, hp: Math.max(0, Math.round(res.hp)),
       dim: run.dim, idx: run.idx, stage: res.full ? '3-7' : stageLabel(run.dim, run.idx),
-      streak: run.streak || 0, nodesCleared: res.cleared,
+      level: run.level || 1, streak: run.streak || 0, nodesCleared: res.cleared,
+      holds: {},
       alive: false, finished: true, left: false,
       grade: res.grade, tierGain: res.gain, tierExpGain: res.expGain || 0, tierIndex: tierState().index,
       finishedAt: Date.now(), updatedAt: Date.now()
@@ -4163,7 +4342,7 @@
         if (r.host === me.id || !others.length) G.del('/cwRooms/' + enc(code)).catch(function () {});
         else G.del('/cwRooms/' + enc(code) + '/players/' + enc(me.id)).catch(function () {});
       } else {
-        G.patch('/cwRooms/' + enc(code) + '/players/' + enc(me.id), { left: true, finished: true, alive: false, updatedAt: Date.now() }).catch(function () {});
+        G.patch('/cwRooms/' + enc(code) + '/players/' + enc(me.id), { left: true, finished: true, alive: false, holds: {}, updatedAt: Date.now() }).catch(function () {});
         if (!others.length) G.del('/cwRooms/' + enc(code)).catch(function () {});
         else if (r.host === me.id) G.patch('/cwRooms/' + enc(code), { host: others[0] }).catch(function () {});
       }
@@ -4186,6 +4365,7 @@
         '<span class="hpbar"><i style="width:' + clamp(hp, 0, 100) + '%"></i></span>' +
         '<i class="hpn">HP ' + hp + '</i>' +
         '<i class="rd">' + esc(p.stage || stageLabel(p.dim, p.idx)) + '</i>' +
+        '<i class="lv">Lv.' + (p.level || 1) + '</i>' +
         '<i class="sk">연승 ' + (p.streak || 0) + '</i>' +
         '<em class="stt ' + (st === '생존' ? 'on' : 'off') + '">' + st + '</em>' +
       '</span>';
@@ -4249,7 +4429,7 @@
     }
     var geoNote = '<p class="cwr-geo">' + ico('pin') + ' ' + esc(roomGeo.state === 'ok' ? '현재 위치 확인됨 — 주변 방 찾기와 공개 방 만들기에 사용됩니다.' : (roomGeo.msg || '위치 권한을 허용하면 5km 안의 친구 방을 찾을 수 있어요.')) + '</p>';
     return '<header class="cwh-top">' +
-        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구와 같이하기</b><i>같은 판 · 실시간 HP 경쟁 · 최종 순위</i></div></div>' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방</b><i>같은 판 · 실시간 HP 경쟁 · 공유 기물 풀 · 최종 순위</i></div></div>' +
         '<button type="button" class="cw-btn" data-cw="roomBack">' + ico('home') + ' 전용 홈으로</button>' +
       '</header>' +
       '<div class="cwh-scroll">' +
@@ -4304,7 +4484,7 @@
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-card cwr-wait">' +
-          '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><span>같은 코드를 입력하거나, 5km 안이면 주변 방 목록에 뜹니다' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
+          '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><button type="button" class="cw-btn on sm cwr-copy" data-cw="roomCopy">' + ico('clipboard') + ' 방 코드 복사</button><span>같은 코드를 입력하거나, 5km 안이면 주변 방 목록에 뜹니다' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
           '<h3>' + ico('users') + ' 참가자 <em>' + list.length + ' / ' + ROOM_MAX + '</em></h3>' +
           '<ul class="cwr-players">' + rows + '</ul>' +
           '<div class="cwr-acts">' + acts + '</div>' +
@@ -4501,7 +4681,7 @@
             var hp = Math.max(0, Math.round(p.hp || 0));
             return '<li class="' + (p.uid === room.host ? 'host ' : '') + (me && p.uid === me.id ? 'me ' : '') + (p.ready ? 'ready' : '') + '">' +
               '<span class="av">' + esc(String(p.nick || p.uid).slice(0, 1)) + '</span><b>' + esc(p.nick || p.uid) + '</b>' +
-              '<em class="tag ' + (hp > 0 && !p.finished ? 'ok' : 'wait') + '">HP ' + hp + ' · ' + esc(p.stage || stageLabel(p.dim, p.idx)) + ' · 연승 ' + (p.streak || 0) + '</em></li>';
+              '<em class="tag ' + (hp > 0 && !p.finished ? 'ok' : 'wait') + '">HP ' + hp + ' · ' + esc(p.stage || stageLabel(p.dim, p.idx)) + ' · Lv.' + (p.level || 1) + ' · 연승 ' + (p.streak || 0) + '</em></li>';
           }).join('') + '</ul>' +
           '<div class="cw-settle-acts">' +
             '<button type="button" class="cw-btn danger" data-cw="roomQuit">' + ico('flag') + ' 방 나가기 (기권)</button>' +
@@ -4555,6 +4735,39 @@
       setGold: function (n) { if (!run) return 0; run.gold = Math.max(0, Math.floor(Number(n) || 0)); saveRun(); if (root) render(); return run.gold; },
       room: function () { return { code: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)) }; },
       enemies: function () { return run ? simulateBattle(run, nodeTypeAt(run.dim, run.idx), {}) : null; },
+      /* 🧩 v199 — 기물 풀 · 상점 확률 · 적 난이도 검증용 */
+      odds: function () { var o = {}; for (var lv = 1; lv <= LEVEL_MAX; lv++) o[lv] = JSON.parse(JSON.stringify(SHOP_ODDS[lv])); return o; },
+      bag: function () { return JSON.parse(JSON.stringify(BAG_SIZE)); },
+      poolInfo: function (cardId) {
+        var bag = bagSizeOf(cardId);
+        return {
+          cardId: cardId, cost: (CARD(cardId) ? costOf(CARD(cardId)) : 0), bag: bag,
+          own: run ? ownPoolHolds(run, cardId) : 0,
+          other: otherPoolHolds(cardId),
+          shop: run ? shopHolds(run, cardId) : 0,
+          rem: run ? remainingCopies(run, cardId) : 0
+        };
+      },
+      /** 해당 코스트 풀에서 카드별 당첨 가중치(남은 매수) — 합 = 1 */
+      rollDist: function (cost) {
+        if (!run) return [];
+        var pool = poolByCost(cost), out = [], tot = 0;
+        pool.forEach(function (c) { var w = remainingCopies(run, c.id); if (w > 0) { out.push({ id: c.id, name: c.name, w: w }); tot += w; } });
+        out.forEach(function (o) { o.p = tot ? o.w / tot : 0; });
+        out.sort(function (a, b) { return b.p - a.p; });
+        return out;
+      },
+      /** 풀에서 카드 1장 차단/해제(테스트용 1성 1장 추가·제거) */
+      addCopy: function (cardId, n) { if (!run || !CARD(cardId)) return null; var k = Math.max(1, Math.floor(Number(n) || 1)); var last = null; for (var i = 0; i < k; i++) last = addUnit(run, cardId, 'bench'); saveRun(); if (root) render(); return last ? last.uid : null; },
+      /** 가중치 뽑기 표본 — pickFromBag 을 n번 돌려 카드별 횟수 (확률 검증용) */
+      sampleCost: function (cost, n) {
+        if (!run) return {};
+        var out = {};
+        for (var i = 0; i < (n || 200); i++) { var c = pickFromBag(run, Number(cost) || 1, Math.random); if (c) out[c.id] = (out[c.id] || 0) + 1; }
+        return out;
+      },
+      tune: function (t) { if (t && typeof t === 'object') Object.keys(t).forEach(function (k) { if (ENEMY_TUNE[k] != null && isFinite(Number(t[k]))) ENEMY_TUNE[k] = Number(t[k]); }); return JSON.parse(JSON.stringify(ENEMY_TUNE)); },
+      enemyBase: function (dim, idx, kind) { return enemyBase(dim, idx, kind || nodeTypeAt(dim, idx)); },
       setTier: function (i) { var t = tierState(); t.index = clamp(Math.floor(Number(i) || 0), 0, TIERS.length - 1); t.exp = 0; BR().saveState({ immediate: true }); syncTierNode(); if (root) render(); return t.index; },
       view: function () { return { screen: screen, mode: mode, roomCode: roomCode, room: room ? JSON.parse(JSON.stringify(room)) : null, near: roomNear, geo: JSON.parse(JSON.stringify(roomGeo)), overlay: overlay ? overlay.className : '' }; },
       /* 최종 승리 정산 검증 — 실제 settle 경로 그대로 */
@@ -4592,17 +4805,24 @@
       },
       sim: function (n, opts) {
         opts = opts || {};
-        var res = { runs: 0, wins: 0, clears: 0, dimReach: {}, nodeReach: {}, credits: 0, gems: 0 };
+        var res = { runs: 0, wins: 0, clears: 0, dimReach: {}, nodeReach: {}, credits: 0, gems: 0, stages: {}, hpClears: [], hpLossRuns: 0 };
         for (var i = 0; i < (n || 100); i++) {
           var r = newRun({});
           var guard = 0;
+          var st = { stages: {}, losses: 0 };
           /* 단순 자동 플레이 — 상점에서 살 수 있는 만큼 사고, 강한 유닛을 배치 */
           while (r.dim <= 3 && guard++ < 60) {
-            autoPlayNode(r);
+            autoPlayNode(r, st);
             if (r.hp <= 0) break;
           }
           res.runs += 1;
-          if (r.dimsCleared >= 3) { res.clears += 1; res.wins += 1; }
+          if (r.dimsCleared >= 3) { res.clears += 1; res.wins += 1; res.hpClears.push(Math.max(0, Math.round(r.hp))); }
+          if (st.losses > 0) res.hpLossRuns += 1;
+          Object.keys(st.stages).forEach(function (k) {
+            var s0 = res.stages[k] || (res.stages[k] = { n: 0, win: 0, hpLoss: 0, lv: 0, units: 0, stars: 0 });
+            s0.n += st.stages[k].n; s0.win += st.stages[k].win; s0.hpLoss += st.stages[k].hpLoss;
+            s0.lv += st.stages[k].lv; s0.units += st.stages[k].units; s0.stars += st.stages[k].stars;
+          });
           res.dimReach[r.dim] = (res.dimReach[r.dim] || 0) + 1;
           res.nodeReach[r.nodesCleared] = (res.nodeReach[r.nodesCleared] || 0) + 1;
         }
@@ -4650,16 +4870,40 @@
     }
   };
 
-  /** 검증용 자동 플레이 — 실제 UI 없이 판을 진행합니다 */
-  function autoPlayNode(r) {
-    /* 상점: 살 수 있는 카드 모두 구매 */
-    var guard = 0;
-    while (guard++ < 12) {
+  /** 검증용 자동 플레이 — 실제 UI 없이 판을 진행합니다 (stages 로 단계별 승률 기록) */
+  function autoPlayNode(r, st) {
+    st = st || { stages: {}, losses: 0 };
+    var stageKey = (function () { var k = r.dim + '-' + r.idx; return k; })();
+    function rec(win) {
+      var s0 = st.stages[stageKey] || (st.stages[stageKey] = { n: 0, win: 0, hpLoss: 0, lv: 0, units: 0, stars: 0 });
+      s0.n += 1; if (win) s0.win += 1;
+      s0.lv += r.level || 1;
+      s0.units += r.units.length;
+      s0.stars += r.units.reduce(function (a, u) { return a + (u.star || 1); }, 0);
+      if (r.hp < (st.lastHp == null ? HP_MAX : st.lastHp)) s0.hpLoss += 1;
+      if (!win) st.losses += 1;
+      st.lastHp = r.hp;
+    }
+    /* 시작 캐릭터 2명 수령 (실제 플레이와 같은 출발선) */
+    if (r.grantUnits && r.grantUnits.length) {
+      r.grantUnits.forEach(function (id, i) { addUnit(r, id, 'bench', { free: true }); });
+      r.grantUnits = [];
+    }
+    var nodesDone = r.nodesCleared || 0;
+    var targetLv = clamp(2 + Math.floor(nodesDone * 0.44), 2, LEVEL_MAX);
+    /* 상점에서 살 수 있는 카드 구매 — 합체 임박 카드 → 높은 코스트 순 */
+    var buyLoop = 0;
+    while (buyLoop++ < 4) {
       var bought = false;
-      for (var i = 0; i < r.shop.length; i++) {
-        var s = r.shop[i];
-        if (s.sold || !s.cardId) continue;
-        var c = CARD(s.cardId), cost = costOf(c);
+      var order = r.shop.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) { return x.s && !x.s.sold && x.s.cardId; });
+      order.sort(function (a, b) {
+        var ca = CARD(a.s.cardId), cb = CARD(b.s.cardId);
+        var wa = (countOf(r, a.s.cardId, 1) === 2 ? 100 : countOf(r, a.s.cardId, 1) === 1 ? 30 : 0) + costOf(ca) * 12;
+        var wb = (countOf(r, b.s.cardId, 1) === 2 ? 100 : countOf(r, b.s.cardId, 1) === 1 ? 30 : 0) + costOf(cb) * 12;
+        return wb - wa;
+      });
+      for (var oi = 0; oi < order.length; oi++) {
+        var s = order[oi].s, c = CARD(s.cardId), cost = costOf(c);
         if (r.gold < cost) continue;
         var same = countOf(r, s.cardId, 1);
         if (zoneUsed(r, 'bench') >= BENCH_MAX && same < 2) continue;
@@ -4668,8 +4912,24 @@
       }
       if (!bought) break;
     }
-    /* 레벨업 */
-    while (r.gold >= XP_COST + 6 && r.level < LEVEL_MAX) { r.gold -= XP_COST; addXp(r, XP_GAIN); }
+    /* 레벨업 — 단계에 맞는 목표 레벨까지 */
+    var lvGuard = 0;
+    while (r.level < targetLv && r.gold >= XP_COST && lvGuard++ < 20) { r.gold -= XP_COST; addXp(r, XP_GAIN); }
+    /* 골드가 넉넉하면 리롤 1~2회 후 추가 구매 */
+    var rrGuard = 0;
+    while (r.gold >= 16 && rrGuard++ < 2) {
+      r.gold -= Math.max(1, REROLL_COST - (r.mods.rerollCut || 0));
+      r.rerolls = (r.rerolls || 0) + 1;
+      r.shop = rollShop(r, 5);
+      for (var i2 = 0; i2 < r.shop.length; i2++) {
+        var s2 = r.shop[i2]; if (!s2 || s2.sold || !s2.cardId) continue;
+        var c2 = CARD(s2.cardId), cost2 = costOf(c2);
+        if (r.gold < cost2) continue;
+        var same2 = countOf(r, s2.cardId, 1);
+        if (zoneUsed(r, 'bench') >= BENCH_MAX && same2 < 2) continue;
+        r.gold -= cost2; s2.sold = true; addUnit(r, s2.cardId);
+      }
+    }
     /* 배치: 가장 강한 유닛을 적정 위치에 */
     var units = r.units.slice().sort(function (a, b) {
       var sa = unitStats(a), sb = unitStats(b);
@@ -4723,6 +4983,7 @@
       if (roll < 0.42) r.gold += 6 + Math.floor(rng() * 5);
       else if (roll < 0.74) addXp(r, 4 + Math.floor(rng() * 4));
       else { var b2 = BASICS[Math.floor(rng() * BASICS.length)]; r.basics[b2.id] = (r.basics[b2.id] || 0) + 1; }
+      rec(true);
       finishNodeQuiet(r, 1);
       return;
     }
@@ -4731,6 +4992,7 @@
       var pool = allCards().filter(function (c) { return !c.hidden; });
       var c2 = pick(pool, rr);
       if (c2 && (zoneUsed(r, 'bench') < BENCH_MAX || countOf(r, c2.id, 1) >= 2)) addUnit(r, c2.id);
+      rec(true);
       finishNodeQuiet(r, 1);
       return;
     }
@@ -4738,6 +5000,7 @@
       var r3 = rngOf(r, 1200 + r.dim * 31);
       var v = pick(INVEST, r3);
       if (v) { applyAugment(r, v, 'gold'); if (r.investTaken.indexOf(v.id) < 0) r.investTaken.push(v.id); }
+      rec(true);
       finishNodeQuiet(r, 1);
       return;
     }
@@ -4747,7 +5010,8 @@
         r.streak = Math.min(9, r.streak + 1); r.lossStreak = 0;
         r.gold += nodeGold(r, 'creep', true) + interestOf(r) + streakBonus(r);
         var bq = pick(BASICS, rngOf(r, 1700 + r.idx)); r.basics[bq.id] = (r.basics[bq.id] || 0) + 1;
-      } else { r.lossStreak = (r.lossStreak || 0) + 1; r.streak = 0; r.gold += nodeGold(r, 'creep', false); }
+      } else { r.lossStreak = (r.lossStreak || 0) + 1; r.streak = 0; r.gold += nodeGold(r, 'creep', false); r.hp = Math.max(0, r.hp - Math.round((kind === 'creep' ? 4 : 8) + r.dim * 3 + (1 - cs.progress) * 14)); }
+      rec(cs.win);
       finishNodeQuiet(r, 1);
       return;
     }
@@ -4762,6 +5026,7 @@
       r.gold += nodeGold(r, kind, false);
       r.hp = Math.max(0, r.hp - Math.round(8 + r.dim * 3 + (1 - sim.progress) * 14));
     }
+    rec(sim.win);
     if (r.hp <= 0) { r.dim = 4; return; }
     finishNodeQuiet(r, 1);
   }
