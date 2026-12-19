@@ -2571,9 +2571,9 @@
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
-      /* 🎧 v210 — 워프 연출 시작 즉시 스페셜 배너 BGM 은 빠르게 페이드 아웃 & 정지 (연출음과 겹침 0) */
+      /* 🎵 v211 — 워프 연출 중에도 스페셜 탭 전용 곡은 멈추지 않고 계속 재생 (가볍게 duck 만) */
       summonSceneOn = true;
-      try { if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(0.18); } catch (e) {}
+      try { if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.duck(true); } catch (e) {}
       /* 🔊 웅장한 뽑기 BGM — 9초 빌드업 → 클라이맥스 → 터치 대기 루프 */
       if (window.Sound) window.Sound.summon.start({ sssPlus: sssPlus, theme: theme });
 
@@ -3454,9 +3454,14 @@
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
       box.classList.add('is-card');
-      /* 🎵 v211 — ★5 카드 공개 화면 전용 등장곡: Kiss n tell 을 인트로 0초가 아닌 훅('Dee-da-da-dee') 지점부터 페이드 인 */
-      if (window.Sound && window.Sound.specialBgm && window.Sound.specialBgm.kissNTell) {
-        try { window.Sound.specialBgm.kissNTell(); } catch (e) {}
+      /* 🎵 v211 — ★5 카드 공개 화면 전용 등장곡 (인트로 0초가 아닌 훅 지점부터 페이드 인)
+       *   · 스페셜 파트너 워프 → LEMONADE ('I'll make it LEMONADE, no way' 훅)
+       *   · 산타 카리나 스페셜 캐릭터 워프 → Kiss n tell ('Dee-da-da-dee' 훅) */
+      if (window.Sound && window.Sound.specialBgm) {
+        try {
+          if (partner) { if (window.Sound.specialBgm.lemonade) window.Sound.specialBgm.lemonade(); }
+          else if (window.Sound.specialBgm.kissNTell) window.Sound.specialBgm.kissNTell();
+        } catch (e) {}
       }
     }, reduce ? 440 : 2820));
     revealTimers.push(setTimeout(function () {
@@ -13918,7 +13923,7 @@
         { title: "🚪 타이틀 입장 안내 — '두 번 탭하여 게임 시작'", text: "타이틀 화면 버튼이 '두 번 탭하여 게임 시작'으로 바뀌었습니다. 첫 탭에 배경음이 켜지면서 버튼이 '한 번 더 탭하여 게임 시작'으로 바뀌고, 한 번 더 탭하면 홈으로 입장해요." },
         { title: "🏠 홈 배경음 — 더 잔잔하게 · 아주 서서히 페이드 인", text: "홈 화면 플레이리스트의 볼륨을 낮춰 잔잔한 배경음으로 다듬었습니다. 들어갈 때 약 3.7초 동안 처음 1초는 속삭이듯 작게 시작해 서서히 커지고, 곡의 시작 위치로 이동이 끝난 뒤에 볼륨 0에서 페이드 인이 시작되도록 순서를 정리했어요." },
         { title: "🎤 홈 플레이리스트 — 중국어 곡 구간만 정리", text: "가사 있는 노래 모음 플레이리스트에서 중국어로 부르는 곡 구간만 덜어내고, 나머지 가사 있는 곡들은 그대로 남겼습니다." },
-        { title: "⭐ ★5 공개 화면 전용 등장곡 — Kiss n tell", text: "스페셜 워프 배너에서는 LEMONADE 한 곡만 흐르고, ★5 카드가 공개되는 화면에서만 Kiss n tell이 인트로가 아닌 훅 구간부터 부드럽게 페이드 인돼요. 그 화면을 떠나면 바로 페이드 아웃되고, 배너로 돌아오면 LEMONADE가 다시 흐릅니다." }
+        { title: "⭐ 스페셜 워프 — 탭별 전용 등장곡 (Kiss n tell · LEMONADE)", text: "산타 카리나 스페셜 캐릭터 워프에서는 Kiss n tell, 스페셜 파트너 워프에서는 LEMONADE가 배너와 뽑기 연출 내내 흐릅니다. 탭을 바꾸면 부드럽게 크로스페이드되고, ★5 카드가 공개되는 화면에서는 Kiss n tell은 'Dee-da-da-dee' 훅 구간부터, 파트너는 LEMONADE의 'I'll make it LEMONADE, no way' 훅 구간부터 페이드 인돼요. 그 화면을 떠나면 바로 페이드 아웃되고, 배너로 돌아오면 다시 흐릅니다." }
       ]
     },
     {
@@ -19450,15 +19455,21 @@
       var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
       if (specOn) {
         window.Sound.mainBgm.stop(0.5);
-        if (summonSceneOn) { window.Sound.specialBgm.stop(0.15); return; }   /* 🎧 v210 — 워프 연출 중엔 배너 BGM 정지(겹침 0) */
-        /* 🎵 v211 — 결과 · ★5 시네마틱 화면에서는 배너 BGM 을 멈춤. → 스페셜 워프 '배너'로 완전히 돌아왔을 때만 LEMONADE 재개
-         *   · ★5 시네마틱은 자체적으로 LEMONADE 정지 → 카드 공개 Kiss n tell → 이탈 시 kissStop 을 관리하므로 건드리지 않음 */
+        /* 🎵 v211 — 탭별 1:1 전용 곡: 산타 카리나 스페셜 캐릭터(special) = Kiss n tell(1) · 스페셜 파트너(specialpartner) = LEMONADE(0) */
+        var specTrack = (curBanner === 'specialpartner') ? 0 : 1;
+        if (summonSceneOn) {
+          /* 뽑기 연출 중에도 계속 재생 유지 — 가볍게 duck 만 */
+          window.Sound.specialBgm.duck(true);
+          return;
+        }
+        /* 결과 · ★5 공개 시네마틱 화면에서는 배너 BGM 정지 → 스페셜 워프 '배너'로 완전히 돌아왔을 때만 그 탭의 곡 재개
+         *   · ★5 시네마틱은 자체적으로 정지 → 카드 공개 등장곡 → 이탈 시 kissStop 을 관리하므로 건드리지 않음 */
         if (pullOpen) {
           if (cinemaNow && cinemaNow.kind === 'five') return;
           window.Sound.specialBgm.stop(0.15); return;
         }
         window.Sound.specialBgm.duck(!!duck);      /* 🐛 v210 — duck 플래그 고착 방지: 매번 실제 상태로 동기화 */
-        window.Sound.specialBgm.start();
+        window.Sound.specialBgm.start(specTrack);
         return;
       }
       if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.5);

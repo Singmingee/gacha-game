@@ -2210,13 +2210,16 @@
   }
 
   /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 곡 ────────── */
-  /* ── 🎵 v211 스페셜 뽑기 BGM — 배너 = LEMONADE · ★5 공개 화면 = Kiss n tell ─────
-   *  · 0 = LEMONADE (special_bgm.mp3) · 1 = Kiss n tell (special_bgm_2.mp3)
-   *  · 스페셜 워프 '배너'에서는 LEMONADE 한 곡만: 진입 시 ~1.3초 페이드 인, 끝나면 처음부터 다시 부드럽게
-   *  · ★5 카드 공개 화면(openFiveCinema)에서만 Kiss n tell 을 인트로 0초가 아닌
-   *    KISS_N_TELL_START_SEC('Dee-da-da-dee' 훅) 지점부터 페이드 인
+  /* ── 🎵 v211 스페셜 뽑기 BGM — 탭별 1:1 전용 곡 ─────────────────────────────
+   *  · 0 = LEMONADE (special_bgm.mp3) → 스페셜 파트너/장비 워프 탭 (specialpartner)
+   *  · 1 = Kiss n tell (special_bgm_2.mp3) → 산타 카리나 스페셜 캐릭터 워프 탭 (special)
+   *  · 배너 진입 시 약 1.3초 페이드 인 · 탭을 바꾸면 페이드 아웃 → 전환 → 페이드 인 (겹침 0)
+   *  · 뽑기 연출(summonSceneOn) 중에도 stop 하지 않고 가볍게 duck 만 해 계속 들림
+   *  · 곡이 끝나면 같은 곡을 처음부터 부드럽게 다시 재생
+   *  · ★5 카드 공개 화면(openFiveCinema)에서는 Kiss n tell 을 인트로 0초가 아닌
+   *    KISS_N_TELL_START_SEC('Dee-da-da-dee' 훅) 지점부터 페이드 인 · 그 화면에 머무는 동안 훅 구간 반복
    *  · ★5 화면을 떠나면(감상 완료 · SKIP · 다음 카드) kissStop(): ~0.35초 페이드 아웃 후 pause
-   *  · 스페셜 워프 '배너'로 완전히 돌아오면 specialBgmStart() 가 LEMONADE 를 처음부터 부드럽게 재개
+   *  · 결과 화면에선 배너 BGM 정지 · 배너로 완전히 돌아오면 그 탭의 전용 곡을 부드럽게 재개
    *  · 이탈 시 약 0.75초 페이드 아웃 후 pause (숨긴 탭에서는 즉시 정지)
    *  · 볼륨은 기존 BGM 레벨의 약 0.58 배 — 다른 화면 BGM 은 그대로
    *  · 음소거 · BGM 볼륨 설정(mix)과 연동, play() rejection 안전 catch
@@ -2228,16 +2231,22 @@
    *   · 한 곳에서 미세 조정: 이 상수만 바꾸면 됩니다. */
   var KISS_N_TELL_START_SEC = 22.9;
   var KISS_N_TELL_FADE_IN = 1300;
+  /* 🍋 v211 — LEMONADE 시작 지점(초). 'I'll make it LEMONADE, no way, no way' 훅이 시작되는 곳.
+   *   · special_bgm.mp3: 0~7s 인트로 → 7~60s 빌드업/1절 → 60s 후렴 → 67.8s "I'll make it LEMONADE" → 69.8s "No way, no way"
+   *   · 한 곳에서 미세 조정: 이 상수만 바꾸면 됩니다. */
+  var LEMONADE_START_SEC = 67.25;
+  var LEMONADE_FADE_IN = 1200;
+  function specialRevealStartSec() { return specialTrack === 0 ? LEMONADE_START_SEC : KISS_N_TELL_START_SEC; }
   var specialAudio = null;
   var specialTrack = -1;
   var specialNeedPick = true;
   var specialSwitching = false;
+  var specialKissScreen = false;      /* ★5 공개 화면 모드(훅 반복) vs 배너 모드 */
   function specialBgmVol() {
     var v = mixGainOf('bgm') * mixGainOf('master') * SPECIAL_BGM_GAIN;
     if (BGM.special && BGM.special.duck) v *= 0.4;
     return Math.max(0, Math.min(1, v));
   }
-  function specialPickTrack() { return 0; }   /* v211 — 배너 전용은 LEMONADE 한 곡 (Kiss n tell 은 ★5 전용) */
   function specialAudioApplyTrack(i) {
     if (!specialAudio) return;
     specialTrack = i;
@@ -2270,6 +2279,7 @@
     setTimeout(go, 1000);      /* 메타데이터가 늦게 와도 volume 0 인 채로 시작 */
     return true;
   }
+  /** ★5/파트너 공개 화면에 머무는 동안 곡 끝자락 → 훅 지점으로 부드럽게 되감기 */
   function specialReplayKissHook() {
     var a = specialAudio; if (!a) return false;
     if (specialSwitching) return false;
@@ -2278,8 +2288,34 @@
     specialSwitching = true;
     audioFade(a, 0, 220, function () {
       specialSwitching = false;
-      specialPlayFrom(KISS_N_TELL_START_SEC, KISS_N_TELL_FADE_IN);
+      specialPlayFrom(specialRevealStartSec(), specialTrack === 0 ? LEMONADE_FADE_IN : KISS_N_TELL_FADE_IN);
     });
+    return true;
+  }
+  /** 탭 전환 크로스페이드: 현재 곡 페이드 아웃 → 종료 → 다음 곡 처음부터 페이드 인 (겹침 0) */
+  function specialCrossfadeNext(forceTrack, outMs, inMs) {
+    if (specialSwitching) return false;
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    var a = specialAudioEnsure(); if (!a) return false;
+    var next = (typeof forceTrack === 'number') ? forceTrack : ((specialTrack === 0) ? 1 : 0);
+    if (!a.src) {
+      specialAudioApplyTrack(next);
+      try { a.currentTime = 0; } catch (e) {}
+      specialAudioPlay(inMs == null ? 1200 : inMs);
+      return true;
+    }
+    specialSwitching = true;
+    var switchNow = function () {
+      try { a.pause(); } catch (e) {}
+      specialAudioApplyTrack(next);
+      try { a.currentTime = 0; } catch (e) {}
+      specialSwitching = false;
+      specialAudioPlay(inMs == null ? 1200 : inMs);
+    };
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) { switchNow(); return true; }
+    audioFade(a, 0, outMs == null ? 700 : outMs, switchNow);
     return true;
   }
   function specialAudioEnsure() {
@@ -2290,20 +2326,21 @@
       a.loop = false;
       a.setAttribute('data-special-bgm', '1');
       a.addEventListener('ended', function () {
-        /* 곡이 끝나면: LEMONADE → 처음부터 다시 / Kiss n tell → 훅 지점부터 다시 (화면에 머무는 동안) */
+        /* 곡이 끝나면: ★5/파트너 공개 화면이면 훅부터 다시 / 배너면 그 탭의 전용 곡을 처음부터 다시 */
         if (!BGM.special.want || muted || mixGainOf('bgm') <= 0) return;
         if (typeof document !== 'undefined' && document.hidden) return;
-        if (specialTrack === 1) specialPlayFrom(KISS_N_TELL_START_SEC, KISS_N_TELL_FADE_IN);
+        if (specialKissScreen) specialPlayFrom(specialRevealStartSec(), specialTrack === 0 ? LEMONADE_FADE_IN : KISS_N_TELL_FADE_IN);
         else specialPlayFrom(0, 900);
       });
       a.addEventListener('timeupdate', function () {
-        /* Kiss n tell 이 ★5 화면에 머무는 동안, 끝나기 약 1.8초 전에 훅 지점으로 부드럽게 되감기 */
+        /* ★5/파트너 공개 화면: 끝나기 약 1.8초 전에 그 곡의 훅 지점으로 부드럽게 되감기 */
         if (!BGM.special.want || specialSwitching) return;
         if (muted || mixGainOf('bgm') <= 0) return;
         if (typeof document !== 'undefined' && document.hidden) return;
-        if (specialTrack !== 1) return;
+        if (!specialKissScreen) return;
         var dur = Number(a.duration) || 0, t = Number(a.currentTime) || 0;
-        if (dur > KISS_N_TELL_START_SEC + 20 && (dur - t) <= 1.8) specialReplayKissHook();
+        var st0 = specialRevealStartSec();
+        if (dur > st0 + 20 && (dur - t) <= 1.8) specialReplayKissHook();
       });
       a.addEventListener('error', function () {});
       specialAudio = a;
@@ -2342,8 +2379,8 @@
     audioFade(a, specialBgmVol(), 450);
     return true;
   }
-  /** ⭐ v211 — ★5 공개 화면 전용: Kiss n tell 을 KISS_N_TELL_START_SEC 훅부터 페이드 인 */
-  function specialKissPlay() {
+  /** ⭐ v211 — ★5/파트너 공개 화면 전용: 지정 트랙을 훅 지점부터 페이드 인 (idx 0=LEMONADE · 1=Kiss n tell) */
+  function specialRevealPlay(idx, startSec, fadeInMs) {
     if (muted || mixGainOf('bgm') <= 0) return false;
     if (typeof document !== 'undefined' && document.hidden) return false;
     var a = specialAudioEnsure(); if (!a) return false;
@@ -2352,29 +2389,35 @@
     BGM.special.inst.level = specialBgmVol();
     specialSwitching = false;
     var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
-    if (specialTrack === 1 && !paused) {
-      /* 이미 Kiss n tell 재생 중 — 볼륨만 자연스럽게 복구 */
+    if (specialKissScreen && specialTrack === idx && !paused) {
+      /* 이미 같은 공개 화면 곡 재생 중 — 볼륨만 자연스럽게 복구 */
       audioFade(a, specialBgmVol(), 500);
       return true;
     }
-    var beginKiss = function () {
+    var beginReveal = function () {
       audioCancelFade(a);
       try { a.pause(); } catch (e) {}
-      specialTrack = 1;
-      specialAudioApplyTrack(1);
+      specialKissScreen = true;
+      specialTrack = idx;
+      specialAudioApplyTrack(idx);
       try { a.volume = 0; } catch (e) {}
-      specialPlayFrom(KISS_N_TELL_START_SEC, KISS_N_TELL_FADE_IN);
+      specialPlayFrom(startSec, fadeInMs == null ? KISS_N_TELL_FADE_IN : fadeInMs);
     };
-    if (paused) { beginKiss(); return true; }
-    /* LEMONADE 재생 중 → 짧게 페이드 아웃 후 Kiss n tell 훅으로 전환 */
-    audioFade(a, 0, 420, beginKiss);
+    if (paused) { beginReveal(); return true; }
+    /* 배너 곡 재생 중 → 짧게 페이드 아웃 후 훅 지점부터 전환 (겹침 0) */
+    audioFade(a, 0, 420, beginReveal);
     return true;
   }
+  /** 산타 카리나 스페셜 캐릭터 ★5 공개 화면: Kiss n tell (22.9s 훅부터) */
+  function specialKissPlay() { return specialRevealPlay(1, KISS_N_TELL_START_SEC, KISS_N_TELL_FADE_IN); }
+  /** 스페셜 파트너 ★5 공개 화면: LEMONADE ('I'll make it LEMONADE, no way' 훅부터) */
+  function specialLemonadePlay() { return specialRevealPlay(0, LEMONADE_START_SEC, LEMONADE_FADE_IN); }
   /** ★5 공개 화면을 떠날 때: Kiss n tell 짧게 페이드 아웃(기본 0.35초) 후 pause */
   function specialKissStop(fade) {
     var a = specialAudio;
     specialSwitching = false;
-    specialNeedPick = true;      /* 다음 배너 복귀 때 LEMONADE 처음부터 */
+    specialNeedPick = true;
+    specialKissScreen = false;
     if (!a) return;
     var f = (fade == null) ? 350 : Math.max(0, Number(fade) * 1000);
     audioCancelFade(a);
@@ -2383,36 +2426,38 @@
       try { a.pause(); } catch (e) {}
     });
   }
-  function specialBgmStart() {
+  /** 배너 진입/복귀: prefer(0=LEMONADE · 1=Kiss n tell) 곡으로 부드럽게 재생/전환 */
+  function specialBgmStart(prefer) {
     var b = BGM.special;
     b.want = true;
+    if (prefer === 0 || prefer === 1) b.trackPref = prefer;
     if (muted || mixGainOf('bgm') <= 0) return null;
     if (typeof document !== 'undefined' && document.hidden) return null;
     var a = specialAudioEnsure();
     if (!a) return null;
-    /* v211 — 스페셜 배너 진입/복귀 시에는 항상 LEMONADE 한 곡 (Kiss n tell 은 ★5 공개 화면 전용) */
-    if (specialNeedPick || specialTrack !== 0 || !a.src) {
-      specialNeedPick = false;
-      specialSwitching = false;
-      specialAudioApplyTrack(0);
-      try { a.currentTime = 0; } catch (e) {}
-      try { a.volume = 0; } catch (e) {}
-      if (!b.inst) b.inst = { audio: a, level: specialBgmVol(), ended: false };
-      b.inst.level = specialBgmVol();
-      audioCancelFade(a);
-      specialAudioPlay(1300);           /* 진입 페이드 인 (~1.3초) */
-      return b.inst;
-    }
+    specialKissScreen = false;
+    var wantTrack = (b.trackPref === 0 || b.trackPref === 1) ? b.trackPref : 0;
     if (!b.inst) b.inst = { audio: a, level: specialBgmVol(), ended: false };
     b.inst.level = specialBgmVol();
-    specialSwitching = false;
     var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
-    if (paused) {
-      audioCancelFade(a);
-      specialAudioPlay(1300);
-    } else {
-      audioFade(a, specialBgmVol(), 500);
+    if (!a.src || specialTrack !== wantTrack) {
+      if (!a.src || paused) {
+        specialSwitching = false;
+        specialNeedPick = false;
+        specialAudioApplyTrack(wantTrack);
+        try { a.currentTime = 0; } catch (e) {}
+        try { a.volume = 0; } catch (e) {}
+        audioCancelFade(a);
+        specialAudioPlay(1300);           /* 진입 페이드 인 (~1.3초) */
+      } else {
+        specialCrossfadeNext(wantTrack, 700, 1200);   /* 탭 전환 크로스페이드 */
+      }
+      return b.inst;
     }
+    /* 같은 곡이 이미 재생 중이면 볼륨만 복구 (duck 해제 등) */
+    specialSwitching = false;
+    if (paused) { audioCancelFade(a); specialAudioPlay(1300); }
+    else audioFade(a, specialBgmVol(), 500);
     return b.inst;
   }
   function specialBgmStop(fade) {
@@ -2422,6 +2467,7 @@
     if (b.inst) b.inst.ended = true;
     b.inst = null;
     specialSwitching = false;
+    specialKissScreen = false;
     var a = specialAudio;
     if (a) {
       if (typeof document !== 'undefined' && document.hidden) {
@@ -2435,13 +2481,13 @@
         });
       }
     }
-    specialNeedPick = true;   // 다음 진입 때 LEMONADE 처음부터
+    specialNeedPick = true;
   }
-  /** 숨긴 탭에서 돌아왔을 때 스페셜 화면이면 이어서 재생 (배너 기준) */
+  /** 숨긴 탭에서 돌아왔을 때 스페셜 화면이면 이어서 재생 */
   function specialResumeIfWanted() {
     if (!BGM.special.want || muted || mixGainOf('bgm') <= 0) return;
     if (typeof document !== 'undefined' && document.hidden) return;
-    if (specialTrack === 1) { specialBgmStart(); return; }
+    if (specialKissScreen) { specialKissPlay(); return; }
     specialAudioTryPlay();
   }
   function specialBgmState() {
@@ -2449,7 +2495,10 @@
       src: specialAudio ? String(specialAudio.src || '') : '',
       track: specialTrack,
       kiss: specialTrack === 1,
+      kissScreen: !!specialKissScreen,
       kissStart: KISS_N_TELL_START_SEC,
+      lemonadeStart: LEMONADE_START_SEC,
+      trackPref: (BGM.special && (BGM.special.trackPref === 0 || BGM.special.trackPref === 1)) ? BGM.special.trackPref : null,
       paused: specialAudio ? !!specialAudio.paused : null,
       time: specialAudio ? Number(specialAudio.currentTime || 0) : 0,
       volume: specialAudio ? Number(specialAudio.volume || 0) : 0,
@@ -3772,18 +3821,20 @@
     },
     /* 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner */
     specialBgm: {
-      start: function () { return specialBgmStart(); },
+      start: function (prefer) { return specialBgmStart(prefer); },
       duck: function (on) { var b = BGM.special; b.duck = !!on; if (specialAudio) audioFade(specialAudio, specialBgmVol(), on ? 500 : 800); specialAudioSync(); if (b.inst) b.inst.level = specialBgmVol(); },
       stop: function (fade) { specialBgmStop(fade); },
       isOn: function () { return !!BGM.special.inst; },
       level: function () { return BGM.special.inst ? BGM.special.inst.level : 0; },
-      /* 🎵 v211 — 배너 = LEMONADE 한 곡 · ★5 공개 화면 = Kiss n tell(훅 지점부터) · 떠나면 kissStop */
-      next: function () { return specialPlayFrom(0, 900); },
-      switchTo: function (i) { return (Number(i) === 1) ? specialKissPlay() : specialPlayFrom(0, 900); },
-      kissNTell: function () { return specialKissPlay(); },
-      kissStop: function (fade) { return specialKissStop(fade); },
+      /* 🎵 v211 — 탭별 1:1 전용 곡(0=LEMONADE · 1=Kiss n tell) · 탭 전환 크로스페이드 · ★5 공개 화면은 훅 지점부터 */
+      next: function () { return specialCrossfadeNext(); },
+      switchTo: function (i) { return specialCrossfadeNext(Number(i) === 1 ? 1 : 0, 600, 1100); },
       replay: function () { return specialPlayFrom(0, 900); },
+      kissNTell: function () { return specialKissPlay(); },
+      lemonade: function () { return specialLemonadePlay(); },
+      kissStop: function (fade) { return specialKissStop(fade); },
       kissStart: KISS_N_TELL_START_SEC,
+      lemonadeStart: LEMONADE_START_SEC,
       gainScale: SPECIAL_BGM_GAIN,
       state: specialBgmState
     },
