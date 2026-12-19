@@ -248,7 +248,7 @@
     var claimN = claimableZones().length;
     root.innerHTML = '<div class="exp-wrap">' +
       '<div class="exp-head">' +
-        '<div class="exp-head-tx"><b>' + ico('rocket') + ' 원정 파견</b><i>카드를 보내 <b>2 · 4 · 8 · 12시간</b> 뒤 보상을 받아요 — 길수록 효율이 조금 더 오릅니다.</i></div>' +
+        '<div class="exp-head-tx"><i>' + ico('rocket') + ' 카드를 보내 <b>2 · 4 · 8 · 12시간</b> 뒤 보상을 받아요 — 길수록 효율이 조금 더 오릅니다.</i></div>' +
         '<div class="exp-head-acts">' +
           '<span class="exp-eco">' + ico('bulb') + ' 권장 역할/속성 카드 <b>+25%</b> (최대 <b>+50%</b>)</span>' +
           '<button class="solid-btn sm" type="button" id="expClaimAll"' + (claimN ? '' : ' disabled') + '>' + ico('gift') + ' 모두 수령' + (claimN ? ' (' + claimN + ')' : '') + '</button>' +

@@ -3421,6 +3421,20 @@
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
       box.classList.add('is-const');
     }, reduce ? 120 : 1080));
+    /* ⭐ v210 — 별 5개가 하나씩 점등되는 순간마다 상승 차임 (CSS fcStarOn 지연 0.24s 와 동일 타이밍) */
+    (function () {
+      var starDelay = reduce ? [150, 320, 490, 660, 830] : [1080, 1320, 1560, 1800, 2040];
+      for (var si = 0; si < 5; si++) {
+        (function (idx) {
+          revealTimers.push(setTimeout(function () {
+            if (!cinemaNow || cinemaNow.kind !== 'five') return;
+            if (window.Sound && window.Sound.reveal && window.Sound.reveal.fiveStar) {
+              try { window.Sound.reveal.fiveStar(idx, { partner: partner }); } catch (e) {}
+            }
+          }, starDelay[si]));
+        })(si);
+      }
+    })();
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
       box.classList.add('is-burst');
@@ -3428,6 +3442,10 @@
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
       box.classList.add('is-card');
+      /* 🎵 v210 — ★5 카드가 공개되는 순간, 스페셜 BGM 이 Kiss n tell 이 아니면 부드럽게 전환·페이드 인 */
+      if (window.Sound && window.Sound.specialBgm && window.Sound.specialBgm.kissNTell) {
+        try { window.Sound.specialBgm.kissNTell(); } catch (e) {}
+      }
     }, reduce ? 440 : 2820));
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
@@ -13794,6 +13812,20 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🧹 UI 대정돈 · ⏳ 성운의 시련 시인성 개선 · 🎵 메인화면 배경음 교체 (v210)",
+      items: [
+        { title: "🧹 파티 편성 성흔 칩 정리", text: "4인 파티 편성 화면에서 성흔 유대 칩에 붙어 있던 내부 영문 키(1단계void 등)를 지우고, '공허 유대 · 1단계', '균열 추적 · 궁합'처럼 한글 이름과 단계만 깔끔하게 보이도록 고쳤습니다. 칩도 성흔 색에 맞춘 둥근 배지로 다듬었어요." },
+        { title: "🆕 NEW 배지 업그레이드 · 홈 '성운 탐험대' 눌러서 열기", text: "홈 성운 탐험대 카드와 칩의 NEW 배지가 핑크 → 골드 → 시안 그라데이션에 반짝이는 셔머와 통통 튀는 펄스로 바뀌었습니다. 카드의 '성운 탐험대' 제목을 눌러도 바로 열리고, 홈 화면에 추가(PWA)로 열었을 때 상단 '홈' 버튼만 세로로 길어지던 문제도 고쳤어요." },
+        { title: "⏳ 성운의 시련 — 편성 화면 시인성 전면 개선", text: "중복 제목을 없애고 1파티 · 2파티 슬롯에 카드 실제 썸네일과 등급 · 역할 · 속성 컬러 칩, 선명한 이름, 교체 버튼을 배치했습니다. 전반전(빙결)은 아이스 블루, 후반전(용암)은 엠버 코랄로 보스 카드를 구분하고 약점 속성 · 기믹 안내 글씨를 키웠습니다. 난이도 I~IV는 가로 4칸을 꽉 채우고 선택한 난이도가 골드로 빛나며, 추천 자동 편성 아래 떠 있던 빈 경고 아이콘도 정리했어요." },
+        { title: "🏆 성운의 시련 — 순위표 새 단장", text: "1 · 2 · 3위는 금 · 은 · 동 메달 카드로 눈에 띄게 강조하고, 각 줄에 순위 배지 · 닉네임 · 랭크 컬러 배지 · 큰 점수 · 난이도 배지 · 1 · 2파티 미니 카드 썸네일을 표시합니다. 내 최고 기록 배너를 상단에 고정했고, 기록이 없을 때는 [도전하러 가기] 버튼으로 바로 시작할 수 있어요." },
+        { title: "🎁 성운의 시련 — 보상 탭 새 단장", text: "상단에 내 최고 점수에서 다음 보상 구간까지의 진행 바를 크게 보여 주고, 각 점수 구간을 목표 점수 · 랭크 배지 · 보상 아이콘 칩(성운 크레딧 · 은하옥 · 유물 파편 · 경험치 물약) · 상태 배지(수령 완료 / 달성! / 미달성)가 한눈에 들어오는 카드로 정리했습니다." },
+        { title: "🧭 원정 파견 · 성운 탐사 · 별빛 각인 정돈", text: "원정 파견과 성운 탐사 화면 위에 두 번 나오던 중복 제목을 정리하고, 안내 문구의 글씨를 더 밝고 읽기 쉽게 바꿨습니다." },
+        { title: "🎵 메인화면 배경음 교체 · 스페셜 워프 배경음 페이드 전환", text: "타이틀 · 홈 화면의 배경음이 새 전용 곡으로 바뀌었습니다. 처음 들어갈 때와 화면으로 돌아올 때 부드럽게 페이드 인되고 다른 화면에선 자연스럽게 멈춰요. 스페셜 워프 배경음은 소리가 갑자기 크게 켜지지 않도록 페이드 인 · 아웃을 넣고, 두 곡이 곡 끝에서 자연스럽게 이어지도록 바꿨으며 볼륨도 살짝 줄였습니다." },
+        { title: "⭐ 스페셜 ★5 별 등장 효과음 복구 · 카드 공개 순간 전용 곡 전환", text: "스페셜 ★5 연출에서 별 다섯 개가 하나씩 나타날 때마다 선명한 상승 차임이 빠지지 않고 울리도록 고쳤습니다. 카드가 공개되는 순간에는 스페셜 워프 전용 곡으로 부드럽게 전환돼요." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "💎 유물 던전 · 🚀 원정 파견 · 🌌 성운 탐사 · ✦ 별빛 각인 (v209)",
       items: [
         { title: "💎 유물 파밍 던전 — 부옵션 깎기 + 전 캐릭터 맞춤 자동 적용", text: "관·수·의·각 4부위와 유물 세트 8종(성진의 검의 · 질풍의 추적자 · 빙결의 성벽 · 개화의 성소 · 잔향의 성가 · 균열의 파쇄자 · 작열의 화광 · 성광의 수호)이 추가됐습니다. 세트별 난이도 I~IV 구역에서 번개 에너지로 입장해 유물을 얻고, 강화(+0→+15)하며 +3/+6/+9/+12/+15 마다 랜덤 부옵션이 추가·강화됩니다. 불필요한 유물은 등급별 일괄 분해(잠금·장착 중 제외)로 유물 파편을 회수하고, 유물 강화핵은 파편으로 변환할 수 있습니다. 보유한 모든 캐릭터에게 역할·속성·성흔에 맞는 스타터 유물 4부위가 자동으로 지급·장착되며(이미 장착한 슬롯은 유지), 카드 상세·장착 화면의 [추천 유물 자동 장착]으로 원탭 장착할 수 있어요. 장착 유물의 주옵·부옵·2/4세트 효과와 궁합 세트의 ★ 성흔 공명이 실제 전투 스탯(공격·체력·방어·치명타 확률/피해·속도·치유량·격파 효율·받는 피해 감소 등)에 반영됩니다." },
@@ -16490,6 +16522,21 @@
         else if (k === 'trial') { if (window.NebulaTrial) NebulaTrial.open(); }
       });
     });
+    /* 🆕 v210 — 숨긴 탭(백그라운드)에서는 NEW 배지 반짝임 등 장식 애니메이션을 멈춥니다 */
+    try {
+      var syncDocHidden = function () { document.documentElement.classList.toggle('doc-hidden', !!document.hidden); };
+      document.addEventListener('visibilitychange', syncDocHidden);
+      syncDocHidden();
+    } catch (e) {}
+    /* ❓ v210 — 홈 성운 탐험대 2×2 타일 각각의 '?' 설명 팝업 (모드와 분리 — stopPropagation) */
+    $$('[data-v209-help]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        if (window.Sound) { try { window.Sound.ui('open'); } catch (e) {} }
+        openV209Help(b.getAttribute('data-v209-help'));
+      });
+    });
 
     document.addEventListener('keydown', function (ev) {
       var tourEl = $('#tutOverlay');
@@ -16533,6 +16580,91 @@
    *  🏠 홈 로비 ↔ 🌠 도약(뽑기) 화면 전환
    *   · 타이틀 → 홈 로비 → (🌠 도약 버튼) → 지금의 뽑기 화면
    * ==================================================================== */
+  /* ── ❓ v210 성운 탐험대 — 모드별 설명 팝업 ─────────────────────────── */
+  function _v209Go(kind, closeFirst) {
+    try { if (closeFirst) closeModal(); } catch (e) {}
+    setTimeout(function () {
+      try {
+        if (kind === 'relic') { if (window.NebulaRelics) NebulaRelics.open('dungeon'); }
+        else if (kind === 'expedition') { if (window.NebulaExpedition) NebulaExpedition.open(); }
+        else if (kind === 'rogue') { if (window.NebulaRogue) NebulaRogue.open(); }
+        else if (kind === 'trial') { if (window.NebulaTrial) NebulaTrial.open(); }
+      } catch (e) {}
+    }, closeFirst ? 60 : 0);
+  }
+  var V209_HELP = {
+    relic: {
+      title: '유물 던전', color: '#b79cff', ico: 'gem',
+      lead: '캐릭터에게 맞는 유물(관 · 수 · 의 · 각 4부위)을 파밍하고 강화하는 곳이에요.',
+      rules: [
+        '세트별 난이도 I ~ IV 구역에 번개 에너지로 입장해 전투를 치르면 유물이 드랍됩니다.',
+        '강화 +3 · +6 · +9 · +12 · +15 마다 무작위 부옵션이 추가 · 강화돼요.',
+        '유물 세트 2개 / 4개를 맞추면 세트 효과가 발동하고, 성흔과 맞는 세트면 ★ 성흔 공명!(추가 보너스)',
+        '보관함은 240칸(장착 중인 유물 제외) — 잠금 · 일괄 분해로 정리할 수 있어요.'
+      ],
+      rewards: ['유물 (R ~ ASTRA)', '유물 파편', '소량 성운 크레딧'],
+      go: '유물 던전 입장'
+    },
+    expedition: {
+      title: '원정 파견', color: '#6ff0b4', ico: 'rocket',
+      lead: '카드를 보내 두고 일정 시간이 지나면 보상을 받는 방치형 수확이에요.',
+      rules: [
+        '성운 광맥(성운 크레딧) · 기억의 서고(경험치 물약) · 유물 잔해 지대(유물 파편) · 별빛 균열(유물 강화핵 + 소량 은하옥) 4개 구역.',
+        '2 · 4 · 8 · 12시간 중 선택 — 길수록 효율이 조금 더 오릅니다.',
+        '구역마다 권장 역할 / 속성 카드를 넣으면 +25% (최대 +50%) 보너스!',
+        '같은 카드는 두 원정에 동시에 파견할 수 없어요. 완료되면 [모두 수령] · [같은 조합 다시 보내기]로 바로 이어가세요.'
+      ],
+      rewards: ['성운 크레딧', '경험치 물약', '유물 파편', '유물 강화핵 · 소량 은하옥'],
+      go: '원정 파견 열기'
+    },
+    rogue: {
+      title: '성운 탐사', color: '#ffb45e', ico: 'compass',
+      lead: '5층 분기 맵과 최종 보스를 돌파하는 로그라이크 탐험이에요.',
+      rules: [
+        '전투 · 정예 · 사건(선택지) · 상점(탐사 코인 전용) · 휴식(회복 · 부활 · 유물 강화) 중 길을 골라 나아갑니다.',
+        '전투 · 정예 승리 후 축복 3택 1 — 검광 · 성벽 · 질풍 · 균열 · 은총 5테마(같은 테마 3개 / 6개 시너지!).',
+        '기물(Curio) 12종으로 매 판 다른 빌드를 완성하고, 파티 4인의 장착 유물 · 성흔 시너지가 그대로 반영됩니다.',
+        '방 이동 시 남은 HP 비율이 유지되고, 중간에 나갔다 와도 이어서 탐사할 수 있어요. (중도 포기 시 보스 보상 없음)'
+      ],
+      rewards: ['주간 첫 클리어 보너스', '성운 크레딧', '유물 파편', '경험치 물약', '소량 은하옥'],
+      go: '성운 탐사 시작'
+    },
+    trial: {
+      title: '성운의 시련', color: '#6fe3ff', ico: 'hourglass',
+      lead: '1파티(전반전) · 2파티(후반전) 8인으로 매주 바뀌는 기믹 보스에 도전하는 점수 랭킹전이에요.',
+      rules: [
+        '같은 캐릭터는 두 파티에 중복 편성할 수 없어요 — 8인을 겹치지 않게 구성!',
+        '보스마다 고유 약점 속성과 기믹이 있어요 — 약점 격파 · 소환물 정리로 기믹을 막으면 큰 점수 보너스!',
+        '남은 턴 · 약점 격파 · 무사망 · 남은 행동 게이지 · 남은 HP로 점수를 매겨 랭크(C ~ ASTRA)가 정해집니다.',
+        '난이도 I ~ IV (점수 보정 ×1.0 ~ ×1.75) · 주간 친구 순위표에 최고 기록이 등록돼요.'
+      ],
+      rewards: ['점수 구간별 첫 클리어 보상 (시즌 1회)', '성운 크레딧', '은하옥', '유물 파편', '경험치 물약'],
+      go: '성운의 시련 도전'
+    }
+  };
+  function openV209Help(kind) {
+    var h = V209_HELP[kind]; if (!h) return false;
+    openModal('v209help', (typeof ico === 'function' ? ico(h.ico) : '') + ' ' + esc(h.title) + ' — 한눈에 보기', function (body) {
+      var rules = h.rules.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('');
+      var rw = h.rewards.map(function (r) { return '<span class="vh-rw">' + esc(r) + '</span>'; }).join('');
+      body.innerHTML = '<div class="v209-help" style="--hc:' + h.color + '">' +
+        '<div class="vh-head"><span class="vh-ic" aria-hidden="true">' + (typeof ico === 'function' ? ico(h.ico) : '') + '</span>' +
+          '<div class="vh-tx"><b>' + esc(h.title) + '</b><p>' + esc(h.lead) + '</p></div></div>' +
+        '<h4 class="vh-h">' + (typeof ico === 'function' ? ico('bulb') : '') + ' 규칙 한눈에 보기</h4>' +
+        '<ul class="vh-rules">' + rules + '</ul>' +
+        '<h4 class="vh-h">' + (typeof ico === 'function' ? ico('gift') : '') + ' 보상 요약</h4>' +
+        '<div class="vh-rws">' + rw + '</div>' +
+        '<div class="vh-acts">' +
+          '<button class="solid-btn vh-go" type="button" id="vhGo">' + (typeof ico === 'function' ? ico('sword') : '') + ' ' + esc(h.go) + '</button>' +
+          '<button class="ghost-btn" type="button" id="vhClose">닫기</button>' +
+        '</div>' +
+      '</div>';
+      var go = body.querySelector('#vhGo'); if (go) go.addEventListener('click', function () { _v209Go(kind, true); });
+      var cl = body.querySelector('#vhClose'); if (cl) cl.addEventListener('click', function () { closeModal(); });
+    });
+    return true;
+  }
+
   var curScreen = 'home';
   function setScreen(name, opts) {
     var want = (name === 'warp') ? 'warp' : 'home';
@@ -16710,6 +16842,7 @@
       if (!_nv) { _nv = Date.now(); localStorage.setItem(_nk, String(_nv)); }
       var _nb = document.getElementById('homeV209New');
       if (_nb) _nb.hidden = !(Date.now() - _nv < 24 * 3600 * 1000);
+      $$('[data-v209-new]').forEach(function (el) { el.hidden = _nb ? _nb.hidden : false; });
     } catch (e) {}
     scheduleHomeGridLayout();
   }
@@ -19101,6 +19234,7 @@
     try {
       if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.0);
       if (window.Sound && window.Sound.titleBgm) window.Sound.titleBgm.stop(1.0);
+      if (window.Sound && window.Sound.homeBgm) window.Sound.homeBgm.stop(1.0);
       if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(1.0);
       if (window.Sound && window.Sound.cwBgm) window.Sound.cwBgm.stop(1.0);
       if (window.Sound && window.Sound.hlBgm) window.Sound.hlBgm.stop(1.0);
@@ -19111,6 +19245,7 @@
     try {
       if (window.Sound) {
         if (window.Sound.titleBgm) window.Sound.titleBgm.stop(fade == null ? 0.12 : fade);
+        if (window.Sound.homeBgm) window.Sound.homeBgm.stop(fade == null ? 0.12 : fade);
         if (window.Sound.bgmStop) window.Sound.bgmStop('home', fade == null ? 0.12 : fade);
       }
     } catch (e) {}
@@ -19157,19 +19292,32 @@
       if (!pullOpen) bgmDuck.pull = false;
       if (!modalOpen) bgmDuck.modal = false;
       var duck = !!(bgmDuck.modal || bgmDuck.pull || pullOpen || modalOpen);
-      /* 🏠 홈 = 메인 화면 — 타이틀에서 홈으로 넘어와도 같은 곡이 끊김 없이 이어집니다. */
-      var homeBgmOn = titleOn || curScreen === 'home';
-      if (homeBgmOn) {
-        /* 도약 · 스페셜 BGM 은 즉시 정지 — 홈에서는 홈(타이틀) 테마 하나만 */
+      /* 🏠 v210 — 타이틀 = main_bgm.mp3 / 홈 = 랜덤 시점 플레이리스트(home_bgm_*.mp3)
+       *  · duck 플래그는 매번 실제 상태로 다시 맞춥니다 — 모달을 한 번 열었다 닫으면
+       *    덕킹 플래그가 남아 홈 BGM 이 계속 작게(거의 무음) 굳던 버그 수정! */
+      if (titleOn || curScreen === 'home') {
         window.Sound.mainBgm.stop(0.2);
         if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.2);
-        if (duck) window.Sound.titleBgm.duck(true);
-        window.Sound.titleBgm.start();             // 타이틀 = 홈 메인 테마 (재생 중이면 그대로 이어짐)
+        if (window.Sound.cwBgm) window.Sound.cwBgm.stop(0.2);
+        if (window.Sound.hlBgm) window.Sound.hlBgm.stop(0.2);
+        if (titleOn) {
+          if (window.Sound.homeBgm) window.Sound.homeBgm.stop(0.4);
+          window.Sound.titleBgm.duck(!!duck);
+          window.Sound.titleBgm.start();           // 타이틀 = main_bgm.mp3 (재생 중이면 그대로 이어짐)
+        } else {
+          window.Sound.titleBgm.duck(false);
+          window.Sound.titleBgm.stop(0.4);
+          if (window.Sound.homeBgm) {
+            window.Sound.homeBgm.duck(!!duck);
+            window.Sound.homeBgm.start();          // 홈 = 랜덤 조각 + 랜덤 시작 시점
+          }
+        }
         return;
       }
       /* ⚔️ v188 — 도약(뽑기) 화면: 홈 BGM 은 남김없이 즉시 정지 (겹침 0). 뽑기 BGM 만 재생 */
       stopHomeBgmNow(0.12);
       if (window.Sound.bgmStop) { try { window.Sound.bgmStop('title', 0.12); } catch (e) {} }
+      if (window.Sound.homeBgm) window.Sound.homeBgm.stop(0.4);
       /* 🍋 Special Warp · Special Equipment 탭에서는 전용 비트로 */
       var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
       if (specOn) {
@@ -19770,7 +19918,7 @@
       saveState({ immediate: true });
     }
     pvSeenOnClose = false;
-    if (window.Sound && window.Sound.titleBgm) { try { window.Sound.titleBgm.start(); } catch (e) {} }
+    try { syncMainBgm(); } catch (e) {}   /* v210 — 타이틀이면 main_bgm, 홈이면 홈 플레이리스트로 복귀 */
     var after = (opts && typeof opts.after === 'function') ? opts.after : null;
     if (after) { try { after(); } catch (e) {} }
     /* PV 뒤에 미뤄 둔 안내(튜토리얼 · 우편)가 있으면 이어서 */

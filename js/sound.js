@@ -91,6 +91,8 @@
       if (catWet && catWet[k]) setNodeGain(catWet[k], g);
     });
     try { specialAudioSync(); } catch (e) {}
+    try { mainAudioSync(); } catch (e) {}
+    try { homeAudioSync(); } catch (e) {}
   }
   function catBus(k) { return (catIn && catIn[k]) || sfxBus; }
   /** 어떤 버스 노드가 어느 카테고리인지 (명시 bus · 스코어 버스 포함) */
@@ -378,6 +380,7 @@
       flushPending();
       if (!muted) {
         if (BGM.title.want && !BGM.title.inst) { try { titleBgmStart(); } catch (e) {} }
+        if (BGM.home.want && !BGM.home.inst) { try { homeBgmStart(); } catch (e) {} }
         if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
         if (BGM.special.want && !BGM.special.inst) { try { specialBgmStart(); } catch (e) {} }
         if (BGM.cw.want && !BGM.cw.inst) { try { bgmStart('cw'); } catch (e) {} }
@@ -486,16 +489,20 @@
 
   function afterGestureResume() {
     try { specialResumeIfWanted(); } catch (e) {}
+    try { mainBgmGestureKick(); } catch (e) {}
     if (!ctx || muted) return;
     if (ctx.state !== 'running') return;
     unlocked = true;
     if (BGM.title.want && !BGM.title.inst) { try { titleBgmStart(); } catch (e) {} }
+    if (BGM.home.want && !BGM.home.inst) { try { homeBgmStart(); } catch (e) {} }
     if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
     if (BGM.special.want && !BGM.special.inst) { try { specialBgmStart(); } catch (e) {} }
     flushPending();
   }
 
   function unlock() {
+    /* 🎵 v210 — 제스처 안에서 메인 BGM <audio>.play() 를 동기 호출 (iOS/iPadOS 자동재생 잠금 해제) */
+    try { mainBgmGestureKick(); } catch (e) {}
     /* 제스처 안에서 <audio> 무음 재생 → iOS 미디어 채널 확보 (무음 스위치 무시) */
     unlockMediaChannel();
     if (muted) { ensure(); return; }
@@ -529,6 +536,10 @@
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
     try { window.addEventListener(ev, unlock, { capture: true, passive: true }); } catch (e) { window.addEventListener(ev, unlock, true); }
   });
+  /* 🎵 v210 — 메인 BGM 자동재생이 막혔을 때 다음 첫 제스처에서 반드시 다시 재생 (1회성 재시도 포함) */
+  ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
+    try { window.addEventListener(ev, mainBgmGestureKick, { capture: true, passive: true }); } catch (e) { window.addEventListener(ev, mainBgmGestureKick, true); }
+  });
   /* 앱이 백그라운드에 있다 돌아오면 iOS 가 컨텍스트를 suspend(interrupted) 시킵니다 — 돌아오자마자 다시 깨웁니다 */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { suspendAll(); return; }      // 🚫 백그라운드에서는 절대 소리 없음
@@ -558,13 +569,14 @@
     try { pvStop(0.08); } catch (e) {}
     /* 🛑 창을 가릴 때 진행 중인 뽑기 연출음도 함께 정리 (복귀 시 겹쳐 터지지 않게) */
     try { cancelChannel('warp', 0.05); } catch (e) {}
-    var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, kh = BGM.hl.want;
-    try { mainBgmStop(0.1); } catch (e) {}
+    var kw = BGM.warp.want, kt = BGM.title.want, khw = BGM.home.want, ks = BGM.special.want, kc = BGM.cw.want, kh = BGM.hl.want;
+    try { titleAudioStop(0.1); } catch (e) {}
     try { titleBgmStop(0.1); } catch (e) {}
+    try { homeBgmStop(0.1); } catch (e) {}
     try { specialBgmStop(0.1); } catch (e) {}
     try { bgmStop('cw', 0.1); } catch (e) {}
     try { bgmStop('hl', 0.1); } catch (e) {}
-    BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh;
+    BGM.warp.want = kw; BGM.title.want = kt; BGM.home.want = khw; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh;
     try { if (suspBus) { suspBus.disconnect(); suspBus = null; } } catch (e) {}
     if (ctx && (ctx.state === 'running' || ctx.state === 'suspended')) {
       try { ctx.suspend(); } catch (e) {}
@@ -1659,6 +1671,7 @@
   var BGM = {
     warp: { cfg: WARP_CFG, inst: null, want: false, duck: false },
     title: { cfg: TITLE_CFG, inst: null, want: false, duck: false },
+    home: { cfg: TITLE_CFG, inst: null, want: false, duck: false, wantFresh: true, pendingSeek: false },
     special: { cfg: SPECIAL_CFG, inst: null, want: false, duck: false },
     cw: { cfg: CW_CFG, inst: null, want: false, duck: false },
     hl: { cfg: HL_CFG, inst: null, want: false, duck: false, streak: 0 }
@@ -1666,6 +1679,8 @@
 
   function bgmStart(key) {
     if (key === 'home') key = 'title';          // 🏠 v188 — 'home' 은 타이틀(홈 메인 테마) BGM 의 별칭
+    /* 🎵 v210 — 메인 화면(타이틀/홈) BGM 은 합성 BgmLoop 대신 mp3 HTMLAudio 로 재생 */
+    if (key === 'title') return titleAudioStart();
     var b = BGM[key];
     if (!b) return null;
     b.want = true;                              /* 🔒 잠겨 있어도 '켜고 싶다'만 기억 */
@@ -1692,6 +1707,8 @@
   }
 
   function bgmRamp(key, level, fade) {
+    if (key === 'home') key = 'title';
+    if (key === 'title') { titleAudioRamp(fade); return; }
     var b = BGM[key];
     if (!b || !b.inst || !ctx) return;
     var t = ctx.currentTime;
@@ -1709,12 +1726,18 @@
     var b = BGM[key];
     if (!b) return;
     b.duck = !!on;
+    if (key === 'title') {
+      if (!b.inst) { if (!on) titleAudioStart(); return; }
+      titleAudioRamp(on ? 0.7 : 1.4);
+      return;
+    }
     if (!b.inst) { if (!on) bgmStart(key); return; }
     bgmRamp(key, on ? b.cfg.duck : b.cfg.gain, on ? 0.7 : 1.4);
   }
 
   function bgmStop(key, fade) {
     if (key === 'home') key = 'title';
+    if (key === 'title') { titleAudioStop(fade); return; }
     var b = BGM[key];
     if (!b) return;
     b.want = false;
@@ -1736,19 +1759,355 @@
     later(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, ch, 'stop');
   }
 
-  /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 비트 ────────── */
-  /* ── 🎵 v209 스페셜 뽑기 BGM — 전용 음원 2곡 중 랜덤 1곡 재생 ──────────
-   *  · Special Warp · Special Partner 화면에 들어가면 즉시 재생(진입할 때마다 랜덤 1곡)
-   *  · 곡이 끝나면 다른 곡(랜덤)으로 자동 이어서 재생 (ended 핸들러)
-   *  · 이전의 합성/프로시저럴(SpecialBeat) 비트는 더 이상 재생하지 않습니다
-   *  · 음소거 · BGM 볼륨 설정(mix)과 연동, 자동재생 거부(rejection)는 조용히 무시
-   *  · document.hidden 이면 재생하지 않고 복귀 시 이어서 재생 */
-  var SPECIAL_BGM_SRCS = ['assets/audio/special_bgm.mp3?v=209', 'assets/audio/special_bgm_2.mp3?v=209'];
+  /* ── 🎚️ HTMLAudio 페이드 헬퍼 (v210) ─────────────────────────────────────
+   *  · 가벼운 타이머(40ms)로 audio.volume 을 선형 페이드 — 이전 페이드 타이머는 항상 취소
+   *  · Web Audio 그래프와 무관하게 동작 → AudioContext 가 잠겨 있어도 <audio> 는 재생 가능 */
+  function audioFade(el, target, ms, done) {
+    if (!el) return null;
+    var st = el.__fade || (el.__fade = { timer: 0, seq: 0 });
+    st.seq += 1;
+    var mySeq = st.seq;
+    if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+    var from = 0; try { from = Number(el.volume) || 0; } catch (e) { from = 0; }
+    target = Math.max(0, Math.min(1, Number(target) || 0));
+    var dur = Math.max(0, Number(ms) || 0);
+    if (dur <= 0 || Math.abs(target - from) < 0.002) {
+      try { el.volume = target; } catch (e) {}
+      el.__fading = false;
+      if (typeof done === 'function') { try { done(); } catch (e) {} }
+      return st;
+    }
+    el.__fading = true;
+    var nowFn = (typeof performance !== 'undefined' && performance.now) ? function () { return performance.now(); } : function () { return Date.now(); };
+    var t0 = nowFn();
+    function tick() {
+      if (st.seq !== mySeq) return;
+      var p = Math.min(1, (nowFn() - t0) / dur);
+      try { el.volume = Math.max(0, Math.min(1, from + (target - from) * p)); } catch (e) {}
+      if (p >= 1) {
+        st.timer = 0; el.__fading = false;
+        if (typeof done === 'function') { try { done(); } catch (e) {} }
+        return;
+      }
+      st.timer = setTimeout(tick, 40);
+    }
+    st.timer = setTimeout(tick, 40);
+    return st;
+  }
+  function audioCancelFade(el) {
+    if (!el || !el.__fade) return;
+    if (el.__fade.timer) { clearTimeout(el.__fade.timer); el.__fade.timer = 0; }
+    el.__fade.seq += 1;
+    el.__fading = false;
+  }
+
+  /* ── 🎵 v210 메인 화면(타이틀/홈) BGM — 전용 mp3 (HTMLAudio) ────────────
+   *  · 기존 합성 BgmLoop 대신 assets/audio/main_bgm.mp3 를 루프 재생
+   *  · 첫 제스처(pointerdown/click 등) 안에서 동기 play() → iOS/iPadOS 자동재생 해제
+   *  · 진입/복귀 시 페이드 인, 다른 전용 BGM 화면(스페셜·전투·화폐전쟁·하이로우)에선
+   *    페이드 아웃 후 pause, 숨긴 탭에서도 pause → 복귀 시 부드럽게 재개
+   *  · 음소거 · 배경음악/마스터 볼륨 설정과 연동 (기존 BGM 레벨 기준)
+   * -------------------------------------------------------------------- */
+  var MAIN_BGM_SRC = 'assets/audio/main_bgm.mp3?v=210';
+  var MAIN_BGM_GAIN = 0.82;          /* HTMLAudio 최종 볼륨 배율 (기존 BGM 레벨 기준) */
+  var mainAudio = null;
+  var mainRetryArmed = false;
+  function titleAudioVol() {
+    var v = mixGainOf('bgm') * mixGainOf('master') * MAIN_BGM_GAIN;
+    if (BGM.title && BGM.title.duck) v *= 0.3;
+    return Math.max(0, Math.min(1, v));
+  }
+  function mainAudioEnsure() {
+    if (mainAudio) return mainAudio;
+    try {
+      var a = new Audio();
+      a.preload = 'metadata';
+      a.loop = true;
+      a.setAttribute('data-main-bgm', '1');
+      a.src = MAIN_BGM_SRC;
+      a.addEventListener('error', function () {});
+      mainAudio = a;
+    } catch (e) { mainAudio = null; }
+    return mainAudio;
+  }
+  function mainAudioSync() {
+    if (!mainAudio) return;
+    var want = titleAudioVol();
+    try {
+      if (!mainAudio.__fading) mainAudio.volume = want;
+      mainAudio.muted = !!muted || want <= 0;
+    } catch (e) {}
+  }
+  function mainBgmArmRetry() {
+    if (mainRetryArmed) return;
+    mainRetryArmed = true;
+    /* 자동재생 거부 → 다음 첫 제스처에서 다시 재생 (제스처 핸들러가 mainBgmGestureKick 호출) */
+    setTimeout(function () { mainRetryArmed = false; }, 5000);
+  }
+  function titleAudioRamp(fade) {
+    if (!BGM.title.inst) return;
+    var target = titleAudioVol();
+    BGM.title.inst.level = target;
+    if (!mainAudio || mainAudio.paused) return;
+    audioFade(mainAudio, target, Math.round((fade == null ? 0.8 : Number(fade)) * 1000));
+  }
+  function titleAudioStart() {
+    var b = BGM.title;
+    b.want = true;
+    if (muted || mixGainOf('bgm') <= 0) return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
+    var a = mainAudioEnsure(); if (!a) return null;
+    var target = titleAudioVol();
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) {
+      var inst = { audio: a, level: target, ended: false };
+      b.inst = inst;
+      try { a.muted = false; a.volume = 0; } catch (e) {}
+      try {
+        var pr = a.play();
+        if (pr && pr.then) pr.then(function () {}, function () {
+          /* 자동재생 거부 — want 는 유지하고 다음 제스처에서 다시 시도 */
+          if (b.inst === inst) b.inst = null;
+          mainBgmArmRetry();
+        });
+      } catch (e) { b.inst = null; mainBgmArmRetry(); return null; }
+      audioFade(a, target, 1400);
+      return inst;
+    }
+    if (!b.inst) b.inst = { audio: a, level: target, ended: false };
+    b.inst.level = target;
+    try { a.muted = !!muted || target <= 0; } catch (e) {}
+    audioFade(a, target, 700);
+    return b.inst;
+  }
+  function titleAudioStop(fade) {
+    var b = BGM.title;
+    b.want = false; b.duck = false;
+    if (b.inst) b.inst.ended = true;
+    b.inst = null;
+    var a = mainAudio; if (!a) return;
+    var f = (fade == null) ? 1200 : Math.max(0, Number(fade) * 1000);
+    if (typeof document !== 'undefined' && document.hidden) {
+      audioCancelFade(a);
+      try { a.pause(); } catch (e) {}
+      return;
+    }
+    audioFade(a, 0, f, function () {
+      if (BGM.title.want) return;      /* 페이드 아웃 도중 다시 시작됐으면 멈추지 않음 */
+      try { a.pause(); } catch (e) {}
+    });
+  }
+  /** 제스처 핸들러 안에서 호출 — 메인 BGM 이 멈춰 있고 재생 의사가 있으면 동기 play() */
+  function mainBgmGestureKick() {
+    try {
+      if (BGM.title.want && !muted && mixGainOf('bgm') > 0 && !(typeof document !== 'undefined' && document.hidden)) {
+        var a = mainAudio;
+        if (!a || a.paused) titleAudioStart();
+      }
+    } catch (e) {}
+    try { homeBgmGestureKick(); } catch (e) {}
+  }
+
+  /* ── 🏠 v210 홈 화면 플레이리스트 BGM — 조각들을 랜덤 시점 재생 ──────────
+   *  · assets/audio/home_bgm_*.mp3 (플레이리스트 2종, ffmpeg 로 80kbps 분할 조각)
+   *  · 홈에 들어올 때마다 랜덤 조각 선택 → loadedmetadata 시점에 랜덤 시작 위치로 점프 → 페이드 인
+   *  · 조각이 끝나기 약 2초 전(또는 ended) 다음 랜덤 조각으로 페이드 아웃/인 교차 재생
+   *  · <audio preload="none"> — 홈 진입/제스처 때만 스트리밍 로드 (state · localStorage 저장 0)
+   *  · 타이틀 화면은 main_bgm.mp3 유지 (이 플레이리스트는 홈 전용)                  */
+  var HOME_BGM_SRCS = [
+    'assets/audio/home_bgm_1.mp3?v=210', 'assets/audio/home_bgm_2.mp3?v=210',
+    'assets/audio/home_bgm_3.mp3?v=210', 'assets/audio/home_bgm_4.mp3?v=210',
+    'assets/audio/home_bgm_v_1.mp3?v=210', 'assets/audio/home_bgm_v_2.mp3?v=210'
+  ];
+  var HOME_BGM_GAIN = 0.82;
+  var homeAudio = null;
+  var homeTrack = -1;
+  var homeSwitching = false;
+  var homeMetaCount = 0;
+  function homeBgmTargetVol() {
+    var v = mixGainOf('bgm') * mixGainOf('master') * HOME_BGM_GAIN;
+    if (BGM.home && BGM.home.duck) v *= 0.3;
+    return Math.max(0, Math.min(1, v));
+  }
+  function homePickTrack(avoid) {
+    var n = HOME_BGM_SRCS.length;
+    var i = Math.floor(Math.random() * n) % n;
+    if (n > 1 && i === avoid) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    return i;
+  }
+  function homeSeekRandom(a) {
+    var dur = 0; try { dur = Number(a.duration) || 0; } catch (e) { dur = 0; }
+    var max = Math.max(0, dur - 30);
+    var t = max > 0 ? Math.floor(Math.random() * max) : 0;
+    try { a.currentTime = t; } catch (e) {}
+    return t;
+  }
+  function homeAudioSync() {
+    if (!homeAudio) return;
+    var want = homeBgmTargetVol();
+    try {
+      if (!homeAudio.__fading) homeAudio.volume = want;
+      homeAudio.muted = !!muted || want <= 0;
+    } catch (e) {}
+  }
+  function homeBgmEnsure() {
+    if (homeAudio) return homeAudio;
+    try {
+      var a = new Audio();
+      a.preload = 'none';
+      a.loop = false;
+      a.setAttribute('data-home-bgm', '1');
+      a.addEventListener('loadedmetadata', function () {
+        homeMetaCount += 1;
+        if (!BGM.home || !BGM.home.want || !BGM.home.pendingSeek) return;
+        BGM.home.pendingSeek = false;
+        homeSeekRandom(a);
+        try { a.muted = false; } catch (e) {}
+        try {
+          var p = a.play();
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+        audioFade(a, homeBgmTargetVol(), 1500);
+      });
+      a.addEventListener('ended', function () {
+        if (!BGM.home || !BGM.home.want) return;
+        if (muted || mixGainOf('bgm') <= 0) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        homeNextChunk();
+      });
+      a.addEventListener('timeupdate', function () {
+        if (!BGM.home || !BGM.home.want || homeSwitching) return;
+        if (muted || mixGainOf('bgm') <= 0) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        var dur = Number(a.duration) || 0, t = Number(a.currentTime) || 0;
+        if (dur > 40 && (dur - t) <= 2.0) homeNextChunk();
+      });
+      a.addEventListener('error', function () {});
+      homeAudio = a;
+    } catch (e) { homeAudio = null; }
+    return homeAudio;
+  }
+  /** 다음 랜덤 조각으로 페이드 아웃 → (랜덤 시점) → 페이드 인 */
+  function homeNextChunk() {
+    if (homeSwitching) return false;
+    if (!BGM.home || !BGM.home.want) return false;
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    var a = homeAudio; if (!a) return false;
+    homeSwitching = true;
+    var next = homePickTrack(homeTrack);
+    var swap = function () {
+      try { a.pause(); } catch (e) {}
+      homeTrack = next;
+      try { a.src = HOME_BGM_SRCS[next]; a.load(); } catch (e) {}
+      try { a.volume = 0; a.muted = false; } catch (e) {}
+      BGM.home.pendingSeek = true;
+      try {
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { BGM.home.pendingSeek = false; });
+      } catch (e) { BGM.home.pendingSeek = false; homeSwitching = false; return; }
+      homeSwitching = false;
+      /* loadedmetadata 가 오지 않는 환경 대비 안전장치 */
+      setTimeout(function () {
+        if (BGM.home && BGM.home.pendingSeek && BGM.home.want && homeAudio && !homeAudio.paused) {
+          BGM.home.pendingSeek = false;
+          homeSeekRandom(homeAudio);
+          audioFade(homeAudio, homeBgmTargetVol(), 900);
+        }
+      }, 1600);
+    };
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) { swap(); return true; }
+    audioFade(a, 0, 1500, swap);
+    return true;
+  }
+  function homeBgmStart() {
+    var b = BGM.home;
+    b.want = true;
+    if (muted || mixGainOf('bgm') <= 0) return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
+    var a = homeBgmEnsure(); if (!a) return null;
+    var target = homeBgmTargetVol();
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (!b.inst) b.inst = { audio: a, level: target, ended: false };
+    b.inst.level = target;
+    if (paused) {
+      if (b.wantFresh || homeTrack < 0 || !a.src) {
+        homeTrack = homePickTrack(homeTrack);
+        try { a.src = HOME_BGM_SRCS[homeTrack]; a.load(); } catch (e) {}
+        try { a.volume = 0; } catch (e) {}
+        b.pendingSeek = true;
+      }
+      b.wantFresh = false;
+      try {
+        var p = a.play();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+      if (!b.pendingSeek) audioFade(a, target, 900);
+    } else {
+      audioFade(a, target, 600);
+    }
+    return b.inst;
+  }
+  function homeBgmStop(fade) {
+    var b = BGM.home;
+    b.want = false; b.duck = false; b.wantFresh = true; b.pendingSeek = false;
+    homeSwitching = false;
+    if (b.inst) b.inst.ended = true;
+    b.inst = null;
+    var a = homeAudio; if (!a) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      audioCancelFade(a);
+      try { a.pause(); } catch (e) {}
+      return;
+    }
+    var f = (fade == null) ? 900 : Math.max(0, Number(fade) * 1000);
+    audioFade(a, 0, f, function () {
+      if (BGM.home && BGM.home.want) return;
+      try { a.pause(); } catch (e) {}
+    });
+  }
+  function homeBgmDuck(on) {
+    var b = BGM.home;
+    b.duck = !!on;
+    if (!b.inst) { if (!on) homeBgmStart(); return; }
+    if (homeAudio && !homeAudio.paused) audioFade(homeAudio, homeBgmTargetVol(), on ? 600 : 1200);
+  }
+  function homeBgmRamp(fade) {
+    if (!BGM.home.inst) return;
+    var target = homeBgmTargetVol();
+    BGM.home.inst.level = target;
+    if (!homeAudio || homeAudio.paused) return;
+    audioFade(homeAudio, target, Math.round((fade == null ? 0.8 : Number(fade)) * 1000));
+  }
+  function homeBgmGestureKick() {
+    try {
+      if (!BGM.home.want || muted || mixGainOf('bgm') <= 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      var a = homeAudio;
+      if (!a || a.paused) homeBgmStart();
+    } catch (e) {}
+  }
+
+  /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 곡 ────────── */
+  /* ── 🎵 v210 스페셜 뽑기 BGM — 전용 음원 2곡 교차 재생 ─────────────────
+   *  · 0 = LEMONADE (special_bgm.mp3) · 1 = Kiss n tell (special_bgm_2.mp3)
+   *  · 진입 시 0 → 목표 볼륨까지 약 1.3초 페이드 인
+   *  · 곡이 끝나기 약 1.8초 전 timeupdate(또는 ended) → 현재 곡 페이드 아웃 →
+   *    반대 트랙으로 전환 → 부드럽게 페이드 인 (교차 전환)
+   *  · 이탈 시 약 0.75초 페이드 아웃 후 pause (숨긴 탭에서는 즉시 정지)
+   *  · 볼륨은 기존 BGM 레벨의 약 0.58 배 — 다른 화면 BGM 은 그대로
+   *  · 음소거 · BGM 볼륨 설정(mix)과 연동, play() rejection 안전 catch
+   *  · ★5 카드 공개 시 Kiss n tell 로 부드럽게 전환 (Sound.specialBgm.kissNTell)
+   * -------------------------------------------------------------------- */
+  var SPECIAL_BGM_SRCS = ['assets/audio/special_bgm.mp3?v=210', 'assets/audio/special_bgm_2.mp3?v=210'];
+  var SPECIAL_BGM_GAIN = 0.58;
   var specialAudio = null;
   var specialTrack = -1;
   var specialNeedPick = true;
+  var specialSwitching = false;
   function specialBgmVol() {
-    var v = mixGainOf('bgm') * mixGainOf('master');
+    var v = mixGainOf('bgm') * mixGainOf('master') * SPECIAL_BGM_GAIN;
     if (BGM.special && BGM.special.duck) v *= 0.4;
     return Math.max(0, Math.min(1, v));
   }
@@ -1774,11 +2133,18 @@
       a.loop = false;
       a.setAttribute('data-special-bgm', '1');
       a.addEventListener('ended', function () {
-        /* 곡이 끝나면 다음 곡(다른 곡 우선 랜덤)으로 이어서 재생 */
+        /* 곡이 끝나면 반대 트랙으로 교차 전환 */
         if (!BGM.special.want || muted || mixGainOf('bgm') <= 0) return;
         if (typeof document !== 'undefined' && document.hidden) return;
-        specialAudioApplyTrack(specialPickTrack(specialTrack));
-        specialAudioTryPlay();
+        specialCrossfadeNext();
+      });
+      a.addEventListener('timeupdate', function () {
+        /* 곡 종료 약 1.8초 전부터 다음 곡으로 페이드 아웃 → 페이드 인 */
+        if (!BGM.special.want || specialSwitching) return;
+        if (muted || mixGainOf('bgm') <= 0) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        var dur = Number(a.duration) || 0, t = Number(a.currentTime) || 0;
+        if (dur > 4 && (dur - t) <= 1.8) specialCrossfadeNext();
       });
       a.addEventListener('error', function () {});
       specialAudio = a;
@@ -1788,7 +2154,23 @@
   function specialAudioSync() {
     if (!specialAudio) return;
     var v = specialBgmVol();
-    try { specialAudio.volume = v; specialAudio.muted = !!muted || v <= 0; } catch (e) {}
+    try {
+      specialAudio.muted = !!muted || v <= 0;
+      if (!specialAudio.__fading) specialAudio.volume = v;
+    } catch (e) {}
+  }
+  function specialAudioPlay(fadeInMs) {
+    var a = specialAudio;
+    if (!a) return false;
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    try { a.muted = false; a.volume = 0; } catch (e) {}
+    try {
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) { return false; }
+    audioFade(a, specialBgmVol(), fadeInMs == null ? 1300 : fadeInMs);
+    return true;
   }
   function specialAudioTryPlay() {
     var a = specialAudioEnsure();
@@ -1796,26 +2178,77 @@
     specialAudioSync();
     if (muted || mixGainOf('bgm') <= 0) return false;
     if (typeof document !== 'undefined' && document.hidden) return false;
-    try {
-      var p = a.play();
-      if (p && p.catch) p.catch(function () {});
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) return specialAudioPlay(900);
+    audioFade(a, specialBgmVol(), 450);
+    return true;
+  }
+  /** 현재 곡 페이드 아웃 → (반대 트랙 또는 지정 트랙) 전환 → 페이드 인 */
+  function specialCrossfadeNext(forceTrack) {
+    if (specialSwitching) return false;
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    var a = specialAudio;
+    if (!a) return false;
+    specialSwitching = true;
+    var next = (typeof forceTrack === 'number') ? forceTrack : ((specialTrack === 0) ? 1 : (specialTrack === 1 ? 0 : specialPickTrack(-1)));
+    var switchNow = function () {
+      try { a.pause(); } catch (e) {}
+      specialAudioApplyTrack(next);
+      try { a.currentTime = 0; } catch (e) {}
+      specialSwitching = false;
+      specialAudioPlay(1200);
+    };
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) { switchNow(); return true; }
+    audioFade(a, 0, 700, switchNow);
+    return true;
+  }
+  /** 지정 트랙으로 부드럽게 전환 (이미 그 곡이면 볼륨만 자연스럽게 복구) */
+  function specialTrackTo(i, opts) {
+    opts = opts || {};
+    var idx = Math.max(0, Math.min(SPECIAL_BGM_SRCS.length - 1, Number(i) || 0));
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    if (!BGM.special.want) return false;
+    var a = specialAudioEnsure(); if (!a) return false;
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (specialTrack === idx && !paused) {
+      audioFade(a, specialBgmVol(), opts.fadeMs == null ? 600 : opts.fadeMs);
       return true;
-    } catch (e) { return false; }
+    }
+    if (paused) {
+      specialSwitching = false;
+      specialAudioApplyTrack(idx);
+      try { a.currentTime = 0; } catch (e) {}
+      specialAudioPlay(opts.fadeInMs == null ? 1100 : opts.fadeInMs);
+      return true;
+    }
+    return specialCrossfadeNext(idx);
   }
   function specialBgmStart() {
     var b = BGM.special;
     b.want = true;
     if (muted || mixGainOf('bgm') <= 0) return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
     var a = specialAudioEnsure();
     if (!a) return null;
     /* 스페셜 화면에 새로 진입할 때마다(이전에 멈춰 있었으면) 랜덤 1곡 선택 */
     if (specialNeedPick || specialTrack < 0 || !a.src) {
       specialNeedPick = false;
       specialAudioApplyTrack(specialPickTrack(specialTrack));
+      try { a.currentTime = 0; } catch (e) {}
     }
     if (!b.inst) b.inst = { audio: a, level: specialBgmVol(), ended: false };
     b.inst.level = specialBgmVol();
-    specialAudioTryPlay();
+    specialSwitching = false;
+    var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
+    if (paused) {
+      audioCancelFade(a);
+      specialAudioPlay(1300);           /* 진입 페이드 인 (~1.3초) */
+    } else {
+      audioFade(a, specialBgmVol(), 500);
+    }
     return b.inst;
   }
   function specialBgmStop(fade) {
@@ -1824,8 +2257,19 @@
     b.duck = false;
     if (b.inst) b.inst.ended = true;
     b.inst = null;
-    if (specialAudio) {
-      try { specialAudio.pause(); } catch (e) {}
+    specialSwitching = false;
+    var a = specialAudio;
+    if (a) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        audioCancelFade(a);
+        try { a.pause(); } catch (e) {}
+      } else {
+        var f = (fade == null) ? 750 : Math.max(0, Number(fade) * 1000);
+        audioFade(a, 0, f, function () {
+          if (BGM.special.want) return;
+          try { a.pause(); } catch (e) {}
+        });
+      }
     }
     specialNeedPick = true;   // 다음 진입 때 새로 랜덤 선택
   }
@@ -1841,6 +2285,11 @@
       track: specialTrack,
       paused: specialAudio ? !!specialAudio.paused : null,
       time: specialAudio ? Number(specialAudio.currentTime || 0) : 0,
+      volume: specialAudio ? Number(specialAudio.volume || 0) : 0,
+      target: specialBgmVol(),
+      scale: SPECIAL_BGM_GAIN,
+      fading: !!(specialAudio && specialAudio.__fading),
+      switching: !!specialSwitching,
       wanted: !!BGM.special.want,
       tracks: SPECIAL_BGM_SRCS.slice()
     };
@@ -2286,12 +2735,41 @@
    *  2.60s       초신성 임팩트 — 크래시 · 금관 클라이맥스 · 차임 캐스케이드
    *  3.3s~       감상 여운 — 반짝이는 아르페지오
    * ------------------------------------------------------------------ */
+  var fiveStarCount = 0;
+  /* ⭐ v210 — 별 1~5개가 하나씩 점등될 때마다 호출되는 상승 차임 (app.js 가 별 등장 타이밍에 5회 호출) */
+  function revealFiveStar(i, opts) {
+    i = Math.max(0, Math.min(4, i | 0));
+    fiveStarCount += 1;
+    if (muted) return;
+    if (!ensure()) return;
+    if (ctx.state !== 'running') { tryResume(); }
+    opts = opts || {};
+    var chime = opts.partner ? [880, 987.77, 1108.73, 1318.51, 1760] : [1046.5, 1174.66, 1318.51, 1567.98, 2093];
+    var f = chime[i];
+    play(function () {
+      var t = ctx.currentTime + 0.004;
+      var bus = cineBus || undefined;
+      /* ★ 하나씩 점등 — 맑고 선명한 상승 차임 + 반짝이는 배음 + 짧은 공명 (MAX_VOICES 정리 대상에서 보호) */
+      bell(t, f, 0.09 + i * 0.008, 1.7, { bus: bus });
+      bell(t + 0.012, f * 2, 0.032 + i * 0.003, 1.05, { ratio: 3.01, index: 0.5, bus: bus });
+      bell(t + 0.02, f * 1.5, 0.042, 1.25, { ratio: 2.01, index: 0.9, wet: 0.55, bus: bus });
+      pluck(t, f / 2, 0.05 + i * 0.006, 0.72, { lp: 4200, bus: bus });
+      metalPing(t, f * 1.5, 0.022 + i * 0.003, 0.22, { bus: bus });
+      tone({ t: t, f: f / 4, dur: 0.34, gain: 0.055 + i * 0.008, type: 'triangle', attack: 0.004, hold: 0.03, release: 0.3, wet: 0.35, bus: bus });
+      if (i >= 3) bell(t + 0.05, f * 2, 0.03, 1.5, { bus: bus });
+      if (i === 4) { crash(t, 0.06, 1.3, { bus: bus }); gong(t, 0.03, 146.83, 1.8, { bus: bus }); }
+    });
+  }
   function revealFive(opts) {
     opts = opts || {};
     if (muted) return;
     if (!ensure()) return;
     if (ctx.state !== 'running') { tryResume(); }
     suspenseStop();
+    /* 🎬 v201/v210 — 대량 예약 스코어는 보이스 상한(MAX_VOICES) 정리에서 제외해 예약음이 잘리지 않게 */
+    var prevSched5 = schedScore;
+    schedScore = true;
+    try {
     play(function () {
       var t = ctx.currentTime + 0.03;
 
@@ -2300,15 +2778,8 @@
       riser(t + 0.02, 1.0, 0.055, 240, 5600);
       noise({ t: t, dur: 1.05, gain: 0.028, filter: 'highpass', f: 2400, f2: 7600, attack: 0.4, hold: 0.25, release: 0.45, wet: 0.45 });
 
-      /* ② 별 다섯 개 점등 — 맑은 차임 5연타 (1.10s부터 0.24s 간격) */
-      var chime = opts.partner ? [880, 987.77, 1108.73, 1318.51, 1760] : [1046.5, 1174.66, 1318.51, 1567.98, 2093];
-      chime.forEach(function (f, i) {
-        var x = t + 1.10 + i * 0.24;
-        bell(x, f, 0.05, 1.9);
-        bell(x + 0.012, f * 2, 0.02, 1.1, { ratio: 3.01, index: 0.45 });
-        pluck(x, f / 2, 0.028, 0.85, { lp: 3800 });
-        metalPing(x, f * 1.5, 0.015, 0.2);
-      });
+      /* ② 별 다섯 개 점등 차임은 v210 부터 revealFiveStar(i) 가 별 등장 순간마다 따로 재생
+       *    (한 번에 예약하면 보이스 상한 정리에서 별 소리가 잘려 사라지던 버그 수정) */
 
       /* ③ 초신성 임팩트 (2.60s) — 다섯 별 동시 폭발 */
       var hit = t + 2.60;
@@ -2327,6 +2798,7 @@
         pluck(hit + 0.95 + i * 0.24, f / 2, 0.02, 0.8, { lp: 3000 });
       });
     });
+    } finally { schedScore = prevSched5; }
   }
 
   /* ── ③ ⚔️ 카드 배틀 효과음 ─────────────────────────────────────────── */
@@ -2618,11 +3090,12 @@
     if (muted) pvStop(0.18);
     if (muted) ambienceStop(0.12);
     if (muted) {
-      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want, keepCw = BGM.cw.want, keepHl = BGM.hl.want;
-      mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
-      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.special.want = keepSpec; BGM.cw.want = keepCw; BGM.hl.want = keepHl;   // 음소거는 재생 의사(want)를 지우지 않음
+      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepHome = BGM.home.want, keepSpec = BGM.special.want, keepCw = BGM.cw.want, keepHl = BGM.hl.want;
+      mainBgmStop(0.25); titleBgmStop(0.25); homeBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
+      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.home.want = keepHome; BGM.special.want = keepSpec; BGM.cw.want = keepCw; BGM.hl.want = keepHl;   // 음소거는 재생 의사(want)를 지우지 않음
     } else {
       if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
+      if (BGM.home.want) { homeBgmStart(); }
       if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
       if (BGM.special.want) { specialBgmStart(); }
       if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
@@ -3088,6 +3561,7 @@
       card: revealCard,
       cinematic: revealCinematic,
       five: revealFive,
+      fiveStar: revealFiveStar,
       letter: revealLetter
     },
     /* 🎼 v189 — SSS+ 전용 웅장한 시네마틱 스코어 (시작/종료) */
@@ -3110,13 +3584,38 @@
       isOn: function () { return !!BGM.warp.inst; },
       level: function () { return BGM.warp.inst ? BGM.warp.inst.level : 0; }
     },
-    /* 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner (132 BPM 트랩 비트) */
+    /* 🏠 v210 홈 화면 플레이리스트 BGM — 랜덤 조각 + 랜덤 시점 재생 */
+    homeBgm: {
+      start: function () { return homeBgmStart(); },
+      duck: function (on) { homeBgmDuck(!!on); },
+      stop: function (fade) { homeBgmStop(fade); },
+      isOn: function () { return !!BGM.home.inst; },
+      level: function () { return BGM.home.inst ? BGM.home.inst.level : 0; },
+      next: function () { return homeNextChunk(); },
+      src: function () { return homeAudio ? String(homeAudio.src || '') : ''; },
+      paused: function () { return homeAudio ? !!homeAudio.paused : null; },
+      volume: function () { return homeAudio ? Number(homeAudio.volume || 0) : 0; },
+      target: homeBgmTargetVol,
+      time: function () { return homeAudio ? Number(homeAudio.currentTime || 0) : 0; },
+      duration: function () { return homeAudio ? Number(homeAudio.duration || 0) : 0; },
+      track: function () { return homeTrack; },
+      tracks: function () { return HOME_BGM_SRCS.slice(); },
+      seekRandom: function () { return homeAudio ? homeSeekRandom(homeAudio) : -1; },
+      kick: homeBgmGestureKick
+    },
+    /* 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner */
     specialBgm: {
       start: function () { return specialBgmStart(); },
-      duck: function (on) { var b = BGM.special; b.duck = !!on; specialAudioSync(); if (b.inst) b.inst.level = specialBgmVol(); },
+      duck: function (on) { var b = BGM.special; b.duck = !!on; if (specialAudio) audioFade(specialAudio, specialBgmVol(), on ? 500 : 800); specialAudioSync(); if (b.inst) b.inst.level = specialBgmVol(); },
       stop: function (fade) { specialBgmStop(fade); },
       isOn: function () { return !!BGM.special.inst; },
-      level: function () { return BGM.special.inst ? BGM.special.inst.level : 0; }
+      level: function () { return BGM.special.inst ? BGM.special.inst.level : 0; },
+      /* 🎵 v210 — 반대 트랙으로 교차 전환 / 지정 트랙(1 = Kiss n tell) 전환 / 볼륨 배율 */
+      next: function () { return specialCrossfadeNext(); },
+      switchTo: function (i) { return specialTrackTo(i); },
+      kissNTell: function () { return specialTrackTo(1, { fadeMs: 450, fadeInMs: 1100 }); },
+      gainScale: SPECIAL_BGM_GAIN,
+      state: specialBgmState
     },
     /* 💰 v190 — 성운 화폐전쟁 전용 BGM (잔잔한 전략/라운지 톤) */
     cwBgm: {
@@ -3151,7 +3650,14 @@
       duck: function (on) { titleBgmDuck(!!on); },
       stop: function (fade) { titleBgmStop(fade); },
       isOn: function () { return !!BGM.title.inst; },
-      level: function () { return BGM.title.inst ? BGM.title.inst.level : 0; }
+      level: function () { return BGM.title.inst ? BGM.title.inst.level : 0; },
+      /* 🎵 v210 — 메인화면 mp3 BGM 상태 (검증용) */
+      src: function () { return mainAudio ? String(mainAudio.src || '') : ''; },
+      paused: function () { return mainAudio ? !!mainAudio.paused : null; },
+      volume: function () { return mainAudio ? Number(mainAudio.volume || 0) : 0; },
+      target: titleAudioVol,
+      time: function () { return mainAudio ? Number(mainAudio.currentTime || 0) : 0; },
+      kick: mainBgmGestureKick
     },
     /* 🎧 1장씩 감상용 은은한 배경음 (소환 클라이맥스 여운 → 크로스페이드) */
     ambience: {
@@ -3195,13 +3701,14 @@
         /* 배경음악을 끄면 재생도 멈추고(의사는 기억), 다시 켜면 이어서 재생 */
         if (cat === 'bgm') {
           if (mixGainOf('bgm') <= 0) {
-            var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, kh2 = BGM.hl.want, ka = !!amb;
-            mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
+            var kw = BGM.warp.want, kt = BGM.title.want, khw = BGM.home.want, ks = BGM.special.want, kc = BGM.cw.want, kh2 = BGM.hl.want, ka = !!amb;
+            mainBgmStop(0.25); titleAudioStop(0.25); homeBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
             ambienceStop(0.2);
-            BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh2;
+            BGM.warp.want = kw; BGM.title.want = kt; BGM.home.want = khw; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh2;
             if (ka) ambienceStart({ fade: 0.4 });
           } else {
             if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
+            if (BGM.home.want) { homeBgmStart(); }
             if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
             if (BGM.special.want) { specialBgmStart(); }
             if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
@@ -3278,6 +3785,25 @@
         hlBgmTension: BGM.hl.inst ? (BGM.hl.inst.tension || 0) : 0,
         titleBgmOn: !!BGM.title.inst,
         titleBgmLevel: BGM.title.inst ? BGM.title.inst.level : 0,
+        /* 🎵 v210 — 메인/스페셜 mp3 BGM 진단 */
+        mainAudioSrc: mainAudio ? String(mainAudio.src || '') : '',
+        mainAudioPaused: mainAudio ? !!mainAudio.paused : null,
+        mainAudioVolume: mainAudio ? Number(mainAudio.volume || 0) : 0,
+        mainAudioTarget: titleAudioVol(),
+        mainAudioTime: mainAudio ? Number(mainAudio.currentTime || 0) : 0,
+        mainAudioFading: !!(mainAudio && mainAudio.__fading),
+        homeAudioSrc: homeAudio ? String(homeAudio.src || '') : '',
+        homeAudioPaused: homeAudio ? !!homeAudio.paused : null,
+        homeAudioVolume: homeAudio ? Number(homeAudio.volume || 0) : 0,
+        homeAudioTarget: homeBgmTargetVol(),
+        homeAudioTime: homeAudio ? Number(homeAudio.currentTime || 0) : 0,
+        homeAudioDuration: homeAudio ? Number(homeAudio.duration || 0) : 0,
+        homeTrack: homeTrack,
+        homeTracks: HOME_BGM_SRCS.slice(),
+        homeMetaCount: homeMetaCount,
+        homePendingSeek: !!(BGM.home && BGM.home.pendingSeek),
+        specialScale: SPECIAL_BGM_GAIN,
+        fiveStarChimes: fiveStarCount,
         scoreEvents: score ? score.events.length : 0,
         /* 🎚️ v187 진단 — 마스터 리미터 · 동시 발음 · 타이머 (검증용) */
         limiter: limiter ? {

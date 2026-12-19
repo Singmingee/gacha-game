@@ -174,19 +174,19 @@ html.is-standalone .pv2-sound { top: calc(7.2vh + 10px + max(0px, calc(var(--sa-
  *  · 상단 바는 상태바(최소 32px) + 여유를 유지합니다.
  * ======================================================================== */
 html.is-standalone .topbar { --sa-min-top: 34px; }
-html.is-standalone .home {
+html.is-standalone .home:not(.nav-btn) {
   padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
 }
-html.is-standalone .home .patch-notes { overflow: visible; max-height: none; }
+html.is-standalone .home:not(.nav-btn) .patch-notes { overflow: visible; max-height: none; }
 @media (display-mode: standalone) {
   .topbar { --sa-min-top: 34px; }
-  .home {
+  .home:not(.nav-btn) {
     padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  .home .patch-notes { overflow: visible; max-height: none; }
+  .home:not(.nav-btn) .patch-notes { overflow: visible; max-height: none; }
   .pn-scroll { max-height: min(440px, 52dvh); }
 }
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .home { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-  .home .patch-notes { overflow: visible; max-height: none; }
+  .home:not(.nav-btn) { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .home:not(.nav-btn) .patch-notes { overflow: visible; max-height: none; }
 }

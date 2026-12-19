@@ -640,7 +640,7 @@
     var fresh = (Date.now() - (Number(g._seenV209) || 0)) < 86400000;
     root.innerHTML = '<div class="rog-wrap">' +
       '<div class="rog-lobby-head">' +
-        '<div><h3>' + icoOr('compass') + ' 성운 탐사 <span class="rog-tag">로그라이크 미로</span></h3>' +
+        '<div><h3 class="rog-lead-h">' + icoOr('compass') + ' <span class="rog-tag">로그라이크 미로</span> <em>5층 분기 맵 · 최종 보스</em></h3>' +
           '<p>5층 분기 맵 + 최종 보스 — 전투 · 정예 · 사건 · 상점 · 휴식을 골라 나아가며 <b>축복</b>과 <b>기물</b>로 빌드를 완성하세요. <b>방 이동 시 남은 HP 비율이 그대로 유지</b>됩니다.</p></div>' +
         '<div class="rog-lobby-stats">' +
           '<span>' + icoOr('trophy') + ' 최고 기록 <b>' + (best ? fmt(best.score) + '점' : '—') + '</b>' + (best ? ' <small>' + (best.floor || 0) + '층</small>' : '') + '</span>' +
