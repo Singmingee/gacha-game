@@ -8259,3 +8259,99 @@ i.jade-credit, .credit-chip {
   .scx-shards i:nth-child(3n) { height: 70px; top: -34px; }
   .scx-grade { letter-spacing: .12em; text-indent: .12em; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  📱 v206 — 모바일 가로 모드 전용 지원 · 세로 모드 차단 오버레이
+ * --------------------------------------------------------------------------
+ *  · 모바일/터치 기기 세로 모드(폭 ≤ 767px 또는 터치 태블릿 폭 ≤ 900px + coarse)
+ *    에서만 JS 가 #rotateLockOverlay 에 .is-on 을 붙입니다.
+ *  · position: fixed; inset: 0; z-index: 2147483000 — 모든 모달/튜토리얼/화폐전쟁/하이로우 위
+ *  · touch-action: none · pointer-events: auto — 가로로 돌리기 전까지 하위 화면 완전 차단
+ *  · 가로 모드(1024×768 아이패드 가로 · 844×390 모바일 가로) · 데스크톱에서는 절대 표시되지 않습니다
+ *  · lite-mode · prefers-reduced-motion: 아이콘 회전만 정지, 차단 기능은 그대로 유지
+ * ======================================================================== */
+#rotateLockOverlay {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: none; align-items: center; justify-content: center; overflow: hidden;
+  pointer-events: auto; touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(130% 95% at 50% 0%, #1d1646 0%, #0b0d26 46%, #04050c 100%);
+  color: #fff; text-align: center;
+  font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+}
+#rotateLockOverlay.is-on { display: flex; }
+#rotateLockOverlay[hidden] { display: none !important; }
+.rl-bg {
+  position: absolute; inset: -22%; pointer-events: none;
+  background:
+    radial-gradient(38% 36% at 22% 24%, rgba(255, 111, 181, .38), transparent 70%),
+    radial-gradient(40% 40% at 78% 20%, rgba(123, 108, 255, .42), transparent 70%),
+    radial-gradient(52% 44% at 50% 92%, rgba(255, 209, 102, .18), transparent 72%),
+    radial-gradient(1.4px 1.4px at 18% 36%, rgba(255,255,255,.85), transparent 60%),
+    radial-gradient(1.2px 1.2px at 72% 58%, rgba(255,255,255,.7), transparent 60%),
+    radial-gradient(1.8px 1.8px at 40% 78%, rgba(255,233,176,.8), transparent 60%),
+    radial-gradient(1.1px 1.1px at 86% 82%, rgba(207,196,255,.75), transparent 60%),
+    radial-gradient(1.3px 1.3px at 58% 12%, rgba(255,255,255,.65), transparent 60%);
+  filter: blur(.4px);
+  animation: rlNebula 9s ease-in-out infinite alternate;
+}
+@keyframes rlNebula {
+  0% { transform: translate3d(-2%, -1.5%, 0) scale(1); opacity: .82; }
+  100% { transform: translate3d(2%, 1.5%, 0) scale(1.06); opacity: 1; }
+}
+.rl-inner {
+  position: relative; z-index: 1; width: 100%; max-width: 440px;
+  display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 26px 22px;
+}
+.rl-phone { position: relative; width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 4px; }
+.rl-body {
+  display: flex; align-items: center; justify-content: center;
+  width: 42px; height: 70px; border-radius: 10px;
+  border: 2.5px solid #ece7ff; background: linear-gradient(160deg, #342b78 0%, #0e1029 72%);
+  box-shadow: 0 0 26px rgba(185, 168, 255, .6), inset 0 0 14px rgba(255, 143, 199, .4);
+  transform-origin: 50% 50%;
+  animation: rlRotate 2.4s cubic-bezier(.5, .02, .25, 1) infinite;
+}
+.rl-screen {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  width: 30px; height: 55px; border-radius: 5px; overflow: hidden;
+  background: linear-gradient(150deg, rgba(255, 143, 199, .5), rgba(123, 108, 255, .45) 55%, rgba(255, 209, 102, .4));
+}
+.rl-screen b { font-size: 6.5px; letter-spacing: .1em; color: #fff; text-shadow: 0 0 6px rgba(255, 255, 255, .8); }
+.rl-screen em { font-style: normal; font-size: 4.5px; letter-spacing: .14em; color: #ffe9b0; opacity: .9; }
+.rl-arrow {
+  position: absolute; right: -4px; bottom: -2px; font-style: normal; font-size: 24px; line-height: 1;
+  color: #ffd166; text-shadow: 0 0 12px rgba(255, 209, 102, .85);
+  animation: rlSpin 2.4s linear infinite;
+}
+@keyframes rlRotate {
+  0%, 16% { transform: rotate(0deg); }
+  48%, 70% { transform: rotate(-90deg); }
+  94%, 100% { transform: rotate(0deg); }
+}
+@keyframes rlSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.rl-title {
+  margin: 0; font-size: clamp(22px, 7.2vw, 30px); font-weight: 900; letter-spacing: -.02em; line-height: 1.25;
+  background: linear-gradient(100deg, #ffffff 0%, #ffd9ee 38%, #ffe9b0 64%, #cfc4ff 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+  text-shadow: 0 0 26px rgba(255, 143, 199, .25);
+}
+.rl-sub { margin: 0; font-size: clamp(12.5px, 3.8vw, 14.5px); line-height: 1.6; color: #c6ccea; max-width: 320px; word-break: keep-all; }
+.rl-tag {
+  margin-top: 4px; padding: 5px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em;
+  color: #ffe9b0; border: 1px solid rgba(255, 209, 102, .38); background: rgba(255, 209, 102, .09);
+}
+/* 가로 모드로 돌리기 전까지 배경 스크롤·터치 완전 잠금 */
+html.rotate-locked, html.rotate-locked body {
+  overflow: hidden !important; overscroll-behavior: none !important;
+  height: 100% !important; touch-action: none !important;
+}
+/* ⚡ 저사양(렉 방지) 모드 · 모션 최소화 — 아이콘 회전만 정지하고 차단 기능은 유지 */
+body.lite-mode #rotateLockOverlay .rl-body, html.lite-mode #rotateLockOverlay .rl-body { animation: none !important; transform: rotate(-90deg); }
+body.lite-mode #rotateLockOverlay .rl-arrow, html.lite-mode #rotateLockOverlay .rl-arrow { animation: none !important; opacity: .55; }
+body.lite-mode #rotateLockOverlay .rl-bg, html.lite-mode #rotateLockOverlay .rl-bg { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #rotateLockOverlay .rl-body { animation: none !important; transform: rotate(-90deg); }
+  #rotateLockOverlay .rl-arrow { animation: none !important; opacity: .55; }
+  #rotateLockOverlay .rl-bg { animation: none !important; }
+}

@@ -12,30 +12,31 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Cinzel:wght@700;800;900&family=Cinzel+Decorative:wght@700;900&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=205" />
-<link rel="stylesheet" href="css/icons.css?v=205" />
-<link rel="stylesheet" href="css/adventure.css?v=205" />
-<link rel="stylesheet" href="css/admin.css?v=205" />
-<link rel="stylesheet" href="css/battle2.css?v=205" />
-<link rel="stylesheet" href="css/battlefield.css?v=205" />
-<link rel="stylesheet" href="css/standalone.css?v=205" />
-<link rel="stylesheet" href="css/home.css?v=205" />
-  <link rel="stylesheet" href="css/special.css?v=205" />
-<link rel="stylesheet" href="css/mobile.css?v=205" />
-<link rel="stylesheet" href="css/newcontent.css?v=205" />
-<link rel="stylesheet" href="css/polish.css?v=205" />
-<link rel="stylesheet" href="css/pv.css?v=205" />
-<link rel="stylesheet" href="css/grow.css?v=205" />
-<link rel="stylesheet" href="css/xmas.css?v=205" />
-<link rel="stylesheet" href="css/currencywar.css?v=205" />
-<link rel="stylesheet" href="css/highlow.css?v=205" />
-<link rel="stylesheet" href="css/perf.css?v=205" />
-<link rel="stylesheet" href="css/themes.css?v=205" />
-<link rel="stylesheet" href="css/deco.css?v=205" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=205" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=205" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=205" />
-<link rel="manifest" href="manifest.webmanifest?v=205" />
+<link rel="stylesheet" href="css/style.css?v=206" />
+<link rel="stylesheet" href="css/icons.css?v=206" />
+<link rel="stylesheet" href="css/adventure.css?v=206" />
+<link rel="stylesheet" href="css/admin.css?v=206" />
+<link rel="stylesheet" href="css/battle2.css?v=206" />
+<link rel="stylesheet" href="css/battlefield.css?v=206" />
+<link rel="stylesheet" href="css/standalone.css?v=206" />
+<link rel="stylesheet" href="css/home.css?v=206" />
+  <link rel="stylesheet" href="css/special.css?v=206" />
+<link rel="stylesheet" href="css/mobile.css?v=206" />
+<link rel="stylesheet" href="css/newcontent.css?v=206" />
+<link rel="stylesheet" href="css/polish.css?v=206" />
+<link rel="stylesheet" href="css/pv.css?v=206" />
+<link rel="stylesheet" href="css/grow.css?v=206" />
+<link rel="stylesheet" href="css/xmas.css?v=206" />
+<link rel="stylesheet" href="css/currencywar.css?v=206" />
+<link rel="stylesheet" href="css/highlow.css?v=206" />
+<link rel="stylesheet" href="css/perf.css?v=206" />
+<link rel="stylesheet" href="css/themes.css?v=206" />
+<link rel="stylesheet" href="css/deco.css?v=206" />
+<link rel="stylesheet" href="css/gift.css?v=206" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=206" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=206" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=206" />
+<link rel="manifest" href="manifest.webmanifest?v=206" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -440,6 +441,7 @@
       <div class="comm-chips">
         <button class="comm-chip" data-open="ach" id="btnAchNav" type="button"><svg class="ni ni-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="15" r="5.2" fill="currentColor" opacity=".12"/><circle cx="12" cy="15" r="5.2"/><path d="M8 3l3.4 6.8M16 3l-3.4 6.8M8 3h2.2M13.8 3H16"/><path d="M12 12L13 14L15 15L13 16L12 18L11 16L9 15L11 14Z" fill="currentColor" stroke="none" opacity=".75"/></svg> 업적<i class="nav-dot gold" id="achDot" hidden>0</i></button>
         <button class="comm-chip" data-open="friends" type="button"><svg class="ni ni-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8.5" r="3.5" fill="currentColor" opacity=".14"/><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5c.7-3.5 3.2-5.7 6.5-5.7s5.8 2.2 6.5 5.7"/><circle cx="16.5" cy="9" r="2.8"/><path d="M16 13.8c2.8.2 4.8 2 5.5 5.7"/></svg> 친구·대결<i class="nav-dot" id="friendDot" hidden>0</i></button>
+        <button class="comm-chip comm-chip-gift" data-open="friends" data-open-tab="gift" type="button"><span aria-hidden="true">🎁</span> 선물<i class="nav-dot gift" id="giftDot" hidden>0</i></button>
         <button class="comm-chip" data-open="bug" type="button"><svg class="ni ni-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l9 15.5H3z" fill="currentColor" opacity=".14"/><path d="M12 3.5l9 15.5H3z"/><path d="M12 9.5v4.6M12 17v.1"/></svg> 버그 제보</button>
         <button class="comm-chip" data-open="leaderboard" type="button"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg> 리더보드</button>
         <button class="comm-chip" data-open="brags" type="button"><svg class="ni ni-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0z" fill="currentColor" opacity=".18"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5.5H4v1.8a3.2 3.2 0 0 0 3.3 3.2M17 5.5h3v1.8a3.2 3.2 0 0 1-3.3 3.2M12 14v4M8.8 20.5h6.4M10 18h4v2.5h-4z"/></svg> 자랑 피드</button>
@@ -875,29 +877,41 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/perf.js?v=205"></script>
-<script src="js/icons.js?v=205"></script>
-<script src="data/pool.js?v=205"></script>
-<script src="data/breakthrough.js?v=205"></script>
-<script src="data/skills.js?v=205"></script>
-<script src="js/gacha.js?v=205"></script>
-  <script src="js/special.js?v=205"></script>
-<script src="js/fb.js?v=205"></script>
-<script src="js/app.js?v=205"></script>
-<script src="js/party.js?v=205"></script>
-<script src="js/roulette.js?v=205"></script>
-<script src="js/battlefx.js?v=205"></script>
-<script src="js/btteam.js?v=205"></script>
-<script src="js/pvp.js?v=205"></script>
-<script src="js/adventure.js?v=205"></script>
-<script src="js/newcontent.js?v=205"></script>
-<script src="js/currencywar.js?v=205"></script>
-<script src="js/highlow.js?v=205"></script>
-<script src="js/christmas.js?v=205"></script>
-<script src="js/bounty.js?v=205"></script>
-<script src="js/chat.js?v=205"></script>
-<script src="js/deco.js?v=205"></script>
-<script src="js/pv.js?v=205"></script>
-<script src="js/sound.js?v=205"></script>
+<!-- 📱 v206 모바일 가로 모드 전용 — 세로 모드 차단 오버레이 (가로로 돌리기 전까지 하위 화면 터치·클릭·스크롤 차단) -->
+<div id="rotateLockOverlay" class="rotate-lock" hidden role="alertdialog" aria-modal="true" aria-labelledby="rotateLockTitle" aria-describedby="rotateLockSub">
+  <span class="rl-bg" aria-hidden="true"></span>
+  <div class="rl-inner">
+    <span class="rl-phone" aria-hidden="true"><i class="rl-body"><i class="rl-screen"><b>ASTRA</b><em>STARLIGHT</em></i></i><i class="rl-arrow">⟳</i></span>
+    <h2 class="rl-title" id="rotateLockTitle">가로 모드로 돌려주세요</h2>
+    <p class="rl-sub" id="rotateLockSub">더 넓고 깔끔한 화면으로 즐기실 수 있어요 · 화면 회전 후 바로 시작됩니다</p>
+    <span class="rl-tag">ASTRA: STARLIGHT · 모바일 가로 모드 전용</span>
+  </div>
+</div>
+
+<script src="js/perf.js?v=206"></script>
+<script src="js/icons.js?v=206"></script>
+<script src="data/pool.js?v=206"></script>
+<script src="data/breakthrough.js?v=206"></script>
+<script src="data/skills.js?v=206"></script>
+<script src="js/gacha.js?v=206"></script>
+  <script src="js/special.js?v=206"></script>
+<script src="js/fb.js?v=206"></script>
+<script src="js/app.js?v=206"></script>
+<script src="js/party.js?v=206"></script>
+<script src="js/roulette.js?v=206"></script>
+<script src="js/battlefx.js?v=206"></script>
+<script src="js/btteam.js?v=206"></script>
+<script src="js/pvp.js?v=206"></script>
+<script src="js/adventure.js?v=206"></script>
+<script src="js/newcontent.js?v=206"></script>
+<script src="js/gift.js?v=206"></script>
+<script src="js/currencywar.js?v=206"></script>
+<script src="js/highlow.js?v=206"></script>
+<script src="js/christmas.js?v=206"></script>
+<script src="js/bounty.js?v=206"></script>
+<script src="js/chat.js?v=206"></script>
+<script src="js/deco.js?v=206"></script>
+<script src="js/pv.js?v=206"></script>
+<script src="js/sound.js?v=206"></script>
 </body>
 </html>

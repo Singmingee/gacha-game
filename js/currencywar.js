@@ -1630,8 +1630,10 @@
   function hudHtml() {
     var hpMax = HP_MAX + (run.mods.hpMax || 0);
     var hp = Math.max(0, Math.round(run.hp));
-    var kind = nodeTypeAt(run.dim, run.idx);
-    var km = NODE_META[kind] || NODE_META.combat;
+    var tnOn = isTournActive();
+    var tnRd = tnOn ? trnRoundOf(room) : null;
+    var kind = tnOn ? 'combat' : nodeTypeAt(run.dim, run.idx);
+    var km = tnOn ? { ico: 'trophy', color: '#ffd166', name: '토너먼트' } : (NODE_META[kind] || NODE_META.combat);
     var tier = tierState();
     var cur = tierDef(tier.index);
     /* 🚪 친구 방 모드에서만 방 현황 버튼 — 솔로 인게임에는 두지 않습니다 (v192) */
@@ -1651,9 +1653,9 @@
       '<div class="cw-tm">' +
         '<span class="cw-stage-lb" style="--ec:' + km.color + '">' +
           '<i>' + ico(km.ico) + '</i>' +
-          '<span><b>준비 단계</b><em>' + run.dim + '-' + run.idx + '</em></span>' +
+          '<span><b>' + (tnOn ? '토너먼트 준비' : '준비 단계') + '</b><em>' + (tnOn ? esc(tnRd ? tnRd.name : '') : (run.dim + '-' + run.idx)) + '</em></span>' +
         '</span>' +
-        stageTimelineHtml() +
+        (tnOn ? '' : stageTimelineHtml()) +
         '<span class="cw-hi hp" title="파티 HP — 0이 되면 도전 실패">' + ico('heart') + '<b>' + hp + '</b><em>/' + hpMax + '</em></span>' +
       '</div>' +
       '<div class="cw-acts">' +
@@ -2050,6 +2052,19 @@
   }
   /** v195 — [출전] CTA는 하단 독 오른쪽([상점] 옆)으로 이동 (보드 우측 레일 제거) */
   function ctaHtml() {
+    if (isTournActive()) {
+      var meT = meInfo() || {};
+      var tt = room.tournament || {};
+      var foundT = trnFindMyMatch(room, meT.id);
+      var rnoT = Math.max(0, Math.min((tt.rounds || []).length - 1, Math.floor(Number(tt.roundNo) || 0)));
+      var rdyT = trnDeckReady(room, rnoT, meT.id);
+      var oppT = foundT && foundT.m ? trnOppOf(room, foundT.m, meT.id) : '';
+      var canPrep = !!(foundT && foundT.m && foundT.m.status === 'pending' && !rdyT);
+      return '<button type="button" class="cw-ab go trn" data-cw="trnReady" style="--ec:#ffd166"' + (canPrep ? '' : ' disabled') + ' title="준비 완료 — 상대가 준비하면 1:1 자동 전투가 시작됩니다">' +
+        '<i>' + ico('trophy') + '</i>' +
+        '<span><b>' + (rdyT ? '준비 완료 — 대기' : (canPrep ? '준비 완료' : '대기 중')) + '</b><em>' + esc(oppT ? ('vs ' + oppT) : (tt.phase === 'done' ? '토너먼트 종료' : '다음 대진 대기')) + '</em></span>' +
+      '</button>';
+    }
     var kind = nodeTypeAt(run.dim, run.idx);
     var m = NODE_META[kind] || NODE_META.combat;
     var tips = {
@@ -2092,7 +2107,7 @@
     root.innerHTML =
       '<div class="cw-top">' + hudHtml() + '</div>' +
       roomStripHtml() +
-      variantBarHtml() +
+      (isTournActive() ? trnBarHtml() : variantBarHtml()) +
       stratBarHtml() +
       '<div class="cw-main">' +
         synColumnHtml() +
@@ -2216,6 +2231,24 @@
         toast('🏅 내 티어 — ' + tierDef(tnow.index).name + ' (' + (tnow.index + 1) + '/' + TIERS.length + ') · 최고 라운드 ' + (tnow.bestStage || '-'), 'gold');
         return;
       }
+      /* 🏆 v206 토너먼트 서바이벌 · 1:1 관전 뷰어 */
+      if (act === 'roomType') { roomCreateTourn = (btn.getAttribute('data-t') === 'tournament'); ui('tab'); render(); return; }
+      if (act === 'trnReady') { trnReady(); return; }
+      if (act === 'trnBracketOpen') { trnOpenBracket(); return; }
+      if (act === 'trnAgain') { trnAgain(); return; }
+      if (act === 'trnLeave') { trnForfeitLeave(); return; }
+      if (act.indexOf('trnWatch:') === 0) { var wp = act.slice(9).split(':'); trnWatchMatch(Number(wp[0]) || 0, Number(wp[1]) || 0); return; }
+      if (act === 'duelSpd') {
+        if (trnDuel) {
+          trnDuel.speed = Number(btn.getAttribute('data-spd')) === 2 ? 2 : 1;
+          var hsp = document.getElementById('cwArena');
+          if (hsp) hsp.querySelectorAll('.cw-duel .spd').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-spd')) === trnDuel_speed()); });
+          ui('tab');
+        }
+        return;
+      }
+      if (act === 'duelSkip') { trnDuelSkip(); return; }
+      if (act === 'duelDone' || act === 'duelClose') { trnCloseDuel(true); return; }
       if (act === 'roomOpen') { roomOpenFromLobby(); return; }
       if (act === 'roomBack') { roomBackToLobby(); return; }
       if (act === 'roomCreate') { createRoomFlow(); return; }
@@ -2714,8 +2747,8 @@
     pendingUnderCap = null;
     overlay = $('#cwOverlay') || overlay;
     if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
-    /* 전투 중이 아니면 아레나 레이어도 정리 */
-    if (!battle || battle.done || !battle.running) closeArena();
+    /* 전투·토너먼트 관전 뷰어가 떠 있지 않으면 아레나 레이어도 정리 (🏆 v206: trnDuel 보호) */
+    if ((!battle || battle.done || !battle.running) && !trnDuel) closeArena();
     overlay = $('#cwOverlay') || overlay;
   }
 
@@ -2968,6 +3001,7 @@
    *  노드 진행
    * ==================================================================== */
   function enterNode() {
+    if (isTournActive()) return;                  // 🏆 v206 토너먼트 — 노드 대신 [준비 완료]
     if (battle && !battle.done) return;          // 이미 전투가 진행 중이면 무시
     if (run.phase === 'battle') return;
     var kind = nodeTypeAt(run.dim, run.idx);
@@ -4247,9 +4281,11 @@
         if (!r.host && !r.players) return;
         if (r.createdAt && now - r.createdAt > ROOM_TTL_MS) return;
         var cnt = r.players ? Object.keys(r.players).length : 0;
-        if (r.status === 'waiting' && cnt >= ROOM_MAX) return;
+        var mx = Math.max(1, Math.floor(Number(r.maxPlayers) || ROOM_MAX));
+        if (r.status === 'waiting' && cnt >= mx) return;
         if (r.status === 'playing' && cnt === 0) return;
-        out.push({ code: code, hostNick: r.hostNick || '친구', count: cnt, status: r.status, variant: r.variant || '', createdAt: r.createdAt || 0 });
+        out.push({ code: code, hostNick: r.hostNick || '친구', count: cnt, status: r.status, variant: r.variant || '',
+          tourn: r.roomType === 'tournament', max: mx, createdAt: r.createdAt || 0 });
       });
       out.sort(function (a, b) {
         if (a.status !== b.status) return a.status === 'waiting' ? -1 : 1;   // 입장 가능한 대기실 먼저
@@ -4309,10 +4345,12 @@
       var code = genRoomCode();
       G.get('/cwRooms/' + enc(code)).then(function (ex) {
         if (ex && (ex.host || ex.players)) { if (attempt++ < 5) tryOne(); else toast('방 코드를 만들지 못했어요 — 다시 시도해 주세요', 'warn'); return; }
-        var rv = roomCreateVariant ? dailyVariant() : null;   // 🌀 v203 친구 방도 오리지널 / 변칙 룰 선택
+        var isT = !!roomCreateTourn;                                          // 🏆 v206 토너먼트 서바이벌 방
+        var rv = (!isT && roomCreateVariant) ? dailyVariant() : null;   // 🌀 v203 친구 방도 오리지널 / 변칙 룰 선택
         var payload = {
           code: code, host: me.id, hostNick: me.nick, createdAt: Date.now(), status: 'waiting',
-          seed: Math.floor(Math.random() * 1e9), isPublic: !!roomCreatePublic, maxPlayers: ROOM_MAX,
+          roomType: isT ? 'tournament' : 'normal',
+          seed: Math.floor(Math.random() * 1e9), isPublic: !!roomCreatePublic, maxPlayers: isT ? ROOM_MAX_TOURN : ROOM_MAX,
           variant: rv ? rv.id : '', variantDay: rv ? kstDayKey() : '',
           players: {}
         };
@@ -4344,7 +4382,8 @@
       }
       if (r.status !== 'waiting') { toast('이미 시작했거나 끝난 방이에요 — 새 방을 만들어 주세요', 'warn'); return; }
       var cnt = r.players ? Object.keys(r.players).length : 0;
-      if (cnt >= ROOM_MAX) { toast('방이 가득 찼어요 (최대 ' + ROOM_MAX + '명)', 'warn'); return; }
+      var mxJoin = Math.max(1, Math.floor(Number(r.maxPlayers) || ROOM_MAX));
+      if (cnt >= mxJoin) { toast('방이 가득 찼어요 (최대 ' + mxJoin + '명)', 'warn'); return; }
       var rec = roomPlayerRec(me, false, false);
       return G.patch('/cwRooms/' + enc(code) + '/players/' + enc(me.id), rec).then(function () {
         return G.get('/cwRooms/' + enc(code));
@@ -4400,6 +4439,7 @@
     var me = meInfo();
     if (!me || !roomCode || !room) return;
     if (room.host !== me.id) { toast('방장만 시작할 수 있어요', 'warn'); return; }
+    if (isTournRoom(room)) { hostStartTournament(); return; }   // 🏆 v206 토너먼트 서바이벌 시작
     var list = roomPlayers();
     var notReady = list.filter(function (p) { return p.uid !== room.host && !p.ready; });
     if (notReady.length) { toast((notReady[0].nick || '친구') + ' 님이 준비할 때까지 기다려 주세요', 'warn'); return; }
@@ -4413,6 +4453,7 @@
   }
   function enterRoomGame(r) {
     if (!r || r.status !== 'playing') return;
+    if (isTournRoom(r)) { trnEnterRoom(r); return; }   // 🏆 v206 토너먼트 서바이벌
     if (mode === 'room' && screen === 'game' && run && !run.__settled) return;
     stopRoomPoll();
     mode = 'room';
@@ -4486,6 +4527,15 @@
       if (!roomCode) return;
       if (!r || (!r.host && !r.players)) { onRoomClosed(); return; }
       room = r;
+      if (isTournRoom(r)) {                       // 🏆 v206 토너먼트 서바이벌
+        if (r.status === 'playing') {
+          if (mode !== 'room') { enterRoomGame(r); return; }
+          trnOnRoom(r);
+        } else if (r.status === 'waiting') {
+          if (screen === 'room' && mode === 'solo') render();
+        }
+        return;
+      }
       if (r.status === 'playing') {
         if (mode !== 'room') { enterRoomGame(r); return; }
         if (screen === 'game' && run && !run.__settled) updateRoomStrip();
@@ -4497,6 +4547,7 @@
   }
   function onRoomClosed() {
     stopRoomPoll(); cancelRoomSync();
+    trnHideDuel(); trnResetUi();
     roomCode = null; room = null;
     if (mode === 'room') {
       mode = 'solo'; run = null; screen = 'lobby';
@@ -4520,9 +4571,1038 @@
         else if (r.host === me.id) G.patch('/cwRooms/' + enc(code), { host: others[0] }).catch(function () {});
       }
     }
+    trnHideDuel(); trnResetUi();
     roomCode = null; room = null;
     bumpPresence();
     if (showToast !== false) toast('친구 방에서 나왔어요');
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🏆 v206 — 화폐전쟁 「토너먼트 서바이벌 대진표」
+   * ----------------------------------------------------------------------
+   *  · 친구 방 종류: 'normal' | 'tournament' (최대 2~8명 · 2^k 대진표 · 홀수/비정원은 부전승)
+   *  · RTDB /cwRooms/{code}/tournament : { id, size, rounds:[{no,name,matches:[...]}], roundNo, phase, champion, players }
+   *      match = { id, a, b, winner, loser, status:'pending'|'bye'|'done'|'void', seed, rounds, at, aPct, bPct, forfeit }
+   *  · RTDB /cwRooms/{code}/trnDecks/{roundNo}/{uid} : 각 참가자가 [준비 완료]한 덱 스냅샷(buildAllies 결과)
+   *  · 양쪽 덱이 모이면 방장(심판)이 simulateDuel(결정적 시뮬레이션)로 승패를 기록 → 패자 즉시 탈락
+   *  · 티어 변동 없음(+0) · 순위별 참가/우승 보상(은하옥·성운 크레딧) · 방장 [🔄 다시 토너먼트]
+   * ==================================================================== */
+  var ROOM_MAX_TOURN = 8;
+  var TRN_SEED_ORDER = { 2: [0, 1], 4: [0, 3, 2, 1], 8: [0, 7, 4, 3, 2, 5, 6, 1] };
+  var TRN_REWARD = {
+    1: { place: 1, label: '우승', gems: 150, credits: 700 },
+    2: { place: 2, label: '준우승', gems: 80, credits: 400 },
+    3: { place: 3, label: '4강 탈락', gems: 50, credits: 300 },
+    5: { place: 5, label: '참가', gems: 30, credits: 200 }
+  };
+  function trnRewardOf(place) {
+    if (place === 1) return TRN_REWARD[1];
+    if (place === 2) return TRN_REWARD[2];
+    if (place === 3 || place === 4) return TRN_REWARD[3];
+    return TRN_REWARD[5];
+  }
+  function isTournRoom(r) { return !!(r && r.roomType === 'tournament'); }
+  function isTournActive() { return mode === 'room' && !!room && isTournRoom(room); }
+  var roomCreateTourn = false;      // 🏆 v206 — 방 만들기: 토너먼트 서바이벌
+  var trnUi = { tid: '', stage: '', synced: '', finDuel: '', seen: {} };
+  var trnDuel = null;
+  var trnRefBusy = false;
+  var trnRefAt = 0;
+
+  function trnResetUi() {
+    trnUi = { tid: '', stage: '', synced: '', finDuel: '', seen: {} };
+    trnRefBusy = false; trnRefAt = 0;
+  }
+  function trnMatchSeed(id, r, m) { return ((hashStr(String(id) + ':' + r + ':' + m) % 1000000007) + 1) % 1000000007; }
+  function trnNextPow2(n) { var s = 2; while (s < n) s *= 2; return Math.min(s, ROOM_MAX_TOURN); }
+  function trnRoundName(size, ri) {
+    var rem = size >> ri;
+    if (rem <= 2) return '결승';
+    return rem + '강';
+  }
+  /** 참가자 → 대진표 생성 (시드 셔플 · 부전승 자동 처리) */
+  function trnBuildTournament(players, seed, id) {
+    var n = Math.min(ROOM_MAX_TOURN, Math.max(2, players.length));
+    var size = trnNextPow2(n);
+    var rng = mulberry32(((seed >>> 0) ^ 0x9e3779b9) >>> 0);
+    var list = players.slice(0, n).map(function (p) { return { uid: p.uid, nick: p.nick || p.uid }; });
+    var shuffled = shuffle(list, rng);
+    var order = TRN_SEED_ORDER[size] || TRN_SEED_ORDER[8];
+    var slots = order.map(function (si) { return si < shuffled.length ? shuffled[si] : null; });
+    var totalRounds = Math.round(Math.log(size) / Math.LN2);
+    var pmap = {};
+    shuffled.forEach(function (p) { pmap[p.uid] = p.nick; });
+    var rounds = [];
+    for (var ri = 0; ri < totalRounds; ri++) {
+      var mc = size >> (ri + 1);
+      var matches = [];
+      for (var mi = 0; mi < mc; mi++) {
+        var a = '', b = '';
+        if (ri === 0) {
+          a = slots[mi * 2] ? slots[mi * 2].uid : '';
+          b = slots[mi * 2 + 1] ? slots[mi * 2 + 1].uid : '';
+        }
+        var mm = { id: 'r' + ri + 'm' + mi, a: a, b: b, winner: '', loser: '', status: 'pending',
+          seed: trnMatchSeed(id, ri, mi), rounds: 0, at: 0, aPct: 0, bPct: 0, forfeit: false };
+        if (ri === 0) {
+          if (a && !b) { mm.status = 'bye'; mm.winner = a; }
+          else if (!a && b) { mm.status = 'bye'; mm.winner = b; }
+          else if (!a && !b) { mm.status = 'void'; }
+        }
+        matches.push(mm);
+      }
+      rounds.push({ no: ri + 1, name: trnRoundName(size, ri), matches: matches });
+    }
+    /* 1라운드 부전승 → 2라운드 슬롯 자동 배정 */
+    if (rounds.length > 1) {
+      rounds[0].matches.forEach(function (mm, mi) {
+        if (mm.status === 'bye' && mm.winner) {
+          var nx = rounds[1].matches[Math.floor(mi / 2)];
+          if (nx) { if (mi % 2 === 0) nx.a = mm.winner; else nx.b = mm.winner; }
+        }
+      });
+    }
+    return { id: id, size: size, n: n, rounds: rounds, roundNo: 0, phase: 'prep', champion: '', players: pmap, startedAt: id, updatedAt: Date.now() };
+  }
+
+  /* ── 1:1 결정적 전투 시뮬레이션 — 양쪽 모두 같은 규칙(역할별 스킬 · 마나 100) ── */
+  function simulateDuel(rawA, rawB, seed) {
+    function mk(list, tag) {
+      return (list || []).map(function (u, i) {
+        var hp = Math.max(1, Math.round(Number(u.maxHp) || 1));
+        return {
+          side: tag, uid: tag + ':' + (u.uid || ('u' + i)), cardId: u.cardId || '', name: u.name || cardName(u.cardId),
+          star: Math.max(1, Math.floor(Number(u.star) || 1)),
+          role: (u.role === 'sub' || u.role === 'support' || u.role === 'healer') ? u.role : 'dealer',
+          element: u.element || 'physical', color: u.color || '#8fd4ff',
+          zone: u.zone === 'front' ? 'front' : 'back',
+          row: Math.max(0, Math.floor(Number(u.row) || 0)), col: Math.max(0, Math.floor(Number(u.col) || 0)),
+          maxHp: hp, hp: hp, atk: Math.max(1, Number(u.atk) || 1), def: Math.max(0, Number(u.def) || 0),
+          spd: Math.max(1, Number(u.spd) || 100), crit: clamp(Number(u.crit) || 0.05, 0, 0.9), critDmg: Math.max(1, Number(u.critDmg) || 1.6),
+          pierce: clamp(Number(u.pierce) || 0, 0, 0.85), dmgCut: clamp(Number(u.dmgCut) || 0, 0, 0.6),
+          backBonus: Number(u.backBonus) || 0, lifesteal: clamp(Number(u.lifesteal) || 0, 0, 1), basicBonus: Number(u.basicBonus) || 0,
+          firstDouble: !!u.firstDouble, alive: true, mana: 0, manaMax: 100, atkUp: 0, didDouble: false
+        };
+      });
+    }
+    var A = mk(rawA, 'A'), B = mk(rawB, 'B');
+    var groups = { A: A, B: B };
+    function other(tag) { return tag === 'A' ? B : A; }
+    function alive(arr) { return arr.filter(function (x) { return x.alive; }); }
+    var rng = mulberry32(((Number(seed) || 1) >>> 0));
+    var limit = 18;
+    var ev = [];
+    function pickTarget(enemies) {
+      var list = alive(enemies); if (!list.length) return null;
+      var front = list.filter(function (f) { return f.zone === 'front'; });
+      var pool = front.length ? front : list;
+      var sorted = pool.slice().sort(function (a, b) { return a.hp - b.hp; });
+      return rng() < 0.7 ? sorted[0] : pool[Math.floor(rng() * pool.length)];
+    }
+    function lowest(arr) { var l = alive(arr); if (!l.length) return null; return l.slice().sort(function (a, b) { return (a.hp / a.maxHp) - (b.hp / b.maxHp); })[0]; }
+    function strongest(arr) { var l = alive(arr); if (!l.length) return null; return l.slice().sort(function (a, b) { return b.atk - a.atk; })[0]; }
+    function manaUp(u, n) { if (!u || !u.alive) return; u.mana = Math.min(u.manaMax || 100, (u.mana || 0) + n); }
+    function hit(src, dst, mult, flags) {
+      if (!dst || !dst.alive) return 0;
+      flags = flags || {};
+      var atk = src.atk * (1 + (src.atkUp || 0));
+      var def = dst.def * (1 - clamp(src.pierce || 0, 0, 0.85));
+      var raw = atk * mult * (130 / (130 + Math.max(0, def)));
+      if (flags.basic && src.basicBonus) raw *= 1 + src.basicBonus;
+      var crit = rng() < (src.crit || 0.05);
+      if (crit) raw *= (src.critDmg || 1.6);
+      if (dst.dmgCut) raw *= (1 - dst.dmgCut);
+      var dmg = Math.max(1, Math.round(raw));
+      dst.hp = Math.max(0, dst.hp - dmg);
+      if (src.lifesteal) { var hl = Math.round(dmg * src.lifesteal); if (hl > 0 && src.alive) src.hp = Math.min(src.maxHp, src.hp + hl); }
+      var dead = dst.hp <= 0;
+      if (dead) dst.alive = false;
+      ev.push({ t: 'hit', s: src.side, su: src.uid, du: dst.uid, dmg: dmg, crit: crit, skill: !!flags.skill, hp: dst.hp, mhp: dst.maxHp, dead: dead, elem: dst.element });
+      if (!flags.noMana) { manaUp(src, flags.skill ? 0 : 18); manaUp(dst, 9); }
+      if (src.alive) ev.push({ t: 'mana', du: src.uid, mana: src.mana });
+      if (dst.alive) ev.push({ t: 'mana', du: dst.uid, mana: dst.mana });
+      return dmg;
+    }
+    function heal(src, dst, amount) {
+      if (!dst || !dst.alive) return;
+      var amt = Math.round(amount); if (amt <= 0) return;
+      dst.hp = Math.min(dst.maxHp, dst.hp + amt);
+      ev.push({ t: 'heal', s: src.side, su: src.uid, du: dst.uid, dmg: amt, hp: dst.hp, mhp: dst.maxHp });
+    }
+    function cast(a, allies, foes) {
+      a.mana = 0;
+      var isFront = a.zone === 'front';
+      var backPow = 1 + (a.backBonus || 0);
+      ev.push({ t: 'cast', su: a.uid, s: a.side, role: a.role });
+      if (!isFront) {
+        if (a.role === 'healer') heal(a, lowest(allies), a.atk * 1.5 * backPow);
+        else if (a.role === 'support') {
+          var t2 = strongest(allies);
+          if (t2) { t2.atkUp = clamp((t2.atkUp || 0) + 0.18 * backPow, 0, 0.6); ev.push({ t: 'buff', s: a.side, su: a.uid, du: t2.uid, up: t2.atkUp }); }
+          heal(a, lowest(allies), a.atk * 0.6 * backPow);
+        } else if (a.role === 'sub') hit(a, pickTarget(foes), 1.35 * backPow, { skill: true });
+        else hit(a, pickTarget(foes), 1.5 * backPow, { skill: true });
+        return;
+      }
+      if (a.role === 'dealer') alive(foes).slice(0, 3).forEach(function (f) { hit(a, f, 1.35, { skill: true, noMana: true }); });
+      else if (a.role === 'sub') hit(a, pickTarget(foes), 2.6, { skill: true, noMana: true });
+      else if (a.role === 'support') {
+        alive(allies).forEach(function (x) { x.atkUp = clamp((x.atkUp || 0) + 0.08, 0, 0.6); });
+        ev.push({ t: 'buff', s: a.side, su: a.uid, du: a.uid, up: 1 });
+        heal(a, lowest(allies), a.atk * 0.7);
+      } else { heal(a, lowest(allies), a.atk * 1.5); hit(a, pickTarget(foes), 0.9, { skill: true, noMana: true }); }
+    }
+    function act(a, allies, foes) {
+      if ((a.mana || 0) >= (a.manaMax || 100)) { cast(a, allies, foes); return; }
+      var isFront = a.zone === 'front';
+      var backPow = 1 + (a.backBonus || 0);
+      if (!isFront) {
+        if (a.role === 'healer') heal(a, lowest(allies), a.atk * 0.95 * backPow);
+        else if (a.role === 'support') {
+          var tg = strongest(allies);
+          if (tg && (tg.atkUp || 0) < 0.45) { tg.atkUp = clamp((tg.atkUp || 0) + 0.10 * backPow, 0, 0.6); ev.push({ t: 'buff', s: a.side, su: a.uid, du: tg.uid, up: tg.atkUp }); }
+          else heal(a, lowest(allies), a.atk * 0.5 * backPow);
+        } else if (a.role === 'sub') hit(a, pickTarget(foes), 0.62 * backPow, { basic: true });
+        else hit(a, pickTarget(foes), 0.78 * backPow, { basic: true });
+        manaUp(a, 26);
+        ev.push({ t: 'mana', du: a.uid, mana: a.mana });
+        return;
+      }
+      hit(a, pickTarget(foes), 1.0, { basic: true });
+      manaUp(a, 24);
+      ev.push({ t: 'mana', du: a.uid, mana: a.mana });
+    }
+    var round = 0;
+    while (round < limit && alive(A).length && alive(B).length) {
+      round += 1;
+      ev.push({ t: 'round', n: round });
+      var order = alive(A).concat(alive(B)).sort(function (x, y) {
+        if (y.spd !== x.spd) return y.spd - x.spd;
+        if (x.side !== y.side) return x.side === 'A' ? -1 : 1;
+        return String(x.uid) < String(y.uid) ? -1 : 1;
+      });
+      for (var oi = 0; oi < order.length; oi++) {
+        var a = order[oi];
+        if (!a.alive) continue;
+        if (!alive(A).length || !alive(B).length) break;
+        var acts = 1 + (a.firstDouble && !a.didDouble ? 1 : 0);
+        a.didDouble = true;
+        for (var rep = 0; rep < acts; rep++) {
+          if (!a.alive) continue;
+          act(a, groups[a.side], other(a.side));
+        }
+      }
+    }
+    function pct(arr) {
+      var cur = 0, mx = 0;
+      arr.forEach(function (u) { cur += Math.max(0, u.hp); mx += u.maxHp; });
+      return mx > 0 ? cur / mx : 0;
+    }
+    var aPct = pct(A), bPct = pct(B);
+    var win = 'A';
+    if (!alive(A).length && alive(B).length) win = 'B';
+    else if (!alive(B).length && alive(A).length) win = 'A';
+    else {
+      if (bPct > aPct + 1e-9) win = 'B';
+      else if (aPct > bPct + 1e-9) win = 'A';
+      else {
+        var ca = alive(A).length, cb = alive(B).length;
+        if (cb > ca) win = 'B'; else if (ca > cb) win = 'A';
+        else win = rng() < 0.5 ? 'A' : 'B';
+      }
+    }
+    ev.push({ t: 'end', win: win, round: round, aPct: aPct, bPct: bPct });
+    return { winner: win, rounds: round, limit: limit, events: ev, aPct: aPct, bPct: bPct, aAlive: alive(A).length, bAlive: alive(B).length };
+  }
+
+  /** 현재 보드(buildAllies) → 전송용 덱 스냅샷 (숫자 반올림으로 페이로드 축소) */
+  function trnDeckOf(r) {
+    return buildAllies(r).map(function (u) {
+      return {
+        uid: u.uid, cardId: u.cardId, name: u.name, star: u.star, zone: u.zone,
+        row: u.row, col: u.col, role: u.role, element: u.element, color: u.color,
+        maxHp: Math.round(u.maxHp), atk: Math.round(u.atk * 100) / 100, def: Math.round(u.def * 100) / 100,
+        spd: Math.round(u.spd * 100) / 100, crit: Math.round(u.crit * 1000) / 1000, critDmg: Math.round(u.critDmg * 100) / 100,
+        pierce: Math.round(u.pierce * 1000) / 1000, dmgCut: Math.round(u.dmgCut * 1000) / 1000,
+        backBonus: Math.round(u.backBonus * 1000) / 1000, lifesteal: Math.round((u.lifesteal || 0) * 1000) / 1000,
+        basicBonus: Math.round((u.basicBonus || 0) * 1000) / 1000, firstDouble: !!u.firstDouble
+      };
+    });
+  }
+
+  function trnNickOf(r, uid) {
+    if (!uid) return '';
+    return ((r && r.tournament && r.tournament.players && r.tournament.players[uid]) ||
+      (r && r.players && r.players[uid] && r.players[uid].nick) || uid);
+  }
+  function trnRoundOf(r) {
+    var t = r && r.tournament; if (!t || !t.rounds || !t.rounds.length) return null;
+    return t.rounds[Math.max(0, Math.min(t.rounds.length - 1, Math.floor(Number(t.roundNo) || 0)))];
+  }
+  function trnFindMyMatch(r, meId) {
+    var rd = trnRoundOf(r); if (!rd || !meId) return null;
+    for (var i = 0; i < rd.matches.length; i++) {
+      var m = rd.matches[i];
+      if (m.a === meId || m.b === meId) return { round: rd, idx: i, m: m, roundNo: Math.max(0, Math.min(r.tournament.rounds.length - 1, Math.floor(Number(r.tournament.roundNo) || 0))) };
+    }
+    return null;
+  }
+  function trnOppOf(r, m, meId) {
+    var o = m.a === meId ? m.b : m.a;
+    return o ? trnNickOf(r, o) : '';
+  }
+  function trnDeckReady(r, roundNo, uid) {
+    var d = r && r.trnDecks && r.trnDecks[roundNo] && r.trnDecks[roundNo][uid];
+    return !!(d && d.units && d.units.length);
+  }
+  /** 최종 순위 — 우승 1 · 결승 패자 2 · 4강 패자 3 · 8강 패자 5 (동순위 공유) */
+  function trnRankings(r) {
+    var t = (r && r.tournament) || {};
+    var rounds = t.rounds || [];
+    var size = t.size || 2;
+    var seat = {};
+    rounds.forEach(function (rd, ri) {
+      (rd.matches || []).forEach(function (m) {
+        if (m.status === 'done' && m.loser) seat[m.loser] = { place: Math.round(size / Math.pow(2, ri + 1)) + 1, outRound: ri };
+      });
+    });
+    var champ = t.champion || '';
+    if (!champ && rounds.length) {
+      var fm = rounds[rounds.length - 1].matches[0];
+      if (fm && fm.status === 'done' && fm.winner) champ = fm.winner;
+    }
+    if (champ) seat[champ] = { place: 1, outRound: -1 };
+    var out = [], seen = {};
+    Object.keys(t.players || {}).forEach(function (uid) {
+      seen[uid] = true;
+      var s = seat[uid] || { place: 0, outRound: 99 };
+      out.push({ uid: uid, nick: trnNickOf(r, uid), place: s.place, outRound: s.outRound });
+    });
+    Object.keys(seat).forEach(function (uid) {
+      if (!seen[uid]) out.push({ uid: uid, nick: trnNickOf(r, uid), place: seat[uid].place, outRound: seat[uid].outRound });
+    });
+    out.sort(function (a, b) {
+      var pa = a.place || 99, pb = b.place || 99;
+      if (pa !== pb) return pa - pb;
+      if (a.outRound !== b.outRound) return (a.outRound === -1 ? -999 : a.outRound) - (b.outRound === -1 ? -999 : b.outRound);
+      return String(a.nick).localeCompare(String(b.nick));
+    });
+    return out;
+  }
+  /** 순위 보상 1회 지급 (같은 회차 key 로 중복 지급 차단 · 티어 변동 없음) */
+  function trnClaimReward(r) {
+    var s = ST(); var me = meInfo(); if (!s || !me || !r || !r.tournament) return null;
+    var t = r.tournament;
+    var rk = trnRankings(r);
+    var mine = rk.filter(function (x) { return x.uid === me.id; })[0];
+    if (!mine || !mine.place) return null;
+    if (!(t.phase === 'done' || mine.outRound < 99)) return null;
+    var cw = cwState();
+    if (!cw.trnClaims || typeof cw.trnClaims !== 'object') cw.trnClaims = {};
+    var key = (roomCode || 'room') + ':' + String(t.id || t.startedAt || '');
+    if (cw.trnClaims[key]) return null;
+    var rw = trnRewardOf(mine.place);
+    cw.trnClaims[key] = { place: mine.place, gems: rw.gems, credits: rw.credits, at: Date.now() };
+    cw.trnRuns = Math.max(0, Math.floor(Number(cw.trnRuns) || 0)) + 1;
+    if (mine.place === 1) cw.trnWins = Math.max(0, Math.floor(Number(cw.trnWins) || 0)) + 1;
+    cw.trnBestPlace = Math.max(1, Math.min(Number(cw.trnBestPlace) || 99, mine.place));
+    s.gems = Math.max(0, (Number(s.gems) || 0) + rw.gems);
+    s.credits = Math.max(0, (Number(s.credits) || 0) + rw.credits);
+    try { BR().saveState({ immediate: true }); BR().renderStatus(); } catch (e) {}
+    try { if (global.GachaFB && global.GachaFB.patch) global.GachaFB.patch('/users/' + enc(me.id) + '/cwTourn/' + enc(key), { place: mine.place, gems: rw.gems, credits: rw.credits, at: Date.now() }).catch(function () {}); } catch (e) {}
+    try { if (BR().logActivity) BR().logActivity('money', '🏆 화폐전쟁 토너먼트 ' + (mine.place === 1 ? '우승!' : mine.place + '위') + ' — 은하옥 +' + rw.gems + ' · 성운 크레딧 +' + rw.credits + ' (티어 +0)', { tourn: true, place: mine.place, gems: rw.gems, credits: rw.credits }); } catch (e) {}
+    toast('🏆 토너먼트 ' + (mine.place === 1 ? '우승 보상' : mine.place + '위 보상') + ' — 은하옥 +' + rw.gems + ' · 성운 크레딧 +' + rw.credits + ' (티어 변동 없음)', 'gold');
+    try { BR().renderHome(); } catch (e) {}
+    return rw;
+  }
+
+  /* ── 방장(심판) — 양쪽 덱이 모인 매치를 결정적 시뮬레이션으로 정산 · 대진 진행 ── */
+  function trnReferee(r) {
+    if (!isTournRoom(r) || r.status !== 'playing') return;
+    var me = meInfo(); if (!me || r.host !== me.id) return;
+    if (trnRefBusy) return;
+    if (Date.now() - trnRefAt < 350) return;
+    var t = r.tournament; if (!t || !Array.isArray(t.rounds) || !t.rounds.length) return;
+    if (t.phase === 'done') return;
+    var G = fb(); var code = roomCode; if (!G || !code) return;
+    var cur = Math.max(0, Math.min(t.rounds.length - 1, Math.floor(Number(t.roundNo) || 0)));
+    var round = t.rounds[cur];
+    var base = '/cwRooms/' + enc(code) + '/tournament';
+    var decks = (r.trnDecks && r.trnDecks[cur]) || {};
+    var pls = r.players || {};
+    var ops = [];
+    var finalRound = cur === t.rounds.length - 1;
+    var resolving = false;
+    function fillNext(mi, winner) {
+      if (!winner || cur + 1 >= t.rounds.length) return;
+      var nm = Math.floor(mi / 2), side = (mi % 2 === 0) ? 'a' : 'b';
+      var nxr = t.rounds[cur + 1]; var nx = nxr && nxr.matches && nxr.matches[nm];
+      if (nx && nx[side] !== winner) ops.push({ path: base + '/rounds/' + (cur + 1) + '/matches/' + nm + '/' + side, val: winner });
+    }
+    for (var mi = 0; mi < round.matches.length; mi++) {
+      var m = round.matches[mi];
+      if (m.status === 'done' || m.status === 'bye') { fillNext(mi, m.winner); continue; }
+      if (m.status === 'void') continue;
+      if (!m.a || !m.b) continue;
+      var dA = decks[m.a], dB = decks[m.b];
+      var pA = pls[m.a] || {}, pB = pls[m.b] || {};
+      var winner = '', loser = '', info = null;
+      if (pA.left && !dA) { winner = m.b; loser = m.a; info = { forfeit: true }; }
+      else if (pB.left && !dB) { winner = m.a; loser = m.b; info = { forfeit: true }; }
+      else if (dA && dB && dA.units && dB.units && dA.units.length && dB.units.length) {
+        var seedv = m.seed || trnMatchSeed(t.id, cur, mi);
+        var duel = simulateDuel(dA.units, dB.units, seedv);
+        winner = duel.winner === 'A' ? m.a : m.b;
+        loser = duel.winner === 'A' ? m.b : m.a;
+        info = { rounds: duel.rounds, aPct: duel.aPct, bPct: duel.bPct, seedv: seedv };
+      } else continue;
+      resolving = true;
+      ops.push({ path: base + '/rounds/' + cur + '/matches/' + mi, val: {
+        status: 'done', winner: winner, loser: loser, rounds: info.rounds || 0,
+        seed: info.seedv || m.seed || 0, at: Date.now(), forfeit: !!info.forfeit,
+        aPct: info.aPct != null ? Math.round(info.aPct * 1000) / 1000 : 0,
+        bPct: info.bPct != null ? Math.round(info.bPct * 1000) / 1000 : 0
+      }});
+      ops.push({ path: '/cwRooms/' + enc(code) + '/players/' + enc(loser), val: { eliminated: true, trnOutRound: cur, trnReady: false, updatedAt: Date.now() } });
+      fillNext(mi, winner);
+      if (finalRound) {
+        ops.push({ path: base + '/phase', val: 'done' });
+        ops.push({ path: base + '/champion', val: winner });
+        ops.push({ path: base + '/finishedAt', val: Date.now() });
+        ops.push({ path: '/cwRooms/' + enc(code) + '/players/' + enc(winner), val: { eliminated: false, trnChampion: true, trnReady: false, updatedAt: Date.now() } });
+      }
+    }
+    var roundAllDone = round.matches.every(function (mm) { return mm.status === 'done' || mm.status === 'bye' || mm.status === 'void'; });
+    if (roundAllDone && !resolving && cur + 1 < t.rounds.length) {
+      var nxr2 = t.rounds[cur + 1];
+      var readyNext = nxr2 && nxr2.matches && nxr2.matches.every(function (mm) { return mm.a && mm.b; });
+      var pendingFill = ops.some(function (o) { return /\/matches\/\d+\/[ab]$/.test(o.path); });
+      if (readyNext && !pendingFill) ops.push({ path: base + '/roundNo', val: cur + 1 });
+    }
+    if (!ops.length) return;
+    trnRefBusy = true; trnRefAt = Date.now();
+    var chain = Promise.resolve();
+    ops.forEach(function (o) {
+      chain = chain.then(function () { return G.patch(o.path, o.val).catch(function () {}); });
+    });
+    chain.then(function () {
+      trnRefBusy = false; trnRefAt = 0;
+      setTimeout(function () { if (roomCode === code && mode === 'room') roomPollOnce(); }, 130);
+    }, function () { trnRefBusy = false; trnRefAt = 0; });
+  }
+
+  /* ── 참가자 화면 상태 머신 ──────────────────────────────────────────────── */
+  function trnEnsurePrep(r, roundNo) {
+    var t = r.tournament;
+    if (!run || run.trnId !== t.id) {
+      run = newRun({ seed: r.seed, tutorial: false });
+      run.trnId = t.id; run.trnRound = -1; run.phase = 'map'; run.hp = HP_MAX;
+    }
+    if (run.trnRound === roundNo) return false;
+    var rd = t.rounds[roundNo] || {};
+    if (run.trnRound == null || run.trnRound < 0) { run.gold += 4; addXp(run, 2); }
+    else { run.gold += 8; addXp(run, 4); }
+    run.trnRound = roundNo;
+    run.phase = 'map'; run.dim = 1; run.idx = 1; run.hp = HP_MAX;
+    refreshShop(run);
+    addLog(run, '🏆 토너먼트 ' + (rd.name || ((roundNo + 1) + '라운드')) + ' 준비 — 상점을 새로고침했어요. 덱을 꾸리고 [준비 완료]를 누르세요!');
+    return true;
+  }
+  function trnSyncMe(r, myDeck, roundNo, pMe) {
+    var me = meInfo(); var G = fb(); if (!me || !G || !roomCode) return;
+    var key = roundNo + ':' + (myDeck ? 1 : 0) + ':' + (pMe && pMe.eliminated ? 1 : 0) + ':' + (me.nick || '');
+    if (trnUi.synced === key) return;
+    trnUi.synced = key;
+    G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(me.id), { uid: me.id, nick: me.nick || me.id, trnReady: !!myDeck, trnRound: roundNo, updatedAt: Date.now() }).catch(function () {});
+  }
+  function trnReady() {
+    if (!isTournActive()) return;
+    var me = meInfo(), G = fb(); if (!me || !G || !roomCode || !run) return;
+    var t = room.tournament; if (!t || t.phase === 'done') return;
+    var found = trnFindMyMatch(room, me.id); if (!found) { toast('지금은 준비할 매치가 없어요 — 다음 대진을 기다려 주세요.', 'warn'); return; }
+    var roundNo = found.roundNo;
+    if (trnDeckReady(room, roundNo, me.id)) { toast('이미 준비 완료했어요 — 상대를 기다리는 중입니다.', 'warn'); return; }
+    if (deployedCount(run) < 1) { toast('전장에 유닛을 먼저 배치해 주세요 — 대기석 유닛을 눌러 보드 칸에 놓으면 됩니다', 'warn'); return; }
+    var deck = trnDeckOf(run);
+    if (!deck.length) { toast('출전 중인 유닛이 없어요.', 'warn'); return; }
+    ui('gold'); cwSfx('round');
+    G.patch('/cwRooms/' + enc(roomCode) + '/trnDecks/' + roundNo + '/' + enc(me.id), { units: deck, level: run.level || 1, round: roundNo, at: Date.now() })
+      .then(function () { return G.get('/cwRooms/' + enc(roomCode)); })
+      .then(function (r2) {
+        if (r2 && r2.host) room = r2;
+        toast('✅ 준비 완료! 상대가 준비하면 자동으로 1:1 대결이 시작됩니다.', 'gold');
+        trnOnRoom(room);
+      }, function () { toast('준비를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn'); });
+  }
+  function closeTrnWaitOverlay() {
+    if (overlay && !overlay.hidden && /trnwait|trnout|trnfinal|trnbracket/.test(overlay.className)) { try { closeOverlay(); } catch (e) {} }
+  }
+  function trnAfterMyWin(r, roundNo, idx) {
+    var t = r.tournament;
+    if (roundNo >= t.rounds.length - 1) {
+      openOverlay(trnWaitHtml(r, '🏆 결승 승리!', '우승 확정을 기다리는 중…', roundNo, idx), 'trnwait');
+    } else {
+      openOverlay(trnWaitHtml(r, '🎉 승리 — ' + (t.rounds[roundNo + 1] ? t.rounds[roundNo + 1].name : '다음 라운드') + ' 진출!', '다음 라운드 대진이 준비되면 자동으로 시작됩니다.', roundNo, idx), 'trnwait');
+    }
+    setTimeout(function () { if (roomCode && mode === 'room') roomPollOnce(); }, 480);
+  }
+  /** 방 상태가 바뀔 때마다 호출 — 단계(stage)가 바뀔 때만 화면 동작 */
+  /** 대진표·덱 변화 감지용 시그니처 (탈락/최종 순위 오버레이 자동 갱신) */
+  function trnSig(r) {
+    var t = (r && r.tournament) || {};
+    var parts = [t.phase || '', t.roundNo || 0, t.champion || ''];
+    (t.rounds || []).forEach(function (rd, ri) {
+      (rd.matches || []).forEach(function (m) {
+        parts.push(m.status + ':' + (m.winner || '') + ':' + (m.a || '') + ':' + (m.b || ''));
+        var d = (r.trnDecks && r.trnDecks[ri]) || {};
+        parts.push('d' + ri + ':' + (d[m.a] ? 1 : 0) + (d[m.b] ? 1 : 0));
+      });
+    });
+    return parts.join('|');
+  }
+  function trnPendingShow(r, meId) {
+    var t = r.tournament; var out = null;
+    if (!t || !t.rounds) return null;
+    for (var ri = 0; ri < t.rounds.length; ri++) {
+      var ms = (t.rounds[ri] && t.rounds[ri].matches) || [];
+      for (var mi = 0; mi < ms.length; mi++) {
+        var m = ms[mi];
+        if (m.status === 'done' && (m.a === meId || m.b === meId)) {
+          var ky = t.id + ':' + ri + ':' + mi;
+          if (!trnUi.seen[ky]) {
+            var hasDecks = trnDeckReady(r, ri, m.a) && trnDeckReady(r, ri, m.b);
+            if (!hasDecks) { trnUi.seen[ky] = 1; continue; }
+            out = { ri: ri, mi: mi, m: m, ky: ky };
+          }
+        }
+      }
+    }
+    return out;
+  }
+  /** 방 상태가 바뀔 때마다 호출 — 단계(stage)가 바뀔 때만 화면 동작 */
+  function trnOnRoom(r) {
+    if (!isTournRoom(r) || r.status !== 'playing') return;
+    var t = r.tournament; if (!t || !t.rounds || !t.rounds.length) return;
+    var me = meInfo(); if (!me) return;
+    if (mode === 'room' && screen !== 'game') { screen = 'game'; }
+    trnReferee(r);
+    var roundNo = Math.max(0, Math.min(t.rounds.length - 1, Math.floor(Number(t.roundNo) || 0)));
+    var rd = t.rounds[roundNo];
+    var myDeck = trnDeckReady(r, roundNo, me.id);
+    var pMe = (r.players || {})[me.id] || {};
+    var found = trnFindMyMatch(r, me.id);
+    var pending = trnPendingShow(r, me.id);
+    var lostDone = !!(found && found.m.status === 'done' && found.m.winner !== me.id);
+    var stage;
+    if (t.phase === 'done') stage = 'final:' + t.id;
+    else if (pending) stage = 'done:' + pending.ky;
+    else if (pMe.eliminated || lostDone) stage = 'out:' + t.id;
+    else if (!found) stage = 'wait:' + t.id + ':' + roundNo;
+    else if (found.m.status === 'bye') stage = 'bye:' + t.id + ':' + roundNo + ':' + found.idx;
+    else if (found.m.status === 'done') stage = 'won:' + t.id + ':' + roundNo + ':' + found.idx;
+    else if (myDeck) stage = 'ready:' + t.id + ':' + roundNo + ':' + found.idx;
+    else stage = 'prep:' + t.id + ':' + roundNo;
+    updateRoomStrip();
+    if (trnUi.stage === stage) {
+      /* 탈락·최종 순위 화면은 대진표가 갱신되면(관전 버튼/순위 등) 내용을 새로 그립니다 */
+      if (overlay && !overlay.hidden && /trnout|trnfinal/.test(overlay.className)) {
+        var sg = trnSig(r);
+        if (trnUi.sig !== sg) {
+          trnUi.sig = sg;
+          var sc = overlay.scrollTop;
+          if (t.phase === 'done') openOverlay(trnFinalHtml(r), 'trnfinal');
+          else if (stage.indexOf('out:') === 0) openOverlay(trnOutHtml(r), 'trnout');
+          overlay.scrollTop = sc;
+        }
+      }
+      return;
+    }
+    trnUi.stage = stage;
+    trnUi.sig = trnSig(r);
+    trnSyncMe(r, myDeck, roundNo, pMe);
+    if (t.phase === 'done') {
+      var tRounds = t.rounds || [];
+      var fRound = tRounds.length - 1;
+      var fm = fRound >= 0 && tRounds[fRound] && tRounds[fRound].matches ? tRounds[fRound].matches[0] : null;
+      var iAmFinalist = !!(fm && (fm.a === me.id || fm.b === me.id));
+      var finalDecks = !!(fm && trnDeckReady(r, fRound, fm.a) && trnDeckReady(r, fRound, fm.b));
+      trnClaimReward(r);
+      if (iAmFinalist && finalDecks && trnUi.finDuel !== t.id) {
+        trnUi.finDuel = t.id;
+        trnPlayMatch(r, fRound, 0, 'mine', function () {
+          openOverlay(trnFinalHtml(room || r), 'trnfinal');
+          cwSfx('tierup');
+        });
+        return;
+      }
+      openOverlay(trnFinalHtml(r), 'trnfinal');
+      cwSfx('tierup');
+      return;
+    }
+    if (pending) {
+      trnUi.seen[pending.ky] = 1;
+      if (pending.ri === t.rounds.length - 1) trnUi.finDuel = t.id;   // 결승전 — 최종 화면에서 중복 재생 방지
+      var wonP = pending.m.winner === me.id;
+      trnPlayMatch(r, pending.ri, pending.mi, 'mine', function () {
+        if (wonP) toast('🎉 승리! 다음 라운드로 진행합니다', 'gold');
+        setTimeout(function () { if (roomCode && mode === 'room') roomPollOnce(); }, 80);
+      });
+      return;
+    }
+    if (pMe.eliminated || lostDone) {
+      trnClaimReward(r);
+      openOverlay(trnOutHtml(r), 'trnout');
+      return;
+    }
+    if (!found) {
+      openOverlay(trnWaitHtml(r, '⏳ 다음 라운드 대기 중', '다음 대진이 배정되면 바로 준비를 시작할 수 있어요. 진행 중인 매치를 관전해 보세요.', roundNo, null), 'trnwait');
+      return;
+    }
+    if (found.m.status === 'bye') {
+      openOverlay(trnWaitHtml(r, '🎫 부전승 — 다음 라운드 진출!', '이번 라운드 상대가 없어 자동으로 다음 라운드로 진출합니다. 다른 매치를 관전하며 기다려 보세요.', roundNo, found.idx), 'trnwait');
+      return;
+    }
+    if (found.m.status === 'done') {
+      openOverlay(trnWaitHtml(r, '🎉 승리 — 다음 라운드 대기 중', '다음 라운드 대진이 준비되면 자동으로 시작됩니다.', roundNo, found.idx), 'trnwait');
+      return;
+    }
+    if (myDeck) {
+      openOverlay(trnWaitHtml(r, '✅ 준비 완료 — 상대 대기 중', '상대가 [준비 완료]를 누르면 자동으로 1:1 대결이 시작됩니다. 다른 매치가 진행 중이면 관전해 보세요.', roundNo, found.idx), 'trnwait');
+      return;
+    }
+    /* 준비 단계 — 상점 · 배치 */
+    closeTrnWaitOverlay();
+    trnEnsurePrep(r, roundNo);
+    render();
+    toast('🏆 토너먼트 ' + (rd.name || '') + ' 준비 — 상점 · 배치를 마치고 [준비 완료]를 눌러 주세요!', 'gold');
+  }
+  function trnEnterRoom(r) {
+    if (!r || r.status !== 'playing' || !isTournRoom(r)) return;
+    var tid = r.tournament && r.tournament.id;
+    if (mode === 'room' && screen === 'game' && isTournActive() && roomCode === (r.code || roomCode) && run && run.trnId === tid) {
+      room = r; trnOnRoom(r); return;
+    }
+    stopRoomPoll();
+    if (!roomCode) roomCode = r.code || roomCode;
+    mode = 'room'; screen = 'game'; room = r;
+    closeTrnWaitOverlay(); trnHideDuel(); trnResetUi();
+    if (!run || run.trnId !== tid) run = null;
+    bumpPresence();
+    trnOnRoom(r);
+    startRoomPoll();
+  }
+  function hostStartTournament() {
+    var me = meInfo(); if (!me || !roomCode || !room) return;
+    if (room.host !== me.id) { toast('방장만 시작할 수 있어요', 'warn'); return; }
+    var players = roomPlayers().filter(function (p) { return !p.left; });
+    if (players.length < 2) { toast('토너먼트는 2명 이상 모여야 시작할 수 있어요 — 친구를 기다려 주세요!', 'warn'); return; }
+    if (players.length > ROOM_MAX_TOURN) players = players.slice(0, ROOM_MAX_TOURN);
+    var G = fb(); if (!G) return;
+    var seed = Math.floor(Math.random() * 1e9), id = Date.now();
+    var t = trnBuildTournament(players, seed, id);
+    room.status = 'playing'; room.startedAt = id; room.seed = seed; room.tournament = t; room.roomType = 'tournament'; room.trnDecks = null;
+    players.forEach(function (p) {
+      var rp = room.players && room.players[p.uid];
+      if (rp) { rp.eliminated = false; rp.trnReady = false; rp.trnRound = -1; rp.trnOutRound = -1; rp.trnChampion = false; rp.left = false; }
+    });
+    G.patch('/cwRooms/' + enc(roomCode), { status: 'playing', startedAt: id, seed: seed, roomType: 'tournament', tournament: t, trnDecks: null }).catch(function () {});
+    players.forEach(function (p) {
+      G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(p.uid), { eliminated: false, trnReady: false, trnRound: -1, trnOutRound: -1, trnChampion: false, left: false, updatedAt: Date.now() }).catch(function () {});
+    });
+    trnResetUi(); run = null;
+    bumpPresence();
+    trnEnterRoom(room);
+  }
+  function trnAgain() {
+    var me = meInfo(); if (!me || !room || !isTournRoom(room)) return;
+    if (room.host !== me.id) { toast('방장만 다시 시작할 수 있어요', 'warn'); return; }
+    var players = roomPlayers().filter(function (p) { return !p.left; });
+    if (players.length < 2) { toast('다시 시작하려면 2명 이상 참가자가 필요해요.', 'warn'); return; }
+    var G = fb(); var code = roomCode; if (!G || !code) return;
+    var seed = Math.floor(Math.random() * 1e9), id = Date.now();
+    var t = trnBuildTournament(players, seed, id);
+    closeOverlay(); trnHideDuel(); trnResetUi();
+    G.patch('/cwRooms/' + enc(code), { status: 'playing', startedAt: id, seed: seed, tournament: t, trnDecks: null, roomType: 'tournament' }).then(function () {
+      var ps = players.map(function (p) {
+        return G.patch('/cwRooms/' + enc(code) + '/players/' + enc(p.uid), { eliminated: false, trnReady: false, trnRound: -1, trnOutRound: -1, trnChampion: false, left: false, updatedAt: Date.now() }).catch(function () {});
+      });
+      return Promise.all(ps).then(function () { return G.get('/cwRooms/' + enc(code)); });
+    }).then(function (r2) {
+      if (!r2 || roomCode !== code) return;
+      room = r2; run = null; trnResetUi();
+      trnEnterRoom(r2);
+      toast('🔄 다시 토너먼트 — 새 시드로 새 대진표가 만들어졌어요!', 'gold');
+    }).catch(function () { toast('다시 시작하지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn'); });
+  }
+  function trnForfeitLeave() {
+    var me = meInfo(), G = fb();
+    if (G && roomCode && me) G.patch('/cwRooms/' + enc(roomCode) + '/players/' + enc(me.id), { left: true, eliminated: true, finished: true, trnReady: false, updatedAt: Date.now() }).catch(function () {});
+    closeOverlay(); trnHideDuel(); trnResetUi();
+    if (mode === 'room') leaveRoom(false);
+    mode = 'solo'; run = null;
+    reloadRun();
+    screen = 'lobby';
+    render();
+    toast('토너먼트에서 나왔어요.');
+  }
+
+  /* ── 대진표 UI ─────────────────────────────────────────────────────────── */
+  function trnBracketHtml(r, opts) {
+    opts = opts || {};
+    var t = (r && r.tournament) || {}; var rounds = t.rounds || [];
+    var me = meInfo(); var cur = Math.floor(Number(t.roundNo) || 0);
+    var decksAll = r.trnDecks || {};
+    var cols = rounds.map(function (rd, ri) {
+      var ms = (rd.matches || []).map(function (m, mi) {
+        var aN = m.a ? trnNickOf(r, m.a) : '—';
+        var bN = m.b ? trnNickOf(r, m.b) : (m.status === 'bye' || (m.a && !m.b) ? '부전승' : '—');
+        var aWin = m.winner && m.winner === m.a, bWin = m.winner && m.winner === m.b;
+        var aOut = m.loser && m.loser === m.a, bOut = m.loser && m.loser === m.b;
+        var stTxt, stCls;
+        if (m.status === 'bye') { stTxt = '부전승'; stCls = 'bye'; }
+        else if (m.status === 'void') { stTxt = '—'; stCls = 'void'; }
+        else if (m.status === 'done') { stTxt = m.forfeit ? '기권 승' : '완료'; stCls = 'done'; }
+        else if (!m.a || !m.b) { stTxt = (ri === cur && ri > 0) ? '대기' : '진출자 대기'; stCls = 'wait'; }
+        else {
+          var d = decksAll[ri] || {};
+          var both = !!(d[m.a] && d[m.b]);
+          stTxt = both ? '전투 중' : '준비 중'; stCls = both ? 'live' : 'prep';
+        }
+        var d2 = decksAll[ri] || {};
+        var canWatch = !!(m.a && m.b && d2[m.a] && d2[m.b] && (d2[m.a].units || []).length && (d2[m.b].units || []).length);
+        return '<div class="cw-tb-match s-' + stCls + (m.status === 'done' ? ' done' : '') + (me && (m.a === me.id || m.b === me.id) ? ' mine' : '') + '" data-mid="' + esc(m.id || '') + '">' +
+          '<div class="cw-tb-side a' + (aWin ? ' win' : '') + (aOut ? ' lose' : '') + (me && m.a === me.id ? ' me' : '') + '"><span>' + esc(aN) + '</span>' + (aWin ? '<i aria-label="승리">✓</i>' : '') + '</div>' +
+          '<div class="cw-tb-mid"><em class="cw-tb-st ' + stCls + '">' + stTxt + '</em>' +
+            (canWatch ? '<button type="button" class="cw-btn sm cw-tb-watch" data-cw="trnWatch:' + ri + ':' + mi + '" title="이 매치를 처음부터 끝까지 관전">👁️ 관전</button>' : '') +
+          '</div>' +
+          '<div class="cw-tb-side b' + (bWin ? ' win' : '') + (bOut ? ' lose' : '') + (me && m.b === me.id ? ' me' : '') + '"><span>' + esc(bN) + '</span>' + (bWin ? '<i aria-label="승리">✓</i>' : '') + '</div>' +
+        '</div>';
+      }).join('');
+      return '<div class="cw-tb-round' + (ri === cur && t.phase !== 'done' ? ' is-cur' : '') + (ri < cur || t.phase === 'done' ? ' is-past' : '') + '" data-round="' + esc(rd.name || '') + '">' +
+        '<h5>' + esc(rd.name || ((ri + 1) + '라운드')) + (ri === cur && t.phase !== 'done' ? ' <em>진행 중</em>' : '') + '</h5>' +
+        '<div class="cw-tb-matches">' + ms + '</div></div>';
+    }).join('');
+    var champ = t.champion ? trnNickOf(r, t.champion) : '';
+    return '<div class="cw-trnbracket" data-size="' + esc(t.size || 0) + '">' +
+      '<div class="cw-tb-rounds">' + cols + '</div>' +
+      (t.phase === 'done' && champ ? '<div class="cw-tb-champ">' + ico('trophy') + ' 우승자 <b>' + esc(champ) + '</b></div>' : '') +
+    '</div>';
+  }
+  function trnOpenBracket() {
+    if (!room || !isTournRoom(room)) return;
+    var t = room.tournament; if (!t) return;
+    var isHost = room.host === (meInfo() && meInfo().id);
+    openOverlay(
+      '<div class="cw-ov-head"><h3>' + ico('trophy') + ' 토너먼트 대진표 — ' + esc((t.size || 0) + '인') + '</h3>' +
+        '<button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-trnbracket-body">' +
+        trnBracketHtml(room) +
+        '<p class="cw-ov-note">' + ico('bulb') + '<span>양쪽 덱이 준비되면 자동으로 1:1 전투가 진행됩니다. 진행 중이거나 완료된 매치의 [👁️ 관전]을 누르면 처음부터 끝까지 다시 볼 수 있어요. 토너먼트는 <b>티어 변동 없음(+0)</b>이며 순위별로 은하옥 · 성운 크레딧을 지급합니다.</span></p>' +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-btn on" data-cw="ovclose">닫기</button>' +
+          (isHost && t.phase === 'done' ? '<button type="button" class="cw-btn" data-cw="trnAgain">🔄 다시 토너먼트</button>' : '') +
+        '</div>' +
+      '</div>', 'trnbracket');
+  }
+  function trnWaitHtml(r, title, sub, roundNo, idx) {
+    return '<div class="cw-trnwait">' +
+      '<div class="cw-ov-head"><h3>' + esc(title) + '</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-trnwait-body">' +
+        '<p class="cw-ov-note">' + ico('bulb') + ' ' + esc(sub) + '</p>' +
+        trnBracketHtml(r) +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-btn on" data-cw="ovclose">계속</button>' +
+        '</div>' +
+      '</div></div>';
+  }
+  function trnOutHtml(r) {
+    var me = meInfo(); var t = r.tournament || {};
+    var rk = trnRankings(r); var mine = rk.filter(function (x) { return x.uid === (me && me.id); })[0] || { place: 0, outRound: 0 };
+    var rw = trnRewardOf(mine.place || 5);
+    var rdName = (t.rounds && mine.outRound >= 0 && t.rounds[mine.outRound]) ? t.rounds[mine.outRound].name : '';
+    return '<div class="cw-trnout">' +
+      '<div class="cw-ov-head"><h3>💀 토너먼트 탈락 — ' + (mine.place ? mine.place + '위' : '') + '</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-trnout-body">' +
+        '<div class="cw-trnout-hero"><span class="cw-to-ico" aria-hidden="true">💀</span><div><b>' + (rdName ? esc(rdName) + '에서 탈락' : '토너먼트 탈락') + '</b><em>최종 순위 <b>' + (mine.place || '-') + '위</b> · 패자는 즉시 탈락</em></div></div>' +
+        '<div class="cw-tr-reward">' + ico('trophy') + ' 획득 보상 — ' + ico('jade') + ' 은하옥 <b>+' + fmt(rw.gems) + '</b> · ' + ico('credit') + ' 성운 크레딧 <b>+' + fmt(rw.credits) + '</b> <i class="no-tier">티어 변동 없음 (+0)</i></div>' +
+        trnBracketHtml(r) +
+        '<p class="cw-ov-note">' + ico('bulb') + ' 탈락했지만 남은 매치의 [👁️ 관전]으로 우승이 결정되는 순간까지 지켜볼 수 있어요. 우승자가 결정되면 최종 순위가 표시됩니다.</p>' +
+        '<div class="cw-settle-acts">' +
+          '<button type="button" class="cw-btn on" data-cw="ovclose">대진표에서 관전하기</button>' +
+          '<button type="button" class="cw-btn danger" data-cw="trnLeave">방 나가기</button>' +
+        '</div>' +
+      '</div></div>';
+  }
+  function trnFinalHtml(r) {
+    var me = meInfo(); var t = r.tournament || {};
+    var rk = trnRankings(r);
+    var mine = rk.filter(function (x) { return x.uid === (me && me.id); })[0] || { place: 0 };
+    var champ = t.champion || (rk[0] && rk[0].uid) || '';
+    var champNick = trnNickOf(r, champ);
+    var iWon = !!(me && champ === me.id);
+    var isHost = r.host === (me && me.id);
+    var rw = trnRewardOf(mine.place || 5);
+    var rows = rk.map(function (x) {
+      var rwI = trnRewardOf(x.place || 5);
+      return '<li class="pl-' + (x.place || 0) + (x.uid === (me && me.id) ? ' me' : '') + '">' +
+        '<em class="rk">' + (x.place || '-') + '</em>' +
+        '<b>' + esc(x.nick) + (x.uid === (me && me.id) ? ' <i>(나)</i>' : '') + '</b>' +
+        (x.place === 1 ? '<span class="tag win">🏆 우승</span>' : (x.place === 2 ? '<span class="tag second">준우승</span>' : (x.place === 3 ? '<span class="tag semi">4강</span>' : '<span class="tag dim">참가</span>'))) +
+        '<span class="rw">' + ico('jade') + ' +' + fmt(rwI.gems) + ' · ' + ico('credit') + ' +' + fmt(rwI.credits) + '</span>' +
+      '</li>';
+    }).join('');
+    return '<div class="cw-trnfinal' + (iWon ? ' champion' : '') + '">' +
+      '<div class="cw-ov-head"><h3>' + ico('trophy') + ' 토너먼트 최종 순위</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+      '<div class="cw-ov-body cw-trnfinal-body">' +
+        '<div class="cw-tf-hero">' +
+          '<span class="cw-tf-trophy" aria-hidden="true">🏆</span>' +
+          '<p class="cw-tf-kick">' + (iWon ? 'CHAMPION' : 'TOURNAMENT RESULT') + '</p>' +
+          '<h4 class="cw-tf-title">' + (iWon ? '우승! <b>' + esc(champNick) + '</b>' : (mine.place ? mine.place + '위 · ' + esc(trnNickOf(r, (me || {}).id)) : '')) + '</h4>' +
+          '<p class="cw-tf-sub">' + (iWon ? '토너먼트 서바이벌 최후의 1인 — 최종 우승을 차지했습니다!' : '우승자 <b>' + esc(champNick) + '</b> · 내 최종 순위 ' + (mine.place || '-') + '위') + '</p>' +
+        '</div>' +
+        '<ol class="cw-tr-rank">' + rows + '</ol>' +
+        '<div class="cw-tr-reward">내 보상 — ' + ico('jade') + ' 은하옥 <b>+' + fmt(rw.gems) + '</b> · ' + ico('credit') + ' 성운 크레딧 <b>+' + fmt(rw.credits) + '</b> <i class="no-tier">티어 변동 없음 (+0)</i></div>' +
+        trnBracketHtml(r) +
+        '<div class="cw-settle-acts">' +
+          (isHost ? '<button type="button" class="cw-go" data-cw="trnAgain">🔄 다시 토너먼트</button>' : '<span class="cw-tf-wait">방장이 [다시 토너먼트]를 누르면 새 대진표로 다시 시작합니다</span>') +
+          '<button type="button" class="cw-btn" data-cw="trnLeave">나가기</button>' +
+        '</div>' +
+      '</div></div>';
+  }
+
+  /* ── 1:1 관전/대결 재생 뷰어 ───────────────────────────────────────────── */
+  function trnDuelCardHtml(uid, u) {
+    var rm = ROLE_META[u.role] || ROLE_META.dealer;
+    var el = ELEMENT_FALLBACK[u.element] || { name: '' };
+    return '<div class="cw-duel-card" data-du="' + esc(uid) + '" style="--ec:' + esc(u.color || '#8fd4ff') + '">' +
+      '<span class="cw-duel-art">' + artHtml(CARD(u.cardId), 'cw-duel-img') + '</span>' +
+      '<span class="cw-duel-name">' + esc(u.name || cardName(u.cardId)) + (u.star > 1 ? ' <b>★' + u.star + '</b>' : '') + '</span>' +
+      '<span class="cw-duel-role">' + esc(rm.name) + (el.name ? ' · ' + esc(el.name) : '') + '</span>' +
+      '<span class="cw-duel-hp"><i data-dhp="' + esc(uid) + '" style="width:100%"></i></span>' +
+      '<span class="cw-duel-mana"><i data-dmana="' + esc(uid) + '" style="width:0%"></i></span>' +
+    '</div>';
+  }
+  function trnDuelHtml(cfg) {
+    var m = cfg.match;
+    var aN = trnNickOf(cfg.room, m.a), bN = trnNickOf(cfg.room, m.b);
+    var dA = cfg.deckA.units || [], dB = cfg.deckB.units || [];
+    function row(list, tag) {
+      return list.map(function (u, i) { return trnDuelCardHtml(tag + ':' + (u.uid || ('u' + i)), u); }).join('');
+    }
+    return '<div class="cw-duel' + (cfg.view === 'mine' ? ' mine' : ' watch') + '" role="dialog" aria-modal="true" aria-label="토너먼트 1:1 전투">' +
+      '<div class="cw-duel-top">' +
+        '<span class="cw-duel-tag">🏆 ' + esc(cfg.round.name || '') + ' · 매치 ' + (cfg.matchIdx + 1) + (cfg.view === 'watch' ? ' · 👁️ 관전' : '') + '</span>' +
+        '<span class="cw-duel-round">라운드 <b id="cwDuelRound">0</b> / ' + cfg.duel.limit + '</span>' +
+        '<span class="cw-duel-btns">' +
+          '<button type="button" class="cw-btn sm spd' + (cfg.speed === 1 ? ' on' : '') + '" data-cw="duelSpd" data-spd="1">1×</button>' +
+          '<button type="button" class="cw-btn sm spd' + (cfg.speed === 2 ? ' on' : '') + '" data-cw="duelSpd" data-spd="2">2×</button>' +
+          '<button type="button" class="cw-btn sm" data-cw="duelSkip">' + ico('next') + ' 결과 보기</button>' +
+          (cfg.view === 'watch' ? '<button type="button" class="cw-btn sm" data-cw="duelClose">닫기</button>' : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="cw-duel-arena" id="cwDuelArena">' +
+        '<div class="cw-duel-side a"><h4><span>' + ico('sword') + '</span> <b>' + esc(aN) + '</b><em>' + dA.length + '명</em></h4><div class="cw-duel-row">' + row(dA, 'A') + '</div></div>' +
+        '<div class="cw-duel-mid"><span class="cw-duel-vs" aria-hidden="true">VS</span><span class="cw-duel-log" id="cwDuelLog" aria-live="polite">전투 준비…</span><span class="cw-duel-result" id="cwDuelResult" hidden></span></div>' +
+        '<div class="cw-duel-side b"><h4><span>' + ico('sword') + '</span> <b>' + esc(bN) + '</b><em>' + dB.length + '명</em></h4><div class="cw-duel-row">' + row(dB, 'B') + '</div></div>' +
+      '</div>' +
+      '<div class="cw-duel-foot"><span id="cwDuelMsg">자동 전투 — 마나가 100이 되면 스킬이 자동으로 발동합니다</span>' +
+        '<span class="cw-duel-done" id="cwDuelDone" hidden><button type="button" class="cw-go sm" data-cw="duelDone">' + (cfg.view === 'mine' ? '계속' : '관전 종료') + '</button></span>' +
+      '</div>' +
+    '</div>';
+  }
+  function trnStopDuelTimer() { if (trnDuel && trnDuel.timer) { clearTimeout(trnDuel.timer); trnDuel.timer = null; } }
+  function trnHideDuel() {
+    if (trnDuel && trnDuel.timer) clearTimeout(trnDuel.timer);
+    trnDuel = null;
+    var h = document.getElementById('cwArena');
+    if (h) { h.hidden = true; h.innerHTML = ''; h.className = 'cw-arena-host'; }
+  }
+  function trnStartDuelView(cfg) {
+    trnStopDuelTimer();
+    var host = arenaHostEl();
+    if (host && !host.__cwAct) { host.__cwAct = true; host.addEventListener('click', onDelegated); }
+    host.hidden = false; host.className = 'cw-arena-host on';
+    var map = {};
+    (cfg.deckA.units || []).forEach(function (u, i) { map['A:' + (u.uid || ('u' + i))] = u.name || cardName(u.cardId); });
+    (cfg.deckB.units || []).forEach(function (u, i) { map['B:' + (u.uid || ('u' + i))] = u.name || cardName(u.cardId); });
+    trnDuel = { room: cfg.room, t: cfg.t, round: cfg.round, roundNo: cfg.roundNo, match: cfg.match, matchIdx: cfg.matchIdx,
+      deckA: cfg.deckA, deckB: cfg.deckB, duel: cfg.duel, view: cfg.view, onDone: cfg.onDone,
+      ev: cfg.duel.events, pos: 0, speed: 1, finished: false, names: map, timer: null,
+      aNick: trnNickOf(cfg.room, cfg.match.a), bNick: trnNickOf(cfg.room, cfg.match.b) };
+    host.innerHTML = trnDuelHtml(cfg);
+    cwSfx('round');
+    trnDuel.timer = setTimeout(trnDuelStep, 480);
+  }
+  function trnDuelApply(host, d, e) {
+    function bar(attr, uid, pct) { var el = host.querySelector('[' + attr + '="' + uid + '"]'); if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+    function card(uid) { return host.querySelector('[data-du="' + uid + '"]'); }
+    var log = host.querySelector('#cwDuelLog');
+    function say(html) { if (log) log.innerHTML = html; }
+    function nm(uid) { return esc((d.names && d.names[uid]) || uid); }
+    if (e.t === 'round') { var rEl = host.querySelector('#cwDuelRound'); if (rEl) rEl.textContent = e.n; say('⚔️ <b>라운드 ' + e.n + '</b> 시작'); return; }
+    if (e.t === 'mana') { bar('data-dmana', e.du, (e.mana || 0)); return; }
+    if (e.t === 'hit') {
+      bar('data-dhp', e.du, e.mhp ? (e.hp / e.mhp) * 100 : 0);
+      var dst = card(e.du);
+      if (dst) { dst.classList.add(e.crit ? 'is-crit' : 'is-hit'); if (e.dead) dst.classList.add('is-dead'); (function (c0) { setTimeout(function () { if (c0) c0.classList.remove('is-hit', 'is-crit'); }, 260); })(dst); }
+      if (e.crit) { var src = card(e.su); if (src) { src.classList.add('is-cast'); (function (c1) { setTimeout(function () { if (c1) c1.classList.remove('is-cast'); }, 300); })(src); } }
+      say((e.skill ? '✨ ' : '') + '<b>' + nm(e.su) + '</b> → <b>' + nm(e.du) + '</b> <em class="' + (e.crit ? 'crit' : '') + '">−' + fmt(e.dmg) + '</em>' + (e.crit ? ' 💥' : '') + (e.dead ? ' ☠️' : ''));
+      return;
+    }
+    if (e.t === 'heal') { bar('data-dhp', e.du, e.mhp ? (e.hp / e.mhp) * 100 : 0); say('💚 <b>' + nm(e.su) + '</b> → <b>' + nm(e.du) + '</b> +' + fmt(e.dmg)); return; }
+    if (e.t === 'cast') { var c2 = card(e.su); if (c2) { c2.classList.add('is-cast'); (function (c3) { setTimeout(function () { if (c3) c3.classList.remove('is-cast'); }, 420); })(c2); } say('✨ <b>' + nm(e.su) + '</b> 스킬 발동!'); return; }
+    if (e.t === 'buff') { var c4 = card(e.du); if (c4) { c4.classList.add('is-buff'); (function (c5) { setTimeout(function () { if (c5) c5.classList.remove('is-buff'); }, 420); })(c4); } say('🔺 <b>' + nm(e.du) + '</b> 공격 강화'); return; }
+  }
+  function trnDuel_speed() { return trnDuel ? trnDuel.speed : 1; }
+  function trnDuelStep() {
+    var d = trnDuel; if (!d || d.finished) return;
+    var host = arenaHostEl(); if (!host) return;
+    var per = d.speed === 2 ? 115 : 230;
+    var roundPause = d.speed === 2 ? 220 : 520;
+    var guard = 0;
+    while (d.pos < d.ev.length && guard++ < 40) {
+      var e = d.ev[d.pos++];
+      if (e.t === 'end') { d.pos = d.ev.length; trnDuelFinish(); return; }
+      trnDuelApply(host, d, e);
+      if (e.t === 'round') { d.timer = setTimeout(trnDuelStep, roundPause); return; }
+      if (e.t === 'hit' || e.t === 'heal' || e.t === 'cast' || e.t === 'buff') { d.timer = setTimeout(trnDuelStep, e.t === 'cast' ? per + 80 : per); return; }
+    }
+    if (d.pos >= d.ev.length) { trnDuelFinish(); return; }
+    d.timer = setTimeout(trnDuelStep, per);
+  }
+  function trnDuelSkip() {
+    var d = trnDuel; if (!d) return;
+    trnStopDuelTimer();
+    var host = arenaHostEl(); if (!host) return;
+    while (d.pos < d.ev.length) {
+      var e = d.ev[d.pos++];
+      if (e.t === 'end') break;
+      trnDuelApply(host, d, e);
+    }
+    d.pos = d.ev.length;
+    trnDuelFinish();
+  }
+  function trnDuelFinish() {
+    var d = trnDuel; if (!d || d.finished) return;
+    d.finished = true; trnStopDuelTimer();
+    var host = arenaHostEl(); if (!host) return;
+    var winSide = d.duel.winner;
+    var m = d.match;
+    var winUid = winSide === 'A' ? m.a : m.b;
+    var winNick = winSide === 'A' ? d.aNick : d.bNick;
+    var loseNick = winSide === 'A' ? d.bNick : d.aNick;
+    var resEl = host.querySelector('#cwDuelResult');
+    if (resEl) { resEl.hidden = false; resEl.innerHTML = '<b>🏆 ' + esc(winNick) + '</b> 승리! <em>' + d.duel.rounds + '라운드 · ' + esc(loseNick) + ' 탈락</em>'; }
+    var doneEl = host.querySelector('#cwDuelDone'); if (doneEl) doneEl.hidden = false;
+    var rb = host.querySelector('#cwDuelRound'); if (rb) rb.textContent = d.duel.rounds;
+    var msg = host.querySelector('#cwDuelMsg'); if (msg) msg.textContent = '전투 종료 — ' + winNick + ' 승리 (' + d.duel.rounds + '라운드)';
+    var me = meInfo();
+    var mine = !!(me && (m.a === me.id || m.b === me.id));
+    if (d.view === 'mine' && mine) sfx(winUid === me.id ? 'win' : 'lose'); else sfx('win');
+    host.classList.add('is-finished');
+  }
+  function trnCloseDuel(callDone) {
+    var d = trnDuel;
+    if (!d) { trnHideDuel(); return; }
+    var cb = d.onDone;
+    trnHideDuel();
+    if (callDone && cb) { try { cb(); } catch (e) {} }
+    setTimeout(function () { if (roomCode && mode === 'room') roomPollOnce(); }, 70);
+  }
+  function trnPlayMatch(r, roundNo, matchIdx, view, doneCb) {
+    var t = r.tournament; var rd = t && t.rounds && t.rounds[roundNo];
+    var m = rd && rd.matches && rd.matches[matchIdx];
+    if (!m) { if (doneCb) doneCb(); return; }
+    var decks = (r.trnDecks && r.trnDecks[roundNo]) || {};
+    var dA = decks[m.a], dB = decks[m.b];
+    if (!dA || !dB || !(dA.units || []).length || !(dB.units || []).length) { if (doneCb) doneCb(); return; }
+    var seed = m.seed || trnMatchSeed(t.id, roundNo, matchIdx);
+    var duel = simulateDuel(dA.units, dB.units, seed);
+    trnStartDuelView({ room: r, t: t, round: rd, roundNo: roundNo, match: m, matchIdx: matchIdx, deckA: dA, deckB: dB, duel: duel, view: view, onDone: doneCb });
+  }
+  function trnWatchMatch(roundNo, matchIdx) {
+    var r = (isTournActive() && room && room.tournament) ? room : (specState && specState.room);
+    if (!r || !r.tournament) return;
+    var rd = r.tournament.rounds && r.tournament.rounds[roundNo]; var m = rd && rd.matches && rd.matches[matchIdx]; if (!m) return;
+    var decks = (r.trnDecks && r.trnDecks[roundNo]) || {};
+    var dA = decks[m.a], dB = decks[m.b];
+    if (!dA || !dB || !(dA.units || []).length || !(dB.units || []).length) { toast('양쪽 준비가 끝나야 관전할 수 있어요.', 'warn'); return; }
+    var seed = m.seed || trnMatchSeed(r.tournament.id, roundNo, matchIdx);
+    var duel = simulateDuel(dA.units, dB.units, seed);
+    trnStartDuelView({ room: r, t: r.tournament, round: rd, roundNo: roundNo, match: m, matchIdx: matchIdx, deckA: dA, deckB: dB, duel: duel, view: 'watch', onDone: null });
+  }
+
+  /* ── 인게임 상단 바 · 스트립 ───────────────────────────────────────────── */
+  function trnBarInner() {
+    if (!isTournActive()) return '';
+    var r = room, t = r.tournament; if (!t) return '';
+    var me = meInfo(); var rd = trnRoundOf(r);
+    var found = trnFindMyMatch(r, me && me.id);
+    var roundNo = Math.max(0, Math.min((t.rounds || []).length - 1, Math.floor(Number(t.roundNo) || 0)));
+    var myDeck = trnDeckReady(r, roundNo, me && me.id);
+    var vs = '';
+    if (t.phase === 'done') vs = '<em class="st">🏆 토너먼트 종료 — 최종 순위 확인</em>';
+    else if (!found) vs = '<em class="st">다음 대진 대기 중…</em>';
+    else if (found.m.status === 'bye') vs = '<em class="st">🎫 부전승 — 다음 라운드 진출</em>';
+    else if (found.m.status === 'done') vs = '<em class="st">' + (found.m.winner === (me && me.id) ? '🎉 승리!' : '💀 탈락') + '</em>';
+    else if (myDeck) vs = '<em class="st ready">✅ 준비 완료 — 상대 대기 중</em>';
+    else vs = '<em class="st">vs <b>' + esc(trnOppOf(r, found.m, me && me.id) || '상대') + '</b> · 준비 단계</em>';
+    var nxt = rd && t.rounds[roundNo + 1] ? (' → ' + t.rounds[roundNo + 1].name) : '';
+    return '<span class="cw-tb-tag">' + ico('trophy') + ' 토너먼트</span>' +
+      '<b class="cw-tb-round">' + esc(rd ? rd.name : '') + '</b>' +
+      '<span class="cw-tb-vs">' + vs + '</span>' +
+      '<span class="cw-tb-mini">' + (t.size || 0) + '인' + esc(nxt) + ' · 티어 변동 없음(+0)</span>' +
+      '<button type="button" class="cw-btn sm on cw-tb-open" data-cw="trnBracketOpen">' + ico('trophy') + ' 대진표</button>';
+  }
+  function trnBarHtml() {
+    if (!isTournActive()) return '';
+    return '<div class="cw-trnbar" id="cwTrnBar">' + trnBarInner() + '</div>';
+  }
+  function trnStripInner(r) {
+    var t = (r && r.tournament) || {}; var rd = trnRoundOf(r);
+    var me = meInfo();
+    var curNo = Math.max(0, Math.min((t.rounds || []).length - 1, Math.floor(Number(t.roundNo) || 0)));
+    var decks = (r.trnDecks && r.trnDecks[curNo]) || {};
+    var order = Object.keys(t.players || {});
+    var seat = {};
+    try { trnRankings(r).forEach(function (x) { seat[x.uid] = x; }); } catch (e) {}
+    var html = '<span class="cw-rs-code trn">' + ico('trophy') + ' <em>토너먼트</em> <b>' + esc(roomCode || '') + '</b> · <b>' + esc(rd ? rd.name : '') + '</b></span>';
+    html += order.map(function (uid) {
+      var p = (r.players || {})[uid] || {};
+      var nick = trnNickOf(r, uid);
+      var s = seat[uid] || { place: 0, outRound: 99 };
+      var stt, cls = '';
+      if (s.place === 1 && t.champion === uid) { stt = '🏆 우승'; cls = ' champ'; }
+      else if (p.left) { stt = '나감'; cls = ' out'; }
+      else if (p.eliminated || (s.outRound != null && s.outRound !== 99)) { stt = '💀 탈락' + (s.place ? ' · ' + s.place + '위' : ''); cls = ' out'; }
+      else if (decks[uid] && decks[uid].units && decks[uid].units.length) { stt = '✅ 준비 완료'; cls = ' on'; }
+      else { stt = '준비 중'; }
+      return '<span class="cw-rs-p' + cls + (me && uid === me.id ? ' me' : '') + '">' +
+        '<b>' + esc(nick) + '</b>' +
+        '<em class="stt ' + (cls === ' on' || cls === ' champ' ? 'on' : 'off') + '">' + stt + '</em></span>';
+    }).join('');
+    return html;
+  }
+  function specPaintTourn(r) {
+    var sp = specState; if (!sp) return;
+    var host = sp.el ? sp.el.querySelector('#cwSpecRoot') : null;
+    if (!host) return;
+    var t = r.tournament || {}; var rd = trnRoundOf(r);
+    var pls = r.players || {};
+    var rows = Object.keys(pls).map(function (uid) {
+      var p = pls[uid] || {};
+      return '<span class="cw-spec-trow"><b>' + esc(p.nick || uid) + (p.uid === r.host ? ' 👑' : '') + '</b>' +
+        (p.trnChampion ? '<em class="stt on">🏆 우승</em>' : ((p.eliminated || p.left) ? '<em class="stt off">' + (p.left ? '나감' : '탈락') + '</em>' : '<em class="stt on">생존</em>')) + '</span>';
+    }).join('');
+    host.innerHTML = '<div class="cw-spec cw-spec-trn">' +
+      '<div class="cw-spec-head"><span class="cw-spec-tag ' + (r.status === 'playing' ? 'live' : 'wait') + '">' + (r.status === 'playing' ? '● LIVE — 토너먼트 진행 중' : '대기실 — 곧 시작') + '</span>' +
+        '<span>방 코드 <b>' + esc(sp.code) + '</b></span><span>방장 ' + esc(r.hostNick || r.host || '') + '</span>' +
+        '<span class="cw-spec-tag trn">🏆 토너먼트' + (rd ? ' · ' + esc(rd.name) : '') + '</span><span>' + Object.keys(pls).length + '명</span></div>' +
+      (t.rounds && t.rounds.length ? trnBracketHtml(r, { spec: true }) : '<p class="cw-spec-msg">아직 대진표가 만들어지지 않았어요.</p>') +
+      '<div class="cw-spec-list trn">' + rows + '</div>' +
+      '<p class="cw-spec-note">' + ico('bulb') + ' 관전 전용 화면 — 1.5초마다 새로고침 · [👁️ 관전] 버튼으로 진행 중이거나 완료된 매치를 처음부터 끝까지 볼 수 있어요. 점수 · 기록에 영향을 주지 않아요.</p>' +
+      '<div class="cw-spec-actions"><button type="button" class="cw-btn" data-cw="specClose" data-close="1">닫기</button></div>' +
+    '</div>';
   }
 
   /* ── 친구 방 — 게임 화면 상단 실시간 현황 스트립 ───────────────────────── */
@@ -4548,6 +5628,7 @@
   }
   function roomStripHtml() {
     if (mode !== 'room' || !room) return '';
+    if (isTournRoom(room)) return '<div class="cw-roomstrip trn" id="cwRoomStrip">' + trnStripInner(room) + '</div>';
     return '<div class="cw-roomstrip" id="cwRoomStrip">' + roomStripInner(roomSortedPlayers(), meInfo()) + '</div>';
   }
   /** 🌀 v203 — 인게임 상단 변칙 룰 배지 (변칙 룰 판에서만 표시 · 오리지널 HUD 는 그대로) */
@@ -4567,6 +5648,13 @@
   function updateRoomStrip() {
     var el = document.getElementById('cwRoomStrip');
     if (!el || !room) return;
+    if (isTournRoom(room)) {
+      var sh = trnStripInner(room);
+      if (el.__h !== sh) { el.__h = sh; el.innerHTML = sh; }
+      var tb = document.getElementById('cwTrnBar');
+      if (tb) { var bh = trnBarInner(); if (tb.__h !== bh) { tb.__h = bh; tb.innerHTML = bh; } }
+      return;
+    }
     el.innerHTML = roomStripInner(roomSortedPlayers(), meInfo());
   }
   function roomResultHtml() {
@@ -4619,31 +5707,39 @@
             '<button type="button" class="cw-btn sm" data-cw="spectate:' + esc(r.code) + '">👁️ 관전</button>';
         return '<li class="cwr-near-row">' +
           '<span class="cd">' + esc(r.code) + '</span><b>' + esc(r.hostNick) + '</b>' +
-          '<em>' + r.count + '/' + ROOM_MAX + '명</em>' +
+          '<em>' + r.count + '/' + (r.max || ROOM_MAX) + '명</em>' +
           '<span class="stt ' + (isPlay ? 'playing' : 'waiting') + '">' + (isPlay ? '플레이 중' : '대기 중') + '</span>' +
+          (r.tourn ? '<span class="stt tt">' + ico('trophy') + ' 토너먼트</span>' : '') +
           (rv ? '<span class="stt var">' + ico('swirl') + ' ' + esc(rv.name) + '</span>' : '') +
           '<span class="cwr-near-btn">' + btns + '</span></li>';
       }).join('') + '</ul>';
     }
     return '<header class="cwh-top">' +
-        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방</b><i>같은 판 · 실시간 HP 경쟁 · 공유 기물 풀 · 최종 순위</i></div></div>' +
+        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방</b><i>일반 친구 방 · 🏆 토너먼트 서바이벌 대진표 · 어디서든 입장 · 관전</i></div></div>' +
         '<button type="button" class="cw-btn" data-cw="roomBack">' + ico('home') + ' 전용 홈으로</button>' +
       '</header>' +
       '<div class="cwh-scroll">' +
         '<div class="cwr-grid">' +
           '<section class="cwh-card cwr-create">' +
             '<h3>' + ico('plus') + ' 방 파기 (방 만들기)</h3>' +
-            '<p class="cwh-note">6자리 방 코드가 만들어집니다. 최대 ' + ROOM_MAX + '명까지 함께 플레이합니다. 위치 권한 없이 어디서든 열 수 있어요.</p>' +
-            '<div class="cwr-varsel" role="group" aria-label="친구 방 모드 선택">' +
-              '<span class="cwr-varsel-lb">' + ico('swirl') + ' 방 모드</span>' +
-              '<button type="button" class="cwr-vbtn' + (roomCreateVariant ? '' : ' on') + '" data-cw="roomVar" data-v="orig">' + ico('shield') + ' 오리지널 모드</button>' +
-              '<button type="button" class="cwr-vbtn var' + (roomCreateVariant ? ' on' : '') + '" data-cw="roomVar" data-v="var">' + ico('swirl') + ' 변칙 룰 모드</button>' +
+            '<p class="cwh-note">6자리 방 코드가 만들어집니다. 일반 친구 방은 최대 ' + ROOM_MAX + '명, 🏆 토너먼트 서바이벌은 최대 ' + ROOM_MAX_TOURN + '명까지 함께 플레이합니다. 위치 권한 없이 어디서든 열 수 있어요.</p>' +
+            '<div class="cwr-varsel cwr-typesel" role="group" aria-label="친구 방 종류 선택">' +
+              '<span class="cwr-varsel-lb">' + ico('users') + ' 방 종류</span>' +
+              '<button type="button" class="cwr-vbtn' + (roomCreateTourn ? '' : ' on') + '" data-cw="roomType" data-t="normal">' + ico('users') + ' 일반 친구 방</button>' +
+              '<button type="button" class="cwr-vbtn tourn' + (roomCreateTourn ? ' on' : '') + '" data-cw="roomType" data-t="tournament">' + ico('trophy') + ' 토너먼트 서바이벌</button>' +
             '</div>' +
-            (roomCreateVariant
-              ? variantRuleCardHtml(dailyVariant(), false) + '<p class="cwh-note">' + ico('bulb') + '<span>변칙 룰 방은 방장이 고른 오늘의 룰로 모두가 같은 판을 플레이합니다. <b>티어 · 랭킹 변동 없음</b> — 보상 중심!</span></p>'
-              : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% 그대로 · 티어 변동 있음 (최종 승리 시 HP에 따라 +1 ~ +3).</span></p>') +
+            (roomCreateTourn
+              ? '<div class="cwr-tourninfo"><b>' + ico('trophy') + ' 토너먼트 서바이벌</b><span>최대 2~8명 · 2명 결승 / 3~4명 4강→결승 / 5~8명 8강→4강→결승 · 홀수 인원은 <b>부전승 자동 처리</b> · 매 라운드 준비 후 <b>1:1 자동 전투</b> · 패자는 즉시 탈락 · <b>티어 변동 없음(+0)</b> · 순위별 은하옥 · 성운 크레딧 보상</span></div>'
+              : ('<div class="cwr-varsel" role="group" aria-label="친구 방 모드 선택">' +
+                '<span class="cwr-varsel-lb">' + ico('swirl') + ' 방 모드</span>' +
+                '<button type="button" class="cwr-vbtn' + (roomCreateVariant ? '' : ' on') + '" data-cw="roomVar" data-v="orig">' + ico('shield') + ' 오리지널 모드</button>' +
+                '<button type="button" class="cwr-vbtn var' + (roomCreateVariant ? ' on' : '') + '" data-cw="roomVar" data-v="var">' + ico('swirl') + ' 변칙 룰 모드</button>' +
+                '</div>' +
+                (roomCreateVariant
+                  ? variantRuleCardHtml(dailyVariant(), false) + '<p class="cwh-note">' + ico('bulb') + '<span>변칙 룰 방은 방장이 고른 오늘의 룰로 모두가 같은 판을 플레이합니다. <b>티어 · 랭킹 변동 없음</b> — 보상 중심!</span></p>'
+                  : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% 그대로 · 티어 변동 있음 (최종 승리 시 HP에 따라 +1 ~ +3).</span></p>'))) +
             '<label class="cwr-toggle"><input type="checkbox" id="cwRoomPublic"' + (roomCreatePublic ? ' checked' : '') + ' data-cw="roomPublicToggle" /> <span><b>공개 방</b> — 열린 친구 방 목록에 보입니다 (끄면 코드로만 입장)</span></label>' +
-            '<button type="button" class="cwh-btn primary' + (roomCreateVariant ? ' var' : '') + '" data-cw="roomCreate">' + ico('plus') + '<span><b>방 만들기</b><em>' + (roomCreateVariant ? ('변칙 룰 [' + dailyVariant().name + '] · ') : '오리지널 · ') + '6자리 코드 생성</em></span></button>' +
+            '<button type="button" class="cwh-btn primary' + (roomCreateTourn ? ' tourn' : (roomCreateVariant ? ' var' : '')) + '" data-cw="roomCreate">' + ico('plus') + '<span><b>' + (roomCreateTourn ? '🏆 토너먼트 방 만들기' : '방 만들기') + '</b><em>' + (roomCreateTourn ? '토너먼트 서바이벌 · 최대 8명 · ' : (roomCreateVariant ? ('변칙 룰 [' + dailyVariant().name + '] · ') : '오리지널 · ')) + '6자리 코드 생성</em></span></button>' +
           '</section>' +
           '<section class="cwh-card cwr-find">' +
             '<h3>' + ico('search') + ' 방 찾아서 들어가기</h3>' +
@@ -4662,6 +5758,8 @@
   function roomWaitingHtml() {
     var me = meInfo();
     var isHost = room.host === (me && me.id);
+    var tournW = isTournRoom(room);
+    var waitMax = tournW ? ROOM_MAX_TOURN : ROOM_MAX;
     var list = roomSortedPlayers();
     var allReady = list.every(function (p) { return p.uid === room.host || p.ready; });
     var rows = list.map(function (p) {
@@ -4675,7 +5773,10 @@
       '</li>';
     }).join('');
     var acts;
-    if (isHost) {
+    if (isHost && tournW) {
+      var canT = list.length >= 2;
+      acts = '<button type="button" class="cwh-btn primary tourn" data-cw="roomStart"' + (canT ? '' : ' disabled') + '>' + ico('trophy') + '<span><b>🏆 토너먼트 시작</b><em>' + (canT ? ('참가자 ' + list.length + '명 — 시드를 섞어 ' + (list.length === 2 ? '결승' : (list.length <= 4 ? '4강 → 결승' : '8강 → 4강 → 결승')) + ' 대진표를 만듭니다') : '2명 이상 모여야 시작할 수 있어요 (현재 ' + list.length + '명)') + '</em></span></button>';
+    } else if (isHost) {
       acts = '<button type="button" class="cwh-btn primary" data-cw="roomStart"' + (allReady ? '' : ' disabled') + '>' + ico('gamepad') + '<span><b>게임 시작</b><em>' + (allReady ? '모두 준비됐어요 — 같은 판을 시작합니다' : '모든 친구가 준비하면 시작할 수 있어요') + '</em></span></button>';
     } else {
       var mineP = room.players && me ? room.players[me.id] : null;
@@ -4684,19 +5785,25 @@
     }
     var rvRule = room.variant ? (variantById(room.variant) || dailyVariant()) : null;
     return '<header class="cwh-top">' +
-        '<div class="cwh-title"><span class="cwh-logo">' + ico('users') + '</span><div><b>친구 방 대기실</b><i>방 코드 ' + esc(roomCode) + ' · ' + list.length + ' / ' + ROOM_MAX + '명 · ' + (rvRule ? ('🌀 변칙 룰 · ' + esc(rvRule.name)) : '오리지널 모드') + '</i></div></div>' +
+        '<div class="cwh-title"><span class="cwh-logo">' + (tournW ? ico('trophy') : ico('users')) + '</span><div><b>' + (tournW ? '🏆 토너먼트 서바이벌 대기실' : '친구 방 대기실') + '</b><i>방 코드 ' + esc(roomCode) + ' · ' + list.length + ' / ' + waitMax + '명 · ' + (tournW ? '토너먼트 서바이벌 · 티어 변동 없음(+0)' : (rvRule ? ('🌀 변칙 룰 · ' + esc(rvRule.name)) : '오리지널 모드')) + '</i></div></div>' +
         '<button type="button" class="cw-btn exit" data-cw="roomLeave">' + '<span aria-hidden="true">✕</span> 방 나가기</button>' +
       '</header>' +
       '<div class="cwh-scroll">' +
         '<section class="cwh-card cwr-wait">' +
           '<div class="cwr-codebig"><em>친구에게 알려 줄 방 코드</em><b>' + esc(roomCode) + '</b><button type="button" class="cw-btn on sm cwr-copy" data-cw="roomCopy">' + ico('clipboard') + ' 방 코드 복사</button><span>같은 코드를 입력하거나, 열린 친구 방 목록에서도 입장할 수 있어요' + (room.isPublic === false ? ' (비공개 방 — 코드로만 입장)' : '') + '</span></div>' +
-          (rvRule
-            ? variantRuleCardHtml(rvRule, false) + '<p class="cwh-warn">' + ico('warn') + ' 변칙 룰 방 — <b>티어 · 랭킹 변동 없음</b> · 보상 중심 모드입니다.</p>'
-            : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% · 최종 승리 시 티어 EXP +1 ~ +3.</span></p>') +
-          '<h3>' + ico('users') + ' 참가자 <em>' + list.length + ' / ' + ROOM_MAX + '</em></h3>' +
+          (tournW
+            ? '<div class="cwr-tourninfo wait"><b>' + ico('trophy') + ' 토너먼트 서바이벌 대기실</b><span>' + list.length + '명 참가 중 (최대 ' + ROOM_MAX_TOURN + '명) · ' +
+                (list.length <= 1 ? '2명 이상 모이면 시작' : (list.length === 2 ? '결승 1매치' : (list.length <= 4 ? '4강 → 결승' : '8강 → 4강 → 결승'))) +
+                ' · 홀수/비정원 인원은 부전승 자동 처리 · 시작하면 시드를 섞어 대진표를 만들고, 매 라운드 [준비 완료] 후 1:1 자동 전투로 승부를 가립니다 · <b>티어 변동 없음(+0)</b></span></div>'
+            : (rvRule
+              ? variantRuleCardHtml(rvRule, false) + '<p class="cwh-warn">' + ico('warn') + ' 변칙 룰 방 — <b>티어 · 랭킹 변동 없음</b> · 보상 중심 모드입니다.</p>'
+              : '<p class="cwh-note">' + ico('shield') + '<span><b>오리지널 모드</b> — 기존 룰 100% · 최종 승리 시 티어 EXP +1 ~ +3.</span></p>')) +
+          '<h3>' + ico('users') + ' 참가자 <em>' + list.length + ' / ' + waitMax + '</em></h3>' +
           '<ul class="cwr-players">' + rows + '</ul>' +
           '<div class="cwr-acts">' + acts + '</div>' +
-          '<p class="cwh-note">' + ico('bulb') + ' 방장이 시작하면 모두 같은 상점 · 같은 라운드의 판을 시작합니다. 게임 화면 위쪽에서 친구들의 실시간 HP · 라운드 · 연승을 보며 경쟁하세요!</p>' +
+          '<p class="cwh-note">' + ico('bulb') + (tournW
+            ? ' 방장이 [🏆 토너먼트 시작]을 누르면 참가자가 시드로 셔플되어 대진표가 만들어집니다. 패자는 즉시 탈락하고 최후의 1인이 남을 때까지 1:1 자동 전투가 이어집니다 — 진행 중인 매치는 [👁️ 관전]으로 끝까지 지켜볼 수 있어요!'
+            : ' 방장이 시작하면 모두 같은 상점 · 같은 라운드의 판을 시작합니다. 게임 화면 위쪽에서 친구들의 실시간 HP · 라운드 · 연승을 보며 경쟁하세요!') + '</p>' +
         '</section>' +
       '</div>' +
       '<div class="cw-overlay" id="cwOverlay" hidden></div>';
@@ -4727,6 +5834,7 @@
     var modal = root.closest ? root.closest('.modal') : null;
     if (modal) modal.classList.add('is-battle');
     reloadRun();
+    trnHideDuel(); trnResetUi();
     mode = 'solo';
     screen = 'lobby';
     /* 🎵 v190 — 화폐전쟁 전용 BGM 으로 전환 (홈/도약 BGM 과 겹치지 않게 홈 BGM 은 정지) */
@@ -4745,6 +5853,7 @@
     clearTimers();
     stopRoomPoll();
     cancelRoomSync();
+    trnHideDuel(); trnResetUi();
     stopSpectate();
     if (mode === 'room' && roomCode) leaveRoom(false);
     if (mode === 'room' && run && !run.__settled) { mode = 'solo'; run = null; }
@@ -4768,6 +5877,18 @@
   /** 🚪 중간 나가기 — 저장하고 나갈지 / 포기하고 결산할지 */
   function askExit() {
     if (!run || run.phase === 'settled') { goLobby(); return; }
+    if (isTournActive()) {
+      openOverlay(
+        '<div class="cw-ov-head"><h3>' + ico('trophy') + ' 토너먼트 나가기</h3><button class="cw-x cw-x-text" type="button" data-cw="ovclose" aria-label="닫기"><span class="cw-x-mk" aria-hidden="true">✕</span> 닫기</button></div>' +
+        '<div class="cw-ov-body">' +
+          '<p class="cw-ov-note">' + ico('bulb') + '<span>토너먼트에서 나가면 <b>기권</b> 처리됩니다 (티어 변동 없음 · 진행 중인 대결은 상대 승리).</span></p>' +
+          '<div class="cw-exit-opts">' +
+            '<button type="button" class="cw-exit-opt save" data-cw="ovclose"><i>' + ico('sword') + '</i><b>계속 플레이</b><p>토너먼트를 계속 진행합니다.</p><span>돌아가기</span></button>' +
+            '<button type="button" class="cw-exit-opt giveup" data-cw="trnLeave"><i>' + ico('flag') + '</i><b>기권하고 나가기</b><p>토너먼트에서 나가고 전용 홈으로 돌아갑니다.</p><span>기권 · 나가기</span></button>' +
+          '</div>' +
+        '</div>', 'exit');
+      return;
+    }
     if (mode === 'room') {
       var clearedR = run.nodesCleared || 0;
       openOverlay(
@@ -4808,6 +5929,7 @@
     toast(ico('save') + ' 진행을 저장했어요 — 전용 홈의 [이어하기]로 계속할 수 있어요', 'gold');
   }
   function exitGiveUp() {
+    if (isTournActive()) { trnForfeitLeave(); return; }
     doSettle();     // 중도 포기 — 결산 화면(게임 등급 · 티어 +0)으로
   }
   /** 전용 홈으로 복귀 */
@@ -4914,6 +6036,7 @@
   }
   /** 게임 화면 상단 [친구 방] 버튼 — 방 현황/나가기 · 솔로면 친구 로비로 */
   function partyButton() {
+    if (isTournActive()) { trnOpenBracket(); return; }
     if (mode === 'room' && roomCode) {
       var me = meInfo();
       var list = roomSortedPlayers();
@@ -4978,6 +6101,7 @@
     var host = sp.el ? sp.el.querySelector('#cwSpecRoot') : null;
     if (!host) return;
     var r = sp.room;
+    if (r && isTournRoom(r)) { specPaintTourn(r); return; }
     if (!r || (!r.host && !r.players)) {
       host.innerHTML = '<div class="cw-spec"><div class="cw-spec-msg">👁️ 방을 찾을 수 없어요 — 이미 닫혔거나 끝났을 수 있어요.</div>' +
         '<div class="cw-spec-actions"><button type="button" class="cw-btn" data-cw="specClose" data-close="1">닫기</button></div></div>';
@@ -5043,6 +6167,20 @@
       if (!specState) return;
       specState.el = el;
       el.innerHTML = '<div class="cw-spec" id="cwSpecRoot"><div class="cw-spec-msg">실시간 현황을 불러오는 중…</div></div>';
+      if (!el.__cwSpecClick) {
+        el.__cwSpecClick = true;
+        el.addEventListener('click', function (ev) {
+          var t = ev.target; if (!t || !t.closest) return;
+          var btn = t.closest('[data-cw]'); if (!btn) return;
+          var act = btn.getAttribute('data-cw') || '';
+          if (act === 'specClose') { stopSpectate(); var bb = BR(); if (bb && bb.closeModal) bb.closeModal(); return; }
+          if (act.indexOf('trnWatch:') === 0) {
+            var p = act.slice(9).split(':');
+            trnWatchMatch(Number(p[0]) || 0, Number(p[1]) || 0);
+            return;
+          }
+        });
+      }
       specLoad();
     });
     specState.timer = setInterval(function () {
@@ -5279,7 +6417,27 @@
       addCard: function (id, zone) { if (!run || !CARD(id)) return null; var u = addUnit(run, id, zone || 'bench'); saveRun(); if (root) render(); return u ? u.uid : null; },
       addRelic: function (id, n) { if (!run) return false; run.relics[id] = (run.relics[id] || 0) + (n || 1); saveRun(); if (root) render(); return true; },
       equip: function (uid, rid) { if (!run) return false; run.relics[rid] = (run.relics[rid] || 0) + 1; equipRelicTo(rid, uid); return true; },
-      battleSim: function (kind) { return run ? simulateBattle(run, kind || 'combat', {}) : null; }
+      battleSim: function (kind) { return run ? simulateBattle(run, kind || 'combat', {}) : null; },
+      /* 🏆 v206 토너먼트 검증용 */
+      trn: function () {
+        return { code: roomCode, stage: trnUi.stage, room: room ? JSON.parse(JSON.stringify(room)) : null,
+          run: run ? { trnId: run.trnId || '', trnRound: run.trnRound, gold: run.gold, level: run.level, deployed: deployedCount(run), units: (run.units || []).length } : null,
+          duel: trnDuel ? { pos: trnDuel.pos, total: trnDuel.ev.length, finished: trnDuel.finished, winner: trnDuel.duel.winner, view: trnDuel.view, matchIdx: trnDuel.matchIdx, roundNo: trnDuel.roundNo, speed: trnDuel.speed } : null,
+          overlay: overlay && !overlay.hidden ? overlay.className : '', host: !!(document.getElementById('cwArena') && !document.getElementById('cwArena').hidden) };
+      },
+      trnDuelSim: function (a, b, seed) { var d = simulateDuel(a || [], b || [], seed || 1); return { winner: d.winner, rounds: d.rounds, aPct: d.aPct, bPct: d.bPct, events: d.events.length }; },
+      trnBuild: function (n, seed) { var arr = []; for (var i = 0; i < (n || 4); i++) arr.push({ uid: 'p' + i, nick: 'P' + i }); return JSON.parse(JSON.stringify(trnBuildTournament(arr, seed || 12345, 1000))); },
+      trnRewardTable: function () { return JSON.parse(JSON.stringify(TRN_REWARD)); },
+      trnRank: function () { return room && room.tournament ? trnRankings(room) : []; },
+      trnBracket: function () { return room && room.tournament ? trnBracketHtml(room) : ''; },
+      trnStart: function () { hostStartTournament(); return 1; },
+      trnReady: function () { trnReady(); return 1; },
+      trnSkip: function () { trnDuelSkip(); return 1; },
+      trnDone: function () { trnCloseDuel(true); return 1; },
+      trnAgain: function () { trnAgain(); return 1; },
+      trnWatch: function (r, i) { trnWatchMatch(Number(r) || 0, Number(i) || 0); return 1; },
+      trnRefSt: function () { return { busy: trnRefBusy, at: trnRefAt }; },
+      trnForceRef: function () { trnRefBusy = false; trnRefAt = 0; if (room) trnReferee(room); return 1; }
     }
   };
 

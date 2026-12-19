@@ -7426,7 +7426,7 @@
     var pavBtn = $('#profileAvEdit', body);
     if (pavBtn) pavBtn.addEventListener('click', openProfileEdit);
     $('#btnProfileRep', body).addEventListener('click', function () { openCollection(); });
-    $('#btnProfileFriends', body).addEventListener('click', function () { openModal('friends', ico('users') + ' 친구', renderFriends); });
+    $('#btnProfileFriends', body).addEventListener('click', function () { friendTab = 'list'; giftTarget = ''; openModal('friends', ico('users') + ' 친구', renderFriends); });
     var ppBtn = $('#btnProfileParty', body);
     if (ppBtn) ppBtn.addEventListener('click', function () { if (window.GachaParty) GachaParty.open(); });
     $('#btnProfileBrags', body).addEventListener('click', function () { openModal('brags', ico('trophy') + ' 친구 자랑 피드', renderBrags); });
@@ -7512,6 +7512,8 @@
   var social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
   var friendMsg = '';
   var friendView = null;
+  var friendTab = 'list';     // 🎁 v206 — 친구 모달 탭: 'list' | 'gift' | 'inbox'
+  var giftTarget = '';        // 🎁 v206 — 친구 행 [🎁 선물] 클릭 시 지정한 친구
   var brags = null;
   var bragScope = 'all';
 
@@ -7535,10 +7537,19 @@
 
   function updateFriendDot() {
     var dot = $('#friendDot');
-    if (!dot) return;
-    var n = incomingList().length;
-    dot.hidden = n === 0;
-    dot.textContent = n > 9 ? '9+' : String(n);
+    if (dot) {
+      var n = incomingList().length;
+      dot.hidden = n === 0;
+      dot.textContent = n > 9 ? '9+' : String(n);
+    }
+    updateGiftBadge();
+  }
+
+  /** 🎁 v206 — 받은 선물(선물함) 배지 — 홈 커뮤니티 [🎁 선물] 칩 */
+  function updateGiftBadge() {
+    var n = (window.NebulaGift && NebulaGift.unreadCount) ? NebulaGift.unreadCount() : 0;
+    var dot = $('#giftDot');
+    if (dot) { dot.hidden = n === 0; dot.textContent = n > 9 ? '9+' : String(n); }
   }
 
   function refreshSocial() {
@@ -7569,6 +7580,7 @@
       social.loading = null;
       updateFriendDot();
       updateAchDot();   // 👥 첫 친구 업적 배지 갱신
+      if (window.NebulaGift && NebulaGift.refreshInbox) { try { NebulaGift.refreshInbox(); } catch (e) {} }
       return social;
     });
     return social.loading;
@@ -7651,6 +7663,30 @@
       return { id: tid, nick: profileNick(tid, o.toNick || tid), t: o.t || 0 };
     }).sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
 
+    if (window.NebulaGift && NebulaGift.refreshInbox) { try { NebulaGift.refreshInbox(); } catch (e) {} }
+    var gUnread = (window.NebulaGift && NebulaGift.unreadCount) ? NebulaGift.unreadCount() : 0;
+    var friendTabsHtml = '<div class="friend-tabs" role="tablist" aria-label="친구 · 선물">' +
+      '<button class="friend-tab' + (friendTab === 'list' ? ' is-on' : '') + '" data-ftab="list" role="tab" aria-selected="' + (friendTab === 'list') + '" type="button">' + ico('users') + ' 친구 목록</button>' +
+      '<button class="friend-tab' + (friendTab === 'gift' ? ' is-on' : '') + '" data-ftab="gift" role="tab" aria-selected="' + (friendTab === 'gift') + '" type="button">🎁 선물하기</button>' +
+      '<button class="friend-tab' + (friendTab === 'inbox' ? ' is-on' : '') + '" data-ftab="inbox" role="tab" aria-selected="' + (friendTab === 'inbox') + '" type="button">🎁 선물함' + (gUnread ? ' <span class="ft-num">' + gUnread + '</span>' : '') + '</button>' +
+    '</div>';
+    /* 🎁 v206 — [🎁 선물하기] · [🎁 선물함] 탭은 js/gift.js 가 그립니다 */
+    if (window.NebulaGift && (friendTab === 'gift' || friendTab === 'inbox')) {
+      body.innerHTML = friendTabsHtml + '<div id="giftTabHost"></div>';
+      $$('[data-ftab]', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          friendTab = b.dataset.ftab;
+          if (friendTab !== 'gift') giftTarget = '';
+          try { if (window.Sound) window.Sound.ui('tab'); } catch (e) {}
+          refreshModal();
+        });
+      });
+      window.NebulaGift.mountTab($('#giftTabHost', body), friendTab === 'inbox' ? 'inbox' : 'gift', friends, {
+        target: giftTarget, refresh: function () { refreshModal(); }
+      });
+      return;
+    }
+
     var incHtml = inc.length ? inc.map(function (r) {
       return '<div class="req-item">' +
         avatarHtml(r.id, r.nick) +
@@ -7675,6 +7711,7 @@
           '<span class="friend-body"><b>' + gradSpan(f.nick, nickGradOf(f.id)) + (ncOn('titlesFrames') ? ' ' + ncTitleBadge(f.id, f.rawNick) : '') + '</b><i>@' + esc(f.id) + '</i></span>' +
           '<span class="friend-go">프로필 · 최고 아이템 →</span>' +
         '</button>' +
+        '<button class="friend-gift gf-btn" data-gft="' + esc(f.id) + '" type="button" title="@' + esc(f.id) + ' 님에게 선물 보내기">🎁 선물</button>' +
         (ncOn('coopAndGift') && window.NebulaNewContent ? window.NebulaNewContent.giftBtnHtml(f.id) : '') +
         (presence.list && presence.list[f.id] ? onlineWatchBtnHtml(presence.list[f.id], f.nick) : '') +
         '<button class="friend-duel" data-duel="' + esc(f.id) + '" data-duel-nick="' + esc(f.nick || f.id) + '" type="button" title="@' + esc(f.id) + ' 님과 1:1 실시간 카드 대결">' + ico('sword') + ' 대결</button>' +
@@ -7682,6 +7719,7 @@
     }).join('') : '<p class="empty-note">아직 친구가 없어요. 위에서 @아이디로 친구 요청을 보내 보세요!</p>';
 
     body.innerHTML =
+      friendTabsHtml +
       '<div class="social-add">' +
         '<label class="sub-h" for="addFriendId">친구 추가</label>' +
         '<form class="af-row" id="addFriendForm" novalidate>' +
@@ -7703,6 +7741,23 @@
 
     var lbGo = $('#friendsLbGo', body);
     if (lbGo) lbGo.addEventListener('click', openLeaderboard);
+    /* 🎁 v206 — 친구 · 선물 탭 전환 + 친구 행 [🎁 선물] → 선물하기 탭 (그 친구 선택) */
+    $$('[data-ftab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        friendTab = b.dataset.ftab;
+        if (friendTab !== 'gift') giftTarget = '';
+        try { if (window.Sound) window.Sound.ui('tab'); } catch (e) {}
+        refreshModal();
+      });
+    });
+    $$('[data-gft]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        giftTarget = b.dataset.gft || '';
+        friendTab = 'gift';
+        try { if (window.Sound) window.Sound.ui('tab'); } catch (e) {}
+        refreshModal();
+      });
+    });
     /* 🤝 번개 선물함 + 친구별 번개 +5 보내기 */
     if (ncOn('coopAndGift') && window.NebulaNewContent) {
       if (window.NebulaNewContent.mountGiftBox) window.NebulaNewContent.mountGiftBox($('#ncGiftBox', body), function () { refreshModal(); });
@@ -11228,6 +11283,7 @@
     ncFrameOf: ncFrameOf,
     publishProfile: publishProfile,
     presenceBeat: presenceBeat,
+    refreshGiftBadge: function () { try { updateGiftBadge(); } catch (e) {} },
     nickGradOf: nickGradOf,
     ncAvatar: function (uid, fbk, cls) { var p = profileOf(uid, fbk); return avatarSpecHtml(profileNick(uid, fbk), (p && p.avatar) || null, cls, (p && p.frame) || ''); }
   };
@@ -13469,6 +13525,17 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🎁 친구 선물 거래소 · 🏆 화폐전쟁 토너먼트 대진표 · 📱 모바일 가로 모드",
+      items: [
+        { title: "🎁 친구 선물 / 중복 카드 거래소", text: "친구 모달에 [🎁 선물하기] · [🎁 선물함] 탭과 친구별 [🎁 선물] 버튼이 추가됐습니다. 성운 크레딧 100 · 200 · 500 또는 2장 이상 보유한 중복 카드 1장을 하루 1회 선물할 수 있고, 받기는 하루 3회까지입니다. 선물은 보내는 즉시 차감 · 기록되어 새로고침으로 되돌릴 수 없으며, 이벤트 한정 · 스페셜 · 비공개 카드와 마지막 1장은 보낼 수 없습니다. 받은 선물은 [🎁 선물함]에서 한 번만 수령할 수 있고 받은 선물이 있으면 홈에 배지가 표시됩니다." },
+        { title: "🎴 중복 카드 선물 — 썸네일 · 등급 · 남는 장수 표시", text: "중복 카드 선물 화면에서는 보낼 수 있는 카드만 썸네일 · 등급(N~ASTRA) · 보유 장수와 함께 표시되고, 카드마다 '보유 2장 → 보내면 1장 남음'처럼 전송 후 남는 장수를 바로 보여 줍니다. 마지막 1장만 남는 카드와 이벤트 한정 · 스페셜 · 비공개 카드는 목록에서 잠깁니다." },
+        { title: "🏆 화폐전쟁 토너먼트 서바이벌 대진표", text: "화폐전쟁 친구 방을 만들 때 [일반 친구 방] / [🏆 토너먼트 서바이벌]을 골라 최대 2~8명이 토너먼트로 겨룰 수 있습니다. 4명은 4강→결승, 6명·8명은 8강→4강→결승으로 진행되고 홀수 인원은 부전승이 자동 처리됩니다. 방장이 [토너먼트 시작]을 누르면 참가자가 시드로 셔플되어 대진표가 만들어지고, 매 라운드 준비 단계에서 상점 · 배치 · 유대를 구성한 뒤 [준비 완료]를 누르면 실제 덱 기준 1:1 자동 전투로 승패를 가립니다. 패자는 즉시 탈락하며 [🏆 대진표] 버튼으로 진행 중 매치 · 결과 · 다음 대진을 언제든 확인할 수 있고, [👁️ 관전]으로 다른 매치를 끝까지 구경할 수 있어요." },
+        { title: "🏆 우승 트로피 · 최종 순위 · 토너먼트 보상", text: "결승전이 끝나면 우승자 트로피 화면과 최종 순위(1등 우승 ~ 탈락 라운드 순)가 표시됩니다. 토너먼트 모드는 오리지널 티어 변동 없음(+0)으로 처리되고, 참가 · 순위별로 은하옥과 성운 크레딧을 지급합니다. 방장은 [🔄 다시 토너먼트]로 같은 멤버와 새 대진표를 다시 시작할 수 있습니다." },
+        { title: "📱 모바일 가로 모드 전용 지원", text: "휴대폰 등 모바일에서는 가로 모드만 지원합니다. 세로로 들고 있으면 스마트폰 회전 안내와 함께 [가로 모드로 돌려주세요] 오버레이가 화면 전체를 막고, 가로로 돌리면 즉시 사라져 바로 게임을 이어갈 수 있습니다. 홈 화면에 추가한 앱도 가로 방향으로 실행되며, 태블릿 가로 · 데스크톱에서는 그대로 사용할 수 있어요." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🎲 성운 하이로우 친구 방 · 🎵 서스펜스 BGM·연출 · 📦 보유 카드 600장",
       items: [
         { title: "🎲 성운 하이로우 친구 방 — 같은 카드 순서로 실시간 대결", text: "성운 하이로우 상단 [👥 친구랑 같이하기]에서 6자리 코드 방을 만들 수 있습니다(최대 6명). 방장이 [게임 시작]을 누르면 방에 공용 카드 시드가 깔려 모든 참가자가 같은 기준 카드와 다음 카드 순서로 플레이합니다. 각자 베팅 금액(10 · 20 · 50 · 100 은하옥)을 고르고 도전하고, 하루 10판 제한 · ⚡ 번개 에너지 10 · 판당 최대 1,600 은하옥 상한은 친구 방에서도 그대로 지켜집니다." },
@@ -15834,7 +15901,53 @@
   }
 
   /* ── 이벤트 연결 ─────────────────────────────────────────────────────── */
+  /* ══════════════════════════════════════════════════════════════════════
+   *  📱 v206 — 모바일 가로 모드 전용 지원 · 세로 모드 차단 오버레이
+   * ----------------------------------------------------------------------
+   *  · 발동 조건: 세로(높이 > 너비) 이면서
+   *      - 폭 ≤ 767px (모바일 세로: 390×844 등)  또는
+   *      - 폭 ≤ 900px + touch 기기(pointer: coarse) (터치 태블릿 세로: 768×1024)
+   *  · 가로(844×390 · 1024×768) · 세로 768×1024 데스크톱(비터치)에서는 절대 뜨지 않음
+   *  · #rotateLockOverlay 가 z-index 2147483000 으로 모든 화면 위를 덮어 터치·클릭·스크롤 차단
+   * ==================================================================== */
+  var rotateLockOn = false;
+  function isRotateLockNeeded() {
+    try {
+      var w = window.innerWidth || document.documentElement.clientWidth || 0;
+      var h = window.innerHeight || document.documentElement.clientHeight || 0;
+      if (!w || !h) return false;
+      if (h <= w) return false;                     // 가로 모드(또는 정사각형)는 절대 차단하지 않음
+      if (w <= 767) return true;                    // 모바일 세로
+      var coarse = false;
+      try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
+      if (coarse && w <= 900) return true;          // 터치 태블릿 세로
+      return false;
+    } catch (e) { return false; }
+  }
+  function syncRotateLock() {
+    var el = document.getElementById('rotateLockOverlay');
+    if (!el) return;
+    var need = isRotateLockNeeded();
+    if (!need) {
+      el.hidden = true; el.classList.remove('is-on'); el.setAttribute('aria-hidden', 'true');
+      try { document.documentElement.classList.remove('rotate-locked'); document.body.classList.remove('rotate-locked'); } catch (e) {}
+      rotateLockOn = false;
+      return;
+    }
+    if (!rotateLockOn) {
+      try { if (document.activeElement && document.activeElement.blur && !el.contains(document.activeElement)) document.activeElement.blur(); } catch (e) {}
+    }
+    el.hidden = false; el.classList.add('is-on'); el.setAttribute('aria-hidden', 'false');
+    try { document.documentElement.classList.add('rotate-locked'); document.body.classList.add('rotate-locked'); } catch (e) {}
+    rotateLockOn = true;
+  }
+  window.addEventListener('resize', syncRotateLock);
+  window.addEventListener('orientationchange', function () { syncRotateLock(); setTimeout(syncRotateLock, 100); setTimeout(syncRotateLock, 320); });
+  try { if (window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', syncRotateLock); } catch (e) {}
+  syncRotateLock();
+
   function bind() {
+    syncRotateLock();
     $('#btnPull1').addEventListener('click', function () { pullFromCurrent(1); });
     $('#btnPull10').addEventListener('click', function () { pullFromCurrent(10); });
     var pullLogBtn = $('#btnPullLog');
@@ -16017,7 +16130,7 @@
         else if (id === 'stats') openModal('stats', ico('chart') + ' 뽑기 기록 · 통계', renderStats);
         else if (id === 'ach') openModal('ach', ico('medal') + ' 업적', renderAchievements);
         else if (id === 'profile') openModal('profile', ico('user') + ' 내 프로필', renderProfile);
-        else if (id === 'friends') { social.loaded = false; openModal('friends', ico('users') + ' 친구', renderFriends); }
+        else if (id === 'friends') { social.loaded = false; friendTab = b.dataset.openTab === 'gift' ? 'inbox' : 'list'; giftTarget = ''; openModal('friends', ico('users') + ' 친구', renderFriends); }
         else if (id === 'brags') { brags = null; openModal('brags', ico('trophy') + ' 친구 자랑 피드', renderBrags); }
         else if (id === 'party') { if (window.GachaParty) GachaParty.open(); }
         else if (id === 'earn') openEarnModal('battle');   /* v201 — 홈 돈 벌기 카드 일반 클릭은 항상 카드 배틀 탭 */
@@ -16227,7 +16340,9 @@
     var mSub = $('#hCommSub');
     if (mSub) {
       var pend = mailPendingCount();
-      mSub.innerHTML = ico('medal') + ' 업적 ' + fmt(achClaimable()) + '개 수령 대기 · ' + ico('users') + ' 친구 신청 ' + fmt(incomingList().length) + ' · ' + ico('mailbox') + ' 우편 ' + fmt(pend);
+      var giftN = (window.NebulaGift && NebulaGift.unreadCount) ? NebulaGift.unreadCount() : 0;
+      mSub.innerHTML = ico('medal') + ' 업적 ' + fmt(achClaimable()) + '개 수령 대기 · ' + ico('users') + ' 친구 신청 ' + fmt(incomingList().length) + ' · ' + ico('mailbox') + ' 우편 ' + fmt(pend) + ' · 🎁 받은 선물 ' + fmt(giftN);
+      updateGiftBadge();
     }
 
     /* 🔥 오늘의 특가 로테이션 위젯 · 🟢 접속자 · 🎄 크리스마스 이벤트 */
@@ -18235,6 +18350,13 @@
       return { b1: b1 ? b1.disabled : null, b10: b10 ? b10.disabled : null, msg: lm ? (lm.hidden ? '' : lm.textContent.trim()) : '' };
     },
     assetVersion: function () { return currentAssetVersion(); },
+    /* 📱 v206 모바일 가로 모드 전용 — 세로 모드 차단 오버레이 검증용 */
+    rotateLock: function () {
+      var el = document.getElementById('rotateLockOverlay');
+      return { needed: isRotateLockNeeded(), on: !!(el && !el.hidden && el.classList.contains('is-on')), w: window.innerWidth, h: window.innerHeight,
+        coarse: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) };
+    },
+    syncRotateLock: function () { syncRotateLock(); return true; },
     showUpdate: function (ver) { return showUpdatePop(Number(ver) || (currentAssetVersion() + 1)); },
     updateVisible: function () { var el = $('#updatePop'); return el ? !el.hidden : null; },
     bgmPreview: function (on) { bgmPreview = !!on; syncMainBgm(); return bgmPreview; },
