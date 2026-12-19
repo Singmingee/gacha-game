@@ -241,13 +241,42 @@
       } else {
         localStorage.removeItem(SESS_KEY);
       }
-    } catch (e) {}
+    } catch (e) {
+      /* 저장소 용량 초과 시에는 state 사본 없이 세션 id 만 남깁니다(다음 부팅은 서버에서 새로 로드) */
+      try {
+        if (auth.user) localStorage.setItem(SESS_KEY, JSON.stringify({ id: auth.user.id, nick: auth.user.nick, t: Date.now() }));
+      } catch (e2) {}
+    }
   }
 
   var pushTimer = null, pushing = false, pushAgain = false, offlineWarned = false;
   var beginnerDealSynced = false;   // 🔒 초보 7장 할인 영구 잠금이 /users/{uid}/beginnerDeal 에 기록됐는지
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🛡️ v207 — 저장 안전장치 (카드·스토리 롤백 사고 재발 방지)
+   * ------------------------------------------------------------------
+   *  · stateSynced: 서버에서 내 state 를 정상적으로 불러온 뒤에만 true — false 인 동안에는
+   *    어떤 경로로도 서버에 쓰지 않습니다(로드 실패 시 낡은 로컬 세션으로 덮어쓰기 금지).
+   *  · stateEtag: /users/{uid}/state 의 Firebase ETag — 저장은 If-Match 조건부 PUT 으로만 보내
+   *    그 사이 다른 기기·탭이 state 를 바꿨으면(412) 덮어쓰지 않고 서버 최신 상태를 채택합니다.
+   *  · stateDirty: 아직 서버에 못 올린 변경이 있을 때만 true — pagehide/visibilitychange 의
+   *    keepalive 저장도 dirty 일 때만 보냅니다(옛 탭이 깨어날 때 그대로 PUT 하던 사고 차단).
+   *  · applyUser(부팅) 는 더 이상 무조건 saveState() 를 부르지 않습니다.
+   * ==================================================================== */
+  var stateSynced = false;
+  var stateEtag = null;
+  var stateLastPushed = 0;   // 서버에 반영된 것으로 확인된 state.updatedAt
+  var stateDirty = false;
+  var conflictRetry = 0;
+  var syncGen = 0;           // 계정 전환·로그아웃 시 진행 중 저장 콜백 무효화
+  var hiddenAt = 0;
 
   function saveLocal() { writeSession(); }
+
+  function isPreconditionError(err) {
+    if (!err) return false;
+    if (err.status === 412 || err.status === 409) return true;
+    return /firebase\s*412|precondition|if-match/i.test(String(err.message || err));
+  }
 
   /** 🔒 초보 7장 할인 영구 잠금 — state 통째 저장과 별개인 /users/{uid}/beginnerDeal 에 즉시 기록 (롤백·재접속으로도 풀리지 않게) */
   function syncBeginnerDealLock() {
@@ -259,45 +288,159 @@
     } catch (e) { beginnerDealSynced = false; }
   }
 
-  /** 진행도를 서버(/gacha/users/{id}/state)에 자동 저장 (디바운스) */
+  /** 진행도를 서버(/gacha/users/{id}/state)에 자동 저장 (디바운스) — 서버 로드 완료 전에는 쓰지 않음 */
   function saveState(opts) {
     if (!auth.user) return;
     state.updatedAt = Date.now();
+    stateDirty = true;
     saveLocal();
+    if (!stateSynced) return;          // 🛡️ 서버 state 로드 전에는 절대 저장하지 않음
     clearTimeout(pushTimer);
     pushTimer = setTimeout(pushRemote, (opts && opts.immediate) ? 0 : 450);
   }
 
   function pushRemote() {
-    if (!auth.user) return;
+    if (!auth.user || !stateSynced) return;
     if (pushing) { pushAgain = true; return; }
     pushing = true;
-    var uid = auth.user.id;
+    var uid = auth.user.id, gen = syncGen;
     /* 🛡️ 저장 직전 우편 수령 원장을 state 에 다시 합침 — 통째 저장이 수령 기록을 지우지 않게 */
     try { mergeMailLedger(mailLedger); } catch (e) {}
     var payload;
     try { payload = JSON.parse(JSON.stringify(state)); } catch (e) { payload = state; }
+    var sentStamp = Number(payload.updatedAt) || 0;
+    stateDirty = false;
     if (state.beginnerDealUsed) syncBeginnerDealLock();   // 🔒 초보 할인 잠금은 잠금 전용 노드에도 함께 남김
-    FB.putState(uid, payload).then(function () {
-      pushing = false; offlineWarned = false;
-      if (pushAgain) { pushAgain = false; pushRemote(); }
+    FB.putState(uid, payload, stateEtag).then(function (res) {
+      if (gen !== syncGen) return;
+      pushing = false; offlineWarned = false; conflictRetry = 0;
+      if (res && res.etag) stateEtag = res.etag;
+      else refreshStateEtag(uid, gen);       // 응답에 ETag 가 없으면 다음 저장 전에 다시 확보
+      stateLastPushed = sentStamp;
+      if (pushAgain || stateDirty) { pushAgain = false; pushRemote(); }
     }, function (err) {
+      if (gen !== syncGen) return;
       pushing = false;
+      if (isPreconditionError(err)) { resolveStateConflict(uid, sentStamp, gen); return; }
       console.warn('서버 저장 실패 — 잠시 후 다시 시도합니다.', err);
+      stateDirty = true;
       if (!offlineWarned) { offlineWarned = true; toast('서버에 저장하지 못했어요. 연결되면 다시 저장할게요.', 'warn'); }
       clearTimeout(pushTimer);
       pushTimer = setTimeout(pushRemote, 4000);
     });
   }
 
-  /** 탭을 닫거나 백그라운드로 갈 때 밀린 저장을 바로 전송 */
-  function flushState() {
-    if (!auth.user) return;
-    clearTimeout(pushTimer);
-    try { FB.putStateKeepalive(auth.user.id, JSON.parse(JSON.stringify(state))); } catch (e) {}
+  /** ETag 없이 저장된 경우 다음 저장을 조건부로 만들기 위해 state 노드의 ETag 만 다시 확보 */
+  function refreshStateEtag(uid, gen) {
+    try {
+      FB.loadStateWithEtag(uid).then(function (res) {
+        if (gen !== syncGen || !auth.user || auth.user.id !== uid) return;
+        if (res && res.etag) stateEtag = res.etag;
+      }, function () {});
+    } catch (e) {}
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushState(); });
+
+  /** 🛡️ 412(If-Match 불일치) — 서버 최신 state 와 비교해 (1) 내 저장이 이미 반영됐으면 계속, (2) 서버가 그대로면 새 ETag 로 재시도, (3) 다른 기기·탭이 더 최신이면 덮어쓰지 않고 서버 상태를 채택 */
+  function resolveStateConflict(uid, sentStamp, gen) {
+    if (gen !== syncGen || !auth.user || auth.user.id !== uid) return;
+    console.warn('저장 충돌 감지 — 서버 최신 상태를 확인합니다.');
+    FB.loadStateWithEtag(uid).then(function (res) {
+      if (gen !== syncGen || !auth.user || auth.user.id !== uid) return;
+      var srv = (res && res.data && typeof res.data === 'object') ? res.data : null;
+      var srvStamp = srv ? (Number(srv.updatedAt) || 0) : 0;
+      if (res && res.etag) stateEtag = res.etag;
+      /* (1) 방금 보낸 PUT 이 응답만 유실되고 서버에는 이미 저장된 경우 */
+      if (srv && srvStamp === sentStamp) {
+        stateLastPushed = srvStamp; conflictRetry = 0;
+        if (pushAgain || stateDirty) { pushAgain = false; pushRemote(); }
+        return;
+      }
+      /* (2) 서버 state 가 내가 마지막으로 확인한 그대로면(다른 필드만 바뀐 경우 등) 새 ETag 로 한 번 더 시도 */
+      if (srv && srvStamp === stateLastPushed && conflictRetry < 2) {
+        conflictRetry += 1;
+        pushing = true;
+        var payload;
+        try { payload = JSON.parse(JSON.stringify(state)); } catch (e) { payload = state; }
+        var sent2 = Number(payload.updatedAt) || 0;
+        stateDirty = false;
+        FB.putState(uid, payload, stateEtag).then(function (r2) {
+          if (gen !== syncGen) return;
+          pushing = false; conflictRetry = 0;
+          if (r2 && r2.etag) stateEtag = r2.etag;
+          stateLastPushed = sent2;
+          if (pushAgain || stateDirty) { pushAgain = false; pushRemote(); }
+        }, function (e2) {
+          if (gen !== syncGen) return;
+          pushing = false;
+          if (isPreconditionError(e2)) { resolveStateConflict(uid, sent2, gen); return; }
+          stateDirty = true;
+          clearTimeout(pushTimer);
+          pushTimer = setTimeout(pushRemote, 4000);
+        });
+        return;
+      }
+      /* (3) 다른 기기·탭이 더 최신 기록을 저장함 → 낡은 state 로 덮어쓰지 않고 서버 상태 채택 */
+      conflictRetry = 0; pushAgain = false; stateDirty = false;
+      state = E.normalize(srv ? JSON.parse(JSON.stringify(srv)) : E.createState());
+      stateLastPushed = srvStamp;
+      saveLocal();
+      offlineWarned = false;
+      toast('다른 기기에서 더 최신 기록이 저장되어 최신 상태를 불러왔어요.', 'gold');
+      try { renderStatus(); renderBanner(); } catch (e) {}
+      setTimeout(function () { try { location.reload(); } catch (e) {} }, 900);
+    }, function () {
+      /* 최신 상태 확인도 실패 — 덮어쓰지 않고 잠시 후 재시도 */
+      stateDirty = true;
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(pushRemote, 4000);
+    });
+  }
+
+  /** 탭을 닫거나 백그라운드로 갈 때 '아직 못 올린 변경(dirty)' 이 있을 때만 조건부 keepalive 전송 */
+  function flushState() {
+    if (!auth.user || !stateSynced || !stateDirty) return;
+    clearTimeout(pushTimer);
+    try {
+      var payload = JSON.parse(JSON.stringify(state));
+      stateLastPushed = Number(payload.updatedAt) || stateLastPushed;
+      FB.putStateKeepalive(auth.user.id, payload, stateEtag);
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); flushState(); }
+    else {
+      staminaOnlineTick();
+      try { checkServerFreshnessOnResume(); } catch (e) {}
+    }
+  });
   window.addEventListener('pagehide', flushState);
+  /** 🛡️ 오래 가려져 있던 탭/백그라운드 복원(bfcache) 후 서버가 더 최신이면 최신 상태를 다시 불러옵니다 */
+  function checkServerFreshnessOnResume() {
+    if (!auth.user || !stateSynced || document.hidden) return;
+    if (!hiddenAt || Date.now() - hiddenAt < 30000) return;       // 짧은 전환은 건너뜀
+    if (stateDirty || pushing) return;                             // 못 올린 변경은 저장 충돌 가드가 처리
+    var uid = auth.user.id, gen = syncGen;
+    FB.loadStateWithEtag(uid).then(function (res) {
+      if (gen !== syncGen || !auth.user || auth.user.id !== uid) return;
+      if (stateDirty || pushing) return;
+      var srv = (res && res.data && typeof res.data === 'object') ? res.data : null;
+      var srvStamp = srv ? (Number(srv.updatedAt) || 0) : 0;
+      if (res && res.etag) stateEtag = res.etag;
+      var cur = Number(state && state.updatedAt) || 0;
+      if (srv && srvStamp > cur) {
+        state = E.normalize(JSON.parse(JSON.stringify(srv)));
+        stateLastPushed = srvStamp; stateDirty = false; saveLocal();
+        toast('최신 기록을 불러왔어요.', 'gold');
+        try { renderStatus(); renderBanner(); } catch (e) {}
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 600);
+      } else if (srvStamp > stateLastPushed) {
+        stateLastPushed = srvStamp;
+      }
+    }, function () {});
+  }
+  window.addEventListener('pageshow', function (ev) {
+    if (ev && ev.persisted) { hiddenAt = hiddenAt || 1; try { checkServerFreshnessOnResume(); } catch (e) {} }
+  });
   /* 🟢 접속자 — 탭을 닫거나 다른 곳으로 이동하면 바로 내 접속 기록을 지웁니다 */
   window.addEventListener('pagehide', function () { presenceLeave(); });
   window.addEventListener('beforeunload', function () { presenceLeave(); });
@@ -13525,6 +13668,14 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🛡️ 저장 안정성 강화 · 카드 · 스토리 최신 기록 보호",
+      items: [
+        { title: "🛡️ 카드 · 스토리 저장 안정성 강화", text: "서버에서 기록을 불러오기 전에는 저장하지 않고, 다른 기기나 탭에서 더 최신 기록이 저장되어 있으면 낡은 기록으로 덮어쓰지 않도록 바꿨습니다. 이제 뽑은 카드와 스토리 진행도가 안전하게 보관됩니다." },
+        { title: "📱 여러 기기 · 오래 열어 둔 탭 사용 시", text: "다른 기기나 오래 열어 둔 탭에서 게임을 이어할 때는 화면을 새로 불러와 최신 기록을 자동으로 맞춥니다. 네트워크 연결이 끊겨 기록을 불러오지 못하면 낡은 저장본으로 덮어쓰지 않고 다시 시도하도록 안내합니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🎁 친구 선물 거래소 · 🏆 화폐전쟁 토너먼트 대진표 · 📱 모바일 가로 모드",
       items: [
         { title: "🎁 친구 선물 / 중복 카드 거래소", text: "친구 모달에 [🎁 선물하기] · [🎁 선물함] 탭과 친구별 [🎁 선물] 버튼이 추가됐습니다. 성운 크레딧 100 · 200 · 500 또는 2장 이상 보유한 중복 카드 1장을 하루 1회 선물할 수 있고, 받기는 하루 3회까지입니다. 선물은 보내는 즉시 차감 · 기록되어 새로고침으로 되돌릴 수 없으며, 이벤트 한정 · 스페셜 · 비공개 카드와 마지막 1장은 보낼 수 없습니다. 받은 선물은 [🎁 선물함]에서 한 번만 수령할 수 있고 받은 선물이 있으면 홈에 배지가 표시됩니다." },
@@ -18332,6 +18483,7 @@
     cleanupStorage: function () { return cleanupClientStorage(); },
     /* 🔍 UI 검증용 임시 사용자 (메모리에만 — 서버 저장·계정 생성 없음, 네트워크 차단 상태에서만 사용) */
     mockUser: function (id, nick) {
+      syncGen += 1; stateSynced = false; stateDirty = false; stateEtag = null; clearTimeout(pushTimer);
       auth.user = { id: String(id || 'qa_preview'), nick: String(nick || '미리보기') };
       try { hideGate(); } catch (e) {}
       try { renderAccount(); } catch (e) {}
@@ -19829,7 +19981,33 @@
     return removed;
   }
 
-  function applyUser(rec) {
+  /** 🛡️ v207 — 유저 기록 + state 노드의 ETag 를 함께 로드 (조건부 저장 기준) */
+  function loadServerUser(id) {
+    return Promise.all([FB.loadUser(id), FB.loadStateWithEtag(id)]).then(function (arr) {
+      var rec = arr[0] || null;
+      var meta = arr[1] || null;
+      if (rec && meta && meta.data && typeof meta.data === 'object') rec.state = meta.data;
+      /* 🛡️ 기존 계정인데 서버 state 가 비어 있으면 새 상태로 시작하지 않고 로드 실패로 처리(초기화 덮어쓰기 방지) */
+      if (rec && rec.hash && !(meta && meta.data && typeof meta.data === 'object')) {
+        return Promise.reject(new Error('EMPTY_SERVER_STATE'));
+      }
+      return {
+        rec: rec,
+        etag: (meta && meta.etag) ? meta.etag : null,
+        serverStamp: Number((rec && rec.state && rec.state.updatedAt) || 0) || 0
+      };
+    });
+  }
+
+  function applyUser(rec, opts) {
+    opts = opts || {};
+    syncGen += 1;                      // 이전 계정/세션의 진행 중 저장 콜백 무효화
+    clearTimeout(pushTimer);
+    pushing = false; pushAgain = false; conflictRetry = 0;
+    stateSynced = !opts.offline;       // 서버에서 정상 로드된 경우에만 쓰기 허용
+    stateEtag = opts.etag || null;
+    stateLastPushed = Number(opts.serverStamp) || 0;
+    stateDirty = false;
     auth.user = { id: rec.id, nick: rec.nick || rec.id };
     var st = rec.state ? JSON.parse(JSON.stringify(rec.state)) : E.createState();
     state = E.normalize(st);
@@ -19857,8 +20035,7 @@
     if (!state.profile.nick) state.profile.nick = auth.user.nick;
     ensureAchState();
     if (!staminaInfinite()) {
-      E.staminaTick(state, Date.now()); // ⚡ 오프라인 경과 자동 충전 정산 (100 미만일 때만 · 100 이상이면 기준 시각만 갱신)
-      saveState();                      // ⚡ 번개 에너지 등 신규 필드 · 오프라인 충전분 저장
+      E.staminaTick(state, Date.now()); // ⚡ 오프라인 경과 자동 충전 정산 — 🛡️ v207: 부팅 때 서버로 무조건 저장하지 않음(다음 변경 시 함께 저장)
     }
     social = { friends: {}, incoming: {}, outgoing: {}, loaded: false, loading: null };
     brags = null;
@@ -20188,7 +20365,12 @@
         var fresh = E.createState();
         var rec = { id: id, nick: nick, salt: salt, hash: hash, created: now, updatedAt: now, state: fresh };
         return FB.saveUser(id, rec).then(function () {
-          applyUser(rec);
+          return FB.loadStateWithEtag(id).then(function (meta) {
+            return meta || { data: fresh, etag: null };
+          }, function () { return { data: fresh, etag: null }; });
+        }).then(function (meta) {
+          if (meta && meta.data && typeof meta.data === 'object') rec.state = meta.data;
+          applyUser(rec, { etag: meta && meta.etag, serverStamp: Number((rec.state && rec.state.updatedAt) || 0) || 0 });
           logActivity('signup', '@' + id + ' 회원가입 · 닉네임 ' + nick, { nick: nick });
           toast('@' + id + ' 계정으로 시작합니다! 🎉', 'gold');
         }, function () {
@@ -20201,11 +20383,12 @@
   function login(idRaw, pw) {
     var id = normId(idRaw);
     if (!validId(id)) throw '아이디는 영문 소문자·숫자·밑줄 3~16자예요.';
-    return FB.loadUser(id).then(function (rec) {
+    return loadServerUser(id).then(function (loaded) {
+      var rec = loaded.rec;
       if (!rec || !rec.hash) throw '그 아이디를 찾을 수 없어요. 아이디를 확인하거나 회원가입해 주세요.';
       return hashPw(pw, rec.salt || '').then(function (hash) {
         if (hash !== rec.hash) throw '비밀번호가 맞지 않아요.';
-        applyUser(rec);
+        applyUser(rec, { etag: loaded.etag, serverStamp: loaded.serverStamp });
         logActivity('login', '@' + id + ' 로그인 · 🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(state.gems),
           { tickets: state.tickets, stdTickets: state.stdTickets || 0, gems: state.gems });
         toast('@' + id + ' 로그인 완료 · 서버에서 기록을 불러왔어요.', 'gold');
@@ -20218,11 +20401,14 @@
   function logout() {
     if (auth.user) { logActivity('logout', '@' + auth.user.id + ' 로그아웃'); }
     if (auth.user) flushState();
+    syncGen += 1;
+    clearTimeout(pushTimer);
+    pushing = false; pushAgain = false; conflictRetry = 0;
+    stateSynced = false; stateDirty = false; stateEtag = null; stateLastPushed = 0;
     presenceLeave();
     stopPresence();
     stopLiveAnnouncements();
     stopLuckyAuto(); clearTimeout(luckyAnimTimer); luckyAnim = null; luckyAutoShown = false; luckyLedgerSynced = '';
-    clearTimeout(pushTimer);
     auth.user = null;
     beginnerDealSynced = false;
     state = E.createState();
@@ -20249,11 +20435,69 @@
     toast('로그아웃했어요.');
   }
 
+  /** 🛡️ v207 — 로컬 세션이 서버보다 10분 안에 더 최신일 때, 카드·스토리 같은 진행도는 합쳐서(손실 없이) 보존 */
+  function mergeLocalNewerState(srv, loc) {
+    var out;
+    try { out = JSON.parse(JSON.stringify(loc)); } catch (e) { out = loc; }
+    if (!srv || typeof srv !== 'object') return out;
+    function maxMap(a, b) {
+      var o = {};
+      Object.keys(a || {}).forEach(function (k) { var n = Math.floor(Number(a[k]) || 0); if (n > 0) o[k] = n; });
+      Object.keys(b || {}).forEach(function (k) {
+        var n = Math.floor(Number(b[k]) || 0);
+        if (n > (o[k] || 0)) o[k] = n;
+      });
+      return o;
+    }
+    out.owned = maxMap(srv.owned, loc.owned);
+    out.enhances = maxMap(srv.enhances, loc.enhances);
+    out.cardLevels = maxMap(srv.cardLevels, loc.cardLevels);
+    out.items = maxMap(srv.items, loc.items);
+    /* 스토리 클리어 — 합집합(먼저 클리어한 시각 유지) */
+    var sc = {};
+    [srv.adventure && srv.adventure.storyCleared, loc.adventure && loc.adventure.storyCleared].forEach(function (m) {
+      Object.keys(m || {}).forEach(function (k) { var t = Number(m[k]) || 0; if (!sc[k] || (t && t < sc[k])) sc[k] = t; });
+    });
+    if (out.adventure && typeof out.adventure === 'object') out.adventure.storyCleared = sc;
+    /* 뽑기 기록 · SSS+ 기록 — 중복 키 제거 후 합집합 */
+    function unionList(a, b, keyOf, cap) {
+      var seen = {}, all = [];
+      (a || []).concat(b || []).forEach(function (x) {
+        if (!x || typeof x !== 'object') return;
+        var k = keyOf(x); if (seen[k]) return;
+        seen[k] = 1; all.push(x);
+      });
+      all.sort(function (x, y) { return (Number(x.t) || 0) - (Number(y.t) || 0); });
+      return cap ? all.slice(-cap) : all;
+    }
+    out.history = unionList(srv.history, loc.history, function (x) { return (x.t || 0) + '|' + (x.id || '') + '|' + (x.b || '') + '|' + (x.i ? 1 : 0); }, 400);
+    out.sssPlus = unionList(srv.sssPlus, loc.sssPlus, function (x) { return (x.t || 0) + '|' + (x.id || '') + '|' + (x.banner || ''); }, 0);
+    out.supHistory = unionList(srv.supHistory, loc.supHistory, function (x) { return (x.t || 0) + '|' + (x.id || ''); }, 200);
+    out.specialHistory = unionList(srv.specialHistory, loc.specialHistory, function (x) { return (x.t || 0) + '|' + (x.id || ''); }, 200);
+    out.spPartnerHistory = unionList(srv.spPartnerHistory, loc.spPartnerHistory, function (x) { return (x.t || 0) + '|' + (x.id || ''); }, 200);
+    /* 누적 수치 — 큰 값 유지 */
+    ['totalPulls', 'supTotalPulls', 'specialTotalPulls', 'spPartnerTotalPulls', 'pity', 'stdPity', 'supPity', 'specialPity', 'spPartnerPity', 'charges'].forEach(function (k) {
+      out[k] = Math.max(Number(out[k]) || 0, Number(srv[k]) || 0);
+    });
+    ['gradeCounts', 'supGradeCounts', 'specialStarCounts', 'spPartnerStarCounts'].forEach(function (k) {
+      out[k] = maxMap(srv[k], out[k]);
+    });
+    /* 사용 기록 · 수령 기록 — 합집합 */
+    ['redeemedCodes', 'readMails', 'claimedMails', 'seenMailNotifs'].forEach(function (k) {
+      var o = {};
+      Object.keys(srv[k] || {}).forEach(function (id) { o[id] = srv[k][id]; });
+      Object.keys(out[k] || {}).forEach(function (id) { if (!o[id]) o[id] = out[k][id]; });
+      out[k] = o;
+    });
+    return out;
+  }
+
   function autoLogin() {
     var sess = readSession();
     if (!sess || !sess.id) { showGate(); return; }
     setBoot(true);
-    FB.loadUser(sess.id).then(function (rec) {
+    loadServerUser(sess.id).then(function (loaded) {
+      var rec = loaded.rec;
       setBoot(false);
       if (!rec || !rec.hash) {
         try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
@@ -20268,7 +20512,8 @@
         if (sess && sess.state && String(sess.id) === String(rec.id)) {
           var _lu = Number(sess.state.updatedAt) || 0, _su = Number(rec.state && rec.state.updatedAt) || 0;
           if (_lu > _su && Date.now() - _lu < 10 * 60 * 1000) {
-            var _merged = JSON.parse(JSON.stringify(sess.state));
+            /* 서버 state 와 합쳐 카드·스토리 진행도를 잃지 않게 */
+            var _merged = mergeLocalNewerState(rec.state, sess.state);
             /* 서버에 이미 잠긴 기록이 있으면 절대 풀지 않음 */
             if (hadServerLock) _merged.beginnerDealUsed = true;
             else if (localLock) _merged.beginnerDealUsed = true;
@@ -20277,7 +20522,7 @@
           }
         }
       } catch (e) {}
-      applyUser(rec);
+      applyUser(rec, { etag: loaded.etag, serverStamp: loaded.serverStamp });
       /* 🔒 로컬에 잠금 기록이 있는데 서버의 잠금 전용 노드가 비었거나 낡았으면 state·노드를 둘 다 다시 잠급니다 */
       if (localLock && !hadServerLock) {
         state.beginnerDealUsed = true;
@@ -20292,13 +20537,10 @@
     }, function (err) {
       setBoot(false);
       console.warn('자동 로그인 서버 연결 실패', err);
-      if (sess.state) {
-        applyUser({ id: sess.id, nick: sess.nick || sess.id, state: sess.state });
-        toast('서버에 연결되지 않아 마지막 저장본으로 시작했어요.', 'warn');
-      } else {
-        showGate();
-        toast('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.', 'warn');
-      }
+      /* 🛡️ v207 — 서버를 불러오지 못했을 때 낡은 로컬 세션 state 로 시작/저장하지 않습니다(서버 덮어쓰기 사고 방지).
+       *  세션 id 는 남겨 두어 다음 새로고침/재시도 때 서버에서 최신 기록을 다시 불러옵니다. */
+      showGate();
+      toast('서버에 연결되지 않아 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
     });
   }
 

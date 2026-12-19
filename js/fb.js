@@ -49,7 +49,7 @@
    *  · 읽기(GET)는 한 번 더 재시도 — 느린 회선에서 한 번 끊겼다고 쿠폰·우편함이 통째로 실패하지 않게
    *  · v3.97: 본문이 큰 쓰기(사진)는 전송량에 비례해 타임아웃을 늘리고(최대 60초),
    *          끊긴 PUT/PATCH 는 같은 값이라 한 번 더 보냅니다(서버가 두 번 받아도 결과가 같음) */
-  function request(path, opts, retry, bust) {
+  function request(path, opts, retry, bust, meta) {
     /* 🛡️ 공식 도메인이 아니면 DB 요청 자체를 보내지 않습니다 */
     if (guardBlocked()) return Promise.reject(new Error('HOST_LOCKED'));
     opts = opts || {};
@@ -70,17 +70,29 @@
       done();
       if (!r.ok) {
         return r.text().then(function (t) {
-          throw new Error('firebase ' + r.status + ' ' + (r.statusText || '') + (t ? ' ' + t.slice(0, 160) : ''));
+          var e = new Error('firebase ' + r.status + ' ' + (r.statusText || '') + (t ? ' ' + t.slice(0, 160) : ''));
+          e.status = r.status;
+          throw e;
         });
       }
       return r.text().then(function (t) {
-        if (!t) return null;
-        try { return JSON.parse(t); } catch (e) {
-          /* 🛡️ 빈 노드는 Firebase 가 'null' 을 돌려줍니다. 그 외 해석할 수 없는 본문(프록시·캡티브 포털
-           *  오류 페이지 등)은 '데이터 없음'이 아니라 **오류**로 올려 보냅니다 — 목록이 통째로 비는 문제 방지 */
-          if (t.trim() === 'null') return null;
-          throw new Error('firebase 응답을 해석하지 못했어요');
+        var val = null;
+        if (t) {
+          try { val = JSON.parse(t); } catch (e) {
+            /* 🛡️ 빈 노드는 Firebase 가 'null' 을 돌려줍니다. 그 외 해석할 수 없는 본문(프록시·캡티브 포털
+             *  오류 페이지 등)은 '데이터 없음'이 아니라 **오류**로 올려 보냅니다 — 목록이 통째로 비는 문제 방지 */
+            if (t.trim() === 'null') val = null;
+            else throw new Error('firebase 응답을 해석하지 못했어요');
+          }
         }
+        if (meta) {
+          return {
+            data: val,
+            etag: (r.headers && r.headers.get) ? r.headers.get('ETag') : null,
+            status: r.status
+          };
+        }
+        return val;
       });
     }, function (err) {
       done();
@@ -94,7 +106,7 @@
         return new Promise(function (res) { setTimeout(res, 400); }).then(function () {
           var o = {};
           Object.keys(opts).forEach(function (k) { if (k !== 'signal') o[k] = opts[k]; });
-          return request(path, o, true, true);
+          return request(path, o, true, true, meta);
         });
       }
       if (timedOut) {
@@ -166,15 +178,32 @@
   function loadUsers() { return get('/users'); }
   function loadFriends(id) { return get('/users/' + enc(id) + '/friends'); }
 
-  /** 진행도(state) 전체 교체 — 배열이 줄어들 때도 안전하도록 PUT 사용 */
-  function putState(id, state) { return put('/users/' + enc(id) + '/state', state); }
-  /** 탭을 닫는 순간에도 저장이 빠지지 않도록 keepalive 로 전송 */
-  function putStateKeepalive(id, state) {
+  /** 진행도(state) 전체 교체 — 배열이 줄어들 때도 안전하도록 PUT 사용
+   *  🛡️ v207 — ETag 조건부 저장: etag 가 있으면 If-Match 로 보내, 그 사이 다른 기기/탭이
+   *  state 를 바꿨을 때(412) 낡은 상태로 서버를 덮어쓰지 않고 충돌을 감지합니다.
+   *  반환: { data, etag, status } (서버가 새 ETag 를 돌려주면 다음 저장에 그대로 사용) */
+  function putState(id, state, etag) {
+    var headers = { 'Content-Type': 'application/json', 'X-Firebase-ETag': 'true' };
+    if (etag) headers['If-Match'] = etag;
+    return request('/users/' + enc(id) + '/state', {
+      method: 'PUT', headers: headers, body: JSON.stringify(state)
+    }, false, false, true);
+  }
+  /** state 노드와 그 ETag 를 함께 GET — 로그인/부팅 시 서버 최신 상태와 조건부 저장 기준을 잡습니다 */
+  function loadStateWithEtag(id) {
+    return request('/users/' + enc(id) + '/state', {
+      method: 'GET', headers: { 'X-Firebase-ETag': 'true' }
+    }, false, false, true);
+  }
+  /** 탭을 닫는 순간에도 저장이 빠지지 않도록 keepalive 로 전송 — etag 가 있으면 If-Match 로만 저장 */
+  function putStateKeepalive(id, state, etag) {
     if (guardBlocked()) return Promise.resolve();
     try {
+      var headers = { 'Content-Type': 'application/json' };
+      if (etag) headers['If-Match'] = etag;
       return fetch(url('/users/' + enc(id) + '/state'), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify(state),
         keepalive: true
       }).catch(function () {});
@@ -242,7 +271,7 @@
     hostAllowed: HOST.allowed && !EMBEDDED, hostName: HOST.host, guardBlocked: guardBlocked,
     get: get, getQuery: getQuery, put: put, patch: patch, post: post, del: del,
     loadUser: loadUser, saveUser: saveUser, patchUser: patchUser, loadUsers: loadUsers,
-    loadFriends: loadFriends, putState: putState, putStateKeepalive: putStateKeepalive,
+    loadFriends: loadFriends, putState: putState, loadStateWithEtag: loadStateWithEtag, putStateKeepalive: putStateKeepalive,
     addFriend: addFriend, removeFriend: removeFriend,
     loadRequests: loadRequests, sendRequest: sendRequest, removeRequest: removeRequest,
     loadBrags: loadBrags, addBrag: addBrag, removeBrag: removeBrag,
