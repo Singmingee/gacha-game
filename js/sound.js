@@ -1809,7 +1809,7 @@
    *  · 음소거 · 배경음악/마스터 볼륨 설정과 연동 (기존 BGM 레벨 기준)
    * -------------------------------------------------------------------- */
   var MAIN_BGM_SRC = 'assets/audio/main_bgm.mp3?v=210';
-  var MAIN_BGM_GAIN = 0.82;          /* HTMLAudio 최종 볼륨 배율 (기존 BGM 레벨 기준) */
+  var MAIN_BGM_GAIN = 0.90;          /* v210 — 타이틀 main_bgm(정규화 -10.5 LUFS) 이 또렷하게 들리도록 0.9 */
   var mainAudio = null;
   var mainRetryArmed = false;
   function titleAudioVol() {
@@ -1905,6 +1905,17 @@
         if (!a || a.paused) titleAudioStart();
       }
     } catch (e) {}
+    /* 🍎 iOS/Safari — 로그인 클릭 같은 제스처 순간에 main_bgm 오디오 엘리먼트를 한 번 '재생 허가' 받아 둡니다.
+     *   (타이틀이 곧바로 뜨자마자 프로그램으로 play() 해도 막히지 않게) */
+    try {
+      if (!BGM.title.want) {
+        var am = mainAudioEnsure();
+        if (am && !am.__blessed) {
+          am.__blessed = true;
+          try { am.volume = 0; var bp = am.play(); if (bp && bp.then) bp.then(function () { if (!BGM.title.want) { try { am.pause(); am.currentTime = 0; am.volume = 0; } catch (e) {} } }, function () {}); } catch (e) {}
+        }
+      }
+    } catch (e) {}
     try { homeBgmGestureKick(); } catch (e) {}
   }
 
@@ -1919,11 +1930,19 @@
     'assets/audio/home_bgm_3.mp3?v=210', 'assets/audio/home_bgm_4.mp3?v=210',
     'assets/audio/home_bgm_v_1.mp3?v=210', 'assets/audio/home_bgm_v_2.mp3?v=210'
   ];
-  var HOME_BGM_GAIN = 0.82;
+  var HOME_BGM_GAIN = 0.50;          /* v210 — 홈 플레이리스트는 은은하게(0.5) · 정규화 -8.5 LUFS 기준 */
   var homeAudio = null;
   var homeTrack = -1;
   var homeSwitching = false;
   var homeMetaCount = 0;
+  var homePlayToken = 0;
+  var homeRangeOk = null;          /* null=미확인 · true=206 스트리밍 가능 · false=Range 미지원 서버(Worker 에셋 등) */
+  var homeRangeProbing = null;
+  var homeBlobUrls = {};
+  var homeBlobLoading = {};
+  var homeBlobOrder = [];
+  var homeCurIsBlob = false;
+  var HOME_BGM_FADE_IN = 1900;     /* 홈 진입 시 volume 0 → 목표까지 1.9초 페이드 인 */
   function homeBgmTargetVol() {
     var v = mixGainOf('bgm') * mixGainOf('master') * HOME_BGM_GAIN;
     if (BGM.home && BGM.home.duck) v *= 0.3;
@@ -1950,6 +1969,43 @@
       homeAudio.muted = !!muted || want <= 0;
     } catch (e) {}
   }
+  /* 🔎 Range(206) 지원 확인 — GitHub Pages 는 206, Cloudflare Worker 에셋은 200(전체)을 돌려줘
+   *    currentTime 점프가 안 됩니다. 미지원이면 같은 조각을 Blob URL 로 받아 시점 점프를 살립니다. */
+  function homeProbeRange() {
+    if (homeRangeOk !== null) return Promise.resolve(homeRangeOk);
+    if (homeRangeProbing) return homeRangeProbing;
+    try {
+      homeRangeProbing = fetch(HOME_BGM_SRCS[0], { headers: { Range: 'bytes=0-1' }, cache: 'force-cache' })
+        .then(function (r) {
+          homeRangeOk = !!(r && r.status === 206);
+          try { if (r && r.body && r.body.cancel) r.body.cancel(); } catch (e) {}
+          return homeRangeOk;
+        }, function () { homeRangeOk = true; return true; })
+        .then(function (v) { homeRangeProbing = null; return v; });
+    } catch (e) { homeRangeOk = true; homeRangeProbing = null; return Promise.resolve(true); }
+    return homeRangeProbing;
+  }
+  function homeBlobUrl(track, cb) {
+    if (homeBlobUrls[track]) { cb(homeBlobUrls[track]); return; }
+    if (homeBlobLoading[track]) { homeBlobLoading[track].then(function (u) { cb(u); }); return; }
+    try {
+      homeBlobLoading[track] = fetch(HOME_BGM_SRCS[track]).then(function (r) {
+        if (!r || !r.ok) throw new Error('fetch');
+        return r.blob();
+      }).then(function (blob) {
+        var u = URL.createObjectURL(blob);
+        homeBlobUrls[track] = u;
+        homeBlobOrder.push(track);
+        while (homeBlobOrder.length > 2) {
+          var old = homeBlobOrder.shift();
+          if (old !== track && homeBlobUrls[old]) { try { URL.revokeObjectURL(homeBlobUrls[old]); } catch (e) {} delete homeBlobUrls[old]; }
+        }
+        homeBlobLoading[track] = null;
+        return u;
+      }, function () { homeBlobLoading[track] = null; return null; });
+      homeBlobLoading[track].then(function (u) { cb(u); });
+    } catch (e) { cb(null); }
+  }
   function homeBgmEnsure() {
     if (homeAudio) return homeAudio;
     try {
@@ -1960,6 +2016,7 @@
       a.addEventListener('loadedmetadata', function () {
         homeMetaCount += 1;
         if (!BGM.home || !BGM.home.want || !BGM.home.pendingSeek) return;
+        if (homeRangeOk === false && !homeCurIsBlob) return;   /* Range 미지원 → Blob 도착 후 점프 */
         BGM.home.pendingSeek = false;
         homeSeekRandom(a);
         try { a.muted = false; } catch (e) {}
@@ -1967,7 +2024,7 @@
           var p = a.play();
           if (p && p.catch) p.catch(function () {});
         } catch (e) {}
-        audioFade(a, homeBgmTargetVol(), 1500);
+        audioFade(a, homeBgmTargetVol(), HOME_BGM_FADE_IN);
       });
       a.addEventListener('ended', function () {
         if (!BGM.home || !BGM.home.want) return;
@@ -1987,6 +2044,42 @@
     } catch (e) { homeAudio = null; }
     return homeAudio;
   }
+  function homeApplySrc(src, isBlob, token) {
+    var a = homeAudio; if (!a) return;
+    if (token !== homePlayToken || !BGM.home || !BGM.home.want) { homeSwitching = false; return; }
+    homeCurIsBlob = !!isBlob;
+    try { a.src = src; a.load(); } catch (e) {}
+    try { a.volume = 0; a.muted = false; } catch (e) {}
+    BGM.home.pendingSeek = true;
+    try {
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) { BGM.home.pendingSeek = false; homeSwitching = false; return; }
+    homeSwitching = false;
+    /* loadedmetadata 가 오지 않는 환경 대비 안전장치 */
+    setTimeout(function () {
+      if (token === homePlayToken && BGM.home && BGM.home.pendingSeek && BGM.home.want && homeAudio && !homeAudio.paused && (homeRangeOk !== false || homeCurIsBlob)) {
+        BGM.home.pendingSeek = false;
+        homeSeekRandom(homeAudio);
+        audioFade(homeAudio, homeBgmTargetVol(), 900);
+      }
+    }, 1800);
+  }
+  function homePlayTrack(track) {
+    var a = homeBgmEnsure(); if (!a) return;
+    homeTrack = track;
+    var token = ++homePlayToken;
+    homeSwitching = true;
+    homeApplySrc(HOME_BGM_SRCS[track], false, token);   /* 제스처 안에서 즉시 동기 play() (iOS 자동재생 해제) */
+    homeProbeRange().then(function (ok) {
+      if (ok || token !== homePlayToken || !BGM.home || !BGM.home.want) return;
+      homeBlobUrl(track, function (u) {
+        if (token !== homePlayToken || !BGM.home || !BGM.home.want) return;
+        if (u) homeApplySrc(u, true, token);
+        else { homeRangeOk = true; homeApplySrc(HOME_BGM_SRCS[track], false, token); }
+      });
+    });
+  }
   /** 다음 랜덤 조각으로 페이드 아웃 → (랜덤 시점) → 페이드 인 */
   function homeNextChunk() {
     if (homeSwitching) return false;
@@ -1997,24 +2090,9 @@
     homeSwitching = true;
     var next = homePickTrack(homeTrack);
     var swap = function () {
+      if (!BGM.home || !BGM.home.want) { homeSwitching = false; return; }
       try { a.pause(); } catch (e) {}
-      homeTrack = next;
-      try { a.src = HOME_BGM_SRCS[next]; a.load(); } catch (e) {}
-      try { a.volume = 0; a.muted = false; } catch (e) {}
-      BGM.home.pendingSeek = true;
-      try {
-        var p = a.play();
-        if (p && p.catch) p.catch(function () { BGM.home.pendingSeek = false; });
-      } catch (e) { BGM.home.pendingSeek = false; homeSwitching = false; return; }
-      homeSwitching = false;
-      /* loadedmetadata 가 오지 않는 환경 대비 안전장치 */
-      setTimeout(function () {
-        if (BGM.home && BGM.home.pendingSeek && BGM.home.want && homeAudio && !homeAudio.paused) {
-          BGM.home.pendingSeek = false;
-          homeSeekRandom(homeAudio);
-          audioFade(homeAudio, homeBgmTargetVol(), 900);
-        }
-      }, 1600);
+      homePlayTrack(next);
     };
     var paused = true; try { paused = !!a.paused; } catch (e) { paused = true; }
     if (paused) { swap(); return true; }
@@ -2033,17 +2111,15 @@
     b.inst.level = target;
     if (paused) {
       if (b.wantFresh || homeTrack < 0 || !a.src) {
-        homeTrack = homePickTrack(homeTrack);
-        try { a.src = HOME_BGM_SRCS[homeTrack]; a.load(); } catch (e) {}
-        try { a.volume = 0; } catch (e) {}
-        b.pendingSeek = true;
+        b.wantFresh = false;
+        homePlayTrack(homePickTrack(homeTrack));
+      } else {
+        try {
+          var p = a.play();
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+        audioFade(a, target, 900);
       }
-      b.wantFresh = false;
-      try {
-        var p = a.play();
-        if (p && p.catch) p.catch(function () {});
-      } catch (e) {}
-      if (!b.pendingSeek) audioFade(a, target, 900);
     } else {
       audioFade(a, target, 600);
     }
@@ -2053,6 +2129,7 @@
     var b = BGM.home;
     b.want = false; b.duck = false; b.wantFresh = true; b.pendingSeek = false;
     homeSwitching = false;
+    homePlayToken += 1;
     if (b.inst) b.inst.ended = true;
     b.inst = null;
     var a = homeAudio; if (!a) return;
@@ -3802,6 +3879,8 @@
         homeTracks: HOME_BGM_SRCS.slice(),
         homeMetaCount: homeMetaCount,
         homePendingSeek: !!(BGM.home && BGM.home.pendingSeek),
+        homeRangeOk: homeRangeOk,
+        homeIsBlob: homeCurIsBlob,
         specialScale: SPECIAL_BGM_GAIN,
         fiveStarChimes: fiveStarCount,
         scoreEvents: score ? score.events.length : 0,

@@ -1577,3 +1577,94 @@ html.doc-hidden .hc-new, html.doc-hidden .hc-new::after { animation-play-state: 
   .v209-tile .vt-ic { width: 32px; height: 32px; }
   .v209-tile .vt-tx b { font-size: 13px; }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   🐛 v210 — ASTRA 시네마틱 수정
+   1) 카드 앞면이 사라지던 문제: v209 경량 keyframe 이 transform 을 덮어써 rotateY(180deg) 가 풀림
+      → backface-visibility:hidden 과 겹쳐 카드가 투명하게 보였음. 회전을 유지!
+   2) 회전하는 프레임(scx-cardaurora)이 카드·글자를 가로지르던 문제 → 카드 뒤 고정
+   ══════════════════════════════════════════════════════════════════════════ */
+@keyframes scxFrontReveal {
+  0%   { opacity: .2; transform: rotateY(180deg) scale(1.06); }
+  55%  { opacity: 1;  transform: rotateY(180deg) scale(1.015); }
+  100% { opacity: 1;  transform: rotateY(180deg) scale(1); }
+}
+.sssp-cinema .scx-cardwrap > .scx-halo,
+.sssp-cinema .scx-cardwrap > .scx-cardaurora,
+.sssp-cinema .scx-cardwrap > .scx-cardarc { z-index: 0; }
+.sssp-cinema .scx-cardwrap > .scx-flip { z-index: 2; }
+.sssp-cinema.is-card .scx-cardaurora { animation: none !important; transform: rotate(0deg) scale(1.04); opacity: .85; }
+.sssp-cinema.is-card .scx-cardarc { animation: none !important; transform: none; opacity: .55; }
+/* 카드 앞면 이미지 · 비디오가 앞면 공개 후 100% 불투명하게 */
+.sssp-cinema.is-card .scx-card .card-art img,
+.sssp-cinema.is-card .scx-card .card-art video { opacity: 1 !important; visibility: visible !important; }
+.sssp-cinema.is-card .scx-card .card-art.has-img { background: #070912; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   🚪 v210 — 타이틀 2단계 입장 · ⚙ 설정 버튼 · 설정 팝업
+   ══════════════════════════════════════════════════════════════════════════ */
+#titleScreen .ts-settings {
+  position: absolute; z-index: 30;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  right: calc(env(safe-area-inset-right, 0px) + 14px);
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 7px 15px; border-radius: 999px;
+  border: 1px solid rgba(200, 214, 255, .5);
+  background: rgba(10, 15, 36, .62);
+  color: #eef2ff; font-size: 13px; font-weight: 800; letter-spacing: .01em;
+  cursor: pointer; pointer-events: auto;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+}
+#titleScreen .ts-settings span { font-size: 14px; line-height: 1; }
+#titleScreen .ts-settings:hover { background: rgba(30, 40, 84, .86); border-color: rgba(230, 238, 255, .9); }
+#titleScreen .ts-settings:active { transform: scale(.96); }
+html.is-standalone #titleScreen .ts-settings {
+  top: calc(env(safe-area-inset-top, 0px) + 46px);
+  right: calc(env(safe-area-inset-right, 0px) + 22px);
+}
+/* 첫 탭 후: '한 번 더 눌러서 게임 시작' — 은은한 골드 펄스 */
+.title-screen.is-armed #tsStart {
+  border-color: rgba(255, 224, 150, .85) !important;
+  box-shadow: 0 0 0 1px rgba(255, 224, 150, .5) inset, 0 0 26px rgba(255, 209, 102, .45);
+  animation: tsArmedPulse 1.9s ease-in-out infinite;
+}
+.title-screen.is-armed #tsNote { color: #ffe9b8 !important; opacity: 1 !important; }
+@keyframes tsArmedPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+body.lite-mode .title-screen.is-armed #tsStart { animation: none !important; }
+html.doc-hidden .title-screen.is-armed #tsStart { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .title-screen.is-armed #tsStart { animation: none !important; } }
+@media (max-height: 480px) {
+  #titleScreen .ts-settings { min-height: 32px; padding: 5px 12px; font-size: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 8px); }
+  html.is-standalone #titleScreen .ts-settings { top: calc(env(safe-area-inset-top, 0px) + 34px); right: calc(env(safe-area-inset-right, 0px) + 12px); }
+}
+
+/* ⚙ 타이틀 설정 팝업 */
+.tsm-panel { display: flex; flex-direction: column; gap: 8px; }
+.tsm-row {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 13px;
+  background: rgba(255, 255, 255, .055); border: 1px solid var(--v9-line);
+}
+.tsm-row.is-off { opacity: .82; }
+.tsm-ic { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: rgba(120, 140, 255, .16); color: #cfd8ff; }
+.tsm-ic .ni { width: 20px; height: 20px; }
+.tsm-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tsm-tx b { font-size: 13.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsm-tx small { font-size: 11px; font-weight: 700; color: var(--v9-dim, #9fb0dc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsm-row .mix-range { flex: 0 1 34%; min-width: 90px; }
+.tsm-row .mix-val { flex: 0 0 auto; width: 42px; text-align: right; font-size: 12px; font-weight: 900; color: #ffe3a1; font-variant-numeric: tabular-nums; }
+.tsm-acct { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 13px; background: rgba(255, 255, 255, .05); border: 1px solid var(--v9-line); }
+.tsm-logout { flex: 0 0 auto; min-height: 36px; padding: 6px 14px; font-size: 12.5px; font-weight: 900; }
+@media (max-height: 480px) {
+  .tsm-panel { gap: 6px; }
+  .tsm-row, .tsm-acct { padding: 6px 9px; }
+  .tsm-ic { width: 30px; height: 30px; }
+  .tsm-tx b { font-size: 12.5px; }
+}
+
+/* 🐛 v210 — 타이틀 화면(z-index 150) 위에서도 ⚙ 설정 · 로그아웃 확인 팝업이 보이고 눌리도록 */
+html:not(.is-standalone) .modal-root { z-index: 160; }
+.title-screen ~ .modal-root, body.title-on .modal-root { z-index: 260 !important; }
+#appDialog { z-index: 300 !important; }

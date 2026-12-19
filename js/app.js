@@ -1764,6 +1764,7 @@
    *    일반 뽑기와 확연히 다르게 시작하고, 임계점에서는 무지개/황금 차원 균열 + 쇼크웨이브 + 레인보우 유성 폭풍으로 폭발
    *  · SKIP 버튼은 언제든 즉시 결과 화면으로
    * ===================================================================== */
+  var summonSceneOn = false;   /* v210 — 소환(워프) 연출 중에는 스페셜 배너 BGM 을 멈춰 겹침 0 */
   var Summon = (function () {
     var canvas, ctx, raf = null, running = false, finishFn = null, timer = null, openTimer = null;
     /* 📱 성능 — 탭 숨김·모달 동안 루프 정지용 상태와 모바일 프레임 예산 */
@@ -2570,6 +2571,9 @@
       var touchEl = $('#summonTouch');
       if (touchEl) touchEl.hidden = true;
       document.body.style.overflow = 'hidden';
+      /* 🎧 v210 — 워프 연출 시작 즉시 스페셜 배너 BGM 은 빠르게 페이드 아웃 & 정지 (연출음과 겹침 0) */
+      summonSceneOn = true;
+      try { if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(0.18); } catch (e) {}
       /* 🔊 웅장한 뽑기 BGM — 9초 빌드업 → 클라이맥스 → 터치 대기 루프 */
       if (window.Sound) window.Sound.summon.start({ sssPlus: sssPlus, theme: theme });
 
@@ -2603,6 +2607,9 @@
           document.body.style.overflow = '';
           phase = 'build';
           finishFn = null;
+          summonSceneOn = false;
+          armGhostShield(560);       /* 🛡️ SKIP/터치 직후 고스트 클릭이 뒤 버튼(로그아웃 등)으로 새지 않게 */
+          try { syncMainBgm(); } catch (e) {}   /* 연출 종료 → 배너/결과 화면에서 스페셜 BGM 페이드 인 재개 */
           resolve(skipped);          // true = SKIP 으로 닫힘
         };
         // 자동 진행 타이머 없음 — 클라이맥스에서 사용자가 터치해야 열립니다
@@ -2611,6 +2618,7 @@
 
     function skip() {
       skipped = true;
+      armGhostShield(560);
       /* ⏭️ SKIP — 소환 BGM 은 짧게 페이드아웃하고, 진행 중인 소환·연출 효과음(타이머·노드)은
        *   15ms 페이드로 즉시 정리합니다. 연속 스킵해도 이전 소리가 겹쳐 깨지지 않아요. */
       if (window.Sound) {
@@ -2677,10 +2685,11 @@
     return plus.some(function (r) { return (Number(r.cycle) || 0) <= 15; });
   }
   function bitykLabel(results) {
+    /* 🐛 v210 — textContent · toast 로 들어가므로 HTML(ico) 금지: 순수 텍스트만 반환 */
     var plus = (results || []).filter(function (r) { return r.grade === 'SSS+'; });
-    if (plus.length >= 2) return ico('fire') + ' 비틱! ASTRA ×' + plus.length + ' · 한 번에 ' + plus.length + '장!';
+    if (plus.length >= 2) return '비틱! ASTRA ×' + plus.length + ' · 한 번에 ' + plus.length + '장!';
     var cy = plus.length ? (Number(plus[0].cycle) || 0) : 0;
-    return ico('fire') + ' 비틱! ' + (cy || 1) + '뽑 만에 ASTRA!';
+    return '비틱! ' + (cy || 1) + '뽑 만에 ASTRA!';
   }
 
   /* 그리드 카드 엘리먼트 */
@@ -2806,7 +2815,7 @@
     /* 머리말 · 집계는 '모두 공개한 뒤'에만 보여 줍니다 (뒷면 상태에서 정체가 새지 않도록) */
     var isHigh = rank(best.grade) >= rank('SSS');
     var tally = ['★5', '★4', '★3', '★2', '★1'].concat(ORDER.slice().reverse()).filter(function (g) { return counts[g]; })
-      .map(function (g) { return g + ' ×' + counts[g]; }).join(' · ');
+      .map(function (g) { return gl(g) + ' ×' + counts[g]; }).join(' · ');   /* 🐛 v210 — 내부 등급(E·D·C…) 대신 새 표기(N~ASTRA/CELESTIA) */
     var summaryHtml = tally + (newCount ? ' &nbsp;·&nbsp; <b>NEW ' + newCount + '장</b>' : '') +
       (lastEmberGain ? ' &nbsp;·&nbsp; <span class="ember-gain">' + ico('sparkle') + ' 별빛 잔광 +' + fmt(lastEmberGain) + '</span>' : '') +
       (lastStarGain ? ' &nbsp;·&nbsp; <span class="star-gain">' + STAR_ICON + ' 찬란한 별빛 +' + fmt(lastStarGain) + '</span>' : '');
@@ -2891,7 +2900,7 @@
     })();
     if (rs.bityk) {
       var bitykEl = $('#bitykBadge');
-      if (bitykEl) { bitykEl.hidden = false; bitykEl.textContent = bitykLabel(rs.results); }
+      if (bitykEl) { bitykEl.hidden = false; bitykEl.innerHTML = ico('fire') + ' ' + esc(bitykLabel(rs.results)); }
       setTimeout(function () { toast(bitykLabel(rs.results), 'gold'); }, 220);
     }
   }
@@ -3213,15 +3222,16 @@
       : (bn === 'standard' ? 'standard'
         : (bn === 'rerun' ? 'rerun'
           : (bn === 'special' ? 'special' : 'pickup')));
+    /* 🐛 v210 — 스페셜은 'SPECIAL · SPECIAL WARP' 중복 대신 'SPECIAL WARP' 한 번만 */
     var badgeHtml = themeKey === 'standard' ? (ico('galaxy') + ' STANDARD')
       : (themeKey === 'partner' ? (ico('users') + ' EQUIPMENT')
-        : (themeKey === 'special' ? (ico('brightstar') + ' SPECIAL') : (ico('pickup') + ' PICK-UP')));
+        : (themeKey === 'special' ? (ico('brightstar') + ' SPECIAL WARP') : (ico('pickup') + ' PICK-UP')));
     var warpTxt = bn === 'standard' ? ' · STANDARD WARP'
       : (bn === 'rerun' ? ' · RERUN WARP'
         : (bn === 'supporter' ? ' · EQUIPMENT WARP'
           : (bn === 'supprerun' ? ' · EQUIPMENT RERUN WARP'
             : (bn === 'specialpartner' ? ' · SPECIAL EQUIPMENT WARP'
-              : (bn === 'special' ? ' · SPECIAL WARP' : ' · LIMITED WARP')))));
+              : (bn === 'special' ? '' : ' · LIMITED WARP')))));
     var kickerEl = $('#scKicker');
     if (kickerEl) {
       kickerEl.innerHTML = badgeHtml + esc(warpTxt + (r.guaranteed ? ' · GUARANTEED' : ''));
@@ -3477,6 +3487,7 @@
    *  opts.hard     : 애니메이션 없이 즉시 정리 (결과 창 닫기 · 새 뽑기)
    */
   function closeSsspCinema(opts) {
+    armGhostShield(560);
     opts = opts || {};
     if (!cinemaNow) return;
     var c = cinemaNow;
@@ -3851,6 +3862,18 @@
    * ==================================================================== */
   var _appDlg = null;
   function appDlgOpen() { return !!_appDlg; }
+  /* 🛡️ v210 — 고스트 클릭 방지막: 오버레이(소환 SKIP · 시네마 · 모달 · 타이틀)가 닫힌 직후
+   *    같은 터치의 뒤따라오는 click 이 가려져 있던 버튼(예: 우상단 로그아웃)으로 통과하지 못하게 */
+  var _ghostShieldUntil = 0;
+  function armGhostShield(ms) {
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    _ghostShieldUntil = Math.max(_ghostShieldUntil, now + (ms == null ? 480 : ms));
+  }
+  window.__armGhostShield = armGhostShield;
+  document.addEventListener('click', function (ev) {
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (now < _ghostShieldUntil) { try { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); } catch (e) {} }
+  }, true);
   function appDialog(opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
@@ -4290,6 +4313,7 @@
     if (mEl2) mEl2.classList.remove('modal-full', 'is-roster', 'is-carddetail', 'is-profile', 'is-collection', 'is-battle');
     modalRoot.classList.remove('is-full');
     modalRoot.hidden = true;
+    armGhostShield(420);
     modalBody.innerHTML = '';
     if (modalBack) modalBack.hidden = true;
     if (currentModal && currentModal.id === 'earn') earnMode = 'battle';   /* v201 — 돈 벌기 모달을 닫으면 다음 일반 진입은 항상 카드 배틀 탭 */
@@ -4424,6 +4448,76 @@
   }
   function openSettings() {
     openModal('settings', ico('sound-on') + ' 설정', renderSettings);
+  }
+  /* ⚙️ v210 — 타이틀 화면 우측 상단 설정: 전체 음소거 · 배경음악/효과음 볼륨 · 로그아웃 */
+  function openTitleSettings() {
+    openModal('titleSettings', ico('sound-on') + ' 설정 — 브금 · 효과음 · 로그아웃', renderTitleSettings);
+  }
+  function renderTitleSettings(body) {
+    var mutedNow = !!(window.Sound && window.Sound.isMuted && window.Sound.isMuted());
+    var mix = mixOf();
+    var bgmPct = Math.round(((mix.bgm && mix.bgm.v != null) ? mix.bgm.v : 1) * 100);
+    var sfxKeys = ['gacha', 'battle', 'ui'];
+    var sfxAvg = 0;
+    sfxKeys.forEach(function (k) { sfxAvg += (mix[k] && mix[k].v != null) ? mix[k].v : 1; });
+    sfxAvg = Math.round(sfxAvg / sfxKeys.length * 100);
+    body.innerHTML =
+      '<div class="tsm-panel">' +
+        '<div class="tsm-row' + (mutedNow ? ' is-off' : '') + '" id="tsmMuteRow">' +
+          '<span class="tsm-ic" aria-hidden="true">' + ico(mutedNow ? 'sound-off' : 'sound-on') + '</span>' +
+          '<span class="tsm-tx"><b>전체 음소거</b><small id="tsmMuteSub">' + (mutedNow ? '음소거 중 — 모든 소리가 꺼져 있어요' : '모든 소리를 한 번에 끄고 켭니다') + '</small></span>' +
+          '<button class="mix-sw' + (mutedNow ? '' : ' is-on') + '" id="tsmMute" type="button" aria-pressed="' + (mutedNow ? 'true' : 'false') + '" title="전체 음소거 켜기/끄기">' + (mutedNow ? 'OFF' : 'ON') + '</button>' +
+        '</div>' +
+        '<div class="tsm-row">' +
+          '<span class="tsm-ic" aria-hidden="true">' + ico('music') + '</span>' +
+          '<span class="tsm-tx"><b>배경음악</b><small>타이틀 · 홈 · 뽑기 배경음</small></span>' +
+          '<input class="mix-range" id="tsmBgm" type="range" min="0" max="100" step="1" value="' + bgmPct + '" aria-label="배경음악 볼륨" title="배경음악 볼륨 ' + bgmPct + '%">' +
+          '<b class="mix-val" id="tsmBgmVal">' + bgmPct + '%</b>' +
+        '</div>' +
+        '<div class="tsm-row">' +
+          '<span class="tsm-ic" aria-hidden="true">' + ico('brightstar') + '</span>' +
+          '<span class="tsm-tx"><b>효과음</b><small>뽑기 연출음 · 전투 · UI 클릭음</small></span>' +
+          '<input class="mix-range" id="tsmSfx" type="range" min="0" max="100" step="1" value="' + sfxAvg + '" aria-label="효과음 볼륨" title="효과음 볼륨 ' + sfxAvg + '%">' +
+          '<b class="mix-val" id="tsmSfxVal">' + sfxAvg + '%</b>' +
+        '</div>' +
+        (auth.user
+          ? '<div class="tsm-acct"><span class="tsm-tx"><b>@' + esc(auth.user.id) + '</b><small>' + esc(auth.user.nick || '') + ' · 로그인 중</small></span>' +
+            '<button class="ghost-btn tsm-logout" id="tsmLogout" type="button">↩ 로그아웃</button></div>'
+          : '') +
+        '<p class="settings-note dim">설정은 이 기기에만 저장돼요 · 볼륨을 움직이면 바로 반영됩니다.</p>' +
+      '</div>';
+    var muteBtn = body.querySelector('#tsmMute');
+    if (muteBtn) muteBtn.addEventListener('click', function () {
+      var now = !!(window.Sound && window.Sound.isMuted && window.Sound.isMuted());
+      if (window.Sound && window.Sound.setMuted) window.Sound.setMuted(!now);
+      var m2 = !now;
+      muteBtn.classList.toggle('is-on', !m2);
+      muteBtn.textContent = m2 ? 'OFF' : 'ON';
+      muteBtn.setAttribute('aria-pressed', m2 ? 'true' : 'false');
+      var row = body.querySelector('#tsmMuteRow'); if (row) row.classList.toggle('is-off', m2);
+      var sub = body.querySelector('#tsmMuteSub'); if (sub) sub.textContent = m2 ? '음소거 중 — 모든 소리가 꺼져 있어요' : '모든 소리를 한 번에 끄고 켭니다';
+      var ic = body.querySelector('#tsmMuteRow .tsm-ic'); if (ic) ic.innerHTML = ico(m2 ? 'sound-off' : 'sound-on');
+      try { if (!m2 && window.Sound && window.Sound.ui) window.Sound.ui('on'); } catch (e) {}
+    });
+    var bgmR = body.querySelector('#tsmBgm');
+    if (bgmR) bgmR.addEventListener('input', function () {
+      var v = Math.max(0, Math.min(100, Number(bgmR.value) || 0));
+      try { if (window.Sound && window.Sound.setMix) window.Sound.setMix('bgm', { v: v }, { percent: true, silent: true }); } catch (e) {}
+      var lb = body.querySelector('#tsmBgmVal'); if (lb) lb.textContent = v + '%';
+    });
+    var sfxR = body.querySelector('#tsmSfx');
+    if (sfxR) sfxR.addEventListener('input', function () {
+      var v = Math.max(0, Math.min(100, Number(sfxR.value) || 0));
+      sfxKeys.forEach(function (k) { try { if (window.Sound && window.Sound.setMix) window.Sound.setMix(k, { v: v }, { percent: true, silent: true }); } catch (e) {} });
+      var lb = body.querySelector('#tsmSfxVal'); if (lb) lb.textContent = v + '%';
+    });
+    var lg = body.querySelector('#tsmLogout');
+    if (lg) lg.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      armGhostShield(120);
+      appConfirm({ title: '로그아웃', icon: ico('warn'), message: '정말 로그아웃할까요?\n진행도는 계정에 저장되어 있어요.', confirmLabel: '로그아웃', cancelLabel: '취소', tone: 'warn' })
+        .then(function (ok) { if (ok) logout(); });
+    });
   }
 
   /* ── 📊 v198 — 9단계 카드 등급 정리표 ────────────────────────────────
@@ -7087,7 +7181,7 @@
     if (sssp.length) {
       sum = ico('party') + ' ASTRA ' + (sssp[0].featured ? '픽업' : '픽뚫') + ' 당첨! ' + sum;
     }
-    if (isBityk(results)) sum = ico('fire') + ' 비틱! ' + bitykLabel(results) + ' · ' + sum;
+    if (isBityk(results)) sum = ico('fire') + ' ' + bitykLabel(results) + ' · ' + sum;
     logActivity('pull', sum, {
       banner: banner === 'standard' ? 'standard' : (banner === 'rerun' ? 'rerun' : 'pickup'), count: n,
       top: gl(top.grade) + ' ' + top.name,
@@ -13821,7 +13915,9 @@
         { title: "🎁 성운의 시련 — 보상 탭 새 단장", text: "상단에 내 최고 점수에서 다음 보상 구간까지의 진행 바를 크게 보여 주고, 각 점수 구간을 목표 점수 · 랭크 배지 · 보상 아이콘 칩(성운 크레딧 · 은하옥 · 유물 파편 · 경험치 물약) · 상태 배지(수령 완료 / 달성! / 미달성)가 한눈에 들어오는 카드로 정리했습니다." },
         { title: "🧭 원정 파견 · 성운 탐사 · 별빛 각인 정돈", text: "원정 파견과 성운 탐사 화면 위에 두 번 나오던 중복 제목을 정리하고, 안내 문구의 글씨를 더 밝고 읽기 쉽게 바꿨습니다." },
         { title: "🎵 메인화면 배경음 교체 · 스페셜 워프 배경음 페이드 전환", text: "타이틀 · 홈 화면의 배경음이 새 전용 곡으로 바뀌었습니다. 처음 들어갈 때와 화면으로 돌아올 때 부드럽게 페이드 인되고 다른 화면에선 자연스럽게 멈춰요. 스페셜 워프 배경음은 소리가 갑자기 크게 켜지지 않도록 페이드 인 · 아웃을 넣고, 두 곡이 곡 끝에서 자연스럽게 이어지도록 바꿨으며 볼륨도 살짝 줄였습니다." },
-        { title: "⭐ 스페셜 ★5 별 등장 효과음 복구 · 카드 공개 순간 전용 곡 전환", text: "스페셜 ★5 연출에서 별 다섯 개가 하나씩 나타날 때마다 선명한 상승 차임이 빠지지 않고 울리도록 고쳤습니다. 카드가 공개되는 순간에는 스페셜 워프 전용 곡으로 부드럽게 전환돼요." }
+        { title: "⭐ 스페셜 ★5 별 등장 효과음 복구 · 카드 공개 순간 전용 곡 전환", text: "스페셜 ★5 연출에서 별 다섯 개가 하나씩 나타날 때마다 선명한 상승 차임이 빠지지 않고 울리도록 고쳤습니다. 카드가 공개되는 순간에는 스페셜 워프 전용 곡으로 부드럽게 전환돼요." },
+        { title: "🚪 타이틀 2단계 입장 · ⚙ 설정 버튼", text: "타이틀 화면을 한 번 누르면 배경음이 바로 시작되고 버튼이 '한 번 더 눌러서 게임 시작'으로 바뀝니다. 한 번 더 누르면 홈으로 들어가며 홈 플레이리스트가 랜덤 위치에서 부드럽게 페이드 인돼요. 오른쪽 위 ⚙ 설정에서 전체 음소거 · 배경음악/효과음 볼륨 · 로그아웃을 바로 할 수 있습니다." },
+        { title: "🐛 고스트 클릭 방지 · 로그아웃 확인 · 결과 표기 정리", text: "뽑기 SKIP·연출 닫기 직후 같은 터치가 뒤의 버튼을 누르던 문제를 막았고, 로그아웃은 확인 팝업을 거쳐야 진행돼요. 결과 요약의 등급 표기를 새 9단계(N ~ ASTRA)로 통일했고, '비틱!' 배너에 아이콘 코드가 글자로 보이던 버그와 ASTRA 연출 카드가 비어 보이던 문제, 스페셜 워프 최고 등급 연출이 일반과 같던 문제도 고쳤습니다." }
       ]
     },
     {
@@ -16393,14 +16489,18 @@
       openEarnModal('battle');
     });
 
-    $('#btnSkip').addEventListener('click', function () { Summon.skip(); });
+    $('#btnSkip').addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); armGhostShield(560); Summon.skip(); });
     $('#summon').addEventListener('click', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('#btnSkip')) return;
       if (Summon.isReady()) Summon.accept();
     });
     $('#summon').addEventListener('pointerdown', function (ev) {
       if (ev.target && ev.target.closest && ev.target.closest('#btnSkip')) return;
-      if (Summon.isReady()) Summon.accept();
+      if (Summon.isReady()) {
+        ev.preventDefault(); ev.stopPropagation();
+        armGhostShield(560);
+        Summon.accept();
+      }
     });
     /* 🃏 결과 그리드 — 카드를 눌러서/키보드로 뒤집어 공개 */
     $('#resultsGrid').addEventListener('click', function (ev) {
@@ -16433,9 +16533,9 @@
     if (soloSkipBtn) soloSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); enterSummary(); });
     /* 🃏 ASTRA 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
     var scGoBtn = $('#scGo');
-    if (scGoBtn) scGoBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema(); });
+    if (scGoBtn) scGoBtn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); closeSsspCinema(); });
     var scSkipBtn = $('#scSkip');
-    if (scSkipBtn) scSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema({ skipRest: true }); });
+    if (scSkipBtn) scSkipBtn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); armGhostShield(560); closeSsspCinema({ skipRest: true }); });
     var cinemaEl = $('#ssspCinema');
     if (cinemaEl) cinemaEl.addEventListener('click', function (ev) {
       var t = ev.target;
@@ -16445,13 +16545,14 @@
     });
     /* ✨ ★5 풀스크린 시네마틱 — 감상 완료 / SKIP / 빈 곳 누르기 */
     var fcGoBtn = $('#fcGo');
-    if (fcGoBtn) fcGoBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema(); });
+    if (fcGoBtn) fcGoBtn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); closeSsspCinema(); });
     var fcSkipBtn = $('#fcSkip');
-    if (fcSkipBtn) fcSkipBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeSsspCinema({ skipRest: true }); });
+    if (fcSkipBtn) fcSkipBtn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); armGhostShield(560); closeSsspCinema({ skipRest: true }); });
     var fiveEl = $('#fiveCinema');
     if (fiveEl) fiveEl.addEventListener('click', function (ev) {
       var t = ev.target;
       if (t && t.closest && (t.closest('#fcGo') || t.closest('#fcSkip') || t.closest('.fc-cardwrap'))) return;
+      ev.preventDefault(); ev.stopPropagation(); armGhostShield(560);
       if (!fiveEl.classList.contains('is-ready')) return;
       closeSsspCinema();
     });
@@ -16469,7 +16570,17 @@
     $('#btnEarn').addEventListener('click', function () { openEarnModal('battle'); });
     var guideBtn = $('#btnGuide');
     if (guideBtn) guideBtn.addEventListener('click', function () { startTour({ force: true }); });
-    $('#btnLogout').addEventListener('click', logout);
+    /* 🛡️ v210 — 실수/고스트 클릭으로 바로 튕기지 않게 확인 팝업 후 로그아웃 */
+    $('#btnLogout').addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!auth.user) return;
+      armGhostShield(120);
+      appConfirm({
+        title: '로그아웃', icon: ico('warn'),
+        message: '정말 로그아웃할까요?\n진행도는 계정에 저장되어 있어요.',
+        confirmLabel: '로그아웃', cancelLabel: '취소', tone: 'warn'
+      }).then(function (ok) { if (ok) logout(); });
+    });
     bindUpdateChecker();
     var setBtn = $('#btnSettings');
     if (setBtn) setBtn.addEventListener('click', function (ev) { ev.preventDefault(); openSettings(); });
@@ -19322,12 +19433,13 @@
       var specOn = (curScreen === 'warp') && (curBanner === 'special' || curBanner === 'specialpartner');
       if (specOn) {
         window.Sound.mainBgm.stop(0.5);
-        if (duck) window.Sound.specialBgm.duck(true);
+        if (summonSceneOn) { window.Sound.specialBgm.stop(0.15); return; }   /* 🎧 v210 — 워프 연출 중엔 배너 BGM 정지(겹침 0) */
+        window.Sound.specialBgm.duck(!!duck);      /* 🐛 v210 — duck 플래그 고착 방지: 매번 실제 상태로 동기화 */
         window.Sound.specialBgm.start();
         return;
       }
       if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.5);
-      if (duck) window.Sound.mainBgm.duck(true);
+      window.Sound.mainBgm.duck(!!duck);           /* 🐛 v210 — 동일 고착 방지 */
       window.Sound.mainBgm.start();              // 도약 BGM (모달·뽑기 연출 중이면 더 작게)
     } catch (e) {}
   }
@@ -20226,7 +20338,9 @@
       if (c) mountArt(host, c);
     });
     $$('[data-pi]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        armGhostShield(520);
         var k = b.getAttribute('data-pi');
         closePickupIntro(k === 'warp');
       });
@@ -20240,6 +20354,7 @@
     var k = pickupIntroKey();
     var root = document.getElementById('pickupIntroRoot');
     if (root && root.parentNode) root.parentNode.removeChild(root);
+    armGhostShield(520);
     document.body.classList.remove('pi-on');
     if (auth.user && k) { state.pickupIntroSeen = k; saveState({ immediate: true }); }
     if (window.Sound && window.Sound.ui) { try { window.Sound.ui('tap'); } catch (e) {} }
@@ -20271,10 +20386,40 @@
     busyReason: pickupIntroBusyReason
   };
 
+  var titleArmed = false;
+  var titleStartHtml = null, titleNoteHtml = null;
+  /** 🚪 v210 — 타이틀 2단계 입장 UI: 첫 탭 후 '한 번 더 눌러서 게임 시작' */
+  function applyTitleArmUI(armed) {
+    var el = $('#titleScreen'); if (el) el.classList.toggle('is-armed', !!armed);
+    var btn = $('#tsStart');
+    if (btn) {
+      if (titleStartHtml == null) titleStartHtml = btn.innerHTML;
+      btn.innerHTML = armed
+        ? '<span aria-hidden="true">' + ico('music') + '</span> 한 번 더 눌러서 게임 시작'
+        : titleStartHtml;
+    }
+    var note = $('#tsNote');
+    if (note) {
+      if (titleNoteHtml == null) titleNoteHtml = note.innerHTML;
+      note.innerHTML = armed ? '🎵 브금 재생 중 — 한 번 더 누르면 게임 시작' : titleNoteHtml;
+    }
+    if (el) el.setAttribute('aria-label', armed ? 'ASTRA: STARLIGHT — 한 번 더 눌러 게임 시작' : 'ASTRA: STARLIGHT — 클릭하여 게임 시작');
+  }
+  /** 첫 번째 탭: 제스처 안에서 main_bgm 즉시 재생 + 페이드 인 (음소거여도 막히지 않게 armed 만 세팅) */
+  function armTitleScreen() {
+    if (titleArmed) return;
+    titleArmed = true;
+    applyTitleArmUI(true);
+    try { if (window.Sound && window.Sound.ui) window.Sound.ui('on'); } catch (e) {}
+    try { syncMainBgm(); } catch (e) {}
+    try { if (window.Sound && window.Sound.titleBgm) { window.Sound.titleBgm.duck(false); window.Sound.titleBgm.start(); } } catch (e) {}
+  }
   function showTitle() {
     var el = $('#titleScreen');
     if (!el) return;
     titleOn = true;
+    titleArmed = false;
+    applyTitleArmUI(false);
     el.hidden = false;
     document.body.classList.add('title-on');
     renderTitleScreen();
@@ -20284,6 +20429,7 @@
   function hideTitle(opts) {
     var el = $('#titleScreen');
     if (el) el.hidden = true;
+    armGhostShield(520);
     if (auth.user) showHome();   // ✨ 타이틀을 닫으면 🏠 홈 로비로 진입
     if (!titleOn && !(opts && opts.force)) { if (el && !el.hidden) el.hidden = true; return; }
     titleOn = false;
@@ -20319,13 +20465,33 @@
   function bindTitleScreen() {
     var el = $('#titleScreen');
     if (el) {
+      /* 🚪 v210 — 2단계 입장: 첫 탭 = 브금 시작(타이틀 유지) / 두 번째 탭 = 게임 입장
+       *   · 설정 버튼(#tsSettings)은 stopPropagation 으로 분리 (입장 트리거 안 됨) */
       el.addEventListener('pointerdown', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('#tsSettings')) return;
+        ev.preventDefault(); ev.stopPropagation();
+        if (!titleArmed) { armTitleScreen(); return; }
+        armGhostShield(520);
         if (window.Sound && window.Sound.ui) window.Sound.ui('open');
         hideTitle({ force: true });
       });
       el.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); hideTitle({ force: true }); }
+        if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+        if (ev.target && ev.target.closest && ev.target.closest('#tsSettings')) return;
+        ev.preventDefault(); ev.stopPropagation();
+        if (!titleArmed) { armTitleScreen(); return; }
+        armGhostShield(520);
+        hideTitle({ force: true });
       });
+      var tsBtn = $('#tsSettings');
+      if (tsBtn) {
+        tsBtn.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+        tsBtn.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          if (window.Sound && window.Sound.ui) window.Sound.ui('open');
+          openTitleSettings();
+        });
+      }
     }
     var home = $('#btnTitle');
     if (home) home.addEventListener('click', function () {
@@ -21368,6 +21534,8 @@
     stopHomeBgmNow(0.08);                   // ⚔️ 홈 BGM 즉시 정지 — 뽑기 BGM·소환음만 들리게
     bgmDuck.pull = true; syncMainBgm();
     var hasFive = res.results.some(function (r) { return r.stars === 5; });
+    /* 🐛 v210 — 스페셜 워프에서 픽뚫 ASTRA(SSS+)가 떠도 최고 등급 전용 워프 모션(프리즘·오로라)이 나오게 */
+    var hasTop = hasFive || res.results.some(function (r) { return isTopG(r.grade); });
     var reveal = res.results.map(function (r) {
       if (!r.partner) return r;          // ★5 아래 등급은 일반 카드 그대로
       return {
@@ -21385,7 +21553,7 @@
         t: r.t
       };
     });
-    Summon.start({ count: count, sssPlus: hasFive, theme: 'special', five: hasFive }).then(function (skipped) {
+    Summon.start({ count: count, sssPlus: hasTop, theme: 'special', five: hasFive }).then(function (skipped) {
       showResults(reveal, { skip: !!skipped });
       specPulling = false;
     });
