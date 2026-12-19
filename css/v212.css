@@ -344,6 +344,17 @@ html[data-theme] .solid-btn:hover {
   background: rgba(236, 211, 160, .14); color: #fff3d6;
   border-color: var(--v212-gold-line); box-shadow: none;
 }
+/* 로그인 게이트 — 시작 버튼과 활성 탭도 같은 규격 */
+.auth-submit {
+  border: 1px solid rgba(236, 211, 160, .40);
+  background: var(--v212-cta); color: #fff;
+  box-shadow: var(--v212-cta-sh);
+}
+.auth-submit:hover { border-color: rgba(255, 236, 200, .66); filter: brightness(1.07); }
+.auth-tab.is-on {
+  color: #fff3d6; border-color: var(--v212-gold-line);
+  background: rgba(236, 211, 160, .14);
+}
 .lb-tab { white-space: nowrap; }
 .lb-tabs { row-gap: 6px; }
 /* 💡 버그: 리더보드 탭의 cw 클래스가 화폐전쟁 화면의 .cw(세로 flex·height:100%)와 충돌해
