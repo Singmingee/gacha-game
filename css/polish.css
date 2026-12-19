@@ -526,7 +526,7 @@
    ✨ v182 — 도약 피처드 카드 부유(float) + 회전 오로라 · 별빛 스파클
    👑 편집 → 픽업 탭에서 ON/OFF (/gacha/config/bannerAuraEnabled · 기본 ON)
    ══════════════════════════════════════════════════════════════════════════ */
-.hero-art.aura-on { will-change: transform; }
+/* v208 — 부유 애니메이션은 자식 .card 가 스스로 합성하므로 부모의 상시 will-change(GPU 레이어 고정)는 제거 */
 .hero-art.aura-on::before { animation: auraPulse 5.6s ease-in-out infinite; }
 .hero-art.aura-on::after {
   content: ''; position: absolute; inset: -18% -20%; z-index: -1; pointer-events: none; border-radius: 50%;

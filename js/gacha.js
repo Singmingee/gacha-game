@@ -184,11 +184,14 @@
   }
 
   function offBannerList() {
-    /* ⭐⭐ 더블 픽업 — 메인 픽업 두 명 모두 픽뚫(상시) 풀에서 제외합니다 */
+    /* ⭐⭐ 더블 픽업 — 메인 픽업 두 명 모두 픽뚫(상시) 풀에서 제외합니다
+     * 🔁 v208 — 복각 대상(rerunList)도 제외: 복각 카드가 off_01~07 처럼 픽뚫 풀에 함께 들어 있어도
+     *    복각 배너의 50% 픽뚫에서 복각 카드 자신이 featured:false(픽뚫)로 나오지 않게 합니다. */
     var pids = pickupList().map(function (c) { return c.id; });
+    var rids = rerunList().map(function (c) { return c.id; });
     return (BY_GRADE['SSS+'] || []).filter(function (c) {
       /* 🎯 관리자가 픽뚫으로 체크한 카드는 🎰 뽑기 OFF 여도 픽뚫 풀에 남깁니다 (지정이 우선) */
-      return offBannerFor(c) && !c.deleted && pids.indexOf(c.id) < 0;
+      return offBannerFor(c) && !c.deleted && pids.indexOf(c.id) < 0 && rids.indexOf(c.id) < 0;
     });
   }
 

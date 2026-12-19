@@ -103,7 +103,9 @@
        *    새 연결로 보내게 합니다 (멈춘 소켓을 그대로 쓰면 또 타임아웃됩니다) */
       var idem = !isWrite || opts.method === 'PUT' || opts.method === 'PATCH';
       if (idem && !retry) {
-        return new Promise(function (res) { setTimeout(res, 400); }).then(function () {
+        /* ⏱️ v208 — 재시도 간격에 지터(420~820ms)를 더해 여러 탭·기기가 같은 순간에 몰리지 않게 */
+        var wait = 420 + Math.floor(Math.random() * 400);
+        return new Promise(function (res) { setTimeout(res, wait); }).then(function () {
           var o = {};
           Object.keys(opts).forEach(function (k) { if (k !== 'signal') o[k] = opts[k]; });
           return request(path, o, true, true, meta);
@@ -118,11 +120,28 @@
     });
   }
 
-  function get(path) { return request(path, { method: 'GET' }); }
+  /* 🧩 v208 — 같은 경로의 GET 이 이미 날아가 있으면 새 요청을 만들지 않고 그 Promise 를 함께 씁니다
+   *  (여러 패널이 동시에 /users · /presence · /config 를 읽을 때 중복 GET 방지).
+   *  쓰기(PUT/PATCH/POST/DELETE)가 시작되면 진행 중 GET 은 합치지 않도록 표를 비웁니다. */
+  var inflightGet = {};
+  function coalesce(key, start) {
+    if (inflightGet[key]) return inflightGet[key];
+    var p;
+    try { p = start(); } catch (e) { return Promise.reject(e); }
+    inflightGet[key] = p;
+    var done = function () { if (inflightGet[key] === p) delete inflightGet[key]; };
+    p.then(done, done);
+    return p;
+  }
+  function clearInflightForWrite() { inflightGet = {}; }
+  function get(path) { return coalesce('g:' + path, function () { return request(path, { method: 'GET' }); }); }
   /** 쿼리 문자열까지 붙여서 조회 — 예: getQuery('/activityLogs', '?orderBy=%22%24key%22&limitToLast=500')
    *  · URL 은 반드시 {@code 경로.json?쿼리} 순서 (.json 뒤에 쿼리가 붙으면 301 리다이렉트로 멈춥니다)
    *  · 9초 타임아웃으로 무한 대기 방지 */
   function getQuery(path, query) {
+    return coalesce('q:' + path + '?' + (query || ''), function () { return getQueryRaw(path, query); });
+  }
+  function getQueryRaw(path, query) {
     var full = BASE + path + '.json' + (query || '');
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     /* 큰 로그(수백 KB)도 끊기지 않도록 20초까지 기다립니다 (이전 9초 → 느린 회선에서 조회 실패 원인) */
@@ -148,7 +167,42 @@
       throw err;
     });
   }
+  /** ⚡ v208 — 조건부 GET: 이전 ETag 를 If-None-Match 로 보내 바뀌지 않았으면 304(본문 없음).
+   *  반환 { notModified:true, etag, data:undefined } 또는 { notModified:false, etag, data } */
+  function getConditional(path, etag) {
+    if (guardBlocked()) return Promise.reject(new Error('HOST_LOCKED'));
+    var headers = { 'X-Firebase-ETag': 'true' };
+    if (etag) headers['If-None-Match'] = etag;
+    var ctl = null;
+    try { if (typeof AbortController !== 'undefined') ctl = new AbortController(); } catch (e) { ctl = null; }
+    var opts = { method: 'GET', headers: headers, cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    var timer = setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } }, 20000);
+    return fetch(url(path), opts).then(function (r) {
+      clearTimeout(timer);
+      if (r.status === 304) {
+        return { notModified: true, etag: (r.headers && r.headers.get) ? (r.headers.get('ETag') || etag) : etag, data: undefined };
+      }
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          var e = new Error('firebase ' + r.status + ' ' + (r.statusText || '') + (t ? ' ' + t.slice(0, 160) : ''));
+          e.status = r.status; throw e;
+        });
+      }
+      return r.text().then(function (t) {
+        var val = null;
+        if (t) {
+          try { val = JSON.parse(t); } catch (e) {
+            if (t.trim() === 'null') val = null; else throw new Error('firebase 응답을 해석하지 못했어요');
+          }
+        }
+        return { notModified: false, etag: (r.headers && r.headers.get) ? r.headers.get('ETag') : null, data: val };
+      });
+    }, function (err) { clearTimeout(timer); throw err; });
+  }
+
   function put(path, val) {
+    clearInflightForWrite();
     return request(path, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -156,6 +210,7 @@
     });
   }
   function patch(path, val) {
+    clearInflightForWrite();
     return request(path, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -163,13 +218,14 @@
     });
   }
   function post(path, val) {
+    clearInflightForWrite();
     return request(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(val)
     });
   }
-  function del(path) { return request(path, { method: 'DELETE' }); }
+  function del(path) { clearInflightForWrite(); return request(path, { method: 'DELETE' }); }
 
   /* ── users ── */
   function loadUser(id) { return get('/users/' + enc(id)); }
@@ -269,7 +325,7 @@
   window.GachaFB = {
     BASE: BASE,
     hostAllowed: HOST.allowed && !EMBEDDED, hostName: HOST.host, guardBlocked: guardBlocked,
-    get: get, getQuery: getQuery, put: put, patch: patch, post: post, del: del,
+    get: get, getQuery: getQuery, getConditional: getConditional, put: put, patch: patch, post: post, del: del,
     loadUser: loadUser, saveUser: saveUser, patchUser: patchUser, loadUsers: loadUsers,
     loadFriends: loadFriends, putState: putState, loadStateWithEtag: loadStateWithEtag, putStateKeepalive: putStateKeepalive,
     addFriend: addFriend, removeFriend: removeFriend,

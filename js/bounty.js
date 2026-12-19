@@ -322,7 +322,7 @@
 
   /* ── 홈 카드 ──────────────────────────────────────────────────────────── */
   function setTextAll(sel, text) {
-    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.textContent = text; });
+    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { if (el.textContent !== text) el.textContent = text; });
   }
   var tickTimer = null;
   function refresh() {

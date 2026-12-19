@@ -151,8 +151,9 @@
     var num = inf ? '∞' : (fmt(cur) + '/' + STAMINA_MAX);
     var timer = staminaTimerText(now);
     var full = !inf && cur >= STAMINA_MAX;
-    $$('[data-stamina-cur]').forEach(function (el) { el.textContent = num; });
-    $$('[data-stamina-timer]').forEach(function (el) { el.textContent = timer; });
+    /* ⚡ v208 — 1초마다 도는 타이머 — 값이 그대로면 텍스트 DOM 쓰기를 건너뜁니다 */
+    $$('[data-stamina-cur]').forEach(function (el) { if (el.textContent !== num) el.textContent = num; });
+    $$('[data-stamina-timer]').forEach(function (el) { if (el.textContent !== timer) el.textContent = timer; });
     $$('[data-stamina-bar]').forEach(function (el) {
       el.classList.toggle('is-full', full);
       el.classList.toggle('is-stopped', full);
@@ -987,7 +988,8 @@
       document.body.classList.remove('update-on');
     });
     checkForUpdate();
-    setInterval(checkForUpdate, 60000);
+    /* ⚡ v208 — 숨긴 탭에서는 60초 버전 확인(서버 설정 + index.html 2회 GET)을 쉬고, 탭이 보이면 바로 1회 확인 */
+    setInterval(function () { if (!document.hidden) checkForUpdate(); }, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForUpdate(); });
     window.addEventListener('focus', checkForUpdate);
   }
@@ -1298,7 +1300,7 @@
         ? ('상시(픽뚫) 한정 ' + off.length + '종 · 정체는 뽑아서 확인!')
         : '픽뚫(상시) 캐릭터 등록 대기 중';
       $('#bannerNote').textContent = open
-        ? 'ASTRA 등장 시 50% 확률로 상시(픽뚫) 한정 캐릭터가 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 천장)'
+        ? 'ASTRA 등장 시 100% 확률로 상시(픽뚫) 한정 캐릭터가 등장합니다. 현재 픽업 카드는 나오지 않아요. (상시 전용 천장)'
         : STD_LOCK_MSG;
       if (factsEl) {
         var hardStd = stdHardPity();
@@ -4447,7 +4449,7 @@
         '<div class="rule"><h3>' + ico('brightstar') + ' Special Warp · Special Equipment <em>★5 만 스페셜</em></h3><p>' +
           '이 두 배너는 <b>최고 등급 ★★★★★</b>만 스페셜 ' + '캐릭터 · 장비 풀에서 나오고, <b>그 아래 등급(ASTRA · CELESTIA · MYTH · UR · SSR · SR · HR · R · N)은 일반 카드 풀</b>에서 일반 뽑기와 같은 비율로 그대로 나옵니다. ' +
           '<b>ASTRA 는 게임에 있는 모든 ASTRA 등급 카드(일반 · 한정 · 상시/픽뚫 · 영상 · 융합)가 픽뚫 풀</b>로 들어가 있어 스페셜 뽑기에서도 나옵니다(기본 0.01%). ' +
-          '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>매 ★5마다 항상 50% 픽업 / 50% 픽뚫 (확천 없음)</b> · 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·장비 티켓과 섞이지 않아요.</p></div>' +
+          '★5는 1~179뽑 기본 <b>0.005%</b> · <b>180뽑째부터 1뽑마다 확률 UP</b> · <b>200뽑 100% 확정</b> · 등장 시 <b>매 ★5마다 항상 50% 픽업 / 50% 픽뚫 (확천 없음)</b> · ' + '등록된 ★5가 픽업 1종뿐이라 ★5 픽뚫 풀이 비어 있으면 그 <b>50% 픽뚫은 상시(픽뚫) ASTRA</b>로 지급됩니다(픽뚫 풀도 비면 전체 ASTRA 중에서). 뽑기에는 <b>' + SPEC_ICON + ' 스페셜 티켓</b>만 쓰고 일반·장비 티켓과 섞이지 않아요.</p></div>' +
         '<div class="rule"><h3>' + ico('warp') + ' 장비 픽뚫 <em>75 : 25</em></h3><p>' + ico('warp') + ' 장비 뽑기에서 <b>최고 등급이 등장할 때</b> <b>75% 확률로 픽업 장비</b>, <b>25% 확률로 픽뚫</b>이 나옵니다(픽업/픽뚫 장비가 둘 이상 등록된 경우). 픽뚫이 나오면 <b>다음 최고 등급은 100% 픽업 확정</b>이 되고, 최고 등급을 얻으면 장비 스택은 0으로 초기화됩니다. 뽑기 비용은 카드와 같은 ' + ico('pickup') + ' 픽업 티켓을 써요.</p></div>' +
       '</div>' +
 
@@ -8491,7 +8493,6 @@
   /* ════════════════════════════════════════════════════════════════════
    *  🕛 KST 날짜 도우미 — 서버 시간대와 무관하게 한국 시간 기준으로 하루를 가릅니다
    * ==================================================================== */
-  function two(n) { return (n < 10 ? '0' : '') + n; }
   function kstDayKey(ts) {
     var d = new Date((ts == null ? Date.now() : ts) + 9 * 3600 * 1000);
     return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate());
@@ -9477,6 +9478,7 @@
     bpTick = setInterval(function () {
       var el = $('#bpEndsTx');
       if (!el) { clearInterval(bpTick); bpTick = null; return; }
+      if (document.hidden) return;
       niText(el, bpEnded() ? '⏰ 시즌 종료' : '⏳ ' + bpLeftText());
     }, 1000);
   }
@@ -12137,7 +12139,13 @@
   }
 
   function stopMailsForUser() {
-    if (mailState.src) { try { mailState.src.close(); } catch (e) {} mailState.src = null; }
+    /* 🐛 v208 — 닫을 때 SSE 연결 예산(sseOpen)도 반납합니다. 예전에는 로그아웃 후 sseOpen 이 1로 남아
+     *    다시 로그인해도 우편 실시간 구독을 열지 못하고 45초 폴링으로만 동작했습니다. */
+    if (mailState.src) {
+      var _src = mailState.src; mailState.src = null;
+      try { _src.close(); } catch (e) {}
+      sseClosed();
+    }
     if (mailState.pollTimer) { clearInterval(mailState.pollTimer); mailState.pollTimer = null; }
     mailPollTried = false;
     mailState.list = null;
@@ -13668,6 +13676,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "⚡ 서버 안정화 · 렉 최소화 · 안내 문구 바로잡기",
+      items: [
+        { title: "⚡ 서버 안정화 — 필요한 순간에만 통신", text: "탭을 숨기거나 화면을 떠나 있는 동안은 게임 정보 확인(접속자 · 전광판 · 초대함 · 방 · 관전 · 버전 확인 · 설정 확인)을 멈추고, 돌아오면 바로 최신 상태를 확인합니다. 같은 정보를 두 번 불러오지 않도록 합치고, 설정이 바뀌지 않았으면 '변경 없음(304)'으로 확인해 60초마다 받던 설정 본문을 다시 받지 않습니다. 연결이 불안정하면 지수 백오프(+지터)로 간격을 늘려 다시 시도합니다." },
+        { title: "📱 렉 최소화 — 화면을 가볍게", text: "남아 있던 배경 흐림(backdrop-filter)을 모두 걷어내고, 탭이 숨겨졌거나 모달 · 연출이 화면을 덮으면 배경의 무한 애니메이션과 GPU 레이어 예약(will-change)을 멈춥니다. 화면 밖 긴 목록은 content-visibility 로 건너뛰고, 1초 카운트다운 · 번개 표시 · 현상금 · 이벤트 문구는 값이 그대로면 DOM을 다시 쓰지 않습니다. 저사양 모드에서는 모든 will-change 를 해제합니다." },
+        { title: "🔧 뽑기 안내 · 확률 표기 수정", text: "상시 뽑기 배너 안내문의 '50% 확률로 상시(픽뚫) 한정' 을 실제 규칙대로 100%로 바로잡았습니다. 복각 대상으로 지정된 캐릭터가 픽뚫(상시) 풀에 함께 있어도 픽뚫로 나오지 않도록 제외했고, Special Warp 확률표에 '등록된 ★5가 픽업 1종뿐이라 픽뚫 풀이 비면 50% 픽뚫은 상시(픽뚫) ASTRA로 지급' 안내를 보강했습니다." },
+        { title: "🐛 자동 전환 예약 · 기타 버그 수정", text: "픽업 종료 시각에 예약된 다음 픽업으로 자동 전환될 때 복각 설정을 갱신하다 오류가 나 전환이 중간에 멈추던 문제를 고쳤습니다. 이제 예약 전환이 끝까지 적용되고 복각도 새로고침 후 유지됩니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🛡️ 저장 안정성 강화 · 카드 · 스토리 최신 기록 보호",
       items: [
         { title: "🛡️ 카드 · 스토리 저장 안정성 강화", text: "서버에서 기록을 불러오기 전에는 저장하지 않고, 다른 기기나 탭에서 더 최신 기록이 저장되어 있으면 낡은 기록으로 덮어쓰지 않도록 바꿨습니다. 이제 뽑은 카드와 스토리 진행도가 안전하게 보관됩니다." },
@@ -14211,8 +14229,31 @@
     renderPatchNotes();
   }
 
+  var configEtag = null;   // ⚡ v208 — /config 조건부 GET(If-None-Match) ETag
   function loadCardConfig() {
-    return FB.get('/config').then(function (cfg) {
+    var reqP;
+    try {
+      reqP = FB.getConditional
+        ? FB.getConditional('/config', configEtag)
+        : FB.get('/config').then(function (c) { return { data: c, etag: null, notModified: false }; });
+    } catch (e) { reqP = Promise.reject(e); }
+    return reqP.then(function (res) {
+      if (res && res.etag) configEtag = res.etag;
+      /* ⚡ v208 — 304 Not Modified: 설정이 그대로면 77KB /config 본문을 다시 받지 않고 재적용도 건너뜁니다 */
+      if (res && res.notModified) return null;
+      applyCardConfig(res ? res.data : null);
+      return res ? res.data : null;
+    }, function () {
+      /* 설정을 못 받아도 스켈레톤에 갇히지 않게 — 기본값으로 그리고 다음 폴링에서 갱신
+         · 이때 PV 는 절대 켜지 않습니다 (서버 확인 전 기본 OFF) */
+      pickupPvEnabled = false; pickupPvReady = false;
+      PICKUP_READY = true;
+      if (typeof curScreen !== 'undefined' && curScreen === 'home') renderHome();
+      return null;
+    });
+  }
+  /** /gacha/config 응답을 화면·엔진에 반영 */
+  function applyCardConfig(cfg) {
       /* ⭐⭐ 더블 픽업 — pickupCardIds(1~2명) 우선, 없으면 옛 단일 pickupCardId */
       var pidArr = [];
       if (cfg) {
@@ -14282,15 +14323,8 @@
       saveConfigCache();                                    // 💾 다음 접속 때 깜빡임 없이 바로 그리기
       if (curBanner === 'rerun' || curBanner === 'supporter' || curBanner === 'supprerun') { renderBanner(); renderStatus(); }
       return cfg;
-    }, function () {
-      /* 설정을 못 받아도 스켈레톤에 갇히지 않게 — 기본값으로 그리고 다음 폴링에서 갱신
-         · 이때 PV 는 절대 켜지 않습니다 (서버 확인 전 기본 OFF) */
-      pickupPvEnabled = false; pickupPvReady = false;
-      PICKUP_READY = true;
-      if (typeof curScreen !== 'undefined' && curScreen === 'home') renderHome();
-      return null;
-    });
   }
+
 
   /* /gacha/config 전체를 SSE 구독 — pickupCardId·patchNotes 가 바뀌면 모든 화면에 즉시 반영 */
   function subscribePickupConfig() {
@@ -15577,7 +15611,7 @@
       if (!preview) return;
       var src = supForm.img || '';
       preview.innerHTML = src
-        ? '<img src="' + esc(src) + '" alt="전용 장비 미리보기" decoding="async" />'
+        ? '<img src="' + esc(src) + '" alt="전용 장비 미리보기" loading="lazy" decoding="async" />'
         : '<span>아직 선택한 일러스트가 없어요 (없으면 ' + ico('warp') + ' 기본 아이콘으로 표시)</span>';
       preview.classList.toggle('has-img', !!src);
     }
@@ -17755,9 +17789,14 @@
         .catch(function () {});
     } catch (e) {}
   }
-  function presencePoll() {
+  var presencePollNext = 0, presencePollFail = 0;
+  function presencePoll(force) {
     if (!auth.user) return;
+    /* ⚡ v208 — 실패하면 지수 백오프(+지터)로 간격을 늘려 죽은 회선에 매 15초씩 계속 쏘지 않습니다 */
+    if (!force && Date.now() < presencePollNext) return;
+    if (force) presencePollNext = 0;
     FB.get('/presence').then(function (map) {
+      presencePollFail = 0; presencePollNext = 0;
       var now = Date.now(), list = {};
       Object.keys(map || {}).forEach(function (id) {
         var r = map[id];
@@ -17772,7 +17811,10 @@
       presence.list = list;
       presence.count = Object.keys(list).length;
       renderPresenceBadge();
-    }, function () {});
+    }, function () {
+      presencePollFail = Math.min(4, presencePollFail + 1);
+      presencePollNext = Date.now() + Math.round(Math.min(120000, 15000 * Math.pow(2, presencePollFail - 1)) * (0.8 + Math.random() * 0.4));
+    });
   }
   function renderPresenceBadge() {
     var el = $('#presenceCount');
@@ -17786,7 +17828,7 @@
     stopPresence();
     if (!auth.user) return;
     presenceBeat();
-    presencePoll();
+    presencePoll(true);
     /* 💓 20초 하트비트 — 탭이 숨겨져 있어도 계속 보냅니다 (iPad PWA 백그라운드 복귀 대비) */
     presence.beat = setInterval(presenceBeat, 20000);
     /* 🔁 SSE 끊김 대비 15초 폴링 — 탭이 가려져 있으면 쉬고, 돌아올 때 한 번에 맞춥니다 */
@@ -17796,15 +17838,15 @@
   /* 화면으로 돌아오면 즉시 하트비트 + 재집계 (백그라운드에서 오래 있다 와도 바로 정확해짐) */
   document.addEventListener('visibilitychange', function () {
     if (!auth.user) return;
-    if (document.visibilityState === 'visible') { presenceBeat(); presencePoll(); }
+    if (document.visibilityState === 'visible') { presenceBeat(); presencePoll(true); }
   });
   window.addEventListener('focus', function () {
     if (!auth.user) return;
-    presenceBeat(); presencePoll();
+    presenceBeat(); presencePoll(true);
   });
   window.addEventListener('online', function () {
     if (!auth.user) return;
-    presenceBeat(); presencePoll();
+    presenceBeat(); presencePoll(true);
   });
 
   function stopPresence() {
@@ -17816,7 +17858,7 @@
   /** 🟢 접속자 목록 — 프로필(아바타·칭호·테두리)까지 불러온 뒤 연다 */
   function openOnline() {
     if (!auth.user) { showGate(); return; }
-    presencePoll();
+    presencePoll(true);
     openModal('online', ico('online') + ' 실시간 접속자', renderOnline);
     refreshSocial().then(function () {
       if (currentModal && currentModal.id === 'online') refreshModal();
@@ -18165,10 +18207,15 @@
       }, TICKER_FADE_MS);
     }, TICKER_SHOW_MS);
   }
-  function tkPoll() {
+  var tkPollNext = 0, tkPollFail = 0;
+  function tkPoll(force) {
     if (!auth.user || document.hidden) return;
+    /* ⚡ v208 — 전광판 폴링은 실패 시 지수 백오프(+지터)로 간격을 늘립니다 (5초 → 최대 60초) */
+    if (!force && Date.now() < tkPollNext) return;
+    if (force) tkPollNext = 0;
     FB.getQuery(TICKER_PATH, '?orderBy=' + encodeURIComponent('"$key"') + '&limitToLast=' + TICKER_FETCH)
       .then(function (obj) {
+        tkPollFail = 0; tkPollNext = 0;
         var arr = [];
         if (obj && typeof obj === 'object') {
           Object.keys(obj).forEach(function (k) {
@@ -18223,16 +18270,19 @@
           tk.queue.push(tkItem(r));
         });
         if (fresh.length) tkNext();
-      }, function () {});
+      }, function () {
+        tkPollFail = Math.min(4, tkPollFail + 1);
+        tkPollNext = Date.now() + Math.round(Math.min(60000, TICKER_POLL_MS * Math.pow(2, tkPollFail)) * (0.8 + Math.random() * 0.4));
+      });
   }
-  function tkOnVis() { if (!document.hidden && auth.user) tkPoll(); }
+  function tkOnVis() { if (!document.hidden && auth.user) tkPoll(true); }
   function startLiveAnnouncements() {
     stopLiveAnnouncements();
     if (!auth.user) return;
     tk.primed = false; tk.known = {}; tk.queued = {}; tk.queue = []; tk.busy = false; tk.watermark = 0;
     tk.seen = tkSeenLoad();
     tk.loginAt = Date.now();
-    tkPoll();
+    tkPoll(true);
     tk.poll = setInterval(function () { if (!document.hidden) tkPoll(); }, TICKER_POLL_MS);
     document.addEventListener('visibilitychange', tkOnVis);
   }
@@ -18353,7 +18403,18 @@
       ['pickup', 'rerun', 'standard'].forEach(function (k) { bannerEnds[k] = Number(ends[k]) || 0; });
       renderBannerTimer();
     }));
-    if (sc.rerunId && E.BY_ID[sc.rerunId]) jobs.push(FB.put('/config/rerunCardId', sc.rerunId).then(function () { rerunId = sc.rerunId; if (E.setRerun) E.setRerun(sc.rerunId); }));
+    if (sc.rerunId && E.BY_ID[sc.rerunId]) {
+      var rid = sc.rerunId;
+      /* 🐛 v208 — 예전에는 선언되지 않은 rerunId 에 대입해 strict 모드 ReferenceError 로
+       *    예약 전환이 중간에 실패(예약 삭제·배너 갱신 누락)했습니다. rerunIds/rerunTarget 을 갱신하고
+       *    새 배열 형식(rerunCardIds)도 함께 저장해 새로고침 후에도 복각이 유지되게 합니다. */
+      jobs.push(Promise.all([FB.put('/config/rerunCardId', rid), FB.put('/config/rerunCardIds', [rid])]).then(function () {
+        rerunIds = [rid]; rerunTarget = rid;
+        if (E.setRerunList) E.setRerunList(rerunIds, rerunTarget);
+        else if (E.setRerun) E.setRerun(rid);
+        saveConfigCache();
+      }));
+    }
     Promise.all(jobs).then(function () {
       pickupSchedule = null;
       FB.del('/config/pickupSchedule').catch(function () {});
@@ -18569,7 +18630,9 @@
       return p;
     },
     presence: function () { return { count: presence.count, list: presence.list }; },
-    presencePoll: function () { presencePoll(); },
+    presencePoll: function (force) { presencePoll(!!force); },
+    reloadConfig: function () { return loadCardConfig(); },   // v208 — /config 조건부 GET(304) 검증용
+    configEtag: function () { return configEtag; },
     openOnline: function () { openOnline(); },
     online: function () { return { count: presence.count, ids: Object.keys(presence.list || {}) }; },
     duelOnline: function (uid) { if (window.GachaPvp) GachaPvp.start({ id: uid, nick: profileNick(uid, uid) }); return true; },
@@ -20421,6 +20484,15 @@
     if (window.GachaPvp) GachaPvp.onLogout();   // ⚔️ 친구 대결 초대 폴링 중지
     applyRoleUI();
     closeModal();
+    /* 🐛 v208 — 로그아웃 시 열려 있던 신규 픽업 소개 팝업(오버레이)이 로그인 화면 위에 남아
+     *    로그인 버튼을 가리던 문제: 팝업과 예약 타이머를 함께 정리합니다. */
+    try {
+      var piRoot = document.getElementById('pickupIntroRoot');
+      if (piRoot && piRoot.parentNode) piRoot.parentNode.removeChild(piRoot);
+      if (pickupIntroOpen) pickupIntroOpen = false;
+      if (pickupIntroTimer) { clearTimeout(pickupIntroTimer); pickupIntroTimer = null; }
+      document.body.classList.remove('pi-on');
+    } catch (e) {}
     var res = $('#results');
     if (res) { res.hidden = true; res.setAttribute('aria-hidden', 'true'); }
     var sm = $('#summon');

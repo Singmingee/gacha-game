@@ -60,6 +60,7 @@
   var view = 'solo';           // 'solo' | 'room'
   var roomCode = null, room = null;
   var roomPollTimer = null, roomPollBusy = false;
+  var roomPollFail = 0, roomPollNextAt = 0;   // ⚡ v208 — 실패 백오프(+지터) · 숨긴 탭 일시정지
   var roomNear = null, roomNearMsg = '';
   var roomCreatePublic = true;
   var roomViewKey = '';
@@ -661,10 +662,12 @@
   }
   function roomPollOnce() {
     if (!roomCode || roomPollBusy) return;
+    if (document.hidden) return;                       // ⚡ v208 — 가려진 탭에서는 방 폴링 정지
+    if (Date.now() < roomPollNextAt) return;
     var G = fb(); if (!G) return;
     roomPollBusy = true;
     G.get('/hlRooms/' + enc(roomCode)).then(function (r) {
-      roomPollBusy = false;
+      roomPollBusy = false; roomPollFail = 0; roomPollNextAt = 0;
       if (!roomCode) return;
       if (!r || (!r.host && !r.players)) { onRoomClosed(); return; }
       room = r;
@@ -689,7 +692,11 @@
       } else if (view === 'room') {
         render();
       }
-    }, function () { roomPollBusy = false; });
+    }, function () {
+      roomPollBusy = false;
+      roomPollFail = Math.min(4, roomPollFail + 1);
+      roomPollNextAt = Date.now() + Math.round(Math.min(30000, ROOM_POLL_MS * Math.pow(2, roomPollFail)) * (0.8 + Math.random() * 0.4));
+    });
   }
   function roomOpenFromLobby() {
     view = 'room'; render(); refreshOpenRooms();
@@ -709,13 +716,20 @@
   }
   function specLoad() {
     var sp = specState; if (!sp || sp.busy) return;
+    if (document.hidden) return;                       // ⚡ v208 — 숨긴 탭에서는 관전 폴링 정지
+    if (sp.nextAt && Date.now() < sp.nextAt) return;
     var G = fb(); if (!G) return;
     if (!sp.el || !document.body.contains(sp.el)) { stopSpectate(); return; }
     sp.busy = true;
     G.get('/hlRooms/' + enc(sp.code)).then(function (r) {
       if (specState !== sp) return;
-      sp.busy = false; sp.room = r; specPaint();
-    }, function () { if (specState === sp) sp.busy = false; });
+      sp.busy = false; sp.fail = 0; sp.nextAt = 0; sp.room = r; specPaint();
+    }, function () {
+      if (specState !== sp) return;
+      sp.busy = false;
+      sp.fail = Math.min(4, (sp.fail || 0) + 1);
+      sp.nextAt = Date.now() + Math.round(Math.min(15000, 1500 * Math.pow(2, sp.fail)) * (0.8 + Math.random() * 0.4));
+    });
   }
   function specPaint() {
     var sp = specState; if (!sp || !sp.el) return;
@@ -759,7 +773,7 @@
       el.innerHTML = '<div class="hl-spec"></div>';
       var sp = { code: code, el: el, room: null, busy: false, timer: null, meta: meta || {} };
       specState = sp;
-      sp.timer = setInterval(specLoad, 1500);
+      sp.timer = setInterval(function () { if (!document.hidden) specLoad(); }, 1500);
       specLoad();
     });
   }
@@ -776,7 +790,7 @@
     root.appendChild(ov);
     var sp = { code: code, el: ov, room: null, busy: false, timer: null, overlay: true };
     specState = sp;
-    sp.timer = setInterval(specLoad, 1500);
+    sp.timer = setInterval(function () { if (!document.hidden) specLoad(); }, 1500);
     specLoad();
   }
 

@@ -1195,6 +1195,7 @@
     if (mode === 'raid') {
       /* 남은 카운트다운 실시간 갱신 */
       tickTimer = setInterval(function () {
+        if (document.hidden) return;                   // ⚡ v208 — 숨긴 탭에서는 갱신 정지
         var any = false;
         qa('[data-raidleft]').forEach(function (el) {
           var id = el.getAttribute('data-raidleft');

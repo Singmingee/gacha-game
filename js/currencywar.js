@@ -4073,6 +4073,7 @@
   var roomCode = null;
   var roomPollTimer = null;
   var roomPollBusy = false;
+  var roomPollFail = 0, roomPollNextAt = 0;   // ⚡ v208 — 실패 백오프(+지터) · 숨긴 탭 일시정지
   var tutSyncT = 0;                /* 튜토리얼 진행 동기화 타이머 (teardown 에서 정리) */
   var roomSyncT = null;
   var roomNear = null;          // 🔓 v204 열린 친구 방 [{ code, hostNick, count, status, variant, createdAt }]
@@ -4520,10 +4521,12 @@
   }
   function roomPollOnce() {
     if (!roomCode || roomPollBusy) return;
+    if (document.hidden) return;                       // ⚡ v208 — 가려진 탭에서는 방 폴링 정지
+    if (Date.now() < roomPollNextAt) return;
     var G = fb(); if (!G) return;
     roomPollBusy = true;
     G.get('/cwRooms/' + enc(roomCode)).then(function (r) {
-      roomPollBusy = false;
+      roomPollBusy = false; roomPollFail = 0; roomPollNextAt = 0;
       if (!roomCode) return;
       if (!r || (!r.host && !r.players)) { onRoomClosed(); return; }
       room = r;
@@ -4543,7 +4546,11 @@
       } else if (r.status === 'waiting') {
         if (screen === 'room' && mode === 'solo') render();
       }
-    }, function () { roomPollBusy = false; });
+    }, function () {
+      roomPollBusy = false;
+      roomPollFail = Math.min(4, roomPollFail + 1);
+      roomPollNextAt = Date.now() + Math.round(Math.min(30000, ROOM_POLL_MS * Math.pow(2, roomPollFail)) * (0.8 + Math.random() * 0.4));
+    });
   }
   function onRoomClosed() {
     stopRoomPoll(); cancelRoomSync();

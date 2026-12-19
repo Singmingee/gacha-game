@@ -21,6 +21,34 @@ body.lite-mode *, body.lite-mode *::before, body.lite-mode *::after {
   -webkit-backdrop-filter: none !important;
 }
 
+/* ── ①-b v208 — perf.css 목록에 빠져 있던 나머지 backdrop-filter 도 제거 ── */
+.admin-tabs,
+.modal.modal-full .modal-head {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ── ①-c v208 — 숨긴 탭 · 모달/연출 중에는 배경 무한 애니메이션을 멈춥니다 ── */
+html.tab-hidden #homeScreen *, html.tab-hidden #homeScreen *::before, html.tab-hidden #homeScreen *::after,
+html.tab-hidden #titleScreen *, html.tab-hidden #titleScreen *::before, html.tab-hidden #titleScreen *::after,
+html.tab-hidden .cw *, html.tab-hidden .hl *, html.tab-hidden .pv2-root *,
+html.tab-hidden .sssp-cinema *, html.tab-hidden .five-cinema *, html.tab-hidden .topbar * {
+  animation-play-state: paused !important;
+}
+/* 모달·연출이 뒤를 가린 동안에는 배경 요소의 GPU 레이어 예약(will-change)도 내려놓습니다 */
+body.modal-open #homeScreen *, body.modal-open #titleScreen *,
+body.cinema-open #titleScreen *, body.cinema-open #homeScreen *,
+body.pv-on #homeScreen *, body.pv-on #titleScreen *, body.pi-on #homeScreen *, body.tut-on #homeScreen *,
+body.cw-open #homeScreen *, body.hl-open #homeScreen * {
+  will-change: auto !important;
+}
+
+/* ── ①-d v208 — 화면 밖 긴 목록 항목은 레이아웃/페인트를 건너뜁니다 (≥641px, 모바일은 mobile.css 규칙) ── */
+.enh-row, .alog-row, .hist-row, .brag-item, .friend-item, .ach-row, .log-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
 /* ── ② 무한 box-shadow / filter / background-position 애니메이션 → GPU 친화 ── */
 
 /* 홈 메인 카드 테두리 발광 — conic-gradient 커스텀 속성(@property)을 매 프레임 재계산하던
@@ -110,6 +138,7 @@ body.tut-on #homeScreen * {
 .sssp-cinema[hidden], .sssp-cinema[hidden] *, .five-cinema[hidden], .five-cinema[hidden] * { display: none !important; }
 
 /* ── ④ ⚡ 저사양(렉 방지) 모드 (body.lite-mode) ────────────────────────── */
+body.lite-mode *, body.lite-mode *::before, body.lite-mode *::after { will-change: auto !important; }
 body.lite-mode #homeScreen *,
 body.lite-mode .topbar *,
 body.lite-mode .title-screen *,

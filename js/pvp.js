@@ -568,13 +568,33 @@
   }
 
   /* ── ③ 초대 수신 ─────────────────────────────────────────────────────── */
-  function pollInbox() {
+  /* ⚡ v208 — 초대함 폴링 절전: 친구·대결·접속자 창이 열려 있거나 대결 화면일 때만 2.5초,
+   *  그 밖의 유휴 화면에서는 ~5초(틱 2회 중 1회), 실패하면 지수 백오프(+지터)로 더 쉽니다. */
+  var inboxPollFast = false;
+  function inboxFast() {
+    if (P.mounted) return true;
+    try {
+      var mr = document.getElementById('modalRoot');
+      if (mr && !mr.hidden) {
+        var t = document.getElementById('modalTitle');
+        var tx = t ? String(t.textContent || '') : '';
+        if (tx.indexOf('친구') >= 0 || tx.indexOf('대결') >= 0 || tx.indexOf('접속자') >= 0) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function pollInbox(force) {
     if (!B || !B.me() || P.inboxBusy) return;
     if (document.visibilityState === 'hidden') return;
+    if (!force && P.inboxNextAt && Date.now() < P.inboxNextAt) return;
+    if (force) P.inboxNextAt = 0;
     var me = B.me().id;
     P.inboxBusy = true;
     get(INBOX + '/' + me).then(function (map) {
       P.inboxBusy = false;
+      P.inboxFail = 0;
+      inboxPollFast = inboxFast();
+      P.inboxNextAt = inboxPollFast ? 0 : (Date.now() + POLL_INBOX + 120);
       var arr = Object.keys(map || {}).map(function (k) { return map[k] || {}; })
         .filter(function (x) { return x && x.duelId && Date.now() - (x.t || 0) < INVITE_TTL; })
         .sort(function (a, b) { return (b.t || 0) - (a.t || 0); });
@@ -609,7 +629,11 @@
           showInvite(duel);
         }, function () { next(); });
       })();
-    }, function () { P.inboxBusy = false; });
+    }, function () {
+      P.inboxBusy = false;
+      P.inboxFail = Math.min(4, (P.inboxFail || 0) + 1);
+      P.inboxNextAt = Date.now() + Math.round(Math.min(60000, POLL_INBOX * Math.pow(2, P.inboxFail)) * (0.8 + Math.random() * 0.4));
+    });
   }
   function cleanupInvite(ptr) {
     if (!ptr || !ptr.duelId) return;
@@ -1276,16 +1300,16 @@
         nav.appendChild(dot);
       }
     }
-    P.seen = {}; P.notified = {}; P.dismissed = {};
+    P.seen = {}; P.notified = {}; P.dismissed = {}; P.inboxFail = 0; P.inboxNextAt = 0;
     if (!P.inboxTimer) {
-      pollInbox();
-      P.inboxTimer = setInterval(pollInbox, POLL_INBOX);
+      pollInbox(true);
+      P.inboxTimer = setInterval(function () { pollInbox(); }, POLL_INBOX);
     }
     /* 화면으로 돌아오면 바로 초대 확인 */
     if (!P._visBound) {
       P._visBound = true;
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pollInbox(); });
-      window.addEventListener('focus', function () { pollInbox(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') pollInbox(true); });
+      window.addEventListener('focus', function () { pollInbox(true); });
     }
   }
   function onLogout() {
@@ -1320,7 +1344,7 @@
     if (window.GachaRoulette && window.GachaRoulette.clear) { try { window.GachaRoulette.clear(); } catch (e) {} }
     body = null;
     /* 닫은 뒤 바로 다음 초대가 있으면 이어서 확인 */
-    setTimeout(function () { try { pollInbox(); } catch (e) {} }, 700);
+    setTimeout(function () { try { pollInbox(true); } catch (e) {} }, 700);
   }
 
   /* ── 친구 창의 「받은 대결 초대」 목록 ──────────────────────────────── */

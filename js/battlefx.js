@@ -93,7 +93,7 @@
         if (global.GachaBattleBridge && opt.card) artHost.appendChild(global.GachaBattleBridge.buildCard(opt.card, { enhance: opt.enhance || 0 }));
       } catch (e) {}
       if (!artHost.firstChild && opt.card.img) {
-        artHost.innerHTML = '<img src="' + esc(opt.card.img) + '" alt="" />';
+        artHost.innerHTML = '<img src="' + esc(opt.card.img) + '" alt="" decoding="async" />';
       }
     }
 

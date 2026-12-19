@@ -94,6 +94,8 @@
     /* 등록된 모든 루프를 현재 상태에 맞춰 정지/재개 */
     sync: function () {
       var pause = Perf.paused();
+      /* ⚡ v208 — CSS 무한 애니메이션 일시정지용 클래스 (perf.css) */
+      try { document.documentElement.classList.toggle('perf-paused', pause); } catch (e) {}
       if (pause === lastPaused) return;
       lastPaused = pause;
       for (var i = 0; i < loops.length; i++) {
@@ -108,7 +110,11 @@
 
   global.NebulaPerf = Perf;
 
-  document.addEventListener('visibilitychange', function () { Perf.sync(); });
+  document.addEventListener('visibilitychange', function () {
+    /* ⚡ v208 — 탭이 가려진 동안 CSS 무한 애니메이션을 멈춥니다 (perf.css html.tab-hidden) */
+    try { document.documentElement.classList.toggle('tab-hidden', document.hidden); } catch (e) {}
+    Perf.sync();
+  });
   global.addEventListener('pagehide', function () { Perf.sync(); });
   global.addEventListener('focus', function () { Perf.sync(); });
   if (mqMobile && mqMobile.addEventListener) mqMobile.addEventListener('change', function () { Perf.sync(); });
@@ -122,6 +128,7 @@
   function boot() {
     liteOn = readLite();
     applyLiteClass();
+    try { document.documentElement.classList.toggle('tab-hidden', !!document.hidden); } catch (e) {}
     watch(document.getElementById('modalRoot'));
     Perf.sync();
   }

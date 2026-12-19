@@ -36,6 +36,7 @@
   var coolTimer = null;
   var pollCount = 0;
   var listDirty = true;
+  var failCount = 0, nextAt = 0;   // ⚡ v208 — 실패 시 지수 백오프(+지터)
 
   function BR() { return global.GachaBattleBridge || null; }
   function FB() { return global.GachaFB || null; }
@@ -102,7 +103,7 @@
     if (!f) return Promise.resolve(false);
     if (loading && !force) return loading;
     loading = f.get(PATH).then(function (map) {
-      loading = null;
+      loading = null; failCount = 0; nextAt = 0;
       var next = parseMap(map);
       listDirty = JSON.stringify(next.map(function (m) { return m.key + ':' + m.at; })) !== JSON.stringify(cache.map(function (m) { return m.key + ':' + m.at; }));
       cache = next;
@@ -110,7 +111,12 @@
       refreshPreview();
       if (modalIsOpen() && listDirty) renderList();
       return true;
-    }, function () { loading = null; return false; });
+    }, function () {
+      loading = null;
+      failCount = Math.min(4, failCount + 1);
+      nextAt = Date.now() + Math.round(Math.min(60000, POLL_OPEN_MS * Math.pow(2, failCount)) * (0.8 + Math.random() * 0.4));
+      return false;
+    });
     return loading;
   }
 
@@ -330,6 +336,7 @@
     if (pollTimer) return;
     pollTimer = setInterval(function () {
       if (document.hidden || !me()) return;
+      if (!modalIsOpen() && Date.now() < nextAt) return;   // ⚡ v208 — 실패 직후엔 백오프만큼 쉽니다
       if (modalIsOpen()) { pollCount = 0; load(true); updateSendBtn(); }
       else if (global.document.getElementById('homeScreen') && !global.document.getElementById('homeScreen').hidden) {
         pollCount += 1;

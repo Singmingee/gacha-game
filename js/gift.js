@@ -162,7 +162,9 @@
     if (!fb || !m) return Promise.resolve([]);
     if (inbox.loading && !force) return inbox.loading;
     if (inbox.loaded && !force && Date.now() - inbox.at < 25000) return Promise.resolve(inbox.list);
+    if (!force && inbox.nextAt && Date.now() < inbox.nextAt) return Promise.resolve(inbox.list || []);
     inbox.loading = fb.get('/gifts/' + enc(m.id)).then(function (map) {
+      inbox.fail = 0; inbox.nextAt = 0;
       var list = [], claimed = [];
       if (map && typeof map === 'object') {
         Object.keys(map).forEach(function (k) {
@@ -178,7 +180,12 @@
       inbox.loaded = true; inbox.at = Date.now(); inbox.loading = null;
       notifyChange();
       return list;
-    }, function () { inbox.loading = null; return inbox.list || []; });
+    }, function () {
+      inbox.loading = null;
+      inbox.fail = Math.min(4, (inbox.fail || 0) + 1);
+      inbox.nextAt = Date.now() + Math.round(Math.min(120000, 40000 * Math.pow(2, inbox.fail - 1)) * (0.8 + Math.random() * 0.4));
+      return inbox.list || [];
+    });
     return inbox.loading;
   }
 

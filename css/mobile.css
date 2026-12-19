@@ -213,7 +213,7 @@
 
   /* 도감 · 강화 · 업적 등 긴 목록 — 화면 밖 항목은 브라우저가 건너뜁니다 */
   .col-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .col-item, .enh-row, .alog-row, .hist-row, .brag-item, .friend-item, .ach-item {
+  .col-item, .enh-row, .alog-row, .hist-row, .brag-item, .friend-item, .ach-row {
     content-visibility: auto;
     contain-intrinsic-size: auto 150px;
   }

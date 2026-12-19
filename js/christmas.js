@@ -271,7 +271,7 @@
   /* ── 홈 배너 ──────────────────────────────────────────────────────────── */
   function setLeftAll(text) {
     var els = document.querySelectorAll('[data-xmas-left]');
-    Array.prototype.forEach.call(els, function (el) { el.textContent = text; });
+    Array.prototype.forEach.call(els, function (el) { if (el.textContent !== text) el.textContent = text; });
   }
   function refresh() {
     var banner = document.getElementById('xmasBanner');

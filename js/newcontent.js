@@ -809,7 +809,10 @@
     if (!abyssLbCache.list) loadAbyssLeaderboard(false).then(function () { if (advMode === 'abyss' && advRerender) { var sc = advRoot ? advRoot.querySelector('.adv-body') : null; advRerender(); } });
     stopAdvTimers();
     advTimer = setInterval(function () {
-      var el = root.querySelector('[data-abyss-timer]'); if (el) el.textContent = fmtLeft(abyssSeason().left);
+      if (document.hidden) return;                     // ⚡ v208 — 숨긴 탭에서는 타이머 텍스트 갱신 정지
+      var el = root.querySelector('[data-abyss-timer]'); if (!el) return;
+      var txt = fmtLeft(abyssSeason().left);
+      if (el.textContent !== txt) el.textContent = txt;
     }, 1000);
   }
   function claimAbyssTier(stars, rerender) {
@@ -1258,15 +1261,16 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '207';
+  var UPDATE_VER = '208';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-19',
-    title: "🛡️ 저장 안정성 강화 · 카드 · 스토리 최신 기록 보호",
-    sub: "서버에서 기록을 불러오기 전에는 저장하지 않고, 다른 기기나 탭의 최신 기록을 낡은 기록으로 덮어쓰지 않도록 저장 방식을 안전하게 보강했습니다.",
+    title: "⚡ 서버 안정화 · 렉 최소화 · 안내 문구 바로잡기",
+    sub: "숨긴 탭과 닫힌 화면의 불필요한 통신을 줄이고, 무거운 화면 효과를 가볍게 다듬었습니다. 상시 뽑기 · 복각 · Special Warp 확률 안내도 실제 규칙과 똑같이 맞췄습니다.",
     items: [
-      { ico: 'shield', title: "🛡️ 카드 · 스토리 저장 안정성 강화", text: "서버에서 기록을 불러오기 전에는 저장하지 않고, 다른 기기나 탭에서 더 최신 기록이 저장되어 있으면 낡은 기록으로 덮어쓰지 않도록 바꿨습니다. 이제 뽑은 카드와 스토리 진행도가 안전하게 보관됩니다." },
-      { ico: 'tablet', title: "📱 여러 기기 · 오래 열어 둔 탭 사용 시", text: "다른 기기나 오래 열어 둔 탭에서 게임을 이어할 때는 화면을 새로 불러와 최신 기록을 자동으로 맞춥니다. 네트워크 연결이 끊겨 기록을 불러오지 못하면 낡은 저장본으로 덮어쓰지 않고 다시 시도하도록 안내합니다." }
+      { ico: 'bolt', title: "⚡ 서버 안정화 — 필요한 순간에만 통신", text: "탭을 숨기거나 화면을 떠나 있는 동안은 게임 정보 확인을 멈추고 돌아오면 바로 최신 상태를 확인합니다. 같은 정보를 두 번 요청하지 않고, 설정이 바뀌지 않았으면 본문 없이 '변경 없음'으로 확인해 데이터 사용량을 크게 줄였습니다. 연결이 불안정할 때는 무리하게 반복하지 않고 간격을 늘려 다시 시도합니다." },
+      { ico: 'tablet', title: "📱 렉 최소화 — 화면을 가볍게", text: "남아 있던 배경 흐림 효과를 걷어내고, 숨긴 탭과 모달 뒤의 배경 애니메이션을 멈춥니다. 화면 밖 긴 목록은 브라우저가 건너뛰게 하고, 1초마다 바뀌는 숫자도 값이 그대로면 다시 그리지 않습니다. 저사양 모드에서는 더 많은 효과를 끕니다." },
+      { ico: 'shield', title: "🔧 뽑기 안내 · 확률 표기 수정", text: "상시 뽑기의 상시(픽뚫) 한정 등장 안내를 실제 규칙대로 100%로 바로잡았습니다. 복각 대상으로 지정된 캐릭터가 픽뚫로 나오지 않도록 막았고, Special Warp 확률표에는 등록된 ★5가 픽업 1종뿐일 때 50% 픽뚫이 상시(픽뚫) ASTRA로 지급된다는 안내를 더했습니다." }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)
@@ -1854,6 +1858,7 @@
     wtut.prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('ncwt-on');
+    if (wtut.onResize) { try { window.removeEventListener('resize', wtut.onResize); } catch (e) {} }   /* ⚡ v208 — 중복 등록 방지 */
     wtut.onResize = function () { if (wtut.open) renderTutMarks(); };
     window.addEventListener('resize', wtut.onResize);
     var ok = tb.startTutorial({ panel: wtutEl('ncwtPanel'), bridge: br, onEvent: onTutEvent });
