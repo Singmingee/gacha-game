@@ -1,0 +1,390 @@
+/* =============================================================================
+   v212 — ✨ 전체 UI 디테일 · 시인성 통일 폴리시
+   -----------------------------------------------------------------------------
+   방향: 옵시디언 네이비 표면 위에 샴페인 골드 · 라벤더 · 아이스 시안 포인트만
+         남기는 절제된 AAA풍 디자인 시스템. (게임 로직 · 확률 · 연출 · BGM 불변)
+   · 표면/경계: 카드 · 모달 · 알약 모두 같은 유리 표면 + 1px 헤어라인으로 통일
+   · 색: 알록달록한 카드별 원색 테두리 · 네온 그라데이션 · 핫핑크 남발 → 정리
+   · 타이포: 제목 15.5 / 본문 12.5 / 캡션 11.5 · 숫자는 tabular-nums
+   · 간격: 카드 패딩 · 모서리 · 화살표 정렬 · 모달 헤더(60px) · 닫기 버튼(36px) 통일
+   · 저사양: backdrop-filter 0건 · 새 무한 애니메이션 없음(오히려 일부 정지)
+   ========================================================================== */
+
+:root {
+  --v212-ink: #f7f9ff;
+  --v212-sub: #b9c3e4;
+  --v212-cap: #939dc3;
+  --v212-hair: rgba(255, 255, 255, .085);
+  --v212-hair-2: rgba(255, 255, 255, .17);
+  --v212-gold: #ecd3a0;
+  --v212-gold-2: #d9b77a;
+  --v212-gold-line: rgba(236, 211, 160, .34);
+  --v212-lav: #ab9dff;
+  --v212-cyan: #8fd7ff;
+  --v212-surface: linear-gradient(180deg, rgba(24, 29, 56, .94) 0%, rgba(10, 13, 27, .96) 100%);
+  --v212-cta: linear-gradient(135deg, #9a8bff 0%, #7b7cf4 48%, #5c92f2 100%);
+  --v212-cta-sh: 0 12px 26px -16px rgba(96, 122, 242, .95), inset 0 1px 0 rgba(255, 255, 255, .34);
+  --v212-r: 18px;
+}
+
+/* ── 1. 기본 타이포 ─────────────────────────────────────────────────── */
+body { font-variant-numeric: tabular-nums; }
+
+/* ── 2. 상단바 ──────────────────────────────────────────────────────── */
+.topbar { min-height: 58px; padding-top: 10px; padding-bottom: 10px; }
+.brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+.brand-text b { letter-spacing: .12em; }
+.brand-text i { color: #a4aed0; }
+.nav-btn {
+  height: 36px; padding: 0 14px; border-radius: 12px; gap: 6px;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
+}
+.nav-btn > span { display: inline-flex; align-items: center; line-height: 1; }
+.nav-btn em { font-style: normal; }
+.nav-btn:hover { border-color: var(--v212-hair-2); background: rgba(255, 255, 255, .075); }
+.nav-btn:active { transform: translateY(0) scale(.98); }
+.topbar .nav-btn.settings { border-color: var(--v212-hair); color: #e6ebff; }
+.topbar .nav-btn.settings:hover { border-color: var(--v212-hair-2); background: rgba(255, 255, 255, .075); }
+.user-chip { border-color: var(--v212-hair); background: rgba(18, 22, 42, .72); }
+.uc-avatar { background: linear-gradient(135deg, #8f7df2, #3a2f72); }
+.presence-badge { border-color: var(--v212-hair); }
+
+/* ── 3. 버튼 — 주 버튼은 라벤더 CTA 하나로, 보조 버튼은 차분한 유리 ───── */
+.solid-btn {
+  border: 1px solid rgba(236, 211, 160, .40);
+  background: var(--v212-cta);
+  color: #fff; font-weight: 800; letter-spacing: -.005em;
+  text-shadow: 0 1px 2px rgba(24, 18, 64, .45);
+  box-shadow: var(--v212-cta-sh);
+}
+.solid-btn:hover {
+  border-color: rgba(255, 236, 200, .66);
+  filter: brightness(1.07); transform: translateY(-1px);
+  box-shadow: 0 16px 30px -16px rgba(110, 136, 255, 1), inset 0 1px 0 rgba(255, 255, 255, .42);
+}
+.solid-btn:active { transform: translateY(0) scale(.99); }
+/* 테마 강조색(html[data-theme] .solid-btn)도 같은 라벤더 CTA로 통일 */
+html[data-theme] .solid-btn {
+  border-color: rgba(236, 211, 160, .40);
+  background: var(--v212-cta);
+  color: #fff;
+  box-shadow: var(--v212-cta-sh);
+}
+html[data-theme] .solid-btn:hover {
+  border-color: rgba(255, 236, 200, .66);
+  filter: brightness(1.07);
+  box-shadow: 0 16px 30px -16px rgba(110, 136, 255, 1), inset 0 1px 0 rgba(255, 255, 255, .42);
+}
+.v209-panel .solid-btn {
+  background: var(--v212-cta);
+  border: 1px solid rgba(236, 211, 160, .40);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(80, 100, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+.v209-panel .solid-btn:hover { filter: brightness(1.08); }
+.att-claim {
+  background: var(--v212-cta) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgba(24, 18, 64, .45) !important;
+  box-shadow: var(--v212-cta-sh) !important;
+}
+.ghost-btn {
+  border-color: var(--v212-hair-2); background: rgba(255, 255, 255, .045); color: #e9edff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.ghost-btn:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .28); }
+.mini-btn {
+  border: 1px solid var(--v212-hair-2); background: rgba(255, 255, 255, .045);
+  color: #e2e8ff; font-weight: 700;
+}
+.mini-btn:hover { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .28); transform: translateY(-1px); }
+.pull-btn {
+  border-color: var(--v212-hair-2);
+  background: linear-gradient(160deg, rgba(40, 46, 86, .9), rgba(18, 22, 44, .95));
+}
+.pull-btn:hover { border-color: rgba(236, 211, 160, .5); box-shadow: 0 12px 26px -14px rgba(236, 211, 160, .45); }
+.pull-btn.primary { border-color: rgba(236, 211, 160, .45); background: var(--v212-cta); box-shadow: var(--v212-cta-sh); }
+.pull-btn.primary:hover { border-color: rgba(255, 236, 200, .7); box-shadow: 0 16px 30px -14px rgba(110, 136, 255, 1); }
+
+/* ── 4. 재화 알약 — 같은 유리 표면 · 값은 순백 ─────────────────────────── */
+#homeScreen .cur-pill,
+.hero .hero-cur .cur-pill {
+  border-color: var(--v212-hair);
+  background: var(--v212-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+#homeScreen .cur-pill:hover, #homeScreen .cur-pill:focus-visible,
+.hero .hero-cur .cur-pill:hover, .hero .hero-cur .cur-pill:focus-visible {
+  border-color: var(--v212-gold-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 22px -18px rgba(236, 211, 160, .55);
+  transform: translateY(-1px);
+}
+.cur-pill .cp-tx { gap: 1px; }
+.cur-pill .cp-tx i { font-size: 9.5px; letter-spacing: 0; color: #99a3c7; }
+.cur-pill .cp-tx b { font-size: 15px; font-weight: 700; letter-spacing: .01em; color: #fff; }
+.cur-pill .cp-tx .cp-timer { color: #9aa4c8; }
+.cur-pill .cp-plus {
+  color: var(--v212-gold); background: rgba(255, 255, 255, .05);
+  border: 1px solid var(--v212-gold-line); box-shadow: none;
+}
+.hero-tools .cap-meter { border: 1px solid var(--v212-hair); background: rgba(255, 255, 255, .035); }
+
+/* 설정 믹서 — 표면·토글을 같은 팔레트로 */
+.mix-row { border-color: var(--v212-hair); background: linear-gradient(120deg, rgba(26, 30, 58, .72), rgba(14, 17, 36, .86)); }
+.mix-ic { background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .10); color: #d7e0ff; }
+.mix-sw.is-on { color: #241c0c; border-color: rgba(236, 211, 160, .6); background: linear-gradient(135deg, #f1e1be, #cfae78); }
+.settings-note b { color: var(--v212-gold); }
+
+/* ── 5. 홈 히어로 ───────────────────────────────────────────────────── */
+.home-hero {
+  border-radius: 22px; border-color: var(--v212-hair);
+  background:
+    radial-gradient(620px 260px at 8% -30%, rgba(139, 125, 255, .20), transparent 65%),
+    radial-gradient(420px 220px at 100% 0%, rgba(236, 211, 160, .07), transparent 60%),
+    linear-gradient(180deg, rgba(22, 26, 50, .94), rgba(9, 12, 26, .95));
+  box-shadow: 0 26px 60px -34px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.hh-kicker { color: #aab4dc; letter-spacing: .16em; }
+.hh-title b { text-shadow: 0 0 18px rgba(171, 157, 255, .32); }
+.hh-sub { font-size: 12.5px; color: var(--v212-sub); }
+.hh-cap { color: var(--v212-cap); }
+.home-prof-btn {
+  margin-bottom: 10px; border-width: 1px; border-color: rgba(171, 157, 255, .36);
+  background: linear-gradient(120deg, rgba(48, 38, 88, .58), rgba(16, 19, 42, .82));
+  box-shadow: 0 12px 26px -22px rgba(120, 110, 255, .9), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.home-prof-btn .hp-go {
+  color: #241c0c; background: linear-gradient(135deg, #f4e5c2, #e2bf85); box-shadow: none;
+}
+.hh-feature {
+  border-color: var(--v212-hair);
+  background: linear-gradient(180deg, rgba(32, 28, 60, .82), rgba(12, 14, 31, .92));
+}
+.hh-feature .hf-aura { opacity: .5; }
+.hf-tx i { color: var(--v212-gold); letter-spacing: .14em; font-size: 10px; }
+.hf-tx b { font-size: 15px; color: var(--v212-ink); }
+.hf-tx small { color: var(--v212-sub); }
+.home-deal {
+  border-color: var(--v212-gold-line);
+  background: linear-gradient(140deg, rgba(40, 32, 24, .78), rgba(14, 14, 28, .94));
+}
+/* 재화 8종 — 넓은 화면에서는 4×2 균등 그리드로 칼같이 정렬 */
+@media (min-width: 1000px) {
+  .home .home-cur { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+  .home .home-cur .cur-pill { width: 100%; height: 100%; }
+}
+
+/* ── 6. 홈 카드 — 한 가지 표면 + 은은한 메인 4장 ──────────────────────── */
+#homeScreen .home-grid { gap: 12px; }
+#homeScreen .home-card {
+  border-radius: var(--v212-r);
+  border: 1px solid var(--v212-hair);
+  background: var(--v212-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .055), 0 16px 36px -30px rgba(0, 0, 0, .95);
+}
+#homeScreen .home-card::before {
+  height: 44%; border-radius: var(--v212-r) var(--v212-r) 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04), transparent);
+}
+#homeScreen .home-card.is-main::before { height: 52%; background: linear-gradient(180deg, rgba(255, 255, 255, .07), transparent 80%); }
+#homeScreen .home-card:hover { border-color: var(--v212-hair-2); }
+#homeScreen .home-card.is-main:hover { border-color: var(--v212-hair-2); }
+#homeScreen .hc-glow { opacity: .42; }
+#homeScreen .hc-sweep { opacity: .55; }
+#homeScreen .hc-main { padding: 15px 17px; gap: 13px; min-height: 76px; }
+#homeScreen .home-card .hc-ic {
+  width: 44px; height: 44px; border-radius: 13px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .10);
+  color: #dfe6ff; box-shadow: none;
+}
+#homeScreen .home-card .hc-ic .ni { width: 23px; height: 23px; }
+#homeScreen .hc-head { padding: 15px 17px 0; }
+#homeScreen .hc-head .hc-ic { width: 38px; height: 38px; border-radius: 12px; }
+#homeScreen .hc-head b { font-size: 15px; }
+#homeScreen .home-card .hc-tx { gap: 4px; }
+#homeScreen .home-card .hc-tx b {
+  font-size: 15.5px; font-weight: 800; letter-spacing: -.012em;
+  line-height: 1.3; color: var(--v212-ink); text-shadow: none;
+}
+#homeScreen .home-card .hc-tx small { font-size: 12px; line-height: 1.5; color: var(--v212-sub); }
+#homeScreen .home-card .hc-go { font-size: 14px; color: #8f9ac2; }
+#homeScreen .hc-chips, #homeScreen .comm-chips { padding: 0 17px 15px; gap: 6px; }
+#homeScreen .hc-chip, #homeScreen .comm-chip {
+  min-height: 30px; padding: 5px 11px; border-radius: 999px;
+  border-color: var(--v212-hair); background: rgba(255, 255, 255, .035);
+  font-size: 11.5px; color: #dbe2fb;
+}
+#homeScreen .hc-chip:hover, #homeScreen .comm-chip:hover {
+  border-color: var(--v212-hair-2); background: rgba(255, 255, 255, .085); color: #fff;
+}
+#homeScreen .comm-sub { padding: 10px 17px 15px; color: var(--v212-cap); }
+
+/* 메인 4장 — 색은 톤 다운, 계층은 유지 */
+#homeScreen .home-card.warp.big {
+  border-color: rgba(171, 157, 255, .30);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(139, 125, 255, .20), transparent 58%),
+    linear-gradient(120deg, rgba(30, 27, 66, .95), rgba(12, 14, 32, .97));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 20px 46px -34px rgba(110, 100, 255, .55);
+}
+#homeScreen .home-card.warp.big .hc-ic { background: rgba(171, 157, 255, .16); border-color: rgba(171, 157, 255, .40); color: #d7cfff; }
+#homeScreen .home-card.warp.big .hc-tx b { color: #fff; text-shadow: none; }
+#homeScreen .home-card.adventure.big {
+  border-color: rgba(143, 215, 255, .24);
+  background:
+    radial-gradient(125% 160% at 100% 0%, rgba(120, 190, 255, .14), transparent 58%),
+    linear-gradient(120deg, rgba(22, 34, 62, .95), rgba(12, 14, 32, .97));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 20px 46px -34px rgba(80, 150, 255, .42);
+}
+#homeScreen .home-card.adventure.big .hc-ic { background: rgba(143, 215, 255, .13); border-color: rgba(143, 215, 255, .34); color: #c9ecff; box-shadow: none; }
+#homeScreen .home-card.adventure.big .hc-tx b { color: #fff; text-shadow: none; }
+#homeScreen .home-card.adventure.big .hc-chip { border-color: var(--v212-hair); background: rgba(255, 255, 255, .04); color: #dfe8ff; }
+#homeScreen .home-card.adventure.big .hc-chip:hover { border-color: var(--v212-hair-2); background: rgba(255, 255, 255, .09); }
+#homeScreen .home-card.earn {
+  border-color: rgba(236, 211, 160, .30);
+  background:
+    radial-gradient(125% 160% at 100% 0%, rgba(236, 211, 160, .13), transparent 58%),
+    linear-gradient(120deg, rgba(42, 34, 26, .95), rgba(16, 15, 32, .97));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 20px 46px -34px rgba(220, 180, 110, .42);
+}
+#homeScreen .home-card.earn .hc-ic { background: rgba(236, 211, 160, .14); border-color: rgba(236, 211, 160, .38); color: #f0d9ab; box-shadow: none; }
+#homeScreen .home-card.earn .hc-tx b { color: #fff5e0; text-shadow: none; }
+#homeScreen .home-card.earn .hc-tx small { color: var(--v212-sub); }
+#homeScreen .home-card.earn::after {
+  color: var(--v212-gold); background: rgba(236, 211, 160, .12);
+  border: 1px solid var(--v212-gold-line); box-shadow: none;
+}
+#homeScreen .home-card.earn:hover { border-color: rgba(236, 211, 160, .5); }
+
+/* 성운 탐험대 2×2 타일 — 색조 톤 다운 · 1px 헤어라인 */
+#homeScreen .v209-tile {
+  border-width: 1px;
+  border-color: color-mix(in srgb, var(--tc) 44%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 12%, rgba(14, 18, 44, .94)), rgba(10, 14, 34, .96) 78%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+#homeScreen .v209-tile:hover { border-color: color-mix(in srgb, var(--tc) 70%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+.v209-tilewrap.t-relic .v209-tile { --tc: #b3a4f2; }
+.v209-tilewrap.t-exp .v209-tile { --tc: #86d5b2; }
+.v209-tilewrap.t-rogue .v209-tile { --tc: #e0b98a; }
+.v209-tilewrap.t-trial .v209-tile { --tc: #8ccbe8; }
+#homeScreen .v209-tile .vt-ic {
+  background: color-mix(in srgb, var(--tc) 14%, rgba(8, 12, 30, .92));
+  border-color: color-mix(in srgb, var(--tc) 40%, transparent);
+}
+#homeScreen .v209-tile .vt-tx b { font-size: 14px; font-weight: 800; }
+#homeScreen .v209-tile .vt-tx small { font-size: 10.5px; font-weight: 700; color: color-mix(in srgb, var(--tc) 30%, #b9c3e4); }
+#homeScreen .v209-tile-help { border-color: rgba(255, 255, 255, .22); background: rgba(8, 12, 30, .92); color: #dbe3ff; }
+
+/* 배지 — 원색 네온 → 샴페인 골드 / 라벤더 헤어라인 */
+#homeScreen .hc-hot {
+  padding: 1px 7px 0; font-size: 9px; font-weight: 800; letter-spacing: .06em; vertical-align: 1px;
+  color: var(--v212-gold); background: rgba(236, 211, 160, .10);
+  border: 1px solid rgba(236, 211, 160, .32); box-shadow: none; text-shadow: none;
+}
+.hc-new, .hc-chip .hc-new, .hc-chip-v209 .hc-new, #trialDot, #homeV209New {
+  color: #e4dcff;
+  background: linear-gradient(135deg, rgba(171, 157, 255, .30), rgba(143, 215, 255, .16));
+  box-shadow: inset 0 0 0 1px rgba(171, 157, 255, .46);
+  animation: none;
+}
+.hc-new::after { display: none; }
+/* UPDATE 배지 등 남은 핫핑크 배지도 차분한 라벤더로 */
+.upd-badge, .upd-badge.up {
+  color: #e9e2ff; background: rgba(171, 157, 255, .14);
+  border-color: rgba(171, 157, 255, .4);
+  box-shadow: inset 0 0 0 1px rgba(171, 157, 255, .3);
+}
+.hc-up {
+  color: #241c0c; background: linear-gradient(135deg, #f3e3bd, #ddb87c);
+  box-shadow: none; animation: none;
+}
+.vt-ready { background: linear-gradient(135deg, #ecd3a0, #d9b77a); color: #241c0c; box-shadow: none; }
+.vt-prog { background: rgba(236, 211, 160, .12); color: #f0dcb4; border-color: var(--v212-gold-line); }
+.nav-dot { box-shadow: none; background: #d96a7a; }
+.nav-dot.reward { box-shadow: none; background: linear-gradient(135deg, #9fe0c6, #e6cf96); }
+.nav-dot.gold { background: linear-gradient(135deg, #f0dcb4, #d9b77a); color: #241c0c; }
+.nav-dot.gift { background: linear-gradient(135deg, #e8bfd6, #c98bb0); }
+
+/* ── 7. 패치노트 — 읽기 편한 줄간격 ───────────────────────────────────── */
+.pn-head h2 { font-size: 14.5px; letter-spacing: .03em; color: var(--v212-ink); }
+.pn-head span { color: var(--v212-cap); }
+.pn-card { border-color: var(--v212-hair); background: linear-gradient(160deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012)); }
+.pn-card.pn-latest { border-color: var(--v212-gold-line); background: linear-gradient(160deg, rgba(236, 211, 160, .08), rgba(139, 125, 255, .05) 58%, rgba(255, 255, 255, .015)); }
+.pn-card > summary b { font-size: 13px; color: #f0f3ff; }
+.pn-list { gap: 9px; }
+.pn-list li b { font-size: 12.5px; color: #e9edff; }
+.pn-list li span { font-size: 12px; line-height: 1.62; color: var(--v212-sub); }
+.pn-tag { color: #cbb9ff; border-color: rgba(171, 157, 255, .32); background: rgba(171, 157, 255, .10); }
+.pn-tag.latest { color: var(--v212-gold); border-color: var(--v212-gold-line); background: rgba(236, 211, 160, .10); }
+
+/* ── 8. 모달 — 헤더 60px · 닫기 36px · 본문 여백 통일 ─────────────────── */
+.modal { border-radius: 20px; border: 1px solid rgba(255, 255, 255, .13); }
+.modal-head { min-height: 60px; padding: 12px 20px; gap: 12px; }
+.modal-head h2 { display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 800; letter-spacing: -.012em; line-height: 1.3; }
+.modal-head h2 .ni { width: 1.18em; height: 1.18em; color: var(--v212-gold); flex: 0 0 auto; }
+.modal-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.close-btn {
+  width: 36px; height: 36px; padding: 0; border-radius: 11px;
+  display: inline-grid; place-items: center; font-size: 13px; line-height: 1;
+  border: 1px solid var(--v212-hair-2); background: rgba(255, 255, 255, .055); color: #c9d2f2;
+}
+.close-btn:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .3); color: #fff; }
+.modal-body { padding: 18px 22px 24px; }
+/* 전체화면 모달(보유 카드 · 도감 · 카드 육성)도 같은 헤더 규격으로 */
+.modal.modal-full .modal-head { min-height: 60px; padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 12px; }
+.modal.modal-full .modal-head h2 { font-size: 15.5px; gap: 8px; letter-spacing: -.012em; }
+.modal.modal-full .modal-head h2 .ni { width: 1.18em; height: 1.18em; color: var(--v212-gold); }
+.modal.modal-full .modal-head .close-btn { width: 36px; height: 36px; border-radius: 11px; font-size: 13px; }
+.modal.modal-full .modal-body { padding: 16px 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
+
+/* 패널 탭 — 활성 상태를 샴페인 골드 헤어라인 하나로 통일 */
+.rl-tab.is-on, .tr-tab.is-on {
+  background: rgba(236, 211, 160, .14); color: #fff3d6;
+  border-color: var(--v212-gold-line); box-shadow: none;
+}
+.lb-tab { white-space: nowrap; }
+.lb-tabs { row-gap: 6px; }
+/* 💡 버그: 리더보드 탭의 cw 클래스가 화폐전쟁 화면의 .cw(세로 flex·height:100%)와 충돌해
+   '화폐전쟁 티어' 탭만 두 줄로 부풀던 문제를 바로잡음 */
+.lb-tabs .lb-tab.cw, .lb-tabs .lb-tab.hl, .lb-tabs .lb-tab.friend {
+  flex-direction: row; align-items: center; height: auto; gap: 5px;
+  padding: 7px 12px; font-size: 12px;
+}
+.lb-tab.cw.is-on, .lb-tab.hl.is-on {
+  border-color: var(--v212-gold-line); color: #fff3d6; background: rgba(236, 211, 160, .14);
+}
+
+/* 확률표 — 등급별 농도는 옅게, 칩 색만 남김 */
+.rate-row {
+  border-color: var(--v212-hair);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--g) 7%, transparent), rgba(255, 255, 255, .015));
+}
+.rate-row .gchip { filter: saturate(.85); }
+
+/* 도약 좌측 배너 레일 — 긴 이름(Special Equipment 등)은 잘리지 않고 두 줄로 자연스럽게 */
+.banner-rail .banner-tab { min-width: 0; }
+.banner-rail .banner-tab .bt-tx b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.18; }
+.banner-rail .banner-tab .bt-lock { flex: 0 0 auto; }
+
+/* ✨ 결과 · 모달 내 탭 포커스 링 접근성 통일 */
+button:focus-visible { outline: 2px solid rgba(236, 211, 160, .7); outline-offset: 2px; }
+
+/* 모바일 좁은 화면 — 닫기 버튼은 손가락 터치에 맞게 38px */
+@media (max-width: 720px) {
+  .modal-head { padding: 10px 14px; }
+  .close-btn, .modal.modal-full .modal-head .close-btn { width: 38px; height: 38px; }
+  .modal-body { padding: 16px 16px 22px; }
+  .modal.modal-full .modal-body { padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  #homeScreen .hc-main { padding: 14px 15px; }
+  #homeScreen .hc-chips, #homeScreen .comm-chips { padding: 0 15px 14px; }
+}
+
+/* 짧은 화면(모바일 가로 844×390) — 헤더 높이 유지 · 컴팩트 */
+@media (max-height: 480px) {
+  .topbar { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+  .nav-btn { height: 34px; padding: 0 12px; }
+  .modal.modal-full .modal-head { min-height: 52px; padding-top: calc(8px + env(safe-area-inset-top, 0px)); padding-bottom: 8px; }
+  .modal.modal-full .modal-head h2 { font-size: 15px; }
+}

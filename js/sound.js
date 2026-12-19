@@ -1811,7 +1811,7 @@
    *    페이드 아웃 후 pause, 숨긴 탭에서도 pause → 복귀 시 부드럽게 재개
    *  · 음소거 · 배경음악/마스터 볼륨 설정과 연동 (기존 BGM 레벨 기준)
    * -------------------------------------------------------------------- */
-  var MAIN_BGM_SRC = 'assets/audio/main_bgm.mp3?v=211';
+  var MAIN_BGM_SRC = 'assets/audio/main_bgm.mp3?v=212';
   var MAIN_BGM_GAIN = 0.90;          /* v210 — 타이틀 main_bgm(정규화 -10.5 LUFS) 이 또렷하게 들리도록 0.9 */
   var mainAudio = null;
   var mainRetryArmed = false;
@@ -1931,9 +1931,9 @@
    *  · <audio preload="none"> — 홈 진입/제스처 때만 스트리밍 로드 (state · localStorage 저장 0)
    *  · 타이틀 화면은 main_bgm.mp3 유지 (이 플레이리스트는 홈 전용)                  */
   var HOME_BGM_SRCS = [
-    'assets/audio/home_bgm_1.mp3?v=211', 'assets/audio/home_bgm_2.mp3?v=211',
-    'assets/audio/home_bgm_3.mp3?v=211', 'assets/audio/home_bgm_4.mp3?v=211',
-    'assets/audio/home_bgm_v_1.mp3?v=211', 'assets/audio/home_bgm_v_2.mp3?v=211'
+    'assets/audio/home_bgm_1.mp3?v=212', 'assets/audio/home_bgm_2.mp3?v=212',
+    'assets/audio/home_bgm_3.mp3?v=212', 'assets/audio/home_bgm_4.mp3?v=212',
+    'assets/audio/home_bgm_v_1.mp3?v=212', 'assets/audio/home_bgm_v_2.mp3?v=212'
   ];
   var HOME_BGM_GAIN = 0.25;          /* v211 — 홈 플레이리스트는 더 잔잔하게 (0.50 → 0.25) */
   var HOME_BGM_FADE_IN = 3700;       /* v211 — 홈 진입 페이드 인 3.7초 */
@@ -2224,7 +2224,7 @@
    *  · 볼륨은 기존 BGM 레벨의 약 0.58 배 — 다른 화면 BGM 은 그대로
    *  · 음소거 · BGM 볼륨 설정(mix)과 연동, play() rejection 안전 catch
    * -------------------------------------------------------------------- */
-  var SPECIAL_BGM_SRCS = ['assets/audio/special_bgm.mp3?v=211', 'assets/audio/special_bgm_2.mp3?v=211'];
+  var SPECIAL_BGM_SRCS = ['assets/audio/special_bgm.mp3?v=212', 'assets/audio/special_bgm_2.mp3?v=212'];
   var SPECIAL_BGM_GAIN = 0.58;
   /* ⭐ v211 — Kiss n tell 시작 지점(초). 인트로(0~7s)가 아니라 'Dee-da-da-dee' 훅이 시작되는 곳.
    *   · special_bgm_2.mp3: 0~7.0s 인트로 → 7.0~22.7s 1절 → 23.3s~ 훅(Dee-da-da-dee ... I wanna kiss n tell)
