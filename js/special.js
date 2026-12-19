@@ -516,7 +516,7 @@
 
   }
 
-  /** n회 뽑기 — 스페셜 티켓 1회 1장 · 10회 10장 · 200장 상한은 캐릭터만 적용 */
+  /** n회 뽑기 — 스페셜 티켓 1회 1장 · 10회 10장 · 600장 상한은 캐릭터만 적용 */
   function pullMany(state, n, rng, kind, opts) {
     rng = rng || Math.random;
     var count = (n >= 10) ? 10 : Math.max(1, Math.floor(n || 1));
@@ -531,7 +531,7 @@
     /* 📦 보유 카드 상한 — 스페셜 캐릭터도 카드로 지급되므로 같은 상한을 씁니다 (관리자 면제) */
     var ignoreCap = !!(opts && opts.ignoreCap);
     if (!isPartner && !ignoreCap) {
-      var cap = (global.GAME_CONFIG && global.GAME_CONFIG.cardCap) || 200;
+      var cap = (global.GAME_CONFIG && global.GAME_CONFIG.cardCap) || 600;
       var totalOwned = 0;
       Object.keys(state.owned || {}).forEach(function (id) { totalOwned += Math.max(0, Number(state.owned[id]) || 0); });
       if (totalOwned >= cap || totalOwned + count > cap) {

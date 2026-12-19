@@ -267,12 +267,13 @@
       try { pvStop(f); } catch (e) {}
       try { ssspCineStop(f); } catch (e) {}
     } else if (ch === 'bgm') {
-      var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want;
+      var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, kh = BGM.hl.want;
       try { bgmStop('warp', f); } catch (e) {}
       try { bgmStop('title', f); } catch (e) {}
       try { specialBgmStop(f); } catch (e) {}
       try { bgmStop('cw', f); } catch (e) {}
-      BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
+      try { bgmStop('hl', f); } catch (e) {}
+      BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh;
     }
     /* ③ 이벤트 · 음원 — 하나씩 15ms 페이드로 끓고 stop() */
     var evs = chList(chEvents, ch).slice();
@@ -379,6 +380,7 @@
         if (BGM.warp.want && !BGM.warp.inst) { try { mainBgmStart(); } catch (e) {} }
         if (BGM.special.want && !BGM.special.inst) { try { specialBgmStart(); } catch (e) {} }
         if (BGM.cw.want && !BGM.cw.inst) { try { bgmStart('cw'); } catch (e) {} }
+        if (BGM.hl.want && !BGM.hl.inst) { try { bgmStart('hl'); } catch (e) {} }
       }
     }
   }
@@ -406,9 +408,10 @@
         if (BGM.title.inst) BGM.title.inst.ended = true;
         if (BGM.special.inst) BGM.special.inst.ended = true;
         if (BGM.cw.inst) BGM.cw.inst.ended = true;
+        if (BGM.hl.inst) BGM.hl.inst.ended = true;
       } catch (e) {}
       score = null; amb = null; suspBus = null;
-      BGM.warp.inst = null; BGM.title.inst = null; BGM.special.inst = null; BGM.cw.inst = null;
+      BGM.warp.inst = null; BGM.title.inst = null; BGM.special.inst = null; BGM.cw.inst = null; BGM.hl.inst = null;
       ctx = null; master = null; limiter = null; musicBus = null; sfxBus = null; reverb = null; noiseBuf = null; catIn = null; catWet = null;
       analyser = null; meterData = null; unlocked = false;
       /* 새 컨텍스트에는 이전 그래프의 레지스트리가 의미 없습니다 — 비우고 시작 */
@@ -552,12 +555,13 @@
     try { pvStop(0.08); } catch (e) {}
     /* 🛑 창을 가릴 때 진행 중인 뽑기 연출음도 함께 정리 (복귀 시 겹쳐 터지지 않게) */
     try { cancelChannel('warp', 0.05); } catch (e) {}
-    var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want;
+    var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, kh = BGM.hl.want;
     try { mainBgmStop(0.1); } catch (e) {}
     try { titleBgmStop(0.1); } catch (e) {}
     try { specialBgmStop(0.1); } catch (e) {}
     try { bgmStop('cw', 0.1); } catch (e) {}
-    BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
+    try { bgmStop('hl', 0.1); } catch (e) {}
+    BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh;
     try { if (suspBus) { suspBus.disconnect(); suspBus = null; } } catch (e) {}
     if (ctx && (ctx.state === 'running' || ctx.state === 'suspended')) {
       try { ctx.suspend(); } catch (e) {}
@@ -1546,11 +1550,115 @@
     this.bar++;
   };
 
+  /* ═══════════════════════════════════════════════════════════════════════
+   *  🎲 v205 — 성운 하이로우 전용 서스펜스 BGM (카지노 · 우주 서스펜스)
+   *  · 묵직한 서브 베이스 드론 + 신스 아르페지오 + 심장박동 펄스(루브-덥)
+   *  · 연승 텐션(0~3): 0 대기 · 1 (1~3연승) · 2 (4~5연승) · 3 (6~7연승)
+   *    텐션이 오를수록 심장박동이 2배로 촘촘해지고, 아르페지오가 16분음표로
+   *    촘촘해지며 필터가 열리고, 마디 끝 라이저·저음 스탭·크래시가 더해집니다.
+   *  · 4마디 루프(Dm7 → B♭maj7 → Gm7 → A7) · 모든 소리는 bgm 버스로 나갑니다.
+   * ===================================================================== */
+  var HL_CFG = {
+    key: 'hl', gain: 0.5, duck: 0.09, wet: 0.5, beat: 0.54,
+    bars: [
+      { root: 73.42, ch: [146.83, 174.61, 220.00, 261.63] },   /* Dm7    D2 · D3 F3 A3 C4 */
+      { root: 58.27, ch: [116.54, 146.83, 174.61, 220.00] },   /* B♭maj7 B♭1 · B♭2 D3 F3 A3 */
+      { root: 98.00, ch: [196.00, 233.08, 293.66, 349.23] },   /* Gm7    G2 · G3 B♭3 D4 F4 */
+      { root: 55.00, ch: [110.00, 138.59, 164.81, 196.00] }    /* A7     A1 · A2 C#3 E3 G3 */
+    ]
+  };
+  function hlTensionOf(streak) {
+    var s = Math.max(0, Math.floor(Number(streak) || 0));
+    if (s <= 0) return 0;
+    if (s <= 3) return 1;
+    if (s <= 5) return 2;
+    return 3;
+  }
+  function HlBgmLoop(cfg) {
+    var self = this;
+    this.cfg = cfg;
+    this.ended = false;
+    this.t0 = ctx.currentTime;
+    this.bar = 0;
+    this.nextAt = 380;
+    this.level = cfg.gain;
+    this.streak = 0;
+    this.tension = 0;
+    this.gainNode = gainNode(0);
+    this.gainNode.__cat = 'bgm';
+    this.lp = bq('lowpass', 2200, 0.7);
+    this.gainNode.connect(this.lp);
+    this.lp.connect(musicBus);
+    this.timer = setInterval(function () { self.tick(); }, 200);
+    this.tick();
+  }
+  HlBgmLoop.prototype.setTension = function (streak) {
+    this.streak = Math.max(0, Math.floor(Number(streak) || 0));
+    this.tension = hlTensionOf(this.streak);
+    try { if (this.lp) this.lp.frequency.value = 2200 + this.tension * 520; } catch (e) {}
+    return this.tension;
+  };
+  HlBgmLoop.prototype.tick = function () {
+    if (!ctx || this.ended) return;
+    var nowMs = (ctx.currentTime - this.t0) * 1000;
+    var horizon = nowMs + 1800;
+    var prevCh = curCh; curCh = 'bgm';
+    while (!this.ended && this.nextAt < horizon) {
+      try { this.schedule(this.nextAt); } catch (e) {}
+      this.nextAt += this.cfg.beat * 4 * 1000;
+    }
+    curCh = prevCh;
+  };
+  HlBgmLoop.prototype.schedule = function (ms) {
+    var cfg = this.cfg, bus = this.gainNode, t = this.t0 + ms / 1000, b = cfg.beat;
+    var bar = cfg.bars[this.bar % cfg.bars.length];
+    var ch = bar.ch, T = this.tension || 0;
+    /* ① 묵직한 서브 베이스 드론 */
+    tone({ t: t, f: bar.root, dur: b * 4.2, gain: 0.12, type: 'sine', attack: 0.06, hold: b * 2.4, release: b * 1.7, wet: 0.08, bus: bus });
+    tone({ t: t, f: bar.root * 2, dur: b * 4.0, gain: 0.03 + T * 0.004, type: 'triangle', lp: 360 + T * 90, attack: 0.14, hold: b * 2.0, release: b * 1.6, wet: 0.22, bus: bus });
+    /* ② 심장박동 펄스 — 텐션이 오르면 2배로 촘촘하게 */
+    for (var q = 0; q < 4; q++) {
+      heartbeat(t + q * b, 0.15 + T * 0.03, true, { bus: bus });
+      if (T >= 2) heartbeat(t + q * b + b * 0.5, 0.07 + T * 0.02, true, { bus: bus });
+    }
+    /* ③ 신스 아르페지오 — 기본 8분 · 텐션 2 이상은 16분 */
+    var steps = T >= 2 ? 16 : 8;
+    var stepLen = b / (steps / 4);
+    var seq = T >= 2
+      ? [ch[0], ch[1], ch[2], ch[3], ch[2], ch[1], ch[2], ch[3], ch[0], ch[2], ch[3], ch[2], ch[1], ch[3], ch[2], ch[1]]
+      : [ch[0], ch[1], ch[2], ch[3], ch[2], ch[1], ch[2], ch[3]];
+    for (var k = 0; k < steps; k++) {
+      var f = seq[k] * (T >= 3 && k % 8 === 7 ? 2 : 1);
+      tone({ t: t + k * stepLen, f: f, dur: stepLen * 1.35, gain: 0.024 + T * 0.007, type: 'sawtooth',
+        lp: 760 + T * 640, lp2: 420 + T * 380, attack: 0.004, hold: 0.012, release: stepLen * 1.1, wet: 0.42, bus: bus });
+      if (k % 4 === 0) bell(t + k * stepLen, f * 2, 0.017 + T * 0.004, 0.9, { ratio: 2.0, index: 0.9, wet: 0.5, bus: bus });
+    }
+    /* ④ 초침 틱 · 셰이커 — 텐션 1 이상 */
+    if (T >= 1) {
+      for (var h = 0; h < 8; h++) {
+        noise({ t: t + h * b * 0.5, dur: 0.04, gain: 0.008 + T * 0.004, filter: 'highpass', f: 6200 + T * 500, attack: 0.001, hold: 0.003, release: 0.035, wet: 0.18, bus: bus });
+      }
+    }
+    /* ⑤ 텐션 2 이상 — 마디 끝 라이저 */
+    if (T >= 2) riser(t + b * 3, b, 0.016 + T * 0.006, 260, 2200 + T * 620, { bus: bus });
+    /* ⑥ 텐션 3 — 저음 스탭 · 크래시로 6~7연승을 몰아붙임 */
+    if (T >= 3) {
+      brass(t, [ch[0], ch[1], ch[2]], b * 1.4, 0.042, { attack: 0.012, hold: 0.09, release: b, lp: 1900, wet: 0.5, bus: bus });
+      crash(t, 0.028, b * 1.5, { bus: bus });
+    }
+    /* ⑦ 먼 우주 바람 */
+    if (this.bar % 2 === 0) {
+      noise({ t: t + 1.0, dur: 2.6, gain: 0.007, filter: 'bandpass', f: 320, f2: 1200, q: 0.8, attack: 1.0, hold: 0.4, release: 2.0, wet: 0.7, bus: bus });
+    }
+    this.bar++;
+  };
+
   var BGM = {
     warp: { cfg: WARP_CFG, inst: null, want: false, duck: false },
     title: { cfg: TITLE_CFG, inst: null, want: false, duck: false },
     special: { cfg: SPECIAL_CFG, inst: null, want: false, duck: false },
-    cw: { cfg: CW_CFG, inst: null, want: false, duck: false }
+    cw: { cfg: CW_CFG, inst: null, want: false, duck: false },
+    hl: { cfg: HL_CFG, inst: null, want: false, duck: false, streak: 0 }
   };
 
   function bgmStart(key) {
@@ -1570,10 +1678,11 @@
      *    running 이 되는 순간(onCtxState · afterGestureResume)에서만 생성합니다. */
     if (c.state !== 'running') { tryResume(); return null; }
     try {
-      b.inst = (key === 'cw') ? new CwBgmLoop(b.cfg) : new BgmLoop(b.cfg);
+      b.inst = (key === 'cw') ? new CwBgmLoop(b.cfg) : (key === 'hl' ? new HlBgmLoop(b.cfg) : new BgmLoop(b.cfg));
+      if (key === 'hl' && b.inst && b.inst.setTension) b.inst.setTension(b.streak || 0);
       var g = b.inst.gainNode.gain;
       g.setValueAtTime(0.0001, ctx.currentTime);
-      g.linearRampToValueAtTime(b.duck ? b.cfg.duck : b.cfg.gain, ctx.currentTime + (key === 'title' ? 2.2 : (key === 'cw' ? 1.6 : 3.6)));
+      g.linearRampToValueAtTime(b.duck ? b.cfg.duck : b.cfg.gain, ctx.currentTime + (key === 'title' ? 2.2 : (key === 'cw' ? 1.6 : (key === 'hl' ? 1.4 : 3.6))));
       b.inst.level = b.duck ? b.cfg.duck : b.cfg.gain;
     } catch (e) { b.inst = null; }
     return b.inst;
@@ -2435,14 +2544,15 @@
     if (muted) pvStop(0.18);
     if (muted) ambienceStop(0.12);
     if (muted) {
-      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want, keepCw = BGM.cw.want;
-      mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25);
-      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.special.want = keepSpec; BGM.cw.want = keepCw;   // 음소거는 재생 의사(want)를 지우지 않음
+      var keepWarp = BGM.warp.want, keepTitle = BGM.title.want, keepSpec = BGM.special.want, keepCw = BGM.cw.want, keepHl = BGM.hl.want;
+      mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
+      BGM.warp.want = keepWarp; BGM.title.want = keepTitle; BGM.special.want = keepSpec; BGM.cw.want = keepCw; BGM.hl.want = keepHl;   // 음소거는 재생 의사(want)를 지우지 않음
     } else {
       if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
       if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
       if (BGM.special.want) { specialBgmStart(); }
       if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
+      if (BGM.hl.want) { bgmStart('hl'); bgmRamp('hl', BGM.hl.duck ? BGM.hl.cfg.duck : BGM.hl.cfg.gain, 1.2); }
     }
     updateToggle();
     if (!silent) ui(muted ? 'off' : 'on');
@@ -2807,14 +2917,30 @@
       bell(t + 0.09, 783.99, 0.05, 1.0, { ratio: 2.01, index: 1.1 });
       noise({ t: t, dur: 0.22, gain: 0.02, filter: 'bandpass', f: 1600, f2: 3600, q: 1.0, attack: 0.03, hold: 0.02, release: 0.16, wet: 0.3 });
     }); },
-    suspense: function () { play(function (t) {
-      /* 0.65초 서스펜스 — 두근… 두근… 두근… (lub-dub) + 긴장 라이저 */
-      heartbeat(t + 0.02, 0.22, true);
-      heartbeat(t + 0.23, 0.27, true);
-      heartbeat(t + 0.44, 0.22, true);
-      riser(t, 0.6, 0.032, 180, 1250);
-      noise({ t: t, dur: 0.58, gain: 0.018, filter: 'bandpass', f: 560, f2: 2500, q: 1.0, attack: 0.3, hold: 0.04, release: 0.24, wet: 0.3 });
-    }); },
+    suspense: function (streak) {
+      /* v205 — 연승 텐션에 비례해 심장박동·드럼롤 틱·라이저가 강해지는 0.65초 서스펜스 */
+      var T = hlTensionOf(streak == null ? 1 : streak);
+      play(function (t) {
+        if (T >= 3) {
+          heartbeat(t + 0.01, 0.25, true); heartbeat(t + 0.15, 0.22, true);
+          heartbeat(t + 0.29, 0.27, true); heartbeat(t + 0.43, 0.24, true);
+        } else {
+          heartbeat(t + 0.02, 0.2 + T * 0.03, true);
+          heartbeat(t + 0.23, 0.24 + T * 0.03, true);
+          heartbeat(t + 0.44, 0.2 + T * 0.03, true);
+        }
+        /* 드럼롤 — 점점 촘촘해지는 틱 (텐션 1~3에서 개수·볼륨 상승) */
+        var n = 9 + T * 4;
+        for (var i = 0; i < n; i++) {
+          var tt = t + 0.02 + i * (0.58 / n);
+          var amp = 0.016 + T * 0.006 + (i / n) * (0.016 + T * 0.006);
+          noise({ t: tt, dur: 0.05, gain: amp, filter: 'bandpass', f: 1300 + i * 150, q: 1.3, attack: 0.001, hold: 0.004, release: 0.045, wet: 0.18 });
+          if (i % 2 === 0) pluck(tt, 150 + i * 9 + T * 24, 0.018 + T * 0.004, 0.09, { lp: 2400, wet: 0.2 });
+        }
+        riser(t, 0.6, 0.03 + T * 0.011, 180 + T * 40, 1250 + T * 420);
+        noise({ t: t, dur: 0.58, gain: 0.018 + T * 0.004, filter: 'bandpass', f: 560, f2: 2500 + T * 300, q: 1.0, attack: 0.3, hold: 0.04, release: 0.24, wet: 0.3 });
+      });
+    },
     win: function (streak) {
       streak = Math.max(1, Math.min(7, Math.floor(Number(streak) || 1)));
       play(function (t) {
@@ -2928,6 +3054,22 @@
     },
     /* 💰 v190 — 성운 화폐전쟁 액션 효과음 */
     cw: Cw,
+    /* 🎲 v205 — 성운 하이로우 전용 서스펜스 BGM (연승 텐션 0~3 레이어) */
+    hlBgm: {
+      start: function () { return bgmStart('hl'); },
+      duck: function (on) { bgmDuck('hl', !!on); },
+      stop: function (fade) { bgmStop('hl', fade); },
+      tension: function (streak) {
+        var b = BGM.hl;
+        b.streak = Math.max(0, Math.floor(Number(streak) || 0));
+        if (b.inst && b.inst.setTension) { try { b.inst.setTension(b.streak); } catch (e) {} }
+        return hlTensionOf(b.streak);
+      },
+      isOn: function () { return !!BGM.hl.inst; },
+      level: function () { return BGM.hl.inst ? BGM.hl.inst.level : 0; },
+      tensionLevel: function () { return BGM.hl.inst ? (BGM.hl.inst.tension || 0) : hlTensionOf(BGM.hl.streak || 0); },
+      streak: function () { return BGM.hl.streak || 0; }
+    },
     hl: Hl,
     /* ✨ 타이틀(메인) 화면 BGM — 크고 풍성하게 */
     titleBgm: {
@@ -2979,16 +3121,17 @@
         /* 배경음악을 끄면 재생도 멈추고(의사는 기억), 다시 켜면 이어서 재생 */
         if (cat === 'bgm') {
           if (mixGainOf('bgm') <= 0) {
-            var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, ka = !!amb;
-            mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25);
+            var kw = BGM.warp.want, kt = BGM.title.want, ks = BGM.special.want, kc = BGM.cw.want, kh2 = BGM.hl.want, ka = !!amb;
+            mainBgmStop(0.25); titleBgmStop(0.25); specialBgmStop(0.25); bgmStop('cw', 0.25); bgmStop('hl', 0.25);
             ambienceStop(0.2);
-            BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc;
+            BGM.warp.want = kw; BGM.title.want = kt; BGM.special.want = ks; BGM.cw.want = kc; BGM.hl.want = kh2;
             if (ka) ambienceStart({ fade: 0.4 });
           } else {
             if (BGM.title.want) { titleBgmStart(); bgmRamp('title', BGM.title.duck ? BGM.title.cfg.duck : BGM.title.cfg.gain, 1.0); }
             if (BGM.warp.want) { mainBgmStart(); bgmRamp('warp', BGM.warp.duck ? BGM.warp.cfg.duck : BGM.warp.cfg.gain, 1.2); }
             if (BGM.special.want) { specialBgmStart(); }
             if (BGM.cw.want) { bgmStart('cw'); bgmRamp('cw', BGM.cw.duck ? BGM.cw.cfg.duck : BGM.cw.cfg.gain, 1.2); }
+            if (BGM.hl.want) { bgmStart('hl'); bgmRamp('hl', BGM.hl.duck ? BGM.hl.cfg.duck : BGM.hl.cfg.gain, 1.2); }
           }
         } else if (cat === 'gacha' && mixGainOf('gacha') <= 0) {
           if (score) { score.stop(0.25); score = null; }
@@ -3049,6 +3192,9 @@
         mainBgmLevel: BGM.warp.inst ? BGM.warp.inst.level : 0,
         cwBgmOn: !!BGM.cw.inst,
         cwBgmLevel: BGM.cw.inst ? BGM.cw.inst.level : 0,
+        hlBgmOn: !!BGM.hl.inst,
+        hlBgmLevel: BGM.hl.inst ? BGM.hl.inst.level : 0,
+        hlBgmTension: BGM.hl.inst ? (BGM.hl.inst.tension || 0) : 0,
         titleBgmOn: !!BGM.title.inst,
         titleBgmLevel: BGM.title.inst ? BGM.title.inst.level : 0,
         scoreEvents: score ? score.events.length : 0,

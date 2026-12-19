@@ -3774,7 +3774,7 @@
       toast(RERUN_LOCK_MSG, 'warn');
       return;
     }
-    // 📦 보유 카드 200장 상한 — 200장 이상이면 1회/10회 모두, 넘길 경우도 차단 (👑 관리자는 면제)
+    // 📦 보유 카드 600장 상한 (v205) — 600장 이상이면 1회/10회 모두, 넘길 경우도 차단 (👑 관리자는 면제)
     var ownerBypass = isOwner();
     var totalOwned = ownedTotal();
     if (!ownerBypass && (totalOwned >= CARD_CAP || totalOwned + n > CARD_CAP)) {
@@ -4063,6 +4063,7 @@
     if (window.GachaPvp && GachaPvp.stopSpectate) { try { GachaPvp.stopSpectate(); } catch (e) {} }
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.isActive && NebulaCurrencyWar.isActive()) NebulaCurrencyWar.teardown();
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.stopSpectate) { try { NebulaCurrencyWar.stopSpectate(); } catch (e) {} }
+    if (window.NebulaHighLow && NebulaHighLow.stopSpectate) { try { NebulaHighLow.stopSpectate(); } catch (e) {} }
     if (window.NebulaHighLow && NebulaHighLow.isActive && NebulaHighLow.isActive()) NebulaHighLow.teardown();
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
@@ -5060,15 +5061,15 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-     📦 보유 카드 200장 상한 · ⚡ 카드 강화(+10) · ♻️ 카드 분해(<i class="jade" aria-hidden="true"></i>)
+     📦 보유 카드 600장 상한 · ⚡ 카드 강화(+10) · ♻️ 카드 분해(<i class="jade" aria-hidden="true"></i>)
      · 보유 카드 = state.owned 의 모든 수량 합 (중복 포함)
      · 강화 = 같은 카드 중복 1장을 소모해 +1 (원본 1장은 항상 남음, 최대 +10)
      · 분해 = 카드 1장 → 등급별 <i class="jade" aria-hidden="true"></i> (1장뿐인 카드도 경고 후 분해 가능)
      ====================================================================== */
-  var CARD_CAP = CFG.cardCap || 200;
+  var CARD_CAP = CFG.cardCap || 600;
   var ENH_MAX = CFG.enhanceMax || 10;
   var DISMANTLE_GEMS = CFG.dismantleGems || { 'E': 2, 'D': 4, 'C': 7, 'B': 10, 'A': 15, 'S': 25, 'SS': 45, 'SSS': 80, 'SSS+': 150 };
-  var CARD_CAP_MSG = ico('box') + ' 보유 카드가 200장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.';
+  var CARD_CAP_MSG = ico('box') + ' 보유 카드가 ' + (CFG.cardCap || 600) + '장을 넘어 더 이상 뽑을 수 없어요! 도감에서 카드를 강화하거나 분해해 주세요.';
 
   function ownedTotal() { return E.ownedTotal(state); }
   function ownedCount(id) { return Math.max(0, Math.floor(Number((state.owned || {})[id]) || 0)); }
@@ -5200,7 +5201,7 @@
       after: Battle.stats(card.grade, Math.max(1, own - 1), 1, lv + 1, card)
     };
   }
-  /** 📦 보유 카드 N / 200 미터 (상단 상태 영역 · 모달 공용) */
+  /** 📦 보유 카드 N / 600 미터 (상단 상태 영역 · 모달 공용) */
   function capBarHtml(tot) {
     var n = (tot == null) ? ownedTotal() : tot;
     var own = isOwner();
@@ -5244,13 +5245,13 @@
   /* ── 📦 뽑기 차단 안내 ───────────────────────────────────────────────── */
   function showCardCapModal() {
     var tot = ownedTotal();
-    openModal('capblock', ico('box') + ' 보유 카드 200장 한도', function (body) {
+    openModal('capblock', ico('box') + ' 보유 카드 ' + CARD_CAP + '장 한도', function (body) {
       body.innerHTML =
         '<div class="cap-block">' +
           '<div class="cb-ico" aria-hidden="true">' + ico('box') + '</div>' +
           '<p class="cb-msg">' + CARD_CAP_MSG + '</p>' +
           capBarHtml(tot) +
-          '<p class="cb-tip">' + ico('bulb') + ' <b>' + ico('bolt') + ' 같은 카드끼리 강화</b>하면 중복 1장이 소모되고, <b>' + ico('recycle') + ' 분해</b>하면 <i class="jade" aria-hidden="true"></i> 은하옥을 받아 자리가 비워져요. (200장 미만이 되면 다시 뽑을 수 있어요!)</p>' +
+          '<p class="cb-tip">' + ico('bulb') + ' <b>' + ico('bolt') + ' 같은 카드끼리 강화</b>하면 중복 1장이 소모되고, <b>' + ico('recycle') + ' 분해</b>하면 <i class="jade" aria-hidden="true"></i> 은하옥을 받아 자리가 비워져요. (' + CARD_CAP + '장 미만이 되면 다시 뽑을 수 있어요!)</p>' +
           '<div class="cb-actions">' +
             '<button class="solid-btn" id="cbEnh" type="button">' + ico('bolt') + ' 카드 강화 · ' + ico('recycle') + ' 분해</button>' +
             '<button class="ghost-btn" id="cbCol" type="button">' + ico('book') + ' 도감 열기</button>' +
@@ -8949,7 +8950,7 @@
     }
     return '';
   }
-  /** 🎲 모아 둔 상자 일괄 공개 — 보유 카드 한도(200장)를 넘는 상자는 은하옥으로 대체 */
+  /** 🎲 모아 둔 상자 일괄 공개 — 보유 카드 한도(600장)를 넘는 상자는 은하옥으로 대체 */
   function bpOpenBoxes(queue) {
     if (!queue || !queue.length) return;
     var got = [], gemFallback = 0;
@@ -11295,7 +11296,7 @@
       else Battle.open(panel);
     }
     updateStaminaUI();
-    if (earnMode !== 'currency') syncMainBgm();   /* 화폐전쟁 탭을 떠나면 홈 BGM 복귀 */
+    if (earnMode !== 'currency' && earnMode !== 'highlow') syncMainBgm();   /* 화폐전쟁·하이로우 탭에서는 전용 BGM, 떠나면 홈 BGM 복귀 */
   }
 
   /** 🗺️ 모험 — 홈 로비 · 돈 벌기 모달에서 바로 열기 */
@@ -13468,6 +13469,18 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🎲 성운 하이로우 친구 방 · 🎵 서스펜스 BGM·연출 · 📦 보유 카드 600장",
+      items: [
+        { title: "🎲 성운 하이로우 친구 방 — 같은 카드 순서로 실시간 대결", text: "성운 하이로우 상단 [👥 친구랑 같이하기]에서 6자리 코드 방을 만들 수 있습니다(최대 6명). 방장이 [게임 시작]을 누르면 방에 공용 카드 시드가 깔려 모든 참가자가 같은 기준 카드와 다음 카드 순서로 플레이합니다. 각자 베팅 금액(10 · 20 · 50 · 100 은하옥)을 고르고 도전하고, 하루 10판 제한 · ⚡ 번개 에너지 10 · 판당 최대 1,600 은하옥 상한은 친구 방에서도 그대로 지켜집니다." },
+        { title: "👥 열린 친구 방 목록 · 코드 입장 · 실시간 현황판", text: "거리 제한 없이 어디서든 열린 공개 친구 방 목록이 바로 표시되고, 목록 클릭이나 6자리 방 코드 입력으로 입장할 수 있습니다. 게임 중에는 실시간 현황판에서 친구들의 상태가 진행 중 N연승 · 💰 정산 완료 +X 은하옥 · 💀 탈락 · 🏆 7연승 잭팟으로 갱신됩니다. 모두 정산하거나 탈락하면 최종 방 순위표가 뜨고, 방장은 [🔄 한 판 더]로 새 공용 카드 시드의 다음 라운드를 열 수 있습니다." },
+        { title: "👁️ 친구 방 실시간 관전", text: "접속자 목록 · 친구 목록에서 친구가 하이로우 친구 방에 있으면 [👁️ 관전] 버튼이 나타나고, 친구 방 목록에서도 플레이 중인 방을 관전할 수 있습니다. 관전 화면은 순위 · 닉네임 · 진행 중 연승 · 정산 결과 · 획득 은하옥을 1.5초마다 새로고침하며 보여 주며, 관전은 점수와 기록에 영향을 주지 않아요." },
+        { title: "🎲 성운 하이로우 전용 서스펜스 BGM", text: "하이로우 화면에 들어가면 묵직한 서브 베이스와 신스 아르페지오, 심장박동 펄스가 어우러진 전용 서스펜스 BGM이 흐릅니다. 연승이 올라갈수록 1~3연승 → 4~5연승 → 6~7연승에 맞춰 심장박동·아르페지오·라이저 레이어가 차츰 촘촘하고 강렬해지고, 화면을 나가면 홈 BGM으로 자연스럽게 돌아옵니다." },
+        { title: "💓 드럼롤 서스펜스 → 3D 플립 → 성공 · 실패 연출 강화", text: "HIGH/LOW를 누르면 바로 결과가 뜨지 않고 드럼롤 틱 소리와 카드 흔들림, 연승에 비례해 강해지는 화면 외곽 오로라 맥동이 이어진 뒤 3D 카드 플립으로 공개됩니다. 성공하면 연승에 따라 음정이 올라가는 차임과 금빛·별빛 파편 스파크, 배율 뱃지 팡 모션이 터지고, 실패하면 화면 셰이크와 붉은 균열 비네트가 번집니다. 정산 시에는 은하옥 획득 카운트업과 반짝임이 표시됩니다." },
+        { title: "📦 보유 카드 한도 200장 → 600장 확장", text: "보유 카드 최대 한도(중복 포함)가 200장에서 600장으로 늘어났습니다. 도감 · 홈 보유 카드 표시, 뽑기 상한 안내, 상자 일괄 공개 한도까지 모두 600장 기준으로 바뀌었고, 600장이 가득 차면 기존처럼 강화 · 분해 안내가 뜹니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🎨 꾸미기 상점 테마 10종 · 🥊 복수전·관전 · 👥 접속자 친구 추가 · 🔓 거리 제한 해제",
       items: [
         { title: "🎨 꾸미기 상점 — 세련된 배경 테마 10종", text: "상점의 [🎨 꾸미기] 탭에서 성운 크레딧으로 배경 테마 10종(네뷸라 나이트 · 오로라 프리즘 · 로즈 골드 벨벳 · 사이버 네온 시티 · 딥 오션 어비스 · 선셋 앰버 · 크리스탈 프로스트 · 체리 블라썸 미드나잇 · 에메랄드 포레스트 · 이클립스 골드)을 구매해 [적용하기]로 장착할 수 있습니다. 배경 · 별빛 · 패널 · 강조색이 홈 · 도약 · 모달 전체에 바뀌고, 적용한 테마는 다시 접속해도 그대로 유지됩니다." },
@@ -17458,6 +17471,7 @@
   function presenceAct() {
     try { if (window.GachaPvp && window.GachaPvp.activity) { var a = window.GachaPvp.activity(); if (a) return a; } } catch (e) {}
     try { if (window.NebulaCurrencyWar && window.NebulaCurrencyWar.activity) { var b = window.NebulaCurrencyWar.activity(); if (b) return b; } } catch (e) {}
+    try { if (window.NebulaHighLow && window.NebulaHighLow.activity) { var c = window.NebulaHighLow.activity(); if (c) return c; } } catch (e) {}
     return null;
   }
   function presenceBeat() {
@@ -17559,6 +17573,7 @@
     if (!a || !a.kind) return '';
     if (a.kind === 'pvp' && a.duelId) return '<button class="ghost-btn sm on-watch" type="button" data-onwatch="pvp" data-watch-id="' + esc(a.duelId) + '" data-onnick="' + esc(nick) + '" title="' + esc(nick) + ' 님의 1:1 대결을 실시간으로 구경해요">👁️ 관전</button>';
     if (a.kind === 'cw' && a.code) return '<button class="ghost-btn sm on-watch" type="button" data-onwatch="cw" data-watch-id="' + esc(a.code) + '" data-onnick="' + esc(nick) + '" title="' + esc(nick) + ' 님의 화폐전쟁 친구 방을 구경해요">👁️ 관전</button>';
+    if (a.kind === 'hl' && a.code) return '<button class="ghost-btn sm on-watch" type="button" data-onwatch="hl" data-watch-id="' + esc(a.code) + '" data-onnick="' + esc(nick) + '" title="' + esc(nick) + ' 님의 하이로우 친구 방을 구경해요">👁️ 관전</button>';
     return '';
   }
   function bindOnlineActs(body) {
@@ -17575,6 +17590,9 @@
         } else if (kind === 'cw') {
           if (!window.NebulaCurrencyWar || !NebulaCurrencyWar.spectate) { toast('관전 모듈을 불러오지 못했어요.', 'warn'); return; }
           NebulaCurrencyWar.spectate(id, { nick: nick });
+        } else if (kind === 'hl') {
+          if (!window.NebulaHighLow || !NebulaHighLow.spectate) { toast('관전 모듈을 불러오지 못했어요.', 'warn'); return; }
+          NebulaHighLow.spectate(id, { nick: nick });
         }
       });
     });
@@ -17619,7 +17637,7 @@
           var nickTxt = profileNick(id, u.nick);
           var gcls = nickGradCls(id);
           var nickHtml = gcls ? '<span class="' + gcls + '">' + esc(nickTxt) + '</span>' : esc(nickTxt);
-          var actTxt = (u.act && u.act.kind === 'pvp') ? ' · ⚔️ 1:1 대결 중' : ((u.act && u.act.kind === 'cw') ? ' · 🪙 화폐전쟁 친구 방' : '');
+          var actTxt = (u.act && u.act.kind === 'pvp') ? ' · ⚔️ 1:1 대결 중' : ((u.act && u.act.kind === 'cw') ? ' · 🪙 화폐전쟁 친구 방' : ((u.act && u.act.kind === 'hl') ? ' · 🎲 하이로우 친구 방' : ''));
           var acts = '';
           if (!u.me) {
             acts = onlineWatchBtnHtml(u, nickTxt) + onlineFriendBtnHtml(id, nickTxt) +
@@ -17632,7 +17650,7 @@
             (acts ? '<span class="on-acts">' + acts + '</span>' : '') +
           '</div>';
         }).join('') + '</div>' : '<p class="empty-note">지금은 나만 접속 중이에요.</p>') +
-        '<p class="on-tip">' + ico('bulb') + ' 접속 중인 유저 옆 <b>+ 친구 추가</b>로 바로 친구가 될 수 있고, <b>👁️ 관전</b>을 누르면 1:1 대결 · 화폐전쟁 친구 방을 실시간으로 구경할 수 있어요. <b>⚔️ 대결 신청</b>은 친구가 아니어도 바로 보낼 수 있어요.</p>' +
+        '<p class="on-tip">' + ico('bulb') + ' 접속 중인 유저 옆 <b>+ 친구 추가</b>로 바로 친구가 될 수 있고, <b>👁️ 관전</b>을 누르면 1:1 대결 · 화폐전쟁 · 하이로우 친구 방을 실시간으로 구경할 수 있어요. <b>⚔️ 대결 신청</b>은 친구가 아니어도 바로 보낼 수 있어요.</p>' +
         '<div class="p-actions"><button class="ghost-btn" type="button" data-close="1">닫기</button></div>' +
       '</div>';
     var rf = $('#onRefresh', body);
@@ -18572,6 +18590,8 @@
       if (window.Sound && window.Sound.mainBgm) window.Sound.mainBgm.stop(1.0);
       if (window.Sound && window.Sound.titleBgm) window.Sound.titleBgm.stop(1.0);
       if (window.Sound && window.Sound.specialBgm) window.Sound.specialBgm.stop(1.0);
+      if (window.Sound && window.Sound.cwBgm) window.Sound.cwBgm.stop(1.0);
+      if (window.Sound && window.Sound.hlBgm) window.Sound.hlBgm.stop(1.0);
     } catch (e) {}
   }
   /** 🎧 v188 — 홈(타이틀) BGM 을 즉시 정지 (뽑기 화면·소환 연출로 들어갈 때 홈 BGM 이 겹쳐 들리지 않게) */
@@ -18597,6 +18617,18 @@
           if (window.Sound.mainBgm) window.Sound.mainBgm.stop(0.2);
           if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.2);
           if (window.Sound.cwBgm) window.Sound.cwBgm.start();
+          return;
+        }
+      } catch (e) {}
+      /* 🎲 v205 — 성운 하이로우가 열려 있으면 홈 BGM 대신 하이로우 전용 서스펜스 BGM 하나만 */
+      try {
+        if (window.NebulaHighLow && NebulaHighLow.isActive && NebulaHighLow.isActive()) {
+          stopHomeBgmNow(0.12);
+          if (window.Sound.titleBgm) window.Sound.titleBgm.stop(0.4);
+          if (window.Sound.mainBgm) window.Sound.mainBgm.stop(0.2);
+          if (window.Sound.specialBgm) window.Sound.specialBgm.stop(0.2);
+          if (window.Sound.cwBgm) window.Sound.cwBgm.stop(0.2);
+          if (window.Sound.hlBgm) window.Sound.hlBgm.start();
           return;
         }
       } catch (e) {}

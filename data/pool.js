@@ -105,7 +105,7 @@
     startCredits: 800,     // 🪙 v188 신규 가입 초기 성운 크레딧 (육성·편의·꾸미기 전용 재화)
     stdCostTenBeginner: 7, // 🌌 상시 배너 초보 할인(첫 상시 SSS+ 획득 전) 10연차 티켓
     stdPityBeginner: 50,   // 🌌 상시 배너 초보 천장(첫 상시 SSS+ 획득 전) 50뽑
-    cardCap: 200,          // 📦 보유 카드 총 장수 상한 (중복 포함) — 넘으면 뽑기 불가
+    cardCap: 600,          // 📦 보유 카드 총 장수 상한 (중복 포함) — 넘으면 뽑기 불가 (v205: 200 → 600)
     enhanceMax: 10,        // ⚡ 카드 강화 최대 레벨 (+10)
     // ♻️ 등급별 카드 1장 분해 보상 (<i class="jade" aria-hidden="true"></i>)
     dismantleGems: { 'E': 2, 'D': 4, 'C': 7, 'B': 10, 'A': 15, 'S': 25, 'SS': 45, 'SSS': 80, 'SSS+': 150,
