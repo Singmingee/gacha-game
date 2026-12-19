@@ -12,31 +12,32 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Cinzel:wght@700;800;900&family=Cinzel+Decorative:wght@700;900&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=208" />
-<link rel="stylesheet" href="css/icons.css?v=208" />
-<link rel="stylesheet" href="css/adventure.css?v=208" />
-<link rel="stylesheet" href="css/admin.css?v=208" />
-<link rel="stylesheet" href="css/battle2.css?v=208" />
-<link rel="stylesheet" href="css/battlefield.css?v=208" />
-<link rel="stylesheet" href="css/standalone.css?v=208" />
-<link rel="stylesheet" href="css/home.css?v=208" />
-  <link rel="stylesheet" href="css/special.css?v=208" />
-<link rel="stylesheet" href="css/mobile.css?v=208" />
-<link rel="stylesheet" href="css/newcontent.css?v=208" />
-<link rel="stylesheet" href="css/polish.css?v=208" />
-<link rel="stylesheet" href="css/pv.css?v=208" />
-<link rel="stylesheet" href="css/grow.css?v=208" />
-<link rel="stylesheet" href="css/xmas.css?v=208" />
-<link rel="stylesheet" href="css/currencywar.css?v=208" />
-<link rel="stylesheet" href="css/highlow.css?v=208" />
-<link rel="stylesheet" href="css/perf.css?v=208" />
-<link rel="stylesheet" href="css/themes.css?v=208" />
-<link rel="stylesheet" href="css/deco.css?v=208" />
-<link rel="stylesheet" href="css/gift.css?v=208" />
-<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=208" />
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=208" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=208" />
-<link rel="manifest" href="manifest.webmanifest?v=208" />
+<link rel="stylesheet" href="css/style.css?v=209" />
+<link rel="stylesheet" href="css/icons.css?v=209" />
+<link rel="stylesheet" href="css/adventure.css?v=209" />
+<link rel="stylesheet" href="css/admin.css?v=209" />
+<link rel="stylesheet" href="css/battle2.css?v=209" />
+<link rel="stylesheet" href="css/battlefield.css?v=209" />
+<link rel="stylesheet" href="css/standalone.css?v=209" />
+<link rel="stylesheet" href="css/home.css?v=209" />
+  <link rel="stylesheet" href="css/special.css?v=209" />
+<link rel="stylesheet" href="css/mobile.css?v=209" />
+<link rel="stylesheet" href="css/newcontent.css?v=209" />
+<link rel="stylesheet" href="css/polish.css?v=209" />
+<link rel="stylesheet" href="css/pv.css?v=209" />
+<link rel="stylesheet" href="css/grow.css?v=209" />
+<link rel="stylesheet" href="css/xmas.css?v=209" />
+<link rel="stylesheet" href="css/currencywar.css?v=209" />
+<link rel="stylesheet" href="css/highlow.css?v=209" />
+<link rel="stylesheet" href="css/perf.css?v=209" />
+<link rel="stylesheet" href="css/themes.css?v=209" />
+<link rel="stylesheet" href="css/deco.css?v=209" />
+<link rel="stylesheet" href="css/gift.css?v=209" />
+<link rel="stylesheet" href="css/v209.css?v=209" />
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=209" />
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=209" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=209" />
+<link rel="manifest" href="manifest.webmanifest?v=209" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -201,9 +202,9 @@
 <!-- 🚀 새 버전 업데이트 알림 -->
 <div class="update-pop" id="updatePop" hidden role="alertdialog" aria-live="assertive" aria-label="새 업데이트 안내">
   <span class="up-ico" aria-hidden="true">🚀</span>
-  <p class="up-tx">새 업데이트가 반영됐습니다! 원활한 플레이를 위해 새로고침해 주세요.</p>
+  <p class="up-tx">새 업데이트가 반영됐습니다! 원활한 플레이를 위해 업데이트해 주세요.</p>
   <div class="up-acts">
-    <button class="solid-btn sm" id="upNow" type="button">지금 새로고침</button>
+    <button class="solid-btn sm" id="upNow" type="button">업데이트 하기</button>
     <button class="ghost-btn sm" id="upLater" type="button">나중에</button>
   </div>
 </div>
@@ -338,6 +339,20 @@
       </button>
       <span class="hc-chips">
         <button class="hc-chip hc-chip-hl" data-earn-go="highlow" type="button">🎲 성운 하이로우 <em class="hc-new">NEW</em> — 은하옥 더블 오어 낫싱</button>
+      </span>
+    </div>
+    <div class="home-card v209n is-main" id="homeV209Card">
+      <span class="hc-glow" aria-hidden="true"></span>
+      <span class="hc-sweep" aria-hidden="true"></span>
+      <span class="hc-main v209-head" aria-hidden="true">
+        <span class="hc-ic" aria-hidden="true"><svg class="ni ni-gem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 5-7 13L5 8z" fill="currentColor" opacity=".18"/><path d="M12 3l7 5-7 13L5 8z"/><path d="M5 8h14M9.2 8l2.8-5 2.8 5M9.2 8l2.8 13 2.8-13"/></svg></span>
+        <span class="hc-tx"><b>성운 탐험대<em class="hc-new" id="homeV209New">NEW</em></b><small>유물 던전 · 원정 파견 · 성운 탐사 · 성운의 시련</small></span>
+      </span>
+      <span class="hc-chips v209-chips">
+        <button class="hc-chip hc-chip-v209" data-v209-go="relic" type="button"><i class="v209-dot d-relic" aria-hidden="true"></i> 유물 던전 <small>파밍 · 강화</small></button>
+        <button class="hc-chip hc-chip-v209" data-v209-go="expedition" type="button"><i class="v209-dot d-exp" aria-hidden="true"></i> 원정 파견 <small class="exp-chip-state"></small><em class="hc-dot" id="expDot" hidden></em></button>
+        <button class="hc-chip hc-chip-v209" data-v209-go="rogue" type="button"><i class="v209-dot d-rogue" aria-hidden="true"></i> 성운 탐사 <small>로그라이크</small><em class="hc-dot" id="rogDot" hidden></em></button>
+        <button class="hc-chip hc-chip-v209" data-v209-go="trial" type="button"><i class="v209-dot d-trial" aria-hidden="true"></i> 성운의 시련 <em class="hc-new" id="trialDot">NEW</em></button>
       </span>
     </div>
     <div class="home-card party">
@@ -888,30 +903,36 @@
   </div>
 </div>
 
-<script src="js/perf.js?v=208"></script>
-<script src="js/icons.js?v=208"></script>
-<script src="data/pool.js?v=208"></script>
-<script src="data/breakthrough.js?v=208"></script>
-<script src="data/skills.js?v=208"></script>
-<script src="js/gacha.js?v=208"></script>
-  <script src="js/special.js?v=208"></script>
-<script src="js/fb.js?v=208"></script>
-<script src="js/app.js?v=208"></script>
-<script src="js/party.js?v=208"></script>
-<script src="js/roulette.js?v=208"></script>
-<script src="js/battlefx.js?v=208"></script>
-<script src="js/btteam.js?v=208"></script>
-<script src="js/pvp.js?v=208"></script>
-<script src="js/adventure.js?v=208"></script>
-<script src="js/newcontent.js?v=208"></script>
-<script src="js/gift.js?v=208"></script>
-<script src="js/currencywar.js?v=208"></script>
-<script src="js/highlow.js?v=208"></script>
-<script src="js/christmas.js?v=208"></script>
-<script src="js/bounty.js?v=208"></script>
-<script src="js/chat.js?v=208"></script>
-<script src="js/deco.js?v=208"></script>
-<script src="js/pv.js?v=208"></script>
-<script src="js/sound.js?v=208"></script>
+<script src="js/perf.js?v=209"></script>
+<script src="js/icons.js?v=209"></script>
+<script src="data/pool.js?v=209"></script>
+<script src="data/breakthrough.js?v=209"></script>
+<script src="data/skills.js?v=209"></script>
+<script src="js/gacha.js?v=209"></script>
+  <script src="js/special.js?v=209"></script>
+<script src="js/fb.js?v=209"></script>
+<script src="js/app.js?v=209"></script>
+<script src="js/party.js?v=209"></script>
+<script src="js/roulette.js?v=209"></script>
+<script src="js/battlefx.js?v=209"></script>
+<script src="js/btteam.js?v=209"></script>
+<script src="js/pvp.js?v=209"></script>
+<script src="js/adventure.js?v=209"></script>
+<script src="js/newcontent.js?v=209"></script>
+<script src="js/relics.js?v=209"></script>
+<script src="js/expedition.js?v=209"></script>
+<script src="js/nebularogue.js?v=209"></script>
+<script src="js/trial.js?v=209"></script>
+<script src="js/imprint.js?v=209"></script>
+<script src="js/admin.js?v=209"></script>
+<script src="js/gift.js?v=209"></script>
+<script src="js/currencywar.js?v=209"></script>
+<script src="js/highlow.js?v=209"></script>
+<script src="js/christmas.js?v=209"></script>
+<script src="js/bounty.js?v=209"></script>
+<script src="js/chat.js?v=209"></script>
+<script src="js/deco.js?v=209"></script>
+<script src="js/pv.js?v=209"></script>
+<script src="js/sound.js?v=209"></script>
 </body>
 </html>

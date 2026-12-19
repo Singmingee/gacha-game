@@ -216,25 +216,56 @@
     });
     return true;
   }
-  /** 성흔 유대 — 같은 성흔 2 / 3 / 4명 (파티 4인 기준) */
+  /** ══════════════════════════════════════════════════════════════════════
+   *  🌌 성흔 시너지 (v209 강화) — 같은 성흔 2/3/4인 + 궁합 성흔(짝) 시너지
+   * ----------------------------------------------------------------------
+   *  · 같은 성흔 2 / 3 / 4명 : 공격·체력·방어 + 치명·속도·치유·격파·에너지까지 확장
+   *  · 궁합 성흔(짝) : 서로 맞는 성흔끼리 모이면 추가 패시브 (공%, 치확/치피, 속도,
+   *    실드/치유, 격파 효율, 에너지 회복 등)
+   *  · mods 는 파티 전체에 적용되는 합산 보정치입니다 (atk/hp/def/cr/cd/spd/heal/brk/
+   *    spStart/spPerTurn/regen/dr/shieldPct).
+   * ==================================================================== */
   var DESTINY_TIERS = [2, 3, 4];
   var DESTINY_BONUS = {
-    ruin:      [{ atk: 8,  hp: 0,  def: 0 },  { atk: 14, hp: 0,  def: 0 },  { atk: 22, hp: 0,  def: 0 }],
-    hunt:      [{ atk: 5,  hp: 0,  def: 4 },  { atk: 9,  hp: 0,  def: 7 },  { atk: 14, hp: 0,  def: 10 }],
-    knowledge: [{ atk: 6,  hp: 0,  def: 0 },  { atk: 10, hp: 4,  def: 0 },  { atk: 16, hp: 7,  def: 0 }],
-    harmony:   [{ atk: 0,  hp: 10, def: 0 },  { atk: 4,  hp: 16, def: 0 },  { atk: 7,  hp: 24, def: 0 }],
-    void:      [{ atk: 10, hp: 0,  def: 0 },  { atk: 17, hp: 0,  def: 0 },  { atk: 26, hp: 0,  def: 0 }],
-    preserve:  [{ atk: 0,  hp: 4,  def: 12 }, { atk: 0,  hp: 7,  def: 20 }, { atk: 0,  hp: 10, def: 30 }],
-    abundance: [{ atk: 0,  hp: 6,  def: 6 },  { atk: 0,  hp: 10, def: 10 }, { atk: 4,  hp: 16, def: 16 }],
-    memory:    [{ atk: 4,  hp: 8,  def: 0 },  { atk: 7,  hp: 13, def: 0 },  { atk: 11, hp: 20, def: 0 }],
-    elation:   [{ atk: 7,  hp: 5,  def: 0 },  { atk: 12, hp: 8,  def: 0 },  { atk: 19, hp: 12, def: 0 }]
+    ruin:      [{ atk: 8,  hp: 0,  def: 0,  cr: 4  }, { atk: 14, hp: 0,  def: 0,  cr: 7  }, { atk: 22, hp: 0,  def: 0,  cr: 11 }],
+    hunt:      [{ atk: 5,  hp: 0,  def: 4,  spd: 6, cd: 10 }, { atk: 9,  hp: 0,  def: 7,  spd: 10, cd: 18 }, { atk: 14, hp: 0,  def: 10, spd: 15, cd: 28 }],
+    knowledge: [{ atk: 6,  hp: 0,  def: 0,  heal: 6, spPerTurn: 4 }, { atk: 10, hp: 4,  def: 0,  heal: 10, spPerTurn: 7 }, { atk: 16, hp: 7,  def: 0,  heal: 16, spPerTurn: 11 }],
+    harmony:   [{ atk: 0,  hp: 10, def: 0,  spStart: 10, shieldPct: 6 }, { atk: 4,  hp: 16, def: 0,  spStart: 16, shieldPct: 9 }, { atk: 7,  hp: 24, def: 0,  spStart: 24, shieldPct: 12 }],
+    void:      [{ atk: 10, hp: 0,  def: 0,  cr: 4  }, { atk: 17, hp: 0,  def: 0,  cr: 8  }, { atk: 26, hp: 0,  def: 0,  cr: 13 }],
+    preserve:  [{ atk: 0,  hp: 4,  def: 12, dr: 4  }, { atk: 0,  hp: 7,  def: 20, dr: 7  }, { atk: 0,  hp: 10, def: 30, dr: 10 }],
+    abundance: [{ atk: 0,  hp: 6,  def: 6,  heal: 8  }, { atk: 0,  hp: 10, def: 10, heal: 13 }, { atk: 4,  hp: 16, def: 16, heal: 20 }],
+    memory:    [{ atk: 4,  hp: 8,  def: 0,  cd: 8  }, { atk: 7,  hp: 13, def: 0,  cd: 14 }, { atk: 11, hp: 20, def: 0,  cd: 20 }],
+    elation:   [{ atk: 7,  hp: 5,  def: 0,  cr: 5  }, { atk: 12, hp: 8,  def: 0,  cr: 9  }, { atk: 19, hp: 12, def: 0,  cr: 14 }]
   };
+  /* 궁합 성흔(짝) — 두 성흔이 파티에 함께 있을 때 1회 발동 */
+  var DESTINY_PAIRS = [
+    { a: 'ruin',      b: 'harmony',   name: '파괴와 공명',  desc: '딜러형 + 서포터형 — 공격 +10% · 치명타 확률 +6%', mods: { atk: 10, cr: 6 } },
+    { a: 'ruin',      b: 'abundance', name: '불꽃의 축복',  desc: '딜러형 + 힐러형 — 공격 +8% · 치유량 +10%', mods: { atk: 8, heal: 10 } },
+    { a: 'hunt',      b: 'void',      name: '균열 추적',    desc: '속공형 + 격파형 — 치명타 피해 +18% · 격파 효율 +12% · 속도 +6', mods: { cd: 18, brk: 12, spd: 6 } },
+    { a: 'knowledge', b: 'memory',    name: '기록의 잔향',  desc: '서포터형 + 지원형 — 매 턴 기 +6 · 시작 기 +10 · 치유량 +8%', mods: { spPerTurn: 6, spStart: 10, heal: 8 } },
+    { a: 'void',      b: 'elation',   name: '광기의 균열',  desc: '격파형 + 변수형 — 공격 +10% · 치명타 확률 +8%', mods: { atk: 10, cr: 8 } },
+    { a: 'preserve',  b: 'abundance', name: '영원한 성소',  desc: '수호형 + 힐러형 — 방어 +12% · 체력 +12% · 치유량 +12% · 받는 피해 -5%', mods: { def: 12, hp: 12, heal: 12, dr: 5 } },
+    { a: 'harmony',   b: 'elation',   name: '축제의 화음',  desc: '공명형 + 변수형 — 공격 +8% · 속도 +8 · 치명타 피해 +12%', mods: { atk: 8, spd: 8, cd: 12 } },
+    { a: 'hunt',      b: 'knowledge', name: '별의 지혜',    desc: '속공형 + 통찰형 — 속도 +10 · 치명타 피해 +12% · 매 턴 기 +5', mods: { spd: 10, cd: 12, spPerTurn: 5 } }
+  ];
+  /* 성흔 ↔ 유물 세트 궁합 (★ 성흔 공명!) — 유물 2세트 이상 + 같은 궁합 세트면 추가 보너스 */
+  var DESTINY_RELIC_AFFINITY = {
+    ruin: 'starblade', hunt: 'gale', knowledge: 'echo', harmony: 'echo', void: 'rupture',
+    preserve: 'bulwark', abundance: 'bloom', memory: 'echo', elation: 'pyre'
+  };
+  /* 성흔 ↔ 성운 탐사 축복 테마 궁합 (★ 성흔 공명!) */
+  var DESTINY_BLESSING_AFFINITY = {
+    ruin: ['blade'], hunt: ['gale', 'blade'], knowledge: ['rift', 'grace'], harmony: ['bastion', 'grace'],
+    void: ['rift', 'blade'], preserve: ['bastion'], abundance: ['grace'], memory: ['grace', 'rift'], elation: ['blade', 'gale']
+  };
+  var SYNERGY_MOD_KEYS = ['atk', 'hp', 'def', 'cr', 'cd', 'spd', 'heal', 'brk', 'spStart', 'spPerTurn', 'regen', 'dr', 'shieldPct'];
+  function emptyMods() { var m = {}; SYNERGY_MOD_KEYS.forEach(function (k) { m[k] = 0; }); return m; }
   function destinyTierOf(count) {
     var lv = 0;
     for (var i = 0; i < DESTINY_TIERS.length; i++) if (count >= DESTINY_TIERS[i]) lv = i + 1;
     return lv;
   }
-  /** 카드 id 배열 → { list: [{destiny, count, lv, bonus}], byKey, mods:{atk,hp,def} } */
+  /** 카드 id 배열 → { list, byKey, pairs, mods, active } (v209 — 궁합 쌍 + 확장 스탯 포함) */
   function destinySynergy(cardIds) {
     var counts = {};
     (cardIds || []).forEach(function (id) {
@@ -243,20 +274,108 @@
       var k = destinyKeyOf(c);
       counts[k] = (counts[k] || 0) + 1;
     });
-    var out = { list: [], byKey: counts, mods: { atk: 0, hp: 0, def: 0 } };
+    var out = { list: [], byKey: counts, pairs: [], mods: emptyMods(), active: [] };
+    var same = emptyMods();
     DESTINY_ORDER.forEach(function (k) {
       var n = counts[k] || 0;
       var lv = destinyTierOf(n);
       var d = DESTINIES[k];
-      var bonus = lv ? DESTINY_BONUS[k][lv - 1] : null;
-      if (bonus) {
-        out.mods.atk = Math.max(out.mods.atk, bonus.atk);
-        out.mods.hp = Math.max(out.mods.hp, bonus.hp);
-        out.mods.def = Math.max(out.mods.def, bonus.def);
+      var raw = lv ? DESTINY_BONUS[k][lv - 1] : null;
+      var bonus = null;
+      if (raw) {
+        bonus = {};
+        SYNERGY_MOD_KEYS.forEach(function (mk) { bonus[mk] = raw[mk] || 0; });
+        SYNERGY_MOD_KEYS.forEach(function (mk) { if (raw[mk]) same[mk] = Math.max(same[mk], raw[mk]); });
+        out.active.push({ kind: 'same', key: k, name: d.name + ' 유대 ' + lv + '단계', desc: sameBonusText(k, lv), color: d.color, ico: d.ico, mods: bonus });
       }
       out.list.push({ destiny: d, count: n, lv: lv, bonus: bonus, next: lv < DESTINY_TIERS.length ? DESTINY_TIERS[lv] : 0 });
     });
+    /* 궁합 성흔 쌍 — 두 성흔이 모두 1명 이상 있으면 발동 */
+    var pairMods = emptyMods();
+    DESTINY_PAIRS.forEach(function (p) {
+      if (!(counts[p.a] > 0 && counts[p.b] > 0)) return;
+      var m = {};
+      SYNERGY_MOD_KEYS.forEach(function (mk) { m[mk] = (p.mods && p.mods[mk]) || 0; });
+      SYNERGY_MOD_KEYS.forEach(function (mk) { if (m[mk]) pairMods[mk] += m[mk]; });
+      var a = DESTINIES[p.a], b = DESTINIES[p.b];
+      var item = { a: a, b: b, name: p.name, desc: p.desc, mods: m };
+      out.pairs.push(item);
+      out.active.push({ kind: 'pair', key: p.a + '+' + p.b, name: p.name, desc: p.desc, color: a.color, ico: a.ico, ico2: b.ico, pair: item });
+    });
+    SYNERGY_MOD_KEYS.forEach(function (mk) { out.mods[mk] = same[mk] + pairMods[mk]; });
+    /* 상한 — 폭주 방지 (같은 성흔 + 궁합 합산 기준) */
+    out.mods.atk = Math.min(45, out.mods.atk); out.mods.hp = Math.min(45, out.mods.hp); out.mods.def = Math.min(45, out.mods.def);
+    out.mods.cr = Math.min(30, out.mods.cr); out.mods.cd = Math.min(55, out.mods.cd); out.mods.spd = Math.min(35, out.mods.spd);
+    out.mods.heal = Math.min(40, out.mods.heal); out.mods.brk = Math.min(30, out.mods.brk); out.mods.dr = Math.min(20, out.mods.dr);
     return out;
+  }
+  function sameBonusText(k, lv) {
+    var raw = DESTINY_BONUS[k] && DESTINY_BONUS[k][lv - 1];
+    if (!raw) return '';
+    var parts = [];
+    var labels = { atk: '공격', hp: '체력', def: '방어', cr: '치명타 확률', cd: '치명타 피해', spd: '속도', heal: '치유량', brk: '격파 효율', spStart: '시작 기', spPerTurn: '매 턴 기', regen: '턴 회복', dr: '받는 피해 감소', shieldPct: '보호막' };
+    SYNERGY_MOD_KEYS.forEach(function (mk) {
+      if (!raw[mk]) return;
+      if (mk === 'spStart' || mk === 'spPerTurn' || mk === 'spd') parts.push(labels[mk] + ' +' + raw[mk]);
+      else if (mk === 'dr' || mk === 'regen') parts.push(labels[mk] + ' ' + raw[mk] + '%');
+      else parts.push(labels[mk] + ' +' + raw[mk] + '%');
+    });
+    return parts.join(' · ');
+  }
+  /** 어떤 카드의 궁합 유물 세트 id (없으면 null) */
+  function relicAffinityOf(card) {
+    var k = destinyKeyOf(card);
+    return DESTINY_RELIC_AFFINITY[k] || null;
+  }
+  function blessingAffinityOf(card) {
+    var k = destinyKeyOf(card);
+    return (DESTINY_BLESSING_AFFINITY[k] || []).slice();
+  }
+  /** 파티 편성 UI — 활성 성흔 시너지 고대비 아이콘 칩 (탭하면 설명 팝업) */
+  function destinyChipsHtml(cardIds) {
+    var syn = destinySynergy(cardIds);
+    if (!syn.active.length) return '';
+    return '<div class="dz-chips" role="group" aria-label="활성 성흔 시너지">' + syn.active.map(function (a) {
+      return '<button class="dz-chip ' + a.kind + '" type="button" data-dz-help="1" style="--dc:' + a.color + '" title="' + esc(a.name + ' — ' + a.desc) + ' · 눌러서 설명 보기">' +
+        '<i class="dz-chip-ic" aria-hidden="true">' + ico(a.ico) + (a.ico2 ? '<em>' + ico(a.ico2) + '</em>' : '') + '</i>' +
+        '<b>' + esc(a.name) + '</b><span>' + esc(a.kind === 'pair' ? '궁합' : (a.lv ? (a.lv + '단계') : '유대')) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  /** 성흔 시너지 설명 팝업 (모달) — 활성 + 전체 궁합 표 */
+  function openDestinyHelp(cardIds) {
+    var br = BR(); if (!br || !br.openModal) return false;
+    var syn = destinySynergy(cardIds || (global.GachaParty ? GachaParty.ids(br.state) : []));
+    br.openModal('dzhelp', ico('moon') + ' 성흔 시너지 안내', function (body) {
+      var pres = syn.list.filter(function (x) { return x.count > 0; });
+      body.innerHTML = '<div class="dzhelp">' +
+        '<p class="dzhelp-lead">성흔은 카드마다 하나씩 타고난 별자리예요. <b>같은 성흔 2 · 3 · 4명</b>을 모으면 단계 보너스가 켜지고, <b>궁합 성흔(짝)</b>을 함께 넣으면 추가 패시브가 발동합니다. 유물 세트 · 탐사 축복이 성흔과 맞으면 <b class="dzres">★ 성흔 공명!</b> 보너스까지 더해져요.</p>' +
+        '<h4 class="dzhelp-h">' + ico('sparkle') + ' 지금 파티 활성 시너지</h4>' +
+        (syn.active.length ? '<ul class="dzhelp-active">' + syn.active.map(function (a) {
+          return '<li style="--dc:' + a.color + '"><span class="dza-ic">' + ico(a.ico) + (a.ico2 ? '<em>' + ico(a.ico2) + '</em>' : '') + '</span><div><b>' + esc(a.name) + '</b><i>' + esc(a.desc) + '</i></div></li>';
+        }).join('') + '</ul>' : '<p class="dzhelp-none">아직 활성화된 성흔 시너지가 없어요 — 같은 성흔 2명 또는 궁합 성흔을 모아 보세요.</p>') +
+        '<h4 class="dzhelp-h">' + ico('moon') + ' 같은 성흔 단계 효과 (2 / 3 / 4명)</h4>' +
+        '<div class="dzhelp-grid">' + DESTINY_ORDER.map(function (k) {
+          var d = DESTINIES[k], n = syn.byKey[k] || 0;
+          return '<div class="dzhelp-card' + (n >= 2 ? ' is-on' : '') + '" style="--dc:' + d.color + '">' +
+            '<div class="dzc-head"><span>' + ico(d.ico) + '</span><b>' + esc(d.name) + '</b><em>' + n + '명</em></div>' +
+            '<p>' + [1, 2, 3].map(function (t) { return '<i class="' + (n >= DESTINY_TIERS[t - 1] ? 'on' : '') + '">' + DESTINY_TIERS[t - 1] + '명 · ' + esc(sameBonusText(k, t)) + '</i>'; }).join('') + '</p>' +
+          '</div>';
+        }).join('') + '</div>' +
+        '<h4 class="dzhelp-h">' + ico('link') + ' 궁합 성흔 (짝) — 둘 다 1명 이상이면 발동</h4>' +
+        '<div class="dzhelp-grid pairs">' + DESTINY_PAIRS.map(function (p) {
+          var on = syn.byKey[p.a] > 0 && syn.byKey[p.b] > 0;
+          return '<div class="dzhelp-card pair' + (on ? ' is-on' : '') + '" style="--dc:' + DESTINIES[p.a].color + '">' +
+            '<div class="dzc-head"><span>' + ico(DESTINIES[p.a].ico) + '<em>+</em>' + ico(DESTINIES[p.b].ico) + '</span><b>' + esc(p.name) + '</b><em>' + (on ? '발동 중' : DESTINIES[p.a].name + ' + ' + DESTINIES[p.b].name) + '</em></div>' +
+            '<p><i class="' + (on ? 'on' : '') + '">' + esc(p.desc) + '</i></p></div>';
+        }).join('') + '</div>' +
+        '<h4 class="dzhelp-h">' + ico('gem') + ' 성흔 공명 — 유물 세트 · 탐사 축복 연동</h4>' +
+        '<p class="dzhelp-note">성흔에 맞는 유물 세트를 <b>2세트 이상</b> 장착하면 <b class="dzres">★ 성흔 공명!</b> (공격·치명·치명피해·속도 추가 보너스), 성운 탐사에서 궁합 축복을 고르면 축복 효과가 <b>+25%</b> 강화됩니다.</p>' +
+        '<div class="dzhelp-acts"><button class="solid-btn sm" type="button" data-dzclose="1">확인</button></div>' +
+      '</div>';
+      var cl = body.querySelector('[data-dzclose]');
+      if (cl) cl.addEventListener('click', function () { br.closeModal(); });
+    });
+    return true;
   }
 
   /** 적 약점 속성 2~3개 — 카드·인덱스·페이즈 기반 결정론 */
@@ -1261,16 +1380,22 @@
    *    쓰지 않는 기능이라 팝업 항목으로 쓰지 않습니다 — 관리자에게도 뜨지 않아요.
    *  · 👑 편집 → 신규 기능 공개 설정에서 발행하면 그 버전으로 1회 팝업이 뜹니다.
    * ==================================================================== */
-  var UPDATE_VER = '208';
+  var UPDATE_VER = '209';
   var WHATS_NEW = {
     version: 'v' + UPDATE_VER,
     date: '2026-12-19',
-    title: "⚡ 서버 안정화 · 렉 최소화 · 안내 문구 바로잡기",
-    sub: "숨긴 탭과 닫힌 화면의 불필요한 통신을 줄이고, 무거운 화면 효과를 가볍게 다듬었습니다. 상시 뽑기 · 복각 · Special Warp 확률 안내도 실제 규칙과 똑같이 맞췄습니다.",
+    title: "💎 유물 던전 · 🚀 원정 파견 · 🌌 성운 탐사 · ✦ 별빛 각인",
+    sub: "유물 파밍과 맞춤 자동 장착, 방치형 원정 파견, 로그라이크 성운 탐사, 2파티 기믹 보스 랭킹전 '성운의 시련', 전 캐릭터 스킬·능력치 노드 트리 '별빛 각인'이 한꺼번에 열렸습니다!",
     items: [
-      { ico: 'bolt', title: "⚡ 서버 안정화 — 필요한 순간에만 통신", text: "탭을 숨기거나 화면을 떠나 있는 동안은 게임 정보 확인을 멈추고 돌아오면 바로 최신 상태를 확인합니다. 같은 정보를 두 번 요청하지 않고, 설정이 바뀌지 않았으면 본문 없이 '변경 없음'으로 확인해 데이터 사용량을 크게 줄였습니다. 연결이 불안정할 때는 무리하게 반복하지 않고 간격을 늘려 다시 시도합니다." },
-      { ico: 'tablet', title: "📱 렉 최소화 — 화면을 가볍게", text: "남아 있던 배경 흐림 효과를 걷어내고, 숨긴 탭과 모달 뒤의 배경 애니메이션을 멈춥니다. 화면 밖 긴 목록은 브라우저가 건너뛰게 하고, 1초마다 바뀌는 숫자도 값이 그대로면 다시 그리지 않습니다. 저사양 모드에서는 더 많은 효과를 끕니다." },
-      { ico: 'shield', title: "🔧 뽑기 안내 · 확률 표기 수정", text: "상시 뽑기의 상시(픽뚫) 한정 등장 안내를 실제 규칙대로 100%로 바로잡았습니다. 복각 대상으로 지정된 캐릭터가 픽뚫로 나오지 않도록 막았고, Special Warp 확률표에는 등록된 ★5가 픽업 1종뿐일 때 50% 픽뚫이 상시(픽뚫) ASTRA로 지급된다는 안내를 더했습니다." }
+      { ico: 'gem', title: "💎 유물 파밍 던전 — 부옵션 깎기 & 전 캐릭터 맞춤 유물", text: "관·수·의·각 4부위와 독창적 유물 세트 8종(성진의 검의 · 질풍의 추적자 · 빙결의 성벽 · 개화의 성소 · 잔향의 성가 · 균열의 파쇄자 · 작열의 화광 · 성광의 수호)이 추가됐습니다. 세트별 난이도 I~IV 구역에서 번개 에너지로 입장해 유물을 파밍하고, +3/+6/+9/+12/+15 마다 부옵션이 추가·강화됩니다. 보유한 모든 캐릭터에게 역할·속성·성흔에 맞는 스타터 유물이 자동으로 지급·장착되고, 카드 상세의 [추천 유물 자동 장착]으로 원탭 장착할 수 있어요. 장착 유물의 주옵·부옵·2/4세트·성흔 공명이 실제 전투 스탯에 반영됩니다." },
+      { ico: 'rocket', title: "🚀 원정 파견 — 2·4·8·12시간 방치형 수확", text: "성운 광맥(성운 크레딧) · 기억의 서고(경험치 물약) · 유물 잔해 지대(유물 파편) · 별빛 균열(유물 강화핵 + 소량 은하옥) 4개 구역에 카드를 파견합니다. 권장 역할/속성 카드를 배치하면 최대 +50% 보너스, [추천 자동 배치]와 같은 카드 중복 파견 방지, 완료 시 홈 수령 배지와 [모두 수령] · [같은 조합 다시 보내기]를 지원합니다." },
+      { ico: 'compass', title: "🌌 성운 탐사 — 5층 분기 맵 로그라이크", text: "5층 분기 맵 + 최종 보스(13노드)를 전투 · 정예 · 사건 · 상점 · 휴식 중 골라 나아갑니다. 축복 5테마(검광 · 성벽 · 질풍 · 균열 · 은총)를 모아 같은 테마 3개/6개 시너지를 발동시키고, 기물(Curio) 12종으로 매 판 다른 빌드를 완성하세요. 파티 4인의 장착 유물이 그대로 반영되고 방 이동 시 남은 HP 비율이 유지되며, 중간에 나갔다 와도 이어서 탐사할 수 있습니다." },
+      { ico: 'hourglass', title: "⏳ 성운의 시련 — 2파티 기믹 보스 · 주간 친구 랭킹", text: "1파티(전반전)와 2파티(후반전)로 서로 다른 기믹 보스에 도전합니다 — 빙결 충전(약점 격파로 차단) · 용암 파편(소환물 제거로 보호막 해제) · 균열 노출(격파 시 행동 게이지 후퇴). 남은 턴 · 격파 · 무사망 · 남은 행동 게이지 · 남은 HP로 점수를 매겨 랭크(C~ASTRA)와 주간 친구 순위표에 오르고, 점수 구간별 첫 클리어 보상을 받습니다." },
+      { ico: 'sparkle', title: "✦ 별빛 각인 — 전 캐릭터 스킬·능력치 노드 트리", text: "모든 카드가 역할·속성·성흔에 맞춘 고유 각인 트리를 갖습니다. 핵심 스킬 4종(Lv.1~6), 능력치 노드 4종(Lv.1~5), 대형 패시브 2종을 성운 크레딧과 유물 파편으로 개방하면 기본 공격 · 전술 스킬 · 필살기 배율과 패시브가 실제 전투에 반영됩니다. 카드 상세의 [별빛 각인] 탭에서 [추천 일괄 개방]을 사용해 보세요." },
+      { ico: 'users', title: "✨ 4인 파티 편성 시인성 개선 · 스킬 시너지 강화", text: "파티 편성 화면의 중복 제목을 정리하고 카드 썸네일 · 이름 · 등급 · 역할 · 속성 · 성흔 · 장착 유물을 크고 또렷하게 바꿨습니다. 카드 그리드 열 수를 줄여 배지가 겹치지 않게 했고, 활성/미활성 시너지 칩을 확실히 구분했습니다. 같은 성흔 2명 이상 · 궁합 성흔 쌍 시너지도 더 다양해졌어요." },
+      { ico: 'dice', title: "🛒 화폐전쟁 상점 — 2성/3성 합성 가능 표시 · 배경 선명하게", text: "화폐전쟁 상점을 열어도 뒤의 보드와 대기석이 흐려지지 않고 그대로 보입니다. 보유 기물을 1성 기준으로 환산해 이번 상점에서 바로 2성이 가능하면 은은하게 반짝이고, 3성까지 가능하면 화려한 황금빛 테두리로 강조합니다." },
+      { ico: 'warp', title: "🎵 스페셜 워프 배경음 교체 · 뽑기 연출 최적화", text: "스페셜 워프 · 스페셜 장비 화면의 배경음이 전용 음원으로 바뀌었습니다. ASTRA 등장 연출은 웅장함과 폭발음은 그대로 두고, 이미지 미리 불러오기와 불필요한 효과 정리로 끊김을 줄였습니다." },
+      { ico: 'tablet', title: "📱 홈 화면에 추가(PWA)에서 패치노트 잘림 수정", text: "홈 화면에 추가해 전체화면으로 열었을 때 맨 아래 패치노트가 잘려 더 스크롤되지 않던 문제를 고쳤습니다. 하단 안전 여백을 넣어 마지막 항목까지 여유 있게 보입니다." }
     ]
   };
   var updateNotice = null;          // /gacha/config/updateNotice (관리자 발행본)
@@ -1940,8 +2065,11 @@
     isAdmin: isAdmin, flagOn: flagOn, isEnabled: isEnabled, loadFlags: loadFlags, setFlag: setFlag, saveFlags: saveFlags,
     ELEMENTS: ELEMENTS, ELEM_ORDER: ELEM_ORDER, elementOf: elementOf, elementKeyOf: elementKeyOf, elementBadge: elementBadge, elementBadgeKey: elementBadgeKey,
     DESTINIES: DESTINIES, DESTINY_ORDER: DESTINY_ORDER, DESTINY_TIERS: DESTINY_TIERS, DESTINY_BONUS: DESTINY_BONUS,
+    DESTINY_PAIRS: DESTINY_PAIRS, DESTINY_RELIC_AFFINITY: DESTINY_RELIC_AFFINITY, DESTINY_BLESSING_AFFINITY: DESTINY_BLESSING_AFFINITY,
     destinyOf: destinyOf, destinyKeyOf: destinyKeyOf, destinyBadge: destinyBadge,
     ensureDestinies: ensureDestinies, destinySynergy: destinySynergy,
+    relicAffinityOf: relicAffinityOf, blessingAffinityOf: blessingAffinityOf,
+    destinyChipsHtml: destinyChipsHtml, openDestinyHelp: openDestinyHelp,
     ensureElements: ensureElements, assignedElementKey: assignedElementKey,
     weaknessesFor: weaknessesFor,
     TITLES: TITLES, FRAMES: FRAMES, titleById: titleById, frameById: frameById, titleUnlocked: titleUnlocked, frameUnlocked: frameUnlocked,

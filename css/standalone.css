@@ -163,3 +163,30 @@ html.is-standalone .pv2-sound { top: calc(7.2vh + 10px + max(0px, calc(var(--sa-
   .modal-root:has(.modal.is-battle) { padding-top: max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) !important; }
   .modal.is-battle { height: calc(100dvh - max(var(--sa-min-top), calc(env(safe-area-inset-top, 0px) + 6px)) - 4px - env(safe-area-inset-bottom, 0px)) !important; max-height: none !important; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  📱 v209 — PWA 「홈 화면에 추가」 하단 패치노트 잘림 수정
+ * ---------------------------------------------------------------------------
+ *  · 홈 로비 맨 아래 패치노트가 하단 안전 영역/홈 인디케이터에 가려 더 스크롤되지
+ *    않던 문제 → 홈 컨테이너 하단 여백을 넉넉히 확보하고, 패치노트 카드가
+ *    어떤 컨테이너에도 잘리지 않게(overflow visible · 고정 높이 없음) 둡니다.
+ *  · 상단 바는 상태바(최소 32px) + 여유를 유지합니다.
+ * ======================================================================== */
+html.is-standalone .topbar { --sa-min-top: 34px; }
+html.is-standalone .home {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html.is-standalone .home .patch-notes { overflow: visible; max-height: none; }
+@media (display-mode: standalone) {
+  .topbar { --sa-min-top: 34px; }
+  .home {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .home .patch-notes { overflow: visible; max-height: none; }
+  .pn-scroll { max-height: min(440px, 52dvh); }
+}
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .home { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .home .patch-notes { overflow: visible; max-height: none; }
+}

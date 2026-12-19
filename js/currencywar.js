@@ -1774,6 +1774,16 @@
       body + basicsHtml +
     '</aside>';
   }
+  /** v209 — 보드 + 대기석 보유분을 1★ 환산으로 집계 (1★=1 · 2★=3 · 3★=9) */
+  function mergeHoldOf(r, cardId) {
+    var one = 0, two = 0, three = 0;
+    ((r && r.units) || []).forEach(function (u) {
+      if (!u || u.cardId !== cardId) return;
+      var st = Math.max(1, Math.floor(Number(u.star) || 1));
+      if (st >= 3) three += 1; else if (st === 2) two += 1; else one += 1;
+    });
+    return { one: one, two: two, three: three, equiv: one + two * 3 + three * 9 };
+  }
   function shopCardHtml(s, i) {
     var c = s.cardId ? CARD(s.cardId) : null;
     if (!c) return '';
@@ -1784,12 +1794,17 @@
     var role = roleOf(c);
     var inUse = (run.units || []).filter(function (u) { return u.cardId === c.id; }).length;
     var sameStar1 = (run.units || []).filter(function (u) { return u.cardId === c.id && u.star === 1; }).length;
+    /* v209 — 합성 가능 강조 : 보드 + 대기석 보유분을 1★ 환산(1★=1 · 2★=3 · 3★=9) */
+    var hold = mergeHoldOf(run, c.id);
+    var can3 = hold.equiv >= 8;                             // 지금 1장 구매 시 즉시 ★3 완성
+    var can2 = !can3 && hold.one >= 2;                      // 지금 1장 구매 시 즉시 ★2 합성
     var can = !s.sold && run.gold >= cost;
     var pb = poolBadgeOf(run, c.id);
-    var merge = sameStar1 === 2 ? '<span class="cw-sh-merge hot">합체 임박 2/3</span>'
-      : sameStar1 === 1 ? '<span class="cw-sh-merge">보유 1장 · 합체 1/3</span>'
-      : (inUse ? '<span class="cw-sh-merge">보유 ' + inUse + '장</span>' : '');
-    return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + '" data-cw="buy" data-i="' + i + '" data-card="' + esc(c.id) + '" data-pool-rem="' + pb.rem + '" data-pool-bag="' + pb.bag + '" style="--ec:' + el.color + '">' +
+    var merge = can3 ? '<span class="cw-sh-merge merge3" title="1★ 환산 ' + hold.equiv + '장 보유 — 지금 구매하면 즉시 ★★★ 완성!">' + '★★★ 완성!</span>'
+      : can2 ? '<span class="cw-sh-merge merge2" title="1★ 2장 보유 — 지금 구매하면 즉시 ★★ 합성!">' + '★★ 합성!</span>'
+      : (hold.equiv > 0 ? '<span class="cw-sh-merge">' + (hold.two >= 2 ? '★3까지 1★ 환산 ' + hold.equiv + '/9' : '★2까지 ' + Math.min(2, hold.one) + '/3 · 환산 ' + hold.equiv) + '</span>' : '');
+    return '<button type="button" class="cw-shop-slot c' + cost + (s.sold ? ' sold' : '') + (rec ? ' is-rec' : '') + (can ? '' : ' poor') + (can3 ? ' can-merge3' : (can2 ? ' can-merge2' : '')) + '" data-cw="buy" data-i="' + i + '" data-card="' + esc(c.id) + '" data-pool-rem="' + pb.rem + '" data-pool-bag="' + pb.bag + '" data-merge="' + (can3 ? '3' : (can2 ? '2' : (hold.equiv > 0 ? '1' : '0'))) + '" data-hold-equiv="' + hold.equiv + '" style="--ec:' + el.color + '">' +
+      (can3 ? '<span class="cw-sh-sparkles" aria-hidden="true"><i></i><i></i><i></i></span>' : '') +
       '<span class="cw-sh-art">' + artHtml(c, 'cw-sh-img') +
         '<span class="cw-sh-pool' + (pb.rem <= 0 ? ' out' : (pb.rem <= Math.max(1, Math.floor(pb.bag * 0.25)) ? ' low' : '')) + '" title="기물 풀 — 이 카드는 코스트별 ' + pb.bag + '장까지 존재합니다 (남은 ' + pb.rem + '장)">남은 ' + pb.rem + '/' + pb.bag + '</span>' +
       '</span>' +
@@ -1953,6 +1968,16 @@
 
   /** 상점 팝업 — 큰 카드 5장 + 확률표 + 리롤/잠금 */
   function openShop() {
+    /* v209 — 상점이 열려도 뒤의 보드·대기석(내 덱)이 선명하게 보이도록 도크 위에만 얹습니다 */
+    try {
+      if (root) {
+        var dockEl = root.querySelector('.cw-dock');
+        var rr = root.getBoundingClientRect(), dr = dockEl ? dockEl.getBoundingClientRect() : null;
+        var dh = dr ? Math.max(0, Math.round(rr.bottom - dr.top)) : 0;   /* 루트 하단 ~ 도크 상단까지 거리 = 상점 오버레이가 차지할 수 있는 높이 */
+        root.style.setProperty('--cw-dockh', ((dh || 96) + 4) + 'px');
+        root.classList.add('shop-open');
+      }
+    } catch (e) {}
     var rates = tierRates(run), total = 0, k;
     for (k in rates) total += rates[k];
     var oddsTitle = 'Lv.' + run.level + ' 상점 코스트 확률 — ' + [1, 2, 3, 4, 5].map(function (c) {
@@ -2124,12 +2149,16 @@
       overlay.className = keep.cls;
       overlay.innerHTML = keep.html;
     }
+    try { root.classList.toggle('shop-open', !!(keep && /\bshop\b/.test(keep.cls || ''))); } catch (e) {}
     bindActions();
     /* 전투 중이면 아레나를 다시 붙여 둡니다 (다시 그려도 전투가 사라지지 않게) */
     if (battle && battle.running && !battle.done) renderBattle();
     renderTutorial();
     if (run.phase === 'battle' && battle) renderBattle();
     if (run.grantUnits && run.grantUnits.length) openGrant();
+    /* 🛒 v209 — 상점 팝업을 연 채 합성 · 판매 · 지급 등으로 보유 유닛이 바뀌면
+       ★★ 합성 / ★★★ 완성 강조와 구매 가능 여부를 즉시 다시 계산합니다 */
+    if (keep && overlay && /\bshop\b/.test(keep.cls || '')) { try { openShop(); } catch (e) {} }
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -2747,6 +2776,7 @@
     pendingUnderCap = null;
     overlay = $('#cwOverlay') || overlay;
     if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
+    try { if (root) root.classList.remove('shop-open'); } catch (e) {}
     /* 전투·토너먼트 관전 뷰어가 떠 있지 않으면 아레나 레이어도 정리 (🏆 v206: trnDuel 보호) */
     if ((!battle || battle.done || !battle.running) && !trnDuel) closeArena();
     overlay = $('#cwOverlay') || overlay;

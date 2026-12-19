@@ -142,26 +142,43 @@
     return b;
   }
   /** 파티 시너지 요약 한 줄 */
-  /** 🌌 성흔 유대 패널 — 지금 파티에 모인 성흔와 단계 */
+  /** 🌌 성흔 유대 패널 — 지금 파티에 모인 성흔와 단계 + 궁합 칩 (탭하면 설명 팝업) */
+  function dzModText(bonus) {
+    if (!bonus) return '';
+    var out = [];
+    var labels = { atk: '공격 +', hp: '체력 +', def: '방어 +', cr: '치명타 확률 +', cd: '치명타 피해 +', spd: '속도 +', heal: '치유량 +', brk: '격파 효율 +', spStart: '시작 기 +', spPerTurn: '매 턴 기 +' };
+    Object.keys(labels).forEach(function (k) { if (bonus[k]) out.push(labels[k] + bonus[k] + ((k === 'spd' || k === 'spStart' || k === 'spPerTurn') ? '' : '%')); });
+    if (bonus.dr) out.push('받는 피해 -' + bonus.dr + '%');
+    if (bonus.shieldPct) out.push('보호막 +' + bonus.shieldPct + '%');
+    if (bonus.regen) out.push('턴 회복 +' + bonus.regen + '%');
+    return out.join(' · ');
+  }
   function destinyBoardHtml(b) {
     var dz = b && b.destiny;
     if (!dz) return '';
     var present = dz.list.filter(function (x) { return x.count > 0; });
-    if (!present.length) return '<div class="pp-dz"><p class="pp-dz-empty">' + ico('moon') + ' 성흔 유대 — 같은 성흔 카드 <b>2명</b>을 모으면 공격·체력·방어가 함께 올라요.</p></div>';
+    var pairHtml = (dz.pairs && dz.pairs.length)
+      ? '<div class="dz-pairs">' + dz.pairs.map(function (p) {
+          return '<button class="dz-pair-chip" type="button" data-dz-help="1" style="--dc:' + p.a.color + '" title="' + esc(p.name + ' — ' + p.desc) + ' · 눌러서 설명 보기">' +
+            '<span class="dzp-ic">' + ico(p.a.ico) + '<em>+</em>' + ico(p.b.ico) + '</span>' +
+            '<b>궁합 · ' + esc(p.name) + '</b><i>' + esc(p.desc) + '</i></button>';
+        }).join('') + '</div>'
+      : '';
+    if (!present.length) return '<div class="pp-dz"><p class="pp-dz-empty">' + ico('moon') + ' 성흔 유대 — 같은 성흔 카드 <b>2명</b> 또는 <b>궁합 성흔(짝)</b>을 모으면 실제 전투 스탯이 강해져요. <button class="dz-help-link" type="button" data-dz-help="1">성흔 조합 보기 →</button></p></div>';
     present.sort(function (a, c) { return c.count - a.count; });
     return '<div class="pp-dz">' +
       present.map(function (x) {
         var d = x.destiny, on = x.lv > 0;
         var pips = '';
         for (var i = 0; i < 3; i++) pips += '<i class="' + (x.lv > i ? 'on' : '') + '"></i>';
-        var eff = x.bonus ? ((x.bonus.atk ? '공격 +' + x.bonus.atk + '% ' : '') + (x.bonus.hp ? '체력 +' + x.bonus.hp + '% ' : '') + (x.bonus.def ? '방어 +' + x.bonus.def + '%' : '')).trim() : '';
-        return '<span class="pp-dz-chip' + (on ? ' on' : '') + '" style="--dc:' + d.color + '" title="' + esc(d.name + ' · ' + d.desc) + '">' +
+        var eff = x.bonus ? dzModText(x.bonus) : '';
+        return '<button class="pp-dz-chip' + (on ? ' on' : '') + '" type="button" data-dz-help="1" style="--dc:' + d.color + '" title="' + esc(d.name + ' · ' + d.desc) + ' · 눌러서 설명 보기">' +
           '<i class="dz-ic" aria-hidden="true">' + ico(d.ico) + '</i>' +
           '<b>' + esc(d.name) + '</b><em>' + x.count + '명</em>' +
           '<span class="dz-pips">' + pips + '</span>' +
           (on ? '<i class="dz-eff">' + esc(eff) + '</i>' : '<i class="dz-eff">2명 필요</i>') +
-        '</span>';
-      }).join('') + '</div>';
+        '</button>';
+      }).join('') + pairHtml + '</div>';
   }
 
   function summaryHtml(b) {
@@ -171,11 +188,12 @@
     if (b.followPct) chips.push('<span class="pp-syn sub">' + ico('target') + ' 추격타 +' + b.followPct + '% · 적 방어 -' + b.defDownPct + '%</span>');
     if (b.spStart) chips.push('<span class="pp-syn support">' + ico('sparkle') + ' 기 +' + b.spStart + ' 시작 · 매 턴 +' + b.spPerTurn + ' · 보호막 ' + b.shieldPct + '%</span>');
     if (b.healPct) chips.push('<span class="pp-syn healer">' + ico('heal') + ' 턴마다 아군 회복 ' + b.healPct + '%</span>');
-    if (b.destiny && b.destiny.mods) {
+    if (b.destiny && b.destiny.active && b.destiny.active.length && window.NebulaNewContent && NebulaNewContent.destinyChipsHtml) {
+      chips.push(window.NebulaNewContent.destinyChipsHtml(b.members.map(function (m) { return m.id; })));
+    } else if (b.destiny && b.destiny.mods) {
       var dm = b.destiny.mods;
-      if (dm.atk) chips.push('<span class="pp-syn destiny">' + ico('d_ruin') + ' 성흔 유대 · 공격 +' + dm.atk + '%</span>');
-      if (dm.hp) chips.push('<span class="pp-syn destiny">' + ico('d_harmony') + ' 성흔 유대 · 체력 +' + dm.hp + '%</span>');
-      if (dm.def) chips.push('<span class="pp-syn destiny">' + ico('d_preserve') + ' 성흔 유대 · 방어 +' + dm.def + '%</span>');
+      var modTxt = dzModText(dm);
+      if (modTxt) chips.push('<span class="pp-syn destiny">' + ico('d_ruin') + ' 성흔 유대 · ' + esc(modTxt) + '</span>');
     }
     return '<div class="pp-syn-row">' + chips.join('') + '</div>' + destinyBoardHtml(b);
   }
@@ -233,19 +251,22 @@
   function slotCardHtml(BR, member, idx) {
     if (!member) {
       return '<button class="pp-slot is-empty' + (UI.slot === idx ? ' is-on' : '') + '" data-slot="' + idx + '" type="button">' +
-        '<span class="pp-slot-no">' + (idx + 1) + '</span>' +
+        '<span class="pp-slot-no">' + (idx + 1) + (idx === 0 ? ' · 리더' : '') + '</span>' +
         '<span class="pp-slot-plus">＋</span>' +
         '<span class="pp-slot-empty">' + (idx === 0 ? '리더 카드 선택' : '카드 선택') + '</span>' +
         '</button>';
     }
     var m = meta(member.position);
+    var dzHtml = '';
+    if (BR && BR.destiny) { try { var d = BR.destiny(member.card); if (d) dzHtml = '<span class="pp-dzmini" style="--dc:' + d.color + '" title="' + esc('성흔 · ' + d.name) + '">' + ico(d.ico) + esc(d.name) + '</span>'; } catch (e) {} }
+    var relicHtml = ''; try { relicHtml = (BR.relicMini ? BR.relicMini(member.card) : ''); } catch (e) {}
     return '<button class="pp-slot' + (UI.slot === idx ? ' is-on' : '') + ' ' + member.position + '" data-slot="' + idx + '" type="button" style="--p:' + m.color + '">' +
       '<span class="pp-slot-no">' + (idx + 1) + (idx === 0 ? ' · 리더' : '') + '</span>' +
       '<span class="pp-slot-art" data-art="' + esc(member.id) + '"></span>' +
       '<span class="pp-slot-name">' + esc(member.card.name) + '</span>' +
-      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + elemBadge(member.card, 'sm') +
-        ((BR && BR.destiny) ? (function () { var d = BR.destiny(member.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '" title="' + esc('성흔 · ' + d.name) + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
       '<span class="pp-slot-lv">' + esc(gl(member.card.grade)) + ' · Lv.' + (member.stats.cardLv != null ? member.stats.cardLv : member.stats.level) + (member.enh ? ' · ' + ico('bolt') + '+' + member.enh : '') + '</span>' +
+      '<span class="pp-slot-pos">' + m.icon + ' ' + m.name + (member.manual ? ' ' + ico('crown') : '') + elemBadge(member.card, 'sm') + dzHtml + '</span>' +
+      (relicHtml ? '<span class="pp-slot-relic">' + relicHtml + '</span>' : '') +
       '<span class="pp-slot-clear" data-clear="' + idx + '" role="button" aria-label="빼기">✕</span>' +
       '</button>';
   }
@@ -274,29 +295,27 @@
     var grid = filtered.length ? filtered.map(function (x) {
       var m = meta(x.position);
       var st = BR.stats(x.card, x.owned, 1, x.enh, x.card);
+      var dzC = ''; if (BR.destiny) { try { var dd = BR.destiny(x.card); if (dd) dzC = '<span class="pp-dzmini" style="--dc:' + dd.color + '">' + ico(dd.ico) + esc(dd.name) + '</span>'; } catch (e) {} }
       return '<button class="pp-card' + (inParty[x.id] ? ' is-picked' : '') + '" data-card="' + esc(x.id) + '" type="button" style="--g:' + BR.META[x.card.grade].color + ';--p:' + m.color + '">' +
+        (inParty[x.id] ? '<span class="pp-card-on">' + ico('check') + ' 편성됨</span>' : '') +
         '<span class="pp-card-art" data-art="' + esc(x.id) + '"></span>' +
         '<b class="pp-card-name">' + esc(x.card.name) + '</b>' +
-        '<i class="pp-card-lv">' + esc(gl(x.card.grade)) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
-        '<span class="pp-card-pos">' + m.icon + ' ' + m.name + '</span>' +
-        '<span class="pp-card-elem">' + elemBadge(x.card, 'sm') + ((BR.destiny) ? (function () { var d = BR.destiny(x.card); return d ? '<span class="pp-dzmini" style="--dc:' + d.color + '">' + ico(d.ico) + esc(d.name) + '</span>' : ''; })() : '') + '</span>' +
-        '<span class="pp-card-stat">' + ico('heart') + fmt(st.hp) + ' ' + ico('sword') + fmt(st.atk) + '</span>' +
-        (inParty[x.id] ? '<span class="pp-card-on">편성됨</span>' : '') +
+        '<i class="pp-card-lv">' + esc(gl(x.card.grade)) + ' · Lv.' + ((BR.state.cardLevels && BR.state.cardLevels[x.id]) ? BR.state.cardLevels[x.id] : 1) + ' · ' + ico('bolt') + '+' + x.enh + '</i>' +
+        '<span class="pp-card-chips"><span class="pp-card-pos">' + m.icon + ' ' + m.name + '</span>' + elemBadge(x.card, 'sm') + dzC + '</span>' +
+        '<span class="pp-card-stat">' + ico('heart') + fmt(st.hp) + ' · ' + ico('sword') + fmt(st.atk) + '</span>' +
         '</button>';
     }).join('') : '<p class="empty-note">조건에 맞는 보유 카드가 없어요.</p>';
 
     var activeName = list[UI.slot] ? list[UI.slot].card.name : null;
 
     body.innerHTML =
-      '<div class="pp">' +
-        '<div class="pp-head">' +
-          '<h3>' + ico('users') + ' 4인 파티 편성</h3>' +
-          '<p><b>최대 4인</b> 파티를 꾸려 카드 배틀에 출전해요. <b>1번 슬롯이 리더(출전) 카드</b>이고, 나머지는 포지션 시너지로 함께 싸웁니다.</p>' +
-        '</div>' +
+      '<div class="pp pp2">' +
+        '<p class="pp-desc"><b>최대 4인</b> 파티를 꾸려 카드 배틀에 출전해요. <b>1번 슬롯이 리더(출전) 카드</b>이고, 나머지는 포지션 시너지로 함께 싸웁니다. 카드를 누르면 선택한 슬롯에 배치돼요.</p>' +
         '<div class="pp-slots">' + slots + '</div>' +
         '<div class="pp-tools">' +
           '<button class="ghost-btn sm" id="ppAuto" type="button">' + ico('sparkle') + ' 자동 편성</button>' +
           '<button class="ghost-btn sm" id="ppClear" type="button">' + ico('broom') + ' 전체 비우기</button>' +
+          '<button class="ghost-btn sm" id="ppDzHelp" type="button">' + ico('moon') + ' 성흔 시너지</button>' +
           '<span class="pp-hint">' + (UI.slot === 0 ? '리더' : (UI.slot + 1) + '번') + ' 슬롯 선택됨 · 아래 카드를 누르면 배치' + (activeName ? ' (' + esc(activeName) + ')' : '') + '</span>' +
         '</div>' +
         summaryHtml(b) +
@@ -354,6 +373,13 @@
     body.querySelectorAll('[data-pf]').forEach(function (el) {
       el.addEventListener('click', function () { UI.filter = el.getAttribute('data-pf'); renderParty(body); });
     });
+    /* 🌌 성흔 시너지 칩 · 궁합 칩 — 탭하면 설명 팝업 */
+    body.querySelectorAll('[data-dz-help]').forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (window.NebulaNewContent && NebulaNewContent.openDestinyHelp) NebulaNewContent.openDestinyHelp(ids(BR.state));
+      });
+    });
     var auto = body.querySelector('#ppAuto');
     if (auto) auto.addEventListener('click', function () {
       var pick = [];
@@ -372,6 +398,10 @@
       setIds(BR.state, []);
       BR.saveState({ immediate: true });
       renderParty(body);
+    });
+    var dzHelpBtn = body.querySelector('#ppDzHelp');
+    if (dzHelpBtn) dzHelpBtn.addEventListener('click', function () {
+      if (window.NebulaNewContent && NebulaNewContent.openDestinyHelp) NebulaNewContent.openDestinyHelp(ids(BR.state));
     });
   }
 

@@ -391,6 +391,16 @@
       pickupPick: null,
       /* 🎬 신규 픽업 등장 PV 를 본 픽업 조합 키 (유저당 픽업당 1회) */
       pickupPvSeen: null,
+      /* 💎 v209 유물 — { seq, items:{id:{...}}, eq:{cardId:{head,hand,body,feet}}, shards, dungeon:{day,runs,total} } */
+      relics: { seq: 1, items: {}, eq: {}, shards: 0, dungeon: { day: '', runs: 0, total: 0 } },
+      /* 🚀 v209 원정 파견 — { zones:{zoneId:{cards:[],startedAt,durationMs,bonusPct}}, last:{zoneId:{...}}, seenAt } */
+      expeditions: { zones: {}, last: {}, seenAt: 0 },
+      /* 🌌 v209 성운 탐사 — 진행 중 런 · 주간 보상 · 최고 기록 */
+      nebulaRogue: { run: null, weekly: { week: '', cleared: 0, bonusClaimed: false }, best: null, runs: 0 },
+      /* ⏳ v209 성운의 시련 — 시즌별 최고 기록 · 첫 클리어 보상 */
+      nebulaTrial: { season: '', best: null, claimed: {}, stats: { runs: 0, clears: 0 }, parties: { p1: [], p2: [] }, pending: null },
+      /* ✦ v209 별빛 각인 — { cardId: { nodeId: lv } } */
+      imprints: {},
       /* 🆕 신규 픽업 캐릭터 소개 팝업을 본 키 (픽업 조합 + pickupUpdatedAt · 유저당 1회) */
       pickupIntroSeen: null,
       charges: 0,              // 무료 충전 횟수

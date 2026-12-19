@@ -90,6 +90,7 @@
       if (catIn && catIn[k]) setNodeGain(catIn[k], g);
       if (catWet && catWet[k]) setNodeGain(catWet[k], g);
     });
+    try { specialAudioSync(); } catch (e) {}
   }
   function catBus(k) { return (catIn && catIn[k]) || sfxBus; }
   /** 어떤 버스 노드가 어느 카테고리인지 (명시 bus · 스코어 버스 포함) */
@@ -484,6 +485,7 @@
   }
 
   function afterGestureResume() {
+    try { specialResumeIfWanted(); } catch (e) {}
     if (!ctx || muted) return;
     if (ctx.state !== 'running') return;
     unlocked = true;
@@ -531,6 +533,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { suspendAll(); return; }      // 🚫 백그라운드에서는 절대 소리 없음
     ensureAudioSession();
+    try { specialResumeIfWanted(); } catch (e) {}
     if (!ctx) return;
     setNodeGain(master, mixGainOf('master'));      // 백그라운드에서 닫아 둔 마스터 복구
     if (muted) return;
@@ -1734,42 +1737,113 @@
   }
 
   /* ── 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner 전용 비트 ────────── */
+  /* ── 🎵 v209 스페셜 뽑기 BGM — 전용 음원 2곡 중 랜덤 1곡 재생 ──────────
+   *  · Special Warp · Special Partner 화면에 들어가면 즉시 재생(진입할 때마다 랜덤 1곡)
+   *  · 곡이 끝나면 다른 곡(랜덤)으로 자동 이어서 재생 (ended 핸들러)
+   *  · 이전의 합성/프로시저럴(SpecialBeat) 비트는 더 이상 재생하지 않습니다
+   *  · 음소거 · BGM 볼륨 설정(mix)과 연동, 자동재생 거부(rejection)는 조용히 무시
+   *  · document.hidden 이면 재생하지 않고 복귀 시 이어서 재생 */
+  var SPECIAL_BGM_SRCS = ['assets/audio/special_bgm.mp3?v=209', 'assets/audio/special_bgm_2.mp3?v=209'];
+  var specialAudio = null;
+  var specialTrack = -1;
+  var specialNeedPick = true;
+  function specialBgmVol() {
+    var v = mixGainOf('bgm') * mixGainOf('master');
+    if (BGM.special && BGM.special.duck) v *= 0.4;
+    return Math.max(0, Math.min(1, v));
+  }
+  function specialPickTrack(avoid) {
+    var n = SPECIAL_BGM_SRCS.length;
+    var i = Math.floor(Math.random() * n) % n;
+    if (n > 1 && i === avoid) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    return i;
+  }
+  function specialAudioApplyTrack(i) {
+    if (!specialAudio) return;
+    specialTrack = i;
+    try {
+      specialAudio.src = SPECIAL_BGM_SRCS[i];
+      specialAudio.load();
+    } catch (e) {}
+  }
+  function specialAudioEnsure() {
+    if (specialAudio) return specialAudio;
+    try {
+      var a = new Audio();
+      a.preload = 'auto';
+      a.loop = false;
+      a.setAttribute('data-special-bgm', '1');
+      a.addEventListener('ended', function () {
+        /* 곡이 끝나면 다음 곡(다른 곡 우선 랜덤)으로 이어서 재생 */
+        if (!BGM.special.want || muted || mixGainOf('bgm') <= 0) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        specialAudioApplyTrack(specialPickTrack(specialTrack));
+        specialAudioTryPlay();
+      });
+      a.addEventListener('error', function () {});
+      specialAudio = a;
+    } catch (e) { specialAudio = null; }
+    return specialAudio;
+  }
+  function specialAudioSync() {
+    if (!specialAudio) return;
+    var v = specialBgmVol();
+    try { specialAudio.volume = v; specialAudio.muted = !!muted || v <= 0; } catch (e) {}
+  }
+  function specialAudioTryPlay() {
+    var a = specialAudioEnsure();
+    if (!a) return false;
+    specialAudioSync();
+    if (muted || mixGainOf('bgm') <= 0) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    try {
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
   function specialBgmStart() {
     var b = BGM.special;
     b.want = true;
     if (muted || mixGainOf('bgm') <= 0) return null;
-    var c = ensure();
-    if (!c) return null;
-    if (b.inst) { bgmRamp('special', b.duck ? b.cfg.duck : b.cfg.gain, 1.0); return b.inst; }
-    if (c.state !== 'running') { tryResume(); return null; }
-    try {
-      b.inst = new SpecialBeat(b.cfg);
-      var g = b.inst.gainNode.gain;
-      g.setValueAtTime(0.0001, ctx.currentTime);
-      g.linearRampToValueAtTime(b.duck ? b.cfg.duck : b.cfg.gain, ctx.currentTime + 1.1);
-      b.inst.level = b.duck ? b.cfg.duck : b.cfg.gain;
-    } catch (e) { b.inst = null; }
+    var a = specialAudioEnsure();
+    if (!a) return null;
+    /* 스페셜 화면에 새로 진입할 때마다(이전에 멈춰 있었으면) 랜덤 1곡 선택 */
+    if (specialNeedPick || specialTrack < 0 || !a.src) {
+      specialNeedPick = false;
+      specialAudioApplyTrack(specialPickTrack(specialTrack));
+    }
+    if (!b.inst) b.inst = { audio: a, level: specialBgmVol(), ended: false };
+    b.inst.level = specialBgmVol();
+    specialAudioTryPlay();
     return b.inst;
   }
   function specialBgmStop(fade) {
     var b = BGM.special;
     b.want = false;
     b.duck = false;
-    if (!b.inst || !ctx) { b.inst = null; return; }
-    var a = b.inst;
+    if (b.inst) b.inst.ended = true;
     b.inst = null;
-    a.ended = true;
-    if (a.timer) { clearInterval(a.timer); a.timer = null; }
-    var ch = 'bgm';
-    var f = fade == null ? 0.9 : fade;
-    var t = ctx.currentTime;
-    try {
-      var g = a.gainNode.gain;
-      g.cancelScheduledValues(t);
-      g.setValueAtTime(Math.max(0.0001, g.value), t);
-      g.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, f));
-    } catch (e) {}
-    later(function () { try { a.gainNode.disconnect(); } catch (e) {} }, (f + 0.4) * 1000, ch, 'stop');
+    if (specialAudio) {
+      try { specialAudio.pause(); } catch (e) {}
+    }
+    specialNeedPick = true;   // 다음 진입 때 새로 랜덤 선택
+  }
+  /** 숨긴 탭에서 돌아왔을 때 스페셜 화면이면 이어서 재생 */
+  function specialResumeIfWanted() {
+    if (!BGM.special.want || muted || mixGainOf('bgm') <= 0) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    specialAudioTryPlay();
+  }
+  function specialBgmState() {
+    return {
+      src: specialAudio ? String(specialAudio.src || '') : '',
+      track: specialTrack,
+      paused: specialAudio ? !!specialAudio.paused : null,
+      time: specialAudio ? Number(specialAudio.currentTime || 0) : 0,
+      wanted: !!BGM.special.want,
+      tracks: SPECIAL_BGM_SRCS.slice()
+    };
   }
 
   /* 레거시 이름 유지 (메인 = 도약 화면 BGM) */
@@ -3039,7 +3113,7 @@
     /* 🍋 스페셜 뽑기 BGM — Special Warp · Special Partner (132 BPM 트랩 비트) */
     specialBgm: {
       start: function () { return specialBgmStart(); },
-      duck: function (on) { var b = BGM.special; b.duck = !!on; if (b.inst) bgmRamp('special', on ? b.cfg.duck : b.cfg.gain, on ? 0.6 : 1.0); },
+      duck: function (on) { var b = BGM.special; b.duck = !!on; specialAudioSync(); if (b.inst) b.inst.level = specialBgmVol(); },
       stop: function (fade) { specialBgmStop(fade); },
       isOn: function () { return !!BGM.special.inst; },
       level: function () { return BGM.special.inst ? BGM.special.inst.level : 0; }
@@ -3180,6 +3254,13 @@
         audioSession: (function () { try { return (navigator.audioSession && navigator.audioSession.type) || 'unsupported'; } catch (e) { return 'unsupported'; } })(),
         masterGain: master ? Math.round(master.gain.value * 1000) / 1000 : 0,
         mix: (function () { var o = {}; MIX_CATS.forEach(function (k) { o[k] = { on: mix[k].on, v: mix[k].v, gain: Math.round(mixGainOf(k) * 1000) / 1000 }; }); return o; })(),
+        specialSrc: function () { return specialAudio ? specialAudio.src : ''; },
+        specialPaused: function () { return specialAudio ? specialAudio.paused : null; },
+        specialTime: function () { return specialAudio ? specialAudio.currentTime : 0; },
+        specialWanted: function () { return !!BGM.special.want; },
+        specialState: specialBgmState,
+        specialTracks: function () { return SPECIAL_BGM_SRCS.slice(); },
+        specialPick: function (i) { specialNeedPick = false; specialAudioApplyTrack(i); },
         catGains: catIn ? (function () { var o = {}; for (var k in catIn) o[k] = Math.round(catIn[k].gain.value * 1000) / 1000; return o; })() : null,
         warpBgmGain: BGM.warp.cfg.gain,
         titleBgmGain: BGM.title.cfg.gain,

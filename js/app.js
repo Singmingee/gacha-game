@@ -3152,6 +3152,17 @@
   function openSsspCinema(r, wrap, opts) {
     var box = $('#ssspCinema');
     if (!box || !r || cinemaNow) return;
+    /* ⚡ v209 — 카드 이미지를 미리 불러오고 디코딩해 둡니다 (3D 플립 순간의 이미지 디코드 멈칫 제거) */
+    try {
+      var _imgUrl = r.card && r.card.img;
+      if (_imgUrl) {
+        var _pre = new Image();
+        try { _pre.decoding = 'async'; } catch (e) {}
+        _pre.src = _imgUrl;
+        if (_pre.decode) { try { _pre.decode().catch(function () {}); } catch (e) {} }
+      }
+    } catch (e) {}
+    try { scFx.cinEl = box; scFx.lowQ = false; scFx.qFrame = 0; } catch (e) {}
     /* 🎲 랜덤 상자처럼 결과 카드 그리드가 없는 곳에서도 재생 — wrap 은 잠금 표시용(없으면 임시 노드) */
     if (!wrap) wrap = document.createElement('div');
     cinemaNow = { r: r, wrap: wrap, kind: 'sssp', onDone: (opts && typeof opts.onDone === 'function') ? opts.onDone : null };
@@ -3532,6 +3543,33 @@
     if (!scFx.raf) scFx.raf = requestAnimationFrame(scFrame);
   }
 
+  /** ⚡ v209 — 매 프레임 생성하던 방사형 그라디언트를 미리 그려 둔 스프라이트로 대체 (iPad 페인트 비용 대폭↓) */
+  function scAuraSprite() {
+    var s = document.createElement('canvas');
+    s.width = 128; s.height = 128;
+    var c = s.getContext('2d');
+    if (!c) return s;
+    var g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,238,180,.30)');
+    g.addColorStop(0.5, 'rgba(255,190,120,.14)');
+    g.addColorStop(1, 'rgba(255,160,210,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    return s;
+  }
+  function scShardSprite(cool) {
+    var s = document.createElement('canvas');
+    s.width = 96; s.height = 16;
+    var c = s.getContext('2d');
+    if (!c) return s;
+    var g = c.createLinearGradient(0, 0, 96, 0);
+    g.addColorStop(0, 'rgba(255,170,220,0)');
+    g.addColorStop(0.5, cool ? 'rgba(190,230,255,.92)' : 'rgba(255,246,214,.95)');
+    g.addColorStop(1, 'rgba(255,214,140,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 7, 96, 2.4);
+    return s;
+  }
   function scGlowSprite() {
     var s = document.createElement('canvas');
     s.width = 64; s.height = 64;
@@ -3550,8 +3588,10 @@
   function scSpawnBurst(w, h) {
     var parts = [];
     var cx = w * 0.5, cy = h * 0.47, i;
-    var dust = w < 520 ? 150 : 220;
-    var shards = w < 520 ? 38 : 56;
+    /* ⚡ v209 — 파티클 수를 다듬어(≈30%↓) 같은 화려함을 더 부드러운 프레임으로 (grandeur 유지) */
+    var lite = false; try { lite = !!(document.body && document.body.classList.contains('lite-mode')); } catch (e) {}
+    var dust = (w < 520 ? 64 : 92) * (lite ? 0.55 : 1) | 0;
+    var shards = (w < 520 ? 18 : 24) * (lite ? 0.6 : 1) | 0;
     for (i = 0; i < dust; i++) {
       var a = Math.random() * Math.PI * 2;
       var sp = 80 + Math.random() * Math.random() * 860;
@@ -3589,7 +3629,22 @@
     var dt = Math.min(0.048, Math.max(0.008, (now - S.last) / 1000));
     S.last = now;
     var t = (now - S.t0) / 1000;
-    var cinEl = $('#ssspCinema');
+    if (!S.cinEl) S.cinEl = $('#ssspCinema');
+    var cinEl = S.cinEl;
+    /* ⚡ v209 — 적응형 품질 : 초반 프레임이 무거우면(평균 24ms 초과) 파티클·발광을 줄이고 30fps 로 전환 */
+    if (S.qFrame == null) S.qFrame = 0;
+    S.qFrame += 1;
+    if (S.qFrame === 10) { S.qT0 = now; }
+    if (S.qFrame === 34 && !S.lowQ) {
+      var avg = (now - (S.qT0 || now)) / 24;
+      if (avg > 24) {
+        S.lowQ = true;
+        var kept = [], kk;
+        for (kk = 0; kk < S.parts.length; kk++) if (S.parts[kk].k === 'meteor' || ((S.parts[kk].k === 'shard' || S.parts[kk].k === 'ember') ? (kk % 2 === 0) : (kk % 3 === 0))) kept.push(S.parts[kk]);
+        S.parts = kept;
+      }
+    }
+    if (S.lowQ && (S.qFrame & 1)) { S.last = now; S.raf = requestAnimationFrame(scFrame); return; }   // 30fps 렌더 스킵(물리 시간은 유지)
     /* 정체 숨긴 실루엣 — 시간이 갈수록 격렬해지는 떨림 (픽뚫 걱정 타임) */
     if (S.sil && cinEl && cinEl.classList.contains('is-suspense') && !cinEl.classList.contains('is-flash')) {
       if (!S.silStart) S.silStart = now;
@@ -3606,19 +3661,16 @@
 
     var glow = Math.min(1, t / 0.55);
     var rad = Math.min(S.w, S.h) * (0.22 + Math.min(1, t / 1.35) * 0.52);
-    var g = ctx.createRadialGradient(S.w / 2, S.h * 0.47, 0, S.w / 2, S.h * 0.47, rad);
-    g.addColorStop(0, 'rgba(255,238,180,' + (0.15 * glow).toFixed(3) + ')');
-    g.addColorStop(0.5, 'rgba(255,190,120,' + (0.07 * glow).toFixed(3) + ')');
-    g.addColorStop(1, 'rgba(255,160,210,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, S.w, S.h);
+    /* ⚡ v209 — 전체 화면 방사형 그라디언트/fillRect 제거 : 중앙 발광은 CSS 성운(.scx-nebula·.scx-halo)이 담당하고,
+       캔버스는 파티클만 가볍게 그립니다 (소프트웨어 래스터에서 가장 비싼 전체 화면 혼합 제거) */
 
     /* 카드가 등장한 뒤로는 아래에서 피어오르는 잔불 */
     if (t > 1.1) {
       S.gather += dt;
       var guard = 0;
-      while (S.gather > 0.04 && guard < 6) {
-        S.gather -= 0.04; guard += 1;
+      var emStep = S.lowQ ? 0.1 : 0.075;
+      while (S.gather > emStep && guard < 6) {
+        S.gather -= emStep; guard += 1;
         S.parts.push({
           k: 'ember', x: Math.random() * S.w, y: S.h + 8,
           vx: (Math.random() - 0.5) * 20, vy: -16 - Math.random() * 44,
@@ -3652,16 +3704,13 @@
         ctx.globalAlpha = Math.min(1, Math.sin(Math.min(1, k) * Math.PI)) * 0.72;
         ctx.drawImage(S.sprite, p.x - p.r * 3, p.y - p.r * 3, p.r * 6, p.r * 6);
       } else if (p.k === 'shard') {
+        /* ⚡ v209 — 캐시된 파편 스프라이트 (매 프레임 createLinearGradient 제거) */
+        if (!S.shardSprites) S.shardSprites = [scShardSprite(false), scShardSprite(true)];
         ctx.globalAlpha = Math.min(1, fade * 1.7);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot + p.spin * p.t);
-        var sg = ctx.createLinearGradient(-p.r, 0, p.r, 0);
-        sg.addColorStop(0, 'rgba(255,170,220,0)');
-        sg.addColorStop(0.5, p.hue > 0.5 ? 'rgba(255,246,214,.95)' : 'rgba(190,230,255,.9)');
-        sg.addColorStop(1, 'rgba(255,214,140,0)');
-        ctx.fillStyle = sg;
-        ctx.fillRect(-p.r, -0.9, p.r * 2, 1.8);
+        ctx.drawImage(S.shardSprites[p.hue > 0.5 ? 0 : 1], -p.r, -p.r * 0.09, p.r * 2, p.r * 0.18);
         ctx.restore();
       } else if (p.k === 'meteor') {
         var tail = 110 + 200 * Math.min(1, k * 3);
@@ -3693,7 +3742,8 @@
     var cv = $('#ssspCanvas');
     if (!cv || !cv.getContext) return;
     stopSsspFx();
-    var dpr = window.NebulaPerf ? window.NebulaPerf.dpr() : Math.min(window.devicePixelRatio || 1, 1.5);
+    /* ⚡ v209 — 소프트웨어 래스터·구형 iPad에서도 부드럽게 : 캔버스는 CSS 픽셀 해상도(1×)로 그립니다 (글로우는 원래 부드러워 차이 없음) */
+    var dpr = 1;
     var w = cv.clientWidth || window.innerWidth || 360;
     var h = cv.clientHeight || window.innerHeight || 640;
     cv.width = Math.round(w * dpr);
@@ -3731,6 +3781,7 @@
     scFx.parts = [];
     scFx.ctx = null;
     scFx.silStart = 0;
+    scFx.cinEl = null; scFx.lowQ = false; scFx.qFrame = 0;
   }
 
   function closeResults() {
@@ -4210,6 +4261,11 @@
     if (window.NebulaCurrencyWar && NebulaCurrencyWar.stopSpectate) { try { NebulaCurrencyWar.stopSpectate(); } catch (e) {} }
     if (window.NebulaHighLow && NebulaHighLow.stopSpectate) { try { NebulaHighLow.stopSpectate(); } catch (e) {} }
     if (window.NebulaHighLow && NebulaHighLow.isActive && NebulaHighLow.isActive()) NebulaHighLow.teardown();
+    /* v209 — 유물 · 원정 · 성운 탐사 · 성운의 시련 모달 정리 */
+    if (window.NebulaRelics && NebulaRelics.teardown) { try { NebulaRelics.teardown(); } catch (e) {} }
+    if (window.NebulaExpedition && NebulaExpedition.teardown) { try { NebulaExpedition.teardown(); } catch (e) {} }
+    if (window.NebulaRogue && NebulaRogue.teardown) { try { NebulaRogue.teardown(); } catch (e) {} }
+    if (window.NebulaTrial && NebulaTrial.teardown) { try { NebulaTrial.teardown(); } catch (e) {} }
     var adminModalEl = modalRoot.querySelector('.modal.is-admin');
     if (adminModalEl) adminModalEl.classList.remove('is-admin');
     var mEl2 = modalRoot.querySelector('.modal');
@@ -6109,6 +6165,7 @@
   var CD2_TABS = [
     ['enhance', 'bolt', '강화'],
     ['level', 'growth', '레벨업'],
+    ['imprint', 'sparkle', '별빛 각인'],
     ['partner', 'warp', '전용 장비'],
     ['dismantle', 'recycle', '분해']
   ];
@@ -6122,7 +6179,7 @@
     if (!auth.user) { showGate(); return; }
     cardDetailFrom = from === 'roster' ? 'roster' : 'collection';
     cardDetailId = id;
-    cardTab = (tab === 'enhance' || tab === 'level' || tab === 'partner' || tab === 'dismantle') ? tab : 'enhance';
+    cardTab = (tab === 'enhance' || tab === 'level' || tab === 'partner' || tab === 'dismantle' || tab === 'imprint') ? tab : 'enhance';
     openModal('carddetail', ico('card') + ' 카드 육성', renderCardDetail, { full: true });
   }
   /** ✨ 강화 직후 — 방금 열린/강화된 돌파 효과를 토스트로 체감 */
@@ -6559,6 +6616,7 @@
     var tabDefs = {
       enhance: lv >= ENH_MAX ? 'MAX' : '+' + lv,
       level: 'Lv.' + cardLv(id),
+      imprint: 'Lv.' + ((window.NebulaImprint && NebulaImprint.totalLevel) ? NebulaImprint.totalLevel(state, id) : 0),
       partner: !supOK ? '잠금' : (exSt.ready ? '✨ 보유' : (curSup ? '장착' : '없음')),
       dismantle: '중복 ' + Math.max(0, own - 1)
     };
@@ -6569,8 +6627,9 @@
     }).join('') + '</div>';
 
     var panelHtml = cardTab === 'level' ? cd2LevelPanel(card, ctx)
+      : (cardTab === 'imprint' ? ((window.NebulaImprint && NebulaImprint.panelHtml) ? NebulaImprint.panelHtml(card, ctx) : '')
       : (cardTab === 'partner' ? cd2PartnerPanel(card, ctx)
-      : (cardTab === 'dismantle' ? cd2DismantlePanel(card, ctx) : cd2EnhancePanel(card, ctx)));
+      : (cardTab === 'dismantle' ? cd2DismantlePanel(card, ctx) : cd2EnhancePanel(card, ctx))));
 
     body.innerHTML =
       '<div class="cd2 ' + gradeClass(card.grade) + '" style="--g:' + meta.color + '">' +
@@ -6595,6 +6654,7 @@
             cd2StatTile('체력', ico('heart'), st.hp, null) +
             cd2StatTile('전투력', ico('bolt'), combatPower(st), null) +
           '</div>' +
+          ((window.NebulaRelics && NebulaRelics.cardDetailHtml) ? NebulaRelics.cardDetailHtml(card) : '') +
           supMini +
           exBanner +
           skillHtml +
@@ -6614,13 +6674,15 @@
     } catch (e) {}
     bindLevelUpButtons(body);
     bindExclusiveEquip(body);
+    if (window.NebulaRelics && NebulaRelics.bindCardDetail) { try { NebulaRelics.bindCardDetail(body, id); } catch (e) {} }
+    if (cardTab === 'imprint' && window.NebulaImprint && NebulaImprint.bindPanel) { try { NebulaImprint.bindPanel(body, card, cd2Refresh); } catch (e) {} }
 
     /* 탭 전환 */
     $$('[data-cdtab]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         var t = b.dataset.cdtab;
         if (!t || (t === cardTab && b.classList.contains('cd2-tab'))) return;
-        if (t !== 'enhance' && t !== 'level' && t !== 'partner' && t !== 'dismantle') return;
+        if (t !== 'enhance' && t !== 'level' && t !== 'imprint' && t !== 'partner' && t !== 'dismantle') return;
         cardTab = t;
         if (window.Sound) window.Sound.ui('tab');
         cd2Refresh();
@@ -10173,6 +10235,8 @@
    *  · 막기 = 기 +10 · 연속 막기 불가(다음 턴 '⏳ 막기 재정비 1턴') · 공격 기 +14 · 필살기 ×2.25
    *  · 승리 시 <i class="jade" aria-hidden="true"></i> 즉시 지급 + saveState() 서버 저장 (패배 시 보상 없음 · 재도전 가능)
    * ==================================================================== */
+  /* 💎 v209 — 전투 전용 파티 override (성운의 시련 1/2파티 · 성운 탐사 파티) — Battle · BattleBridge 공유 */
+  var v209PartyOverride = null;
   var Battle = (function () {
     var DIFFS = {
       easy:   { key: 'easy',   label: ico('sprout') + ' 쉬움',  icon: ico('sprout'), reward: 40, credits: 130, hpMul: 1.22, atkMul: 1.10, grades: ['E', 'D', 'C'],           patterns: false, wallChance: 0,    frenzy: null,   skillSp: 20, spGain: 12, skillMul: 1.00, chargeMul: 2.05, tip: '입문용이지만 방심은 금지 · 적도 고유 스킬을 써요' },
@@ -10222,8 +10286,16 @@
         if (window.GachaBT && card && card.id) btK = GachaBT.statMul(card, e).hp || 1;
       } catch (err) {}
       var sup = (!noSup && card && card.id) ? E.equippedSupporter(state, card.id) : null;
-      /* 🌌 성흔 유대 — 내 파티에 같은 성흔 2명 이상이면 실제 전투 스탯에 반영 */
+      /* 🌌 성흔 시너지(같은 성흔 + 궁합 쌍) — 내 파티(또는 전투 전용 파티)에 반영 */
       var dzB = (!noSup && card && card.id) ? destinyPartyBonusFor(card.id) : null;
+      /* 💎 v209 유물 — 장착 유물 주옵·부옵·2/4세트·성흔 공명 보너스를 실제 전투 스탯에 반영 */
+      var rel = (!noSup && card && card.id && window.NebulaRelics && NebulaRelics.statBonus) ? NebulaRelics.statBonus(state, card.id, card) : null;
+      var relPct = rel ? rel.pct : { hpp: 0, atkp: 0, defp: 0 };
+      var relFlat = rel ? rel.flat : { hp: 0, atk: 0, def: 0 };
+      var dzHp = dzB ? (dzB.hp || 0) : 0, dzAtk = dzB ? (dzB.atk || 0) : 0, dzDef = dzB ? (dzB.def || 0) : 0;
+      /* ✦ v209 별빛 각인 — 스탯 % · 확장 전투 스탯 · 패시브 */
+      var imp = (!noSup && card && card.id && window.NebulaImprint) ? NebulaImprint.bonusFor(state, card.id) : null;
+      var impHp = imp ? imp.hpPct : 0, impAtk = imp ? imp.atkp : 0, impDef = imp ? imp.defp : 0;
       var supB = sup ? E.supporterBonus(sup, card.id) : null;
       return {
         level: lv,
@@ -10233,24 +10305,49 @@
         custom: !!custom,
         sup: sup ? { id: sup.id, name: sup.name, grade: sup.grade, bonus: supB } : null,
         destiny: dzB,
-        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult * btK * (1 + (dzB ? dzB.hp : 0) / 100)) + (supB ? supB.hp : 0),
-        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult * btK * (1 + (dzB ? dzB.atk : 0) / 100)) + (supB ? supB.atk : 0),
-        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult * btK * (1 + (dzB ? dzB.def : 0) / 100)) + (supB ? supB.def : 0)
+        relic: rel,
+        relicSets: rel ? rel.sets : [],
+        resonance: rel ? rel.resonance : 0,
+        hp: Math.round(hp0 * (1 + 0.07 * (lv - 1)) * (1 + 0.14 * e) * lvm.hp * mult * btK * (1 + (dzHp + relPct.hpp + impHp) / 100)) + (supB ? supB.hp : 0) + relFlat.hp,
+        atk: Math.round(atk0 * (1 + 0.05 * (lv - 1)) * (1 + 0.11 * e) * lvm.atk * mult * btK * (1 + (dzAtk + relPct.atkp + impAtk) / 100)) + (supB ? supB.atk : 0) + relFlat.atk,
+        def: Math.round(def0 * (1 + 0.04 * (lv - 1)) * (1 + 0.09 * e) * lvm.def * mult * btK * (1 + (dzDef + relPct.defp + impDef) / 100)) + (supB ? supB.def : 0) + relFlat.def,
+        /* v209 — 확장 전투 스탯 (유물 + 성흔 시너지 + 별빛 각인) */
+        imprint: imp,
+        spd: 100 + ((rel ? rel.spd || 0 : 0) + (dzB ? dzB.spd || 0 : 0) + (imp ? imp.spd : 0)),
+        cr: 5 + ((rel ? rel.cr || 0 : 0) + (dzB ? dzB.cr || 0 : 0) + (imp ? imp.cr : 0)),
+        cd: 150 + ((rel ? rel.cd || 0 : 0) + (dzB ? dzB.cd || 0 : 0) + (imp ? imp.cd : 0)),
+        heal: (rel ? rel.heal || 0 : 0) + (dzB ? dzB.heal || 0 : 0) + (imp ? imp.heal : 0),
+        brk: (rel ? rel.brk || 0 : 0) + (dzB ? dzB.brk || 0 : 0) + (imp ? imp.brk : 0),
+        dr: Math.min(45, (rel ? rel.dr || 0 : 0) + (dzB ? dzB.dr || 0 : 0)),
+        spStart: (rel ? rel.spStart || 0 : 0) + (dzB ? dzB.spStart || 0 : 0) + (imp ? imp.spStart : 0),
+        spPerTurn: (rel ? rel.spPerTurn || 0 : 0) + (dzB ? dzB.spPerTurn || 0 : 0) + (imp ? imp.spPerTurn : 0),
+        regen: (rel ? rel.regen || 0 : 0) + (dzB ? dzB.regen || 0 : 0) + (imp ? imp.regen : 0),
+        weakDmg: (rel ? rel.weakDmg || 0 : 0) + (imp ? imp.weakDmg : 0),
+        skillDmg: (rel ? rel.skillDmg || 0 : 0) + (imp ? imp.skillDmg : 0),
+        followDmg: rel ? rel.followDmg || 0 : 0,
+        basicDmg: imp ? imp.basicDmg : 0,
+        specialDmg: imp ? imp.specialDmg : 0,
+        firstTurnDmg: imp ? imp.firstTurnDmg : 0,
+        shieldPct: (dzB ? dzB.shieldPct || 0 : 0) + (imp ? imp.shieldPct : 0)
       };
     }
 
-    /** 🌌 파티 성흔 유대 — state.party 안의 카드에만 적용되는 보너스(%) */
-    var _dzCache = { key: '', mods: null };
+    /** 🌌 파티 성흔 시너지 — state.party(또는 전투 전용 파티 override) 카드에 적용되는 보너스 */
+    var _dzCache = { key: '', mods: null, syn: null };
+    function effectivePartyIds() {
+      if (v209PartyOverride && v209PartyOverride.length) return v209PartyOverride.slice();
+      try { return (window.GachaParty && GachaParty.ids) ? GachaParty.ids(state) : (Array.isArray(state.party) ? state.party : []); } catch (e) { return []; }
+    }
     function destinyPartyBonusFor(cardId) {
-      var party = [];
-      try { party = (window.GachaParty && GachaParty.ids) ? GachaParty.ids(state) : (Array.isArray(state.party) ? state.party : []); } catch (e) { party = []; }
+      var party = effectivePartyIds();
       if (!party.length || party.indexOf(cardId) < 0) return null;
       var key = party.join('|');
       if (_dzCache.key !== key) {
         var syn = null;
         try { syn = (window.NebulaNewContent && NebulaNewContent.destinySynergy) ? NebulaNewContent.destinySynergy(party) : null; } catch (e) { syn = null; }
         _dzCache.key = key;
-        _dzCache.mods = (syn && syn.mods && (syn.mods.atk || syn.mods.hp || syn.mods.def)) ? syn.mods : null;
+        _dzCache.syn = syn;
+        _dzCache.mods = (syn && syn.mods && Object.keys(syn.mods).some(function (k) { return syn.mods[k]; })) ? syn.mods : null;
       }
       return _dzCache.mods;
     }
@@ -11381,6 +11478,27 @@
     destinySynergy: function (ids) {
       try { return (window.NebulaNewContent && NebulaNewContent.destinySynergy) ? NebulaNewContent.destinySynergy(ids) : null; } catch (e) { return null; }
     },
+    /* 🌌 v209 — 성흔 시너지 칩·설명 팝업 */
+    destinyChipsHtml: function (ids) {
+      try { return (window.NebulaNewContent && NebulaNewContent.destinyChipsHtml) ? NebulaNewContent.destinyChipsHtml(ids) : ''; } catch (e) { return ''; }
+    },
+    openDestinyHelp: function (ids) {
+      try { return (window.NebulaNewContent && NebulaNewContent.openDestinyHelp) ? NebulaNewContent.openDestinyHelp(ids) : false; } catch (e) { return false; }
+    },
+    /* 💎 v209 — 유물 · 원정 ─ 탐사 · 시련 */
+    setPartyOverride: function (ids) { v209PartyOverride = (Array.isArray(ids) && ids.length) ? ids.slice() : null; try { Battle.bustDestinyCache && Battle.bustDestinyCache(); } catch (e) {} return v209PartyOverride ? v209PartyOverride.length : 0; },
+    clearPartyOverride: function () { v209PartyOverride = null; try { Battle.bustDestinyCache && Battle.bustDestinyCache(); } catch (e) {} return true; },
+    partyOverride: function () { return v209PartyOverride ? v209PartyOverride.slice() : null; },
+    relicSummary: function (cardId) { try { return (window.NebulaRelics && NebulaRelics.summaryFor) ? NebulaRelics.summaryFor(state, cardId) : null; } catch (e) { return null; } },
+    relicMini: function (card) { try { return (window.NebulaRelics && NebulaRelics.miniBadge) ? NebulaRelics.miniBadge(card) : ''; } catch (e) { return ''; } },
+    openRelics: function (tab) { try { if (window.NebulaRelics) NebulaRelics.open(tab); } catch (e) {} },
+    openExpedition: function () { try { if (window.NebulaExpedition) NebulaExpedition.open(); } catch (e) {} },
+    openRogue: function () { try { if (window.NebulaRogue) NebulaRogue.open(); } catch (e) {} },
+    openTrial: function () { try { if (window.NebulaTrial) NebulaTrial.open(); } catch (e) {} },
+    friendIds: function () { try { return Object.keys((social && social.friends) || {}); } catch (e) { return []; } },
+    openImprint: function (cardId) { try { if (window.NebulaImprint) NebulaImprint.open(cardId); } catch (e) {} },
+    imprintBonus: function (cardId) { try { return (window.NebulaImprint && NebulaImprint.bonusFor) ? NebulaImprint.bonusFor(state, cardId) : null; } catch (e) { return null; } },
+    logActivity: logActivity,
     perkData: function (id) { var c = E.BY_ID[id]; var p = c ? limitPerkOf(c) : null; return p && p.perk ? p.perk : null; },
     supporterOf: function (cardId) { return E.equippedSupporter(state, cardId); },
     buildCard: buildCard,
@@ -13676,6 +13794,21 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "💎 유물 던전 · 🚀 원정 파견 · 🌌 성운 탐사 · ✦ 별빛 각인 (v209)",
+      items: [
+        { title: "💎 유물 파밍 던전 — 부옵션 깎기 + 전 캐릭터 맞춤 자동 적용", text: "관·수·의·각 4부위와 유물 세트 8종(성진의 검의 · 질풍의 추적자 · 빙결의 성벽 · 개화의 성소 · 잔향의 성가 · 균열의 파쇄자 · 작열의 화광 · 성광의 수호)이 추가됐습니다. 세트별 난이도 I~IV 구역에서 번개 에너지로 입장해 유물을 얻고, 강화(+0→+15)하며 +3/+6/+9/+12/+15 마다 랜덤 부옵션이 추가·강화됩니다. 불필요한 유물은 등급별 일괄 분해(잠금·장착 중 제외)로 유물 파편을 회수하고, 유물 강화핵은 파편으로 변환할 수 있습니다. 보유한 모든 캐릭터에게 역할·속성·성흔에 맞는 스타터 유물 4부위가 자동으로 지급·장착되며(이미 장착한 슬롯은 유지), 카드 상세·장착 화면의 [추천 유물 자동 장착]으로 원탭 장착할 수 있어요. 장착 유물의 주옵·부옵·2/4세트 효과와 궁합 세트의 ★ 성흔 공명이 실제 전투 스탯(공격·체력·방어·치명타 확률/피해·속도·치유량·격파 효율·받는 피해 감소 등)에 반영됩니다." },
+        { title: "🚀 원정 파견 — 2·4·8·12시간 방치형 수확", text: "성운 광맥(성운 크레딧) · 기억의 서고(경험치 물약) · 유물 잔해 지대(유물 파편) · 별빛 균열(유물 강화핵 + 소량 은하옥) 4개 구역에 카드를 파견합니다. 구역마다 2~3장을 배치하고 같은 카드는 두 원정에 동시에 보낼 수 없어요. 권장 역할/속성 카드가 있으면 +25%(최대 +50%) 보너스, [추천 자동 배치]를 지원하며 완료되면 홈 배지로 알리고 [모두 수령] · [같은 조합 다시 보내기]로 바로 이어갈 수 있습니다. 진행 상황은 새로고침·기기 변경에도 유지됩니다." },
+        { title: "🌌 성운 탐사 — 로그라이크 5층 분기 미로", text: "5층 분기 맵 + 최종 보스(13노드)를 전투 · 정예 · 사건(선택지) · 상점(탐사 코인 전용) · 휴식(회복 · 부활 · 유물 강화)에서 골라 나아갑니다. 전투·정예 승리 후 축복 3택 중 하나를 고르고(검광 · 성벽 · 질풍 · 균열 · 은총 5테마, 같은 테마 3개/6개 시너지, 성흔 궁합 시 ★ 성흔 공명!), 기물 12종으로 매 판 빌드가 달라집니다. 파티 4인의 장착 유물이 그대로 반영되고 방 이동 시 남은 HP 비율이 유지되며, 새로고침해도 이어서 탐사할 수 있습니다. 중도 포기는 확인을 거치며 보스 클리어 보상을 받지 못합니다." },
+        { title: "⏳ 성운의 시련 — 2파티 기믹 보스 랭킹전", text: "1파티(전반전) · 2파티(후반전) 8인을 서로 겹치지 않게 편성해 매주 로테이션되는 기믹 보스에 도전합니다(같은 캐릭터 중복 편성 불가). 보스마다 고유 약점과 기믹이 있습니다 — 빙결 충전(약점 격파로 차단), 용암 파편(소환물을 모두 제거하면 보호막 해제), 균열 노출(격파 시 행동 게이지 후퇴 + 받는 피해 증가). 남은 턴 · 약점 격파 · 무사망 · 남은 행동 게이지 · 남은 HP로 점수를 매겨 랭크(C~ASTRA)를 받고 주간 친구 순위표에 최고 기록이 등록되며, 점수 구간별 첫 클리어 보상(성운 크레딧 · 유물 파편 · 경험치 물약 · 소량 은하옥)이 지급됩니다." },
+        { title: "✦ 별빛 각인 — 전 캐릭터 스킬·능력치 노드 트리", text: "모든 캐릭터가 역할·속성·성흔에 맞춘 고유 각인 트리를 갖습니다. 핵심 스킬 4종(기본 공격 · 전술 스킬 · 필살기 · 고유 특성, Lv.1~6), 능력치 노드 4종(Lv.1~5), 대형 패시브 2종(조건 개방)으로 구성되며, 성운 크레딧과 유물 파편(+고레벨은 유물 강화핵)으로 개방합니다. 개방한 보너스는 카드 스탯은 물론 기본 공격 · 전술 스킬 · 필살기 배율과 첫 턴 피해 · 시작 보호막 같은 패시브로 실제 전투와 성운 탐사 · 성운의 시련에도 반영됩니다. 카드 상세의 [별빛 각인] 탭에서 [추천 일괄 개방]을 사용할 수 있어요." },
+        { title: "✨ 4인 파티 편성 시인성 개선 · 성흔 시너지 확장", text: "파티 편성 화면의 중복 제목을 정리하고, 4인 슬롯의 카드 썸네일과 이름 · 등급 · 레벨 · 역할 · 속성 · 성흔 · 장착 유물 배지를 크고 또렷하게 다듬었습니다. 하단 카드 목록은 열 수를 줄여 등급 · 픽업 · 편성됨 배지가 겹치지 않게 했고, 활성 시너지와 미활성 시너지를 밝기와 테두리로 명확히 구분했습니다. 같은 성흔 2명 이상 보너스와 궁합 성흔 쌍 시너지가 추가되어 편성의 재미가 커졌습니다." },
+        { title: "🛒 화폐전쟁 상점 — 2성/3성 합성 강조 · 뒤 배경 선명하게", text: "화폐전쟁 상점을 열어도 뒤의 보드와 대기석(내 덱)이 흐려지지 않고 선명하게 보입니다. 보유 기물을 1성 기준으로 환산해 이번 상점 구매로 2성이 가능하면 은은한 반짝임과 ★★ 합성! 배지로, 3성까지 가능하면 황금빛 테두리와 ★★★ 완성! 배지로 강조합니다. 상점에서 리롤 · 구매 · 판매를 해도 강조 표시가 즉시 갱신됩니다." },
+        { title: "🎵 스페셜 워프 배경음 교체 · ASTRA 등장 연출 최적화", text: "스페셜 워프 · 스페셜 장비 화면에 들어가면 전용 배경음이 재생되고, 화면을 벗어나거나 탭을 숨기면 정지합니다. ASTRA 등장 연출은 웅장한 폭발 연출과 사운드는 그대로 유지하면서 이미지 미리 불러오기와 효과 정리로 끊김을 줄였습니다." },
+        { title: "📱 홈 화면에 추가(PWA) 패치노트 잘림 수정", text: "홈 화면에 추가해 전체화면으로 열었을 때 맨 아래 패치노트가 잘려 더 스크롤되지 않던 문제를 고쳤습니다. 하단 안전 여백을 보강해 마지막 항목까지 여유 있게 보이고, 상단 상태바와 겹치지 않도록 안전 여백을 조정했습니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "⚡ 서버 안정화 · 렉 최소화 · 안내 문구 바로잡기",
       items: [
         { title: "⚡ 서버 안정화 — 필요한 순간에만 통신", text: "탭을 숨기거나 화면을 떠나 있는 동안은 게임 정보 확인(접속자 · 전광판 · 초대함 · 방 · 관전 · 버전 확인 · 설정 확인)을 멈추고, 돌아오면 바로 최신 상태를 확인합니다. 같은 정보를 두 번 불러오지 않도록 합치고, 설정이 바뀌지 않았으면 '변경 없음(304)'으로 확인해 60초마다 받던 설정 본문을 다시 받지 않습니다. 연결이 불안정하면 지수 백오프(+지터)로 간격을 늘려 다시 시도합니다." },
@@ -14180,8 +14313,17 @@
   function syncPatchNotesScroll() {
     var host = $('#pnList');
     if (!host) return;
-    var cards = Array.prototype.slice.call(host.querySelectorAll('.pn-card'));
     var hint = $('#pnScrollHint');
+    /* 📱 v209 — 홈이 숨겨진 동안(부팅 직후 · 타이틀 화면 · PWA 독립 실행 초기화)에는
+     *   요소 크기가 0 이라 maxHeight 를 잘못 계산해 패치노트가 잘렸습니다.
+     *   보이지 않으면 인라인 maxHeight 를 비워 두고, 홈이 나타날 때 다시 계산합니다. */
+    if (!host.getClientRects().length || host.clientWidth === 0) {
+      host.style.maxHeight = '';
+      host.classList.remove('is-scrollable');
+      if (hint) hint.hidden = true;
+      return;
+    }
+    var cards = Array.prototype.slice.call(host.querySelectorAll('.pn-card'));
     host.style.maxHeight = '';
     var over = false;
     if (cards.length > 1) {
@@ -14191,6 +14333,7 @@
       var sumH = prevSum ? prevSum.getBoundingClientRect().height : 40;
       var want = Math.ceil(firstBottom - hostTop + 8 + sumH + 14);   // 최신 전체 + 바로 이전 제목 + 살짝 여유
       var cap = Math.max(220, Math.min(Math.round((window.innerHeight || 800) * 0.52), 440));
+      if (!(want > 60)) want = cap;                                // 측정 실패 시 기본값으로 (잘림 방지)
       host.style.maxHeight = Math.min(want, cap) + 'px';
       over = host.scrollHeight > host.clientHeight + 2;
     } else {
@@ -14222,6 +14365,10 @@
       document.fonts.ready.then(function () { syncPatchNotesScroll(); });
     }
     window.addEventListener('load', function () { setTimeout(syncPatchNotesScroll, 60); });
+    /* v209 — PWA 독립 실행 복귀 · 회전 · 탭 복귀 시에도 다시 계산 */
+    window.addEventListener('pageshow', function () { setTimeout(syncPatchNotesScroll, 80); });
+    window.addEventListener('orientationchange', function () { setTimeout(syncPatchNotesScroll, 260); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(syncPatchNotesScroll, 80); });
   }
 
   function applyPatchNotes(raw) {
@@ -14378,7 +14525,8 @@
       ['patchnotes', ico('clipboard'), '패치노트'],
       ['bugs', ico('warn'), '버그 제보'],
       ['codes', ico('coupon'), '충전 코드'],
-      ['flags', ico('potion'), '신규 기능 공개']
+      ['flags', ico('potion'), '신규 기능 공개'],
+      ['players', ico('users'), '플레이어 관리']
     ];
     body.innerHTML =
       '<div class="admin-head">' +
@@ -14426,6 +14574,10 @@
     else if (adminTab === 'flags') {
       if (window.NebulaNewContent && window.NebulaNewContent.renderAdminFlags) window.NebulaNewContent.renderAdminFlags(box, refreshModal);
       else box.innerHTML = '<p class="empty-note">신규 기능 공개 설정 모듈을 불러오지 못했어요.</p>';
+    }
+    else if (adminTab === 'players') {
+      if (window.NebulaAdmin && window.NebulaAdmin.renderPlayersTab) window.NebulaAdmin.renderPlayersTab(box);
+      else box.innerHTML = '<p class="empty-note">플레이어 관리 모듈을 불러오지 못했어요.</p>';
     }
     else renderCardEdit(box);
   }
@@ -16325,6 +16477,19 @@
         else if (id === 'bug') openBugReport();
       });
     });
+    /* 💎 v209 — 홈 신규 콘텐츠 토벌전(유물 · 원정 · 성운 탐사 · 성운의 시련) */
+    $$('[data-v209-go]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!auth.user) { showGate(); return; }
+        if (window.Sound) window.Sound.ui('open');
+        var k = b.getAttribute('data-v209-go');
+        if (k === 'relic') { if (window.NebulaRelics) NebulaRelics.open('dungeon'); }
+        else if (k === 'expedition') { if (window.NebulaExpedition) NebulaExpedition.open(); }
+        else if (k === 'rogue') { if (window.NebulaRogue) NebulaRogue.open(); }
+        else if (k === 'trial') { if (window.NebulaTrial) NebulaTrial.open(); }
+      });
+    });
 
     document.addEventListener('keydown', function (ev) {
       var tourEl = $('#tutOverlay');
@@ -16377,7 +16542,7 @@
     if (mainEl) mainEl.hidden = (want !== 'warp');
     document.body.classList.toggle('home-on', want === 'home');
     document.body.classList.toggle('warp-on', want === 'warp');
-    if (want === 'home') { renderHome(); schedulePickupIntro(1700); }
+    if (want === 'home') { renderHome(); schedulePickupIntro(1700); try { requestAnimationFrame(function () { syncPatchNotesScroll(); }); setTimeout(syncPatchNotesScroll, 180); } catch (e) {} }
     else { renderStatus(); renderBannerTimer(); }
     updateDealWidget();
     if (!(opts && opts.keepScroll)) { try { window.scrollTo(0, 0); } catch (e) {} }
@@ -16536,6 +16701,16 @@
     try { if (window.NebulaXmas) window.NebulaXmas.refresh(); } catch (e) {}
     try { if (window.NebulaBounty) window.NebulaBounty.refresh(); } catch (e) {}
     try { if (window.NebulaChat) window.NebulaChat.refresh(); } catch (e) {}
+    try { if (window.NebulaRelics) NebulaRelics.ensureStarters(state, { silent: true }); } catch (e) {}
+    try { if (window.NebulaExpedition && NebulaExpedition.refreshHome) NebulaExpedition.refreshHome(); } catch (e) {}
+    try { if (window.NebulaRogue && NebulaRogue.refreshHome) NebulaRogue.refreshHome(); } catch (e) {}
+    try { if (window.NebulaTrial && NebulaTrial.refreshHome) NebulaTrial.refreshHome(); } catch (e) {}
+    try {
+      var _nk = 'astra_new_v209', _nv = Number(localStorage.getItem(_nk) || 0);
+      if (!_nv) { _nv = Date.now(); localStorage.setItem(_nk, String(_nv)); }
+      var _nb = document.getElementById('homeV209New');
+      if (_nb) _nb.hidden = !(Date.now() - _nv < 24 * 3600 * 1000);
+    } catch (e) {}
     scheduleHomeGridLayout();
   }
 
@@ -20132,6 +20307,14 @@
     }
     startScheduleWatch();                                  // ⏰ 픽업 자동 전환 예약 감시
     startPresence();                                       // 🟢 실시간 접속자 수
+    /* 💎 v209 — 보유 카드 전원에게 맞춤 스타터 유물 자동 적용 (빈 슬롯만 · 멱등) */
+    try {
+      if (window.NebulaRelics && NebulaRelics.ensureStarters) {
+        var _rsNew = NebulaRelics.ensureStarters(state, { silent: true });
+        if (_rsNew > 0) saveState({ immediate: true });
+      }
+    } catch (e) {}
+    startModerationWatch();                                // 🛡️ v209 — 차단·추방 감시 (40초 · 숨긴 탭 정지)
     startLiveAnnouncements();                              // 📢 실시간 대박 뽑기 알림
     syncLuckyFromServer().then(function () { startLuckyAuto(); }, function () { startLuckyAuto(); });   // 🎰 10일 행운 출석 — 서버 기록 병합 후 자동 팝업
     startDealWidget();                                     // 🔥 오늘의 특가 로테이션
@@ -20418,6 +20601,98 @@
   function startTutorial() { startTour({ first: true, force: true }); }
   function finishTutorial(saveDone) { endTour(!!saveDone, false); }
 
+  /* ══════════════════════════════════════════════════════════════════════
+   *  🛡️ v209 — 관리자 플레이어 관리: 차단(Ban) · 강제 추방(Kick) 감지
+   * ------------------------------------------------------------------
+   *  · RTDB /gacha/moderation/{uid} = { banned, banReason, banUntil(0=영구),
+   *    forceLogoutAt, updatedAt, updatedBy }
+   *  · 새 SSE 없음 — 활성 세션은 40초마다(숨긴 탭 정지 · 복귀 시 1회) 자기 uid 만 확인
+   * ==================================================================== */
+  var modState = { timer: null, checking: false, baseline: 0, overlay: false };
+  function normModeration(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return {
+      banned: raw.banned === true, banReason: String(raw.banReason || ''),
+      banUntil: Math.max(0, Number(raw.banUntil) || 0),
+      forceLogoutAt: Math.max(0, Number(raw.forceLogoutAt) || 0),
+      updatedAt: Math.max(0, Number(raw.updatedAt) || 0), updatedBy: String(raw.updatedBy || '')
+    };
+  }
+  function isBanActive(md, now) { return !!(md && md.banned && (md.banUntil === 0 || md.banUntil > (now || Date.now()))); }
+  function fmtBanUntil(ts) {
+    if (!ts) return '영구 차단';
+    try { return new Date(ts).toLocaleString('ko-KR') + ' 까지'; } catch (e) { return ts + ' 까지'; }
+  }
+  function loadModeration(uid) {
+    if (!window.GachaFB || !uid) return Promise.resolve(null);
+    return Promise.resolve().then(function () { return FB.get('/moderation/' + encodeURIComponent(uid)); }).then(normModeration, function () { return null; });
+  }
+  function banMessageOf(md) {
+    return '차단된 계정입니다.' + (md && md.banReason ? ' 사유: ' + md.banReason : '') + ' · ' + fmtBanUntil(md ? md.banUntil : 0);
+  }
+  function showBanOverlay(md) {
+    hideBanOverlay();
+    var root = document.createElement('div');
+    root.id = 'modBanRoot'; root.className = 'modban-root';
+    root.setAttribute('role', 'alertdialog'); root.setAttribute('aria-modal', 'true');
+    root.innerHTML =
+      '<div class="modban-scrim"></div>' +
+      '<div class="modban-card">' +
+        '<span class="modban-ico">' + ico('ban') + '</span>' +
+        '<h2>이용이 제한된 계정입니다</h2>' +
+        '<p class="modban-reason"><b>사유</b> ' + esc((md && md.banReason) || '운영 정책 위반') + '</p>' +
+        '<p class="modban-until"><b>해제</b> ' + esc(fmtBanUntil(md ? md.banUntil : 0)) + '</p>' +
+        '<button class="solid-btn sm" type="button" id="modBanClose">확인</button>' +
+      '</div>';
+    document.body.appendChild(root);
+    modState.overlay = true;
+    var cl = root.querySelector('#modBanClose');
+    if (cl) cl.addEventListener('click', function () { hideBanOverlay(); });
+  }
+  function hideBanOverlay() {
+    var el = document.getElementById('modBanRoot');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    modState.overlay = false;
+  }
+  function stopModerationWatch() {
+    if (modState.timer) { clearInterval(modState.timer); modState.timer = null; }
+    modState.checking = false;
+  }
+  function forceKickOut(kind, md, uid) {
+    stopModerationWatch();
+    var who = uid || (auth.user && auth.user.id) || '';
+    try { FB.put('/presence/' + encodeURIComponent(who), null).catch(function () {}); } catch (e) {}
+    if (kind === 'banned') {
+      logout();
+      showBanOverlay(md);
+      var errEl = $('#loginErr'); if (errEl) errEl.textContent = banMessageOf(md);
+    } else {
+      logout();
+      toast('관리자에 의해 로그아웃되었습니다.' + (md && md.banReason ? ' (' + md.banReason + ')' : ''), 'warn');
+    }
+  }
+  function checkModerationOnce(force) {
+    if (!auth.user || modState.checking) return Promise.resolve();
+    if (!force && document.hidden) return Promise.resolve();
+    modState.checking = true;
+    var uid = auth.user.id, gen = syncGen;
+    return loadModeration(uid).then(function (md) {
+      modState.checking = false;
+      if (gen !== syncGen || !auth.user || auth.user.id !== uid) return;
+      if (isBanActive(md)) { forceKickOut('banned', md, uid); return; }
+      if (md && md.forceLogoutAt && md.forceLogoutAt > modState.baseline) { forceKickOut('kick', md, uid); return; }
+    }, function () { modState.checking = false; });
+  }
+  function startModerationWatch() {
+    stopModerationWatch();
+    modState.baseline = Date.now();
+    modState.timer = setInterval(function () { checkModerationOnce(false); }, 40000);
+    setTimeout(function () { if (auth.user) checkModerationOnce(true); }, 1200);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && auth.user) checkModerationOnce(true);
+  });
+
   function signup(idRaw, pw, nick) {
     var id = normId(idRaw);
     return FB.loadUser(id).catch(function () { return null; }).then(function (existing) {
@@ -20449,12 +20724,20 @@
     return loadServerUser(id).then(function (loaded) {
       var rec = loaded.rec;
       if (!rec || !rec.hash) throw '그 아이디를 찾을 수 없어요. 아이디를 확인하거나 회원가입해 주세요.';
-      return hashPw(pw, rec.salt || '').then(function (hash) {
-        if (hash !== rec.hash) throw '비밀번호가 맞지 않아요.';
-        applyUser(rec, { etag: loaded.etag, serverStamp: loaded.serverStamp });
-        logActivity('login', '@' + id + ' 로그인 · 🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(state.gems),
-          { tickets: state.tickets, stdTickets: state.stdTickets || 0, gems: state.gems });
-        toast('@' + id + ' 로그인 완료 · 서버에서 기록을 불러왔어요.', 'gold');
+      return loadModeration(id).then(function (md) {
+        if (isBanActive(md)) {
+          showBanOverlay(md);
+          var le = $('#loginErr'); if (le) le.textContent = banMessageOf(md);
+          return Promise.reject(banMessageOf(md));
+        }
+        return hashPw(pw, rec.salt || '').then(function (hash) {
+          if (hash !== rec.hash) throw '비밀번호가 맞지 않아요.';
+          hideBanOverlay();
+          applyUser(rec, { etag: loaded.etag, serverStamp: loaded.serverStamp });
+          logActivity('login', '@' + id + ' 로그인 · 🎫 ' + fmt(state.tickets) + ' · 🌌 ' + fmt(state.stdTickets || 0) + ' · <i class="jade" aria-hidden="true"></i> ' + fmt(state.gems),
+            { tickets: state.tickets, stdTickets: state.stdTickets || 0, gems: state.gems });
+          toast('@' + id + ' 로그인 완료 · 서버에서 기록을 불러왔어요.', 'gold');
+        });
       });
     }, function () {
       throw '서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.';
@@ -20464,6 +20747,7 @@
   function logout() {
     if (auth.user) { logActivity('logout', '@' + auth.user.id + ' 로그아웃'); }
     if (auth.user) flushState();
+    stopModerationWatch();
     syncGen += 1;
     clearTimeout(pushTimer);
     pushing = false; pushAgain = false; conflictRetry = 0;
@@ -20576,6 +20860,27 @@
         showGate();
         return;
       }
+      /* 🛡️ v209 — 차단된 계정은 자동 로그인을 막고 사유·해제 시각 안내 */
+      loadModeration(rec.id).then(function (md) {
+        if (!isBanActive(md)) { autoLoginProceed(sess, rec, loaded); return; }
+        try { if (storageOK) localStorage.removeItem(SESS_KEY); } catch (e) {}
+        showGate();
+        showBanOverlay(md);
+        var le = $('#loginErr'); if (le) le.textContent = banMessageOf(md);
+        toast(banMessageOf(md), 'warn');
+      }, function () { autoLoginProceed(sess, rec, loaded); });
+    }, function (err) {
+      setBoot(false);
+      console.warn('자동 로그인 서버 연결 실패', err);
+      /* 🛡️ v207 — 서버를 불러오지 못했을 때 낡은 로컬 세션 state 로 시작/저장하지 않습니다(서버 덮어쓰기 사고 방지).
+       *  세션 id 는 남겨 두어 다음 새로고침/재시도 때 서버에서 최신 기록을 다시 불러옵니다. */
+      showGate();
+      toast('서버에 연결되지 않아 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
+    });
+  }
+
+  function autoLoginProceed(sess, rec, loaded) {
+    (function () {
       /* 🛟 저장 직전 새로고침해 서버에 아직 못 올라간 내 최신 기록(초보 할인 잠금 · 이벤트 수령 등)이 있으면 로컬 것을 유지 */
       var usedLocalNewer = false;
       var hadServerLock = !!(rec.beginnerDeal && (rec.beginnerDeal === true || rec.beginnerDeal.used === true));
@@ -20606,14 +20911,7 @@
         try { saveState({ immediate: true }); } catch (e) {}
       }
       toast('자동 로그인 · @' + rec.id + '님의 기록을 서버에서 불러왔어요.', 'gold');
-    }, function (err) {
-      setBoot(false);
-      console.warn('자동 로그인 서버 연결 실패', err);
-      /* 🛡️ v207 — 서버를 불러오지 못했을 때 낡은 로컬 세션 state 로 시작/저장하지 않습니다(서버 덮어쓰기 사고 방지).
-       *  세션 id 는 남겨 두어 다음 새로고침/재시도 때 서버에서 최신 기록을 다시 불러옵니다. */
-      showGate();
-      toast('서버에 연결되지 않아 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 'warn');
-    });
+    })();
   }
 
   function bindAuth() {
