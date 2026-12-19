@@ -3423,6 +3423,8 @@
 
     if (window.Sound) {
       if (window.Sound.ambience) window.Sound.ambience.stop(0.45);
+      /* 🎵 v211 — ★5 공개 화면 진입: 배너 LEMONADE 는 부드럽게 멈추고, 카드 공개 순간 이 화면 전용으로 Kiss n tell 이 페이드 인 */
+      if (window.Sound.specialBgm && window.Sound.specialBgm.stop) { try { window.Sound.specialBgm.stop(0.25); } catch (e) {} }
       if (window.Sound.reveal && window.Sound.reveal.five) window.Sound.reveal.five({ partner: partner });
     }
 
@@ -3452,7 +3454,7 @@
     revealTimers.push(setTimeout(function () {
       if (!cinemaNow || cinemaNow.kind !== 'five') return;
       box.classList.add('is-card');
-      /* 🎵 v210 — ★5 카드가 공개되는 순간, 스페셜 BGM 이 Kiss n tell 이 아니면 부드럽게 전환·페이드 인 */
+      /* 🎵 v211 — ★5 카드 공개 화면 전용 등장곡: Kiss n tell 을 인트로 0초가 아닌 훅('Dee-da-da-dee') 지점부터 페이드 인 */
       if (window.Sound && window.Sound.specialBgm && window.Sound.specialBgm.kissNTell) {
         try { window.Sound.specialBgm.kissNTell(); } catch (e) {}
       }
@@ -3497,6 +3499,10 @@
     if (opts.skipRest) cinemaQueue = [];
     var box = $(isFive ? '#fiveCinema' : '#ssspCinema');
     if (!box) return;
+    /* 🎵 v211 — ★5 공개 화면을 떠나면(감상 완료 · SKIP · 다음 카드 · 종료) Kiss n tell 즉시 페이드 아웃 후 정지 */
+    if (isFive && window.Sound && window.Sound.specialBgm && window.Sound.specialBgm.kissStop) {
+      try { window.Sound.specialBgm.kissStop(0.35); } catch (e) {}
+    }
 
     var finish = function () {
       if (isFive) {
@@ -3830,6 +3836,7 @@
     if (window.Sound) {
       window.Sound.summon.stop(0.5);
       if (window.Sound.ssspCinema && window.Sound.ssspCinema.stop) { try { window.Sound.ssspCinema.stop(0.3); } catch (e) {} }
+      if (window.Sound.specialBgm && window.Sound.specialBgm.kissStop) { try { window.Sound.specialBgm.kissStop(0.3); } catch (e) {} }
       if (window.Sound.ambience) window.Sound.ambience.stop(1.0);
       window.Sound.ui('close');
     }
@@ -13906,6 +13913,16 @@
   var DEFAULT_PATCH_NOTES = [
     {
       tag: '최신 패치',
+      title: "🎵 타이틀 '두 번 탭' 안내 · 🏠 홈 배경음 잔잔하게 · ⭐ ★5 공개 등장곡 (v211)",
+      items: [
+        { title: "🚪 타이틀 입장 안내 — '두 번 탭하여 게임 시작'", text: "타이틀 화면 버튼이 '두 번 탭하여 게임 시작'으로 바뀌었습니다. 첫 탭에 배경음이 켜지면서 버튼이 '한 번 더 탭하여 게임 시작'으로 바뀌고, 한 번 더 탭하면 홈으로 입장해요." },
+        { title: "🏠 홈 배경음 — 더 잔잔하게 · 아주 서서히 페이드 인", text: "홈 화면 플레이리스트의 볼륨을 낮춰 잔잔한 배경음으로 다듬었습니다. 들어갈 때 약 3.7초 동안 처음 1초는 속삭이듯 작게 시작해 서서히 커지고, 곡의 시작 위치로 이동이 끝난 뒤에 볼륨 0에서 페이드 인이 시작되도록 순서를 정리했어요." },
+        { title: "🎤 홈 플레이리스트 — 중국어 곡 구간만 정리", text: "가사 있는 노래 모음 플레이리스트에서 중국어로 부르는 곡 구간만 덜어내고, 나머지 가사 있는 곡들은 그대로 남겼습니다." },
+        { title: "⭐ ★5 공개 화면 전용 등장곡 — Kiss n tell", text: "스페셜 워프 배너에서는 LEMONADE 한 곡만 흐르고, ★5 카드가 공개되는 화면에서만 Kiss n tell이 인트로가 아닌 훅 구간부터 부드럽게 페이드 인돼요. 그 화면을 떠나면 바로 페이드 아웃되고, 배너로 돌아오면 LEMONADE가 다시 흐릅니다." }
+      ]
+    },
+    {
+      tag: '이전 패치',
       title: "🧹 UI 대정돈 · ⏳ 성운의 시련 시인성 개선 · 🎵 메인화면 배경음 교체 (v210)",
       items: [
         { title: "🧹 파티 편성 성흔 칩 정리", text: "4인 파티 편성 화면에서 성흔 유대 칩에 붙어 있던 내부 영문 키(1단계void 등)를 지우고, '공허 유대 · 1단계', '균열 추적 · 궁합'처럼 한글 이름과 단계만 깔끔하게 보이도록 고쳤습니다. 칩도 성흔 색에 맞춘 둥근 배지로 다듬었어요." },
@@ -19434,6 +19451,12 @@
       if (specOn) {
         window.Sound.mainBgm.stop(0.5);
         if (summonSceneOn) { window.Sound.specialBgm.stop(0.15); return; }   /* 🎧 v210 — 워프 연출 중엔 배너 BGM 정지(겹침 0) */
+        /* 🎵 v211 — 결과 · ★5 시네마틱 화면에서는 배너 BGM 을 멈춤. → 스페셜 워프 '배너'로 완전히 돌아왔을 때만 LEMONADE 재개
+         *   · ★5 시네마틱은 자체적으로 LEMONADE 정지 → 카드 공개 Kiss n tell → 이탈 시 kissStop 을 관리하므로 건드리지 않음 */
+        if (pullOpen) {
+          if (cinemaNow && cinemaNow.kind === 'five') return;
+          window.Sound.specialBgm.stop(0.15); return;
+        }
         window.Sound.specialBgm.duck(!!duck);      /* 🐛 v210 — duck 플래그 고착 방지: 매번 실제 상태로 동기화 */
         window.Sound.specialBgm.start();
         return;
@@ -20388,22 +20411,22 @@
 
   var titleArmed = false;
   var titleStartHtml = null, titleNoteHtml = null;
-  /** 🚪 v210 — 타이틀 2단계 입장 UI: 첫 탭 후 '한 번 더 눌러서 게임 시작' */
+  /** 🚪 v210 — 타이틀 2단계 입장 UI · v211 — '두 번 탭하여 게임 시작' / 첫 탭 후 '한 번 더 탭하여 게임 시작' */
   function applyTitleArmUI(armed) {
     var el = $('#titleScreen'); if (el) el.classList.toggle('is-armed', !!armed);
     var btn = $('#tsStart');
     if (btn) {
       if (titleStartHtml == null) titleStartHtml = btn.innerHTML;
       btn.innerHTML = armed
-        ? '<span aria-hidden="true">' + ico('music') + '</span> 한 번 더 눌러서 게임 시작'
+        ? '<span aria-hidden="true">' + ico('music') + '</span> 한 번 더 탭하여 게임 시작'
         : titleStartHtml;
     }
     var note = $('#tsNote');
     if (note) {
       if (titleNoteHtml == null) titleNoteHtml = note.innerHTML;
-      note.innerHTML = armed ? '🎵 브금 재생 중 — 한 번 더 누르면 게임 시작' : titleNoteHtml;
+      note.innerHTML = armed ? '🎵 브금 재생 중 — 한 번 더 탭하면 입장해요' : titleNoteHtml;
     }
-    if (el) el.setAttribute('aria-label', armed ? 'ASTRA: STARLIGHT — 한 번 더 눌러 게임 시작' : 'ASTRA: STARLIGHT — 클릭하여 게임 시작');
+    if (el) el.setAttribute('aria-label', armed ? 'ASTRA: STARLIGHT — 한 번 더 탭하여 게임 시작' : 'ASTRA: STARLIGHT — 두 번 탭하여 게임 시작');
   }
   /** 첫 번째 탭: 제스처 안에서 main_bgm 즉시 재생 + 페이드 인 (음소거여도 막히지 않게 armed 만 세팅) */
   function armTitleScreen() {
